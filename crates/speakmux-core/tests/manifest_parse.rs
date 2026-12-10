@@ -48,7 +48,7 @@ fn rejects_unknown_status() {
 
 #[test]
 fn rejects_unknown_top_level_key() {
-    let text = format!("{FULL}\nsurprise = true\n");
+    let text = format!("surprise = true\n{FULL}");
     match parse(&text) {
         Err(ManifestError::Toml { message, .. }) => assert!(message.contains("surprise")),
         other => panic!("expected Toml error, got {other:?}"),
