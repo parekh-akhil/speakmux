@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use speakmux_core::manifest::{Status, parse, validate};
+use speakmux_core::manifest::{Group, Kind, Status, parse, validate};
 use xtask::check::{Finding, check, load_valid};
 use xtask::discover::discover;
 
@@ -161,6 +161,12 @@ fn template_manifest_is_valid() {
     let manifest = parse(&text).unwrap();
     assert_eq!(manifest.id, "template");
     assert_eq!(validate(&manifest), Vec::new());
+    let kinds: Vec<Kind> = manifest.models.iter().map(|model| model.kind).collect();
+    assert_eq!(kinds, [Kind::Stt, Kind::Tts]);
+    for model in &manifest.models {
+        assert_eq!(model.group, Group::Paid, "{}", model.id);
+        assert!(model.id.starts_with("replace-with-"), "{}", model.id);
+    }
     let sections = [
         ("stt", manifest.stt.as_ref()),
         ("tts", manifest.tts.as_ref()),

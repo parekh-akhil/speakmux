@@ -297,7 +297,125 @@ fn reports_all_violations_not_just_first() {
         [
             Rule::SchemaVersion,
             Rule::InvalidId,
+            Rule::SectionWithoutModel,
             Rule::PriceUnitMismatch
         ]
+    );
+}
+
+#[test]
+fn section_without_model() {
+    let mut manifest = valid();
+    manifest.models.retain(|model| model.kind != Kind::Stt);
+
+    assert_single(&validate(&manifest), Rule::SectionWithoutModel, "stt");
+}
+
+#[test]
+fn tts_section_without_model() {
+    let mut manifest = valid();
+    manifest.models.retain(|model| model.kind != Kind::Tts);
+
+    assert_single(&validate(&manifest), Rule::SectionWithoutModel, "tts");
+}
+
+#[test]
+fn invalid_price() {
+    for amount in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.01] {
+        let mut manifest = valid();
+        manifest.models[0].price.as_mut().unwrap().amount = amount;
+
+        assert_single(
+            &validate(&manifest),
+            Rule::InvalidPrice,
+            "models.example-1.price.amount",
+        );
+    }
+}
+
+#[test]
+fn zero_price_is_valid() {
+    let mut manifest = valid();
+    manifest.models[0].price.as_mut().unwrap().amount = 0.0;
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn empty_name() {
+    for blank in ["", "  \t"] {
+        let mut manifest = valid();
+        blank.clone_into(&mut manifest.name);
+
+        assert_single(&validate(&manifest), Rule::EmptyName, "name");
+    }
+}
+
+#[test]
+fn invalid_url() {
+    for bad in [
+        "",
+        "example.com",
+        "ftp://example.com",
+        "javascript:alert(1)",
+    ] {
+        for key in ["homepage", "docs", "terms"] {
+            let mut manifest = valid();
+            let field = match key {
+                "homepage" => &mut manifest.homepage,
+                "docs" => &mut manifest.docs,
+                _ => &mut manifest.terms,
+            };
+            bad.clone_into(field);
+
+            assert_single(&validate(&manifest), Rule::InvalidUrl, key);
+        }
+    }
+}
+
+#[test]
+fn http_url_is_valid() {
+    let mut manifest = valid();
+    "http://example.com".clone_into(&mut manifest.homepage);
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn invalid_tracking_issue() {
+    let mut manifest = valid();
+    manifest.tracking_issue = Some(0);
+
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidTrackingIssue,
+        "tracking_issue",
+    );
+}
+
+#[test]
+fn invalid_limit() {
+    let mut manifest = valid();
+    manifest.models[0].max_clip_seconds = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidLimit,
+        "models.example-1.max_clip_seconds",
+    );
+
+    let mut manifest = valid();
+    manifest.models[0].max_bytes = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidLimit,
+        "models.example-1.max_bytes",
+    );
+
+    let mut manifest = valid();
+    manifest.models[1].max_chars = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidLimit,
+        "models.example-voice-1.max_chars",
     );
 }

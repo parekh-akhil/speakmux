@@ -26,3 +26,8 @@ cost_estimate = { status = "planned", note = "not started" }
 recorded_tests = { status = "planned", note = "not started" }
 live_test = { status = "planned", note = "not started" }
 docs_page = { status = "planned", note = "not started" }
+
+[[models]]
+id = "quiet-1"
+kind = "stt"
+group = "free"

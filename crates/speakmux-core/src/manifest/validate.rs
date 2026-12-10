@@ -31,6 +31,18 @@ pub enum Rule {
     /// `id` is not a snake_case Rust identifier: it must start with a lowercase
     /// ASCII letter and contain only lowercase ASCII letters, digits and `_`.
     InvalidId,
+    /// An `stt` or `tts` section is present but no model has that kind.
+    SectionWithoutModel,
+    /// A price amount is NaN, infinite or negative.
+    InvalidPrice,
+    /// `name` is empty or only whitespace.
+    EmptyName,
+    /// `homepage`, `docs` or `terms` does not start with `http://` or `https://`.
+    InvalidUrl,
+    /// `tracking_issue` is 0, which no GitHub issue has.
+    InvalidTrackingIssue,
+    /// A model's `max_clip_seconds`, `max_bytes` or `max_chars` is 0.
+    InvalidLimit,
 }
 
 /// One broken rule, located by a dotted key path.
@@ -53,7 +65,9 @@ pub fn validate(manifest: &Manifest) -> Vec<Violation> {
     let mut violations = Vec::new();
     check_schema(manifest, &mut violations);
     check_id(manifest, &mut violations);
+    check_identity(manifest, &mut violations);
     check_sections(manifest, &mut violations);
+    check_section_models(manifest, &mut violations);
     check_models(manifest, &mut violations);
     violations
 }
@@ -97,6 +111,33 @@ fn is_snake_case_identifier(id: &str) -> bool {
     let mut bytes = id.bytes();
     bytes.next().is_some_and(|first| first.is_ascii_lowercase())
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+fn check_identity(manifest: &Manifest, out: &mut Vec<Violation>) {
+    if manifest.name.trim().is_empty() {
+        out.push(violation(Rule::EmptyName, "name", "name must not be blank"));
+    }
+    let urls = [
+        ("homepage", &manifest.homepage),
+        ("docs", &manifest.docs),
+        ("terms", &manifest.terms),
+    ];
+    for (key, url) in urls {
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            out.push(violation(
+                Rule::InvalidUrl,
+                key,
+                format!("{key} {url:?} must start with http:// or https://"),
+            ));
+        }
+    }
+    if manifest.tracking_issue == Some(0) {
+        out.push(violation(
+            Rule::InvalidTrackingIssue,
+            "tracking_issue",
+            "tracking_issue must be a GitHub issue number, which starts at 1",
+        ));
+    }
 }
 
 fn check_sections(manifest: &Manifest, out: &mut Vec<Violation>) {
@@ -177,6 +218,22 @@ fn check_capability(path: &str, capability: &Capability, out: &mut Vec<Violation
     }
 }
 
+fn check_section_models(manifest: &Manifest, out: &mut Vec<Violation>) {
+    let sections = [
+        ("stt", manifest.stt.is_some(), Kind::Stt),
+        ("tts", manifest.tts.is_some(), Kind::Tts),
+    ];
+    for (name, present, kind) in sections {
+        if present && !manifest.models.iter().any(|model| model.kind == kind) {
+            out.push(violation(
+                Rule::SectionWithoutModel,
+                name,
+                format!("the {name} section is present but no model has kind = {name:?}"),
+            ));
+        }
+    }
+}
+
 fn check_models(manifest: &Manifest, out: &mut Vec<Violation>) {
     for (index, model) in manifest.models.iter().enumerate() {
         let key = format!("models.{}", model.id);
@@ -207,9 +264,47 @@ fn check_models(manifest: &Manifest, out: &mut Vec<Violation>) {
         if !price_unit_fits(model) {
             out.push(violation(
                 Rule::PriceUnitMismatch,
-                key,
+                key.clone(),
                 format!(
                     "model {:?} is priced in a unit that does not fit its kind",
+                    model.id
+                ),
+            ));
+        }
+        check_price_amount(&key, model, out);
+        check_limits(&key, model, out);
+    }
+}
+
+fn check_price_amount(key: &str, model: &Model, out: &mut Vec<Violation>) {
+    let Some(price) = &model.price else {
+        return;
+    };
+    if !price.amount.is_finite() || price.amount < 0.0 {
+        out.push(violation(
+            Rule::InvalidPrice,
+            format!("{key}.price.amount"),
+            format!(
+                "model {:?} has price {}, which is not a finite amount of zero or more",
+                model.id, price.amount
+            ),
+        ));
+    }
+}
+
+fn check_limits(key: &str, model: &Model, out: &mut Vec<Violation>) {
+    let limits = [
+        ("max_clip_seconds", model.max_clip_seconds.map(u64::from)),
+        ("max_bytes", model.max_bytes),
+        ("max_chars", model.max_chars.map(u64::from)),
+    ];
+    for (name, value) in limits {
+        if value == Some(0) {
+            out.push(violation(
+                Rule::InvalidLimit,
+                format!("{key}.{name}"),
+                format!(
+                    "model {:?} has {name} = 0; omit a limit that is unknown",
                     model.id
                 ),
             ));

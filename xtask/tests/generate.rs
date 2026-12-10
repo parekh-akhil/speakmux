@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use speakmux_core::manifest::{Manifest, parse};
+use speakmux_core::manifest::{Manifest, parse, validate};
 use xtask::check::load_valid;
 use xtask::generate::{GenerateError, check_fresh, render, write};
 
@@ -75,6 +75,13 @@ fn scratch_repo(test: &str, fixture: &str) -> PathBuf {
 
 fn providers_file(root: &Path) -> PathBuf {
     root.join("PROVIDERS.md")
+}
+
+#[test]
+fn golden_manifests_are_valid() {
+    for manifest in two() {
+        assert_eq!(validate(&manifest), Vec::new(), "{}", manifest.id);
+    }
 }
 
 #[test]

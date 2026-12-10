@@ -46,8 +46,11 @@ the `id` must be the same.
 4. For each capability you know the answer to, set the status and write a note
    (see [Statuses](#statuses)). Leave the rest as `planned`.
 
-5. Add one `[[models]]` block for each model, using the commented examples at
-   the bottom of the template. A model's `kind` must match a section you kept.
+5. Replace the two placeholder `[[models]]` blocks at the bottom of the
+   template with the provider's real models, one block for each model. Each
+   section you kept needs at least one model of its kind, and a model's `kind`
+   must match a section you kept. Leave out a limit you do not know rather
+   than setting it to 0.
 
 6. Run the checks:
 
@@ -153,12 +156,21 @@ when you run the live tests again.
 `cargo xtask check-manifests` enforces:
 
 - The manifest parses, has `schema = 1`, and has no unknown keys.
-- `id` is valid and equals the folder name, and no two providers share an id.
+- `id` is a snake_case Rust identifier and equals the folder name, and no two
+  providers share an id.
+- `name` is not blank (`EmptyName`). `homepage`, `docs` and `terms` start with
+  `http://` or `https://` (`InvalidUrl`). `tracking_issue`, when set, is not 0
+  (`InvalidTrackingIssue`).
 - Every capability key of each kept section is present, and none is unknown.
 - `partial`, `planned` and `unsupported` have a non-empty note.
 - `done` has a `live_verified` date. `planned` and `unsupported` do not.
 - A model's kind has a matching section, a model is not listed twice, and its
   price unit fits its kind (audio hours for STT, million characters for TTS).
+- Each `stt` or `tts` section that is present has at least one model of that
+  kind (`SectionWithoutModel`).
+- A price amount is a finite number of zero or more (`InvalidPrice`).
+- A model's `max_clip_seconds`, `max_bytes` and `max_chars`, when set, are not
+  0 (`InvalidLimit`).
 - For every `done` and `unsupported` capability, `tests.rs` contains a
   function with the required name.
 - A provider folder without a `provider.toml` is reported.
