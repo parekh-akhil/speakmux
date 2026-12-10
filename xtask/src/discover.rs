@@ -1,6 +1,7 @@
 //! Finds provider folders under `crates/speakmux-providers/src/`.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// File name of a provider's manifest inside its folder.
@@ -20,23 +21,23 @@ pub struct ProviderDir {
 
 /// Lists the provider folders directly under `providers_src`, sorted by folder name.
 ///
-/// Files are not provider folders and are skipped. A directory that cannot be
-/// listed yields no folders, and so does an entry the operating system fails
-/// to report; callers that need to tell a missing directory apart from an
-/// empty one check the directory first.
-#[must_use]
-pub fn discover(providers_src: &Path) -> Vec<ProviderDir> {
-    let Ok(entries) = fs::read_dir(providers_src) else {
-        return Vec::new();
-    };
-    let mut dirs: Vec<ProviderDir> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
-        .map(|path| provider_dir(&path))
-        .collect();
+/// Files are not provider folders and are skipped.
+///
+/// # Errors
+///
+/// Returns the operating system's error when `providers_src` does not exist,
+/// is not a directory or cannot be listed, or when any entry in it cannot be
+/// read, so that an I/O failure is never mistaken for an empty directory.
+pub fn discover(providers_src: &Path) -> io::Result<Vec<ProviderDir>> {
+    let mut dirs = Vec::new();
+    for entry in fs::read_dir(providers_src)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            dirs.push(provider_dir(&path));
+        }
+    }
     dirs.sort_by(|a, b| a.dir_name.cmp(&b.dir_name));
-    dirs
+    Ok(dirs)
 }
 
 fn provider_dir(path: &Path) -> ProviderDir {
@@ -56,7 +57,7 @@ fn read_manifest(path: &Path) -> Option<Result<String, String>> {
         Ok(bytes) => Some(
             String::from_utf8(bytes).map_err(|_| format!("{MANIFEST_FILE} is not valid UTF-8")),
         ),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => Some(Err(format!("{MANIFEST_FILE} cannot be read: {error}"))),
     }
 }

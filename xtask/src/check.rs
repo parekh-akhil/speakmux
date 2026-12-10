@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use speakmux_core::manifest::{Manifest, Section, Status, parse, validate};
@@ -54,18 +55,20 @@ pub fn load_valid(repo_root: &Path) -> Result<Vec<Manifest>, Vec<Finding>> {
 }
 
 fn load(repo_root: &Path) -> (Vec<Manifest>, Vec<Finding>) {
-    let providers_src = PROVIDERS_SRC.iter().collect::<PathBuf>();
-    let providers_src = repo_root.join(providers_src);
-    if !providers_src.is_dir() {
-        let finding = Finding {
-            file: providers_src,
-            message: "providers directory not found".to_owned(),
-        };
-        return (Vec::new(), vec![finding]);
-    }
+    let providers_src = repo_root.join(PROVIDERS_SRC.iter().collect::<PathBuf>());
+    let dirs = match discover(&providers_src) {
+        Ok(dirs) => dirs,
+        Err(error) => {
+            let finding = Finding {
+                file: providers_src,
+                message: format!("providers directory cannot be read: {error}"),
+            };
+            return (Vec::new(), vec![finding]);
+        }
+    };
     let mut findings = Vec::new();
     let mut loaded = Vec::new();
-    for dir in discover(&providers_src) {
+    for dir in dirs {
         loaded.extend(check_dir(&dir, &mut findings));
     }
     check_duplicate_ids(&loaded, &mut findings);
@@ -102,6 +105,7 @@ fn check_dir(dir: &ProviderDir, findings: &mut Vec<Finding>) -> Option<Loaded> {
         }
     };
     check_manifest(dir, &manifest, &mut report);
+    check_tests_file(dir, &manifest, findings);
     Some(Loaded {
         dir_name: dir.dir_name.clone(),
         file: file.clone(),
@@ -126,7 +130,23 @@ fn check_manifest(dir: &ProviderDir, manifest: &Manifest, report: &mut impl FnMu
             ),
         );
     }
-    let tests = fs::read_to_string(dir.path.join(TESTS_FILE)).unwrap_or_default();
+}
+
+fn check_tests_file(dir: &ProviderDir, manifest: &Manifest, findings: &mut Vec<Finding>) {
+    let id = manifest.id.as_str();
+    let tests_path = dir.path.join(TESTS_FILE);
+    let tests = match fs::read_to_string(&tests_path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            findings.push(Finding {
+                file: tests_path,
+                message: format!("{id}: {TESTS_FILE} cannot be read: {error}"),
+            });
+            return;
+        }
+    };
+    let file = dir.path.join(MANIFEST_FILE);
     let sections = [
         ("stt", manifest.stt.as_ref()),
         ("tts", manifest.tts.as_ref()),
@@ -134,7 +154,7 @@ fn check_manifest(dir: &ProviderDir, manifest: &Manifest, report: &mut impl FnMu
     ];
     for (name, section) in sections {
         if let Some(section) = section {
-            check_tests(id, name, section, &tests, report);
+            check_tests(id, name, section, &tests, &file, findings);
         }
     }
 }
@@ -144,7 +164,8 @@ fn check_tests(
     section_name: &str,
     section: &Section,
     tests: &str,
-    report: &mut impl FnMut(&str, String),
+    file: &Path,
+    findings: &mut Vec<Finding>,
 ) {
     for (key, capability) in &section.capabilities {
         let (status, prefix) = match capability.status {
@@ -154,12 +175,12 @@ fn check_tests(
         };
         let function = format!("{prefix}_{section_name}_{key}");
         if !tests.contains(&format!("fn {function}(")) {
-            report(
-                id,
-                format!(
-                    "{section_name}.{key} is {status} but {TESTS_FILE} has no `fn {function}(`"
+            findings.push(Finding {
+                file: file.to_path_buf(),
+                message: format!(
+                    "{id}: {section_name}.{key} is {status} but {TESTS_FILE} has no `fn {function}(`"
                 ),
-            );
+            });
         }
     }
 }

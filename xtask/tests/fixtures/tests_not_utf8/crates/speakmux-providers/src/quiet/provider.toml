@@ -1,0 +1,28 @@
+schema = 1
+id = "quiet"
+name = "Quiet Speech"
+homepage = "https://example.com"
+docs = "https://example.com/docs"
+terms = "https://example.com/terms"
+auth = "none"
+
+[stt.capabilities]
+sync = { status = "planned", note = "not started" }
+language_hint = { status = "planned", note = "not started" }
+language_detect = { status = "planned", note = "not started" }
+prompt = { status = "planned", note = "not started" }
+word_timestamps = { status = "planned", note = "not started" }
+verbose = { status = "planned", note = "not started" }
+confidence = { status = "planned", note = "not started" }
+max_clip = { status = "planned", note = "not started" }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "not started" }
+quota_detection = { status = "planned", note = "not started" }
+multi_credential = { status = "planned", note = "not started" }
+outbound_proxy = { status = "planned", note = "not started" }
+passthrough = { status = "planned", note = "not started" }
+cost_estimate = { status = "planned", note = "not started" }
+recorded_tests = { status = "planned", note = "not started" }
+live_test = { status = "planned", note = "not started" }
+docs_page = { status = "planned", note = "not started" }

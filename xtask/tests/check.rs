@@ -134,3 +134,12 @@ fn load_valid_returns_every_finding_on_failure() {
     let findings = load_valid(&fixture("duplicate_id")).unwrap_err();
     assert_eq!(findings, check(&fixture("duplicate_id")));
 }
+
+#[test]
+fn unreadable_tests_file_is_one_finding_even_without_done_capabilities() {
+    let findings = check(&fixture("tests_not_utf8"));
+    assert_eq!(findings.len(), 1, "{:?}", messages(&findings));
+    assert!(findings[0].message.contains("quiet"));
+    assert!(findings[0].message.contains("tests.rs"));
+    assert!(findings[0].file.ends_with("tests.rs"));
+}
