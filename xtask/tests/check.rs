@@ -100,6 +100,15 @@ fn unparsable_manifest_is_one_finding_and_others_are_still_checked() {
 }
 
 #[test]
+fn empty_manifest_is_one_finding_and_others_are_still_checked() {
+    let findings = check(&fixture("empty_manifest"));
+    assert_eq!(findings.len(), 1, "{:?}", messages(&findings));
+    assert!(findings[0].message.contains("empty"));
+    assert!(findings[0].message.contains("manifest is empty"));
+    assert!(findings[0].file.ends_with("provider.toml"));
+}
+
+#[test]
 fn non_utf8_manifest_is_one_finding_and_others_are_still_checked() {
     let findings = check(&fixture("not_utf8"));
     assert_eq!(findings.len(), 1, "{:?}", messages(&findings));

@@ -68,3 +68,13 @@ fn syntax_error_reports_line() {
         other => panic!("expected Toml error, got {other:?}"),
     }
 }
+
+#[test]
+fn missing_required_key_names_the_key() {
+    let text = FULL.replace("name = \"Example Speech\"\n", "");
+    assert_ne!(text, FULL);
+    match parse(&text) {
+        Err(ManifestError::Toml { message, .. }) => assert!(message.contains("name"), "{message}"),
+        other => panic!("expected Toml error, got {other:?}"),
+    }
+}

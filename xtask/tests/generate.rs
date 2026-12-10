@@ -1,8 +1,12 @@
 //! `PROVIDERS.md` rendering, generation and freshness checking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use common::tests_dir;
 
 use speakmux_core::manifest::{Manifest, parse, validate};
 use xtask::check::load_valid;
@@ -32,10 +36,6 @@ No providers yet.
 No notes.
 ";
 
-fn tests_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests")
-}
-
 fn golden(file: &str) -> String {
     fs::read_to_string(tests_dir().join("golden").join(file)).unwrap()
 }
@@ -48,29 +48,8 @@ fn two() -> Vec<Manifest> {
     vec![manifest("alpha.toml"), manifest("bravo.toml")]
 }
 
-fn copy_dir(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy_dir(&entry.path(), &target);
-        } else {
-            fs::copy(entry.path(), target).unwrap();
-        }
-    }
-}
-
-/// A fresh copy of the named fixture tree, so tests never write into fixtures.
 fn scratch_repo(test: &str, fixture: &str) -> PathBuf {
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join("generate")
-        .join(test);
-    if root.exists() {
-        fs::remove_dir_all(&root).unwrap();
-    }
-    copy_dir(&tests_dir().join("fixtures").join(fixture), &root);
-    root
+    common::scratch_repo("generate", test, fixture)
 }
 
 fn providers_file(root: &Path) -> PathBuf {

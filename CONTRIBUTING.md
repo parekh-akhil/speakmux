@@ -54,6 +54,9 @@ cargo build --workspace
 | `cargo xtask gen-providers` | Writes `PROVIDERS.md` from the provider manifests. |
 | `cargo xtask gen-providers --check` | Fails if `PROVIDERS.md` is out of date. Writes nothing. |
 
+Each command works on this repository by default. Add `--repo-root <path>` to run
+it on another checkout, for example `cargo xtask check-manifests --repo-root ../other`.
+
 ### The dashboard in `web/`
 
 Run these from `web/`. The full list is in [web/README.md](web/README.md).
