@@ -1,6 +1,6 @@
 [package]
 name = "speakmux"
-description = "Self-hosted gateway for speech-to-text and text-to-speech providers."
+description = "Command line for speakmux, a self-hosted speech-to-text and text-to-speech gateway. The gateway itself is not built yet; this release prints its version."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

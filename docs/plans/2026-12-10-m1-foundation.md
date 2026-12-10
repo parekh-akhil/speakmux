@@ -18,7 +18,7 @@
 - No GPL dependency; `cargo-deny` allows only permissive licences (MIT, Apache-2.0, BSD-2/3-Clause, ISC, Unicode-3.0, Zlib, MPL-2.0).
 - Crate versions: use the latest stable release of each crate at implementation time, confirmed in its documentation before use; record the minimum supported Rust version in `rust-toolchain.toml` and `rust-version` and test it in CI.
 - All text files are LF (`.gitattributes`), so generated files compare equal on Windows and Linux.
-- Conventional commits. No AI attribution lines in commits or pull requests (owner's rule).
+- Conventional commits. No attribution lines in commits or pull requests.
 - Tests run without any provider key.
 - Crates created in this milestone: `speakmux-core`, `speakmux-providers`, `speakmux`, `xtask`. `speakmux-local` and `speakmux-server` are created in the milestones that give them content.
 

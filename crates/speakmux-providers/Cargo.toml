@@ -1,6 +1,6 @@
 [package]
 name = "speakmux-providers"
-description = "Cloud speech provider adapters for speakmux."
+description = "Speech provider manifests for speakmux; provider adapters are added here in a later milestone."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

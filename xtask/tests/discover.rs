@@ -56,13 +56,13 @@ fn path_that_is_a_file_is_an_error() {
 }
 
 #[cfg(unix)]
-fn dangling_dir_link(link: &Path, target: &Path) {
-    std::os::unix::fs::symlink(target, link).unwrap();
+fn dangling_dir_link(link: &Path, target: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
 }
 
 #[cfg(windows)]
-fn dangling_dir_link(link: &Path, target: &Path) {
-    std::os::windows::fs::symlink_dir(target, link).unwrap();
+fn dangling_dir_link(link: &Path, target: &Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_dir(target, link)
 }
 
 #[test]
@@ -74,7 +74,12 @@ fn entry_that_cannot_be_inspected_is_an_error_not_skipped() {
         fs::remove_dir_all(&src).unwrap();
     }
     fs::create_dir_all(src.join("real")).unwrap();
-    dangling_dir_link(&src.join("broken"), &src.join("does_not_exist"));
+    // Creating a link needs a privilege that some Windows accounts lack (Developer Mode off).
+    // The check cannot be set up there, so the test is skipped rather than failed.
+    if let Err(error) = dangling_dir_link(&src.join("broken"), &src.join("does_not_exist")) {
+        eprintln!("skipped: cannot create a directory link on this machine: {error}");
+        return;
+    }
 
     let error = discover(&src).unwrap_err();
 
