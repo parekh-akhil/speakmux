@@ -28,10 +28,10 @@ you write code.
 
 You need:
 
-- **Rust.** Install it with [rustup](https://rustup.rs). The repository pins the
-  channel in `rust-toolchain.toml` (`stable`, with `rustfmt` and `clippy`), so
-  `cargo` picks it up on its own. The minimum supported Rust version is `1.100`
-  and the edition is 2024.
+- **Rust.** Install it with [rustup](https://rustup.rs). `rust-toolchain.toml`
+  selects the latest `stable` release, with `rustfmt` and `clippy`, so `cargo`
+  picks it up on its own. The minimum supported Rust version is `1.100` and the
+  edition is 2024; CI tests both the latest stable and `1.100`.
 - **Node.js and npm**, only if you work in `web/`. Use Node `^22.22.2`,
   `^24.15.0` or `>=26.0.0`, the range in `web/package.json`.
 - **cargo-deny**, to check licences: `cargo install cargo-deny --locked`.

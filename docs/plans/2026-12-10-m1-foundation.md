@@ -1,7 +1,5 @@
 # speakmux Milestone 1 (Foundation) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A public repository where every later line of code lands inside enforced standards: a Rust workspace, a web skeleton, CI, the provider manifest schema with its checker and generated status table, and the contributor documents.
 
 **Architecture:** A Cargo workspace with `speakmux-core` (manifest types and validation), `speakmux-providers` (provider folders, each with a `provider.toml`), the `speakmux` binary (version only for now) and `xtask` (manifest checks and `PROVIDERS.md` generation). A Vite + React + TypeScript app in `web/`. One GitHub Actions workflow runs every check on every pull request.
@@ -34,13 +32,13 @@
 
 ---
 
-### Task 0: Development toolchain on the owner's Windows PC
+### Task 0: Development toolchain on a development machine
 
 **Files:** none in the repository.
 
-Rust is not installed on this PC. The MSVC toolchain is required because the local speech library used in milestone 6 ships prebuilt Windows libraries for MSVC only.
+Install the Rust toolchain on a development machine. On Windows, the MSVC toolchain is required because the local speech library used in milestone 6 ships prebuilt Windows libraries for MSVC only.
 
-- [ ] **Step 1: Install** Visual Studio Build Tools with the "Desktop development with C++" workload, then `rustup` with the stable MSVC toolchain plus `rustfmt` and `clippy`. This is a multi-gigabyte, administrator-level install: get the owner's go-ahead first.
+- [ ] **Step 1: Install** Visual Studio Build Tools with the "Desktop development with C++" workload, then `rustup` with the stable MSVC toolchain plus `rustfmt` and `clippy`. This is a multi-gigabyte, administrator-level install.
 - [ ] **Step 2: Verify.** Run `rustc --version`, `cargo --version`, `cargo clippy --version`. Expected: three version lines, host `x86_64-pc-windows-msvc`.
 - [ ] **Step 3: Install** `cargo-deny` with `cargo install cargo-deny --locked`. Verify with `cargo deny --version`.
 

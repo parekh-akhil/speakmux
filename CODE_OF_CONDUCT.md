@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at GitHub's private reporting on this repository (<https://github.com/parekh-akhil/speakmux/security/advisories/new>), or in a private message to the maintainer on GitHub ([@parekh-akhil](https://github.com/parekh-akhil)). All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement through GitHub's private vulnerability reporting form for this repository (<https://github.com/parekh-akhil/speakmux/security/advisories/new>). The form is the way to reach the maintainer privately, for conduct reports as well as security reports. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

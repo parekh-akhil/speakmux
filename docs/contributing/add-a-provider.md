@@ -17,8 +17,9 @@ capabilities we plan to build, and links to its documentation.
 
 ## Before you start
 
-You need Rust, installed with [rustup](https://rustup.rs). The repository pins
-the toolchain, so `cargo` picks the right version on its own.
+You need Rust, installed with [rustup](https://rustup.rs). `rust-toolchain.toml`
+selects the latest stable release, so `cargo` picks it up on its own. The
+minimum supported Rust version is 1.100, and CI tests both.
 
 Pick an `id` for the provider. It is a snake_case Rust identifier, because the
 provider's folder is also a Rust module: start with a lowercase ASCII letter,
@@ -43,8 +44,12 @@ the `id` must be the same.
    provider does not offer that side. Keep at least one of the two. Keep
    `[common.capabilities]`.
 
-4. For each capability you know the answer to, set the status and write a note
-   (see [Statuses](#statuses)). Leave the rest as `planned`.
+4. Leave every status as `planned`. Until the provider has an adapter
+   (milestone 2), `done` and `unsupported` cannot be recorded honestly: both
+   need a test function in the provider's `tests.rs`, and nothing compiles or
+   runs that file before adapters exist. Write what you know in the note
+   instead, for example `"provider has no word timestamps; will be
+   unsupported"` or `"supported by the provider's /v1/listen endpoint"`.
 
 5. Replace the two placeholder `[[models]]` blocks at the bottom of the
    template with the provider's real models, one block for each model. Each
@@ -83,7 +88,7 @@ a key that is not in the lists below, is an error.
 | `language_detect` | Detect the spoken language automatically and report it. |
 | `prompt` | Accept a prompt or keyword list that biases the transcript. |
 | `word_timestamps` | Return a start and end time for each word. |
-| `verbose` | Return the full provider response, such as segments and metadata, not only the text. |
+| `verbose` | Return the OpenAI `verbose_json` response shape: segments, and word timestamps where supported. |
 | `confidence` | Return a confidence score for the transcript. |
 | `max_clip` | Respect the longest clip and largest file the provider accepts, and report a clear error when exceeded. |
 
@@ -106,9 +111,9 @@ a key that is not in the lists below, is an error.
 | --- | --- |
 | `error_mapping` | Turn provider errors into the gateway's typed errors. |
 | `quota_detection` | Recognise rate-limit and quota-exhausted responses so the gateway can fall back. |
-| `multi_credential` | Support several API keys for this provider and rotate between them. |
+| `multi_credential` | Hold several credentials for this provider, and fail over to the next one on an authentication or quota error. |
 | `outbound_proxy` | Send requests through a configured outbound proxy. |
-| `passthrough` | Let callers send provider-specific options through unchanged. |
+| `passthrough` | The gateway forwards `/passthrough/{provider}/...` to the provider's native API unchanged, using the stored credential. |
 | `cost_estimate` | Estimate the cost of a request from the model's published price. |
 | `recorded_tests` | Run the shared conformance suite against recorded provider responses, with no key. |
 | `live_test` | Provide a live test, run by maintainers with a real key before a release. |
@@ -117,7 +122,8 @@ a key that is not in the lists below, is an error.
 ## Statuses
 
 Each capability has a `status`. Here is what each one means and what it
-requires.
+requires. Until the provider has an adapter (milestone 2), keep every status
+`planned` and put what you know in the note, as step 4 says.
 
 | Status | Meaning | Needs |
 | --- | --- | --- |
@@ -215,8 +221,13 @@ Run these from the repository root before you open a pull request:
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo xtask check-manifests
 cargo xtask gen-providers --check
+cargo deny check
 ```
+
+`cargo deny` is installed with `cargo install cargo-deny --locked`. The same
+list, and the checks for `web/`, are in [CONTRIBUTING.md](../../CONTRIBUTING.md).

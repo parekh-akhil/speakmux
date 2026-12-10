@@ -1,3 +1,4 @@
-//! Core types, provider traits and the chain engine shared by every speakmux crate.
+//! Shared speakmux types. Today this is the provider manifest: its types, its
+//! parser and its validation rules.
 
 pub mod manifest;

@@ -3,8 +3,13 @@
 # Copy this folder to crates/speakmux-providers/src/<id>/ and edit it. The
 # step-by-step guide is docs/contributing/add-a-provider.md.
 #
-# Every capability below starts as "planned". Change a capability's status as
-# the work moves on:
+# Every capability below starts as "planned". Until the provider has an
+# adapter (milestone 2), every status stays "planned": done and unsupported
+# need a test function in tests.rs, which nothing compiles before adapters
+# exist. Write what you know in the note instead, for example
+# "provider has no word timestamps; will be unsupported".
+#
+# Once the adapter exists, change a capability's status as the work moves on:
 #
 #   done         Implemented, and proven against the real provider. It needs a
 #                passing live smoke test AND a passing end-to-end test through
@@ -54,7 +59,7 @@ language_hint = { status = "planned", note = "Let the caller name the spoken lan
 language_detect = { status = "planned", note = "Detect the spoken language automatically and report it." }
 prompt = { status = "planned", note = "Accept a prompt or keyword list that biases the transcript." }
 word_timestamps = { status = "planned", note = "Return a start and end time for each word." }
-verbose = { status = "planned", note = "Return the full provider response, such as segments and metadata, not only the text." }
+verbose = { status = "planned", note = "Return the OpenAI verbose_json response shape: segments, and word timestamps where supported." }
 confidence = { status = "planned", note = "Return a confidence score for the transcript." }
 max_clip = { status = "planned", note = "Respect the longest clip and largest file the provider accepts, and report a clear error when exceeded." }
 
@@ -71,9 +76,9 @@ chunking = { status = "planned", note = "Split text longer than the provider lim
 [common.capabilities]
 error_mapping = { status = "planned", note = "Turn provider errors into the gateway's typed errors." }
 quota_detection = { status = "planned", note = "Recognise rate-limit and quota-exhausted responses so the gateway can fall back." }
-multi_credential = { status = "planned", note = "Support several API keys for this provider and rotate between them." }
+multi_credential = { status = "planned", note = "Hold several credentials for this provider, and fail over to the next one on an authentication or quota error." }
 outbound_proxy = { status = "planned", note = "Send requests through a configured outbound proxy." }
-passthrough = { status = "planned", note = "Let callers send provider-specific options through unchanged." }
+passthrough = { status = "planned", note = "The gateway forwards /passthrough/{provider}/... to the provider's native API unchanged, using the stored credential." }
 cost_estimate = { status = "planned", note = "Estimate the cost of a request from the model's published price." }
 recorded_tests = { status = "planned", note = "Run the shared conformance suite against recorded provider responses, with no key." }
 live_test = { status = "planned", note = "Provide a live test, run by maintainers with a real key before a release." }

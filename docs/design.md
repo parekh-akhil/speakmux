@@ -311,8 +311,8 @@ estimate, recorded-response tests, live test, documentation page. Everything els
 (for example a free tier without STT, or a retired model), that side ships as `unsupported` with
 the reason, or the adapter moves to the next release; neither blocks v1.
 
-Recordings for the conformance suite are captured from real provider responses using the owner's
-accounts (MiniMax in hand; the owner will sign up for the rest and renew the expired xAI key).
+Recordings for the conformance suite are real provider responses, captured using the
+maintainer's own provider accounts.
 
 A capability is marked `done` only after both of these pass against the real provider (decided
 by the owner): a smoke test (one live call per capability through the adapter) and an end-to-end
@@ -330,7 +330,8 @@ Code:
   tests; typed errors (`thiserror`); `cargo-deny` for licences and advisories; minimum supported
   Rust version stated and tested.
 - Frontend: TypeScript strict mode, ESLint, Prettier; no `any`.
-- No `todo!()`, `unimplemented!()`, `dbg!` or commented-out code on `main` (checked in CI).
+- No `todo!()`, `unimplemented!()`, `dbg!` or commented-out code on `main`. Clippy denies the
+  first three in CI; commented-out code is a review rule, since nothing checks it.
   Unfinished work is recorded as `planned` or `partial` in a manifest.
 
 Tests:
