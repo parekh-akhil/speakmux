@@ -113,8 +113,8 @@ Tests run without any provider key. Never add a test that needs one.
 Rust:
 
 - Format with `rustfmt` and fix every `clippy` warning. Warnings are errors.
-- Do not use `unwrap`, `expect`, `panic!`, `todo!()`, `unimplemented!()` or
-  `dbg!` outside tests. The workspace lint policy in `Cargo.toml` denies them.
+- Do not use `unwrap`, `expect`, `panic!`, `todo!()`, `unimplemented!()`,
+  `unreachable!()` or `dbg!` outside tests. The workspace lint policy in `Cargo.toml` denies them.
   Return a typed error instead. Library errors use `thiserror`.
 - `unsafe` code is forbidden.
 - Test files start with a `//!` line that says what the file tests, and then
