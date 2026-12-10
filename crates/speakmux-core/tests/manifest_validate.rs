@@ -54,11 +54,30 @@ fn schema_version() {
 
 #[test]
 fn invalid_id() {
-    for bad in ["", "Example", "my_provider", "my provider", "caf\u{e9}"] {
+    for bad in [
+        "",
+        "-",
+        "my-provider",
+        "1provider",
+        "_provider",
+        "Example",
+        "my provider",
+        "caf\u{e9}",
+    ] {
         let mut manifest = valid();
         bad.clone_into(&mut manifest.id);
 
         assert_single(&validate(&manifest), Rule::InvalidId, "id");
+    }
+}
+
+#[test]
+fn snake_case_ids_are_valid() {
+    for good in ["openai_compatible", "a", "groq2", "x_1_y"] {
+        let mut manifest = valid();
+        good.clone_into(&mut manifest.id);
+
+        assert_eq!(validate(&manifest), Vec::new(), "{good}");
     }
 }
 

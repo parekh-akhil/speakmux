@@ -20,19 +20,22 @@ capabilities we plan to build, and links to its documentation.
 You need Rust, installed with [rustup](https://rustup.rs). The repository pins
 the toolchain, so `cargo` picks the right version on its own.
 
-Pick an `id` for the provider. Use lowercase letters, digits and `-`, for
-example `my-provider`. The folder name and the `id` must be the same.
+Pick an `id` for the provider. It is a snake_case Rust identifier, because the
+provider's folder is also a Rust module: start with a lowercase ASCII letter,
+then use only lowercase ASCII letters, digits and `_`, for example
+`my_provider` or `openai_compatible`. A `-` is not allowed. The folder name and
+the `id` must be the same.
 
 ## Steps
 
 1. Copy the template folder:
 
    ```sh
-   cp -r crates/speakmux-providers/template crates/speakmux-providers/src/my-provider
-   rm crates/speakmux-providers/src/my-provider/README.md
+   cp -r crates/speakmux-providers/template crates/speakmux-providers/src/my_provider
+   rm crates/speakmux-providers/src/my_provider/README.md
    ```
 
-2. Open `crates/speakmux-providers/src/my-provider/provider.toml`. Set `id`,
+2. Open `crates/speakmux-providers/src/my_provider/provider.toml`. Set `id`,
    `name`, `homepage`, `docs`, `terms` and `auth`. Use the provider's real
    pages.
 

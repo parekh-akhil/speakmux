@@ -53,8 +53,8 @@ fn folder_without_manifest_is_reported() {
 fn id_that_differs_from_folder_is_reported() {
     let findings = check(&fixture("id_mismatch"));
     assert_eq!(findings.len(), 1, "{:?}", messages(&findings));
-    assert!(findings[0].message.contains("other-name"));
-    assert!(findings[0].message.contains("folder-name"));
+    assert!(findings[0].message.contains("other_name"));
+    assert!(findings[0].message.contains("folder_name"));
 }
 
 #[test]

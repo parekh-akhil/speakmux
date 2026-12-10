@@ -28,7 +28,8 @@ pub enum Rule {
     DuplicateModel,
     /// A model is priced in a unit that does not fit its kind.
     PriceUnitMismatch,
-    /// `id` is empty or has characters other than lowercase letters, digits and `-`.
+    /// `id` is not a snake_case Rust identifier: it must start with a lowercase
+    /// ASCII letter and contain only lowercase ASCII letters, digits and `_`.
     InvalidId,
 }
 
@@ -79,21 +80,23 @@ fn check_schema(manifest: &Manifest, out: &mut Vec<Violation>) {
 }
 
 fn check_id(manifest: &Manifest, out: &mut Vec<Violation>) {
-    let valid = !manifest.id.is_empty()
-        && manifest
-            .id
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
-    if !valid {
+    if !is_snake_case_identifier(&manifest.id) {
         out.push(violation(
             Rule::InvalidId,
             "id",
             format!(
-                "id {:?} must be non-empty lowercase ASCII letters, digits and '-'",
+                "id {:?} must start with a lowercase ASCII letter and contain only lowercase \
+                 ASCII letters, digits and '_', because it is also a Rust module name",
                 manifest.id
             ),
         ));
     }
+}
+
+fn is_snake_case_identifier(id: &str) -> bool {
+    let mut bytes = id.bytes();
+    bytes.next().is_some_and(|first| first.is_ascii_lowercase())
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
 fn check_sections(manifest: &Manifest, out: &mut Vec<Violation>) {

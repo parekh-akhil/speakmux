@@ -172,7 +172,7 @@ Rules, one test each (test name = rule name in snake case, asserting exactly one
 | Rule | Violated when |
 |---|---|
 | `SchemaVersion` | `schema != SCHEMA_VERSION` |
-| `InvalidId` | `id` is not lowercase ASCII letters, digits and `-`, or is empty |
+| `InvalidId` | `id` is not a snake_case Rust identifier (a lowercase ASCII letter, then lowercase ASCII letters, digits and `_`) |
 | `NoSpeechSection` | both `stt` and `tts` are absent |
 | `UnknownCapability` | a section has a key not in its constant list |
 | `MissingCapability` | a present section lacks a key from its constant list (every capability must be stated) |

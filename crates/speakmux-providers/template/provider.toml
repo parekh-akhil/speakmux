@@ -25,8 +25,9 @@
 #   - done needs a live_verified date, written as a quoted string such as
 #     "2026-12-20".
 #   - planned and unsupported must NOT have a live_verified date.
-#   - id must be lowercase letters, digits and "-", and must equal the folder
-#     name.
+#   - id is a snake_case Rust identifier, because the folder is also a Rust
+#     module: a lowercase ASCII letter first, then only lowercase ASCII
+#     letters, digits and "_" (no "-"). It must equal the folder name.
 #   - Keep the stt and tts sections only for what the provider offers. At least
 #     one of them must stay. The common section is always required.
 

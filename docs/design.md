@@ -173,7 +173,7 @@ Authentication is part of the adapter, not the core: an adapter receives its cre
 prepared HTTP client and builds its own requests. This keeps room for header keys, Basic auth,
 signed requests and token exchange without changing the trait.
 
-One generic `openai-compatible` adapter serves OpenAI, Groq, Together, OpenRouter, Mistral and
+One generic `openai_compatible` adapter serves OpenAI, Groq, Together, OpenRouter, Mistral and
 self-hosted servers; each is a preset (base URL, model list, prices) rather than new code.
 
 ### 5.3 Chains
@@ -280,7 +280,9 @@ returns 24 kHz WAV; Cloudflare is not OpenAI-shaped; AssemblyAI async STT needs 
 
 Each adapter folder has a `provider.toml`:
 
-- identity: id, name, homepage, docs URL, terms URL, auth scheme;
+- identity: id, name, homepage, docs URL, terms URL, auth scheme. The id is snake_case (a
+  lowercase letter, then lowercase letters, digits and `_`, such as `openai_compatible`),
+  because it is also the name of the adapter's Rust module and must equal its folder name;
 - per capability a status of `done`, `partial`, `planned` or `unsupported`, with a note when not
   `done`;
 - per model: limits, languages, formats, price and "as of" date, Free or Paid group and badge.

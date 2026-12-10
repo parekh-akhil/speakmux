@@ -1,5 +1,5 @@
 schema = 1
-id = "other-name"
+id = "other_name"
 name = "Example Speech"
 homepage = "https://example.com"
 docs = "https://example.com/docs"
