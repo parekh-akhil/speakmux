@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
+use speakmux_core::manifest::{Status, parse, validate};
 use xtask::check::{Finding, check, load_valid};
+use xtask::discover::discover;
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -142,4 +144,48 @@ fn unreadable_tests_file_is_one_finding_even_without_done_capabilities() {
     assert!(findings[0].message.contains("quiet"));
     assert!(findings[0].message.contains("tests.rs"));
     assert!(findings[0].file.ends_with("tests.rs"));
+}
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+#[test]
+fn template_manifest_is_valid() {
+    let path = repo_root()
+        .join("crates")
+        .join("speakmux-providers")
+        .join("template")
+        .join("provider.toml");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let manifest = parse(&text).unwrap();
+    assert_eq!(manifest.id, "template");
+    assert_eq!(validate(&manifest), Vec::new());
+    let sections = [
+        ("stt", manifest.stt.as_ref()),
+        ("tts", manifest.tts.as_ref()),
+        ("common", Some(&manifest.common)),
+    ];
+    for (name, section) in sections {
+        let section = section.unwrap_or_else(|| panic!("template has no {name} section"));
+        assert!(
+            !section.capabilities.is_empty(),
+            "{name} has no capabilities"
+        );
+        for (key, capability) in &section.capabilities {
+            assert_eq!(capability.status, Status::Planned, "{name}.{key}");
+            let note = capability.note.as_deref().unwrap_or_default();
+            assert!(!note.trim().is_empty(), "{name}.{key} has no note");
+        }
+    }
+}
+
+#[test]
+fn template_is_not_a_provider_folder() {
+    let src = repo_root()
+        .join("crates")
+        .join("speakmux-providers")
+        .join("src");
+    let dirs = discover(&src).unwrap();
+    assert!(dirs.iter().all(|dir| dir.dir_name != "template"));
 }

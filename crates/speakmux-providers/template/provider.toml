@@ -1,0 +1,99 @@
+# Provider manifest template.
+#
+# Copy this folder to crates/speakmux-providers/src/<id>/ and edit it. The
+# step-by-step guide is docs/contributing/add-a-provider.md.
+#
+# Every capability below starts as "planned". Change a capability's status as
+# the work moves on:
+#
+#   done         Implemented, and proven against the real provider. It needs a
+#                passing live smoke test AND a passing end-to-end test through
+#                the running gateway. Record the date of the last passing live
+#                run in live_verified. It also needs a test function named
+#                cap_<section>_<key> in the provider's tests.rs.
+#   partial      Implemented with known gaps, or covered by recorded-response
+#                tests only. A note says what is missing.
+#   planned      Not built yet, but intended. A note says when or why.
+#   unsupported  The provider cannot do it, and we do not plan to emulate it. A
+#                note says why. It needs a test function named
+#                unsupported_<section>_<key> in tests.rs that checks the typed
+#                error is returned.
+#
+# Rules the checker enforces (cargo xtask check-manifests):
+#   - Every key listed in a section must be present. Unknown keys are errors.
+#   - partial, planned and unsupported need a non-empty note.
+#   - done needs a live_verified date, written as a quoted string such as
+#     "2026-12-20".
+#   - planned and unsupported must NOT have a live_verified date.
+#   - id must be lowercase letters, digits and "-", and must equal the folder
+#     name.
+#   - Keep the stt and tts sections only for what the provider offers. At least
+#     one of them must stay. The common section is always required.
+
+schema = 1
+id = "template"
+name = "Template Speech"
+homepage = "https://example.com"
+docs = "https://example.com/docs/api"
+terms = "https://example.com/terms"
+# One of: none, bearer, header-key, basic, signed, token-exchange.
+auth = "bearer"
+# Number of the provider's GitHub tracking issue. Remove the line if none yet.
+# tracking_issue = 123
+
+[stt.capabilities]
+sync = { status = "planned", note = "Transcribe one short audio clip in a single request and return the text." }
+language_hint = { status = "planned", note = "Let the caller name the spoken language to improve accuracy." }
+language_detect = { status = "planned", note = "Detect the spoken language automatically and report it." }
+prompt = { status = "planned", note = "Accept a prompt or keyword list that biases the transcript." }
+word_timestamps = { status = "planned", note = "Return a start and end time for each word." }
+verbose = { status = "planned", note = "Return the full provider response, such as segments and metadata, not only the text." }
+confidence = { status = "planned", note = "Return a confidence score for the transcript." }
+max_clip = { status = "planned", note = "Respect the longest clip and largest file the provider accepts, and report a clear error when exceeded." }
+
+[tts.capabilities]
+synthesis = { status = "planned", note = "Turn text into speech audio in a single request." }
+voices = { status = "planned", note = "List the voices the provider offers and let the caller pick one." }
+speed = { status = "planned", note = "Let the caller change the speaking speed." }
+format_wav = { status = "planned", note = "Produce WAV audio." }
+format_pcm = { status = "planned", note = "Produce raw PCM audio." }
+format_mp3 = { status = "planned", note = "Produce MP3 audio." }
+format_opus = { status = "planned", note = "Produce Opus audio." }
+chunking = { status = "planned", note = "Split text longer than the provider limit into pieces and join the audio." }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Turn provider errors into the gateway's typed errors." }
+quota_detection = { status = "planned", note = "Recognise rate-limit and quota-exhausted responses so the gateway can fall back." }
+multi_credential = { status = "planned", note = "Support several API keys for this provider and rotate between them." }
+outbound_proxy = { status = "planned", note = "Send requests through a configured outbound proxy." }
+passthrough = { status = "planned", note = "Let callers send provider-specific options through unchanged." }
+cost_estimate = { status = "planned", note = "Estimate the cost of a request from the model's published price." }
+recorded_tests = { status = "planned", note = "Run the shared conformance suite against recorded provider responses, with no key." }
+live_test = { status = "planned", note = "Provide a live test, run by maintainers with a real key before a release." }
+docs_page = { status = "planned", note = "Have a documentation page for this provider." }
+
+# Models. Add one [[models]] block per model. Delete the unused modality's
+# example. A model's kind must match a section above (stt or tts).
+#
+# [[models]]
+# id = "example-stt-1"
+# kind = "stt"                       # stt or tts
+# group = "free"                     # free or paid
+# badge = "$200 credit"              # optional short label
+# languages = ["en", "hi"]
+# max_clip_seconds = 30
+# max_bytes = 10485760
+# input_formats = ["wav", "mp3"]
+# price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }
+#
+# [[models]]
+# id = "example-tts-1"
+# kind = "tts"
+# group = "paid"
+# languages = ["en"]
+# max_chars = 5000
+# output_formats = ["wav", "mp3"]
+# price = { amount = 15.0, unit = "usd_per_million_chars", as_of = "2026-12-10" }
+#
+# Price units: usd_per_audio_hour and inr_per_audio_hour for stt;
+# usd_per_million_chars and inr_per_million_chars for tts.
