@@ -126,11 +126,7 @@ fn table(view: &View, manifests: &[&Manifest]) -> String {
 }
 
 fn cells(view: &View, manifest: &Manifest, section: &Section) -> Vec<String> {
-    let mut cells = vec![format!(
-        "[{}]({})",
-        escape(&manifest.name),
-        escape(&manifest.homepage)
-    )];
+    let mut cells = vec![link(&manifest.name, &manifest.homepage)];
     if let Some(kind) = view.kind {
         cells.push(group_badge(manifest, kind));
     }
@@ -214,6 +210,32 @@ fn escape(text: &str) -> String {
     text.replace('|', "\\|")
         .replace("\r\n", " ")
         .replace(['\n', '\r'], " ")
+}
+
+/// A Markdown link that a name or URL cannot break out of, inside a table cell.
+fn link(name: &str, url: &str) -> String {
+    let text = escape(
+        &name
+            .replace('\\', "\\\\")
+            .replace('[', "\\[")
+            .replace(']', "\\]"),
+    );
+    let mut target = String::with_capacity(url.len());
+    for character in url.chars() {
+        match character {
+            ' ' => target.push_str("%20"),
+            '(' => target.push_str("%28"),
+            ')' => target.push_str("%29"),
+            '<' => target.push_str("%3C"),
+            '>' => target.push_str("%3E"),
+            '|' => target.push_str("%7C"),
+            '\t' => target.push_str("%09"),
+            '\n' => target.push_str("%0A"),
+            '\r' => target.push_str("%0D"),
+            other => target.push(other),
+        }
+    }
+    format!("[{text}]({target})")
 }
 
 fn providers_path(repo_root: &Path) -> PathBuf {

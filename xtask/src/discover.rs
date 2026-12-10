@@ -27,12 +27,20 @@ pub struct ProviderDir {
 ///
 /// Returns the operating system's error when `providers_src` does not exist,
 /// is not a directory or cannot be listed, or when any entry in it cannot be
-/// read, so that an I/O failure is never mistaken for an empty directory.
+/// read or inspected (for example a link to a missing folder), so that an I/O
+/// failure is never mistaken for an empty directory or a skipped folder. An
+/// entry that cannot be inspected is named in the error message.
 pub fn discover(providers_src: &Path) -> io::Result<Vec<ProviderDir>> {
     let mut dirs = Vec::new();
     for entry in fs::read_dir(providers_src)? {
         let path = entry?.path();
-        if path.is_dir() {
+        let metadata = fs::metadata(&path).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("{} cannot be inspected: {error}", path.display()),
+            )
+        })?;
+        if metadata.is_dir() {
             dirs.push(provider_dir(&path));
         }
     }

@@ -1,7 +1,8 @@
 //! Provider folder discovery against miniature repository trees.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use xtask::discover::discover;
 
@@ -52,4 +53,30 @@ fn missing_directory_is_an_error() {
 #[test]
 fn path_that_is_a_file_is_an_error() {
     assert!(discover(&providers_src("ok").join("lib.rs")).is_err());
+}
+
+#[cfg(unix)]
+fn dangling_dir_link(link: &Path, target: &Path) {
+    std::os::unix::fs::symlink(target, link).unwrap();
+}
+
+#[cfg(windows)]
+fn dangling_dir_link(link: &Path, target: &Path) {
+    std::os::windows::fs::symlink_dir(target, link).unwrap();
+}
+
+#[test]
+fn entry_that_cannot_be_inspected_is_an_error_not_skipped() {
+    let src = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("discover")
+        .join("dangling_link");
+    if src.exists() {
+        fs::remove_dir_all(&src).unwrap();
+    }
+    fs::create_dir_all(src.join("real")).unwrap();
+    dangling_dir_link(&src.join("broken"), &src.join("does_not_exist"));
+
+    let error = discover(&src).unwrap_err();
+
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
 }

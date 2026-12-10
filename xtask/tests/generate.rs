@@ -98,6 +98,20 @@ fn pipes_and_newlines_cannot_break_tables() {
 }
 
 #[test]
+fn names_and_urls_cannot_break_link_cells() {
+    let mut alpha = manifest("alpha.toml");
+    "Speech [beta] \\ | Co".clone_into(&mut alpha.name);
+    "https://example.com/a (b)/c|d".clone_into(&mut alpha.homepage);
+    let output = render(&[alpha]);
+    let expected =
+        "| [Speech \\[beta\\] \\\\ \\| Co](https://example.com/a%20%28b%29/c%7Cd) | Free";
+    assert!(
+        output.lines().any(|line| line.starts_with(expected)),
+        "{output}"
+    );
+}
+
+#[test]
 fn missing_capability_renders_an_empty_cell() {
     let mut alpha = manifest("alpha.toml");
     alpha.stt.as_mut().unwrap().capabilities.remove("sync");
