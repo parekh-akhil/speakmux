@@ -79,13 +79,17 @@ same list on every pull request, so a change that passes here should pass there.
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo xtask check-manifests
 cargo xtask gen-providers --check
 cargo deny check
 ```
+
+`--locked` makes Cargo fail instead of changing `Cargo.lock`, as CI does. If you
+changed a dependency on purpose, run the command once without it and commit the
+updated `Cargo.lock`.
 
 Then run this list in `web/`:
 
