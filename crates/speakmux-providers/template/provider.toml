@@ -38,7 +38,8 @@ docs = "https://example.com/docs/api"
 terms = "https://example.com/terms"
 # One of: none, bearer, header-key, basic, signed, token-exchange.
 auth = "bearer"
-# Number of the provider's GitHub tracking issue. Remove the line if none yet.
+# Number of the provider's GitHub tracking issue. Once the issue exists,
+# uncomment the line below and set the number.
 # tracking_issue = 123
 
 [stt.capabilities]

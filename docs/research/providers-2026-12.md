@@ -5,8 +5,13 @@ read from vendor pricing and docs pages on 2026-12-10 unless marked UNVERIFIED. 
 conversion, not a published rate. "Not found" for OpenAI compatibility means not found on the
 pages read, not a confirmed absence.
 
-Sections (numbered by topic, in the order the research finished): 1. Specialist speech vendors,
-5. Local engines usable from Rust, 3. Indian-language and regional providers, 4. OAuth routes, free routes and prior art, 2. Big clouds and LLM platforms.
+Sections:
+
+1. Specialist speech vendors
+2. Big clouds and LLM/inference platforms
+3. Indian-language and regional providers
+4. OAuth routes, unofficial free routes, prior art
+5. Local engines usable from Rust
 
 ## 1. Specialist speech vendors
 
@@ -78,60 +83,84 @@ murf.ai/api/docs/resources/faq.md, unrealspeech.com/pricing,
 docs.async.com/billing-pricing-2243956m0.md, sarvam.ai/api-pricing, hume.ai/pricing,
 resemble.ai/chatterbox, lmnt.com/pricing, deepgram.com/terms, elevenlabs.io/terms-of-use
 
-## 5. Local engines usable from Rust
+## 2. Big clouds and LLM/inference platforms
 
-Recommendation: the official `sherpa-onnx` crate, statically linked, as the single engine for
-local STT and TTS. Hindi is covered on both sides. Gujarati TTS has no clean answer.
+"/hr" figures are derived from per-minute list prices. "?" means not stated on the pages read.
 
-| Option | Latest release | Licence (code / weights) | Linking and build | Size | CPU speed | Hindi / Gujarati |
+### STT (non-streaming REST)
+
+| Provider | Model IDs | Free tier | Paid | Auth / base URL | OpenAI-compatible | hi / gu |
 |---|---|---|---|---|---|---|
-| sherpa-onnx (official crate) | 2.0.4, 2026-12-09 | Apache-2.0 / per model | Static by default; prebuilt libs fetched at build for Linux x64/aarch64, macOS x64/arm64, Windows x64/arm64; musl UNVERIFIED | static lib ~25 MB | Piper medium RTF 0.35, Kokoro RTF 3.2 on a Pi 4 | STT: Whisper incl. turbo. TTS: Hindi via Supertonic 3 and Piper voices; Gujarati not listed |
-| sherpa-rs (third-party) | 0.6.8, 2025-10-05 | MIT | Superseded by the official crate | | | |
-| whisper-rs | 0.16.0, 2026-03-12 | Unlicense / MIT | Compiles whisper.cpp; needs a C++ toolchain per target; static linking UNVERIFIED | turbo 1.62 GB, q5 574 MB | UNVERIFIED | Whisper languages |
-| transcribe-rs | 0.3.12, 2026-10-02 | MIT / per model | `onnx` (ort) and `whisper-cpp` features | per model | Parakeet int8 ~20x real time on Zen 3 | Parakeet v3 is 25 European languages; neither |
-| ort + Kokoro (Kokoros, kokoroxide) | ort 2.0.0-rc.15, no stable release | MIT/Apache / Apache-2.0 | Needs `espeak-rs` (GPL-3+) | 310 MB + 26 MB voices | slow on ARM | Hindi graded C; no Gujarati |
-| Piper / piper-rs | piper1-gpl 1.9.0, 2026-12-03 | GPL-3.0 / per voice | piper-rs bundles espeak-rs | | fast | hi_IN and gu_IN voices exist |
-| candle | 0.11.1, 2026-10-31 | MIT/Apache | Pure Rust | | none published | Whisper example lacks turbo; TTS models are large |
-| Supertonic 3 | 2026-04-29; upstream archived 2026-09-09 | MIT / OpenRAIL-M | ONNX, no espeak | ~99M params | none published | Hindi yes, Gujarati no |
-| KittenTTS 2 | no tagged release | Apache-2.0 / Stellon Labs Community License | ONNX | 8-83 MB | "real time on CPU" | Hindi listed; Gujarati UNVERIFIED |
-| MMS-TTS guj/hin | | CC-BY-NC 4.0 | VITS; sherpa documents a conversion | 36M params | UNVERIFIED | Both |
-| Indic Parler-TTS | | Apache-2.0, gated | Python only | 0.9B params | none | Both |
-| IndicConformer 600M | | MIT, gated | Python only | 600M params | UNVERIFIED | Both |
+| OpenAI | `gpt-transcribe` (current); `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` (shut down 2027-02-26) | None stated | gpt-transcribe $0.27/hr; whisper-1 $0.36/hr; 4o-mini $0.18/hr | Bearer; `api.openai.com/v1` | Native | yes / not in list |
+| Gemini API | `gemini-3.5-transcribe`; any audio-in model | Free-of-charge tier per model; limits shown only in AI Studio; free data used for training | ~$0.30/hr | `x-goog-api-key`; `generativelanguage.googleapis.com/v1beta/interactions` | No audio routes | ? / ? |
+| Google Cloud STT | `chirp_3`, `chirp_2`, `long`, `short` | V1: 60 min/month; V2: none | $0.96/hr; dynamic batch $0.18/hr | Service-account OAuth; regional hosts | No | yes / yes |
+| Azure Speech | real-time, fast, batch | F0: 5 h/month real-time | $1.00/hr real-time, $0.36 fast, $0.18 batch | UNVERIFIED | No | yes / yes |
+| AWS Transcribe | | 60 min/month for 12 months | $0.006/min batch (page example; confirm) | SigV4; batch is S3-based | No | yes / yes |
+| IBM Watson STT | `hi-IN_Telephony` etc. | Lite: 500 min/month | $1.20/hr | UNVERIFIED | No | yes (telephony) / no |
+| Groq | `whisper-large-v3`, `whisper-large-v3-turbo` | Free plan exists; limits UNVERIFIED; 25 MB file cap | $0.111/hr; turbo $0.04/hr | Bearer; `api.groq.com/openai/v1` | Yes | ? / ? |
+| Together | `openai/whisper-large-v3`, `nvidia/parakeet-tdt-0.6b-v3` | None stated | $0.09/hr | Bearer; `api.together.ai/v1` | Yes | ? / ? |
+| Fireworks | Possibly withdrawn; UNVERIFIED | | | | | |
+| DeepInfra | Whisper v3 and turbo, Qwen3-ASR, Voxtral | None stated | turbo $0.012/hr; v3 $0.027/hr | API key; `api.deepinfra.com/v1/openai` (audio paths UNVERIFIED) | UNVERIFIED | ? / ? |
+| Cloudflare Workers AI | `@cf/openai/whisper-large-v3-turbo`, `@cf/deepgram/nova-3` | 10,000 neurons/day recurring (~214 min/day of turbo, derived) | whisper $0.03/hr; nova-3 $0.31/hr | Bearer; `api.cloudflare.com/client/v4/accounts/{id}/ai/run/{model}` | No | ? / ? |
+| HF Inference Providers | e.g. `openai/whisper-large-v3:together` | Free users get no credits | Pass-through | Bearer `hf_`; `router.huggingface.co/v1` | Yes | model-dependent |
+| Mistral | `voxtral-mini-transcribe-3-0`, `voxtral-small-transcribe-3-0` | None (free mode returns HTTP 402) | $0.21/hr; small $0.24/hr | Bearer; `api.mistral.ai/v1/audio/transcriptions` | Path matches | yes / no |
+| xAI | `grok-voice-transcribe-2.0` | None stated | $0.10/hr | Bearer; `api.x.ai/v1/stt` | No | yes / not listed |
+| MiniMax | `asr-1.0` | None stated | $0.38/hr | Bearer; `api.minimax.io/v1/speech_to_text` | No | not listed |
+| OpenRouter | `openai/whisper-large-v3`, `microsoft/mai-transcribe-2`, others | None seen | Per model | Bearer; `openrouter.ai/api/v1` | Yes | model-dependent |
+| NVIDIA build | Parakeet, `nvidia/nemotron-transcribe`, Whisper v3 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | yes / no |
+| Replicate, fal.ai | Whisper variants | None | Per-second or unclear | UNVERIFIED | No | model-dependent |
+| SambaNova, Cerebras | No audio models | | | | | |
+
+### TTS (non-streaming REST)
+
+| Provider | Model IDs | Free tier | Paid per 1M chars | Auth / endpoint | OpenAI-compatible | hi / gu |
+|---|---|---|---|---|---|---|
+| OpenAI | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` (all shut down 2027-01-06) | None stated | $15; $30; ~$15 | Bearer; `/v1/audio/speech` | Native | yes / not in list |
+| Gemini API | `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts` | Free-of-charge tier; limits not published | Audio out $9/1M tokens flash, $6 lite; doubles 2027-01-01 | `x-goog-api-key`; `/v1beta/interactions`; WAV 24 kHz | No | yes / yes |
+| Google Cloud TTS | Chirp 3 HD, Neural2, WaveNet, Standard | Monthly: 4M chars Standard/WaveNet, 1M Neural2/Chirp 3 HD (from indexed copies) | $4; $16; $30 Chirp 3 HD | Service-account OAuth | No | yes / yes |
+| Azure Speech | `hi-IN-SwaraNeural`, `gu-IN-DhwaniNeural`, others | F0: 0.5M chars/month | $15 neural; $22 HD | UNVERIFIED | No | yes / yes |
+| AWS Polly | standard, neural, long-form, generative | 5M standard/month; 1M neural for 12 months | $4; $16; $100; $30 | SigV4 | No | yes / no |
+| IBM Watson TTS | | Lite: 10,000 chars/month | from $20 | UNVERIFIED | No | UNVERIFIED |
+| Groq | `canopylabs/orpheus-v1-english` (preview) | Limits UNVERIFIED | $22 | Bearer; `/openai/v1/audio/speech` | Yes | no / no |
+| Together | `hexgrad/Kokoro-82M`, Qwen3-TTS, Cartesia Sonic-3 | None stated | $4; $20; $65 | Bearer; `/v1/audio/speech` | Yes | ? / ? |
+| DeepInfra | Kokoro, Chatterbox multilingual, MiMo-V2.5-tts, Orpheus | MiMo listed at $0.00 | $0.99; $1.00; $0; $7 | API key; paths UNVERIFIED | UNVERIFIED | ? / ? |
+| Cloudflare | `@cf/myshell-ai/melotts`, `@cf/deepgram/aura-2-en` | Same 10k neurons/day | melotts $0.0002/audio min; aura-2 $30 | As STT | No | ? |
+| HF Inference Providers | e.g. `hexgrad/Kokoro-82M` | As STT | Pass-through | `router.huggingface.co/v1/audio/speech` | Yes | model-dependent |
+| Mistral | `voxtral-mini-tts-3-0` (preview) | None | $13 | Bearer; path inferred | Likely | ? / ? |
+| xAI | default voice `eve` | None stated | $15 | Bearer; `api.x.ai/v1/tts`; 60,000 chars max | No | yes / no |
+| MiniMax | `speech-2.8-hd`, `speech-2.8-turbo` | None stated | $100; $60 | Bearer; `api.minimax.io/v1/t2a_v2` | No | yes / no |
+| OpenRouter | ElevenLabs v3, Gemini TTS, Voxtral TTS, one `:free` model | One free model | Per model | Bearer; `/api/v1/audio/speech` | Yes | model-dependent |
+| NVIDIA build, Replicate, fal.ai | Magpie, Chatterbox, Kokoro, MiniMax | None or UNVERIFIED | $20-100 on fal | UNVERIFIED | No | ? / ? |
 
 ### Notes
 
-- STT: sherpa-onnx gives Whisper (tiny to large-v3, turbo, distil), Parakeet, Moonshine,
-  SenseVoice, Zipformer and VAD in one crate. Use Whisper turbo for Hindi and Gujarati; Gujarati
-  accuracy is expected to be weak (not measured).
-- TTS: Supertonic 3 for Hindi (31 languages, 24 kHz). English via Kokoro, Kitten or Piper with
-  the shipped lexicons.
-- sherpa-onnx 2.0 removed espeak-ng (PR #4055) to stay free of GPL. Voices that relied on it now
-  need a `lexicon.txt` or caller-supplied phonemes. Treat Piper hi_IN and gu_IN as not working out
-  of the box in 2.x (not tested).
-- piper-rs, Kokoros and kokoroxide link espeak-ng, which would make the combined binary GPL-3.
-  Keep them out of the core.
-- Gujarati TTS options, none clean: (1) MMS-TTS `guj` through sherpa VITS, non-commercial weights,
-  opt-in download; (2) Piper `gu_IN` with phonemes from a separate espeak-ng process; (3) Indic
-  Parler-TTS as a Python sidecar.
-- Model weights have their own licences (OpenRAIL-M, CC-BY-NC, CC BY-SA). Do not bundle; download
-  on first use with a licence notice. The download manager has to be built; sherpa does not fetch
-  models.
-- `sherpa-onnx-sys` downloads prebuilt archives at build time; set `SHERPA_ONNX_ARCHIVE_DIR` or
-  `SHERPA_ONNX_LIB_DIR` for offline or CI builds. Pin the exact version: 2.0 was a breaking
-  release six weeks ago.
-- Do not mix `ort` and static sherpa-onnx in one binary (inferred, untested).
-- Feature flags: `local-speech` on in the default release build; a lite build with
-  `--no-default-features` for cloud only; anything GPL ships as a separate helper executable.
+- Best genuinely free: Cloudflare Workers AI (10,000 neurons/day recurring, about 3.5 h of Whisper
+  turbo daily; not OpenAI-shaped). Gemini API free tier is the only free option confirmed for both
+  Hindi and Gujarati TTS (limits unpublished, free data used for training). Azure F0 and Google
+  Cloud TTS have recurring free quotas covering both languages but need a cloud account. Groq has
+  a free plan; limits not confirmed.
+- OpenAI is retiring its speech lineup: the three TTS models shut down 2027-01-06 with no
+  `/v1/audio/speech` successor named (migration target is Realtime-only), and four of five
+  transcription models shut down 2027-02-26, leaving `gpt-transcribe`. The OpenAI wire format
+  remains the de facto standard (Groq, Together, OpenRouter, HF, Mistral use it).
+- Gemini moved to a new Interactions endpoint; its 3.8 TTS prices double on 2027-01-01.
+- Mistral has no free API; Hugging Face free users get no credits.
+- OpenRouter routes both audio endpoints, OpenAI-compatible: one adapter reaches many models.
+- xAI STT at $0.10/hr is the cheapest first-party rate found, on its own `/v1/stt` shape.
+- Gujarati on clouds: STT and TTS on Google Cloud and Azure; STT only on AWS; TTS only on Gemini.
+- Auth shapes the gateway must support beyond a bearer key: custom header names, Basic, HMAC
+  signing (iFlytek), AWS SigV4, Google service-account OAuth, Krutrim JWT, Bhashini two-step.
 
 ### Sources
 
-crates.io/crates/sherpa-onnx, github.com/k2-fsa/sherpa-onnx (PR 4055, issues 3731 and 4257,
-release v2.0.0, rust-api-examples), k2-fsa.github.io/sherpa/onnx/tts, crates.io/crates/whisper-rs,
-github.com/cjpais/transcribe-rs, crates.io/crates/ort, github.com/lucasjinreal/Kokoros,
-github.com/OHF-Voice/piper1-gpl, github.com/thewh1teagle/piper-rs, github.com/huggingface/candle,
-huggingface.co/Supertone/supertonic-3, github.com/KittenML/KittenTTS,
-huggingface.co/facebook/mms-tts-guj, huggingface.co/ai4bharat/indic-parler-tts,
-huggingface.co/ai4bharat/indic-conformer-600m-multilingual
+developers.openai.com/api/docs (pricing, speech-to-text, text-to-speech), aistudio.google.com/docs,
+cloud.google.com/speech-to-text/pricing, cloud.google.com/text-to-speech/pricing,
+azure.microsoft.com pricing and prices.azure.com retail API, aws.amazon.com/transcribe/pricing,
+aws.amazon.com/polly/pricing, ibm.com/products/speech-to-text/pricing, console.groq.com/docs,
+together.ai/pricing, fireworks.ai/pricing, deepinfra.com/models,
+developers.cloudflare.com/workers-ai/platform/pricing, huggingface.co/docs/inference-providers,
+docs.mistral.ai, docs.grok.com, platform.minimax.io/docs, openrouter.ai/docs,
+build.nvidia.com/explore/speech, replicate.com/pricing, fal.ai/pricing
 
 ## 3. Indian-language and regional providers
 
@@ -279,81 +308,57 @@ github.com/speaches-ai/speaches, github.com/remsky/Kokoro-FastAPI, github.com/mu
 github.com/pipecat-ai/pipecat, github.com/livekit/agents, github.com/Portkey-AI/gateway,
 github.com/maximhq/bifrost
 
-## 2. Big clouds and LLM/inference platforms
+## 5. Local engines usable from Rust
 
-"/hr" figures are derived from per-minute list prices. "?" means not stated on the pages read.
+Recommendation: the official `sherpa-onnx` crate, statically linked, as the single engine for
+local STT and TTS. Hindi is covered on both sides. Gujarati TTS has no clean answer.
 
-### STT (non-streaming REST)
-
-| Provider | Model IDs | Free tier | Paid | Auth / base URL | OpenAI-compatible | hi / gu |
+| Option | Latest release | Licence (code / weights) | Linking and build | Size | CPU speed | Hindi / Gujarati |
 |---|---|---|---|---|---|---|
-| OpenAI | `gpt-transcribe` (current); `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` (shut down 2027-02-26) | None stated | gpt-transcribe $0.27/hr; whisper-1 $0.36/hr; 4o-mini $0.18/hr | Bearer; `api.openai.com/v1` | Native | yes / not in list |
-| Gemini API | `gemini-3.5-transcribe`; any audio-in model | Free-of-charge tier per model; limits shown only in AI Studio; free data used for training | ~$0.30/hr | `x-goog-api-key`; `generativelanguage.googleapis.com/v1beta/interactions` | No audio routes | ? / ? |
-| Google Cloud STT | `chirp_3`, `chirp_2`, `long`, `short` | V1: 60 min/month; V2: none | $0.96/hr; dynamic batch $0.18/hr | Service-account OAuth; regional hosts | No | yes / yes |
-| Azure Speech | real-time, fast, batch | F0: 5 h/month real-time | $1.00/hr real-time, $0.36 fast, $0.18 batch | UNVERIFIED | No | yes / yes |
-| AWS Transcribe | | 60 min/month for 12 months | $0.006/min batch (page example; confirm) | SigV4; batch is S3-based | No | yes / yes |
-| IBM Watson STT | `hi-IN_Telephony` etc. | Lite: 500 min/month | $1.20/hr | UNVERIFIED | No | yes (telephony) / no |
-| Groq | `whisper-large-v3`, `whisper-large-v3-turbo` | Free plan exists; limits UNVERIFIED; 25 MB file cap | $0.111/hr; turbo $0.04/hr | Bearer; `api.groq.com/openai/v1` | Yes | ? / ? |
-| Together | `openai/whisper-large-v3`, `nvidia/parakeet-tdt-0.6b-v3` | None stated | $0.09/hr | Bearer; `api.together.ai/v1` | Yes | ? / ? |
-| Fireworks | Possibly withdrawn; UNVERIFIED | | | | | |
-| DeepInfra | Whisper v3 and turbo, Qwen3-ASR, Voxtral | None stated | turbo $0.012/hr; v3 $0.027/hr | API key; `api.deepinfra.com/v1/openai` (audio paths UNVERIFIED) | UNVERIFIED | ? / ? |
-| Cloudflare Workers AI | `@cf/openai/whisper-large-v3-turbo`, `@cf/deepgram/nova-3` | 10,000 neurons/day recurring (~214 min/day of turbo, derived) | whisper $0.03/hr; nova-3 $0.31/hr | Bearer; `api.cloudflare.com/client/v4/accounts/{id}/ai/run/{model}` | No | ? / ? |
-| HF Inference Providers | e.g. `openai/whisper-large-v3:together` | Free users get no credits | Pass-through | Bearer `hf_`; `router.huggingface.co/v1` | Yes | model-dependent |
-| Mistral | `voxtral-mini-transcribe-3-0`, `voxtral-small-transcribe-3-0` | None (free mode returns HTTP 402) | $0.21/hr; small $0.24/hr | Bearer; `api.mistral.ai/v1/audio/transcriptions` | Path matches | yes / no |
-| xAI | `grok-voice-transcribe-2.0` | None stated | $0.10/hr | Bearer; `api.x.ai/v1/stt` | No | yes / not listed |
-| MiniMax | `asr-1.0` | None stated | $0.38/hr | Bearer; `api.minimax.io/v1/speech_to_text` | No | not listed |
-| OpenRouter | `openai/whisper-large-v3`, `microsoft/mai-transcribe-2`, others | None seen | Per model | Bearer; `openrouter.ai/api/v1` | Yes | model-dependent |
-| NVIDIA build | Parakeet, `nvidia/nemotron-transcribe`, Whisper v3 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | yes / no |
-| Replicate, fal.ai | Whisper variants | None | Per-second or unclear | UNVERIFIED | No | model-dependent |
-| SambaNova, Cerebras | No audio models | | | | | |
-
-### TTS (non-streaming REST)
-
-| Provider | Model IDs | Free tier | Paid per 1M chars | Auth / endpoint | OpenAI-compatible | hi / gu |
-|---|---|---|---|---|---|---|
-| OpenAI | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` (all shut down 2027-01-06) | None stated | $15; $30; ~$15 | Bearer; `/v1/audio/speech` | Native | yes / not in list |
-| Gemini API | `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts` | Free-of-charge tier; limits not published | Audio out $9/1M tokens flash, $6 lite; doubles 2027-01-01 | `x-goog-api-key`; `/v1beta/interactions`; WAV 24 kHz | No | yes / yes |
-| Google Cloud TTS | Chirp 3 HD, Neural2, WaveNet, Standard | Monthly: 4M chars Standard/WaveNet, 1M Neural2/Chirp 3 HD (from indexed copies) | $4; $16; $30 Chirp 3 HD | Service-account OAuth | No | yes / yes |
-| Azure Speech | `hi-IN-SwaraNeural`, `gu-IN-DhwaniNeural`, others | F0: 0.5M chars/month | $15 neural; $22 HD | UNVERIFIED | No | yes / yes |
-| AWS Polly | standard, neural, long-form, generative | 5M standard/month; 1M neural for 12 months | $4; $16; $100; $30 | SigV4 | No | yes / no |
-| IBM Watson TTS | | Lite: 10,000 chars/month | from $20 | UNVERIFIED | No | UNVERIFIED |
-| Groq | `canopylabs/orpheus-v1-english` (preview) | Limits UNVERIFIED | $22 | Bearer; `/openai/v1/audio/speech` | Yes | no / no |
-| Together | `hexgrad/Kokoro-82M`, Qwen3-TTS, Cartesia Sonic-3 | None stated | $4; $20; $65 | Bearer; `/v1/audio/speech` | Yes | ? / ? |
-| DeepInfra | Kokoro, Chatterbox multilingual, MiMo-V2.5-tts, Orpheus | MiMo listed at $0.00 | $0.99; $1.00; $0; $7 | API key; paths UNVERIFIED | UNVERIFIED | ? / ? |
-| Cloudflare | `@cf/myshell-ai/melotts`, `@cf/deepgram/aura-2-en` | Same 10k neurons/day | melotts $0.0002/audio min; aura-2 $30 | As STT | No | ? |
-| HF Inference Providers | e.g. `hexgrad/Kokoro-82M` | As STT | Pass-through | `router.huggingface.co/v1/audio/speech` | Yes | model-dependent |
-| Mistral | `voxtral-mini-tts-3-0` (preview) | None | $13 | Bearer; path inferred | Likely | ? / ? |
-| xAI | default voice `eve` | None stated | $15 | Bearer; `api.x.ai/v1/tts`; 60,000 chars max | No | yes / no |
-| MiniMax | `speech-2.8-hd`, `speech-2.8-turbo` | None stated | $100; $60 | Bearer; `api.minimax.io/v1/t2a_v2` | No | yes / no |
-| OpenRouter | ElevenLabs v3, Gemini TTS, Voxtral TTS, one `:free` model | One free model | Per model | Bearer; `/api/v1/audio/speech` | Yes | model-dependent |
-| NVIDIA build, Replicate, fal.ai | Magpie, Chatterbox, Kokoro, MiniMax | None or UNVERIFIED | $20-100 on fal | UNVERIFIED | No | ? / ? |
+| sherpa-onnx (official crate) | 2.0.4, 2026-12-09 | Apache-2.0 / per model | Static by default; prebuilt libs fetched at build for Linux x64/aarch64, macOS x64/arm64, Windows x64/arm64; musl UNVERIFIED | static lib ~25 MB | Piper medium RTF 0.35, Kokoro RTF 3.2 on a Pi 4 | STT: Whisper incl. turbo. TTS: Hindi via Supertonic 3 and Piper voices; Gujarati not listed |
+| sherpa-rs (third-party) | 0.6.8, 2025-10-05 | MIT | Superseded by the official crate | | | |
+| whisper-rs | 0.16.0, 2026-03-12 | Unlicense / MIT | Compiles whisper.cpp; needs a C++ toolchain per target; static linking UNVERIFIED | turbo 1.62 GB, q5 574 MB | UNVERIFIED | Whisper languages |
+| transcribe-rs | 0.3.12, 2026-10-02 | MIT / per model | `onnx` (ort) and `whisper-cpp` features | per model | Parakeet int8 ~20x real time on Zen 3 | Parakeet v3 is 25 European languages; neither |
+| ort + Kokoro (Kokoros, kokoroxide) | ort 2.0.0-rc.15, no stable release | MIT/Apache / Apache-2.0 | Needs `espeak-rs` (GPL-3+) | 310 MB + 26 MB voices | slow on ARM | Hindi graded C; no Gujarati |
+| Piper / piper-rs | piper1-gpl 1.9.0, 2026-12-03 | GPL-3.0 / per voice | piper-rs bundles espeak-rs | | fast | hi_IN and gu_IN voices exist |
+| candle | 0.11.1, 2026-10-31 | MIT/Apache | Pure Rust | | none published | Whisper example lacks turbo; TTS models are large |
+| Supertonic 3 | 2026-04-29; upstream archived 2026-09-09 | MIT / OpenRAIL-M | ONNX, no espeak | ~99M params | none published | Hindi yes, Gujarati no |
+| KittenTTS 2 | no tagged release | Apache-2.0 / Stellon Labs Community License | ONNX | 8-83 MB | "real time on CPU" | Hindi listed; Gujarati UNVERIFIED |
+| MMS-TTS guj/hin | | CC-BY-NC 4.0 | VITS; sherpa documents a conversion | 36M params | UNVERIFIED | Both |
+| Indic Parler-TTS | | Apache-2.0, gated | Python only | 0.9B params | none | Both |
+| IndicConformer 600M | | MIT, gated | Python only | 600M params | UNVERIFIED | Both |
 
 ### Notes
 
-- Best genuinely free: Cloudflare Workers AI (10,000 neurons/day recurring, about 3.5 h of Whisper
-  turbo daily; not OpenAI-shaped). Gemini API free tier is the only free option confirmed for both
-  Hindi and Gujarati TTS (limits unpublished, free data used for training). Azure F0 and Google
-  Cloud TTS have recurring free quotas covering both languages but need a cloud account. Groq has
-  a free plan; limits not confirmed.
-- OpenAI is retiring its speech lineup: the three TTS models shut down 2027-01-06 with no
-  `/v1/audio/speech` successor named (migration target is Realtime-only), and four of five
-  transcription models shut down 2027-02-26, leaving `gpt-transcribe`. The OpenAI wire format
-  remains the de facto standard (Groq, Together, OpenRouter, HF, Mistral use it).
-- Gemini moved to a new Interactions endpoint; its 3.8 TTS prices double on 2027-01-01.
-- Mistral has no free API; Hugging Face free users get no credits.
-- OpenRouter routes both audio endpoints, OpenAI-compatible: one adapter reaches many models.
-- xAI STT at $0.10/hr is the cheapest first-party rate found, on its own `/v1/stt` shape.
-- Gujarati on clouds: STT and TTS on Google Cloud and Azure; STT only on AWS; TTS only on Gemini.
-- Auth shapes the gateway must support beyond a bearer key: custom header names, Basic, HMAC
-  signing (iFlytek), AWS SigV4, Google service-account OAuth, Krutrim JWT, Bhashini two-step.
+- STT: sherpa-onnx gives Whisper (tiny to large-v3, turbo, distil), Parakeet, Moonshine,
+  SenseVoice, Zipformer and VAD in one crate. Use Whisper turbo for Hindi and Gujarati; Gujarati
+  accuracy is expected to be weak (not measured).
+- TTS: Supertonic 3 for Hindi (31 languages, 24 kHz). English via Kokoro, Kitten or Piper with
+  the shipped lexicons.
+- sherpa-onnx 2.0 removed espeak-ng (PR #4055) to stay free of GPL. Voices that relied on it now
+  need a `lexicon.txt` or caller-supplied phonemes. Treat Piper hi_IN and gu_IN as not working out
+  of the box in 2.x (not tested).
+- piper-rs, Kokoros and kokoroxide link espeak-ng, which would make the combined binary GPL-3.
+  Keep them out of the core.
+- Gujarati TTS options, none clean: (1) MMS-TTS `guj` through sherpa VITS, non-commercial weights,
+  opt-in download; (2) Piper `gu_IN` with phonemes from a separate espeak-ng process; (3) Indic
+  Parler-TTS as a Python sidecar.
+- Model weights have their own licences (OpenRAIL-M, CC-BY-NC, CC BY-SA). Do not bundle; download
+  on first use with a licence notice. The download manager has to be built; sherpa does not fetch
+  models.
+- `sherpa-onnx-sys` downloads prebuilt archives at build time; set `SHERPA_ONNX_ARCHIVE_DIR` or
+  `SHERPA_ONNX_LIB_DIR` for offline or CI builds. Pin the exact version: 2.0 was a breaking
+  release six weeks ago.
+- Do not mix `ort` and static sherpa-onnx in one binary (inferred, untested).
+- Feature flags: `local-speech` on in the default release build; a lite build with
+  `--no-default-features` for cloud only; anything GPL ships as a separate helper executable.
 
 ### Sources
 
-developers.openai.com/api/docs (pricing, speech-to-text, text-to-speech), aistudio.google.com/docs,
-cloud.google.com/speech-to-text/pricing, cloud.google.com/text-to-speech/pricing,
-azure.microsoft.com pricing and prices.azure.com retail API, aws.amazon.com/transcribe/pricing,
-aws.amazon.com/polly/pricing, ibm.com/products/speech-to-text/pricing, console.groq.com/docs,
-together.ai/pricing, fireworks.ai/pricing, deepinfra.com/models,
-developers.cloudflare.com/workers-ai/platform/pricing, huggingface.co/docs/inference-providers,
-docs.mistral.ai, docs.grok.com, platform.minimax.io/docs, openrouter.ai/docs,
-build.nvidia.com/explore/speech, replicate.com/pricing, fal.ai/pricing
+crates.io/crates/sherpa-onnx, github.com/k2-fsa/sherpa-onnx (PR 4055, issues 3731 and 4257,
+release v2.0.0, rust-api-examples), k2-fsa.github.io/sherpa/onnx/tts, crates.io/crates/whisper-rs,
+github.com/cjpais/transcribe-rs, crates.io/crates/ort, github.com/lucasjinreal/Kokoros,
+github.com/OHF-Voice/piper1-gpl, github.com/thewh1teagle/piper-rs, github.com/huggingface/candle,
+huggingface.co/Supertone/supertonic-3, github.com/KittenML/KittenTTS,
+huggingface.co/facebook/mms-tts-guj, huggingface.co/ai4bharat/indic-parler-tts,
+huggingface.co/ai4bharat/indic-conformer-600m-multilingual

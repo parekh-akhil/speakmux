@@ -5,7 +5,8 @@ minimal shell; the dashboard itself arrives in milestone 3.
 
 ## Requirements
 
-Node.js 22.22.2 or newer (developed and tested on Node 26) and npm.
+Node.js `^22.22.2`, `^24.15.0` or `>=26.0.0` (the `engines` field in `package.json`), and npm.
+It is developed and tested on Node 26.
 
 ## Scripts
 

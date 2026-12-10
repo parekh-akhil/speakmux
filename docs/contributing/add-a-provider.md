@@ -158,6 +158,7 @@ when you run the live tests again.
   price unit fits its kind (audio hours for STT, million characters for TTS).
 - For every `done` and `unsupported` capability, `tests.rs` contains a
   function with the required name.
+- A provider folder without a `provider.toml` is reported.
 
 The checker does not yet enforce the following. Reviewers check them by hand
 until the adapter work in milestone 2 lands:
