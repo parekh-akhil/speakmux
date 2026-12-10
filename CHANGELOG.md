@@ -20,11 +20,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A React and TypeScript skeleton in `web/` with lint, format check, type check and tests.
 - Contributor documents: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue forms, a
   pull request template and decision records in `docs/adr/`.
+- Continuous integration on GitHub Actions: formatting, lints, tests, documentation, provider
+  manifests, licences, the minimum supported Rust version, builds on five platforms and the web
+  checks. Dependabot proposes weekly updates for Cargo, npm and the workflows.
 
 ### Planned
 
 - A sponsor button (`.github/FUNDING.yml`), once the maintainer's sponsorship accounts exist.
 - Moving to TypeScript 7, once typescript-eslint supports it.
-- Continuous integration, in the next change.
 
 [Unreleased]: https://github.com/parekh-akhil/speakmux/commits/main
