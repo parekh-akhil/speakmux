@@ -21,3 +21,9 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+
+[workspace.dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std", "serde"] }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+toml = "1.2.3"

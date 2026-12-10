@@ -1,0 +1,25 @@
+schema = 1
+id = "example"
+name = "Example Speech"
+homepage = "https://example.com"
+docs = "https://example.com/docs"
+terms = "https://example.com/terms"
+auth = "header-key"
+tracking_issue = 12
+
+[stt.capabilities]
+sync = { status = "done", live_verified = "2026-12-20" }
+language_hint = { status = "planned", note = "after milestone 5" }
+
+[common.capabilities]
+error_mapping = { status = "partial", note = "quota errors not yet distinguished" }
+
+[[models]]
+id = "example-1"
+kind = "stt"
+group = "free"
+badge = "$200 credit"
+languages = ["en", "hi", "gu"]
+max_clip_seconds = 30
+input_formats = ["wav", "mp3"]
+price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }
