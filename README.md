@@ -29,10 +29,19 @@ configuration, not code.
 
 Streaming, WebSocket and realtime voice are planned after v1.
 
+## Project documents
+
+- [PROVIDERS.md](PROVIDERS.md): the status of every provider, generated from the provider manifests.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, what to check, and how to send a change.
+- [docs/design.md](docs/design.md): the v1 design.
+- [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we expect people to treat each other.
+- [SECURITY.md](SECURITY.md): how to report a security problem.
+
 ## Contributing
 
-Contribution guidelines, the provider status table and the "add a provider" guide arrive with the
-first milestone. Until then, ideas and provider requests are welcome in issues.
+Ideas and provider requests are welcome in issues. To change the code or the documents, read
+[CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License
 

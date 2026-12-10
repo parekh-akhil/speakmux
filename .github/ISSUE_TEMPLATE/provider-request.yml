@@ -1,0 +1,53 @@
+name: Provider request
+description: Ask for a speech-to-text or text-to-speech provider to be added.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [PROVIDERS.md](https://github.com/parekh-akhil/speakmux/blob/main/PROVIDERS.md) first, in case the provider is already listed.
+        You can also add a provider manifest yourself. See the add-a-provider guide in `docs/contributing/`.
+  - type: input
+    id: provider-name
+    attributes:
+      label: Provider name
+    validations:
+      required: true
+  - type: input
+    id: docs-url
+    attributes:
+      label: Documentation URL
+      description: The page that describes the provider's speech API.
+      placeholder: https://
+    validations:
+      required: true
+  - type: dropdown
+    id: capability
+    attributes:
+      label: What the provider offers
+      options:
+        - Speech-to-text
+        - Text-to-speech
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: free-tier
+    attributes:
+      label: Free tier details
+      description: Is there a free tier or signup credit? Say how much, and any limits. Write "none" if there is not.
+    validations:
+      required: true
+  - type: textarea
+    id: languages
+    attributes:
+      label: Languages
+      description: The languages the provider supports, or the ones you need.
+    validations:
+      required: true
+  - type: textarea
+    id: authentication
+    attributes:
+      label: Anything unusual about authentication
+      description: For example signed requests, a token exchange step, or a login that is not an API key. Write "none" if it is a plain API key.
+    validations:
+      required: false
