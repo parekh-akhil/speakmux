@@ -1,0 +1,421 @@
+//! Semantic validation rules for provider manifests.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use speakmux_core::manifest::{
+    Capability, Date, Kind, Manifest, PriceUnit, Rule, Status, Violation, parse, validate,
+};
+
+const VALID: &str = include_str!("fixtures/valid.toml");
+
+fn valid() -> Manifest {
+    parse(VALID).unwrap()
+}
+
+fn capability(status: Status, note: Option<&str>, verified: Option<Date>) -> Capability {
+    Capability {
+        status,
+        note: note.map(str::to_owned),
+        live_verified: verified,
+    }
+}
+
+fn set_stt(manifest: &mut Manifest, key: &str, value: Capability) {
+    manifest
+        .stt
+        .as_mut()
+        .unwrap()
+        .capabilities
+        .insert(key.to_owned(), value);
+}
+
+fn assert_single(violations: &[Violation], rule: Rule, key: &str) {
+    assert_eq!(
+        violations.len(),
+        1,
+        "expected one violation: {violations:?}"
+    );
+    assert_eq!(violations[0].rule, rule);
+    assert_eq!(violations[0].key, key);
+    assert!(!violations[0].message.is_empty());
+}
+
+#[test]
+fn valid_manifest_has_no_violations() {
+    assert_eq!(validate(&valid()), Vec::new());
+}
+
+#[test]
+fn schema_version() {
+    let mut manifest = valid();
+    manifest.schema = 2;
+
+    assert_single(&validate(&manifest), Rule::SchemaVersion, "schema");
+}
+
+#[test]
+fn invalid_id() {
+    for bad in [
+        "",
+        "-",
+        "my-provider",
+        "1provider",
+        "_provider",
+        "Example",
+        "my provider",
+        "caf\u{e9}",
+    ] {
+        let mut manifest = valid();
+        bad.clone_into(&mut manifest.id);
+
+        assert_single(&validate(&manifest), Rule::InvalidId, "id");
+    }
+}
+
+#[test]
+fn snake_case_ids_are_valid() {
+    for good in ["openai_compatible", "a", "groq2", "x_1_y"] {
+        let mut manifest = valid();
+        good.clone_into(&mut manifest.id);
+
+        assert_eq!(validate(&manifest), Vec::new(), "{good}");
+    }
+}
+
+#[test]
+fn no_speech_section() {
+    let mut manifest = valid();
+    manifest.stt = None;
+    manifest.tts = None;
+    manifest.models.clear();
+
+    assert_single(&validate(&manifest), Rule::NoSpeechSection, "stt");
+}
+
+#[test]
+fn unknown_capability() {
+    let mut manifest = valid();
+    set_stt(
+        &mut manifest,
+        "telepathy",
+        capability(Status::Unsupported, Some("not a thing"), None),
+    );
+
+    assert_single(
+        &validate(&manifest),
+        Rule::UnknownCapability,
+        "stt.capabilities.telepathy",
+    );
+}
+
+#[test]
+fn missing_capability() {
+    let mut manifest = valid();
+    manifest
+        .tts
+        .as_mut()
+        .unwrap()
+        .capabilities
+        .remove("speed")
+        .unwrap();
+
+    assert_single(
+        &validate(&manifest),
+        Rule::MissingCapability,
+        "tts.capabilities.speed",
+    );
+}
+
+#[test]
+fn missing_capability_in_common() {
+    let mut manifest = valid();
+    manifest.common.capabilities.remove("docs_page").unwrap();
+
+    assert_single(
+        &validate(&manifest),
+        Rule::MissingCapability,
+        "common.capabilities.docs_page",
+    );
+}
+
+#[test]
+fn note_required() {
+    for status in [Status::Partial, Status::Planned, Status::Unsupported] {
+        for note in [None, Some(""), Some("  \t")] {
+            let mut manifest = valid();
+            set_stt(&mut manifest, "sync", capability(status, note, None));
+
+            assert_single(
+                &validate(&manifest),
+                Rule::NoteRequired,
+                "stt.capabilities.sync",
+            );
+        }
+    }
+}
+
+#[test]
+fn note_not_required_for_done() {
+    let mut manifest = valid();
+    set_stt(
+        &mut manifest,
+        "sync",
+        capability(Status::Done, None, Some(Date::constant(2026, 12, 20))),
+    );
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn live_verified_required() {
+    let mut manifest = valid();
+    set_stt(&mut manifest, "sync", capability(Status::Done, None, None));
+
+    assert_single(
+        &validate(&manifest),
+        Rule::LiveVerifiedRequired,
+        "stt.capabilities.sync",
+    );
+}
+
+#[test]
+fn live_verified_not_allowed() {
+    for status in [Status::Planned, Status::Unsupported] {
+        let mut manifest = valid();
+        set_stt(
+            &mut manifest,
+            "sync",
+            capability(status, Some("why"), Some(Date::constant(2026, 12, 20))),
+        );
+
+        assert_single(
+            &validate(&manifest),
+            Rule::LiveVerifiedNotAllowed,
+            "stt.capabilities.sync",
+        );
+    }
+}
+
+#[test]
+fn live_verified_allowed_for_partial() {
+    let mut manifest = valid();
+    set_stt(
+        &mut manifest,
+        "sync",
+        capability(
+            Status::Partial,
+            Some("gaps"),
+            Some(Date::constant(2026, 12, 20)),
+        ),
+    );
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn model_kind_without_section() {
+    let mut manifest = valid();
+    manifest.stt = None;
+
+    assert_single(
+        &validate(&manifest),
+        Rule::ModelKindWithoutSection,
+        "models.example-1",
+    );
+}
+
+#[test]
+fn model_kind_without_tts_section() {
+    let mut manifest = valid();
+    manifest.tts = None;
+
+    assert_single(
+        &validate(&manifest),
+        Rule::ModelKindWithoutSection,
+        "models.example-voice-1",
+    );
+}
+
+#[test]
+fn duplicate_model() {
+    let mut manifest = valid();
+    let copy = manifest.models[0].clone();
+    manifest.models.push(copy);
+
+    assert_single(
+        &validate(&manifest),
+        Rule::DuplicateModel,
+        "models.example-1",
+    );
+}
+
+#[test]
+fn same_id_with_different_kind_is_not_duplicate() {
+    let mut manifest = valid();
+    let mut tts = manifest.models[1].clone();
+    "example-1".clone_into(&mut tts.id);
+    manifest.models.push(tts);
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn price_unit_mismatch() {
+    let mut manifest = valid();
+    manifest.models[0].price.as_mut().unwrap().unit = PriceUnit::InrPerMillionChars;
+
+    assert_single(
+        &validate(&manifest),
+        Rule::PriceUnitMismatch,
+        "models.example-1",
+    );
+}
+
+#[test]
+fn price_unit_mismatch_for_tts() {
+    let mut manifest = valid();
+    manifest.models[1].price.as_mut().unwrap().unit = PriceUnit::UsdPerAudioHour;
+
+    assert_single(
+        &validate(&manifest),
+        Rule::PriceUnitMismatch,
+        "models.example-voice-1",
+    );
+}
+
+#[test]
+fn reports_all_violations_not_just_first() {
+    let mut manifest = valid();
+    manifest.schema = 9;
+    "Bad Id".clone_into(&mut manifest.id);
+    manifest.models[0].kind = Kind::Tts;
+
+    let violations = validate(&manifest);
+
+    let rules: Vec<Rule> = violations.iter().map(|violation| violation.rule).collect();
+    assert_eq!(
+        rules,
+        [
+            Rule::SchemaVersion,
+            Rule::InvalidId,
+            Rule::SectionWithoutModel,
+            Rule::PriceUnitMismatch
+        ]
+    );
+}
+
+#[test]
+fn section_without_model() {
+    let mut manifest = valid();
+    manifest.models.retain(|model| model.kind != Kind::Stt);
+
+    assert_single(&validate(&manifest), Rule::SectionWithoutModel, "stt");
+}
+
+#[test]
+fn tts_section_without_model() {
+    let mut manifest = valid();
+    manifest.models.retain(|model| model.kind != Kind::Tts);
+
+    assert_single(&validate(&manifest), Rule::SectionWithoutModel, "tts");
+}
+
+#[test]
+fn invalid_price() {
+    for amount in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.01] {
+        let mut manifest = valid();
+        manifest.models[0].price.as_mut().unwrap().amount = amount;
+
+        assert_single(
+            &validate(&manifest),
+            Rule::InvalidPrice,
+            "models.example-1.price.amount",
+        );
+    }
+}
+
+#[test]
+fn zero_price_is_valid() {
+    let mut manifest = valid();
+    manifest.models[0].price.as_mut().unwrap().amount = 0.0;
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn empty_name() {
+    for blank in ["", "  \t"] {
+        let mut manifest = valid();
+        blank.clone_into(&mut manifest.name);
+
+        assert_single(&validate(&manifest), Rule::EmptyName, "name");
+    }
+}
+
+#[test]
+fn invalid_url() {
+    for bad in [
+        "",
+        "example.com",
+        "ftp://example.com",
+        "javascript:alert(1)",
+    ] {
+        for key in ["homepage", "docs", "terms"] {
+            let mut manifest = valid();
+            let field = match key {
+                "homepage" => &mut manifest.homepage,
+                "docs" => &mut manifest.docs,
+                _ => &mut manifest.terms,
+            };
+            bad.clone_into(field);
+
+            assert_single(&validate(&manifest), Rule::InvalidUrl, key);
+        }
+    }
+}
+
+#[test]
+fn http_url_is_valid() {
+    let mut manifest = valid();
+    "http://example.com".clone_into(&mut manifest.homepage);
+
+    assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn invalid_tracking_issue() {
+    let mut manifest = valid();
+    manifest.tracking_issue = Some(0);
+
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidTrackingIssue,
+        "tracking_issue",
+    );
+}
+
+#[test]
+fn invalid_limit() {
+    let mut manifest = valid();
+    manifest.models[0].max_clip_seconds = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidLimit,
+        "models.example-1.max_clip_seconds",
+    );
+
+    let mut manifest = valid();
+    manifest.models[0].max_bytes = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidLimit,
+        "models.example-1.max_bytes",
+    );
+
+    let mut manifest = valid();
+    manifest.models[1].max_chars = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidLimit,
+        "models.example-voice-1.max_chars",
+    );
+}

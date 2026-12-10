@@ -1,10 +1,12 @@
 # speakmux
 
+[![CI](https://github.com/parekh-akhil/speakmux/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parekh-akhil/speakmux/actions/workflows/ci.yml?query=branch%3Amain)
+
 **Every speech engine, one API.**
 
-speakmux is a self-hosted, open-source gateway that puts many speech-to-text and text-to-speech
-providers, cloud and local, behind one OpenAI-compatible API. Switch provider by changing
-configuration, not code.
+speakmux is a self-hosted, open-source AI gateway for voice AI: it puts many speech-to-text and
+text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Switch provider by
+changing configuration, not code.
 
 > **Status: design stage.** There is no usable release yet. This repository is public from the
 > first commit so the design and the work can be followed and discussed in the open.
@@ -29,10 +31,19 @@ configuration, not code.
 
 Streaming, WebSocket and realtime voice are planned after v1.
 
+## Project documents
+
+- [PROVIDERS.md](PROVIDERS.md): the status of every provider, generated from the provider manifests.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, what to check, and how to send a change.
+- [docs/design.md](docs/design.md): the v1 design.
+- [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we expect people to treat each other.
+- [SECURITY.md](SECURITY.md): how to report a security problem.
+
 ## Contributing
 
-Contribution guidelines, the provider status table and the "add a provider" guide arrive with the
-first milestone. Until then, ideas and provider requests are welcome in issues.
+Ideas and provider requests are welcome in issues. To change the code or the documents, read
+[CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License
 

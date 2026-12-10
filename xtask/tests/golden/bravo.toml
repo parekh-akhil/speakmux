@@ -1,0 +1,39 @@
+schema = 1
+id = "bravo"
+name = "Bravo Voice"
+homepage = "https://bravo.example.com"
+docs = "https://bravo.example.com/docs"
+terms = "https://bravo.example.com/terms"
+auth = "bearer"
+
+[stt.capabilities]
+sync = { status = "done", live_verified = "2026-12-20" }
+language_hint = { status = "done", live_verified = "2026-12-20" }
+language_detect = { status = "done", live_verified = "2026-12-20" }
+prompt = { status = "done", live_verified = "2026-12-20" }
+word_timestamps = { status = "done", live_verified = "2026-12-20" }
+verbose = { status = "partial", note = "first line\nsecond line" }
+confidence = { status = "done", live_verified = "2026-12-20" }
+max_clip = { status = "unsupported", note = "the provider has no clip limit" }
+
+[common.capabilities]
+error_mapping = { status = "done", live_verified = "2026-12-20" }
+quota_detection = { status = "done", live_verified = "2026-12-20" }
+multi_credential = { status = "planned", note = "after milestone 5" }
+outbound_proxy = { status = "done", live_verified = "2026-12-20" }
+passthrough = { status = "done", live_verified = "2026-12-20" }
+cost_estimate = { status = "partial", note = "list price only" }
+recorded_tests = { status = "done", live_verified = "2026-12-20" }
+live_test = { status = "planned", note = "needs a paid key" }
+docs_page = { status = "done", live_verified = "2026-12-20" }
+
+[[models]]
+id = "bravo-fast"
+kind = "stt"
+group = "paid"
+
+[[models]]
+id = "bravo-best"
+kind = "stt"
+group = "paid"
+badge = "pay as you go"

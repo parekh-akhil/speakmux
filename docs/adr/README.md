@@ -1,0 +1,44 @@
+# Decision records
+
+A decision record, also called an ADR (architecture decision record), is a short
+page that explains one choice the project made: what the situation was, what was
+decided, and what follows from it. The code shows what we built. A record shows
+why, so a new contributor does not have to guess or reopen the same question.
+
+## When to add one
+
+Add a record when a choice:
+
+- is hard or costly to reverse, such as a language, a storage format or a public
+  interface;
+- affects how contributors work, such as how provider status is tracked;
+- rules something out on purpose, so people stop proposing it.
+
+Do not add a record for a routine change that the code and the pull request
+already explain.
+
+## How to add one
+
+1. Copy the newest record and give it the next number and a short name, for
+   example `0004-short-name.md`.
+2. Fill in the four sections below. Keep each one short.
+3. Add it to the list on this page in the same pull request.
+
+A record is not rewritten when the project changes its mind. Add a new record
+that replaces it, set the old one's status to `Superseded by 000N`, and link
+the two.
+
+## Sections
+
+- **Status:** `Proposed`, `Accepted` or `Superseded by` another record.
+- **Context:** the situation and the options that were considered.
+- **Decision:** what was chosen.
+- **Consequences:** what becomes easier, what becomes harder, and what we accept.
+
+## Records
+
+| Record | Decision |
+| --- | --- |
+| [0001](0001-rust-core-react-ui.md) | Write the core in Rust and the dashboard in React |
+| [0002](0002-provider-manifests.md) | Track each provider's status in a manifest checked by CI |
+| [0003](0003-bring-your-own-key.md) | Bring your own key: no hosted service that shares provider keys |

@@ -1,0 +1,14 @@
+[package]
+name = "speakmux"
+description = "Command line for speakmux, a self-hosted speech-to-text and text-to-speech gateway. The gateway itself is not built yet; this release prints its version."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
