@@ -1,0 +1,14 @@
+[package]
+name = "speakmux"
+description = "Self-hosted gateway for speech-to-text and text-to-speech providers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }

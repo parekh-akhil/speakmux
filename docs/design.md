@@ -1,0 +1,398 @@
+# speakmux: design (v1)
+
+Status: approved 2026-12-10. Project name: `speakmux` (chosen by the owner; free on
+GitHub, crates.io, npm, PyPI and Docker Hub when checked on 2026-12-10; trademark registers not
+searched). Tagline: "Every speech engine, one API."
+Research behind this design: [providers-2026-12.md](research/providers-2026-12.md).
+
+Items marked **(call)** were decided by the author of this document, not by the project owner,
+and can be overruled.
+
+## 1. Intent
+
+Building a voice feature today means choosing a speech provider, writing glue code against its
+API, and rewriting that glue when switching. The owner hit this moving between Deepgram, YourVoic,
+MiniMax and Gnani for a voice assistant.
+
+The gateway is a self-hosted service that puts many speech-to-text (STT) and text-to-speech (TTS)
+providers, cloud and local, behind one API. Switching provider is a configuration change. A
+built-in playground lets a user compare providers on latency, cost and accuracy before choosing.
+It is the owner's first public open-source project, so the repository must stay clean, documented
+and easy to contribute to from the first commit.
+
+Positioning: a speech-first gateway with local engines and a comparison playground. General LLM
+gateways (9router, LiteLLM, Bifrost) already route audio endpoints; none found combines native
+adapters for the long tail of speech vendors, built-in local engines and side-by-side comparison.
+
+## 2. Goals, non-goals, anti-goals
+
+Goals for v1:
+
+1. One OpenAI-compatible API for STT and TTS, clip in and text out (no streaming).
+2. 13 provider adapters (section 6), each behind the same trait.
+3. Local offline STT and TTS in the default build.
+4. Fallback chains with deadlines, selectable per language.
+5. A dashboard with STT and TTS as separate areas, providers grouped Free and Paid in each, and a
+   playground in each.
+6. Outbound proxy support and pass-through of provider-native APIs.
+7. A machine-checked record of what every provider supports and what remains.
+8. Single binary per platform, with the dashboard embedded.
+
+Non-goals for v1 (planned later):
+
+- Streaming and WebSocket STT or TTS, realtime voice.
+- OAuth or subscription logins (Codex, Grok Build).
+- Azure, Google Cloud and AWS adapters (service-account OAuth and SigV4), Smallest, Krutrim,
+  Speechmatics, Gladia, Cartesia, Edge TTS and other unofficial routes.
+- A TTS reply cache and background re-voicing (present in the owner's earlier private speech
+  service; port after v1).
+- Voice cloning, diarization, translation, batch jobs for long files.
+- Multi-user accounts, teams, billing.
+- Being a drop-in replacement for the owner's earlier private speech service; the owner's own
+  applications move over after v1.
+
+Anti-goals (would make the project a failure even if it works):
+
+- A hosted service that shares one provider key among users. Several vendors' terms forbid
+  reselling or hosting their API (Deepgram, ElevenLabs, Sarvam, Smallest). The gateway is
+  bring-your-own-key only.
+- Unfinished or undocumented code on `main`: `todo!()`, commented-out code, adapters that claim
+  features they do not have.
+- Marketing it as "faster". The gateway adds about a millisecond; providers take hundreds. The
+  honest claims are one small binary, low memory, and provider portability.
+
+## 3. Constraints
+
+- Core in Rust; frontend in React with TypeScript. Decided by the owner.
+- New repository, separate from the owner's other projects.
+- Targets: Linux x86_64 and aarch64 (glibc), macOS x86_64 and arm64, Windows x86_64.
+- No GPL code linked into the binary. Model weights are never bundled; they are downloaded on
+  first use with their licence shown.
+- Tests must run without any paid key.
+- Licence: Apache-2.0 **(call)**. It matches sherpa-onnx and carries a patent grant.
+
+## 4. Approaches considered
+
+Implementation language:
+
+| Option | For | Against |
+|---|---|---|
+| Python, grown from the owner's earlier private speech service | Reuses working code and tests; local models are native | Heavy install, large image, no single binary |
+| TypeScript, like 9router | `npx` install, one language with the UI | Full rewrite; local models need a sidecar |
+| Go | Single binary | Full rewrite; local models need a sidecar |
+| **Rust core + React UI (chosen by the owner)** | Single small binary with embedded UI, low memory, local models link in through sherpa-onnx | Full rewrite; smaller contributor pool for adapters, offset by a template adapter and shared test suite |
+
+Tracking what is done per provider:
+
+| Option | For | Against |
+|---|---|---|
+| **Manifest per provider, checked by CI (chosen)** | Cannot drift from the code; generates the public status table and dashboard badges | A day or two of tooling |
+| Hand-written checklist | No tooling | Drifts silently |
+| GitHub issues only | Good for discussion | Not versioned with the code, not checkable |
+
+Local engines:
+
+| Option | For | Against |
+|---|---|---|
+| **sherpa-onnx, static (chosen) (call)** | One Apache-2.0 library for STT and TTS, prebuilt for every target, no GPL | Fast-moving; 2.0 was a breaking release; pin the version |
+| whisper-rs plus a Kokoro crate | Familiar models | C++ toolchain per target; Kokoro crates link GPL espeak-ng |
+| candle | Pure Rust | No Whisper turbo, TTS models too large |
+
+## 5. Architecture
+
+```
+client app ──► /v1/audio/transcriptions, /v1/audio/speech   (unified API)
+vendor SDK ──► /passthrough/{provider}/...                  (native API, unchanged)
+browser    ──► /  (dashboard + playground, embedded)  and  /admin/api/...
+
+            ┌──────────────── server (axum) ────────────────┐
+            │ auth · routing · chain engine · usage log     │
+            └──────┬──────────────────────────┬─────────────┘
+                   │ SttProvider / TtsProvider traits
+        cloud adapters (HTTP, via outbound proxy)     local adapter (sherpa-onnx)
+```
+
+Cargo workspace **(call)**:
+
+| Crate | Holds |
+|---|---|
+| `speakmux-core` | Request and response types, `SttProvider` and `TtsProvider` traits, error type, chain engine, audio helpers, config schema |
+| `speakmux-providers` | One module per cloud provider, each with its `provider.toml` |
+| `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
+| `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
+| `speakmux` (binary) | Command line: `serve`, `check-config`, `models` |
+| `xtask` | Manifest validation, `PROVIDERS.md` generation |
+| `web/` | React + Vite + TypeScript dashboard and playground |
+
+### 5.1 Public API
+
+OpenAI wire format, so existing OpenAI SDKs work by changing the base URL.
+
+- `POST /v1/audio/transcriptions`: multipart `file`, `model`, optional `language`, `prompt`,
+  `response_format` (`json`, `text`, `verbose_json`).
+- `POST /v1/audio/speech`: JSON `model`, `input`, `voice`, optional `response_format` (`wav`,
+  `pcm`, `mp3`, `opus` where the provider supports it), `speed`.
+- `GET /v1/models`: every usable `provider/model` and every chain.
+- `GET /v1/audio/voices?model=...`: voices for a TTS model.
+- `GET /health`.
+
+`model` is either `provider/model` (for example `deepgram/nova-3`) or the name of a chain (for
+example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
+`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`. Errors use the OpenAI error shape with a stable
+gateway `code` (`provider_timeout`, `provider_auth`, `provider_quota`, `unsupported_language`,
+`unsupported_format`, `input_too_large`, `chain_exhausted`).
+
+Voice and language for TTS **(call)**:
+
+- The config defines named voice aliases, each mapping to one voice per provider (and optionally
+  per language), as the presets in the owner's earlier private speech service do. A chain step may also fix its own voice.
+- `voice` in a request is resolved in this order: an alias name; otherwise, when `model` is
+  `provider/model`, a raw provider voice id passed through; otherwise, when `model` is a chain,
+  each step's own default voice. An unknown voice with a `provider/model` is a 400 error.
+- `GET /v1/audio/voices?model=<chain>` returns the aliases; with `provider/model` it returns that
+  provider's voices.
+- The speech request accepts an optional `language` field, a gateway extension to the OpenAI
+  shape. When absent, the language is detected from the script of the input text (Devanagari is
+  Hindi, Gujarati script is Gujarati, otherwise the chain's default language). The resolved
+  language selects the chain variant and is passed to providers that need it.
+
+Clients authenticate with gateway API keys (`Authorization: Bearer`), created in the dashboard and
+stored hashed.
+
+### 5.2 Provider traits
+
+Each adapter implements `SttProvider`, `TtsProvider` or both. A provider declares, per model,
+its limits (max clip seconds, max bytes, max characters, accepted input formats, output formats,
+languages). The core enforces limits before calling, splits long TTS text into chunks at sentence
+boundaries and joins the audio, and maps every provider failure to the shared error type.
+
+An STT clip over a model's limit is not split **(call)**: that step fails with `input_too_large`
+and the chain moves to the next step. "Max clip handling" in the manifest means this check.
+
+Authentication is part of the adapter, not the core: an adapter receives its credential and a
+prepared HTTP client and builds its own requests. This keeps room for header keys, Basic auth,
+signed requests and token exchange without changing the trait.
+
+One generic `openai-compatible` adapter serves OpenAI, Groq, Together, OpenRouter, Mistral and
+self-hosted servers; each is a preset (base URL, model list, prices) rather than new code.
+
+### 5.3 Chains
+
+A chain is an ordered list of `provider/model` steps with a per-step deadline and an overall
+deadline. On timeout or a retryable error the next step runs. A chain may define per-language
+variants (`en`, `hi`, `gu`, default). For STT a chain may enable the language retry carried over
+from the owner's earlier private speech service: when the detected language is outside the configured set, the clip is
+re-run forced to each configured language and the most confident result is kept.
+The retry runs inside one step, against the same model, and counts against that step's deadline.
+It is allowed only on a model whose manifest marks confidence score and language auto-detect as
+`done`; enabling it elsewhere is a config error at start **(call)**. Confidence is therefore an
+optional field of the STT result, never compared across providers.
+
+A provider may hold several credentials; on an auth or quota error the next credential is tried
+before the chain moves on.
+
+### 5.4 Configuration and storage
+
+- `config.toml` is the source of truth for providers, chains, proxies and server settings. The
+  dashboard edits the same file and preserves comments. Editing the file by hand and reloading
+  gives the same result as using the dashboard.
+- Secrets live in `secrets.toml` (owner-only permissions) or are referenced as `env:NAME`. They
+  are never written to logs or returned by the admin API after entry. **(call)**
+- A SQLite file holds the usage log and saved playground runs.
+- The server binds `127.0.0.1` by default. The dashboard needs an admin password set on first run.
+  **(call)**
+
+### 5.5 Proxies
+
+- Outbound: named HTTP, HTTPS or SOCKS5 proxies in the config; a provider or a single credential
+  can be assigned one. All calls for that provider, including pass-through, use it.
+- Pass-through: `/passthrough/{provider}/{path}` forwards the request to the provider's native
+  API unchanged, replacing the client's gateway key with the stored provider credential. It is
+  logged and uses the outbound proxy; it has no fallback. HTTP only in v1; WebSocket upgrade is
+  refused with a clear error. Available for providers whose auth is a static header.
+
+### 5.6 Local engines
+
+sherpa-onnx, statically linked, exact version pinned. Models: Whisper (tiny to large-v3-turbo)
+for STT; Kokoro (English) and Supertonic 3 (Hindi and 30 other languages) for TTS. A download
+manager fetches models on first use into a models directory, verifies checksums, and shows each
+model's licence. Local Gujarati TTS is `unsupported` in v1 (the available weights are
+non-commercial or need GPL code).
+
+Builds: the default release includes `local-speech`; a lite build without it is published for
+small targets and for contributors who only touch cloud adapters.
+
+### 5.7 Audio handling **(call)**
+
+- The playground records 16 kHz mono WAV in the browser, so the server needs no Opus decoder.
+- The server decodes WAV, MP3, FLAC and Ogg Vorbis for resampling to what a provider or local
+  engine needs. Other formats are forwarded as-is to providers that accept them and rejected with
+  `unsupported_format` otherwise.
+- TTS output: WAV and PCM are always available (converted in the core). MP3 and Opus are returned
+  only when the provider produces them natively.
+
+### 5.8 Dashboard and playground
+
+```
+Speech-to-Text                          Text-to-Speech
+├─ Providers (Free | Paid)              ├─ Providers (Free | Paid)
+├─ Chains                               ├─ Chains
+└─ Playground                           └─ Playground
+Settings: Gateway API keys · Outbound proxies · Pass-through · Usage · Local models
+```
+
+- Grouping: Free means usable without paying (local engine, recurring free quota, or signup
+  credit) with a badge saying which; Paid means payment from the first request. The group is
+  recorded per capability in the manifest, so a provider can be Free for STT and Paid for TTS.
+- STT playground: press Speak, press again to stop; the clip is sent to every selected provider.
+  Each result shows transcript, detected language, latency and estimated cost. If the user enters
+  the reference text, word error rate is shown per provider.
+- TTS playground: type text, pick providers and voices, press Generate. Each result shows a
+  player, latency, audio length and estimated cost, with an optional 1 to 5 rating saved locally.
+- Usage: per request time, kind, provider, model, audio seconds or characters, latency, outcome
+  and estimated cost. Audio and text are not stored unless the user turns that on.
+
+Cost estimates come from prices recorded in each manifest with an "as of" date.
+
+## 6. Providers in v1
+
+| Adapter | STT | TTS | Group |
+|---|---|---|---|
+| Local (sherpa-onnx) | yes | yes | Free |
+| OpenAI-compatible (OpenAI, Groq, Together, OpenRouter, Mistral, self-hosted) | yes | yes | Free (Groq) / Paid |
+| Deepgram | yes | yes | Free (credit) |
+| Gemini API | yes | yes | Free |
+| Cloudflare Workers AI | yes | yes | Free |
+| Gnani Vachana | yes | yes | Free (credit) |
+| Sarvam | yes | yes | Free (credit) |
+| YourVoic | yes | yes | Free (monthly) |
+| AssemblyAI | yes | yes | Free (credit) |
+| ElevenLabs | yes | yes | Free (non-commercial) / Paid |
+| Soniox | yes | yes | Paid |
+| MiniMax | yes | yes | Paid |
+| xAI | yes | yes | Paid |
+
+Known provider limits the adapters must handle: Sarvam and Gnani sync STT about 30 s; TTS input
+limits of 2,048 (Gnani) and 2,500 (Sarvam) characters; Gemini uses its Interactions endpoint and
+returns 24 kHz WAV; Cloudflare is not OpenAI-shaped; AssemblyAI async STT needs polling.
+
+## 7. Provider manifests and status tracking
+
+Each adapter folder has a `provider.toml`:
+
+- identity: id, name, homepage, docs URL, terms URL, auth scheme;
+- per capability a status of `done`, `partial`, `planned` or `unsupported`, with a note when not
+  `done`;
+- per model: limits, languages, formats, price and "as of" date, Free or Paid group and badge.
+
+Capabilities tracked:
+
+- STT: sync transcription, language hint, language auto-detect, prompt or keywords, word
+  timestamps, verbose response, confidence score, max clip handling.
+- TTS: synthesis, voice list, speed, each output format, long-text chunking.
+- Common: error mapping, rate-limit and quota detection, multiple credentials, outbound proxy,
+  pass-through, cost estimate, recorded-response tests, live test, documentation page.
+
+Rules enforced by `cargo xtask check-manifests` in CI:
+
+1. Every adapter has a manifest and every manifest has an adapter.
+2. A capability marked `done` has a passing conformance test with that capability's tag.
+3. A capability marked `unsupported` returns the matching typed error, also tested.
+4. `PROVIDERS.md` and the dashboard badges are generated from the manifests; CI fails if the
+   committed `PROVIDERS.md` is out of date.
+
+Release bar for v1 **(call)**. For an adapter to ship, these must be `done`: sync
+transcription, language hint, max clip handling (STT); synthesis, voice list, WAV output,
+long-text chunking (TTS); error mapping, rate-limit and quota detection, outbound proxy, cost
+estimate, recorded-response tests, live test, documentation page. Everything else may be
+`planned` or `unsupported`. If verification shows a provider cannot meet the bar for STT or TTS
+(for example a free tier without STT, or a retired model), that side ships as `unsupported` with
+the reason, or the adapter moves to the next release; neither blocks v1.
+
+Recordings for the conformance suite are captured from real provider responses using the owner's
+accounts (MiniMax in hand; the owner will sign up for the rest and renew the expired xAI key).
+
+A capability is marked `done` only after both of these pass against the real provider (decided
+by the owner): a smoke test (one live call per capability through the adapter) and an end-to-end
+test (the same call through the running gateway: public API, chain, usage log, and the
+playground). Passing recorded-response tests alone leaves it at `partial`. The manifest records
+the date of the last passing live run per capability.
+
+Each provider also has one GitHub tracking issue that links to its manifest, for discussion.
+
+## 8. Standards
+
+Code:
+
+- Rust: `rustfmt`; `clippy` with warnings as errors; no `unwrap`, `expect` or `panic!` outside
+  tests; typed errors (`thiserror`); `cargo-deny` for licences and advisories; minimum supported
+  Rust version stated and tested.
+- Frontend: TypeScript strict mode, ESLint, Prettier; no `any`.
+- No `todo!()`, `unimplemented!()`, `dbg!` or commented-out code on `main` (checked in CI).
+  Unfinished work is recorded as `planned` or `partial` in a manifest.
+
+Tests:
+
+- Unit tests for the core (chain engine, chunking, error mapping, config).
+- A shared conformance suite that every adapter runs against recorded provider responses, so no
+  key is needed. Recordings are scrubbed of secrets.
+- Live tests behind a flag, run by maintainers with real keys before a release.
+- Frontend component tests and one end-to-end run of each playground against a fake provider.
+
+Documentation:
+
+- Every public Rust item has a doc comment (`#![deny(missing_docs)]` on library crates), including
+  an example on each trait and a "how errors arise" note on fallible functions.
+- Exported TypeScript functions, components and types have TSDoc comments.
+- The API is described by an OpenAPI document generated from the code and served at `/docs`.
+- User documentation in `docs/`: install, configuration reference, one page per provider
+  (generated skeleton from the manifest plus hand-written notes), chains, proxies, playground,
+  local models.
+- Contributor documentation: `CONTRIBUTING.md`, an "add a provider" guide with a template
+  adapter, architecture overview, and decision records in `docs/adr/`.
+- A documentation change is part of the same pull request as the code change; the pull request
+  template has a checkbox for it.
+
+Repository:
+
+- `README.md`, `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md` (Keep a Changelog),
+  issue and pull request templates, conventional commits, semantic versioning.
+- README and repository description spell out "speech-to-text" and "text-to-speech" and include
+  "OpenAI-compatible", "Whisper", "TTS", "ASR", "AI gateway", "voice AI" and "self-hosted".
+  GitHub topics: `speech-to-text`, `text-to-speech`, `tts`, `asr`, `whisper`,
+  `openai-compatible`, `ai-gateway`, `voice-ai`, `voice-agent`, `self-hosted`, `rust`.
+- CI on every pull request: format, lint, tests, manifest check, docs build, licence check,
+  frontend lint and tests, and builds for all targets.
+- Releases: binaries for all targets (default and lite), a Docker image, checksums.
+- The repository is public from the first commit (decided by the owner), on the owner's GitHub
+  account, as `speakmux`. The crates.io and npm names are reserved the same day
+  the repository is created.
+- Funding: a `.github/FUNDING.yml` gives the repository a Sponsor button. GitHub Sponsors for
+  recurring support and Buy Me a Coffee for one-off support, linked from the README and the
+  dashboard's About page; Open Collective is added if funds ever need to be shared among
+  contributors **(call)**. Donations fund the project; they never buy access to a provider key
+  (see anti-goals). Payout availability for the owner's country is checked when the accounts are
+  set up.
+
+## 9. Order of work
+
+The implementation plan should be written per milestone; each ends with CI green and docs updated.
+
+1. Repository skeleton, standards, CI, manifest schema and `xtask`, template adapter.
+2. Core types, traits, chain engine, config; the OpenAI-compatible adapter; the public API.
+3. Admin API and dashboard shell: providers, credentials, gateway keys, chains.
+4. STT and TTS playgrounds, usage log, cost estimates.
+5. The remaining eleven cloud adapters.
+6. Local engines and the model download manager.
+7. Outbound proxies and pass-through.
+8. Release packaging, user documentation, first public release.
+
+## 10. Left to the builder
+
+- Crate choices inside the stated stack (HTTP client, SQLite binding, audio decoding, embedding
+  the UI), provided licences pass `cargo-deny`.
+- Internal module layout within each crate.
+- Dashboard visual design, within the structure in 5.8.
+- The exact `provider.toml` schema and conformance test tagging.
+- Verifying, per provider, the facts marked UNVERIFIED in the research file before coding its
+  adapter, and recording the result in the manifest.

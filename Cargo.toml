@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/speakmux-core", "crates/speakmux-providers", "crates/speakmux", "xtask"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/parekh-akhil/speakmux"
+rust-version = "1.100"
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
