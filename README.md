@@ -1,10 +1,12 @@
 # speakmux
 
+[![CI](https://github.com/parekh-akhil/speakmux/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parekh-akhil/speakmux/actions/workflows/ci.yml?query=branch%3Amain)
+
 **Every speech engine, one API.**
 
-speakmux is a self-hosted, open-source gateway that puts many speech-to-text and text-to-speech
-providers, cloud and local, behind one OpenAI-compatible API. Switch provider by changing
-configuration, not code.
+speakmux is a self-hosted, open-source AI gateway for voice AI: it puts many speech-to-text and
+text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Switch provider by
+changing configuration, not code.
 
 > **Status: design stage.** There is no usable release yet. This repository is public from the
 > first commit so the design and the work can be followed and discussed in the open.
