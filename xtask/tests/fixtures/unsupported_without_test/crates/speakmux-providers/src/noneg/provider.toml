@@ -1,0 +1,58 @@
+schema = 1
+id = "noneg"
+name = "Example Speech"
+homepage = "https://example.com"
+docs = "https://example.com/docs"
+terms = "https://example.com/terms"
+auth = "header-key"
+tracking_issue = 12
+
+[stt.capabilities]
+sync = { status = "done", live_verified = "2026-12-20" }
+language_hint = { status = "done", live_verified = "2026-12-20" }
+language_detect = { status = "planned", note = "after milestone 5" }
+prompt = { status = "unsupported", note = "the provider has no prompt parameter" }
+word_timestamps = { status = "partial", note = "segment level only" }
+verbose = { status = "done", live_verified = "2026-12-20" }
+confidence = { status = "unsupported", note = "the provider returns no scores" }
+max_clip = { status = "done", live_verified = "2026-12-20" }
+
+[tts.capabilities]
+synthesis = { status = "done", live_verified = "2026-12-20" }
+voices = { status = "done", live_verified = "2026-12-20" }
+speed = { status = "partial", note = "0.5 to 2.0 only" }
+format_wav = { status = "done", live_verified = "2026-12-20" }
+format_pcm = { status = "done", live_verified = "2026-12-20" }
+format_mp3 = { status = "done", live_verified = "2026-12-20" }
+format_opus = { status = "unsupported", note = "the provider offers no opus output" }
+chunking = { status = "planned", note = "after milestone 5" }
+
+[common.capabilities]
+error_mapping = { status = "partial", note = "quota errors not yet distinguished" }
+quota_detection = { status = "planned", note = "after milestone 5" }
+multi_credential = { status = "done", live_verified = "2026-12-20" }
+outbound_proxy = { status = "done", live_verified = "2026-12-20" }
+passthrough = { status = "done", live_verified = "2026-12-20" }
+cost_estimate = { status = "done", live_verified = "2026-12-20" }
+recorded_tests = { status = "done", live_verified = "2026-12-20" }
+live_test = { status = "done", live_verified = "2026-12-20" }
+docs_page = { status = "done", live_verified = "2026-12-20" }
+
+[[models]]
+id = "example-1"
+kind = "stt"
+group = "free"
+badge = "$200 credit"
+languages = ["en", "hi", "gu"]
+max_clip_seconds = 30
+input_formats = ["wav", "mp3"]
+price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }
+
+[[models]]
+id = "example-voice-1"
+kind = "tts"
+group = "paid"
+languages = ["en"]
+max_chars = 5000
+output_formats = ["wav", "mp3"]
+price = { amount = 15.0, unit = "usd_per_million_chars", as_of = "2026-12-10" }

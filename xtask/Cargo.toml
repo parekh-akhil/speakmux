@@ -13,3 +13,4 @@ workspace = true
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
+speakmux-core = { path = "../crates/speakmux-core" }

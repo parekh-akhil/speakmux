@@ -1,1 +1,2 @@
 * text=auto eol=lf
+xtask/tests/fixtures/not_utf8/crates/speakmux-providers/src/binary/provider.toml binary
