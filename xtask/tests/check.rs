@@ -317,6 +317,56 @@ fn recordings_in_a_subfolder_count() {
 }
 
 #[test]
+fn recordings_folder_with_only_dotfiles_is_reported() {
+    let root = partial_recorded_tests("recordings_dotfiles");
+    let recordings = provider_dir(&root, "alpha").join("recordings");
+    fs::remove_dir_all(&recordings).unwrap();
+    fs::create_dir_all(recordings.join("model")).unwrap();
+    fs::create_dir_all(recordings.join(".cache")).unwrap();
+    fs::write(recordings.join(".gitkeep"), "").unwrap();
+    fs::write(recordings.join("model").join(".gitkeep"), "").unwrap();
+    fs::write(recordings.join(".cache").join("sync.json"), "{}\n").unwrap();
+
+    let findings = check(&root, &ok_tests());
+
+    let finding = only_finding(&findings);
+    assert!(finding.message.contains("common.recorded_tests"));
+    assert!(finding.message.contains("holds no recorded file"));
+}
+
+/// Makes `link` a symbolic link to the folder `target`. Returns `false` when
+/// this platform or account may not create one.
+fn link_to_folder(target: &Path, link: &Path) -> bool {
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(target, link);
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_dir(target, link);
+    made.is_ok()
+}
+
+#[test]
+fn a_link_under_recordings_is_not_followed() {
+    let root = partial_recorded_tests("recordings_link_cycle");
+    let recordings = provider_dir(&root, "alpha").join("recordings");
+    fs::remove_dir_all(&recordings).unwrap();
+    fs::create_dir_all(recordings.join("model")).unwrap();
+    let outside = root.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("sync.json"), "{}\n").unwrap();
+    let cycle = link_to_folder(&recordings, &recordings.join("model").join("again"));
+    let away = link_to_folder(&outside, &recordings.join("elsewhere"));
+    if !(cycle && away) {
+        eprintln!("skipped: symbolic links cannot be created here");
+        return;
+    }
+
+    let findings = check(&root, &ok_tests());
+
+    let finding = only_finding(&findings);
+    assert!(finding.message.contains("holds no recorded file"));
+}
+
+#[test]
 fn recordings_that_is_a_file_is_reported() {
     let root = partial_recorded_tests("recordings_is_file");
     let recordings = provider_dir(&root, "alpha").join("recordings");

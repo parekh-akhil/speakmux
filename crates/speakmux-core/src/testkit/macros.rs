@@ -50,10 +50,11 @@
 ///   language and the prompt (`language` and `prompt` unless the case says
 ///   otherwise). Leave the line out for a provider without speech-to-text.
 /// - `tts`: a [`TtsCase`](crate::testkit::TtsCase), the model, voice and text
-///   the text-to-speech checks send, and the request field that must hold the
-///   speed (`speed` unless the case says otherwise). Leave the line out for a
-///   provider without text-to-speech. At least one of `stt` and `tts` is
-///   needed.
+///   the text-to-speech checks send, the request field that must hold the
+///   speed (`speed` unless the case says otherwise) and the sample rate the
+///   `tts.format_pcm` tests ask for (24000 Hz unless the case says
+///   otherwise). Leave the line out for a provider without text-to-speech.
+///   At least one of `stt` and `tts` is needed.
 /// - `cap`: the capabilities the provider has, as `section.key`.
 /// - `unsupported`: the capabilities the provider refuses, as `section.key`.
 ///

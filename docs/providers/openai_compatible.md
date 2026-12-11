@@ -18,10 +18,11 @@ The statuses of a named vendor are on that vendor's page and in its row of
 [PROVIDERS.md](../../PROVIDERS.md). They are checked against that vendor's own
 recorded and live responses.
 
-Every capability of `openai_compatible` itself is `planned`. The adapter code
-is tested, but no self-hosted server has been tested with it, and each server
-supports a different part of the format. Treat a server you configure yourself
-as untested until you have tried it.
+Every capability of `openai_compatible` itself is `planned`, and nothing in
+its own row has been verified. The adapter code is tested, but no self-hosted
+server has been tested with it, and each server supports a different part of
+the format. What a named vendor's tests show holds for that vendor only. Treat
+a server you configure yourself as untested until you have tried it.
 
 ## The base URL
 
@@ -130,13 +131,18 @@ segments.
 | The server answers | speakmux reports |
 | --- | --- |
 | 401 or 403 | `provider_auth` |
-| 402 or 429 | `provider_quota`, with the wait from a `retry-after` header given in whole seconds |
+| 402 or 429 | `provider_quota` |
 | 413 | `input_too_large` |
 | 400, 404 or 422 | `invalid_request` |
 | Any other failure status | `provider_error` |
 | No answer in time | `provider_timeout` |
 | No connection | `provider_error` |
 | Success with a body that is not a transcript, or JSON where audio was expected | `provider_error` |
+
+An error answer of any status may carry a `retry-after` header: a server sends
+one with a 503 as well as with a 429. When the header gives whole seconds, the
+error holds that wait. A header in any other form, such as a date, is left
+out.
 
 The error message is the server's own `error.message` when the body has the
 OpenAI error shape, and `HTTP <status>` otherwise. If the server repeats the

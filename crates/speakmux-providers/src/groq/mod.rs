@@ -8,6 +8,8 @@
 #[cfg(test)]
 mod live;
 #[cfg(test)]
+mod scrub;
+#[cfg(test)]
 mod tests;
 
 use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError, Voice};

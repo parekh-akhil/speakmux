@@ -32,7 +32,8 @@ dashboard are not built; the entries below are the parts that exist.
   do not provoke a rate limit. Groq text to speech is not verified: Groq requires the terms of its
   speech models to be accepted first, so every text-to-speech capability is `planned`.
 - Live tests for Groq. They are ignored by default, read the key from `GROQ_API_KEY`, and save
-  recordings only when `SPEAKMUX_RECORD` is `1`.
+  recordings only when `SPEAKMUX_RECORD` is `1`. The request id in an answer is replaced with
+  zeros before it is saved, and an answer that cannot be cleaned with certainty is not saved.
 - Test audio in `testdata/audio/`: ten short clips in English, Hindi and Gujarati, recorded by the
   maintainer and released under Apache-2.0.
 - Documentation pages for providers in `docs/providers/`.

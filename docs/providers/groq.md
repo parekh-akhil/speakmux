@@ -139,7 +139,8 @@ with two exceptions that each recording's `note` states:
 
 - Groq puts a request id in the `x_groq.id` field of every transcription
   answer. It is replaced with zeros before the answer is saved. Nothing else
-  in the answer is changed.
+  in the answer is changed. An answer that cannot be cleaned with certainty
+  is not saved.
 - The rate-limit answer is built from Groq's documentation, as said above.
 
 No recording holds a key, an organisation id or an address. A test checks

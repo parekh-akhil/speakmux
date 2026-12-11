@@ -11,34 +11,34 @@ terms = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/opena
 auth = "bearer"
 
 [stt.capabilities]
-sync = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-language_hint = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-language_detect = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-prompt = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-word_timestamps = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-verbose = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-confidence = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-max_clip = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+sync = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+language_hint = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+language_detect = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+prompt = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+word_timestamps = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+verbose = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+confidence = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+max_clip = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 
 [tts.capabilities]
-synthesis = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-voices = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-speed = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-format_wav = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-format_pcm = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-format_mp3 = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-format_opus = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-chunking = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+synthesis = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+voices = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+speed = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+format_wav = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+format_pcm = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+format_mp3 = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+format_opus = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+chunking = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 
 [common.capabilities]
-error_mapping = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-quota_detection = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-multi_credential = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-outbound_proxy = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-passthrough = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-cost_estimate = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-recorded_tests = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
-live_test = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+error_mapping = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+quota_detection = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+multi_credential = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+outbound_proxy = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+passthrough = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+cost_estimate = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+recorded_tests = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+live_test = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 docs_page = { status = "done" }
 
 # The model is whatever the user's server offers, so there is no fixed list.

@@ -35,7 +35,7 @@ mod replay;
 pub mod unsupported;
 
 pub use capture::{CaptureServer, capture};
-pub use case::{DEFAULT_PROMPT, DEFAULT_SPEED, SttCase, TtsCase};
+pub use case::{DEFAULT_PCM_SAMPLE_RATE, DEFAULT_PROMPT, DEFAULT_SPEED, SttCase, TtsCase};
 pub use harness::{
     replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,
 };

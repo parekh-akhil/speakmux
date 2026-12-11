@@ -306,10 +306,6 @@ async fn fields_are_read_from_a_json_body() {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
     assert_eq!(fields, expected);
-    assert!(seen.has_value("ava"));
-    assert!(!seen.has_value("av"));
-    assert!(seen.has_number(1.25));
-    assert!(!seen.has_number(1.5));
 }
 
 #[tokio::test]
@@ -343,8 +339,6 @@ async fn fields_are_read_from_a_multipart_body_without_its_files() {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
     assert_eq!(seen.fields(), expected);
-    assert!(seen.has_value("en"));
-    assert!(!seen.has_value("RIFF language en"));
 }
 
 #[tokio::test]
@@ -370,7 +364,6 @@ async fn fields_are_read_from_a_form_body_and_the_query() {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
     assert_eq!(seen.fields(), expected);
-    assert!(seen.has_number(1.5));
 }
 
 #[tokio::test]

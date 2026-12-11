@@ -83,10 +83,11 @@ fn a_credential_is_stored_without_surrounding_whitespace() {
 fn provider_context_debug_hides_the_secret_and_the_client() {
     let mut headers = HeaderMap::new();
     headers.insert("x-api-key", HeaderValue::from_static("header-secret"));
-    let context = ProviderContext {
-        http: http_client_from(reqwest::Client::builder().default_headers(headers)).unwrap(),
-        credential: Credential::new("secret-value".into()),
-    };
+    let context = ProviderContext::new(
+        http_client_from(reqwest::Client::builder().default_headers(headers)).unwrap(),
+        Credential::new("secret-value".into()),
+    );
+    assert_eq!(context.credential.expose(), "secret-value");
     let shown = format!("{context:?}");
     assert_eq!(shown, "ProviderContext { credential: Credential(..), .. }");
     assert!(!format!("{:#?}", context.clone()).contains("secret"));

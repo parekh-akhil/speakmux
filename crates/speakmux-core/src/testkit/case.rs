@@ -7,6 +7,10 @@ pub const DEFAULT_PROMPT: &str = "A short greeting.";
 /// carries it can be told from one that carries the provider's default.
 pub const DEFAULT_SPEED: f32 = 1.25;
 
+/// The PCM sample rate [`TtsCase::new`] sets, in Hz: the one the format name
+/// `pcm` stands for.
+pub const DEFAULT_PCM_SAMPLE_RATE: u32 = 24_000;
+
 /// The names the OpenAI audio API gives the three request fields the checks
 /// look for. A new case expects them.
 const LANGUAGE_FIELD: &str = "language";
@@ -90,11 +94,17 @@ pub struct TtsCase {
     /// [`SeenRequest::fields`](super::SeenRequest::fields) names it. `None`
     /// accepts the speed in any field.
     pub speed_field: Option<String>,
+    /// The sample rate, in Hz, of the 16-bit PCM the `tts.format_pcm` checks
+    /// ask for. Set it to the provider's own rate when that is not
+    /// [`DEFAULT_PCM_SAMPLE_RATE`]: a provider with PCM at one rate refuses a
+    /// request for another.
+    pub pcm_sample_rate: u32,
 }
 
 impl TtsCase {
-    /// A case for `model` that speaks `input` with `voice` in `format`, and
-    /// [`DEFAULT_SPEED`] as the speed.
+    /// A case for `model` that speaks `input` with `voice` in `format`, with
+    /// [`DEFAULT_SPEED`] as the speed and [`DEFAULT_PCM_SAMPLE_RATE`] as the
+    /// PCM sample rate.
     ///
     /// The speed is expected in the request field `speed`, the name of the
     /// OpenAI audio API. For a vendor that names it differently, set
@@ -112,6 +122,7 @@ impl TtsCase {
             format,
             speed: DEFAULT_SPEED,
             speed_field: Some(SPEED_FIELD.to_owned()),
+            pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
         }
     }
 
@@ -125,6 +136,14 @@ impl TtsCase {
             language: None,
             format: self.format,
             speed: None,
+        }
+    }
+
+    /// The format the `tts.format_pcm` checks ask for: 16-bit PCM at
+    /// [`pcm_sample_rate`](Self::pcm_sample_rate).
+    pub fn pcm(&self) -> AudioFormat {
+        AudioFormat::Pcm16 {
+            sample_rate: self.pcm_sample_rate,
         }
     }
 }

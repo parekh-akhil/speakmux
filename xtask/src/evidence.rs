@@ -152,12 +152,22 @@ fn status_word(status: Status) -> &'static str {
     }
 }
 
-/// Whether `folder` holds a file, at any depth.
+/// Whether `folder` holds a recorded file, at any depth.
+///
+/// An entry whose name starts with a dot is passed over, so a placeholder
+/// such as `.gitkeep` is not a recording. A symbolic link is never followed
+/// and never counts: a link to a file is not a recording in this folder, and
+/// a link to a folder could lead back here and never end.
 fn contains_file(folder: &Path) -> io::Result<bool> {
     for entry in fs::read_dir(folder)? {
-        let path = entry?.path();
-        let metadata = fs::metadata(&path)?;
-        if metadata.is_file() || (metadata.is_dir() && contains_file(&path)?) {
+        let entry = entry?;
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        // `DirEntry::file_type` describes the entry itself, not what a link
+        // points at.
+        let kind = entry.file_type()?;
+        if kind.is_file() || (kind.is_dir() && contains_file(&entry.path())?) {
             return Ok(true);
         }
     }

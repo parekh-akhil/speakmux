@@ -18,12 +18,6 @@ use crate::speech::{
     TtsProvider, TtsRequest,
 };
 
-/// The format the `tts.format_pcm` check asks for: the one the format name
-/// `pcm` stands for.
-pub(super) const PCM: AudioFormat = AudioFormat::Pcm16 {
-    sample_rate: 24_000,
-};
-
 /// `stt.sync`: a plain transcription returns non-empty text.
 pub async fn stt_sync(provider: &dyn SttProvider, case: &SttCase) {
     let transcript = transcribe("stt.sync", provider, case.request()).await;
@@ -179,10 +173,11 @@ pub async fn tts_format_opus(provider: &dyn TtsProvider, case: &TtsCase) {
     format_comes_back("tts.format_opus", provider, case, AudioFormat::Opus).await;
 }
 
-/// `tts.format_pcm`: a synthesis asked for 16-bit PCM at 24000 Hz says it
-/// returned that, and the audio is not empty.
+/// `tts.format_pcm`: a synthesis asked for 16-bit PCM at the sample rate
+/// [`TtsCase::pcm_sample_rate`] names says it returned that, and the audio is
+/// not empty.
 pub async fn tts_format_pcm(provider: &dyn TtsProvider, case: &TtsCase) {
-    format_comes_back("tts.format_pcm", provider, case, PCM).await;
+    format_comes_back("tts.format_pcm", provider, case, case.pcm()).await;
 }
 
 /// `tts.voices`: the voice list of the case's model is not empty and no id

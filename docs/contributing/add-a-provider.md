@@ -235,7 +235,10 @@ To add a clip:
 `tests.rs` holds the cases that the recorded tests and the live tests share,
 so both send the same request. A case is an `SttCase` (a model, a clip and
 its language) or a `TtsCase` (a model, a voice, a text and a format). Both
-are in `speakmux_core::testkit`.
+are in `speakmux_core::testkit`. A `TtsCase` also holds the sample rate the
+`tts.format_pcm` tests ask for, `pcm_sample_rate`. It is 24000 unless you
+set it; set it to the `pcm_sample_rate` of your `VendorOptions` when that
+differs.
 
 ```rust
 //! My Provider's conformance tests, replayed from the answers in
@@ -309,10 +312,7 @@ async fn live_stt_sync() {
     assert!(!key.trim().is_empty(), "MY_PROVIDER_API_KEY is not set");
     let credential = Credential::new(key);
     let server = capture(Url::parse(BASE_URL).unwrap()).await;
-    let context = ProviderContext {
-        http: http_client().unwrap(),
-        credential: credential.clone(),
-    };
+    let context = ProviderContext::new(http_client().unwrap(), credential.clone());
     let provider = provider_at(server.url(), context);
 
     checks::stt_sync(&provider, &short_case()).await;
@@ -537,18 +537,20 @@ one test:
 
 | Capability | Evidence for `partial` and `done` | `live_verified` date for `done` |
 | --- | --- | --- |
-| `recorded_tests` | At least one file in `crates/speakmux-providers/src/<id>/recordings/`, at any depth | Not needed |
+| `recorded_tests` | At least one file in `crates/speakmux-providers/src/<id>/recordings/`, at any depth. A file or folder whose name starts with a dot, such as `.gitkeep`, does not count, and a symbolic link is not followed. | Not needed |
 | `live_test` | At least one compiled test whose name starts with `live_` | Needed |
 | `docs_page` | The file `docs/providers/<id>.md` | Not needed |
 
 For these three, `planned` and `unsupported` need no evidence.
 
-Dates are quoted strings in `YYYY-MM-DD` form:
+A date is a quoted string in `YYYY-MM-DD` form. The last line shows one; it
+is the line a maintainer writes when a capability becomes `done`:
 
 ```toml
 sync = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run." }
 prompt = { status = "unsupported", note = "The provider has no prompt parameter." }
 docs_page = { status = "done" }
+language_hint = { status = "done", live_verified = "2026-12-11" }
 ```
 
 The checker finds names. It does not know whether a live test passed, or
@@ -594,10 +596,11 @@ manifest is valid.
 
 Then it asks Cargo for the list of tests compiled into `speakmux-providers`,
 and compares the names with what the manifests claim. It runs this command
-for the list. Ignored tests are in the list too:
+for the list, with the path of the `Cargo.toml` at the repository root in
+place of `<repository root>`. Ignored tests are in the list too:
 
 ```sh
-cargo test -p speakmux-providers --lib --locked -- --list --format terse
+cargo test -p speakmux-providers --lib --locked --manifest-path <repository root>/Cargo.toml -- --list --format terse
 ```
 
 The manifest rules:
@@ -688,9 +691,12 @@ The rules:
   account ids, email addresses and names. Replace such a value before the
   answer is saved, change nothing else, and declare the edit in the
   recording's `note`. Groq puts a request id in the `x_groq.id` field of
-  each transcription answer. `groq/live.rs` replaces that one value with
-  zeros and sets a note that says so. It refuses to save an answer that
-  names an organisation.
+  each transcription answer. `groq/scrub.rs` replaces that one value with
+  zeros and sets a note that says so. It refuses an answer it cannot clean
+  with certainty: one whose id is not a string or occurs more than once, one
+  that still holds `req_` followed by anything but zeros, one that says it
+  is JSON and is not, and one that names an organisation. A refused answer
+  fails the live test and is not saved.
 - **Read every recording before you commit it.** Groq has a test,
   `no_recording_holds_a_key_an_organisation_an_address_or_a_request_id`,
   that checks its recordings on every run. Add one like it.

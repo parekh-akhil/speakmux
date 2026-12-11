@@ -91,6 +91,31 @@ async fn a_whole_number_retry_after_is_read_for_429_and_402() {
 }
 
 #[tokio::test]
+async fn a_whole_number_retry_after_is_kept_on_any_error_status() {
+    for (status, kind) in [
+        (503, ErrorKind::Upstream),
+        (500, ErrorKind::Upstream),
+        (400, ErrorKind::InvalidRequest),
+    ] {
+        let recording = answer(status, &[("retry-after", "30")], b"{}");
+        let error = transcription_error(&recording).await;
+        assert_eq!(error.kind(), kind, "{status}");
+        assert_eq!(
+            error.retry_after(),
+            Some(Duration::from_secs(30)),
+            "{status}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_error_status_without_retry_after_has_no_wait() {
+    let error = transcription_error(&answer(503, &[], b"{}")).await;
+    assert_eq!(error.kind(), ErrorKind::Upstream);
+    assert_eq!(error.retry_after(), None);
+}
+
+#[tokio::test]
 async fn a_retry_after_that_is_not_a_whole_number_is_left_out() {
     let values = ["soon", "1.5", "-3", "", "Wed, 21 Oct 2026 07:28:00 GMT"];
     for value in values {
@@ -149,10 +174,10 @@ fn redaction_leaves_a_message_alone_when_the_credential_is_empty() {
 /// A context whose client gives up after 50 ms.
 fn impatient() -> ProviderContext {
     let builder = reqwest::Client::builder().timeout(Duration::from_millis(50));
-    ProviderContext {
-        http: http_client_from(builder).unwrap(),
-        credential: test_context().credential,
-    }
+    ProviderContext::new(
+        http_client_from(builder).unwrap(),
+        test_context().credential,
+    )
 }
 
 fn assert_reveals_nothing(error: &ProviderError) {

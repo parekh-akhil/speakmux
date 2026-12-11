@@ -1,5 +1,23 @@
 # speakmux Milestone 2a (Provider Interface and Groq) Implementation Plan
 
+## Outcome: what differs from this plan
+
+The plan below is kept as it was written. These things were built differently:
+
+- `testdata/audio/` holds ten test clips in English, Hindi and Gujarati, not one `en-hello.wav`.
+- The quota recording is built from Groq's documented answer and says so in its `note` field.
+- `Recording` has a `note`. `save` takes the credential and refuses a response that holds it.
+- The kit has a capture server (`capture`, `CaptureServer`) that a live test records through.
+- The checks take case values, `SttCase` and `TtsCase`, not a model and a clip.
+- `provider_conformance!` generates `#[test]` functions and may be called several times, each time in a module of its own. The test names are unchanged.
+- `OpenAiCompatible::new` takes `VendorOptions` (voices, unsupported capabilities, PCM sample rate), not a voice list.
+- Groq's `provider(context)` returns a `Result`, and `provider_at(base_url, context)` exists for tests.
+- `Credential::new` trims the whitespace around the value. `http_client()` exists and builds the HTTP client; `ProviderContext::new` builds a context.
+- `stt.language_detect` is `planned`. Observed on 2026-12-11: a plain answer names no language, and a `verbose_json` answer names it as a word (`English`), not as a code.
+- Groq text to speech is `planned`: Groq requires the terms of its speech models to be accepted first, so no speech request was answered.
+- The note on the `planned` capabilities of `openai_compatible` does not claim verification: no self-hosted server has been tested.
+- The licence check covers six release platforms: Linux, macOS and Windows, each on x86_64 and arm64.
+
 **Goal:** A provider interface that a real vendor passes: the speech types and traits, a shared conformance kit, the OpenAI-compatible adapter, and Groq as the first provider, checked against recorded and live Groq responses.
 
 **Architecture:** `speakmux-core` gains the speech request and response types, the `SttProvider` and `TtsProvider` traits, one error type, and a test kit that replays recorded provider responses. `speakmux-providers` gains `openai_compatible` (shared adapter code) and `groq` (a manifest, a few lines of code, recordings and tests). The manifest schema and `cargo xtask check-manifests` change as decision record 0004 describes: evidence comes from the compiled test list.

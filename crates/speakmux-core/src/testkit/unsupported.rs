@@ -11,7 +11,7 @@
 //! holds, so no request asks for them and they have no check here.
 
 use super::case::{SttCase, TtsCase};
-use super::checks::{PCM, assert_case_has, describe, named};
+use super::checks::{assert_case_has, describe, named};
 use super::replay::ReplayServer;
 use crate::speech::{
     AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, TtsProvider,
@@ -81,9 +81,10 @@ pub async fn tts_format_opus(provider: &dyn TtsProvider, case: &TtsCase, server:
     format_refused("tts.format_opus", provider, case, AudioFormat::Opus, server).await;
 }
 
-/// `tts.format_pcm`: a synthesis asked for 16-bit PCM at 24000 Hz is refused.
+/// `tts.format_pcm`: a synthesis asked for 16-bit PCM at the sample rate
+/// [`TtsCase::pcm_sample_rate`] names is refused.
 pub async fn tts_format_pcm(provider: &dyn TtsProvider, case: &TtsCase, server: &ReplayServer) {
-    format_refused("tts.format_pcm", provider, case, PCM, server).await;
+    format_refused("tts.format_pcm", provider, case, case.pcm(), server).await;
 }
 
 /// `tts.voices`: asking for the voice list of the case's model is refused.

@@ -41,10 +41,10 @@ pub fn run<F: Future>(future: F) -> F::Output {
 ///
 /// Panics when the HTTP client cannot be built.
 pub fn test_context() -> ProviderContext {
-    ProviderContext {
-        http: http_client().expect("the test HTTP client builds"),
-        credential: Credential::new(TEST_CREDENTIAL.to_owned()),
-    }
+    ProviderContext::new(
+        http_client().expect("the test HTTP client builds"),
+        Credential::new(TEST_CREDENTIAL.to_owned()),
+    )
 }
 
 /// Starts a server that replays the recording `name` from the folder `dir`.

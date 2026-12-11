@@ -60,27 +60,27 @@
 - groq · tts.speed: Not verified: Groq requires the model terms to be accepted first. Groq's API reference lists a speed from 0.5 to 5 and the Orpheus page does not mention one; the live call decides.
 - groq · tts.synthesis: Not verified. On 2026-12-11 Groq answered every speech request with status 400: "The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please have the org admin accept the terms at https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english". Waits for a live run after the terms are accepted.
 - groq · tts.voices: The voice list is taken from Groq's documentation and holds the voices of both Orpheus models. No voice has been checked live: Groq requires the model terms to be accepted first.
-- openai_compatible · common.cost_estimate: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.error_mapping: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.live_test: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.multi_credential: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.outbound_proxy: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.passthrough: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.quota_detection: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · common.recorded_tests: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.confidence: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.language_detect: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.language_hint: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.max_clip: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.prompt: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.sync: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.verbose: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · stt.word_timestamps: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.chunking: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.format_mp3: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.format_opus: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.format_pcm: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.format_wav: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.speed: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.synthesis: Verified through the vendors that use this adapter; no self-hosted server has been tested.
-- openai_compatible · tts.voices: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.cost_estimate: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.error_mapping: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.live_test: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.multi_credential: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.outbound_proxy: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.passthrough: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.quota_detection: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · common.recorded_tests: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.confidence: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.language_detect: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.language_hint: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.max_clip: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.prompt: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.sync: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.verbose: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.word_timestamps: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.chunking: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.format_mp3: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.format_opus: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.format_pcm: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.format_wav: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.speed: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.synthesis: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · tts.voices: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.

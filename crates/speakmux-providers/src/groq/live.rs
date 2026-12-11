@@ -11,25 +11,26 @@
 //! conformance tests replay; any other value, and no value, saves nothing.
 //! Before an answer is saved, the request id Groq puts in its `x_groq.id`
 //! field is replaced with zeros and the recording's note says so. An answer
-//! that names an organisation is not saved.
+//! that cannot be cleaned with certainty, or that names an organisation, is
+//! not saved and fails the test: see [`fit_to_save`].
 //!
 //! Run them one at a time, as above, and seldom: every call counts against
 //! the key's rate limits.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::borrow::Cow;
 use std::env;
 use std::ffi::OsStr;
+use std::panic;
 use std::path::Path;
 
 use bytes::Bytes;
-use serde::Deserialize;
 use speakmux_core::speech::{Credential, ProviderContext, SttProvider, http_client};
 use speakmux_core::testkit::{
     CaptureServer, Recording, SttCase, capture, checks, load, save, test_context,
 };
 use url::Url;
 
+use super::scrub::fit_to_save;
 use super::tests::{
     MODEL, TURBO_MODEL, documented_quota, hindi_case, hindi_recordings, long_case, names_case,
     recordings, short_case,
@@ -51,18 +52,6 @@ const WRONG_KEY: &str = "gsk_speakmux_live_test_key_that_does_not_exist";
 
 /// A model Groq does not have, for the recording of a rejected request.
 const MISSING_MODEL: &str = "speakmux-no-such-model";
-
-/// How a request id in an answer starts. The prefix is kept when the id is
-/// replaced, so a reader can still see what the field held.
-const REQUEST_ID_PREFIX: &str = "req_";
-
-/// How an organisation id in an answer starts.
-const ORGANISATION_ID_PREFIX: &[u8] = b"org_";
-
-/// The note of a recording whose request id was replaced.
-const EDITED_NOTE: &str = "Edited after capture: the request id in `x_groq.id` was replaced with \
-                           zeros, because it belongs to the account that made the call. Nothing \
-                           else was changed.";
 
 /// A Groq provider whose requests pass through a capture server.
 struct Live {
@@ -89,10 +78,7 @@ impl Live {
     }
 
     fn provider(&self) -> OpenAiCompatible {
-        let context = ProviderContext {
-            http: http_client().unwrap(),
-            credential: self.credential.clone(),
-        };
+        let context = ProviderContext::new(http_client().unwrap(), self.credential.clone());
         provider_at(self.server.url(), context)
     }
 
@@ -106,13 +92,23 @@ impl Live {
             .server
             .last_recording(name)
             .expect("the call reached Groq");
-        let recording = scrubbed(answer);
-        assert!(
-            !names_an_organisation(&recording),
-            "{name}: the answer names an organisation, so it was not saved"
-        );
-        save(dir, &recording, &self.credential).unwrap();
+        save_checked(dir, answer, &self.credential);
     }
+}
+
+/// Saves `recording` in `dir` once [`fit_to_save`] has cleaned it. Every
+/// recording of the live tests is saved here and nowhere else.
+///
+/// # Panics
+///
+/// Panics, and saves nothing, when the recording is refused or cannot be
+/// written. The message names the recording and the reason, and no part of
+/// the answer.
+fn save_checked(dir: &Path, recording: Recording, credential: &Credential) {
+    let name = recording.name.clone();
+    let fit = fit_to_save(recording)
+        .unwrap_or_else(|refusal| panic!("{name}: {refusal}, so nothing was saved"));
+    save(dir, &fit, credential).unwrap();
 }
 
 /// The key in `GROQ_API_KEY`.
@@ -139,88 +135,6 @@ fn recording_is_on() -> bool {
 /// that was set to switch recording off does not overwrite the recordings.
 fn turns_recording_on(value: Option<&OsStr>) -> bool {
     value == Some(OsStr::new(RECORD_ON))
-}
-
-/// The part of a transcription answer that holds the request id.
-#[derive(Deserialize)]
-struct WithRequestId<'a> {
-    #[serde(borrow)]
-    x_groq: Option<Extension<'a>>,
-}
-
-/// Groq's `x_groq` object.
-#[derive(Deserialize)]
-struct Extension<'a> {
-    #[serde(borrow)]
-    id: Option<RequestId<'a>>,
-}
-
-/// A request id: borrowed from the body it was read from, unless it is
-/// written there with a JSON escape.
-#[derive(Deserialize)]
-struct RequestId<'a>(#[serde(borrow)] Cow<'a, str>);
-
-/// `recording` with the request id at `x_groq.id` of a JSON body replaced by
-/// zeros of the same length, and a note that says so. Only the letters and
-/// digits of that one value change: every other byte of the body is kept, so
-/// a transcript that happens to hold text like a request id is left alone.
-///
-/// A recording comes back unchanged when its body is not JSON, is not a JSON
-/// object, has no `x_groq.id`, or has one that is not a string.
-///
-/// # Panics
-///
-/// Panics when the id is written with a JSON escape. Its place in the body
-/// cannot then be found, and an answer must not be saved with the id in it.
-fn scrubbed(recording: Recording) -> Recording {
-    if !is_json(&recording) {
-        return recording;
-    }
-    let Ok(answer) = serde_json::from_slice::<WithRequestId<'_>>(&recording.body) else {
-        return recording;
-    };
-    let Some(id) = answer.x_groq.and_then(|extension| extension.id) else {
-        return recording;
-    };
-    let RequestId(Cow::Borrowed(id)) = id else {
-        panic!(
-            "{}: the request id is written with an escape and cannot be replaced",
-            recording.name
-        );
-    };
-    // The id borrows from the body, so the distance between the two starts
-    // is where the id sits in the body.
-    let start = id.as_ptr().addr() - recording.body.as_ptr().addr();
-    let kept = id
-        .strip_prefix(REQUEST_ID_PREFIX)
-        .map_or(0, |_| REQUEST_ID_PREFIX.len());
-    let mut body = recording.body.to_vec();
-    for byte in &mut body[start + kept..start + id.len()] {
-        if byte.is_ascii_alphanumeric() {
-            *byte = b'0';
-        }
-    }
-    Recording {
-        body: Bytes::from(body),
-        note: Some(EDITED_NOTE.to_owned()),
-        ..recording
-    }
-}
-
-/// Whether a JSON body holds an organisation id.
-fn names_an_organisation(recording: &Recording) -> bool {
-    is_json(recording)
-        && recording
-            .body
-            .windows(ORGANISATION_ID_PREFIX.len())
-            .any(|window| window == ORGANISATION_ID_PREFIX)
-}
-
-fn is_json(recording: &Recording) -> bool {
-    recording
-        .headers
-        .iter()
-        .any(|(name, value)| name == "content-type" && value.starts_with("application/json"))
 }
 
 #[tokio::test]
@@ -277,7 +191,6 @@ async fn live_common_error_mapping() {
     let case = short_case(MODEL);
     let stranger = Live::with_key(WRONG_KEY).await;
     let auth = stranger.provider().transcribe(case.request()).await;
-    stranger.keep(&recordings(), "error_auth");
 
     let live = Live::with_key(key).await;
     let missing = SttCase {
@@ -285,9 +198,11 @@ async fn live_common_error_mapping() {
         ..case
     };
     let bad_request = live.provider().transcribe(missing.request()).await;
-    live.keep(&recordings(), "error_bad_request");
 
+    // The check comes first: an answer that is mapped wrongly is not kept.
     checks::common_error_mapping(&auth, &bad_request);
+    stranger.keep(&recordings(), "error_auth");
+    live.keep(&recordings(), "error_bad_request");
 }
 
 /// Writes the recording `error_quota`. It makes no call: see
@@ -296,22 +211,11 @@ async fn live_common_error_mapping() {
 #[ignore = "writes a recording"]
 fn the_documented_quota_answer_is_saved_when_recording() {
     if recording_is_on() {
-        save(
+        save_checked(
             &recordings(),
-            &documented_quota(),
+            documented_quota(),
             &test_context().credential,
-        )
-        .unwrap();
-    }
-}
-
-fn json_answer(body: &str) -> Recording {
-    Recording {
-        name: "answer".to_owned(),
-        status: 200,
-        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
-        body: Bytes::copy_from_slice(body.as_bytes()),
-        note: None,
+        );
     }
 }
 
@@ -327,90 +231,7 @@ fn only_the_value_1_turns_recording_on() {
 }
 
 #[test]
-fn scrubbing_replaces_the_request_id_with_zeros_and_says_so() {
-    let answer = json_answer(r#"{"text":" Hi.","x_groq":{"id":"req_01abcXYZ789"}}"#);
-
-    let scrubbed = scrubbed(answer);
-
-    assert_eq!(
-        scrubbed.body.as_ref(),
-        br#"{"text":" Hi.","x_groq":{"id":"req_00000000000"}}"#
-    );
-    assert_eq!(scrubbed.note.as_deref(), Some(EDITED_NOTE));
-}
-
-#[test]
-fn scrubbing_changes_only_the_id_and_keeps_every_other_byte() {
-    let answer = json_answer(
-        "{ \"duration\": 12.629312512,\n  \"x_groq\": { \"region\": \"req_west1\", \"id\": \
-         \"req_a1-B2\" },\n  \"text\": \"caf\u{e9} \\u0041\", \"id\": \"req_top\" }",
-    );
-
-    let scrubbed = scrubbed(answer);
-
-    assert_eq!(
-        String::from_utf8_lossy(&scrubbed.body),
-        "{ \"duration\": 12.629312512,\n  \"x_groq\": { \"region\": \"req_west1\", \"id\": \
-         \"req_00-00\" },\n  \"text\": \"caf\u{e9} \\u0041\", \"id\": \"req_top\" }"
-    );
-}
-
-#[test]
-fn scrubbing_leaves_a_transcript_that_holds_such_text_alone() {
-    let answer = json_answer(r#"{"text":" Send req_abc to req_abc.","x_groq":{"id":"req_abc"}}"#);
-
-    let scrubbed = scrubbed(answer);
-
-    assert_eq!(
-        scrubbed.body.as_ref(),
-        br#"{"text":" Send req_abc to req_abc.","x_groq":{"id":"req_000"}}"#
-    );
-}
-
-#[test]
-fn scrubbing_leaves_an_answer_without_x_groq_alone() {
-    for body in [
-        r#"{"error":{"message":"Invalid API Key"}}"#,
-        r#"{"text":" The ticket is req_abc."}"#,
-        r#"{"text":" Hi.","x_groq":{}}"#,
-        r#"{"text":" Hi.","x_groq":{"id":12345}}"#,
-        r#"["req_a1","req_b2c"]"#,
-        "req_abc is not JSON",
-    ] {
-        let answer = json_answer(body);
-
-        assert_eq!(scrubbed(answer.clone()), answer, "{body}");
-    }
-}
-
-#[test]
-fn scrubbing_replaces_an_id_that_does_not_start_as_expected() {
-    let answer = json_answer(r#"{"x_groq":{"id":"01abc"}}"#);
-
-    assert_eq!(
-        scrubbed(answer).body.as_ref(),
-        br#"{"x_groq":{"id":"00000"}}"#
-    );
-}
-
-#[test]
-#[should_panic(expected = "written with an escape")]
-fn scrubbing_refuses_an_id_it_cannot_find_in_the_body() {
-    scrubbed(json_answer(r#"{"x_groq":{"id":"req_\u0061bc"}}"#));
-}
-
-#[test]
-fn scrubbing_leaves_audio_alone() {
-    let audio = Recording {
-        headers: vec![("content-type".to_owned(), "audio/wav".to_owned())],
-        ..json_answer(r#"{"x_groq":{"id":"req_abc"}}"#)
-    };
-
-    assert_eq!(scrubbed(audio.clone()), audio);
-}
-
-#[test]
-fn scrubbing_a_committed_recording_changes_nothing() {
+fn a_committed_recording_is_fit_to_save_as_it_is() {
     let committed = [
         (recordings(), "stt_sync"),
         (recordings(), "stt_language_hint"),
@@ -426,15 +247,35 @@ fn scrubbing_a_committed_recording_changes_nothing() {
     for (dir, name) in committed {
         let recording = load(&dir, name).unwrap();
 
-        assert_eq!(scrubbed(recording.clone()), recording, "{name}");
+        assert_eq!(fit_to_save(recording.clone()), Ok(recording), "{name}");
     }
 }
 
 #[test]
-fn an_answer_that_names_an_organisation_is_recognised() {
-    let named = json_answer(r#"{"error":{"message":"Limit reached in organization `org_01abc`"}}"#);
-    let plain = json_answer(r#"{"text":" The organ played."}"#);
+fn the_documented_quota_answer_is_fit_to_save() {
+    let documented = documented_quota();
 
-    assert!(names_an_organisation(&named));
-    assert!(!names_an_organisation(&plain));
+    assert_eq!(fit_to_save(documented.clone()), Ok(documented));
+}
+
+#[test]
+fn an_answer_that_is_refused_fails_the_test_and_is_not_saved() {
+    let dir = env::temp_dir().join("speakmux-live-refused-recording");
+    let refused = Recording {
+        name: "error_auth".to_owned(),
+        body: Bytes::from_static(br#"{"x_groq":{"id":4711}}"#),
+        ..documented_quota()
+    };
+
+    let failure = panic::catch_unwind(|| {
+        save_checked(&dir, refused, &test_context().credential);
+    })
+    .unwrap_err();
+
+    let message = failure.downcast_ref::<String>().unwrap();
+    assert_eq!(
+        message,
+        "error_auth: `x_groq.id` is not a string, so nothing was saved"
+    );
+    assert!(!dir.exists());
 }

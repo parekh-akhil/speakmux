@@ -101,7 +101,7 @@ async fn replay_remembers_the_last_request_without_header_values() {
     let shown = format!("{seen:?}");
     assert!(!shown.contains("secret-value"), "{shown}");
     assert!(!shown.contains("payload"), "{shown}");
-    assert!(seen.has_value("a b"));
+    assert_eq!(seen.fields(), [("model".to_owned(), "a b".to_owned())]);
 }
 
 #[tokio::test]

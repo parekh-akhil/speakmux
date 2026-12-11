@@ -8,9 +8,6 @@ use speakmux_core::speech::{
 };
 use url::Url;
 
-/// 16-bit PCM at the rate the name `pcm` stands for.
-pub const PCM: AudioFormat = AudioFormat::Pcm16 { sample_rate: 24000 };
-
 /// How the fake treats the optional parts of a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -30,6 +27,7 @@ pub struct Fake {
     base: Url,
     context: ProviderContext,
     mode: Mode,
+    pcm_sample_rate: u32,
 }
 
 impl Fake {
@@ -38,6 +36,16 @@ impl Fake {
             base,
             context,
             mode,
+            pcm_sample_rate: 24_000,
+        }
+    }
+
+    /// The fake with PCM at `sample_rate` only, as a vendor whose PCM has
+    /// another rate than the usual one.
+    pub fn with_pcm_at(self, sample_rate: u32) -> Self {
+        Self {
+            pcm_sample_rate: sample_rate,
+            ..self
         }
     }
 
@@ -157,6 +165,15 @@ impl TtsProvider for Fake {
         if self.mode == Mode::Limited {
             return Err(unsupported());
         }
+        let pcm = AudioFormat::Pcm16 {
+            sample_rate: self.pcm_sample_rate,
+        };
+        if matches!(request.format, AudioFormat::Pcm16 { .. }) && request.format != pcm {
+            return Err(ProviderError::new(
+                ErrorKind::UnsupportedFormat,
+                "the fake has PCM at one sample rate only",
+            ));
+        }
         let mut body = json!({
             "model": request.model,
             "input": request.input,
@@ -172,7 +189,7 @@ impl TtsProvider for Fake {
             .to_str()
             .unwrap()
             .to_owned();
-        let format = [AudioFormat::Wav, AudioFormat::Mp3, AudioFormat::Opus, PCM]
+        let format = [AudioFormat::Wav, AudioFormat::Mp3, AudioFormat::Opus, pcm]
             .into_iter()
             .find(|format| format.mime() == mime)
             .ok_or_else(unreadable)?;

@@ -188,16 +188,6 @@ impl SeenRequest {
         fields::of(self.query.as_deref(), &self.body)
     }
 
-    /// Whether some field of the request has exactly this value.
-    pub fn has_value(&self, value: &str) -> bool {
-        self.carries(None, &Sent::Text(value))
-    }
-
-    /// Whether some field of the request is this number.
-    pub fn has_number(&self, number: f64) -> bool {
-        self.carries(None, &Sent::Number(number))
-    }
-
     /// Whether the field `field` holds `sent`, or, when no field is named,
     /// whether any field does.
     pub(super) fn carries(&self, field: Option<&str>, sent: &Sent<'_>) -> bool {

@@ -14,10 +14,10 @@ use super::{WAV, stt_request, tts_request};
 
 /// A context with `credential` as it might come out of a configuration file.
 fn context_with(credential: &str) -> ProviderContext {
-    ProviderContext {
-        http: http_client().unwrap(),
-        credential: Credential::new(credential.to_owned()),
-    }
+    ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new(credential.to_owned()),
+    )
 }
 
 /// Matches a request with exactly one `authorization` header, whose value is

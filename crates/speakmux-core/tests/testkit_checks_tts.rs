@@ -10,7 +10,9 @@ use bytes::Bytes;
 use speakmux_core::speech::{
     AudioFormat, ErrorKind, ProviderError, Speech, TtsProvider, TtsRequest, Voice,
 };
-use speakmux_core::testkit::{DEFAULT_SPEED, TtsCase, checks, run, silent};
+use speakmux_core::testkit::{
+    DEFAULT_PCM_SAMPLE_RATE, DEFAULT_SPEED, TtsCase, checks, run, silent, unsupported,
+};
 
 const WAV: &[u8] = b"RIFF\x24\x00\x00\x00WAVEfmt ";
 const PCM: AudioFormat = AudioFormat::Pcm16 { sample_rate: 24000 };
@@ -79,6 +81,8 @@ fn failure(kind: ErrorKind) -> Result<Speech, ProviderError> {
 fn a_case_builds_the_plain_request() {
     let case = case();
     assert_eq!(case.speed, DEFAULT_SPEED);
+    assert_eq!(case.pcm_sample_rate, DEFAULT_PCM_SAMPLE_RATE);
+    assert_eq!(DEFAULT_PCM_SAMPLE_RATE, 24_000);
     assert_eq!(case.speed_field.as_deref(), Some("speed"));
     assert_eq!(
         case.request(),
@@ -165,6 +169,47 @@ fn format_mp3_panics_on_another_format() {
 fn format_opus_panics_on_another_format() {
     let provider = Fixed::speaking(b"OggS", AudioFormat::Ogg);
     run(checks::tts_format_opus(&provider, &case()));
+}
+
+/// 16-bit PCM at 16000 Hz, the rate of a vendor that differs from the default.
+const PCM_16K: AudioFormat = AudioFormat::Pcm16 {
+    sample_rate: 16_000,
+};
+
+fn case_at_16k() -> TtsCase {
+    TtsCase {
+        pcm_sample_rate: 16_000,
+        ..case()
+    }
+}
+
+#[test]
+fn format_pcm_asks_for_the_sample_rate_of_the_case() {
+    let provider = Fixed::speaking(b"\x00\x01", PCM_16K);
+    run(checks::tts_format_pcm(&provider, &case_at_16k()));
+    assert_eq!(provider.asked().format, PCM_16K);
+}
+
+#[test]
+#[should_panic(
+    expected = "tts.format_pcm: the returned format is Pcm16 { sample_rate: 24000 }, not Pcm16 { sample_rate: 16000 }"
+)]
+fn format_pcm_panics_on_another_sample_rate_than_the_case_names() {
+    let provider = Fixed::speaking(b"\x00\x01", PCM);
+    run(checks::tts_format_pcm(&provider, &case_at_16k()));
+}
+
+#[test]
+fn a_refused_format_pcm_is_asked_for_at_the_sample_rate_of_the_case() {
+    run(async {
+        let server = silent().await;
+        let provider = Fixed {
+            speech: failure(ErrorKind::UnsupportedCapability),
+            ..Fixed::listing(&[])
+        };
+        unsupported::tts_format_pcm(&provider, &case_at_16k(), &server).await;
+        assert_eq!(provider.asked().format, PCM_16K);
+    });
 }
 
 #[test]

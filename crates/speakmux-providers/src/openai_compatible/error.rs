@@ -50,7 +50,9 @@ pub(super) fn from_send(error: &reqwest::Error) -> ProviderError {
 ///
 /// The message is the `error.message` field of a body in the OpenAI error
 /// shape, with `credential` replaced wherever the provider repeated it, and
-/// `HTTP <status>` for any other body.
+/// `HTTP <status>` for any other body. Whatever the status, the error carries
+/// the wait of a `retry-after` header that gives whole seconds: a provider
+/// sends one with a 503 as well as with a 429.
 pub(super) fn from_status(
     status: u16,
     headers: &HeaderMap,
@@ -70,8 +72,8 @@ pub(super) fn from_status(
     };
     let error = ProviderError::new(kind, message).with_status(status);
     match retry_after(headers) {
-        Some(wait) if kind == ErrorKind::Quota => error.with_retry_after(wait),
-        _ => error,
+        Some(wait) => error.with_retry_after(wait),
+        None => error,
     }
 }
 

@@ -47,6 +47,16 @@ pub struct ProviderContext {
     pub credential: Credential,
 }
 
+impl ProviderContext {
+    /// A context from an HTTP client and the provider's credential.
+    ///
+    /// Build a context with this function and not with a struct literal: a
+    /// field added later then does not break the code that builds one.
+    pub fn new(http: reqwest::Client, credential: Credential) -> Self {
+        Self { http, credential }
+    }
+}
+
 impl fmt::Debug for ProviderContext {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProviderContext")

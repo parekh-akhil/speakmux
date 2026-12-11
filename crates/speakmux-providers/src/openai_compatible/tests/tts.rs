@@ -3,7 +3,7 @@
 
 use serde_json::json;
 use speakmux_core::speech::{AudioFormat, ErrorKind, TtsProvider, TtsRequest, Voice};
-use speakmux_core::testkit::{replay, silent, test_context};
+use speakmux_core::testkit::{TtsCase, checks, replay, silent, test_context};
 
 use super::super::{OpenAiCompatible, VendorOptions};
 use super::{WAV, answer, json_answer, pairs, provider, provider_with, tts_request};
@@ -140,6 +140,24 @@ async fn a_vendor_pcm_rate_changes_what_is_accepted_and_how_the_audio_is_labelle
         sample_rate: 16_000,
     };
     assert_eq!(speech.format, labelled);
+}
+
+#[tokio::test]
+async fn a_vendor_with_its_own_pcm_rate_passes_the_pcm_check_with_a_case_at_that_rate() {
+    let options = VendorOptions {
+        pcm_sample_rate: 16_000,
+        ..VendorOptions::default()
+    };
+    let server = replay(&answer(200, &[], b"audio-bytes")).await;
+    let case = TtsCase {
+        pcm_sample_rate: 16_000,
+        ..TtsCase::new("speech-test", "ava", "Hello there.", AudioFormat::Wav)
+    };
+
+    checks::tts_format_pcm(&provider_with(&server, options), &case).await;
+
+    let fields = server.last_request().unwrap().fields();
+    assert!(fields.contains(&("response_format".to_owned(), "pcm".to_owned())));
 }
 
 #[tokio::test]

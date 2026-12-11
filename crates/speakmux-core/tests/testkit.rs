@@ -199,6 +199,38 @@ mod limited {
     }
 }
 
+/// A vendor whose PCM is at 16000 Hz, with a case that says so.
+mod pcm_at_16k {
+    use speakmux_core::testkit::TtsCase;
+
+    use super::{Fake, Mode, recordings, tts_case};
+
+    speakmux_core::provider_conformance! {
+        provider: |base_url, context| Fake::new(base_url, context, Mode::Full).with_pcm_at(16_000),
+        recordings: recordings(),
+        tts: TtsCase { pcm_sample_rate: 16_000, ..tts_case() },
+        cap: [tts.format_pcm],
+        unsupported: [],
+    }
+}
+
+/// The same vendor, refusing PCM: the refusal is asked for at its own rate.
+mod pcm_at_16k_refused {
+    use speakmux_core::testkit::TtsCase;
+
+    use super::{Fake, Mode, tts_case};
+
+    speakmux_core::provider_conformance! {
+        provider: |base_url, context| {
+            Fake::new(base_url, context, Mode::Limited).with_pcm_at(16_000)
+        },
+        recordings: super::recordings(),
+        tts: TtsCase { pcm_sample_rate: 16_000, ..tts_case() },
+        cap: [],
+        unsupported: [tts.format_pcm],
+    }
+}
+
 mod stt_only {
     use super::{Fake, Mode, recordings, stt_case};
 
