@@ -11,9 +11,10 @@ use speakmux_core::speech::{
 use speakmux_core::testkit::{load, replay_from, silent, test_context};
 use url::Url;
 
-use super::super::live::documented_quota;
 use super::super::{BASE_URL, provider, provider_at};
-use super::{MODEL, hindi_case, hindi_recordings, long_case, recordings, short_case};
+use super::{
+    MODEL, documented_quota, hindi_case, hindi_recordings, long_case, recordings, short_case,
+};
 
 /// What the adapter makes of the recording `name` in `dir`, asked with
 /// `request`.

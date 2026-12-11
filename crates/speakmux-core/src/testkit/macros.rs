@@ -3,7 +3,7 @@
 /// Generates a provider's conformance tests: one `#[test]` per capability the
 /// provider lists.
 ///
-/// Call it once, in the provider's `tests.rs`:
+/// Call it in the provider's `tests.rs`:
 ///
 /// ```ignore
 /// speakmux_core::provider_conformance! {
@@ -15,6 +15,25 @@
 ///     unsupported: [tts.speed],
 /// }
 /// ```
+///
+/// One call takes one speech-to-text case and one text-to-speech case. A
+/// provider that needs more, for example a second clip or a clip in another
+/// language, calls the macro several times, each time in a module of its own
+/// so that the generated names do not collide:
+///
+/// ```ignore
+/// mod short {
+///     speakmux_core::provider_conformance! { /* the short clip */ }
+/// }
+/// mod hindi {
+///     speakmux_core::provider_conformance! { /* a Hindi clip, its own recordings */ }
+/// }
+/// ```
+///
+/// `cargo xtask check-manifests` matches a generated test by the provider's
+/// module, the first part of its path, and by its own name, the last part.
+/// The modules in between do not matter, so `example::tests::cap_stt_sync`
+/// and `example::tests::short::cap_stt_sync` are the same evidence.
 ///
 /// The inputs, in this order:
 ///

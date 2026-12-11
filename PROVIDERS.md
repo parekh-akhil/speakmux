@@ -46,13 +46,13 @@
 - groq · common.recorded_tests: Speech-to-text and error answers are recorded. No text-to-speech answer is recorded yet.
 - groq · stt.confidence: Decided with the language retry in milestone 2b. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob.
 - groq · stt.language_detect: Observed on 2026-12-11: a plain (json) answer names no language; a verbose_json answer names it as a word ("English"), not as a code. Reporting the detected language is decided with the language retry in milestone 2b.
-- groq · stt.language_hint: Recorded and live checks pass, with an English and a Hindi clip; awaiting the end-to-end run.
+- groq · stt.language_hint: Recorded and live checks pass, with an English and a Hindi clip; awaiting the end-to-end run. Checked on whisper-large-v3 only.
 - groq · stt.max_clip: Milestone 2b.
-- groq · stt.prompt: Recorded and live checks pass; awaiting the end-to-end run.
-- groq · stt.sync: Recorded and live checks pass; awaiting the end-to-end run.
-- groq · stt.verbose: Recorded and live checks pass; awaiting the end-to-end run.
-- groq · stt.word_timestamps: Recorded and live checks pass; awaiting the end-to-end run.
-- groq · tts.chunking: Milestone 2b. Groq limits the text of one request to 200 characters.
+- groq · stt.prompt: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only.
+- groq · stt.sync: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 and whisper-large-v3-turbo.
+- groq · stt.verbose: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only.
+- groq · stt.word_timestamps: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only.
+- groq · tts.chunking: Milestone 2b. Groq's documentation says one request takes at most 200 characters of text.
 - groq · tts.format_mp3: Not verified: Groq requires the model terms to be accepted first. Groq's API reference lists mp3 and the Orpheus page says WAV only; the live call decides.
 - groq · tts.format_opus: Not verified: Groq requires the model terms to be accepted first. Groq's documentation lists no Opus output; the live call decides.
 - groq · tts.format_pcm: Not verified: Groq requires the model terms to be accepted first. Groq's documentation lists no PCM output; the live call decides.

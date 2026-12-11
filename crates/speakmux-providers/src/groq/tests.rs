@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
 use speakmux_core::speech::{AudioFormat, AudioInput};
-use speakmux_core::testkit::SttCase;
+use speakmux_core::testkit::{Recording, SttCase};
 
 /// The model the recordings were made with.
 pub(super) const MODEL: &str = "whisper-large-v3";
@@ -19,6 +19,11 @@ pub(super) const TURBO_MODEL: &str = "whisper-large-v3-turbo";
 
 /// The words a prompt should help the model spell, spoken in `en-names.wav`.
 const NAMES_PROMPT: &str = "Priya Deshmukh, Ahmedabad.";
+
+/// The note of the recording [`documented_quota`] builds.
+const QUOTA_NOTE: &str = "Not captured: built from the error shape and the `retry-after` header in \
+                          Groq's documentation, because the live tests do not provoke a rate \
+                          limit. The message is the documentation's description of status 429.";
 
 /// The folder of Groq's recordings.
 pub(super) fn recordings() -> PathBuf {
@@ -64,6 +69,23 @@ pub(super) fn names_case() -> SttCase {
 /// Two sentences, long enough to give several words and a duration.
 pub(super) fn long_case() -> SttCase {
     SttCase::new(MODEL, clip("en-long.wav"), "en")
+}
+
+/// The answer Groq documents for a rate limit: status 429, the error shape of
+/// its errors page and the `retry-after` header of its rate-limits page. It
+/// is the recording `error_quota`, which no live call produces.
+pub(super) fn documented_quota() -> Recording {
+    let body = r#"{"error":{"message":"Too many requests were sent in a given timeframe.","type":"invalid_request_error"}}"#;
+    Recording {
+        name: "error_quota".to_owned(),
+        status: 429,
+        headers: vec![
+            ("content-type".to_owned(), "application/json".to_owned()),
+            ("retry-after".to_owned(), "2".to_owned()),
+        ],
+        body: Bytes::from_static(body.as_bytes()),
+        note: Some(QUOTA_NOTE.to_owned()),
+    }
 }
 
 /// The capabilities checked with the short English clip.
