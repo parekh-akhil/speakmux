@@ -39,7 +39,8 @@ pub struct ProviderError {
 
 impl ProviderError {
     /// Starts an error of `kind` with a message safe to show to an operator.
-    /// The message must not contain credentials.
+    /// The message must not contain credentials or request URLs: a URL can
+    /// carry a key in its query or path.
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -95,10 +96,14 @@ impl ProviderError {
         }
     }
 
-    /// Whether trying again, or trying the next step of a chain, can succeed.
-    /// It is true for quota, timeout and transport failures and for upstream
-    /// errors with a status of 500 or above, and false when the request itself
-    /// is wrong.
+    /// Whether sending the same request again may succeed. It is true for
+    /// quota, timeout and transport failures and for upstream errors with a
+    /// status of 500 or above, and false for everything else.
+    ///
+    /// This is not the rule for moving along a fallback chain. Whether a chain
+    /// runs its next step is decided where chains are run: an oversized clip
+    /// or a rejected key is not retryable here, yet the chain still moves on
+    /// (design section 5.2).
     pub fn is_retryable(&self) -> bool {
         match self.kind {
             ErrorKind::Quota | ErrorKind::Timeout | ErrorKind::Transport => true,

@@ -28,10 +28,22 @@ impl fmt::Debug for Credential {
 
 /// What an adapter is built from: a prepared HTTP client and its credential.
 /// Authentication is the adapter's job, so it builds its own requests.
-#[derive(Debug, Clone)]
+///
+/// Its `Debug` output leaves the HTTP client out, because a client prints its
+/// default headers and those can hold a key.
+#[derive(Clone)]
 pub struct ProviderContext {
-    /// The HTTP client to send requests with.
+    /// The HTTP client to send requests with. Build it with
+    /// [`http_client`](super::http_client).
     pub http: reqwest::Client,
     /// The credential for this provider.
     pub credential: Credential,
+}
+
+impl fmt::Debug for ProviderContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProviderContext")
+            .field("credential", &self.credential)
+            .finish_non_exhaustive()
+    }
 }

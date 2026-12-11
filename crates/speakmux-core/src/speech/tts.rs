@@ -1,3 +1,5 @@
+use std::fmt;
+
 use async_trait::async_trait;
 use bytes::Bytes;
 
@@ -20,13 +22,23 @@ pub struct TtsRequest {
     pub speed: Option<f32>,
 }
 
-/// Synthesized audio.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Synthesized audio. Its `Debug` output gives the length of the audio, not
+/// the audio.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Speech {
     /// The encoded audio.
     pub audio: Bytes,
     /// How `audio` is encoded.
     pub format: AudioFormat,
+}
+
+impl fmt::Debug for Speech {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Speech")
+            .field("audio", &format_args!("{} bytes", self.audio.len()))
+            .field("format", &self.format)
+            .finish()
+    }
 }
 
 /// A voice a text-to-speech model offers.

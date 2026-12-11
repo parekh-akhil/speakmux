@@ -33,4 +33,6 @@ rustls = { version = "0.23.48", default-features = false, features = ["ring", "s
 secrecy = "0.10.3"
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
+tokio = "1.54.1"
 toml = "1.2.3"
+wiremock = "0.6.5"

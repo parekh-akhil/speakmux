@@ -1,3 +1,5 @@
+use std::fmt;
+
 use bytes::Bytes;
 
 /// An audio container or codec a provider can accept or produce.
@@ -77,11 +79,21 @@ impl AudioFormat {
     }
 }
 
-/// Audio handed to a speech-to-text provider.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Audio handed to a speech-to-text provider. Its `Debug` output gives the
+/// length of the audio, not the audio.
+#[derive(Clone, PartialEq, Eq)]
 pub struct AudioInput {
     /// The encoded audio.
     pub bytes: Bytes,
     /// How `bytes` is encoded.
     pub format: AudioFormat,
+}
+
+impl fmt::Debug for AudioInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AudioInput")
+            .field("bytes", &format_args!("{} bytes", self.bytes.len()))
+            .field("format", &self.format)
+            .finish()
+    }
 }
