@@ -1206,9 +1206,11 @@ dependencies = [
  "rustls",
  "secrecy",
  "serde",
+ "serde_json",
  "thiserror",
  "tokio",
  "toml",
+ "url",
  "wiremock",
 ]
 
