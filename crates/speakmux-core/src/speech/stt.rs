@@ -1,0 +1,82 @@
+use async_trait::async_trait;
+
+use super::{AudioInput, ProviderError};
+
+/// How much timing detail a transcription should carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SttDetail {
+    /// The text only.
+    Text,
+    /// The text and per-segment timings.
+    Segments,
+    /// The text and per-word timings.
+    Words,
+}
+
+/// A request to transcribe one clip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SttRequest {
+    /// The provider's own model identifier.
+    pub model: String,
+    /// The clip to transcribe.
+    pub audio: AudioInput,
+    /// A language code to force, or `None` to let the provider detect it.
+    pub language: Option<String>,
+    /// Text that biases the transcription, for providers that accept one.
+    pub prompt: Option<String>,
+    /// How much timing detail to return.
+    pub detail: SttDetail,
+}
+
+/// A span of a transcript.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Segment {
+    /// Start of the span, in seconds from the start of the clip.
+    pub start: f64,
+    /// End of the span, in seconds from the start of the clip.
+    pub end: f64,
+    /// The transcribed text of the span.
+    pub text: String,
+}
+
+/// A single word of a transcript.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Word {
+    /// Start of the word, in seconds from the start of the clip.
+    pub start: f64,
+    /// End of the word, in seconds from the start of the clip.
+    pub end: f64,
+    /// The word as transcribed.
+    pub word: String,
+}
+
+/// The result of transcribing one clip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Transcript {
+    /// The full transcribed text.
+    pub text: String,
+    /// The language the provider detected or used, if it says.
+    pub language: Option<String>,
+    /// The clip length in seconds, if the provider reports it.
+    pub duration_seconds: Option<f64>,
+    /// Segment timings; empty unless requested and supported.
+    pub segments: Vec<Segment>,
+    /// Word timings; empty unless requested and supported.
+    pub words: Vec<Word>,
+    /// The provider's confidence score, if it returns one. Scores are not
+    /// comparable across providers.
+    pub confidence: Option<f32>,
+}
+
+/// A speech-to-text adapter.
+#[async_trait]
+pub trait SttProvider: Send + Sync {
+    /// Transcribes one clip.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when the provider rejects the request,
+    /// cannot be reached, answers too slowly, or returns a response the adapter
+    /// cannot read. The error's kind says which.
+    async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError>;
+}

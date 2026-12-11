@@ -1,3 +1,16 @@
+# The licence, advisory and ban checks cover the platforms speakmux is released
+# for. Extend this list before adding a new platform (for example wasm32,
+# Android or iOS), so its dependencies are checked too.
+[graph]
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+]
+
 [advisories]
 version = 2
 yanked = "deny"

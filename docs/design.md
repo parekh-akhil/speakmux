@@ -140,7 +140,9 @@ OpenAI wire format, so existing OpenAI SDKs work by changing the base URL.
 example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
 `X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`. Errors use the OpenAI error shape with a stable
 gateway `code` (`provider_timeout`, `provider_auth`, `provider_quota`, `unsupported_language`,
-`unsupported_format`, `input_too_large`, `chain_exhausted`).
+`unsupported_format`, `unsupported_capability`, `input_too_large`, `invalid_request`,
+`provider_error`, `chain_exhausted`). `provider_error` covers a provider that could not be reached,
+answered with something unreadable, or failed with an error of its own.
 
 Voice and language for TTS **(call)**:
 
