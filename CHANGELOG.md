@@ -7,8 +7,40 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+There is no release yet. The gateway server, the configuration file, fallback chains and the
+dashboard are not built; the entries below are the parts that exist.
+
 ### Added
 
+- The provider interface in `speakmux-core`: speech-to-text and text-to-speech request and
+  response types, the `SttProvider` and `TtsProvider` traits, and `ProviderError`, whose kinds
+  map to the gateway's error codes. A credential is held as a secret and is left out of debug
+  output.
+- `http_client` and `http_client_from` in `speakmux-core`, which build the HTTP client a provider
+  uses.
+- A conformance kit in `speakmux-core`, behind the `testkit` feature: recordings of provider
+  answers, a server that replays them, a capture server that a live test uses to record an
+  answer, one check for each capability that has one, and the `provider_conformance!` macro, which
+  generates the tests `cap_<section>_<key>` and `unsupported_<section>_<key>`.
+- The `openai_compatible` adapter for servers that use the OpenAI audio format. A vendor built on
+  it states its voices, the capabilities it does not support and its PCM sample rate; a request
+  for something it does not support is refused before it is sent.
+- The Groq provider. Speech to text (plain transcription, language hint, prompt, segment timings
+  and word timings) and error mapping are `partial`: they pass against recorded answers and
+  passed live on 2026-12-11, and wait for the end-to-end run through the gateway. Quota detection
+  is `partial` too; its recording is built from Groq's documented answer, because the live tests
+  do not provoke a rate limit. Groq text to speech is not verified: Groq requires the terms of its
+  speech models to be accepted first, so every text-to-speech capability is `planned`.
+- Live tests for Groq. They are ignored by default, read the key from `GROQ_API_KEY`, and save
+  recordings only when `SPEAKMUX_RECORD` is `1`.
+- Test audio in `testdata/audio/`: ten short clips in English, Hindi and Gujarati, recorded by the
+  maintainer and released under Apache-2.0.
+- Documentation pages for providers in `docs/providers/`.
+- Decision record 0004: one folder for each vendor, capability status for each model, and
+  evidence from the compiled test list.
+- A manifest may give a reason for a side the provider does not offer (`unsupported_reason`), a
+  model may lower a capability for itself, and a model has its own `live_verified` date.
+  `PROVIDERS.md` lists the models and marks one without a date as untested.
 - Cargo workspace with the `speakmux-core`, `speakmux-providers`, `speakmux` and `xtask` crates,
   and a workspace lint policy: no `unwrap`, `expect`, `panic!`, `todo!()`, `unimplemented!()`,
   `unreachable!()` or `dbg!` outside tests, and a doc comment on every public item.
@@ -23,7 +55,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `cargo xtask gen-providers`, which generates `PROVIDERS.md` from the manifests, and
   `cargo xtask gen-providers --check`, which fails when `PROVIDERS.md` is out of date.
 - A `--repo-root <path>` option for every `cargo xtask` command, to run it on another checkout.
-- A provider manifest template and the add-a-provider guide.
+- A provider manifest template and the add-a-provider guide. The guide covers the manifest, the
+  code, live tests, recordings, the `provider_conformance!` macro and the documentation page.
 - A React and TypeScript skeleton in `web/` with lint, format check, type check and tests.
 - Contributor documents: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue forms, a
   pull request template and decision records in `docs/adr/`.
@@ -34,6 +67,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `cargo xtask check-manifests` takes its evidence from the list of tests compiled into
+  `speakmux-providers`, not from a search of the source text. A manifest must have both `[stt]`
+  and `[tts]`, each filled in or carrying a reason.
+- The licence check covers the six intended release platforms: Linux, macOS and Windows, each on
+  x86_64 and arm64.
 - A provider id is a snake_case Rust identifier: a lowercase ASCII letter, then lowercase ASCII
   letters, digits and `_`. A `-` is no longer allowed, because each provider folder is also a Rust
   module. The generic adapter's id is `openai_compatible`.

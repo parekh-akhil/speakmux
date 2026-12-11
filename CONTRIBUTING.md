@@ -9,16 +9,20 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 To report a security problem, read [SECURITY.md](SECURITY.md) first. Do not open
 a public issue for it.
 
-The project is at the design stage. Read [docs/design.md](docs/design.md) to see
-where it is going, and the [decision records](docs/adr/README.md) to see why
-some choices were made.
+The project is in early development. The provider interface, a test kit for
+providers and the first provider exist. The gateway server does not exist yet.
+The status section of [README.md](README.md) says what is built. Read
+[docs/design.md](docs/design.md) to see where the project is going, and the
+[decision records](docs/adr/README.md) to see why some choices were made.
 
 ## Ways to help
 
 - Ask a question or suggest a feature in an issue.
 - Request a provider with the provider request form.
-- Add a provider manifest or correct an existing one. The guide is
+- Add a provider, or correct the manifest or the documentation page of an
+  existing one. The guide is
   [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md).
+  You need your own account with the provider to run its live tests.
 - Fix a bug or improve the documentation.
 
 For a large change, open an issue first so we can agree on the approach before
@@ -106,7 +110,79 @@ If you did not touch `web/`, you can skip the second list. If `cargo fmt` or
 `npm run format:check` fails, run `cargo fmt --all` or `npm run format` and
 commit the result.
 
-Tests run without any provider key. Never add a test that needs one.
+Keep `--all-features` on the Cargo commands. The test kit for providers is
+behind the `testkit` feature of `speakmux-core`, and the flag makes every
+command build it.
+
+Every test in these lists runs without a provider key and without network
+access. A test that calls a real provider is a live test, and it follows the
+rules in the next section.
+
+## Live tests
+
+A live test calls a real provider with a real key. Live tests are how a
+provider's capabilities are checked and how its recordings are made.
+
+- A live test is marked `#[ignore]` and its name starts with `live_`, for
+  example `live_stt_sync`. `cargo test` skips it, and CI never runs it.
+- It reads the key from an environment variable, such as `GROQ_API_KEY`. It
+  fails with a clear message when the variable is not set, before it makes a
+  call or writes a file.
+- You need your own account with the provider. The project does not share
+  keys.
+- Never commit a key. Never put one in code, a test, a recording, an issue or
+  a pull request. Do not print one in test output.
+- Run live tests one at a time and seldom. Every call counts against your
+  key's limits and may cost money.
+
+This is the command for Groq's live tests. The documentation page of a
+provider that has live tests gives the command for that provider:
+
+```sh
+cargo test -p speakmux-providers --lib groq::live -- --ignored --test-threads=1
+```
+
+To save the answers as recordings, set the environment variable
+`SPEAKMUX_RECORD` to `1` for that run. Any other value saves nothing.
+
+A maintainer runs a provider's live tests again, with their own account,
+before a capability of that provider is marked `done`.
+
+## Recordings
+
+A recording is a provider's answer, kept in the provider's `recordings/`
+folder so that tests can replay it without a key. These rules hold for every
+recording:
+
+- It is a real answer from the provider, captured by a live test with your
+  own account. The one exception is an answer you must not provoke, such as a
+  rate limit: build it from the provider's documented answer and say so in
+  the recording's `note`.
+- Request headers are never stored.
+- Only these response headers are stored: `content-type`, `retry-after`, and
+  names that start with `x-ratelimit-`.
+- A recording never holds a credential. The function that saves a recording
+  refuses to write one that contains the key the call was made with.
+- A recording never holds a value that identifies an account, such as a
+  request id, an organisation id or an email address. Replace such a value
+  before the answer is saved, change nothing else, and say what you replaced
+  in the recording's `note`.
+- Read every new or changed recording before you commit it.
+
+The guide,
+[docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md),
+shows how a live test makes a recording.
+
+## Test audio
+
+Speech clips for tests are in `testdata/audio/`.
+[testdata/audio/README.md](testdata/audio/README.md) lists them. To add a
+clip:
+
+- Record your own voice, or use audio that you have the right to release
+  under Apache-2.0.
+- Do not add speech that a vendor's engine synthesised.
+- Say nothing personal in a clip.
 
 ## Code rules
 
@@ -185,6 +261,8 @@ to confirm that:
 - `PROVIDERS.md` is regenerated;
 - there are no secrets in code or recordings.
 
+For a provider change, also say which live tests you ran and on which day.
+
 Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for any
 change a user or contributor would notice.
 
@@ -195,18 +273,22 @@ capability, one status: `planned`, `partial`, `unsupported` or `done`.
 `PROVIDERS.md` is generated from the manifests, so it shows the true state.
 
 - A new capability starts as `planned`.
-- It becomes `partial` when it is built but has known gaps, or when it is
-  covered only by recorded-response tests.
-- It becomes `done` only after a smoke test and an end-to-end test both pass
-  against the real provider. The manifest then records the date of the last
-  passing live run in `live_verified`, and the provider has a compiled test
-  named `cap_<section>_<key>`.
-- It is `unsupported` when the provider cannot do it. A note says why.
+- It becomes `partial` when it is built but has known gaps, or when recorded
+  and live tests pass but the end-to-end run does not exist yet. The provider
+  then has a compiled test named `cap_<section>_<key>`.
+- It is `unsupported` when the provider cannot do it. A note says why, and the
+  provider has a compiled test named `unsupported_<section>_<key>`.
+- It becomes `done` only after a live test and an end-to-end run through the
+  running gateway both pass against the real provider. A maintainer runs the
+  live tests again and sets `done`. The manifest then records the date of the
+  last passing live run in `live_verified`.
+
+The gateway does not exist yet, so the end-to-end run cannot be made. Until it
+can, `partial` is the best status for a capability that needs a test. Only
+`docs_page` can be `done` today.
 
 The full rules, the capability list and the release bar are in
 [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md).
-Adapter code and the recorded-response test harness come in a later milestone.
-Until then you can add or correct manifests.
 
 ## Decisions
 

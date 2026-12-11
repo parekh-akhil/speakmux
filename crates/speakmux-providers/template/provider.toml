@@ -3,27 +3,31 @@
 # Copy this folder to crates/speakmux-providers/src/<id>/ and edit it. The
 # step-by-step guide is docs/contributing/add-a-provider.md.
 #
-# Every capability below starts as "planned". Until the provider has an
-# adapter (milestone 2), every status stays "planned": done, partial and
-# unsupported need a test that Cargo compiles and lists, and nothing compiles
-# one before adapters exist. Write what you know in the note instead, for example
-# "provider has no word timestamps; will be unsupported".
+# Every capability below starts as "planned". Keep a status "planned" until
+# the provider's module has the test that backs another status: partial, done
+# and unsupported each need a test that Cargo compiles and lists. Write what
+# you know in the note, for example "The provider's documentation lists no
+# word timestamps".
 #
-# Once the adapter exists, change a capability's status as the work moves on:
+# Change a capability's status as the work moves on:
 #
-#   done         Implemented, and proven against the real provider. It needs a
-#                passing live smoke test AND a passing end-to-end test through
-#                the running gateway. Record the date of the last passing live
-#                run in live_verified. It also needs a compiled test
-#                named cap_<section>_<key> in the provider's module.
-#   partial      Implemented with known gaps, or covered by recorded-response
-#                tests only. A note says what is missing. It also
-#                needs the compiled cap_<section>_<key> test.
 #   planned      Not built yet, but intended. A note says when or why.
+#   partial      Implemented with known gaps, or checked by recorded and live
+#                tests but not yet through the gateway. A note says what is
+#                missing. It needs a compiled test named cap_<section>_<key>
+#                in the provider's module; the provider_conformance! macro
+#                generates it.
 #   unsupported  The provider cannot do it, and we do not plan to emulate it. A
 #                note says why. It needs a compiled test
 #                named unsupported_<section>_<key> that checks the typed
-#                error is returned.
+#                error is returned; the same macro generates it.
+#   done         Implemented, and proven against the real provider. It needs a
+#                passing live test AND a passing end-to-end run through the
+#                running gateway, and the cap_<section>_<key> test. Record
+#                the date of the last passing live run in live_verified. The
+#                gateway does not exist yet, so nothing but docs_page can be
+#                done today. A maintainer sets done, after running the live
+#                tests again.
 #
 # Rules the checker enforces (cargo xtask check-manifests):
 #   - Every key listed in a section must be present. Unknown keys are errors.

@@ -8,8 +8,37 @@ speakmux is a self-hosted, open-source AI gateway for voice AI: it puts many spe
 text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Switch provider by
 changing configuration, not code.
 
-> **Status: design stage.** There is no usable release yet. This repository is public from the
-> first commit so the design and the work can be followed and discussed in the open.
+> **Status: early development.** There is no usable release yet, and the gateway cannot be run.
+> This repository is public from the first commit so the design and the work can be followed and
+> discussed in the open.
+
+## Status
+
+What is built:
+
+- The provider manifest format, and a checker that compares each manifest with the provider's
+  compiled tests. [PROVIDERS.md](PROVIDERS.md) is generated from the manifests.
+- The provider interface: the speech-to-text and text-to-speech request and response types, the
+  provider traits and one error type.
+- A conformance kit that replays recorded provider answers, so provider tests need no key.
+- An adapter for servers that use the OpenAI audio format.
+- One provider, [Groq](docs/providers/groq.md). Its speech to text was checked against recorded
+  and live answers on 2026-12-11. The best status of a speech capability is `partial`, because the
+  end-to-end run through the gateway cannot be made yet.
+
+What is not built yet:
+
+- The gateway server and its public API. The `speakmux` binary has no commands yet.
+- The configuration file and fallback chains.
+- The dashboard. `web/` holds only the toolchain and a minimal shell.
+- Every other provider, and the local engines.
+
+What is not verified:
+
+- Groq text to speech. Groq requires the terms of its speech models to be accepted in its
+  console first. Until then it rejects every speech request, so no speech request has succeeded.
+
+The sections below describe the plan for v1, not what works today.
 
 ## What it will do (v1)
 
@@ -37,6 +66,8 @@ Streaming, WebSocket and realtime voice are planned after v1.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, what to check, and how to send a change.
 - [docs/design.md](docs/design.md): the v1 design.
 - [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
+- [docs/providers/](docs/providers/): one page for each provider.
+- [docs/adr/README.md](docs/adr/README.md): the decision records.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we expect people to treat each other.
 - [SECURITY.md](SECURITY.md): how to report a security problem.
 
