@@ -54,7 +54,7 @@ jobs:
         with:
           toolchain: "1.100"
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check --workspace --locked
+      - run: cargo check --workspace --all-features --locked
         env:
           RUSTUP_TOOLCHAIN: "1.100"
 
