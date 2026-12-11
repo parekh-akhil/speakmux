@@ -10,12 +10,13 @@
 //! `SPEAKMUX_RECORD=1` the answers are saved as the recordings the
 //! conformance tests replay; any other value, and no value, saves nothing.
 //! Before an answer is saved, the request id Groq puts in its `x_groq.id`
-//! field is replaced with zeros and the recording's note says so. An answer
-//! that cannot be cleaned with certainty, or that names an organisation, is
-//! not saved and fails the test: see [`fit_to_save`].
+//! field is replaced with zeros and the recording's note says so. A speech
+//! answer is audio and is saved as it is. An answer that cannot be cleaned
+//! with certainty, or that names an organisation, is not saved and fails the
+//! test: see [`fit_to_save`].
 //!
 //! Run them one at a time, as above, and seldom: every call counts against
-//! the key's rate limits.
+//! the key's rate limits. The speech tests alone are `groq::live::live_tts`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::env;
@@ -24,16 +25,18 @@ use std::panic;
 use std::path::Path;
 
 use bytes::Bytes;
-use speakmux_core::speech::{Credential, ProviderContext, SttProvider, http_client};
+use speakmux_core::speech::{
+    Credential, ErrorKind, ProviderContext, SttProvider, TtsProvider, http_client,
+};
 use speakmux_core::testkit::{
-    CaptureServer, Recording, SttCase, capture, checks, load, save, test_context,
+    CaptureServer, Recording, SttCase, TtsCase, capture, checks, load, save, test_context,
 };
 use url::Url;
 
 use super::scrub::fit_to_save;
 use super::tests::{
-    MODEL, TURBO_MODEL, documented_quota, hindi_case, hindi_recordings, long_case, names_case,
-    recordings, short_case,
+    MODEL, TURBO_MODEL, arabic_speech_case, documented_quota, hindi_case, hindi_recordings,
+    long_case, names_case, recordings, short_case, speech_case,
 };
 use super::{BASE_URL, provider_at};
 use crate::openai_compatible::OpenAiCompatible;
@@ -184,6 +187,53 @@ async fn live_stt_word_timestamps() {
 
 #[tokio::test]
 #[ignore = "calls Groq"]
+async fn live_tts_synthesis() {
+    let live = Live::start().await;
+    checks::tts_synthesis(&live.provider(), &speech_case()).await;
+    live.keep(&recordings(), "tts_synthesis");
+}
+
+#[tokio::test]
+#[ignore = "calls Groq"]
+async fn live_tts_format_wav() {
+    let live = Live::start().await;
+    checks::tts_format_wav(&live.provider(), &speech_case()).await;
+    live.keep(&recordings(), "tts_format_wav");
+}
+
+/// The voice list is fixed in code, so there is no answer to record. The
+/// calls show that Groq knows a listed voice of each model, and that the
+/// lists must be kept apart: it rejects a voice of the other model.
+#[tokio::test]
+#[ignore = "calls Groq"]
+async fn live_tts_voices() {
+    let live = Live::start().await;
+    let provider = live.provider();
+    let (english, arabic) = (speech_case(), arabic_speech_case());
+
+    for case in [&english, &arabic] {
+        checks::tts_voices(&provider, case).await;
+        let listed = provider.voices(&case.model).await.unwrap();
+        let first = listed[0].id.clone();
+        assert_ne!(first, case.voice, "the case already speaks with `{first}`");
+        let spoken_by_first = TtsCase {
+            voice: first,
+            ..case.clone()
+        };
+        checks::tts_synthesis(&provider, &spoken_by_first).await;
+    }
+
+    let crossed = TtsCase {
+        voice: arabic.voice,
+        ..english
+    };
+    let rejected = provider.synthesize(crossed.request()).await.unwrap_err();
+    assert_eq!(rejected.kind(), ErrorKind::InvalidRequest, "{rejected}");
+    assert_eq!(rejected.status(), Some(400));
+}
+
+#[tokio::test]
+#[ignore = "calls Groq"]
 async fn live_common_error_mapping() {
     // The key is read first: without one this test must make no call and
     // replace no recording.
@@ -239,6 +289,8 @@ fn a_committed_recording_is_fit_to_save_as_it_is() {
         (recordings(), "stt_prompt"),
         (recordings(), "stt_verbose"),
         (recordings(), "stt_word_timestamps"),
+        (recordings(), "tts_synthesis"),
+        (recordings(), "tts_format_wav"),
         (recordings(), "error_auth"),
         (recordings(), "error_bad_request"),
         (recordings(), "error_quota"),

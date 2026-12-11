@@ -15,7 +15,7 @@
 
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Groq](https://groq.com) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [Groq](https://groq.com) | Free | 🟡 | 🟡 | ⏳ | 🟡 | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Common
@@ -29,8 +29,8 @@
 
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
-- groq · tts · canopylabs/orpheus-v1-english (untested)
-- groq · tts · canopylabs/orpheus-arabic-saudi (untested)
+- groq · tts · canopylabs/orpheus-v1-english
+- groq · tts · canopylabs/orpheus-arabic-saudi
 - openai_compatible · stt · configured-by-user (untested)
 - openai_compatible · tts · configured-by-user (untested)
 
@@ -38,12 +38,12 @@
 
 - groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
 - groq · common.error_mapping: Recorded and live checks pass for a rejected key and a model that does not exist; awaiting the end-to-end run.
-- groq · common.live_test: Live tests cover speech to text and errors. Text to speech waits for the model terms to be accepted.
+- groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.
 - groq · common.outbound_proxy: Built in the gateway, in a later milestone.
 - groq · common.passthrough: Built in the gateway, in a later milestone.
 - groq · common.quota_detection: The recorded check passes. Its recording is built from Groq's documented 429 answer and retry-after header, not captured: the live tests do not provoke a rate limit.
-- groq · common.recorded_tests: Speech-to-text and error answers are recorded. No text-to-speech answer is recorded yet.
+- groq · common.recorded_tests: Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english.
 - groq · stt.confidence: Decided with the language retry in milestone 2b. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob.
 - groq · stt.language_detect: Observed on 2026-12-11: a plain (json) answer names no language; a verbose_json answer names it as a word ("English"), not as a code. Reporting the detected language is decided with the language retry in milestone 2b.
 - groq · stt.language_hint: Recorded and live checks pass, with an English and a Hindi clip; awaiting the end-to-end run. Checked on whisper-large-v3 only.
@@ -52,14 +52,14 @@
 - groq · stt.sync: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 and whisper-large-v3-turbo.
 - groq · stt.verbose: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only.
 - groq · stt.word_timestamps: Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only.
-- groq · tts.chunking: Milestone 2b. Groq's documentation says one request takes at most 200 characters of text.
-- groq · tts.format_mp3: Not verified: Groq requires the model terms to be accepted first. Groq's API reference lists mp3 and the Orpheus page says WAV only; the live call decides.
-- groq · tts.format_opus: Not verified: Groq requires the model terms to be accepted first. Groq's documentation lists no Opus output; the live call decides.
-- groq · tts.format_pcm: Not verified: Groq requires the model terms to be accepted first. Groq's documentation lists no PCM output; the live call decides.
-- groq · tts.format_wav: Not verified: Groq requires the model terms to be accepted first. Groq's Orpheus page says WAV is the only output format.
-- groq · tts.speed: Not verified: Groq requires the model terms to be accepted first. Groq's API reference lists a speed from 0.5 to 5 and the Orpheus page does not mention one; the live call decides.
-- groq · tts.synthesis: Not verified. On 2026-12-11 Groq answered every speech request with status 400: "The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please have the org admin accept the terms at https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english". Waits for a live run after the terms are accepted.
-- groq · tts.voices: The voice list is taken from Groq's documentation and holds the voices of both Orpheus models. No voice has been checked live: Groq requires the model terms to be accepted first.
+- groq · tts.chunking: Milestone 2b. Groq's documentation says one request takes at most 200 characters of text. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with 240 characters was not rejected. Sent three times, it came back twice with status 200 and about 19 seconds of audio, and once no answer arrived within 60 seconds. Whether the audio holds all of the text was not established.
+- groq · tts.format_mp3: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for MP3 with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
+- groq · tts.format_opus: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for Opus with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
+- groq · tts.format_pcm: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for PCM with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
+- groq · tts.format_wav: Recorded and live checks pass; awaiting the end-to-end run. Checked on canopylabs/orpheus-v1-english only. Observed: 16-bit PCM, mono, 24000 Hz, in a WAV file whose two length fields say the length is not known.
+- groq · tts.speed: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq accepted a request with a speed of 1.25 and one with a speed of 2.0 (status 200), but the speech in the audio took as long as without a speed. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. The adapter sends a speed to Groq as it is. Not claimed until a speed is seen to change the audio.
+- groq · tts.synthesis: Recorded and live checks pass; awaiting the end-to-end run. Checked and recorded on canopylabs/orpheus-v1-english. A live synthesis on canopylabs/orpheus-arabic-saudi passed too, in the voices test, and is not recorded.
+- groq · tts.voices: The conformance and live checks pass; awaiting the end-to-end run. Each Orpheus model has its own list of six voices, fixed in code from Groq's documentation; no request is sent for it. Live on 2026-12-11 two voices of each model were synthesized (troy and autumn, fahad and abdullah) and Groq rejected an Arabic voice for the English model. The other eight voices were not called.
 - openai_compatible · common.cost_estimate: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · common.error_mapping: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · common.live_test: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.

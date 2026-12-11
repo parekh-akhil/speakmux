@@ -1,6 +1,8 @@
 //! Synthesis and the voice list: the request the adapter sends and the answer
 //! it reads.
 
+use std::collections::BTreeMap;
+
 use serde_json::json;
 use speakmux_core::speech::{AudioFormat, ErrorKind, TtsProvider, TtsRequest, Voice};
 use speakmux_core::testkit::{TtsCase, checks, replay, silent, test_context};
@@ -222,32 +224,54 @@ async fn the_speech_url_is_the_same_with_or_without_a_final_slash() {
     }
 }
 
-#[tokio::test]
-async fn voices_returns_the_configured_list_without_a_request() {
-    let voices = vec![
-        Voice {
-            id: "ava".into(),
-            name: "Ava".into(),
-            languages: vec!["en".into()],
-        },
-        Voice {
-            id: "ben".into(),
-            name: "Ben".into(),
-            languages: Vec::new(),
-        },
-    ];
-    let options = VendorOptions {
-        voices: voices.clone(),
+fn voice(id: &str, name: &str, languages: &[&str]) -> Voice {
+    Voice {
+        id: id.into(),
+        name: name.into(),
+        languages: languages.iter().map(|code| (*code).to_owned()).collect(),
+    }
+}
+
+/// Options with two models, each with voices of its own.
+fn two_models() -> VendorOptions {
+    VendorOptions {
+        voices: BTreeMap::from([
+            (
+                "speech-test".to_owned(),
+                vec![voice("ava", "Ava", &["en"]), voice("ben", "Ben", &[])],
+            ),
+            ("speech-other".to_owned(), vec![voice("cy", "Cy", &["cy"])]),
+        ]),
         ..VendorOptions::default()
-    };
+    }
+}
+
+#[tokio::test]
+async fn voices_returns_the_list_of_the_model_asked_about_without_a_request() {
     let server = silent().await;
+    let provider = provider_with(&server, two_models());
 
-    let listed = provider_with(&server, options)
-        .voices("speech-test")
-        .await
-        .unwrap();
+    let first = provider.voices("speech-test").await.unwrap();
+    let second = provider.voices("speech-other").await.unwrap();
 
-    assert_eq!(listed, voices);
+    assert_eq!(
+        first,
+        [voice("ava", "Ava", &["en"]), voice("ben", "Ben", &[])]
+    );
+    assert_eq!(second, [voice("cy", "Cy", &["cy"])]);
+    assert!(server.last_request().is_none());
+}
+
+#[tokio::test]
+async fn a_model_without_a_voice_list_has_an_empty_one() {
+    let server = silent().await;
+    let provider = provider_with(&server, two_models());
+
+    for unknown in ["speech-third", "", "Speech-Test", "speech-test "] {
+        let listed = provider.voices(unknown).await.unwrap();
+
+        assert!(listed.is_empty(), "`{unknown}`: {listed:?}");
+    }
     assert!(server.last_request().is_none());
 }
 

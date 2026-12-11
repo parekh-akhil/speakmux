@@ -39,8 +39,9 @@ impl OpenAiCompatible {
     /// credential must not be empty and may hold visible ASCII characters,
     /// with spaces and tabs between them; a request with any other credential
     /// fails with an `Auth` error and is not sent. `options` says what the vendor
-    /// lacks, which voices it has and at which rate it returns PCM;
-    /// [`VendorOptions::default`] supports everything and lists no voices.
+    /// lacks, which voices each of its models has and at which rate it
+    /// returns PCM; [`VendorOptions::default`] supports everything and lists
+    /// no voices.
     pub fn new(base_url: Url, context: ProviderContext, options: VendorOptions) -> Self {
         Self {
             transcriptions: endpoint(&base_url, "audio/transcriptions"),

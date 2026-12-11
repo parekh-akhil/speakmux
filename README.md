@@ -22,9 +22,9 @@ What is built:
   provider traits and one error type.
 - A conformance kit that replays recorded provider answers, so provider tests need no key.
 - An adapter for servers that use the OpenAI audio format.
-- One provider, [Groq](docs/providers/groq.md). Its speech to text was checked against recorded
-  and live answers on 2026-12-11. The best status of a speech capability is `partial`, because the
-  end-to-end run through the gateway cannot be made yet.
+- One provider, [Groq](docs/providers/groq.md). Its speech to text and its text to speech were
+  checked against recorded and live answers on 2026-12-11. The best status of a speech capability
+  is `partial`, because the end-to-end run through the gateway cannot be made yet.
 
 What is not built yet:
 
@@ -35,8 +35,13 @@ What is not built yet:
 
 What is not verified:
 
-- Groq text to speech. Groq requires the terms of its speech models to be accepted in its
-  console first. Until then it rejects every speech request, so no speech request has succeeded.
+- A speaking speed for Groq text to speech. Groq accepted a request that set one, but the speech
+  took as long as without it.
+- Text longer than Groq's documented limit of 200 characters for one speech request. speakmux
+  does not split text yet.
+
+Groq returns speech as WAV only, and speakmux refuses a request for another format. A new Groq
+account must accept the terms of the speech models in Groq's console before text to speech works.
 
 The sections below describe the plan for v1, not what works today.
 

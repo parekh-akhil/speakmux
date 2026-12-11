@@ -16,9 +16,8 @@ says what each capability status requires.
   replays recorded provider answers and checks each capability.
 - `openai_compatible`, an adapter for servers that use the OpenAI audio
   format.
-- One provider, Groq, built on that adapter. Its speech to text is checked
-  against recorded and live answers. Its text to speech is not verified,
-  because Groq requires the terms of its speech models to be accepted first.
+- One provider, Groq, built on that adapter. Its speech to text and its text
+  to speech are checked against recorded and live answers.
 
 These do not exist yet. They come in later milestones:
 
@@ -167,7 +166,7 @@ Three things to know:
 
   | Field | What it holds |
   | --- | --- |
-  | `voices` | The voice list that `voices()` returns. The OpenAI format has no endpoint that lists voices, so the list is fixed in code. |
+  | `voices` | The voices of each model, keyed by the model's id. `voices(model)` returns the list of that model, and an empty list for a model that is not a key. The OpenAI format has no endpoint that lists voices, so the lists are fixed in code. |
   | `unsupported` | The capabilities the provider does not offer. The adapter refuses a request that needs one of them with an `UnsupportedCapability` error. It refuses locally: nothing is sent to the provider. |
   | `pcm_sample_rate` | The sample rate of the PCM audio the provider returns. The default is 24000. A request for PCM at another rate is refused locally with an `UnsupportedFormat` error. |
 
@@ -353,9 +352,15 @@ To save the answers as recordings, set the environment variable
 Then read every file under `recordings/` before you commit it. See
 [Recordings](#recordings) for the rules.
 
-If a live call fails, do not mark the capability as working. Leave it
-`planned` and write what the provider answered in the note. Groq's text to
-speech is in this state.
+If a live call fails, do not mark the capability as working. If the provider
+rejected the request, the capability is `unsupported`: quote the provider's
+message in the note, and list the capability in `unsupported` so that the
+adapter refuses it. Groq's `tts.format_mp3` is an example. Otherwise leave it
+`planned` and write what the provider answered in the note.
+
+Do the same when a call succeeds but the capability has no effect. Groq
+accepts a speaking speed and the speech takes as long as without it, so
+Groq's `tts.speed` is `planned` and its note says what was observed.
 
 ### 8. Call `provider_conformance!`
 
@@ -398,8 +403,8 @@ The generated tests have exact names:
 
 One call takes one `stt` case and one `tts` case. To check with a second clip
 or a second language, call the macro again in a module of its own, so the
-names do not collide. `groq/tests.rs` calls it four times, in the modules
-`short`, `hindi`, `names` and `long`. The checker matches a test by the
+names do not collide. `groq/tests.rs` calls it six times, in the modules
+`short`, `hindi`, `names`, `long`, `speech` and `arabic_speech`. The checker matches a test by the
 provider's module and by the test's own name. The modules in between do not
 matter.
 
@@ -697,6 +702,13 @@ The rules:
   that still holds `req_` followed by anything but zeros, one that says it
   is JSON and is not, and one that names an organisation. A refused answer
   fails the live test and is not saved.
+- **Audio is saved as it is, and is still searched.** A speech answer is
+  binary, and any bytes can occur among its samples by chance, so the samples
+  cannot be searched as text. `groq/scrub.rs` searches every chunk of a WAV
+  answer except the format and the samples, which is where an encoder writes
+  text, and refuses an answer that says it is WAV and cannot be read as one.
+  Look at the header of each audio file yourself before you commit it. Keep
+  the text short, so that the file stays small.
 - **Read every recording before you commit it.** Groq has a test,
   `no_recording_holds_a_key_an_organisation_an_address_or_a_request_id`,
   that checks its recordings on every run. Add one like it.

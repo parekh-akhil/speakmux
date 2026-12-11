@@ -1,0 +1,35 @@
+{
+  "name": "tts_synthesis",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "audio/wav"
+    ],
+    [
+      "x-ratelimit-limit-requests",
+      "100"
+    ],
+    [
+      "x-ratelimit-limit-tokens",
+      "1200"
+    ],
+    [
+      "x-ratelimit-remaining-requests",
+      "93"
+    ],
+    [
+      "x-ratelimit-remaining-tokens",
+      "1185"
+    ],
+    [
+      "x-ratelimit-reset-requests",
+      "1h40m48s"
+    ],
+    [
+      "x-ratelimit-reset-tokens",
+      "750ms"
+    ]
+  ],
+  "body_file": "tts_synthesis.body"
+}

@@ -12,16 +12,24 @@ mod scrub;
 #[cfg(test)]
 mod tests;
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError, Voice};
 use url::Url;
 
-use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
+use crate::openai_compatible::{Capability, OpenAiCompatible, VendorOptions};
 
 /// The base URL of Groq's OpenAI-compatible API.
 pub const BASE_URL: &str = "https://api.groq.com/openai/v1";
 
-/// The voices of `canopylabs/orpheus-v1-english`, as Groq's documentation
-/// lists them: the id to send and a name to show.
+/// Groq's English speech model.
+const ENGLISH_MODEL: &str = "canopylabs/orpheus-v1-english";
+
+/// Groq's Arabic speech model, in the Saudi dialect.
+const ARABIC_MODEL: &str = "canopylabs/orpheus-arabic-saudi";
+
+/// The voices of [`ENGLISH_MODEL`], as Groq's documentation lists them: the
+/// id to send and a name to show.
 const ENGLISH_VOICES: [(&str, &str); 6] = [
     ("autumn", "Autumn"),
     ("diana", "Diana"),
@@ -31,7 +39,7 @@ const ENGLISH_VOICES: [(&str, &str); 6] = [
     ("troy", "Troy"),
 ];
 
-/// The voices of `canopylabs/orpheus-arabic-saudi`, from the same page.
+/// The voices of [`ARABIC_MODEL`], from the same page.
 const ARABIC_VOICES: [(&str, &str); 6] = [
     ("abdullah", "Abdullah"),
     ("fahad", "Fahad"),
@@ -39,6 +47,17 @@ const ARABIC_VOICES: [(&str, &str); 6] = [
     ("lulwa", "Lulwa"),
     ("noura", "Noura"),
     ("aisha", "Aisha"),
+];
+
+/// Every output format but WAV. Groq returns WAV only.
+const NOT_WAV: [Capability; 7] = [
+    Capability::FormatMp3,
+    Capability::FormatFlac,
+    Capability::FormatOgg,
+    Capability::FormatOpus,
+    Capability::FormatWebm,
+    Capability::FormatM4a,
+    Capability::FormatPcm,
 ];
 
 /// Builds the provider that talks to Groq at [`BASE_URL`].
@@ -67,23 +86,35 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> OpenAiCompatible 
 
 /// How Groq differs from the full OpenAI audio format.
 ///
-/// The voice list holds the voices of both Orpheus models, each with the
-/// language of its model, because the adapter keeps one list for every
-/// model.
+/// Each Orpheus model has its own voices, marked with the language of the
+/// model. Groq rejects a voice of the other model, so the two lists are kept
+/// apart.
 ///
-/// Nothing is listed as unsupported and the PCM rate is the adapter's
-/// default: no speech request has been answered by Groq yet, so every
-/// request is sent and Groq decides.
+/// WAV is the only output format. On 2026-12-11 Groq answered a request for
+/// MP3, for Opus and for PCM with status 400 and the message
+/// `response_format must be one of [wav]`, and its Orpheus page says the same,
+/// so every other format is refused here and nothing is sent. The PCM rate is
+/// the adapter's default and is never used, because PCM is refused.
+///
+/// A speaking speed is not listed as unsupported: Groq accepted a request
+/// that set one. The audio it returned was as long as the audio without a
+/// speed, so the manifest does not claim the capability.
 fn options() -> VendorOptions {
     let voices = |listed: [(&str, &str); 6], language: &str| {
-        listed.map(|(id, name)| Voice {
-            id: id.to_owned(),
-            name: name.to_owned(),
-            languages: vec![language.to_owned()],
-        })
+        listed
+            .map(|(id, name)| Voice {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                languages: vec![language.to_owned()],
+            })
+            .to_vec()
     };
     VendorOptions {
-        voices: [voices(ENGLISH_VOICES, "en"), voices(ARABIC_VOICES, "ar")].concat(),
+        voices: BTreeMap::from([
+            (ENGLISH_MODEL.to_owned(), voices(ENGLISH_VOICES, "en")),
+            (ARABIC_MODEL.to_owned(), voices(ARABIC_VOICES, "ar")),
+        ]),
+        unsupported: BTreeSet::from(NOT_WAV),
         ..VendorOptions::default()
     }
 }

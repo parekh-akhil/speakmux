@@ -6,14 +6,17 @@ use std::path::Path;
 use std::time::Duration;
 
 use speakmux_core::speech::{
-    ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, Transcript, TtsProvider,
+    AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, Transcript,
+    TtsProvider, TtsRequest,
 };
-use speakmux_core::testkit::{load, replay_from, silent, test_context};
+use speakmux_core::testkit::{Recording, load, replay_from, silent, test_context};
 use url::Url;
 
+use super::super::scrub::searched;
 use super::super::{BASE_URL, provider, provider_at};
 use super::{
-    MODEL, documented_quota, hindi_case, hindi_recordings, long_case, recordings, short_case,
+    ARABIC_SPEECH_MODEL, ENGLISH_SPEECH_MODEL, MODEL, documented_quota, hindi_case,
+    hindi_recordings, long_case, recordings, short_case, speech_case,
 };
 
 /// What the adapter makes of the recording `name` in `dir`, asked with
@@ -31,17 +34,38 @@ fn with_detail(request: SttRequest, detail: SttDetail) -> SttRequest {
     SttRequest { detail, ..request }
 }
 
-/// Every file in `dir` and the folders below it, with its content.
-fn files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+/// Every recording in `dir` and the folders below it: the file that
+/// describes it, as it is on disk, and the recording.
+///
+/// # Panics
+///
+/// Panics when a folder holds a file that is not one of the two files of a
+/// recording, so that no file escapes the search.
+fn recorded(dir: &Path) -> Vec<(String, Vec<u8>, Recording)> {
     let mut found = Vec::new();
+    let (mut files, mut described) = (0, 0);
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            found.extend(files(&path));
-        } else {
-            found.push((path.display().to_string(), fs::read(&path).unwrap()));
+            found.extend(recorded(&path));
+            continue;
+        }
+        files += 1;
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "json")
+        {
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            let description = fs::read(&path).unwrap();
+            found.push((
+                path.display().to_string(),
+                description,
+                load(dir, name).unwrap(),
+            ));
+            described += 1;
         }
     }
+    assert_eq!(files, 2 * described, "{}", dir.display());
     found
 }
 
@@ -61,33 +85,51 @@ fn the_base_url_is_a_url_and_the_provider_builds() {
     assert!(provider(test_context()).is_ok());
 }
 
-#[tokio::test]
-async fn the_voice_list_holds_the_documented_voices_of_both_models() {
+/// The ids and languages of the voices the provider lists for `model`.
+async fn listed(model: &str) -> Vec<(String, Vec<String>)> {
     let server = silent().await;
-
-    let voices = server
-        .provider(provider_at)
-        .voices("canopylabs/orpheus-v1-english")
-        .await
-        .unwrap();
-
-    let speaking = |language: &str| -> Vec<&str> {
-        voices
-            .iter()
-            .filter(|voice| voice.languages == [language])
-            .map(|voice| voice.id.as_str())
-            .collect()
-    };
-    assert_eq!(voices.len(), 12);
-    assert_eq!(
-        speaking("en"),
-        ["autumn", "diana", "hannah", "austin", "daniel", "troy"]
-    );
-    assert_eq!(
-        speaking("ar"),
-        ["abdullah", "fahad", "sultan", "lulwa", "noura", "aisha"]
-    );
+    let voices = server.provider(provider_at).voices(model).await.unwrap();
     assert!(server.last_request().is_none());
+    voices
+        .into_iter()
+        .map(|voice| (voice.id, voice.languages))
+        .collect()
+}
+
+fn speaking(language: &str, ids: [&str; 6]) -> Vec<(String, Vec<String>)> {
+    ids.map(|id| (id.to_owned(), vec![language.to_owned()]))
+        .to_vec()
+}
+
+#[tokio::test]
+async fn each_model_lists_its_own_documented_voices_and_none_of_the_other() {
+    let english = listed(ENGLISH_SPEECH_MODEL).await;
+    let arabic = listed(ARABIC_SPEECH_MODEL).await;
+
+    assert_eq!(
+        english,
+        speaking(
+            "en",
+            ["autumn", "diana", "hannah", "austin", "daniel", "troy"]
+        )
+    );
+    assert_eq!(
+        arabic,
+        speaking(
+            "ar",
+            ["abdullah", "fahad", "sultan", "lulwa", "noura", "aisha"]
+        )
+    );
+    for voice in &english {
+        assert!(!arabic.contains(voice), "{voice:?} is in both lists");
+    }
+}
+
+#[tokio::test]
+async fn a_model_that_is_not_a_speech_model_of_groq_has_no_voices() {
+    for model in [MODEL, "canopylabs/orpheus-v1", "playai-tts", ""] {
+        assert_eq!(listed(model).await, [], "`{model}`");
+    }
 }
 
 #[tokio::test]
@@ -191,22 +233,106 @@ async fn the_quota_recording_is_the_documented_answer_and_carries_its_wait() {
     assert!(error.is_retryable());
 }
 
+#[tokio::test]
+async fn the_recorded_speech_is_mono_16_bit_wav_at_24000_hz() {
+    let server = replay_from(&recordings(), "tts_synthesis").await;
+
+    let speech = server
+        .provider(provider_at)
+        .synthesize(speech_case().request())
+        .await
+        .unwrap();
+
+    let audio = speech.audio.as_ref();
+    let number = |at: usize, length: usize| {
+        let mut bytes = [0; 4];
+        bytes[..length].copy_from_slice(&audio[at..at + length]);
+        u32::from_le_bytes(bytes)
+    };
+    assert_eq!(speech.format, AudioFormat::Wav);
+    assert_eq!(&audio[..4], b"RIFF");
+    assert_eq!(&audio[8..16], b"WAVEfmt ");
+    assert_eq!(number(20, 2), 1, "the encoding is not PCM");
+    assert_eq!(number(22, 2), 1, "channels");
+    assert_eq!(number(24, 4), 24_000, "samples in a second");
+    assert_eq!(number(34, 2), 16, "bits in a sample");
+    // Groq streams the answer, so both lengths in the file say "not known".
+    assert_eq!(number(4, 4), u32::MAX);
+    assert_eq!(&audio[70..74], b"data");
+    assert_eq!(number(74, 4), u32::MAX);
+    // Just under two seconds of samples, two bytes each.
+    assert_eq!(audio.len() - 78, 2 * 47_996);
+}
+
+#[tokio::test]
+async fn every_output_format_but_wav_is_refused_and_nothing_is_sent() {
+    let server = silent().await;
+    let provider = server.provider(provider_at);
+    let pcm = |sample_rate| AudioFormat::Pcm16 { sample_rate };
+    let others = [
+        AudioFormat::Mp3,
+        AudioFormat::Flac,
+        AudioFormat::Ogg,
+        AudioFormat::Opus,
+        AudioFormat::Webm,
+        AudioFormat::M4a,
+        pcm(24_000),
+        pcm(48_000),
+    ];
+
+    for format in others {
+        let request = TtsRequest {
+            format,
+            ..speech_case().request()
+        };
+
+        let error = provider.synthesize(request).await.unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::UnsupportedCapability, "{format:?}");
+    }
+    assert!(server.last_request().is_none());
+}
+
+#[tokio::test]
+async fn a_speaking_speed_is_sent_to_groq_and_not_refused() {
+    let server = replay_from(&recordings(), "tts_synthesis").await;
+    let request = TtsRequest {
+        speed: Some(1.25),
+        ..speech_case().request()
+    };
+
+    server
+        .provider(provider_at)
+        .synthesize(request)
+        .await
+        .unwrap();
+
+    let sent = server.last_request().unwrap().fields();
+    assert!(
+        sent.contains(&("speed".to_owned(), "1.25".to_owned())),
+        "{sent:?}"
+    );
+}
+
+/// A key, an organisation id and an address are looked for in the file that
+/// describes a recording and in what is searched of its body: all of a text
+/// body, and of a WAV file every chunk but the format and the samples.
 #[test]
 fn no_recording_holds_a_key_an_organisation_an_address_or_a_request_id() {
-    let recorded = files(&recordings());
-    assert!(recorded.len() >= 16, "{} files", recorded.len());
+    let recorded = recorded(&recordings());
+    assert!(recorded.len() >= 11, "{} recordings", recorded.len());
 
-    for (file, content) in recorded {
-        for forbidden in ["gsk_", "org_", "@"] {
-            assert!(
-                !holds(&content, forbidden.as_bytes()),
-                "{file}: {forbidden}"
-            );
-        }
-        let text = String::from_utf8_lossy(&content);
-        for id in text.split("req_").skip(1) {
-            let digits: String = id.chars().take_while(char::is_ascii_alphanumeric).collect();
-            assert!(digits.chars().all(|digit| digit == '0'), "{file}: {digits}");
+    for (file, description, recording) in recorded {
+        let body = searched(&recording).unwrap();
+        for content in [description.as_slice(), body.as_ref()] {
+            for forbidden in ["gsk_", "org_", "@"] {
+                assert!(!holds(content, forbidden.as_bytes()), "{file}: {forbidden}");
+            }
+            let text = String::from_utf8_lossy(content);
+            for id in text.split("req_").skip(1) {
+                let digits: String = id.chars().take_while(char::is_ascii_alphanumeric).collect();
+                assert!(digits.chars().all(|digit| digit == '0'), "{file}: {digits}");
+            }
         }
     }
 }

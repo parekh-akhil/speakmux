@@ -72,16 +72,20 @@ impl TtsProvider for OpenAiCompatible {
         })
     }
 
-    /// Lists the voices from the vendor options. The list is the same for
-    /// every model, and no request is sent: the format has no endpoint for
-    /// it.
+    /// Lists the voices the vendor options hold for `model`. No request is
+    /// sent: the format has no endpoint for it.
+    ///
+    /// The list is empty for a model the vendor options hold no voices for:
+    /// a model of another kind, a misspelled name, or any model of a server
+    /// whose options list no voices at all. The model's name must match
+    /// exactly, letter case included.
     ///
     /// # Errors
     ///
     /// Returns an `UnsupportedCapability` error when the vendor options list
-    /// the voice list as unsupported.
-    async fn voices(&self, _model: &str) -> Result<Vec<Voice>, ProviderError> {
+    /// the voice list as unsupported. A model without voices is not an error.
+    async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {
         self.options.require(Capability::Voices)?;
-        Ok(self.options.voices.clone())
+        Ok(self.options.voices.get(model).cloned().unwrap_or_default())
     }
 }

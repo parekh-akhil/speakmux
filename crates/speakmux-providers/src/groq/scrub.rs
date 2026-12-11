@@ -7,8 +7,16 @@
 //! It fails closed: an answer it cannot clean with certainty is refused, and a
 //! refused answer is not saved. A refusal says what was wrong and never
 //! repeats any part of the answer.
+//!
+//! A speech answer is a WAV file and is never changed. Its samples are not
+//! text, so they are not searched: [`searched`] says which part of an answer
+//! is.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod tests;
+mod wav;
+
+use std::borrow::Cow;
 use std::fmt;
 
 use bytes::Bytes;
@@ -24,6 +32,9 @@ const PLACEHOLDER: u8 = b'0';
 
 /// How an organisation id in an answer starts.
 const ORGANISATION_ID_PREFIX: &[u8] = b"org_";
+
+/// The content types that say an answer is a WAV file.
+const WAV_TYPES: [&str; 4] = ["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"];
 
 /// The note of a recording whose request id was replaced.
 pub(super) const EDITED_NOTE: &str = "Edited after capture: the request id in `x_groq.id` was \
@@ -45,8 +56,12 @@ pub(super) enum Refusal {
     /// After the replacement the body still holds `req_` followed by
     /// something other than zeros.
     RequestIdRemains,
-    /// A JSON body holds an organisation id.
+    /// A JSON body, or a chunk of a WAV file other than its samples, holds an
+    /// organisation id.
     NamesAnOrganisation,
+    /// The content type says WAV and the body is not a WAV file that can be
+    /// read with certainty, so its samples cannot be told from the rest.
+    NotWav,
 }
 
 impl fmt::Display for Refusal {
@@ -62,6 +77,9 @@ impl fmt::Display for Refusal {
                 f.write_str("the body holds `req_` followed by something other than zeros")
             }
             Self::NamesAnOrganisation => f.write_str("the body names an organisation (`org_`)"),
+            Self::NotWav => {
+                f.write_str("the content type says WAV, but the body is not a whole WAV file")
+            }
         }
     }
 }
@@ -81,19 +99,48 @@ impl fmt::Display for Refusal {
 /// - `x_groq.id` is not a string;
 /// - the id is empty, or does not occur exactly once in the body, which is
 ///   also the case when it is written there with a JSON escape;
-/// - the body, of any content type, still holds `req_` followed by anything
-///   but zeros: an id elsewhere in the body, or the id of a key that is
-///   written twice;
-/// - a JSON body holds `org_`.
+/// - the content type says WAV and the body is not a whole WAV file;
+/// - what is [`searched`] of the body, of any content type, still holds
+///   `req_` followed by anything but zeros: an id elsewhere in the body, or
+///   the id of a key that is written twice;
+/// - a JSON body, or what is searched of a WAV file, holds `org_`.
 pub(super) fn fit_to_save(recording: Recording) -> Result<Recording, Refusal> {
     let recording = without_request_id(recording)?;
-    if holds_a_request_id(&recording.body) {
+    refuse_what_remains(&recording)?;
+    Ok(recording)
+}
+
+/// Refuses `recording` when what is searched of its body still holds a
+/// request id, or names an organisation in JSON or in a WAV file.
+fn refuse_what_remains(recording: &Recording) -> Result<(), Refusal> {
+    let text = searched(recording)?;
+    if holds_a_request_id(&text) {
         return Err(Refusal::RequestIdRemains);
     }
-    if says_json(&recording) && places_of(&recording.body, ORGANISATION_ID_PREFIX).count() > 0 {
+    let structured = says_json(recording) || says_wav(recording);
+    if structured && places_of(&text, ORGANISATION_ID_PREFIX).count() > 0 {
         return Err(Refusal::NamesAnOrganisation);
     }
-    Ok(recording)
+    Ok(())
+}
+
+/// The bytes of the body of `recording` that are searched for an id.
+///
+/// That is the whole body, except when the content type says WAV. Samples
+/// are not text, and any four bytes occur among them by chance, so of a WAV
+/// file only the chunks other than `fmt ` and `data` are searched: the notes
+/// an encoder adds, which is where text is written.
+///
+/// # Errors
+///
+/// Returns [`Refusal::NotWav`] when the content type says WAV and the body
+/// is not a WAV file whose chunks can all be read.
+pub(super) fn searched(recording: &Recording) -> Result<Cow<'_, [u8]>, Refusal> {
+    if says_wav(recording) {
+        let notes = wav::notes(&recording.body).ok_or(Refusal::NotWav)?;
+        return Ok(Cow::Owned(notes));
+    }
+    Ok(Cow::Borrowed(&recording.body))
 }
 
 /// `recording` with the id at `x_groq.id` replaced, when its body is JSON
@@ -159,225 +206,23 @@ fn places_of<'a>(body: &'a [u8], needle: &'a [u8]) -> impl Iterator<Item = usize
 
 /// Whether the content type of `recording` is JSON.
 fn says_json(recording: &Recording) -> bool {
-    recording.headers.iter().any(|(name, value)| {
-        name.eq_ignore_ascii_case("content-type")
-            && value
-                .trim_start()
-                .to_ascii_lowercase()
-                .starts_with("application/json")
+    content_types(recording).any(|said| said.starts_with("application/json"))
+}
+
+/// Whether the content type of `recording` is WAV audio.
+fn says_wav(recording: &Recording) -> bool {
+    content_types(recording).any(|said| {
+        let media_type = said.split(';').next().unwrap_or_default().trim_end();
+        WAV_TYPES.contains(&media_type)
     })
 }
 
-fn answer(content_type: &str, body: &[u8]) -> Recording {
-    Recording {
-        name: "answer".to_owned(),
-        status: 200,
-        headers: vec![("content-type".to_owned(), content_type.to_owned())],
-        body: Bytes::copy_from_slice(body),
-        note: None,
-    }
-}
-
-fn json_answer(body: &str) -> Recording {
-    answer("application/json", body.as_bytes())
-}
-
-fn refusal_of(body: &str) -> Refusal {
-    fit_to_save(json_answer(body)).unwrap_err()
-}
-
-#[test]
-fn the_request_id_is_replaced_with_zeros_and_the_note_says_so() {
-    let captured = json_answer(r#"{"text":" Hi.","x_groq":{"id":"req_01abcXYZ789"}}"#);
-
-    let fit = fit_to_save(captured).unwrap();
-
-    assert_eq!(
-        fit.body.as_ref(),
-        br#"{"text":" Hi.","x_groq":{"id":"req_00000000000"}}"#
-    );
-    assert_eq!(fit.note.as_deref(), Some(EDITED_NOTE));
-    assert_eq!(fit.name, "answer");
-    assert_eq!(fit.status, 200);
-}
-
-#[test]
-fn only_the_id_changes_and_every_other_byte_is_kept() {
-    let captured = json_answer(
-        "{ \"duration\": 12.629312512,\n  \"x_groq\": { \"region\": \"west1\", \"id\": \
-         \"req_a1-B2\" },\n  \"text\": \"caf\u{e9} \\u0041\", \"id\": \"top\" }",
-    );
-
-    let fit = fit_to_save(captured).unwrap();
-
-    assert_eq!(
-        String::from_utf8_lossy(&fit.body),
-        "{ \"duration\": 12.629312512,\n  \"x_groq\": { \"region\": \"west1\", \"id\": \
-         \"req_00000\" },\n  \"text\": \"caf\u{e9} \\u0041\", \"id\": \"top\" }"
-    );
-}
-
-#[test]
-fn an_id_that_does_not_start_as_expected_is_replaced_whole() {
-    let fit = fit_to_save(json_answer(r#"{"x_groq":{"id":"01abc-d"}}"#)).unwrap();
-
-    assert_eq!(fit.body.as_ref(), br#"{"x_groq":{"id":"0000000"}}"#);
-    assert_eq!(fit.note.as_deref(), Some(EDITED_NOTE));
-}
-
-#[test]
-fn the_id_is_found_whatever_the_case_of_the_content_type() {
-    let captured = Recording {
-        headers: vec![(
-            "Content-Type".to_owned(),
-            "Application/JSON; charset=utf-8".to_owned(),
-        )],
-        ..json_answer(r#"{"x_groq":{"id":"req_abc"}}"#)
-    };
-
-    let fit = fit_to_save(captured).unwrap();
-
-    assert_eq!(fit.body.as_ref(), br#"{"x_groq":{"id":"req_000"}}"#);
-}
-
-#[test]
-fn a_json_body_under_another_content_type_is_cleaned_too() {
-    let captured = answer("text/plain", br#"{"x_groq":{"id":"abc"}}"#);
-
-    let fit = fit_to_save(captured).unwrap();
-
-    assert_eq!(fit.body.as_ref(), br#"{"x_groq":{"id":"000"}}"#);
-}
-
-#[test]
-fn an_answer_without_a_request_id_is_kept_as_it_is() {
-    for body in [
-        r#"{"error":{"message":"Invalid API Key"}}"#,
-        r#"{"text":" Hi.","x_groq":{}}"#,
-        r#"{"text":" Hi.","x_groq":"none"}"#,
-        r#"["a1","b2c"]"#,
-        r#"{"text":" The request was sent."}"#,
-    ] {
-        let captured = json_answer(body);
-
-        assert_eq!(fit_to_save(captured.clone()), Ok(captured), "{body}");
-    }
-}
-
-#[test]
-fn audio_is_kept_as_it_is() {
-    let audio = answer("audio/wav", b"RIFF\x24\x00\x00\x00WAVEfmt \x00\xff{");
-
-    assert_eq!(fit_to_save(audio.clone()), Ok(audio));
-}
-
-#[test]
-fn an_id_that_is_already_zeros_changes_nothing_but_the_note() {
-    let cleaned = Recording {
-        note: Some(EDITED_NOTE.to_owned()),
-        ..json_answer(r#"{"text":" Hi.","x_groq":{"id":"req_000000"}}"#)
-    };
-
-    assert_eq!(fit_to_save(cleaned.clone()), Ok(cleaned));
-}
-
-#[test]
-fn a_body_that_says_json_and_is_not_is_refused() {
-    for body in [
-        "an error page, not JSON",
-        "\u{feff}{\"x_groq\":{\"id\":\"abc\"}}",
-        r#"{"x_groq":{"id":"abc"}"#,
-        "",
-    ] {
-        assert_eq!(refusal_of(body), Refusal::NotJson, "{body}");
-    }
-}
-
-#[test]
-fn an_id_that_is_not_a_string_is_refused() {
-    for body in [
-        r#"{"x_groq":{"id":12345}}"#,
-        r#"{"x_groq":{"id":null}}"#,
-        r#"{"x_groq":{"id":["req_abc"]}}"#,
-        r#"{"x_groq":{"id":{"value":"req_abc"}}}"#,
-    ] {
-        assert_eq!(refusal_of(body), Refusal::IdNotAString, "{body}");
-    }
-}
-
-#[test]
-fn an_id_that_occurs_more_than_once_is_refused() {
-    assert_eq!(
-        refusal_of(r#"{"text":" Send req_abc now.","x_groq":{"id":"req_abc"}}"#),
-        Refusal::IdNotFoundOnce(2)
-    );
-    assert_eq!(
-        refusal_of(r#"{"id":"abc","x_groq":{"id":"abc"}}"#),
-        Refusal::IdNotFoundOnce(2)
-    );
-}
-
-#[test]
-fn an_id_whose_place_cannot_be_found_is_refused() {
-    assert_eq!(
-        refusal_of(r#"{"x_groq":{"id":"req_\u0061bc"}}"#),
-        Refusal::IdNotFoundOnce(0)
-    );
-    assert_eq!(
-        refusal_of(r#"{"x_groq":{"id":""}}"#),
-        Refusal::IdNotFoundOnce(0)
-    );
-}
-
-#[test]
-fn a_request_id_anywhere_else_in_the_body_is_refused() {
-    for body in [
-        r#"{"x_groq":{"id":"req_a1"},"x_groq":{"id":"req_b2"}}"#,
-        r#"{"x_groq":{"id":"req_a1"},"x_groq":{}}"#,
-        r#"{"id":"req_top","x_groq":{"id":"req_abc"}}"#,
-        r#"{"text":" The ticket is req_abc."}"#,
-        r#"{"error":{"message":"request req_01abc failed"}}"#,
-        r#"["req_a1"]"#,
-        r#"{"text":"ends with req_"}"#,
-        r#"{"text":"starts with a zero: req_0000a"}"#,
-        r#"{"text":"req_00-ab"}"#,
-    ] {
-        assert_eq!(refusal_of(body), Refusal::RequestIdRemains, "{body}");
-    }
-}
-
-#[test]
-fn a_request_id_in_a_body_that_is_not_json_is_refused() {
-    let text = answer("text/plain", b"request req_01abc failed");
-    let audio = answer("audio/wav", b"RIFF\x00req_");
-
-    assert_eq!(fit_to_save(text), Err(Refusal::RequestIdRemains));
-    assert_eq!(fit_to_save(audio), Err(Refusal::RequestIdRemains));
-}
-
-#[test]
-fn an_answer_that_names_an_organisation_is_refused() {
-    let named = r#"{"error":{"message":"Limit reached in organization `org_01abc`"}}"#;
-    let plain = json_answer(r#"{"text":" The organ played."}"#);
-
-    assert_eq!(refusal_of(named), Refusal::NamesAnOrganisation);
-    assert_eq!(fit_to_save(plain.clone()), Ok(plain));
-}
-
-#[test]
-fn a_refusal_never_repeats_the_answer() {
-    let refusals = [
-        refusal_of("secret-words that are not JSON"),
-        refusal_of(r#"{"x_groq":{"id":777123}}"#),
-        refusal_of(r#"{"text":"secret-words req_9z9","x_groq":{"id":"req_9z9"}}"#),
-        refusal_of(r#"{"text":"secret-words req_9z9"}"#),
-        refusal_of(r#"{"text":"secret-words org_9z9"}"#),
-    ];
-
-    for refusal in refusals {
-        let shown = format!("{refusal} {refusal:?}");
-        for private in ["9z9", "777123", "secret-words"] {
-            assert!(!shown.contains(private), "{shown}");
-        }
-    }
+/// What `recording` gives as its content type, in lower case and without
+/// leading spaces.
+fn content_types(recording: &Recording) -> impl Iterator<Item = String> + '_ {
+    recording
+        .headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+        .map(|(_, value)| value.trim_start().to_ascii_lowercase())
 }

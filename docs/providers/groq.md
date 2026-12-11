@@ -10,8 +10,8 @@ The base URL is `https://api.groq.com/openai/v1`.
 
 Last live run: **2026-12-11**. A plain transcription was called on both
 Whisper models; the other speech-to-text checks were called on
-`whisper-large-v3` only. Text to speech has not been verified yet; see
-[Text to speech](#text-to-speech).
+`whisper-large-v3` only. Speech was synthesized on both Orpheus models; the
+recorded speech answers are from `canopylabs/orpheus-v1-english`.
 
 ## Get a key
 
@@ -19,6 +19,8 @@ Whisper models; the other speech-to-text checks were called on
 2. Create an API key on the [keys page](https://console.groq.com/keys).
 3. Give the key to speakmux as the credential of the `groq` provider. It is
    sent as a bearer token.
+4. For text to speech, accept the terms of each Orpheus model in the console.
+   See [Accept the model terms first](#accept-the-model-terms-first).
 
 Groq's documentation describes a free tier with rate limits.
 
@@ -31,8 +33,8 @@ were not measured. Check Groq's pages for current values.
 | --- | --- | --- | --- | --- |
 | `whisper-large-v3` | Speech to text | $0.111 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-11 |
 | `whisper-large-v3-turbo` | Speech to text | $0.04 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-11 |
-| `canopylabs/orpheus-v1-english` | Text to speech | $22 per million characters | 200 characters per request | Not verified |
-| `canopylabs/orpheus-arabic-saudi` | Text to speech | $40 per million characters | 200 characters per request | Not verified |
+| `canopylabs/orpheus-v1-english` | Text to speech | $22 per million characters | 200 characters per request | Passed on 2026-12-11 |
+| `canopylabs/orpheus-arabic-saudi` | Text to speech | $40 per million characters | 200 characters per request | Passed on 2026-12-11 |
 
 Groq's documentation says that a clip shorter than 10 seconds is billed as 10
 seconds. It lists these upload formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg,
@@ -68,37 +70,97 @@ Not available yet:
 
 ## Text to speech
 
-Text to speech is **not verified**. Groq requires an administrator of the
-organisation to accept the terms of each Orpheus model in the console before
-the model can be used. Until then it answers every speech request with status
-400 and this message:
+These were checked against Groq on 2026-12-11. Two models were called. Each
+capability is `partial` until the end-to-end run through the gateway has
+passed.
+
+| Capability | What was checked | Models called |
+| --- | --- | --- |
+| Synthesis | A short sentence comes back as audio. The English answer is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+| WAV output | The audio is a WAV file. The answer is recorded. | `canopylabs/orpheus-v1-english` |
+| Voices | Each model has its own voice list. Two voices of each model produced speech, and Groq rejected an Arabic voice for the English model. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+
+### Accept the model terms first
+
+Groq requires an administrator of the organisation to accept the terms of
+each Orpheus model in the console before the model can be used. A new account
+has not accepted them. Until it does, Groq answers every speech request with
+status 400 and this message:
 
 > The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please
 > have the org admin accept the terms at
 > https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english
 
-That answer was observed on 2026-12-11. It is not recorded and no test
-replays it. The adapter reports any answer with status 400 as
-`invalid_request`, with the provider's message; see the table on the
-[adapter page](openai_compatible.md#errors). The account used for the live
-run had not accepted the terms, so no speech request has succeeded, and every
-text-to-speech capability is `planned`.
+speakmux reports that answer as `invalid_request`, with Groq's message. It was
+observed on 2026-12-11, before the terms were accepted. It is not recorded and
+no test replays it.
 
-What Groq's documentation says, not yet confirmed by a call:
+### Voices
 
-- One request takes at most 200 characters of text. speakmux does not split
-  longer text yet.
-- The Orpheus page says WAV is the only output format. Groq's API reference
-  also lists other formats and a speaking speed. speakmux sends whatever the
-  request asks for and Groq decides; nothing is refused by speakmux itself.
-- The English model has the voices `autumn`, `diana`, `hannah`, `austin`,
-  `daniel` and `troy`. The Arabic model has `abdullah`, `fahad`, `sultan`,
-  `lulwa`, `noura` and `aisha`.
+The voice names are from Groq's documentation. Each model has six:
 
-The voice list speakmux returns holds all twelve voices, whichever model is
-asked about. Each voice is marked with its language, `en` or `ar`. Use an
-English voice with the English model and an Arabic voice with the Arabic
-model.
+| Model | Voices | Language |
+| --- | --- | --- |
+| `canopylabs/orpheus-v1-english` | `autumn`, `diana`, `hannah`, `austin`, `daniel`, `troy` | `en` |
+| `canopylabs/orpheus-arabic-saudi` | `abdullah`, `fahad`, `sultan`, `lulwa`, `noura`, `aisha` | `ar` |
+
+The voice list speakmux returns is the list of the model you ask about. The
+model name must match exactly. For any other model name the list is empty.
+
+Called live on 2026-12-11: `troy` and `autumn` on the English model, `fahad`
+and `abdullah` on the Arabic model. The other eight voices were not called.
+
+Groq rejects a voice of the other model. A request for the English model with
+the voice `fahad` was answered with status 400 and this message:
+
+> voice must be one of the following voices: [autumn diana hannah austin
+> daniel troy]
+
+speakmux does not check the voice itself. It sends the request, and reports
+Groq's answer as `invalid_request`.
+
+### Output format
+
+WAV is the only output format. Groq's documentation says so, and on
+2026-12-11 Groq answered a request for MP3, for Opus and for PCM, each with
+status 400 and this message:
+
+> response_format must be one of [wav]
+
+speakmux therefore refuses a request for any format other than WAV with
+`unsupported_capability`, and sends nothing to Groq. FLAC, Ogg, WebM and
+MPEG-4 audio were not sent to Groq; they are refused because of that message
+and the documentation.
+
+The WAV files that came back on 2026-12-11 all had the same format:
+
+- 16-bit PCM, one channel, 24000 samples per second.
+- The two length fields of the file hold `0xFFFFFFFF`, which means that the
+  length is not known. The samples run to the end of the file. Some audio
+  tools do not accept such a file as it is.
+- A `LIST` chunk before the samples names the encoder (`Lavf61.7.100`).
+
+### Speaking speed
+
+Not verified, and it does not appear to work. Groq accepted a request with a
+speed of 1.25 and a request with a speed of 2.0: both came back with status
+200. But in each case the speech took as long as the same sentence without a
+speed. Groq's Orpheus page lists no speed parameter. Its API reference lists
+one, from 0.5 to 5.
+
+speakmux sends a speed to Groq when a request sets one, and does not refuse
+it. The capability is `planned` until a speed is seen to change the audio.
+
+### Long text
+
+Groq's documentation says that one request takes at most 200 characters of
+text. speakmux does not split longer text yet, and does not check the length.
+
+Groq did not reject a longer request on 2026-12-11. A request with 240
+characters was sent three times to the English model. Twice it came back with
+status 200 and about 19 seconds of audio. Once no answer arrived within 60
+seconds. Whether the audio held all of the text was not established. Keep to
+the documented limit.
 
 ## Errors and rate limits
 
@@ -125,8 +187,16 @@ carried these two headers:
 | `x-ratelimit-limit-requests` | `2000` |
 | `x-ratelimit-limit-audio-seconds` | `7200` |
 
-The headers give the two numbers only. They do not say which period of time
-each number covers, and speakmux has not measured it. Read Groq's
+Both recorded speech answers for `canopylabs/orpheus-v1-english` carried
+these two:
+
+| Header | Value |
+| --- | --- |
+| `x-ratelimit-limit-requests` | `100` |
+| `x-ratelimit-limit-tokens` | `1200` |
+
+The headers give the numbers only. They do not say which period of time each
+number covers, and speakmux has not measured it. Read Groq's
 [rate limits page](https://console.groq.com/docs/rate-limits) for what Groq
 documents about these headers and about the limits of each model. The console
 shows the limits of your own organisation.
@@ -143,10 +213,15 @@ with two exceptions that each recording's `note` states:
   is not saved.
 - The rate-limit answer is built from Groq's documentation, as said above.
 
-No recording holds a key, an organisation id or an address. A test checks
-this on every run.
+The two speech recordings, `tts_synthesis` and `tts_format_wav`, are WAV
+files, saved as Groq sent them. Each is about 96 kB and holds two seconds of
+audio: the sentence "This is a test." spoken by the voice `troy`.
 
-The clips that were sent are in `testdata/audio/`.
+No recording holds a key, an organisation id or an address. A test checks
+this on every run. Of a WAV file it reads every chunk except the format and
+the samples: samples are not text, and any bytes can occur in them by chance.
+
+The clips that were sent for speech to text are in `testdata/audio/`.
 
 ## Run the live tests
 
@@ -157,9 +232,13 @@ skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib groq::live -- --ignored --test-threads=1
 ```
 
-One run makes nine requests to Groq. Set `SPEAKMUX_RECORD=1` to save the
-answers as the recordings again; any other value saves nothing. Read every
-changed file under `recordings/` before you commit it.
+One run makes fourteen requests to Groq: nine for speech to text and errors,
+and five for text to speech. To run the text-to-speech tests alone, use
+`groq::live::live_tts` in place of `groq::live`.
+
+Set `SPEAKMUX_RECORD=1` to save the answers as the recordings again; any other
+value saves nothing. Read every changed file under `recordings/` before you
+commit it.
 
 ## Terms
 

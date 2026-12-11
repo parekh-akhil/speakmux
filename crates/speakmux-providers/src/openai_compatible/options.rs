@@ -1,6 +1,6 @@
 //! What one vendor of the OpenAI audio format offers.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderError, Voice};
 
@@ -86,14 +86,18 @@ impl Capability {
 
 /// How one vendor differs from the full OpenAI audio format.
 ///
-/// The default value supports everything, has no voices and returns PCM at
-/// 24000 Hz, which suits a server about which nothing is known.
+/// The default value supports everything, has no voices for any model and
+/// returns PCM at 24000 Hz, which suits a server about which nothing is known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VendorOptions {
-    /// The voices [`TtsProvider::voices`](speakmux_core::speech::TtsProvider::voices)
-    /// returns, for every model. The OpenAI format has no endpoint that lists
-    /// voices, so the list is fixed here.
-    pub voices: Vec<Voice>,
+    /// The voices of each model, keyed by the model's identifier as a request
+    /// names it.
+    /// [`TtsProvider::voices`](speakmux_core::speech::TtsProvider::voices)
+    /// returns the list of the model it is asked about. A model that is not a
+    /// key here has no known voices, and the list returned for it is empty.
+    /// The OpenAI format has no endpoint that lists voices, so the lists are
+    /// fixed here.
+    pub voices: BTreeMap<String, Vec<Voice>>,
     /// What the vendor does not offer. A request that needs one of these is
     /// refused without being sent.
     pub unsupported: BTreeSet<Capability>,
@@ -109,7 +113,7 @@ pub struct VendorOptions {
 impl Default for VendorOptions {
     fn default() -> Self {
         Self {
-            voices: Vec::new(),
+            voices: BTreeMap::new(),
             unsupported: BTreeSet::new(),
             pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
         }

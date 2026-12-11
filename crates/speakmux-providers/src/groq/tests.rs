@@ -9,13 +9,26 @@ use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
 use speakmux_core::speech::{AudioFormat, AudioInput};
-use speakmux_core::testkit::{Recording, SttCase};
+use speakmux_core::testkit::{Recording, SttCase, TtsCase};
 
 /// The model the recordings were made with.
 pub(super) const MODEL: &str = "whisper-large-v3";
 
 /// Groq's other transcription model. The live tests call it too.
 pub(super) const TURBO_MODEL: &str = "whisper-large-v3-turbo";
+
+/// Groq's English speech model. The speech recordings were made with it.
+pub(super) const ENGLISH_SPEECH_MODEL: &str = "canopylabs/orpheus-v1-english";
+
+/// Groq's Arabic speech model. The live tests call it too.
+pub(super) const ARABIC_SPEECH_MODEL: &str = "canopylabs/orpheus-arabic-saudi";
+
+/// The sentence the speech checks send to the English model. It is short,
+/// so the recorded audio is small.
+const SPOKEN: &str = "This is a test.";
+
+/// The same sentence in Arabic, for the Arabic model.
+const SPOKEN_IN_ARABIC: &str = "\u{647}\u{630}\u{627} \u{627}\u{62e}\u{62a}\u{628}\u{627}\u{631}.";
 
 /// The words a prompt should help the model spell, spoken in `en-names.wav`.
 const NAMES_PROMPT: &str = "Priya Deshmukh, Ahmedabad.";
@@ -69,6 +82,22 @@ pub(super) fn names_case() -> SttCase {
 /// Two sentences, long enough to give several words and a duration.
 pub(super) fn long_case() -> SttCase {
     SttCase::new(MODEL, clip("en-long.wav"), "en")
+}
+
+/// A short English sentence, spoken by a voice of the English model, as WAV:
+/// the one format Groq returns.
+pub(super) fn speech_case() -> TtsCase {
+    TtsCase::new(ENGLISH_SPEECH_MODEL, "troy", SPOKEN, AudioFormat::Wav)
+}
+
+/// The same sentence in Arabic, spoken by a voice of the Arabic model.
+pub(super) fn arabic_speech_case() -> TtsCase {
+    TtsCase::new(
+        ARABIC_SPEECH_MODEL,
+        "fahad",
+        SPOKEN_IN_ARABIC,
+        AudioFormat::Wav,
+    )
 }
 
 /// The answer Groq documents for a rate limit: status 429, the error shape of
@@ -128,6 +157,29 @@ mod long {
         recordings: super::recordings(),
         stt: super::long_case(),
         cap: [stt.verbose, stt.word_timestamps],
+        unsupported: [],
+    }
+}
+
+/// Synthesis, WAV output and the voice list of the English speech model, and
+/// the output formats Groq rejects.
+mod speech {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        tts: super::speech_case(),
+        cap: [tts.synthesis, tts.format_wav, tts.voices],
+        unsupported: [tts.format_pcm, tts.format_mp3, tts.format_opus],
+    }
+}
+
+/// The voice list again, for the Arabic speech model.
+mod arabic_speech {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        tts: super::arabic_speech_case(),
+        cap: [tts.voices],
         unsupported: [],
     }
 }

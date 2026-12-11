@@ -110,8 +110,10 @@ such a part is reported as `provider_error`.
 ## Voices
 
 The OpenAI format has no endpoint that lists voices. A named vendor's provider
-carries a fixed list. A server you configure yourself has an empty list: pass
-the voice name your server expects.
+carries a fixed list for each of its models, and returns the list of the model
+you ask about. The model name must match exactly; for any other name the list
+is empty. A server you configure yourself has an empty list for every model:
+pass the voice name your server expects.
 
 ## What a vendor does not support
 
