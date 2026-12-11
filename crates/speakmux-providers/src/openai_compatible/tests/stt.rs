@@ -244,3 +244,101 @@ async fn a_query_on_the_base_url_is_kept() {
     assert_eq!(seen.path, "/v1/audio/transcriptions");
     assert_eq!(seen.query.as_deref(), Some("api-version=2"));
 }
+
+#[tokio::test]
+async fn text_detail_ignores_the_parts_of_an_answer_it_cannot_read() {
+    let bodies = [
+        json!({ "text": "hello", "duration": "soon" }),
+        json!({ "text": "hello", "duration": [1.5] }),
+        json!({ "text": "hello", "language": 7 }),
+        json!({ "text": "hello", "segments": [{ "start": "x", "end": 1.0, "text": "hello" }] }),
+        json!({ "text": "hello", "segments": "none" }),
+        json!({ "text": "hello", "words": [{ "word": "hello", "start": 0.0 }] }),
+        json!({ "text": "hello", "words": { "count": 1 } }),
+    ];
+    for body in bodies {
+        let server = replay(&json_answer(200, &body)).await;
+
+        let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+        assert_eq!(transcript.text, "hello", "{body}");
+        assert_eq!(transcript.language, None, "{body}");
+        assert_eq!(transcript.duration_seconds, None, "{body}");
+        assert!(transcript.segments.is_empty(), "{body}");
+        assert!(transcript.words.is_empty(), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn text_detail_keeps_the_parts_it_can_read_beside_one_it_cannot() {
+    let body = json!({
+        "text": "hello",
+        "language": "english",
+        "duration": 1.5,
+        "segments": [{ "start": 0.0, "end": 1.5, "text": "hello" }],
+        "words": "none",
+    });
+    let server = replay(&json_answer(200, &body)).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(transcript.language.as_deref(), Some("english"));
+    assert_eq!(transcript.duration_seconds, Some(1.5));
+    assert_eq!(transcript.segments.len(), 1);
+    assert!(transcript.words.is_empty());
+}
+
+#[tokio::test]
+async fn a_duration_given_as_a_numeric_string_is_read_in_every_mode() {
+    for detail in [SttDetail::Text, SttDetail::Segments, SttDetail::Words] {
+        for (duration, seconds) in [("1.5", 1.5), (" 12 ", 12.0), ("0", 0.0)] {
+            let body = json!({ "text": "hello", "duration": duration });
+            let server = replay(&json_answer(200, &body)).await;
+            let request = SttRequest {
+                detail,
+                ..stt_request()
+            };
+
+            let transcript = provider(&server).transcribe(request).await.unwrap();
+
+            assert_eq!(transcript.text, "hello");
+            assert_eq!(
+                transcript.duration_seconds,
+                Some(seconds),
+                "{detail:?} {duration:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn timings_that_were_asked_for_and_cannot_be_read_are_an_invalid_response() {
+    let bodies = [
+        json!({ "text": "private-words", "segments": [{ "start": 0.0, "text": "hello" }] }),
+        json!({ "text": "private-words", "segments": "none" }),
+        json!({ "text": "private-words", "words": [{ "word": "hello", "start": "x", "end": 1 }] }),
+        json!({ "text": "private-words", "words": { "count": 1 } }),
+        json!({ "text": "private-words", "duration": "soon" }),
+        json!({ "text": "private-words", "duration": "NaN" }),
+        json!({ "text": "private-words", "duration": "inf" }),
+    ];
+    for detail in [SttDetail::Segments, SttDetail::Words] {
+        for body in &bodies {
+            let server = replay(&json_answer(200, body)).await;
+            let request = SttRequest {
+                detail,
+                ..stt_request()
+            };
+
+            let error = provider(&server).transcribe(request).await.unwrap_err();
+
+            assert_eq!(
+                error.kind(),
+                ErrorKind::InvalidResponse,
+                "{detail:?} {body}"
+            );
+            assert_eq!(error.status(), Some(200));
+            assert!(!error.to_string().contains("private-words"), "{error}");
+        }
+    }
+}

@@ -3,6 +3,8 @@
 use async_trait::async_trait;
 use reqwest::multipart::{Form, Part};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 use speakmux_core::speech::{
     ErrorKind, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Transcript, Word,
 };
@@ -11,14 +13,48 @@ use super::error::invalid_response;
 use super::{Answer, Capability, OpenAiCompatible};
 
 /// The answer in the `json` and `verbose_json` response formats. Only `text`
-/// is always there.
+/// is always there. The other parts are kept as raw JSON, absent ones as
+/// `null`, and read one by one with [`part`], so that one of them in an
+/// unexpected shape does not have to cost the transcript.
 #[derive(Deserialize)]
 struct Transcription {
     text: String,
-    language: Option<String>,
-    duration: Option<f64>,
-    segments: Option<Vec<TimedText>>,
-    words: Option<Vec<TimedWord>>,
+    #[serde(default)]
+    language: Value,
+    #[serde(default)]
+    duration: Value,
+    #[serde(default)]
+    segments: Value,
+    #[serde(default)]
+    words: Value,
+}
+
+/// A length of time in seconds, given as a JSON number or as a string that
+/// holds a number, as some servers send it.
+#[derive(Deserialize)]
+#[serde(try_from = "NumberOrText")]
+struct Seconds(f64);
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum NumberOrText {
+    Number(f64),
+    Text(String),
+}
+
+impl TryFrom<NumberOrText> for Seconds {
+    type Error = &'static str;
+
+    fn try_from(given: NumberOrText) -> Result<Self, Self::Error> {
+        let seconds = match given {
+            NumberOrText::Number(seconds) => Some(seconds),
+            NumberOrText::Text(text) => text.trim().parse().ok(),
+        };
+        seconds
+            .filter(|seconds: &f64| seconds.is_finite())
+            .map(Self)
+            .ok_or("not a number of seconds")
+    }
 }
 
 #[derive(Deserialize)]
@@ -46,22 +82,30 @@ impl SttProvider for OpenAiCompatible {
     /// `word` and `segment` timestamp granularities. The format has no
     /// confidence score, so `confidence` is always `None`.
     ///
+    /// The answer's `duration` may be a number or a string that holds one.
+    /// With `SttDetail::Text` only the text matters: a language, a duration,
+    /// a segment list or a word list that cannot be read is left out, and the
+    /// transcript is returned without it.
+    ///
     /// # Errors
     ///
     /// Returns an `UnsupportedCapability` error, before anything is sent,
     /// when the request needs something the vendor options list as
-    /// unsupported. Returns `Timeout` or `Transport` when no answer arrives,
-    /// the error for the status when the provider rejects the request, and
+    /// unsupported. Returns `Auth` when the credential cannot be sent as a
+    /// header, `Timeout` or `Transport` when no answer arrives, and the error
+    /// for the status when the provider rejects the request. Returns
     /// `InvalidResponse` when a successful answer is not JSON with a `text`
-    /// field.
+    /// field, and, when the request asked for segments or words, when the
+    /// answer's language, duration, segments or words cannot be read.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
         for capability in needed(&request) {
             self.options.require(capability)?;
         }
+        let detail = request.detail;
         let form = form(request)?;
         let post = self.context.http.post(self.transcriptions.clone());
         let answer = self.send(post.multipart(form)).await?;
-        transcript(&answer)
+        transcript(&answer, detail)
     }
 }
 
@@ -117,21 +161,24 @@ fn form(request: SttRequest) -> Result<Form, ProviderError> {
     Ok(form)
 }
 
-/// Reads a successful answer.
-fn transcript(answer: &Answer) -> Result<Transcript, ProviderError> {
+/// Reads a successful answer to a request that asked for `detail`.
+fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, ProviderError> {
     let parsed: Transcription = serde_json::from_slice(&answer.body).map_err(|_| {
         invalid_response(
             answer.status,
             "the provider's transcription answer is not JSON with a `text` field",
         )
     })?;
-    let segments = parsed.segments.unwrap_or_default();
-    let words = parsed.words.unwrap_or_default();
+    let language: Option<String> = part(parsed.language, detail, answer.status)?;
+    let duration: Option<Seconds> = part(parsed.duration, detail, answer.status)?;
+    let segments: Option<Vec<TimedText>> = part(parsed.segments, detail, answer.status)?;
+    let words: Option<Vec<TimedWord>> = part(parsed.words, detail, answer.status)?;
     Ok(Transcript {
         text: parsed.text,
-        language: parsed.language,
-        duration_seconds: parsed.duration,
+        language,
+        duration_seconds: duration.map(|Seconds(seconds)| seconds),
         segments: segments
+            .unwrap_or_default()
             .into_iter()
             .map(|timed| Segment {
                 start: timed.start,
@@ -140,6 +187,7 @@ fn transcript(answer: &Answer) -> Result<Transcript, ProviderError> {
             })
             .collect(),
         words: words
+            .unwrap_or_default()
             .into_iter()
             .map(|timed| Word {
                 start: timed.start,
@@ -149,4 +197,32 @@ fn transcript(answer: &Answer) -> Result<Transcript, ProviderError> {
             .collect(),
         confidence: None,
     })
+}
+
+/// Reads one optional part of an answer. A missing or `null` part is `None`.
+///
+/// A part that cannot be read is also `None` when the request asked for the
+/// text only, so a server that fills a field the caller did not ask for in
+/// its own way does not lose the caller the transcript. A list is read whole
+/// or not at all.
+///
+/// # Errors
+///
+/// Returns an `InvalidResponse` error when the part cannot be read and the
+/// request asked for segments or words: the caller then relies on what the
+/// answer says beyond its text.
+fn part<T: DeserializeOwned>(
+    value: Value,
+    detail: SttDetail,
+    status: u16,
+) -> Result<Option<T>, ProviderError> {
+    match serde_json::from_value(value) {
+        Ok(read) => Ok(read),
+        Err(_) if detail == SttDetail::Text => Ok(None),
+        Err(_) => Err(invalid_response(
+            status,
+            "the provider's transcription answer holds a language, a duration or timings \
+             that cannot be read",
+        )),
+    }
 }

@@ -25,20 +25,23 @@ impl TtsProvider for OpenAiCompatible {
     /// The body is JSON with `model`, `input`, `voice`, `response_format`
     /// (the format's name, `pcm` for 16-bit PCM) and `speed` when it is set.
     /// The format has no language field, so the request's `language` is not
-    /// sent. The audio comes back as the body of the answer, in the format
-    /// that was asked for.
+    /// sent. It has no field for a PCM sample rate either: the vendor returns
+    /// the one rate in the vendor options. The audio comes back as the body
+    /// of the answer, in the format that was asked for.
     ///
     /// # Errors
     ///
     /// Returns an `UnsupportedCapability` error, before anything is sent,
     /// when the vendor options list the output format, or a speed the
-    /// request sets, as unsupported. Returns `Timeout` or `Transport` when no
-    /// answer arrives, the error for the status when the provider rejects
+    /// request sets, as unsupported, and an `UnsupportedFormat` error, also
+    /// before anything is sent, when the request asks for PCM at another
+    /// sample rate than the vendor returns. Returns `Auth` when the
+    /// credential cannot be sent as a header, `Timeout` or `Transport` when
+    /// no answer arrives, the error for the status when the provider rejects
     /// the request, and `InvalidResponse` when a successful answer is JSON or
     /// is empty.
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
-        self.options
-            .require(Capability::of_format(request.format))?;
+        let format = self.options.output(request.format)?;
         if request.speed.is_some() {
             self.options.require(Capability::Speed)?;
         }
@@ -46,7 +49,7 @@ impl TtsProvider for OpenAiCompatible {
             model: &request.model,
             input: &request.input,
             voice: &request.voice,
-            response_format: request.format.extension(),
+            response_format: format.extension(),
             speed: request.speed,
         };
         let post = self.context.http.post(self.speech.clone());
@@ -65,7 +68,7 @@ impl TtsProvider for OpenAiCompatible {
         }
         Ok(Speech {
             audio: answer.body,
-            format: request.format,
+            format,
         })
     }
 

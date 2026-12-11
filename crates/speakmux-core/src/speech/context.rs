@@ -9,9 +9,16 @@ use secrecy::{ExposeSecret, SecretString};
 pub struct Credential(SecretString);
 
 impl Credential {
-    /// Wraps a secret.
+    /// Wraps a secret, without the whitespace around it.
+    ///
+    /// A key read from an environment file or a configuration file often
+    /// comes with a space or a line end after it, which is never part of the
+    /// key. It is removed here, so the value that is stored is the value that
+    /// goes on the wire, and the value that is looked for when an error
+    /// message or a recording is checked for the credential. Whitespace
+    /// inside the value is kept. A value of whitespace only becomes empty.
     pub fn new(value: String) -> Self {
-        Self(SecretString::from(value))
+        Self(SecretString::from(value.trim()))
     }
 
     /// The secret itself. Call it only where the value goes on the wire.

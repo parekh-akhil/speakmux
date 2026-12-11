@@ -2,6 +2,7 @@
 //! served by the conformance kit's replay server.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod auth;
 mod errors;
 mod refusals;
 mod stt;

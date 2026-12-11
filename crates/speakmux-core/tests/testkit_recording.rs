@@ -196,6 +196,19 @@ fn save_refuses_a_recording_that_holds_the_secret() {
 }
 
 #[test]
+fn save_refuses_the_trimmed_secret_when_the_credential_was_given_padded() {
+    let dir = scratch("padded_secret");
+    let secret = Credential::new("  sk-live-0123456789\n".to_owned());
+    let echoed = recording("error_auth", 401, &[], b"bad key sk-live-0123456789.");
+
+    let error = save(&dir, &echoed, &secret).unwrap_err();
+
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert!(!error.to_string().contains("sk-live"), "{error}");
+    assert!(!dir.exists());
+}
+
+#[test]
 fn save_ignores_the_secret_in_a_header_it_does_not_keep() {
     let dir = scratch("dropped_header");
     let secret = Credential::new("sk-live-0123456789".to_owned());

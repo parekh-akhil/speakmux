@@ -72,6 +72,14 @@ fn credential_exposes_its_value_and_clones() {
 }
 
 #[test]
+fn a_credential_is_stored_without_surrounding_whitespace() {
+    assert_eq!(Credential::new("  key\n".into()).expose(), "key");
+    assert_eq!(Credential::new("\tkey\r\n".into()).expose(), "key");
+    assert_eq!(Credential::new("a b".into()).expose(), "a b");
+    assert_eq!(Credential::new(" \n".into()).expose(), "");
+}
+
+#[test]
 fn provider_context_debug_hides_the_secret_and_the_client() {
     let mut headers = HeaderMap::new();
     headers.insert("x-api-key", HeaderValue::from_static("header-secret"));

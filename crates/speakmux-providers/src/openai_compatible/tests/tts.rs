@@ -55,13 +55,16 @@ async fn the_speed_is_sent_when_set() {
 #[tokio::test]
 async fn the_response_format_is_the_name_of_the_requested_format() {
     let pcm = AudioFormat::Pcm16 {
-        sample_rate: 16_000,
+        sample_rate: 24_000,
     };
     let formats = [
         (AudioFormat::Wav, "wav"),
         (AudioFormat::Mp3, "mp3"),
         (AudioFormat::Flac, "flac"),
+        (AudioFormat::Ogg, "ogg"),
         (AudioFormat::Opus, "opus"),
+        (AudioFormat::Webm, "webm"),
+        (AudioFormat::M4a, "m4a"),
         (pcm, "pcm"),
     ];
     let server = replay(&answer(200, &[], b"audio-bytes")).await;
@@ -79,6 +82,64 @@ async fn the_response_format_is_the_name_of_the_requested_format() {
         assert_eq!(speech.format, format);
         assert_eq!(speech.audio.as_ref(), b"audio-bytes");
     }
+}
+
+/// A request for 16-bit PCM at `sample_rate`.
+fn pcm_request(sample_rate: u32) -> TtsRequest {
+    TtsRequest {
+        format: AudioFormat::Pcm16 { sample_rate },
+        ..tts_request()
+    }
+}
+
+#[tokio::test]
+async fn pcm_at_another_rate_than_the_vendor_returns_is_refused_and_sends_nothing() {
+    let server = silent().await;
+    for sample_rate in [8_000, 16_000, 44_100, 48_000] {
+        let error = provider(&server)
+            .synthesize(pcm_request(sample_rate))
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{sample_rate}");
+        assert_eq!(error.code(), "unsupported_format");
+        assert!(!error.is_retryable());
+        assert_eq!(error.status(), None);
+        assert!(error.to_string().contains("24000 Hz"), "{error}");
+        assert!(server.last_request().is_none(), "{sample_rate}");
+    }
+}
+
+#[tokio::test]
+async fn a_vendor_pcm_rate_changes_what_is_accepted_and_how_the_audio_is_labelled() {
+    let options = VendorOptions {
+        pcm_sample_rate: 16_000,
+        ..VendorOptions::default()
+    };
+    let quiet = silent().await;
+
+    let error = provider_with(&quiet, options.clone())
+        .synthesize(pcm_request(24_000))
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    assert!(error.to_string().contains("16000 Hz"), "{error}");
+    assert!(quiet.last_request().is_none());
+
+    let server = replay(&answer(200, &[], b"audio-bytes")).await;
+
+    let speech = provider_with(&server, options)
+        .synthesize(pcm_request(16_000))
+        .await
+        .unwrap();
+
+    let fields = server.last_request().unwrap().fields();
+    assert!(fields.contains(&("response_format".to_owned(), "pcm".to_owned())));
+    let labelled = AudioFormat::Pcm16 {
+        sample_rate: 16_000,
+    };
+    assert_eq!(speech.format, labelled);
 }
 
 #[tokio::test]
@@ -177,6 +238,7 @@ async fn the_default_options_have_no_voices_and_refuse_nothing() {
     let options = VendorOptions::default();
     assert!(options.voices.is_empty());
     assert!(options.unsupported.is_empty());
+    assert_eq!(options.pcm_sample_rate, 24_000);
 
     let server = silent().await;
     let listed = provider(&server).voices("speech-test").await.unwrap();

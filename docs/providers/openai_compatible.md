@@ -37,7 +37,10 @@ serves `https://speech.example.com/v1/audio/transcriptions`, the base URL is
 ## What the adapter sends
 
 The credential is sent as `Authorization: Bearer <credential>` on every
-request.
+request. Whitespace around it, such as a line end from an environment file, is
+removed first. A credential that holds a line end in its middle, or any
+character that is not visible ASCII, cannot be sent: the request fails with
+`provider_auth` and nothing goes to the server.
 
 Speech to text is a multipart form:
 
@@ -57,11 +60,48 @@ Text to speech is a JSON body:
 | `model` | The model you named. |
 | `input` | The text to speak. |
 | `voice` | The voice you named. |
-| `response_format` | The name of the output format: `wav`, `mp3`, `opus`, `flac` or `pcm`. |
+| `response_format` | The name of the output format, from the table below. |
 | `speed` | The speaking speed, only when the request sets one. |
 
 The format has no field for the language of the text, so none is sent. It has
 no confidence score, so a transcript never carries one.
+
+## Output formats
+
+The adapter sends one fixed name for each output format:
+
+| Output format | `response_format` sent |
+| --- | --- |
+| WAV | `wav` |
+| MP3 | `mp3` |
+| FLAC | `flac` |
+| Ogg | `ogg` |
+| Opus | `opus` |
+| WebM | `webm` |
+| MPEG-4 audio | `m4a` |
+| 16-bit PCM | `pcm` |
+
+Servers differ in which of these names they accept. OpenAI itself defines
+`wav`, `mp3`, `flac`, `opus`, `pcm` and `aac`, and has no `ogg`, `webm` or
+`m4a`; another server may accept fewer or more. A server that does not know a
+name rejects the request, and speakmux reports its error.
+
+PCM has one sample rate per vendor. The format has no field that asks for a
+rate, so the server returns the rate it always returns. The adapter is told
+that rate: 24000 Hz unless the vendor's provider sets another, which is what
+OpenAI returns. A request for PCM at any other rate fails with the error code
+`unsupported_format`, names the supported rate, and is not sent. The audio
+that comes back is labelled with the vendor's rate.
+
+## What the adapter reads
+
+A transcription answer must be JSON with a `text` field. `duration` may be a
+number or a string that holds one.
+
+When only the text was asked for, a language, a duration, a segment list or a
+word list that the adapter cannot read is left out and the transcript is
+still returned. When segment or word timings were asked for, an answer with
+such a part is reported as `provider_error`.
 
 ## Voices
 
@@ -76,6 +116,11 @@ segment timings, word timings, a speaking speed, a voice list, or an output
 format. A request that needs one of these fails with the error code
 `unsupported_capability` and is not sent to the vendor. A server you configure
 yourself has no such list, so every request is sent and the server decides.
+
+Segment and word timings come in the same `verbose_json` answer. A vendor that
+lists segment timings as unsupported therefore also refuses word timings. The
+reverse does not hold: a vendor can refuse word timings and still give
+segments.
 
 ## Errors
 

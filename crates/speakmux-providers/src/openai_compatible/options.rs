@@ -4,6 +4,10 @@ use std::collections::BTreeSet;
 
 use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderError, Voice};
 
+/// The PCM sample rate OpenAI returns, and so the one a vendor is taken to
+/// return until its options say otherwise.
+const DEFAULT_PCM_SAMPLE_RATE: u32 = 24_000;
+
 /// Something a request can ask of the adapter that a vendor may not offer.
 ///
 /// A vendor lists what it lacks in [`VendorOptions::unsupported`]. The
@@ -39,7 +43,8 @@ pub enum Capability {
     FormatWebm,
     /// Synthesis to MPEG-4 audio.
     FormatM4a,
-    /// Synthesis to raw PCM, at any sample rate (`tts.format_pcm`).
+    /// Synthesis to raw PCM (`tts.format_pcm`). A vendor that offers it
+    /// returns one sample rate, [`VendorOptions::pcm_sample_rate`].
     FormatPcm,
 }
 
@@ -81,9 +86,9 @@ impl Capability {
 
 /// How one vendor differs from the full OpenAI audio format.
 ///
-/// The default value supports everything and has no voices, which suits a
-/// server about which nothing is known.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// The default value supports everything, has no voices and returns PCM at
+/// 24000 Hz, which suits a server about which nothing is known.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VendorOptions {
     /// The voices [`TtsProvider::voices`](speakmux_core::speech::TtsProvider::voices)
     /// returns, for every model. The OpenAI format has no endpoint that lists
@@ -92,9 +97,51 @@ pub struct VendorOptions {
     /// What the vendor does not offer. A request that needs one of these is
     /// refused without being sent.
     pub unsupported: BTreeSet<Capability>,
+    /// The sample rate, in samples per second, of the PCM audio the vendor
+    /// returns. The OpenAI format has no field that asks for a rate, so a
+    /// request for [`AudioFormat::Pcm16`] at any other rate is refused with
+    /// an [`ErrorKind::UnsupportedFormat`] error, before anything is sent,
+    /// and the audio that comes back is labelled with this rate. The default
+    /// is 24000, which is what OpenAI returns.
+    pub pcm_sample_rate: u32,
+}
+
+impl Default for VendorOptions {
+    fn default() -> Self {
+        Self {
+            voices: Vec::new(),
+            unsupported: BTreeSet::new(),
+            pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
+        }
+    }
 }
 
 impl VendorOptions {
+    /// Checks that the vendor can return audio in `format`, and gives the
+    /// format the returned audio is in.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ErrorKind::UnsupportedCapability`] error when the vendor
+    /// lists the format as unsupported, and an
+    /// [`ErrorKind::UnsupportedFormat`] error that names the supported rate
+    /// when `format` is PCM at another sample rate than the vendor returns.
+    pub(super) fn output(&self, format: AudioFormat) -> Result<AudioFormat, ProviderError> {
+        self.require(Capability::of_format(format))?;
+        match format {
+            AudioFormat::Pcm16 { sample_rate } if sample_rate != self.pcm_sample_rate => {
+                Err(ProviderError::new(
+                    ErrorKind::UnsupportedFormat,
+                    format!(
+                        "this provider returns PCM at {} Hz only, not at {sample_rate} Hz",
+                        self.pcm_sample_rate
+                    ),
+                ))
+            }
+            _ => Ok(format),
+        }
+    }
+
     /// Checks that the vendor offers `capability`.
     ///
     /// # Errors

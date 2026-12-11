@@ -23,3 +23,4 @@ url.workspace = true
 # The conformance kit is test support: only test builds enable it.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true

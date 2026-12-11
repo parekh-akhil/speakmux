@@ -14,8 +14,8 @@ mod tests;
 mod tts;
 
 use bytes::Bytes;
-use reqwest::header::CONTENT_TYPE;
-use speakmux_core::speech::{ProviderContext, ProviderError};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
+use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
 use url::Url;
 
 pub use options::{Capability, VendorOptions};
@@ -35,8 +35,9 @@ impl OpenAiCompatible {
     /// `base_url` is the part of the address before `/audio`, for example
     /// `https://api.example.com/openai/v1`. It may end with a `/` or not, and
     /// a query on it is kept on every request. `context` holds the HTTP
-    /// client and the credential, which is sent as a bearer token. `options`
-    /// says what the vendor lacks and which voices it has;
+    /// client and the credential, which is sent as a bearer token and must
+    /// be made of visible ASCII characters. `options` says what the vendor
+    /// lacks, which voices it has and at which rate it returns PCM;
     /// [`VendorOptions::default`] supports everything and lists no voices.
     pub fn new(base_url: Url, context: ProviderContext, options: VendorOptions) -> Self {
         Self {
@@ -51,13 +52,14 @@ impl OpenAiCompatible {
     ///
     /// # Errors
     ///
-    /// Returns a `Timeout` or `Transport` error when no answer arrives or it
-    /// cannot be read, and the error for its status when the answer is not a
-    /// success.
+    /// Returns an `Auth` error, before anything is sent, when the credential
+    /// cannot be a header value, a `Timeout` or `Transport` error when no
+    /// answer arrives or it cannot be read, and the error for its status when
+    /// the answer is not a success.
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<Answer, ProviderError> {
         let credential = self.context.credential.expose();
         let response = request
-            .bearer_auth(credential)
+            .header(AUTHORIZATION, bearer(credential)?)
             .send()
             .await
             .map_err(|failure| error::from_send(&failure))?;
@@ -88,6 +90,27 @@ fn endpoint(base_url: &Url, rest: &str) -> Url {
     let base = base_url.path().trim_end_matches('/');
     url.set_path(&format!("{base}/{rest}"));
     url
+}
+
+/// The `Authorization` header value for `credential`, marked as sensitive so
+/// that it is left out of debug output.
+///
+/// # Errors
+///
+/// Returns an [`ErrorKind::Auth`] error when the credential holds anything
+/// but visible ASCII characters, spaces and tabs, for example a line end in
+/// its middle. Such a value cannot be sent, and no server would accept it as
+/// a key, so the failure is reported as a rejected credential and not as a
+/// transport failure that a retry might cure. The message is fixed text.
+fn bearer(credential: &str) -> Result<HeaderValue, ProviderError> {
+    let mut value = HeaderValue::from_str(&format!("Bearer {credential}")).map_err(|_| {
+        ProviderError::new(
+            ErrorKind::Auth,
+            "the credential cannot be sent: it holds a character that is not allowed in a header",
+        )
+    })?;
+    value.set_sensitive(true);
+    Ok(value)
 }
 
 /// A successful answer, read to its end.
