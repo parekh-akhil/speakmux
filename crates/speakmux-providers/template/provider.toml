@@ -4,9 +4,9 @@
 # step-by-step guide is docs/contributing/add-a-provider.md.
 #
 # Every capability below starts as "planned". Until the provider has an
-# adapter (milestone 2), every status stays "planned": done and unsupported
-# need a test function in tests.rs, which nothing compiles before adapters
-# exist. Write what you know in the note instead, for example
+# adapter (milestone 2), every status stays "planned": done, partial and
+# unsupported need a test that Cargo compiles and lists, and nothing compiles
+# one before adapters exist. Write what you know in the note instead, for example
 # "provider has no word timestamps; will be unsupported".
 #
 # Once the adapter exists, change a capability's status as the work moves on:
@@ -14,14 +14,15 @@
 #   done         Implemented, and proven against the real provider. It needs a
 #                passing live smoke test AND a passing end-to-end test through
 #                the running gateway. Record the date of the last passing live
-#                run in live_verified. It also needs a test function named
-#                cap_<section>_<key> in the provider's tests.rs.
+#                run in live_verified. It also needs a compiled test
+#                named cap_<section>_<key> in the provider's module.
 #   partial      Implemented with known gaps, or covered by recorded-response
-#                tests only. A note says what is missing.
+#                tests only. A note says what is missing. It also
+#                needs the compiled cap_<section>_<key> test.
 #   planned      Not built yet, but intended. A note says when or why.
 #   unsupported  The provider cannot do it, and we do not plan to emulate it. A
-#                note says why. It needs a test function named
-#                unsupported_<section>_<key> in tests.rs that checks the typed
+#                note says why. It needs a compiled test
+#                named unsupported_<section>_<key> that checks the typed
 #                error is returned.
 #
 # Rules the checker enforces (cargo xtask check-manifests):

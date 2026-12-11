@@ -40,22 +40,25 @@ the `id` must be the same.
    `name`, `homepage`, `docs`, `terms` and `auth`. Use the provider's real
    pages.
 
-3. Delete the `[stt.capabilities]` or `[tts.capabilities]` section if the
-   provider does not offer that side. Keep at least one of the two. Keep
+3. If the provider does not offer one side, replace that side's
+   `[stt.capabilities]` or `[tts.capabilities]` table with a reason, for
+   example `[tts]` followed by `unsupported_reason = "The free tier has no
+   text-to-speech."`, and remove that side's models. A manifest needs both
+   `[stt]` and `[tts]`, each filled in or carrying a reason. Keep
    `[common.capabilities]`.
 
 4. Leave every status as `planned`. Until the provider has an adapter
-   (milestone 2), `done` and `unsupported` cannot be recorded honestly: both
-   need a test function in the provider's `tests.rs`, and nothing compiles or
-   runs that file before adapters exist. Write what you know in the note
-   instead, for example `"provider has no word timestamps; will be
+   (milestone 2), `done`, `partial` and `unsupported` cannot be recorded
+   honestly: they need a test in the provider's module that Cargo compiles and
+   lists, and nothing compiles one before adapters exist. Write what you know
+   in the note instead, for example `"provider has no word timestamps; will be
    unsupported"` or `"supported by the provider's /v1/listen endpoint"`.
 
 5. Replace the two placeholder `[[models]]` blocks at the bottom of the
    template with the provider's real models, one block for each model. Each
-   section you kept needs at least one model of its kind, and a model's `kind`
-   must match a section you kept. Leave out a limit you do not know rather
-   than setting it to 0.
+   section you filled in needs at least one model of its kind, and a model's
+   `kind` must match a section you filled in. Leave out a limit you do not
+   know rather than setting it to 0.
 
 6. Run the checks:
 
@@ -76,7 +79,7 @@ the `id` must be the same.
 
 ## Capabilities
 
-A manifest lists every capability of each section it keeps. A missing key, or
+A manifest lists every capability of each section it fills in. A missing key, or
 a key that is not in the lists below, is an error.
 
 ### Speech to text (`[stt.capabilities]`)
@@ -129,13 +132,17 @@ requires. Until the provider has an adapter (milestone 2), keep every status
 | --- | --- | --- |
 | `planned` | Not built yet, but intended. | A `note`. No `live_verified`. |
 | `partial` | Built with known gaps, or covered only by recorded-response tests. | A `note` that says what is missing. |
-| `unsupported` | The provider cannot do it, and we do not plan to emulate it. | A `note` that says why. No `live_verified`. A test function `unsupported_<section>_<key>`. |
-| `done` | Built, and proven against the real provider. | A `live_verified` date. A test function `cap_<section>_<key>`. |
+| `unsupported` | The provider cannot do it, and we do not plan to emulate it. | A `note` that says why. No `live_verified`. A compiled test `unsupported_<section>_<key>`. |
+| `done` | Built, and proven against the real provider. | A `live_verified` date. A compiled test `cap_<section>_<key>`. |
 
 `<section>` is `stt`, `tts` or `common`, and `<key>` is the capability key.
-For example, `done` on `stt.sync` needs a function named `cap_stt_sync`, and
-`unsupported` on `tts.format_opus` needs `unsupported_tts_format_opus`. Put
-these functions in a `tests.rs` file next to the manifest.
+For example, `done` or `partial` on `stt.sync` needs a test named
+`cap_stt_sync`, and `unsupported` on `tts.format_opus` needs
+`unsupported_tts_format_opus`. The tests live in the provider's module, and the
+checker finds them in the list of compiled tests, as the next section
+describes. Three common capabilities are proven another way: `recorded_tests`
+by a file in the provider's `recordings/` folder, `live_test` by a test named
+`live_...`, and `docs_page` by the page `docs/providers/<id>.md`.
 
 Dates are quoted strings in `YYYY-MM-DD` form:
 
@@ -157,9 +164,13 @@ Passing recorded-response tests alone leaves the capability at `partial`.
 Set `live_verified` to the date of the last passing live run, and update it
 when you run the live tests again.
 
-### What the checker enforces today
+### What the checker enforces
 
-`cargo xtask check-manifests` enforces:
+`cargo xtask check-manifests` first checks each manifest on its own, then asks
+Cargo for the list of tests compiled into `speakmux-providers` and compares it
+with what the manifests claim.
+
+The manifest rules:
 
 - The manifest parses, has `schema = 1`, and has no unknown keys.
 - `id` is a snake_case Rust identifier and equals the folder name, and no two
@@ -167,29 +178,62 @@ when you run the live tests again.
 - `name` is not blank (`EmptyName`). `homepage`, `docs` and `terms` start with
   `http://` or `https://` (`InvalidUrl`). `tracking_issue`, when set, is not 0
   (`InvalidTrackingIssue`).
-- Every capability key of each kept section is present, and none is unknown.
+- Both `[stt]` and `[tts]` are present, each either filled in or carrying an
+  `unsupported_reason` (`MissingSection`). A section with a reason lists no
+  capabilities and no models of its kind, and its reason is not blank
+  (`ReasonWithContent`). `[common]` is always filled in.
+- Every capability key of each filled-in section is present, and none is
+  unknown.
 - `partial`, `planned` and `unsupported` have a non-empty note.
-- `done` has a `live_verified` date. `planned` and `unsupported` do not.
+- `done` has a `live_verified` date, except for `recorded_tests` and
+  `docs_page`. `planned` and `unsupported` do not have one.
 - A model's kind has a matching section, a model is not listed twice, and its
   price unit fits its kind (audio hours for STT, million characters for TTS).
-- Each `stt` or `tts` section that is present has at least one model of that
-  kind (`SectionWithoutModel`).
+- Each filled-in `stt` or `tts` section has at least one model of that kind
+  (`SectionWithoutModel`).
+- A model's capability override names a capability of its kind, is never
+  `done`, and has a note.
 - A price amount is a finite number of zero or more (`InvalidPrice`).
 - A model's `max_clip_seconds`, `max_bytes` and `max_chars`, when set, are not
   0 (`InvalidLimit`).
-- For every `done` and `unsupported` capability, `tests.rs` contains a
-  function with the required name.
 - A provider folder without a `provider.toml` is reported.
 
-The checker does not yet enforce the following. Reviewers check them by hand
-until the adapter work in milestone 2 lands:
+The evidence rules, for the provider's own capabilities. A test name is
+matched on its first path segment (the provider) and its last (the test), so
+`groq::tests::cap_stt_sync` and `groq::live::live_stt_sync` both belong to
+`groq`:
 
-- That a provider folder has an adapter. Adapters do not exist yet.
-- That the named test functions pass, or that they test the right thing. The
-  checker only looks for the function name. Once adapters are compiled,
-  `cargo test` runs them.
+| Capability | `done` and `partial` need | `unsupported` needs | `planned` needs |
+| --- | --- | --- | --- |
+| Every `stt` and `tts` key, and the `common` keys other than the three below | A compiled test named `cap_<section>_<key>`, and no test named `unsupported_<section>_<key>` | A compiled test named `unsupported_<section>_<key>`, and no test named `cap_<section>_<key>` | Nothing |
+| `recorded_tests` | At least one file in `crates/speakmux-providers/src/<id>/recordings/` | Nothing | Nothing |
+| `live_test` | A compiled test whose name starts with `live_` | Nothing | Nothing |
+| `docs_page` | The file `docs/providers/<id>.md` | Nothing | Nothing |
+
+A test is in the list only if its module is declared and compiles. A
+commented-out test, or a file the crate never compiles, is no evidence. If
+Cargo cannot produce the list, for example because `speakmux-providers` does
+not build, the checker reports that as a single finding and does not report
+each capability as missing. A recordings folder or a documentation page that
+cannot be read because of an I/O error is a finding too, never a pass. When
+there are no providers, the checker does not run Cargo.
+
+`cargo xtask gen-providers` reads the manifests only. It does not ask Cargo
+for the test list.
+
+Reviewers still check these by hand:
+
+- That a named test tests the right thing. The checker finds the name; `cargo
+  test` runs the test, and review reads it.
+- That a recording is a real, scrubbed provider response, and that the
+  recordings cover the capability.
 - That `live_verified` is truthful. It is a claim, backed by the smoke and
-  end-to-end runs above.
+  end-to-end runs above. The same holds for a model's own `live_verified`
+  date, which `PROVIDERS.md` uses to mark a model as untested when it is
+  missing.
+- That a capability marked `done` for the provider holds for every model that
+  does not override it.
+- That a documentation page says something useful.
 - The release bar below.
 
 ## The release bar for v1

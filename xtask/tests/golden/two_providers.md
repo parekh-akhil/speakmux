@@ -16,6 +16,7 @@
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Example Speech](https://example.com) | Paid | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ➖ | ⏳ |
+| [Bravo Voice](https://bravo.example.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 
 ## Common
 
@@ -23,6 +24,13 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Example Speech](https://example.com) | 🟡 | ⏳ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Bravo Voice](https://bravo.example.com) | ✅ | ✅ | ⏳ | ✅ | ✅ | 🟡 | ✅ | ⏳ | ✅ |
+
+## Models
+
+- alpha · stt · example-1
+- alpha · tts · example-voice-1 (untested)
+- bravo · stt · bravo-fast (untested)
+- bravo · stt · bravo-best (untested)
 
 ## Notes
 
@@ -40,3 +48,4 @@
 - bravo · common.multi_credential: after milestone 5
 - bravo · stt.max_clip: the provider has no clip limit
 - bravo · stt.verbose: first line second line
+- bravo · tts: not offered

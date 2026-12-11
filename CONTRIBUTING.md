@@ -50,7 +50,7 @@ cargo build --workspace
 
 | Command | What it does |
 | --- | --- |
-| `cargo xtask check-manifests` | Checks every provider manifest and its tests against the repository rules. Prints `N manifests ok` on success. |
+| `cargo xtask check-manifests` | Checks every provider manifest, and the tests, recordings and pages that back its capabilities, against the repository rules. It asks Cargo for the list of compiled tests in `speakmux-providers`. Prints `N manifests ok` on success. |
 | `cargo xtask gen-providers` | Writes `PROVIDERS.md` from the provider manifests. |
 | `cargo xtask gen-providers --check` | Fails if `PROVIDERS.md` is out of date. Writes nothing. |
 
@@ -199,8 +199,8 @@ capability, one status: `planned`, `partial`, `unsupported` or `done`.
   covered only by recorded-response tests.
 - It becomes `done` only after a smoke test and an end-to-end test both pass
   against the real provider. The manifest then records the date of the last
-  passing live run in `live_verified`, and the provider's `tests.rs` has a
-  function named `cap_<section>_<key>`.
+  passing live run in `live_verified`, and the provider has a compiled test
+  named `cap_<section>_<key>`.
 - It is `unsupported` when the provider cannot do it. A note says why.
 
 The full rules, the capability list and the release bar are in

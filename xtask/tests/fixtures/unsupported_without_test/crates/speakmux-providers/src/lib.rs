@@ -1,1 +1,0 @@
-//! Fixture providers crate root.

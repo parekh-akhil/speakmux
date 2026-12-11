@@ -1,4 +1,5 @@
 //! Helpers shared by the xtask integration tests.
+#![allow(dead_code)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,5 +36,54 @@ pub fn scratch_repo(group: &str, test: &str, fixture_name: &str) -> PathBuf {
         fs::remove_dir_all(&root).unwrap();
     }
     copy_dir(&fixture(fixture_name), &root);
+    root
+}
+
+const OK_PROVIDER_TESTS: [&str; 21] = [
+    "tests::cap_stt_sync",
+    "tests::cap_stt_language_hint",
+    "tests::cap_stt_verbose",
+    "tests::cap_stt_max_clip",
+    "tests::cap_stt_word_timestamps",
+    "tests::cap_tts_speed",
+    "tests::cap_common_error_mapping",
+    "tests::cap_tts_synthesis",
+    "tests::cap_tts_voices",
+    "tests::cap_tts_format_wav",
+    "tests::cap_tts_format_pcm",
+    "tests::cap_tts_format_mp3",
+    "tests::cap_common_multi_credential",
+    "tests::cap_common_outbound_proxy",
+    "tests::cap_common_passthrough",
+    "tests::cap_common_cost_estimate",
+    "tests::unsupported_stt_prompt",
+    "tests::unsupported_stt_confidence",
+    "tests::unsupported_tts_format_opus",
+    "live::live_stt_sync",
+    "live::live_tts_synthesis",
+];
+
+/// The test names, as Cargo prints them, that make the `ok` fixture's providers
+/// `alpha` and `bravo` pass every evidence check.
+pub fn ok_test_names() -> Vec<String> {
+    ["alpha", "bravo"]
+        .iter()
+        .flat_map(|provider| {
+            OK_PROVIDER_TESTS
+                .iter()
+                .map(move |test| format!("{provider}::{test}"))
+        })
+        .collect()
+}
+
+/// An empty directory under the test target directory.
+pub fn scratch_dir(group: &str, test: &str) -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(group)
+        .join(test);
+    if root.exists() {
+        fs::remove_dir_all(&root).unwrap();
+    }
+    fs::create_dir_all(&root).unwrap();
     root
 }

@@ -6,8 +6,9 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::check::{Finding, load_valid};
+use crate::check::{Finding, check, load_valid};
 use crate::generate::{GenerateError, check_fresh, write};
+use crate::testlist::{TestList, TestListError};
 
 /// Repository maintenance commands for speakmux.
 #[derive(Debug, Parser)]
@@ -24,7 +25,7 @@ pub struct Cli {
 /// One `cargo xtask` subcommand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
 pub enum Command {
-    /// Check every provider manifest and its tests against the repository rules.
+    /// Check every provider manifest and the evidence behind its capabilities.
     CheckManifests,
     /// Generate PROVIDERS.md from the provider manifests.
     GenProviders {
@@ -40,21 +41,44 @@ pub fn default_repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// Runs `command` against the repository at `repo_root`.
+/// Runs `command` against the repository at `repo_root`, asking Cargo for the
+/// compiled test list when `check-manifests` needs it.
 ///
-/// Reports go to `out` (`N manifests ok`, or one `path: message` line per
-/// finding, with the path relative to `repo_root`), and other errors go to
-/// `err`. Returns [`ExitCode::SUCCESS`] when the command passes, and
-/// [`ExitCode::FAILURE`] when it finds a problem, cannot read or write a file,
-/// or cannot write its report.
+/// See [`run_with`] for the reports and the exit code.
 pub fn run(
     repo_root: &Path,
     command: Command,
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> ExitCode {
+    run_with(repo_root, command, out, err, TestList::from_cargo)
+}
+
+/// Runs `command` against the repository at `repo_root`, reading the compiled
+/// test list with `load_tests`.
+///
+/// `load_tests` is called only by `check-manifests`, and only when the provider
+/// manifests are valid and there is at least one of them. When it fails, the
+/// failure is reported as one finding on `Cargo.toml` and no capability is
+/// reported as missing.
+///
+/// Reports go to `out` (`N manifests ok`, or one `path: message` line per
+/// finding, with the path relative to `repo_root`), and other errors go to
+/// `err`. Returns [`ExitCode::SUCCESS`] when the command passes, and
+/// [`ExitCode::FAILURE`] when it finds a problem, cannot read or write a file,
+/// or cannot write its report.
+pub fn run_with<F>(
+    repo_root: &Path,
+    command: Command,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    load_tests: F,
+) -> ExitCode
+where
+    F: FnOnce(&Path) -> Result<TestList, TestListError>,
+{
     let result = match command {
-        Command::CheckManifests => check_manifests(repo_root, out),
+        Command::CheckManifests => check_manifests(repo_root, out, load_tests),
         Command::GenProviders { check } => gen_providers(repo_root, check, out, err),
     };
     match result {
@@ -63,16 +87,39 @@ pub fn run(
     }
 }
 
-fn check_manifests(repo_root: &Path, out: &mut impl Write) -> io::Result<bool> {
-    match load_valid(repo_root) {
-        Ok(manifests) => {
-            writeln!(out, "{} manifests ok", manifests.len())?;
-            Ok(true)
-        }
+fn check_manifests<F>(repo_root: &Path, out: &mut impl Write, load_tests: F) -> io::Result<bool>
+where
+    F: FnOnce(&Path) -> Result<TestList, TestListError>,
+{
+    let manifests = match load_valid(repo_root) {
+        Ok(manifests) => manifests,
         Err(findings) => {
             print_findings(repo_root, &findings, out)?;
-            Ok(false)
+            return Ok(false);
         }
+    };
+    if manifests.is_empty() {
+        writeln!(out, "0 manifests ok")?;
+        return Ok(true);
+    }
+    let tests = match load_tests(repo_root) {
+        Ok(tests) => tests,
+        Err(error) => {
+            let finding = Finding {
+                file: repo_root.join("Cargo.toml"),
+                message: format!("test list cannot be read: {error}"),
+            };
+            print_findings(repo_root, &[finding], out)?;
+            return Ok(false);
+        }
+    };
+    let findings = check(repo_root, &tests);
+    if findings.is_empty() {
+        writeln!(out, "{} manifests ok", manifests.len())?;
+        Ok(true)
+    } else {
+        print_findings(repo_root, &findings, out)?;
+        Ok(false)
     }
 }
 
