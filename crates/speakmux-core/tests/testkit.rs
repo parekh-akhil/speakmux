@@ -42,6 +42,7 @@ fn json_recording(name: &str, status: u16, body: serde_json::Value) -> Recording
         status,
         headers: vec![("content-type".into(), "application/json".into())],
         body: Bytes::from(body.to_string()),
+        note: None,
     }
 }
 
@@ -51,6 +52,7 @@ fn audio_recording(name: &str, mime: &str) -> Recording {
         status: 200,
         headers: vec![("content-type".into(), mime.into())],
         body: Bytes::from_static(WAV),
+        note: None,
     }
 }
 
@@ -109,7 +111,7 @@ fn recordings() -> PathBuf {
         .get_or_init(|| {
             let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("testkit_conformance");
             for recording in fixtures() {
-                save(&folder, &recording).unwrap();
+                save(&folder, &recording, &test_context().credential).unwrap();
             }
             folder
         })

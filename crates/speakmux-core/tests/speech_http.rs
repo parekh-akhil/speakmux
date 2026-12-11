@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use speakmux_core::speech::{http_client, http_client_from};
+use speakmux_core::speech::{ErrorKind, http_client, http_client_from};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -11,6 +11,17 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 fn building_a_client_twice_succeeds() {
     http_client().unwrap();
     http_client().unwrap();
+}
+
+#[test]
+fn a_builder_that_cannot_build_gives_a_transport_error_without_its_settings() {
+    let builder = reqwest::Client::builder().user_agent("agent\nsecret-setting");
+
+    let error = http_client_from(builder).unwrap_err();
+
+    assert_eq!(error.kind(), ErrorKind::Transport);
+    assert!(error.is_retryable());
+    assert_eq!(error.to_string(), "the HTTP client could not be built");
 }
 
 #[tokio::test]

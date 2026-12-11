@@ -79,6 +79,7 @@ fn failure(kind: ErrorKind) -> Result<Speech, ProviderError> {
 fn a_case_builds_the_plain_request() {
     let case = case();
     assert_eq!(case.speed, DEFAULT_SPEED);
+    assert_eq!(case.speed_field.as_deref(), Some("speed"));
     assert_eq!(
         case.request(),
         TtsRequest {

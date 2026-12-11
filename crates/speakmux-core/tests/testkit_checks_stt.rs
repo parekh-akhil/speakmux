@@ -150,6 +150,18 @@ fn language_hint_panics_on_empty_text() {
 }
 
 #[test]
+#[should_panic(
+    expected = "stt.language_hint: the case's language is empty, so there is nothing to send"
+)]
+fn language_hint_panics_on_a_case_without_a_language() {
+    let case = SttCase {
+        language: " ".into(),
+        ..case()
+    };
+    run(checks::stt_language_hint(&Fixed::good(), &case, None));
+}
+
+#[test]
 fn language_detect_passes_on_a_language_and_sends_none() {
     let provider = Fixed::good();
     run(checks::stt_language_detect(&provider, &case()));
@@ -183,6 +195,23 @@ fn prompt_panics_when_the_request_lacks_the_prompt() {
         let server = silent().await;
         checks::stt_prompt(&Fixed::good(), &case(), Some(&server)).await;
     });
+}
+
+#[test]
+#[should_panic(expected = "stt.prompt: the case's prompt is empty, so there is nothing to send")]
+fn prompt_panics_on_a_case_without_a_prompt() {
+    let case = SttCase {
+        prompt: String::new(),
+        ..case()
+    };
+    run(checks::stt_prompt(&Fixed::good(), &case, None));
+}
+
+#[test]
+fn a_new_case_expects_the_openai_field_names() {
+    let case = case();
+    assert_eq!(case.language_field.as_deref(), Some("language"));
+    assert_eq!(case.prompt_field.as_deref(), Some("prompt"));
 }
 
 #[test]

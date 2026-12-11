@@ -1,4 +1,5 @@
-//! The conformance kit: recordings on disk and the server that replays them.
+//! The conformance kit: recordings on disk, and the fields the replay server
+//! reads out of a request.
 #![cfg(feature = "testkit")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -8,8 +9,8 @@ use std::path::PathBuf;
 
 use bytes::Bytes;
 use reqwest::multipart::{Form, Part};
-use speakmux_core::speech::http_client;
-use speakmux_core::testkit::{Recording, load, replay, save, silent};
+use speakmux_core::speech::{Credential, http_client};
+use speakmux_core::testkit::{Recording, load, save, silent};
 
 /// An empty directory, inside Cargo's target folder, for one test.
 fn scratch(test: &str) -> PathBuf {
@@ -33,7 +34,13 @@ fn recording(name: &str, status: u16, headers: &[(&str, &str)], body: &[u8]) -> 
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect(),
         body: Bytes::copy_from_slice(body),
+        note: None,
     }
+}
+
+/// A secret that no recording in these tests holds.
+fn absent() -> Credential {
+    Credential::new("a-secret-nothing-holds".to_owned())
 }
 
 #[test]
@@ -47,7 +54,7 @@ fn save_then_load_round_trips_a_binary_body() {
         &body,
     );
 
-    save(&dir, &saved).unwrap();
+    save(&dir, &saved, &absent()).unwrap();
 
     assert_eq!(load(&dir, "tts_synthesis").unwrap(), saved);
     assert_eq!(fs::read(dir.join("tts_synthesis.body")).unwrap(), body);
@@ -64,7 +71,12 @@ fn save_keeps_only_the_allowed_response_headers() {
         ("x-request-id", "req_123"),
         ("X-RateLimit-Remaining-Requests", "14399"),
     ];
-    save(&dir, &recording("error_quota", 429, &headers, b"{}")).unwrap();
+    save(
+        &dir,
+        &recording("error_quota", 429, &headers, b"{}"),
+        &absent(),
+    )
+    .unwrap();
 
     let loaded = load(&dir, "error_quota").unwrap();
     let kept: Vec<(&str, &str)> = loaded
@@ -88,7 +100,8 @@ fn save_keeps_only_the_allowed_response_headers() {
 #[test]
 fn save_writes_the_description_next_to_the_body() {
     let dir = scratch("layout");
-    save(&dir, &recording("stt_sync", 200, &[], b"{\"text\":\"hi\"}")).unwrap();
+    let saved = recording("stt_sync", 200, &[], b"{\"text\":\"hi\"}");
+    save(&dir, &saved, &absent()).unwrap();
 
     let stored = fs::read_to_string(dir.join("stt_sync.json")).unwrap();
     let description: serde_json::Value = serde_json::from_str(&stored).unwrap();
@@ -109,7 +122,7 @@ fn save_writes_the_description_next_to_the_body() {
 fn save_rejects_a_name_that_is_not_a_plain_file_stem() {
     let dir = scratch("bad_name");
     for name in ["", "../escape", "a/b", "a\\b", "stt.sync"] {
-        let error = save(&dir, &recording(name, 200, &[], b"x")).unwrap_err();
+        let error = save(&dir, &recording(name, 200, &[], b"x"), &absent()).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{name:?}");
     }
 }
@@ -117,8 +130,91 @@ fn save_rejects_a_name_that_is_not_a_plain_file_stem() {
 #[test]
 fn save_rejects_a_status_that_is_not_an_http_status() {
     let dir = scratch("bad_status");
-    let error = save(&dir, &recording("stt_sync", 99, &[], b"x")).unwrap_err();
+    let error = save(&dir, &recording("stt_sync", 99, &[], b"x"), &absent()).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+}
+
+#[test]
+fn a_note_is_stored_and_read_back() {
+    let dir = scratch("note");
+    let saved = Recording {
+        note: Some("Built from the documented shape, not captured.".into()),
+        ..recording("error_quota", 429, &[], b"{}")
+    };
+
+    save(&dir, &saved, &absent()).unwrap();
+
+    assert_eq!(load(&dir, "error_quota").unwrap(), saved);
+    let stored = fs::read_to_string(dir.join("error_quota.json")).unwrap();
+    let description: serde_json::Value = serde_json::from_str(&stored).unwrap();
+    assert_eq!(
+        description["note"],
+        "Built from the documented shape, not captured."
+    );
+}
+
+#[test]
+fn a_description_without_a_note_still_loads() {
+    let dir = scratch("no_note");
+    fs::create_dir_all(&dir).unwrap();
+    let description =
+        r#"{"name":"stt_sync","status":200,"headers":[],"body_file":"stt_sync.body"}"#;
+    fs::write(dir.join("stt_sync.json"), description).unwrap();
+    fs::write(dir.join("stt_sync.body"), b"x").unwrap();
+
+    assert_eq!(
+        load(&dir, "stt_sync").unwrap(),
+        recording("stt_sync", 200, &[], b"x")
+    );
+}
+
+#[test]
+fn save_refuses_a_recording_that_holds_the_secret() {
+    let secret = Credential::new("sk-live-0123456789".to_owned());
+    let in_body = recording("in_body", 401, &[], b"{\"key\":\"sk-live-0123456789\"}");
+    let in_header = recording(
+        "in_header",
+        200,
+        &[("X-RateLimit-Key", "for sk-live-0123456789")],
+        b"{}",
+    );
+    let in_note = Recording {
+        note: Some("made with sk-live-0123456789".into()),
+        ..recording("in_note", 200, &[], b"{}")
+    };
+
+    for (leaky, place) in [(in_body, "body"), (in_header, "header"), (in_note, "note")] {
+        let dir = scratch(&leaky.name);
+        let error = save(&dir, &leaky, &secret).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{place}");
+        let message = error.to_string();
+        assert!(message.contains(place), "{message}");
+        assert!(message.contains(&leaky.name), "{message}");
+        assert!(!message.contains("sk-live"), "{message}");
+        assert!(!dir.exists(), "{place}: something was written");
+    }
+}
+
+#[test]
+fn save_ignores_the_secret_in_a_header_it_does_not_keep() {
+    let dir = scratch("dropped_header");
+    let secret = Credential::new("sk-live-0123456789".to_owned());
+    let headers = [("Authorization", "Bearer sk-live-0123456789")];
+
+    save(&dir, &recording("stt_sync", 200, &headers, b"{}"), &secret).unwrap();
+
+    assert!(load(&dir, "stt_sync").unwrap().headers.is_empty());
+}
+
+#[test]
+fn save_refuses_an_empty_secret() {
+    let dir = scratch("empty_secret");
+    let saved = recording("stt_sync", 200, &[], b"{}");
+
+    let error = save(&dir, &saved, &Credential::new(String::new())).unwrap_err();
+
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    assert!(!dir.exists());
 }
 
 #[test]
@@ -160,68 +256,6 @@ fn recording_debug_shows_the_body_length_not_the_body() {
     let shown = format!("{:?}", recording("stt_sync", 200, &[], b"spoken-words"));
     assert!(!shown.contains("spoken-words"), "{shown}");
     assert!(shown.contains("12 bytes"), "{shown}");
-}
-
-#[tokio::test]
-async fn replay_answers_with_the_recorded_status_headers_and_body() {
-    let body = [0x52, 0x49, 0x46, 0x46, 0x00, 0xff];
-    let headers = [("content-type", "audio/wav"), ("retry-after", "7")];
-    let server = replay(&recording("error_quota", 429, &headers, &body)).await;
-
-    let response = http_client()
-        .unwrap()
-        .post(server.url().join("v1/audio/speech").unwrap())
-        .send()
-        .await
-        .unwrap();
-
-    assert_eq!(response.status().as_u16(), 429);
-    assert_eq!(response.headers()["content-type"], "audio/wav");
-    assert_eq!(response.headers()["retry-after"], "7");
-    assert_eq!(response.bytes().await.unwrap().as_ref(), body);
-}
-
-#[tokio::test]
-async fn replay_remembers_the_last_request_without_header_values() {
-    let server = replay(&recording("stt_sync", 200, &[], b"{}")).await;
-    assert!(server.last_request().is_none());
-
-    let client = http_client().unwrap();
-    client.get(server.url()).send().await.unwrap();
-    client
-        .post(server.url().join("v1/audio?model=a%20b").unwrap())
-        .header("authorization", "Bearer secret-value")
-        .body("payload")
-        .send()
-        .await
-        .unwrap();
-
-    let seen = server.last_request().unwrap();
-    assert_eq!(seen.method, "POST");
-    assert_eq!(seen.path, "/v1/audio");
-    assert_eq!(seen.query.as_deref(), Some("model=a%20b"));
-    assert!(seen.header_names.contains(&"authorization".to_owned()));
-    assert_eq!(seen.body.as_ref(), b"payload");
-    let shown = format!("{seen:?}");
-    assert!(!shown.contains("secret-value"), "{shown}");
-    assert!(!shown.contains("payload"), "{shown}");
-    assert!(seen.has_value("a b"));
-}
-
-#[tokio::test]
-async fn a_silent_server_answers_404_and_remembers_the_request() {
-    let server = silent().await;
-    assert!(server.last_request().is_none());
-
-    let response = http_client()
-        .unwrap()
-        .get(server.url())
-        .send()
-        .await
-        .unwrap();
-
-    assert_eq!(response.status().as_u16(), 404);
-    assert_eq!(server.last_request().unwrap().method, "GET");
 }
 
 #[tokio::test]

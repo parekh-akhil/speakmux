@@ -21,16 +21,20 @@
 /// - `provider`: a closure or function that builds the provider from a base
 ///   URL (`url::Url`) and a
 ///   [`ProviderContext`](crate::speech::ProviderContext). Every test calls it
-///   with the address of a local replay server, so the provider must send its
-///   requests under that URL.
+///   with the base URL of a local replay server, which has the path `/v1/`
+///   as a real provider's base URL has a path. The server answers 404
+///   anywhere else, so the provider must send its requests under that URL.
 /// - `recordings`: the folder of the provider's recordings, as anything that
 ///   is `AsRef<Path>`.
 /// - `stt`: an [`SttCase`](crate::testkit::SttCase), the model and clip the
-///   speech-to-text checks send. Leave the line out for a provider without
-///   speech-to-text.
+///   speech-to-text checks send, and the request fields that must hold the
+///   language and the prompt (`language` and `prompt` unless the case says
+///   otherwise). Leave the line out for a provider without speech-to-text.
 /// - `tts`: a [`TtsCase`](crate::testkit::TtsCase), the model, voice and text
-///   the text-to-speech checks send. Leave the line out for a provider
-///   without text-to-speech. At least one of `stt` and `tts` is needed.
+///   the text-to-speech checks send, and the request field that must hold the
+///   speed (`speed` unless the case says otherwise). Leave the line out for a
+///   provider without text-to-speech. At least one of `stt` and `tts` is
+///   needed.
 /// - `cap`: the capabilities the provider has, as `section.key`.
 /// - `unsupported`: the capabilities the provider refuses, as `section.key`.
 ///

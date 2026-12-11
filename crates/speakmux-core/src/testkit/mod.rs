@@ -6,6 +6,8 @@
 //!   read back by [`load`];
 //! - [`replay`] starts a local server that answers every request with a
 //!   recording and remembers the last request it saw;
+//! - [`capture`] starts a local server that passes a live test's requests on
+//!   to the real provider and keeps the answer as a recording;
 //! - [`checks`] holds one function per capability that panics when the
 //!   capability's contract is broken, and [`unsupported`] holds the checks for
 //!   capabilities a provider refuses;
@@ -22,6 +24,7 @@
 // only.
 #![allow(clippy::expect_used, clippy::panic)]
 
+mod capture;
 mod case;
 pub mod checks;
 mod fields;
@@ -31,6 +34,7 @@ mod recording;
 mod replay;
 pub mod unsupported;
 
+pub use capture::{CaptureServer, capture};
 pub use case::{DEFAULT_PROMPT, DEFAULT_SPEED, SttCase, TtsCase};
 pub use harness::{
     replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,

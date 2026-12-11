@@ -11,15 +11,17 @@
 //! holds, so no request asks for them and they have no check here.
 
 use super::case::{SttCase, TtsCase};
-use super::checks::{PCM, describe, named};
+use super::checks::{PCM, assert_case_has, describe, named};
 use super::replay::ReplayServer;
 use crate::speech::{
     AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, TtsProvider,
     TtsRequest,
 };
 
-/// `stt.language_hint`: a transcription that names a language is refused.
+/// `stt.language_hint`: a transcription that names a language is refused. A
+/// case with an empty language fails.
 pub async fn stt_language_hint(provider: &dyn SttProvider, case: &SttCase, server: &ReplayServer) {
+    assert_case_has("stt.language_hint", "language", &case.language);
     let request = SttRequest {
         language: Some(case.language.clone()),
         ..case.request()
@@ -28,8 +30,10 @@ pub async fn stt_language_hint(provider: &dyn SttProvider, case: &SttCase, serve
     assert_refused("stt.language_hint", &result, server);
 }
 
-/// `stt.prompt`: a transcription with a prompt is refused.
+/// `stt.prompt`: a transcription with a prompt is refused. A case with an
+/// empty prompt fails.
 pub async fn stt_prompt(provider: &dyn SttProvider, case: &SttCase, server: &ReplayServer) {
+    assert_case_has("stt.prompt", "prompt", &case.prompt);
     let request = SttRequest {
         prompt: Some(case.prompt.clone()),
         ..case.request()

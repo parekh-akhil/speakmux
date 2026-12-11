@@ -5,13 +5,14 @@
 //! and a provider's live tests can run the same check. Three contracts are
 //! about the request and not the answer (`stt.language_hint`, `stt.prompt`
 //! and `tts.speed`). Their checks also take the replay server, when there is
-//! one, and look at the request it received; against a live provider, pass
-//! `None` and only the answer is checked.
+//! one, and look at the request it received: the value must be in the request
+//! field the case names, or in any field when the case names none. Against a
+//! live provider, pass `None` and only the answer is checked.
 
 use std::collections::BTreeSet;
 
 use super::case::{SttCase, TtsCase};
-use super::replay::{ReplayServer, SeenRequest};
+use super::replay::{ReplayServer, Sent};
 use crate::speech::{
     AudioFormat, ErrorKind, ProviderError, Speech, SttDetail, SttProvider, SttRequest, Transcript,
     TtsProvider, TtsRequest,
@@ -30,24 +31,27 @@ pub async fn stt_sync(provider: &dyn SttProvider, case: &SttCase) {
 }
 
 /// `stt.language_hint`: a transcription that names the clip's language
-/// returns non-empty text, and the request carried that language.
+/// returns non-empty text, and the request carried that language in the
+/// field [`SttCase::language_field`] names. A case with an empty language
+/// fails.
 pub async fn stt_language_hint(
     provider: &dyn SttProvider,
     case: &SttCase,
     replayed: Option<&ReplayServer>,
 ) {
+    assert_case_has("stt.language_hint", "language", &case.language);
     let request = SttRequest {
         language: Some(case.language.clone()),
         ..case.request()
     };
     let transcript = transcribe("stt.language_hint", provider, request).await;
-    if let Some(server) = replayed {
-        assert!(
-            carried(server, |seen| seen.has_value(&case.language)),
-            "stt.language_hint: the request did not carry the language `{}`",
-            case.language
-        );
-    }
+    assert_carried(
+        "stt.language_hint",
+        replayed,
+        &format!("the language `{}`", case.language),
+        case.language_field.as_deref(),
+        &Sent::Text(&case.language),
+    );
     assert_has_text("stt.language_hint", &transcript);
 }
 
@@ -62,23 +66,26 @@ pub async fn stt_language_detect(provider: &dyn SttProvider, case: &SttCase) {
 }
 
 /// `stt.prompt`: a transcription with a prompt succeeds, and the request
-/// carried the prompt.
+/// carried the prompt in the field [`SttCase::prompt_field`] names. A case
+/// with an empty prompt fails.
 pub async fn stt_prompt(
     provider: &dyn SttProvider,
     case: &SttCase,
     replayed: Option<&ReplayServer>,
 ) {
+    assert_case_has("stt.prompt", "prompt", &case.prompt);
     let request = SttRequest {
         prompt: Some(case.prompt.clone()),
         ..case.request()
     };
     transcribe("stt.prompt", provider, request).await;
-    if let Some(server) = replayed {
-        assert!(
-            carried(server, |seen| seen.has_value(&case.prompt)),
-            "stt.prompt: the request did not carry the prompt"
-        );
-    }
+    assert_carried(
+        "stt.prompt",
+        replayed,
+        "the prompt",
+        case.prompt_field.as_deref(),
+        &Sent::Text(&case.prompt),
+    );
 }
 
 /// `stt.verbose`: a transcription asked for segments returns at least one,
@@ -197,7 +204,7 @@ pub async fn tts_voices(provider: &dyn TtsProvider, case: &TtsCase) {
 }
 
 /// `tts.speed`: a synthesis with a speed returns non-empty audio, and the
-/// request carried the speed.
+/// request carried the speed in the field [`TtsCase::speed_field`] names.
 pub async fn tts_speed(
     provider: &dyn TtsProvider,
     case: &TtsCase,
@@ -208,13 +215,13 @@ pub async fn tts_speed(
         ..case.request()
     };
     let speech = synthesize("tts.speed", provider, request).await;
-    if let Some(server) = replayed {
-        assert!(
-            carried(server, |seen| seen.has_number(f64::from(case.speed))),
-            "tts.speed: the request did not carry the speed {}",
-            case.speed
-        );
-    }
+    assert_carried(
+        "tts.speed",
+        replayed,
+        &format!("the speed {}", case.speed),
+        case.speed_field.as_deref(),
+        &Sent::Number(f64::from(case.speed)),
+    );
     assert_has_audio("tts.speed", &speech);
 }
 
@@ -331,9 +338,32 @@ fn assert_kind<T>(
     );
 }
 
-/// Whether the server's last request passes `test`. No request at all fails.
-fn carried(server: &ReplayServer, test: impl FnOnce(&SeenRequest) -> bool) -> bool {
-    server.last_request().as_ref().is_some_and(test)
+/// Panics when a case has nothing to send for the value a check is about.
+pub(super) fn assert_case_has(capability: &str, what: &str, value: &str) {
+    assert!(
+        !value.trim().is_empty(),
+        "{capability}: the case's {what} is empty, so there is nothing to send"
+    );
+}
+
+/// Panics unless the last request `replayed` saw carried `sent`, in `field`
+/// when one is named. No request at all fails; no server passes.
+fn assert_carried(
+    capability: &str,
+    replayed: Option<&ReplayServer>,
+    what: &str,
+    field: Option<&str>,
+    sent: &Sent<'_>,
+) {
+    let Some(server) = replayed else { return };
+    let carried = server
+        .last_request()
+        .is_some_and(|seen| seen.carries(field, sent));
+    let place = field.map_or_else(String::new, |field| format!(" in the field `{field}`"));
+    assert!(
+        carried,
+        "{capability}: the request did not carry {what}{place}"
+    );
 }
 
 /// Whether every span ends no earlier than it starts and starts no earlier
