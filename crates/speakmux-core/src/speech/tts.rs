@@ -66,10 +66,16 @@ pub trait TtsProvider: Send + Sync {
 
     /// Lists the voices of one model.
     ///
+    /// The list is empty when the provider has no voice list for the model:
+    /// a model it does not know, or a server that names no voices at all.
+    /// That is not an error.
+    ///
     /// # Errors
     ///
-    /// Returns a [`ProviderError`] when the provider has no voice list for the
-    /// model, rejects the request, cannot be reached, or returns a list the
-    /// adapter cannot read.
+    /// Returns a [`ProviderError`] when the lookup fails. A provider whose
+    /// voices come from an API call fails when it rejects the request, cannot
+    /// be reached, or returns a list the adapter cannot read. A provider may
+    /// also refuse the call because it offers no voice list at all; the
+    /// error's kind says which.
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError>;
 }

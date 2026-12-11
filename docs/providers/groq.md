@@ -78,7 +78,7 @@ passed.
 | --- | --- | --- |
 | Synthesis | A short sentence comes back as audio. The English answer is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
 | WAV output | The audio is a WAV file. The answer is recorded. | `canopylabs/orpheus-v1-english` |
-| Voices | Each model has its own voice list. Two voices of each model produced speech, and Groq rejected an Arabic voice for the English model. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+| Voices | Each model has its own voice list, fixed in code; there is no recorded answer. Two voices of the English model and one of the Arabic model produced speech in the live tests, and Groq rejected an Arabic voice for the English model. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
 
 ### Accept the model terms first
 
@@ -107,8 +107,10 @@ The voice names are from Groq's documentation. Each model has six:
 The voice list speakmux returns is the list of the model you ask about. The
 model name must match exactly. For any other model name the list is empty.
 
-Called live on 2026-12-11: `troy` and `autumn` on the English model, `fahad`
-and `abdullah` on the Arabic model. The other eight voices were not called.
+The live tests, last run on 2026-12-11, synthesize with three voices: `troy`
+and `autumn` on the English model, and `abdullah` on the Arabic model. On
+that day `fahad` was also synthesized once by hand on the Arabic model; no
+test repeats that call. The other eight voices were not called.
 
 Groq rejects a voice of the other model. A request for the English model with
 the voice `fahad` was answered with status 400 and this message:
@@ -220,6 +222,9 @@ audio: the sentence "This is a test." spoken by the voice `troy`.
 No recording holds a key, an organisation id or an address. A test checks
 this on every run. Of a WAV file it reads every chunk except the format and
 the samples: samples are not text, and any bytes can occur in them by chance.
+A WAV file is not saved when its format chunk is longer than 40 bytes, or
+when its samples are said to be longer than the file. A sample length of
+`0xFFFFFFFF` is the one exception, because Groq writes it for "not known".
 
 The clips that were sent for speech to text are in `testdata/audio/`.
 

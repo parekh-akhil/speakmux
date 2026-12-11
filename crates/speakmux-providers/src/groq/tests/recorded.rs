@@ -1,6 +1,7 @@
 //! What Groq's recorded answers hold once the adapter has read them, and what
 //! the files in `recordings/` must never hold.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -13,7 +14,7 @@ use speakmux_core::testkit::{Recording, load, replay_from, silent, test_context}
 use url::Url;
 
 use super::super::scrub::searched;
-use super::super::{BASE_URL, provider, provider_at};
+use super::super::{BASE_URL, OUTPUT_FORMATS, lacking, provider, provider_at};
 use super::{
     ARABIC_SPEECH_MODEL, ENGLISH_SPEECH_MODEL, MODEL, documented_quota, hindi_case,
     hindi_recordings, long_case, recordings, short_case, speech_case,
@@ -264,21 +265,36 @@ async fn the_recorded_speech_is_mono_16_bit_wav_at_24000_hz() {
     assert_eq!(audio.len() - 78, 2 * 47_996);
 }
 
+#[test]
+fn wav_is_the_one_output_format_groq_is_not_said_to_lack() {
+    let returned: Vec<AudioFormat> = OUTPUT_FORMATS
+        .into_iter()
+        .filter(|format| lacking(*format).is_none())
+        .collect();
+    let names: BTreeSet<&str> = OUTPUT_FORMATS.iter().map(AudioFormat::extension).collect();
+
+    assert_eq!(returned, [AudioFormat::Wav]);
+    assert_eq!(
+        names.len(),
+        OUTPUT_FORMATS.len(),
+        "a format is listed twice"
+    );
+}
+
 #[tokio::test]
 async fn every_output_format_but_wav_is_refused_and_nothing_is_sent() {
     let server = silent().await;
     let provider = server.provider(provider_at);
-    let pcm = |sample_rate| AudioFormat::Pcm16 { sample_rate };
-    let others = [
-        AudioFormat::Mp3,
-        AudioFormat::Flac,
-        AudioFormat::Ogg,
-        AudioFormat::Opus,
-        AudioFormat::Webm,
-        AudioFormat::M4a,
-        pcm(24_000),
-        pcm(48_000),
-    ];
+    // PCM at a rate other than the listed one is refused in the same way.
+    let another_rate = AudioFormat::Pcm16 {
+        sample_rate: 48_000,
+    };
+    let others: Vec<AudioFormat> = OUTPUT_FORMATS
+        .into_iter()
+        .chain([another_rate])
+        .filter(|format| lacking(*format).is_some())
+        .collect();
+    assert_eq!(others.len(), OUTPUT_FORMATS.len());
 
     for format in others {
         let request = TtsRequest {

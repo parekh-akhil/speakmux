@@ -12,9 +12,9 @@ mod scrub;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError, Voice};
+use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderContext, ProviderError, Voice};
 use url::Url;
 
 use crate::openai_compatible::{Capability, OpenAiCompatible, VendorOptions};
@@ -49,16 +49,41 @@ const ARABIC_VOICES: [(&str, &str); 6] = [
     ("aisha", "Aisha"),
 ];
 
-/// Every output format but WAV. Groq returns WAV only.
-const NOT_WAV: [Capability; 7] = [
-    Capability::FormatMp3,
-    Capability::FormatFlac,
-    Capability::FormatOgg,
-    Capability::FormatOpus,
-    Capability::FormatWebm,
-    Capability::FormatM4a,
-    Capability::FormatPcm,
+/// One of every output format a request can ask for. PCM is here once, at
+/// one rate: [`lacking`] treats PCM alike at every rate.
+const OUTPUT_FORMATS: [AudioFormat; 8] = [
+    AudioFormat::Wav,
+    AudioFormat::Mp3,
+    AudioFormat::Flac,
+    AudioFormat::Ogg,
+    AudioFormat::Opus,
+    AudioFormat::Webm,
+    AudioFormat::M4a,
+    AudioFormat::Pcm16 {
+        sample_rate: 24_000,
+    },
 ];
+
+/// The capability Groq lacks for audio in `format`, or `None` for WAV, the
+/// one format it returns. PCM is lacking at every sample rate, as
+/// [`Capability::FormatPcm`] stands for PCM at any rate.
+///
+/// The match has no arm for "any other format", so a format that is added to
+/// [`AudioFormat`] does not compile here until it is given an answer. Add it
+/// to [`OUTPUT_FORMATS`] as well: the refused set and its test are both made
+/// from that list and this function.
+const fn lacking(format: AudioFormat) -> Option<Capability> {
+    match format {
+        AudioFormat::Wav => None,
+        AudioFormat::Mp3 => Some(Capability::FormatMp3),
+        AudioFormat::Flac => Some(Capability::FormatFlac),
+        AudioFormat::Ogg => Some(Capability::FormatOgg),
+        AudioFormat::Opus => Some(Capability::FormatOpus),
+        AudioFormat::Webm => Some(Capability::FormatWebm),
+        AudioFormat::M4a => Some(Capability::FormatM4a),
+        AudioFormat::Pcm16 { .. } => Some(Capability::FormatPcm),
+    }
+}
 
 /// Builds the provider that talks to Groq at [`BASE_URL`].
 ///
@@ -92,9 +117,12 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> OpenAiCompatible 
 ///
 /// WAV is the only output format. On 2026-12-11 Groq answered a request for
 /// MP3, for Opus and for PCM with status 400 and the message
-/// `response_format must be one of [wav]`, and its Orpheus page says the same,
-/// so every other format is refused here and nothing is sent. The PCM rate is
-/// the adapter's default and is never used, because PCM is refused.
+/// `response_format must be one of [wav]`, and its Orpheus page says the
+/// same. FLAC, Ogg, WebM and MPEG-4 audio were not sent to Groq: they are
+/// refused on the strength of that message and that page. So every format
+/// [`lacking`] names a capability for is refused here and nothing is sent.
+/// The PCM rate is the adapter's default and is never used, because PCM is
+/// refused.
 ///
 /// A speaking speed is not listed as unsupported: Groq accepted a request
 /// that set one. The audio it returned was as long as the audio without a
@@ -114,7 +142,7 @@ fn options() -> VendorOptions {
             (ENGLISH_MODEL.to_owned(), voices(ENGLISH_VOICES, "en")),
             (ARABIC_MODEL.to_owned(), voices(ARABIC_VOICES, "ar")),
         ]),
-        unsupported: BTreeSet::from(NOT_WAV),
+        unsupported: OUTPUT_FORMATS.into_iter().filter_map(lacking).collect(),
         ..VendorOptions::default()
     }
 }

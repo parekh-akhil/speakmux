@@ -31,18 +31,25 @@ dashboard are not built; the entries below are the parts that exist.
   passed live on 2026-12-11, and wait for the end-to-end run through the gateway. Quota detection
   is `partial` too; its recording is built from Groq's documented answer, because the live tests
   do not provoke a rate limit.
-- Groq text to speech. Synthesis, WAV output and the voice list are `partial`: they pass against
-  recorded answers and passed live on 2026-12-11, on both Orpheus models, and wait for the
-  end-to-end run. Each model has its own voice list. MP3, Opus and PCM output are `unsupported`:
-  Groq rejected them, and the provider refuses any format but WAV before a request is sent. A
-  speaking speed stays `planned`: Groq accepted one, but the speech took as long as without it.
-  Splitting long text stays `planned`. A new Groq account must accept the terms of the speech
-  models in Groq's console first.
+- Groq text to speech. Synthesis, WAV output and the voice list are `partial` and wait for the
+  end-to-end run. Synthesis passes against a recorded answer and passed live on 2026-12-11 on
+  both Orpheus models. WAV output passes against a recorded answer and passed live on the
+  English model only. Both recorded answers are from the English model. The voice list has no
+  recorded answer: each model has its own list, fixed in code from Groq's documentation. The
+  live tests synthesize with the voices `troy` and `autumn` on the English model and `abdullah`
+  on the Arabic model, and Groq rejected an Arabic voice for the English model; no test
+  synthesizes with the other nine voices. MP3, Opus and PCM output are `unsupported`: Groq
+  rejected them, and the provider refuses any format but WAV before a request is sent. A speaking
+  speed stays `planned`: Groq accepted one, but the speech took as long as without it. Splitting
+  long text stays `planned`. A new Groq account must accept the terms of the speech models in
+  Groq's console first.
 - Live tests for Groq. They are ignored by default, read the key from `GROQ_API_KEY`, and save
   recordings only when `SPEAKMUX_RECORD` is `1`. The request id in an answer is replaced with
   zeros before it is saved, and an answer that cannot be cleaned with certainty is not saved. A
   speech answer is saved as it is; of a WAV file, every chunk but the format and the samples is
-  searched for an id first.
+  searched for an id first. A WAV file whose format chunk is longer than 40 bytes, or whose
+  samples are said to be longer than the file, is not saved; a sample length of `0xFFFFFFFF`,
+  which Groq writes for "not known", is accepted.
 - Test audio in `testdata/audio/`: ten short clips in English, Hindi and Gujarati, recorded by the
   maintainer and released under Apache-2.0.
 - Documentation pages for providers in `docs/providers/`.

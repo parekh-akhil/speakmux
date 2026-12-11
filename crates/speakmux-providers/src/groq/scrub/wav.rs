@@ -20,15 +20,26 @@ const SAMPLES: &[u8] = b"data";
 /// How long the id and the length of a chunk are together.
 const CHUNK_HEADER: usize = 8;
 
+/// The longest `fmt ` chunk there is: the extensible form of the format. A
+/// longer one could hold text, and the chunk is not searched.
+const LONGEST_FORMAT: u32 = 40;
+
+/// What a streamed file gives as the length of its samples: not known.
+const UNKNOWN_LENGTH: u32 = u32::MAX;
+
 /// Every chunk of the WAV file `body` but `fmt ` and `data`, one after the
 /// other, each with its id and its length. It is empty for a file that has
 /// those two chunks only.
 ///
 /// It is `None` when `body` is not a WAV file that can be read with
-/// certainty: it does not start with `RIFF` and `WAVE`, a chunk is cut short,
-/// or there is no `fmt ` chunk or no `data` chunk. The `data` chunk alone may
-/// be shorter than its length says: Groq streams its answer and writes the
-/// length as unknown, so the samples run to the end of the file.
+/// certainty: it does not start with `RIFF` and `WAVE`, a chunk is cut short
+/// or says it is longer than the file, the `fmt ` chunk is longer than 40
+/// bytes, or there is no `fmt ` chunk or no `data` chunk.
+///
+/// One length is not held to the file: a `data` chunk whose length is
+/// `0xFFFFFFFF`. Groq streams its answer and writes the length as unknown,
+/// so the samples run to the end of the file. Any other length that passes
+/// the end of the file is not an unknown length, and the file is not read.
 pub(super) fn notes(body: &[u8]) -> Option<Vec<u8>> {
     if body.get(..4)? != RIFF || body.get(8..12)? != WAVE {
         return None;
@@ -39,15 +50,24 @@ pub(super) fn notes(body: &[u8]) -> Option<Vec<u8>> {
     while start < body.len() {
         let header = body.get(start..start + CHUNK_HEADER)?;
         let (id, length) = header.split_at(4);
-        let length = usize::try_from(u32::from_le_bytes(length.try_into().ok()?)).ok()?;
+        let length = u32::from_le_bytes(length.try_into().ok()?);
+        if id == SAMPLES && length == UNKNOWN_LENGTH {
+            sampled = true;
+            break;
+        }
+        if id == FORMAT && length > LONGEST_FORMAT {
+            return None;
+        }
+        let length = usize::try_from(length).ok()?;
         // A chunk of odd length is followed by one byte of padding.
         let end = (start + CHUNK_HEADER)
             .checked_add(length)?
             .checked_add(length % 2)?;
+        if end > body.len() {
+            return None;
+        }
         if id == SAMPLES {
             sampled = true;
-        } else if end > body.len() {
-            return None;
         } else if id == FORMAT {
             described = true;
         } else {
@@ -123,6 +143,36 @@ pub(super) mod tests {
         let found = notes(&wav(&chunks, STREAMED)).unwrap();
 
         assert_eq!(found, b"LIST\x04\x00\x00\x00INFO");
+    }
+
+    #[test]
+    fn a_format_chunk_longer_than_40_bytes_has_no_answer() {
+        let samples: (&[u8; 4], &[u8]) = (b"data", &[1, 2]);
+        let longest = [b' '; 40];
+        let hidden = b"an id that would not be searched: req_9z9!";
+
+        assert_eq!(hidden.len(), 42);
+        for said in [None, STREAMED] {
+            let allowed = wav(&[(b"fmt ", &longest), samples], said);
+            let one_more = wav(&[(b"fmt ", &[b' '; 41]), samples], said);
+            let text = wav(&[(b"fmt ", hidden), samples], said);
+
+            assert_eq!(notes(&allowed), Some(Vec::new()), "{said:?}");
+            assert_eq!(notes(&one_more), None, "{said:?}");
+            assert_eq!(notes(&text), None, "{said:?}");
+        }
+    }
+
+    #[test]
+    fn samples_said_to_be_longer_than_the_file_have_no_answer() {
+        let chunks: [(&[u8; 4], &[u8]); 2] = [FORMAT, (b"data", &[1, 2, 3, 4])];
+
+        for said in [5, 6, 1_000, u32::MAX - 1] {
+            assert_eq!(notes(&wav(&chunks, Some(said))), None, "{said}");
+        }
+        for said in [None, Some(4), STREAMED] {
+            assert_eq!(notes(&wav(&chunks, said)), Some(Vec::new()), "{said:?}");
+        }
     }
 
     #[test]

@@ -194,6 +194,10 @@ No provider with its own wire format is in the repository yet. Use the
 `openai_compatible` folder as the example of an adapter, and keep these
 rules:
 
+- `voices(model)` returns an empty list when the provider has no voice list
+  for the model. Return an error only when the lookup itself fails, for
+  example when the voices come from an API call and the call is rejected.
+
 - Provide `provider(context)` and `provider_at(base_url, context)`, as above,
   so the same tests work.
 - Build the HTTP client with `speakmux_core::speech::http_client()`, not with
@@ -353,9 +357,14 @@ Then read every file under `recordings/` before you commit it. See
 [Recordings](#recordings) for the rules.
 
 If a live call fails, do not mark the capability as working. If the provider
-rejected the request, the capability is `unsupported`: quote the provider's
-message in the note, and list the capability in `unsupported` so that the
-adapter refuses it. Groq's `tts.format_mp3` is an example. Otherwise leave it
+rejected the request because it does not offer the capability, the capability
+is `unsupported`: quote the provider's message in the note, and list the
+capability in `unsupported` so that the adapter refuses it. Groq's
+`tts.format_mp3` is an example: Groq answered that the format must be WAV.
+
+A rejection that is about the account is not evidence either way. Terms that
+were not accepted, a missing plan and a spent quota are such rejections. Fix
+the account and call again. In every other case leave the capability
 `planned` and write what the provider answered in the note.
 
 Do the same when a call succeeds but the capability has no effect. Groq
@@ -404,9 +413,9 @@ The generated tests have exact names:
 One call takes one `stt` case and one `tts` case. To check with a second clip
 or a second language, call the macro again in a module of its own, so the
 names do not collide. `groq/tests.rs` calls it six times, in the modules
-`short`, `hindi`, `names`, `long`, `speech` and `arabic_speech`. The checker matches a test by the
-provider's module and by the test's own name. The modules in between do not
-matter.
+`short`, `hindi`, `names`, `long`, `speech` and `arabic_speech`. The checker
+matches a test by the provider's module and by the test's own name. The
+modules in between do not matter.
 
 Not every capability has a check. See [Capabilities](#capabilities). Listing
 one without a check is a compile error that names it.

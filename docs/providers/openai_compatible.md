@@ -113,7 +113,7 @@ The OpenAI format has no endpoint that lists voices. A named vendor's provider
 carries a fixed list for each of its models, and returns the list of the model
 you ask about. The model name must match exactly; for any other name the list
 is empty. A server you configure yourself has an empty list for every model:
-pass the voice name your server expects.
+pass the voice name your server expects. An empty list is not an error.
 
 ## What a vendor does not support
 

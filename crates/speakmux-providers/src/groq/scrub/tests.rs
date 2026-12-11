@@ -162,6 +162,20 @@ fn an_answer_that_says_wav_and_is_not_is_refused() {
 }
 
 #[test]
+fn a_wav_answer_with_a_part_that_would_not_be_searched_is_refused() {
+    let samples: (&[u8; 4], &[u8]) = (b"data", &[0, 1, 2, 3]);
+    let long_format = wav(&[(b"fmt ", &[b' '; 42]), samples], STREAMED);
+    let long_samples = wav(&[(b"fmt ", &[0; 16]), samples], Some(1_000));
+
+    for body in [long_format, long_samples] {
+        assert_eq!(
+            fit_to_save(answer("audio/wav", &body)),
+            Err(Refusal::NotWav)
+        );
+    }
+}
+
+#[test]
 fn audio_under_another_content_type_is_read_whole() {
     let samples = b"\x00req_9z9\xff";
     let bytes = wav(&[(b"fmt ", &[0; 16]), (b"data", samples)], STREAMED);
