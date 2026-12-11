@@ -36,7 +36,7 @@ impl TtsProvider for OpenAiCompatible {
     /// request sets, as unsupported, and an `UnsupportedFormat` error, also
     /// before anything is sent, when the request asks for PCM at another
     /// sample rate than the vendor returns. Returns `Auth` when the
-    /// credential cannot be sent as a header, `Timeout` or `Transport` when
+    /// credential is empty or cannot be sent as a header, `Timeout` or `Transport` when
     /// no answer arrives, the error for the status when the provider rejects
     /// the request, and `InvalidResponse` when a successful answer is JSON or
     /// is empty.

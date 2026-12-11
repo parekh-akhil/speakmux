@@ -38,8 +38,10 @@ serves `https://speech.example.com/v1/audio/transcriptions`, the base URL is
 
 The credential is sent as `Authorization: Bearer <credential>` on every
 request. Whitespace around it, such as a line end from an environment file, is
-removed first. A credential that holds a line end in its middle, or any
-character that is not visible ASCII, cannot be sent: the request fails with
+removed first. What is left may hold visible ASCII characters (letters,
+digits and punctuation), with spaces and tabs between them. A credential that
+is empty, or that holds a line end in its middle, another control character
+or any character outside ASCII, cannot be sent: the request fails with
 `provider_auth` and nothing goes to the server.
 
 Speech to text is a multipart form:
@@ -87,16 +89,17 @@ Servers differ in which of these names they accept. OpenAI itself defines
 name rejects the request, and speakmux reports its error.
 
 PCM has one sample rate per vendor. The format has no field that asks for a
-rate, so the server returns the rate it always returns. The adapter is told
-that rate: 24000 Hz unless the vendor's provider sets another, which is what
-OpenAI returns. A request for PCM at any other rate fails with the error code
-`unsupported_format`, names the supported rate, and is not sent. The audio
-that comes back is labelled with the vendor's rate.
+rate, so the server returns the rate it always returns. The vendor's provider
+tells the adapter that rate. When it names none, the adapter takes 24000 Hz,
+the rate OpenAI returns. A request for PCM at any other rate fails with the
+error code `unsupported_format`, names the supported rate, and is not sent.
+The audio that comes back is labelled with the vendor's rate.
 
 ## What the adapter reads
 
-A transcription answer must be JSON with a `text` field. `duration` may be a
-number or a string that holds one.
+A transcription answer must be a JSON object with a `text` field that is a
+string. `duration` may be a number or a string that holds one; it must not be
+negative.
 
 When only the text was asked for, a language, a duration, a segment list or a
 word list that the adapter cannot read is left out and the transcript is

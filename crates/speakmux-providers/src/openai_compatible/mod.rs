@@ -35,8 +35,10 @@ impl OpenAiCompatible {
     /// `base_url` is the part of the address before `/audio`, for example
     /// `https://api.example.com/openai/v1`. It may end with a `/` or not, and
     /// a query on it is kept on every request. `context` holds the HTTP
-    /// client and the credential, which is sent as a bearer token and must
-    /// be made of visible ASCII characters. `options` says what the vendor
+    /// client and the credential, which is sent as a bearer token. The
+    /// credential must not be empty and may hold visible ASCII characters,
+    /// with spaces and tabs between them; a request with any other credential
+    /// fails with an `Auth` error and is not sent. `options` says what the vendor
     /// lacks, which voices it has and at which rate it returns PCM;
     /// [`VendorOptions::default`] supports everything and lists no voices.
     pub fn new(base_url: Url, context: ProviderContext, options: VendorOptions) -> Self {
@@ -53,7 +55,7 @@ impl OpenAiCompatible {
     /// # Errors
     ///
     /// Returns an `Auth` error, before anything is sent, when the credential
-    /// cannot be a header value, a `Timeout` or `Transport` error when no
+    /// is empty or cannot be a header value, a `Timeout` or `Transport` error when no
     /// answer arrives or it cannot be read, and the error for its status when
     /// the answer is not a success.
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<Answer, ProviderError> {
@@ -97,12 +99,19 @@ fn endpoint(base_url: &Url, rest: &str) -> Url {
 ///
 /// # Errors
 ///
-/// Returns an [`ErrorKind::Auth`] error when the credential holds anything
+/// Returns an [`ErrorKind::Auth`] error when the credential is empty, which
+/// it also is when it was made of whitespace only, and when it holds anything
 /// but visible ASCII characters, spaces and tabs, for example a line end in
 /// its middle. Such a value cannot be sent, and no server would accept it as
 /// a key, so the failure is reported as a rejected credential and not as a
-/// transport failure that a retry might cure. The message is fixed text.
+/// transport failure that a retry might cure. Both messages are fixed text.
 fn bearer(credential: &str) -> Result<HeaderValue, ProviderError> {
+    if credential.is_empty() {
+        return Err(ProviderError::new(
+            ErrorKind::Auth,
+            "no credential is set for this provider, so nothing was sent",
+        ));
+    }
     let mut value = HeaderValue::from_str(&format!("Bearer {credential}")).map_err(|_| {
         ProviderError::new(
             ErrorKind::Auth,

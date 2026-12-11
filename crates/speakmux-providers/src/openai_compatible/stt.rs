@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use reqwest::multipart::{Form, Part};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use speakmux_core::speech::{
     ErrorKind, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Transcript, Word,
 };
@@ -12,25 +12,8 @@ use speakmux_core::speech::{
 use super::error::invalid_response;
 use super::{Answer, Capability, OpenAiCompatible};
 
-/// The answer in the `json` and `verbose_json` response formats. Only `text`
-/// is always there. The other parts are kept as raw JSON, absent ones as
-/// `null`, and read one by one with [`part`], so that one of them in an
-/// unexpected shape does not have to cost the transcript.
-#[derive(Deserialize)]
-struct Transcription {
-    text: String,
-    #[serde(default)]
-    language: Value,
-    #[serde(default)]
-    duration: Value,
-    #[serde(default)]
-    segments: Value,
-    #[serde(default)]
-    words: Value,
-}
-
 /// A length of time in seconds, given as a JSON number or as a string that
-/// holds a number, as some servers send it.
+/// holds a number, as some servers send it. It is finite and not negative.
 #[derive(Deserialize)]
 #[serde(try_from = "NumberOrText")]
 struct Seconds(f64);
@@ -51,7 +34,7 @@ impl TryFrom<NumberOrText> for Seconds {
             NumberOrText::Text(text) => text.trim().parse().ok(),
         };
         seconds
-            .filter(|seconds: &f64| seconds.is_finite())
+            .filter(|seconds: &f64| seconds.is_finite() && *seconds >= 0.0)
             .map(Self)
             .ok_or("not a number of seconds")
     }
@@ -82,7 +65,8 @@ impl SttProvider for OpenAiCompatible {
     /// `word` and `segment` timestamp granularities. The format has no
     /// confidence score, so `confidence` is always `None`.
     ///
-    /// The answer's `duration` may be a number or a string that holds one.
+    /// The answer's `duration` may be a number or a string that holds one. A
+    /// duration that is negative or not finite counts as unreadable.
     /// With `SttDetail::Text` only the text matters: a language, a duration,
     /// a segment list or a word list that cannot be read is left out, and the
     /// transcript is returned without it.
@@ -91,11 +75,11 @@ impl SttProvider for OpenAiCompatible {
     ///
     /// Returns an `UnsupportedCapability` error, before anything is sent,
     /// when the request needs something the vendor options list as
-    /// unsupported. Returns `Auth` when the credential cannot be sent as a
-    /// header, `Timeout` or `Transport` when no answer arrives, and the error
+    /// unsupported. Returns `Auth` when the credential is empty or cannot be
+    /// sent as a header, `Timeout` or `Transport` when no answer arrives, and the error
     /// for the status when the provider rejects the request. Returns
-    /// `InvalidResponse` when a successful answer is not JSON with a `text`
-    /// field, and, when the request asked for segments or words, when the
+    /// `InvalidResponse` when a successful answer is not a JSON object with a
+    /// string `text` field, and, when the request asked for segments or words, when the
     /// answer's language, duration, segments or words cannot be read.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
         for capability in needed(&request) {
@@ -162,19 +146,31 @@ fn form(request: SttRequest) -> Result<Form, ProviderError> {
 }
 
 /// Reads a successful answer to a request that asked for `detail`.
+///
+/// The answer of the `json` and `verbose_json` response formats is a JSON
+/// object. Only its `text` is always there. The other parts are read one by
+/// one with [`part`], so that one of them in an unexpected shape does not
+/// have to cost the transcript. Anything that is not an object, a list that
+/// happens to start with a string for example, is not a transcript.
 fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, ProviderError> {
-    let parsed: Transcription = serde_json::from_slice(&answer.body).map_err(|_| {
+    let not_a_transcript = || {
         invalid_response(
             answer.status,
-            "the provider's transcription answer is not JSON with a `text` field",
+            "the provider's transcription answer is not a JSON object with a `text` field",
         )
-    })?;
-    let language: Option<String> = part(parsed.language, detail, answer.status)?;
-    let duration: Option<Seconds> = part(parsed.duration, detail, answer.status)?;
-    let segments: Option<Vec<TimedText>> = part(parsed.segments, detail, answer.status)?;
-    let words: Option<Vec<TimedWord>> = part(parsed.words, detail, answer.status)?;
+    };
+    let mut fields: Map<String, Value> =
+        serde_json::from_slice(&answer.body).map_err(|_| not_a_transcript())?;
+    let Some(Value::String(text)) = fields.remove("text") else {
+        return Err(not_a_transcript());
+    };
+    let mut read = |name: &str| fields.remove(name).unwrap_or_default();
+    let language: Option<String> = part(read("language"), detail, answer.status)?;
+    let duration: Option<Seconds> = part(read("duration"), detail, answer.status)?;
+    let segments: Option<Vec<TimedText>> = part(read("segments"), detail, answer.status)?;
+    let words: Option<Vec<TimedWord>> = part(read("words"), detail, answer.status)?;
     Ok(Transcript {
-        text: parsed.text,
+        text,
         language,
         duration_seconds: duration.map(|Seconds(seconds)| seconds),
         segments: segments

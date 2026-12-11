@@ -5,6 +5,7 @@
 mod auth;
 mod errors;
 mod refusals;
+mod shapes;
 mod stt;
 mod tts;
 

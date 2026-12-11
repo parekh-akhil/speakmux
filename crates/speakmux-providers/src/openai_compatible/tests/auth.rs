@@ -137,3 +137,30 @@ async fn a_credential_that_is_not_a_header_value_is_an_auth_error_and_sends_noth
         assert!(server.last_request().is_none(), "{credential:?}");
     }
 }
+
+#[tokio::test]
+async fn an_empty_credential_is_an_auth_error_and_sends_nothing() {
+    let server = silent().await;
+    for credential in ["", " ", "\t \r\n"] {
+        let provider = OpenAiCompatible::new(
+            server.url(),
+            context_with(credential),
+            VendorOptions::default(),
+        );
+
+        let heard = provider.transcribe(stt_request()).await.unwrap_err();
+        let spoken = provider.synthesize(tts_request()).await.unwrap_err();
+
+        for error in [heard, spoken] {
+            assert_eq!(error.kind(), ErrorKind::Auth, "{credential:?}");
+            assert_eq!(error.code(), "provider_auth");
+            assert!(!error.is_retryable());
+            assert_eq!(error.status(), None);
+            assert_eq!(
+                error.to_string(),
+                "no credential is set for this provider, so nothing was sent"
+            );
+        }
+        assert!(server.last_request().is_none(), "{credential:?}");
+    }
+}

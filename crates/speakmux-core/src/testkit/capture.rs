@@ -185,15 +185,18 @@ impl Respond for Forwarder {
 
 impl Forwarder {
     /// The upstream URL for the part of a request's path below [`ROOT`]. The
-    /// request's query comes after the upstream's own.
+    /// request's query comes after the upstream's own. An empty query adds
+    /// nothing, and the target has no query when both are empty or absent.
     fn target(&self, rest: &str, query: Option<&str>) -> Url {
         let mut target = self.upstream.clone();
         let base = self.upstream.path().trim_end_matches('/');
         target.set_path(&format!("{base}/{rest}"));
-        let joined = match (self.upstream.query(), query) {
-            (Some(kept), Some(added)) => Some(format!("{kept}&{added}")),
-            (kept, added) => kept.or(added).map(str::to_owned),
-        };
+        let queries: Vec<&str> = [self.upstream.query(), query]
+            .into_iter()
+            .flatten()
+            .filter(|part| !part.is_empty())
+            .collect();
+        let joined = (!queries.is_empty()).then(|| queries.join("&"));
         target.set_query(joined.as_deref());
         target
     }

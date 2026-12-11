@@ -97,6 +97,33 @@ async fn capture_keeps_the_query_of_the_upstream_and_adds_the_request_query() {
 }
 
 #[tokio::test]
+async fn capture_joins_an_empty_query_without_a_stray_separator() {
+    let provider = upstream(ResponseTemplate::new(200)).await;
+    let client = http_client().unwrap();
+    let cases = [
+        ("/v1?", "audio/speech?n=1", Some("n=1")),
+        ("/v1?api-version=2", "audio/speech?", Some("api-version=2")),
+        ("/v1?", "audio/speech?", None),
+    ];
+
+    for (base, request, expected) in cases {
+        let server = capture(upstream_base(&provider, base)).await;
+
+        let response = client
+            .get(server.url().join(request).unwrap())
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(response.status().as_u16(), 200, "{base} {request}");
+        let received = provider.received_requests().await.unwrap();
+        let seen = received.last().unwrap();
+        assert_eq!(seen.url.path(), "/v1/audio/speech", "{base} {request}");
+        assert_eq!(seen.url.query(), expected, "{base} {request}");
+    }
+}
+
+#[tokio::test]
 async fn capture_forwards_a_multipart_body_byte_for_byte() {
     let provider = upstream(ResponseTemplate::new(200).set_body_string("{}")).await;
     let server = capture(upstream_base(&provider, "/v1")).await;
