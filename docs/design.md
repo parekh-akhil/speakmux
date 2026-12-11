@@ -174,7 +174,9 @@ prepared HTTP client and builds its own requests. This keeps room for header key
 signed requests and token exchange without changing the trait.
 
 One generic `openai_compatible` adapter serves OpenAI, Groq, Together, OpenRouter, Mistral and
-self-hosted servers; each is a preset (base URL, model list, prices) rather than new code.
+self-hosted servers. Each vendor still has its own folder, manifest and tests, and reuses the
+shared adapter code with its own base URL; see
+[decision record 0004](adr/0004-provider-layout-and-capability-evidence.md).
 
 ### 5.3 Chains
 
@@ -382,13 +384,17 @@ Repository:
 The implementation plan should be written per milestone; each ends with CI green and docs updated.
 
 1. Repository skeleton, standards, CI, manifest schema and `xtask`, template adapter.
-2. Core types, traits, chain engine, config; the OpenAI-compatible adapter; the public API.
-3. Admin API and dashboard shell: providers, credentials, gateway keys, chains.
-4. STT and TTS playgrounds, usage log, cost estimates.
-5. The remaining eleven cloud adapters.
-6. Local engines and the model download manager.
-7. Outbound proxies and pass-through.
-8. Release packaging, user documentation, first public release.
+2. Core types, traits, chain engine, config; the OpenAI-compatible adapter, verified live
+   against Groq; the public API.
+3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
+   OpenAI's and from each other, so they test the provider traits before the dashboard is built
+   on them.
+4. Admin API and dashboard shell: providers, credentials, gateway keys, chains.
+5. STT and TTS playgrounds, usage log, cost estimates.
+6. The remaining cloud adapters, and the other vendors that use the OpenAI-compatible adapter.
+7. Local engines and the model download manager.
+8. Outbound proxies and pass-through.
+9. Release packaging, user documentation, first public release.
 
 ## 10. Left to the builder
 
