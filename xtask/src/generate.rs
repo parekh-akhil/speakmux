@@ -46,11 +46,17 @@ struct View {
 }
 
 fn stt_section(manifest: &Manifest) -> Option<&Section> {
-    manifest.stt.as_ref()
+    manifest
+        .stt
+        .as_ref()
+        .filter(|section| section.unsupported_reason.is_none())
 }
 
 fn tts_section(manifest: &Manifest) -> Option<&Section> {
-    manifest.tts.as_ref()
+    manifest
+        .tts
+        .as_ref()
+        .filter(|section| section.unsupported_reason.is_none())
 }
 
 fn common_section(manifest: &Manifest) -> Option<&Section> {

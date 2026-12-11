@@ -1,8 +1,10 @@
 //! Semantic validation rules for provider manifests.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::collections::BTreeMap;
+
 use speakmux_core::manifest::{
-    Capability, Date, Kind, Manifest, PriceUnit, Rule, Status, Violation, parse, validate,
+    Capability, Date, Kind, Manifest, PriceUnit, Rule, Section, Status, Violation, parse, validate,
 };
 
 const VALID: &str = include_str!("fixtures/valid.toml");
@@ -82,13 +84,226 @@ fn snake_case_ids_are_valid() {
 }
 
 #[test]
-fn no_speech_section() {
+fn missing_tts_section() {
+    let mut manifest = valid();
+    manifest.tts = None;
+    manifest.models.retain(|model| model.kind != Kind::Tts);
+
+    assert_single(&validate(&manifest), Rule::MissingSection, "tts");
+}
+
+#[test]
+fn missing_stt_section() {
+    let mut manifest = valid();
+    manifest.stt = None;
+    manifest.models.retain(|model| model.kind != Kind::Stt);
+
+    assert_single(&validate(&manifest), Rule::MissingSection, "stt");
+}
+
+#[test]
+fn missing_both_sections() {
     let mut manifest = valid();
     manifest.stt = None;
     manifest.tts = None;
     manifest.models.clear();
 
-    assert_single(&validate(&manifest), Rule::NoSpeechSection, "stt");
+    let violations = validate(&manifest);
+
+    let found: Vec<(Rule, &str)> = violations
+        .iter()
+        .map(|violation| (violation.rule, violation.key.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [(Rule::MissingSection, "stt"), (Rule::MissingSection, "tts")]
+    );
+}
+
+fn reason_section(reason: &str) -> Section {
+    Section {
+        capabilities: BTreeMap::new(),
+        unsupported_reason: Some(reason.to_owned()),
+    }
+}
+
+#[test]
+fn reason_section_is_exempt_from_missing_capability_and_section_without_model() {
+    for kind in [Kind::Stt, Kind::Tts] {
+        let mut manifest = valid();
+        match kind {
+            Kind::Stt => manifest.stt = Some(reason_section("No speech-to-text.")),
+            Kind::Tts => manifest.tts = Some(reason_section("No text-to-speech.")),
+        }
+        manifest.models.retain(|model| model.kind != kind);
+
+        assert_eq!(validate(&manifest), Vec::new(), "{kind:?}");
+    }
+}
+
+#[test]
+fn reason_with_capability() {
+    let mut manifest = valid();
+    let mut section = reason_section("No text-to-speech.");
+    section.capabilities.insert(
+        "synthesis".to_owned(),
+        capability(Status::Done, None, Some(Date::constant(2026, 12, 20))),
+    );
+    manifest.tts = Some(section);
+    manifest.models.retain(|model| model.kind != Kind::Tts);
+
+    assert_single(&validate(&manifest), Rule::ReasonWithContent, "tts");
+}
+
+#[test]
+fn reason_with_model() {
+    let mut manifest = valid();
+    manifest.tts = Some(reason_section("No text-to-speech."));
+
+    assert_single(
+        &validate(&manifest),
+        Rule::ReasonWithContent,
+        "models.example-voice-1",
+    );
+}
+
+#[test]
+fn empty_reason_is_no_reason() {
+    for blank in ["", "  \t"] {
+        let mut manifest = valid();
+        manifest.tts = Some(reason_section(blank));
+        manifest.models.retain(|model| model.kind != Kind::Tts);
+
+        assert_single(
+            &validate(&manifest),
+            Rule::ReasonWithContent,
+            "tts.unsupported_reason",
+        );
+    }
+}
+
+fn override_on_first_model(manifest: &mut Manifest, key: &str, value: Capability) {
+    manifest.models[0]
+        .capabilities
+        .insert(key.to_owned(), value);
+}
+
+#[test]
+fn model_override_is_valid_when_lower_and_noted() {
+    for status in [Status::Partial, Status::Planned, Status::Unsupported] {
+        let mut manifest = valid();
+        override_on_first_model(
+            &mut manifest,
+            "word_timestamps",
+            capability(status, Some("This model returns text only."), None),
+        );
+
+        assert_eq!(validate(&manifest), Vec::new(), "{status:?}");
+    }
+}
+
+#[test]
+fn model_override_unknown() {
+    for key in ["telepathy", "synthesis", "docs_page"] {
+        let mut manifest = valid();
+        override_on_first_model(
+            &mut manifest,
+            key,
+            capability(Status::Unsupported, Some("why"), None),
+        );
+
+        assert_single(
+            &validate(&manifest),
+            Rule::ModelOverrideUnknown,
+            &format!("models.example-1.capabilities.{key}"),
+        );
+    }
+}
+
+#[test]
+fn model_override_known_for_tts_kind() {
+    let mut manifest = valid();
+    manifest.models[1].capabilities.insert(
+        "speed".to_owned(),
+        capability(Status::Unsupported, Some("fixed speed"), None),
+    );
+    assert_eq!(validate(&manifest), Vec::new());
+
+    manifest.models[1].capabilities.insert(
+        "sync".to_owned(),
+        capability(Status::Unsupported, Some("wrong kind"), None),
+    );
+    assert_single(
+        &validate(&manifest),
+        Rule::ModelOverrideUnknown,
+        "models.example-voice-1.capabilities.sync",
+    );
+}
+
+#[test]
+fn model_override_done() {
+    let mut manifest = valid();
+    override_on_first_model(
+        &mut manifest,
+        "word_timestamps",
+        capability(Status::Done, Some("n"), Some(Date::constant(2026, 12, 20))),
+    );
+
+    assert_single(
+        &validate(&manifest),
+        Rule::ModelOverrideDone,
+        "models.example-1.capabilities.word_timestamps",
+    );
+}
+
+#[test]
+fn model_override_note_required() {
+    for status in [Status::Partial, Status::Planned, Status::Unsupported] {
+        for note in [None, Some(""), Some("  \t")] {
+            let mut manifest = valid();
+            override_on_first_model(
+                &mut manifest,
+                "word_timestamps",
+                capability(status, note, None),
+            );
+
+            assert_single(
+                &validate(&manifest),
+                Rule::ModelOverrideNoteRequired,
+                "models.example-1.capabilities.word_timestamps",
+            );
+        }
+    }
+}
+
+#[test]
+fn live_verified_required_for_test_and_live_test_evidence_in_common() {
+    for key in ["multi_credential", "live_test"] {
+        let mut manifest = valid();
+        manifest
+            .common
+            .capabilities
+            .insert(key.to_owned(), capability(Status::Done, None, None));
+
+        assert_single(
+            &validate(&manifest),
+            Rule::LiveVerifiedRequired,
+            &format!("common.capabilities.{key}"),
+        );
+    }
+}
+
+#[test]
+fn live_verified_not_required_for_recordings_and_page_evidence() {
+    for key in ["recorded_tests", "docs_page"] {
+        let mut manifest = valid();
+        manifest
+            .common
+            .capabilities
+            .insert(key.to_owned(), capability(Status::Done, None, None));
+
+        assert_eq!(validate(&manifest), Vec::new(), "{key}");
+    }
 }
 
 #[test]
@@ -211,15 +426,25 @@ fn live_verified_allowed_for_partial() {
     assert_eq!(validate(&manifest), Vec::new());
 }
 
+fn assert_rules(violations: &[Violation], expected: &[(Rule, &str)]) {
+    let found: Vec<(Rule, &str)> = violations
+        .iter()
+        .map(|violation| (violation.rule, violation.key.as_str()))
+        .collect();
+    assert_eq!(found, expected);
+}
+
 #[test]
 fn model_kind_without_section() {
     let mut manifest = valid();
     manifest.stt = None;
 
-    assert_single(
+    assert_rules(
         &validate(&manifest),
-        Rule::ModelKindWithoutSection,
-        "models.example-1",
+        &[
+            (Rule::MissingSection, "stt"),
+            (Rule::ModelKindWithoutSection, "models.example-1"),
+        ],
     );
 }
 
@@ -228,10 +453,12 @@ fn model_kind_without_tts_section() {
     let mut manifest = valid();
     manifest.tts = None;
 
-    assert_single(
+    assert_rules(
         &validate(&manifest),
-        Rule::ModelKindWithoutSection,
-        "models.example-voice-1",
+        &[
+            (Rule::MissingSection, "tts"),
+            (Rule::ModelKindWithoutSection, "models.example-voice-1"),
+        ],
     );
 }
 

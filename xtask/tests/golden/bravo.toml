@@ -16,6 +16,9 @@ verbose = { status = "partial", note = "first line\nsecond line" }
 confidence = { status = "done", live_verified = "2026-12-20" }
 max_clip = { status = "unsupported", note = "the provider has no clip limit" }
 
+[tts]
+unsupported_reason = "not offered"
+
 [common.capabilities]
 error_mapping = { status = "done", live_verified = "2026-12-20" }
 quota_detection = { status = "done", live_verified = "2026-12-20" }

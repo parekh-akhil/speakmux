@@ -22,7 +22,13 @@ fn parses_full_manifest() {
         stt.capabilities["language_hint"].note.as_deref(),
         Some("after milestone 5")
     );
-    assert!(manifest.tts.is_none());
+    let tts = manifest.tts.as_ref().unwrap();
+    assert_eq!(
+        tts.unsupported_reason.as_deref(),
+        Some("The free tier has no text-to-speech.")
+    );
+    assert!(tts.capabilities.is_empty());
+    assert!(stt.unsupported_reason.is_none());
     assert_eq!(
         manifest.common.capabilities["error_mapping"].status,
         Status::Partial
@@ -32,6 +38,13 @@ fn parses_full_manifest() {
     assert_eq!(model.group, Group::Free);
     assert_eq!(model.languages, ["en", "hi", "gu"]);
     assert_eq!(model.max_clip_seconds, Some(30));
+    assert_eq!(model.live_verified, Some(Date::constant(2026, 12, 20)));
+    let word_timestamps = &model.capabilities["word_timestamps"];
+    assert_eq!(word_timestamps.status, Status::Unsupported);
+    assert_eq!(
+        word_timestamps.note.as_deref(),
+        Some("This model returns text only.")
+    );
     let price = model.price.as_ref().unwrap();
     assert_eq!(price.unit, PriceUnit::UsdPerAudioHour);
     assert_eq!(price.as_of, Date::constant(2026, 12, 10));
@@ -75,6 +88,25 @@ fn missing_required_key_names_the_key() {
     assert_ne!(text, FULL);
     match parse(&text) {
         Err(ManifestError::Toml { message, .. }) => assert!(message.contains("name"), "{message}"),
+        other => panic!("expected Toml error, got {other:?}"),
+    }
+}
+
+#[test]
+fn model_without_overrides_or_date_parses_with_defaults() {
+    let manifest = parse(include_str!("fixtures/valid.toml")).unwrap();
+
+    let model = &manifest.models[0];
+    assert!(model.capabilities.is_empty());
+    assert_eq!(model.live_verified, None);
+}
+
+#[test]
+fn rejects_unknown_key_in_a_model_override() {
+    let text = FULL.replace("note = \"This model", "surprise = 1\nnote = \"This model");
+    assert_ne!(text, FULL);
+    match parse(&text) {
+        Err(ManifestError::Toml { message, .. }) => assert!(message.contains("surprise")),
         other => panic!("expected Toml error, got {other:?}"),
     }
 }

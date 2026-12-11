@@ -28,14 +28,21 @@
 #   - Every key listed in a section must be present. Unknown keys are errors.
 #   - partial, planned and unsupported need a non-empty note.
 #   - done needs a live_verified date, written as a quoted string such as
-#     "2026-12-20".
+#     "2026-12-20", except for recorded_tests and docs_page, which are proven
+#     by a recordings folder and a documentation page.
 #   - planned and unsupported must NOT have a live_verified date.
 #   - id is a snake_case Rust identifier, because the folder is also a Rust
 #     module: a lowercase ASCII letter first, then only lowercase ASCII
 #     letters, digits and "_" (no "-"). It must equal the folder name.
-#   - Keep the stt and tts sections only for what the provider offers. At least
-#     one of them must stay. The common section is always required.
-#   - Each stt or tts section you keep needs at least one model of that kind.
+#   - Both [stt] and [tts] must be present, and so must [common]. A side the
+#     provider does not offer carries a reason instead of capabilities; see
+#     "A side the provider does not offer" below.
+#   - Each stt or tts section with capabilities needs at least one model of
+#     that kind. A section with a reason has no capabilities and no models.
+#   - A model may lower a capability for itself with a [models.capabilities.<key>]
+#     table: partial, planned or unsupported, never done, and always with a
+#     note. <key> must be a capability of the model's kind. A model's own
+#     live_verified date is the date of its last passing live call.
 #   - name is not blank. homepage, docs and terms start with http:// or
 #     https://. tracking_issue, when set, is not 0.
 #   - A price amount is a finite number of zero or more. A model limit
@@ -84,12 +91,20 @@ recorded_tests = { status = "planned", note = "Run the shared conformance suite 
 live_test = { status = "planned", note = "Provide a live test, run by maintainers with a real key before a release." }
 docs_page = { status = "planned", note = "Have a documentation page for this provider." }
 
+# A side the provider does not offer. Replace the whole [tts.capabilities]
+# table above (or the [stt.capabilities] table) with a reason, and delete the
+# placeholder model of that kind below:
+#
+# [tts]
+# unsupported_reason = "The free tier has no text-to-speech."
+
 # Models. The two models below are placeholders: replace them with the
 # provider's real models, one [[models]] block per model. Every stt or tts
-# section you keep needs at least one model of that kind, and a model's kind
-# must match a section you kept, so delete the placeholder for a side you
-# removed. Optional fields are shown commented out; fill in the ones you know.
-# A limit you do not know is left out, never set to 0.
+# section with capabilities needs at least one model of that kind, and a
+# model's kind must match a section that has capabilities, so delete the
+# placeholder for a side that carries a reason. Optional fields are shown
+# commented out; fill in the ones you know. A limit you do not know is left
+# out, never set to 0.
 
 [[models]]
 id = "replace-with-stt-model-id"
@@ -97,10 +112,19 @@ kind = "stt"                         # stt or tts
 group = "paid"                       # free or paid
 languages = ["en"]
 # badge = "$200 credit"              # optional short label
+# live_verified = "2026-12-20"       # date of this model's last passing live call
 # max_clip_seconds = 30
 # max_bytes = 10485760
 # input_formats = ["wav", "mp3"]
 # price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }
+#
+# A model that does less than the provider says overrides that capability. The
+# status is partial, planned or unsupported, and the note is required. Put the
+# table straight after the model's own keys:
+#
+# [models.capabilities.word_timestamps]
+# status = "unsupported"
+# note = "This model returns text only."
 
 [[models]]
 id = "replace-with-tts-model-id"

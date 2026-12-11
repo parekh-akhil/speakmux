@@ -11,6 +11,9 @@ tracking_issue = 12
 sync = { status = "done", live_verified = "2026-12-20" }
 language_hint = { status = "planned", note = "after milestone 5" }
 
+[tts]
+unsupported_reason = "The free tier has no text-to-speech."
+
 [common.capabilities]
 error_mapping = { status = "partial", note = "quota errors not yet distinguished" }
 
@@ -21,5 +24,10 @@ group = "free"
 badge = "$200 credit"
 languages = ["en", "hi", "gu"]
 max_clip_seconds = 30
+live_verified = "2026-12-20"
 input_formats = ["wav", "mp3"]
 price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }
+
+[models.capabilities.word_timestamps]
+status = "unsupported"
+note = "This model returns text only."

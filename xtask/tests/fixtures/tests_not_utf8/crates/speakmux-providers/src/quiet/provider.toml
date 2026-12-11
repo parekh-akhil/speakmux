@@ -16,6 +16,9 @@ verbose = { status = "planned", note = "not started" }
 confidence = { status = "planned", note = "not started" }
 max_clip = { status = "planned", note = "not started" }
 
+[tts]
+unsupported_reason = "not offered"
+
 [common.capabilities]
 error_mapping = { status = "planned", note = "not started" }
 quota_detection = { status = "planned", note = "not started" }
