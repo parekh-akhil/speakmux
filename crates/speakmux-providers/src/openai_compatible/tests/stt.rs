@@ -1,0 +1,246 @@
+//! Transcription: the request the adapter sends and the answer it reads.
+
+use bytes::Bytes;
+use serde_json::json;
+use speakmux_core::speech::{
+    AudioFormat, AudioInput, ErrorKind, Segment, SttDetail, SttProvider, SttRequest, Word,
+};
+use speakmux_core::testkit::{replay, test_context};
+
+use super::super::{OpenAiCompatible, VendorOptions};
+use super::{WAV, answer, holds, json_answer, pairs, provider, stt_request};
+
+#[tokio::test]
+async fn text_detail_sends_the_file_the_model_and_the_json_format() {
+    let server = replay(&json_answer(200, &json!({ "text": "hello there" }))).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    let seen = server.last_request().unwrap();
+    assert_eq!(seen.method, "POST");
+    assert_eq!(seen.path, "/v1/audio/transcriptions");
+    assert_eq!(seen.query, None);
+    assert!(seen.header_names.contains(&"authorization".to_owned()));
+    assert_eq!(
+        seen.fields(),
+        pairs(&[("model", "whisper-test"), ("response_format", "json")])
+    );
+    let file = b"name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n";
+    assert!(holds(&seen.body, file), "{seen:?}");
+    assert!(holds(&seen.body, WAV));
+    assert_eq!(transcript.text, "hello there");
+    assert_eq!(transcript.language, None);
+    assert_eq!(transcript.duration_seconds, None);
+    assert!(transcript.segments.is_empty());
+    assert!(transcript.words.is_empty());
+    assert_eq!(transcript.confidence, None);
+}
+
+#[tokio::test]
+async fn the_file_part_is_named_after_the_clip_format() {
+    let server = replay(&json_answer(200, &json!({ "text": "hello" }))).await;
+    let request = SttRequest {
+        audio: AudioInput {
+            bytes: Bytes::from_static(b"ID3"),
+            format: AudioFormat::Mp3,
+        },
+        ..stt_request()
+    };
+
+    provider(&server).transcribe(request).await.unwrap();
+
+    let seen = server.last_request().unwrap();
+    let file = b"name=\"file\"; filename=\"audio.mp3\"\r\nContent-Type: audio/mpeg\r\n";
+    assert!(holds(&seen.body, file), "{seen:?}");
+}
+
+#[tokio::test]
+async fn the_language_and_the_prompt_are_sent_when_set() {
+    let server = replay(&json_answer(200, &json!({ "text": "hello there" }))).await;
+    let request = SttRequest {
+        language: Some("en".into()),
+        prompt: Some("A short greeting.".into()),
+        ..stt_request()
+    };
+
+    provider(&server).transcribe(request).await.unwrap();
+
+    let mut fields = server.last_request().unwrap().fields();
+    fields.sort();
+    assert_eq!(
+        fields,
+        pairs(&[
+            ("language", "en"),
+            ("model", "whisper-test"),
+            ("prompt", "A short greeting."),
+            ("response_format", "json"),
+        ])
+    );
+}
+
+#[tokio::test]
+async fn segments_detail_asks_for_verbose_json_and_reads_the_segments() {
+    let body = json!({
+        "task": "transcribe",
+        "text": "hello there",
+        "language": "english",
+        "duration": 1.5,
+        "segments": [
+            { "id": 0, "start": 0.0, "end": 0.7, "text": "hello", "avg_logprob": -0.2 },
+            { "id": 1, "start": 0.7, "end": 1.5, "text": " there", "avg_logprob": -0.3 },
+        ],
+    });
+    let server = replay(&json_answer(200, &body)).await;
+    let request = SttRequest {
+        detail: SttDetail::Segments,
+        ..stt_request()
+    };
+
+    let transcript = provider(&server).transcribe(request).await.unwrap();
+
+    assert_eq!(
+        server.last_request().unwrap().fields(),
+        pairs(&[
+            ("model", "whisper-test"),
+            ("response_format", "verbose_json")
+        ])
+    );
+    assert_eq!(transcript.text, "hello there");
+    assert_eq!(transcript.language.as_deref(), Some("english"));
+    assert_eq!(transcript.duration_seconds, Some(1.5));
+    assert_eq!(
+        transcript.segments,
+        [
+            Segment {
+                start: 0.0,
+                end: 0.7,
+                text: "hello".into()
+            },
+            Segment {
+                start: 0.7,
+                end: 1.5,
+                text: " there".into()
+            },
+        ]
+    );
+    assert!(transcript.words.is_empty());
+}
+
+#[tokio::test]
+async fn words_detail_asks_for_both_granularities_and_reads_the_words() {
+    let body = json!({
+        "text": "hello there",
+        "language": "english",
+        "duration": 1.5,
+        "words": [
+            { "word": "hello", "start": 0.0, "end": 0.7 },
+            { "word": "there", "start": 0.7, "end": 1.5 },
+        ],
+        "segments": [{ "start": 0.0, "end": 1.5, "text": "hello there" }],
+    });
+    let server = replay(&json_answer(200, &body)).await;
+    let request = SttRequest {
+        detail: SttDetail::Words,
+        ..stt_request()
+    };
+
+    let transcript = provider(&server).transcribe(request).await.unwrap();
+
+    assert_eq!(
+        server.last_request().unwrap().fields(),
+        pairs(&[
+            ("model", "whisper-test"),
+            ("response_format", "verbose_json"),
+            ("timestamp_granularities[]", "word"),
+            ("timestamp_granularities[]", "segment"),
+        ])
+    );
+    assert_eq!(
+        transcript.words,
+        [
+            Word {
+                start: 0.0,
+                end: 0.7,
+                word: "hello".into()
+            },
+            Word {
+                start: 0.7,
+                end: 1.5,
+                word: "there".into()
+            },
+        ]
+    );
+    assert_eq!(transcript.segments.len(), 1);
+    assert_eq!(transcript.duration_seconds, Some(1.5));
+}
+
+#[tokio::test]
+async fn null_optional_parts_of_an_answer_are_read_as_absent() {
+    let body = json!({
+        "text": "hello",
+        "language": null,
+        "duration": null,
+        "segments": null,
+        "words": null,
+    });
+    let server = replay(&json_answer(200, &body)).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(transcript.text, "hello");
+    assert_eq!(transcript.language, None);
+    assert_eq!(transcript.duration_seconds, None);
+    assert!(transcript.segments.is_empty());
+    assert!(transcript.words.is_empty());
+}
+
+#[tokio::test]
+async fn a_success_without_text_is_an_invalid_response_that_hides_the_body() {
+    let bodies = [
+        json!({ "transcript": "private-words" }).to_string(),
+        json!({ "text": 7, "note": "private-words" }).to_string(),
+        "<html>private-words</html>".to_owned(),
+        String::new(),
+    ];
+    for body in bodies {
+        let server = replay(&answer(200, &[], body.as_bytes())).await;
+
+        let error = provider(&server)
+            .transcribe(stt_request())
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::InvalidResponse, "{body}");
+        assert_eq!(error.status(), Some(200));
+        assert!(!error.is_retryable());
+        assert!(!error.to_string().contains("private-words"), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn the_base_url_may_end_with_a_slash_or_not() {
+    for base in ["v1", "v1/"] {
+        let server = replay(&json_answer(200, &json!({ "text": "hello" }))).await;
+        let base_url = server.url().join(&format!("/{base}")).unwrap();
+        let provider = OpenAiCompatible::new(base_url, test_context(), VendorOptions::default());
+
+        provider.transcribe(stt_request()).await.unwrap();
+
+        let seen = server.last_request().unwrap();
+        assert_eq!(seen.path, "/v1/audio/transcriptions", "{base}");
+    }
+}
+
+#[tokio::test]
+async fn a_query_on_the_base_url_is_kept() {
+    let server = replay(&json_answer(200, &json!({ "text": "hello" }))).await;
+    let mut base_url = server.url();
+    base_url.set_query(Some("api-version=2"));
+    let provider = OpenAiCompatible::new(base_url, test_context(), VendorOptions::default());
+
+    provider.transcribe(stt_request()).await.unwrap();
+
+    let seen = server.last_request().unwrap();
+    assert_eq!(seen.path, "/v1/audio/transcriptions");
+    assert_eq!(seen.query.as_deref(), Some("api-version=2"));
+}

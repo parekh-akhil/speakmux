@@ -1,0 +1,84 @@
+//! Synthesis through `POST <base URL>/audio/speech`, and the voice list.
+
+use async_trait::async_trait;
+use serde::Serialize;
+use speakmux_core::speech::{ProviderError, Speech, TtsProvider, TtsRequest, Voice};
+
+use super::error::invalid_response;
+use super::{Capability, OpenAiCompatible};
+
+/// The JSON body of a speech request.
+#[derive(Serialize)]
+struct SpeechBody<'a> {
+    model: &'a str,
+    input: &'a str,
+    voice: &'a str,
+    response_format: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    speed: Option<f32>,
+}
+
+#[async_trait]
+impl TtsProvider for OpenAiCompatible {
+    /// Synthesizes speech for one request.
+    ///
+    /// The body is JSON with `model`, `input`, `voice`, `response_format`
+    /// (the format's name, `pcm` for 16-bit PCM) and `speed` when it is set.
+    /// The format has no language field, so the request's `language` is not
+    /// sent. The audio comes back as the body of the answer, in the format
+    /// that was asked for.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `UnsupportedCapability` error, before anything is sent,
+    /// when the vendor options list the output format, or a speed the
+    /// request sets, as unsupported. Returns `Timeout` or `Transport` when no
+    /// answer arrives, the error for the status when the provider rejects
+    /// the request, and `InvalidResponse` when a successful answer is JSON or
+    /// is empty.
+    async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
+        self.options
+            .require(Capability::of_format(request.format))?;
+        if request.speed.is_some() {
+            self.options.require(Capability::Speed)?;
+        }
+        let body = SpeechBody {
+            model: &request.model,
+            input: &request.input,
+            voice: &request.voice,
+            response_format: request.format.extension(),
+            speed: request.speed,
+        };
+        let post = self.context.http.post(self.speech.clone());
+        let answer = self.send(post.json(&body)).await?;
+        if answer.is_json() {
+            return Err(invalid_response(
+                answer.status,
+                "the provider answered a speech request with JSON, not audio",
+            ));
+        }
+        if answer.body.is_empty() {
+            return Err(invalid_response(
+                answer.status,
+                "the provider answered a speech request with no audio",
+            ));
+        }
+        Ok(Speech {
+            audio: answer.body,
+            format: request.format,
+        })
+    }
+
+    /// Lists the voices from the vendor options. The list is the same for
+    /// every model, and no request is sent: the format has no endpoint for
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `UnsupportedCapability` error when the vendor options list
+    /// the voice list as unsupported.
+    async fn voices(&self, _model: &str) -> Result<Vec<Voice>, ProviderError> {
+        self.options.require(Capability::Voices)?;
+        Ok(self.options.voices.clone())
+    }
+}

@@ -1,0 +1,54 @@
+# The shared adapter for servers that speak the OpenAI audio format, and the
+# provider for a self-hosted or unlisted server. A named vendor that uses this
+# adapter has its own folder and manifest, with statuses of its own.
+
+schema = 1
+id = "openai_compatible"
+name = "OpenAI-compatible server"
+homepage = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md"
+docs = "https://platform.openai.com/docs/api-reference/audio"
+terms = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md#terms"
+auth = "bearer"
+
+[stt.capabilities]
+sync = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+language_hint = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+language_detect = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+prompt = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+word_timestamps = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+verbose = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+confidence = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+max_clip = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+
+[tts.capabilities]
+synthesis = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+voices = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+speed = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+format_wav = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+format_pcm = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+format_mp3 = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+format_opus = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+chunking = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+quota_detection = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+multi_credential = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+outbound_proxy = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+passthrough = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+cost_estimate = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+recorded_tests = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+live_test = { status = "planned", note = "Verified through the vendors that use this adapter; no self-hosted server has been tested." }
+docs_page = { status = "done" }
+
+# The model is whatever the user's server offers, so there is no fixed list.
+
+[[models]]
+id = "configured-by-user"
+kind = "stt"
+group = "free"
+
+[[models]]
+id = "configured-by-user"
+kind = "tts"
+group = "free"

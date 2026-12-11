@@ -1,6 +1,6 @@
 [package]
 name = "speakmux-providers"
-description = "Speech provider manifests for speakmux; provider adapters are added here in a later milestone."
+description = "Speech provider adapters and their manifests for speakmux."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +9,17 @@ rust-version.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+speakmux-core = { path = "../speakmux-core" }
+url.workspace = true
+
+[dev-dependencies]
+# The conformance kit is test support: only test builds enable it.
+speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
+tokio = { workspace = true, features = ["macros", "rt"] }

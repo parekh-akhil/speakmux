@@ -1217,6 +1217,16 @@ dependencies = [
 [[package]]
 name = "speakmux-providers"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "speakmux-core",
+ "tokio",
+ "url",
+]
 
 [[package]]
 name = "stable_deref_trait"

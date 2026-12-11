@@ -6,20 +6,50 @@
 
 ## Speech-to-text
 
-No providers yet.
+| Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Text-to-speech
 
-No providers yet.
+| Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Common
 
-No providers yet.
+| Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
 
-No models yet.
+- openai_compatible · stt · configured-by-user (untested)
+- openai_compatible · tts · configured-by-user (untested)
 
 ## Notes
 
-No notes.
+- openai_compatible · common.cost_estimate: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.error_mapping: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.live_test: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.multi_credential: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.outbound_proxy: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.passthrough: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.quota_detection: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · common.recorded_tests: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.confidence: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.language_detect: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.language_hint: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.max_clip: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.prompt: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.sync: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.verbose: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · stt.word_timestamps: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.chunking: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.format_mp3: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.format_opus: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.format_pcm: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.format_wav: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.speed: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.synthesis: Verified through the vendors that use this adapter; no self-hosted server has been tested.
+- openai_compatible · tts.voices: Verified through the vendors that use this adapter; no self-hosted server has been tested.

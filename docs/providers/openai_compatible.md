@@ -1,0 +1,100 @@
+# OpenAI-compatible server
+
+`openai_compatible` is the adapter for any server that speaks the OpenAI audio
+format: `POST /audio/transcriptions` for speech to text and `POST
+/audio/speech` for text to speech.
+
+It has two uses:
+
+- **A self-hosted or unlisted server.** Point speakmux at a server of your own,
+  or at a vendor that has no page here yet, and name its models yourself.
+- **Shared code for named vendors.** A vendor that copied the OpenAI API has
+  its own provider, with its own page, manifest and tests. That provider is a
+  few lines that build this adapter with the vendor's base URL and options.
+
+## Status
+
+The statuses of a named vendor are on that vendor's page and in its row of
+[PROVIDERS.md](../../PROVIDERS.md). They are checked against that vendor's own
+recorded and live responses.
+
+Every capability of `openai_compatible` itself is `planned`. The adapter code
+is tested, but no self-hosted server has been tested with it, and each server
+supports a different part of the format. Treat a server you configure yourself
+as untested until you have tried it.
+
+## The base URL
+
+The base URL is the part of the address before `/audio`. For a server that
+serves `https://speech.example.com/v1/audio/transcriptions`, the base URL is
+`https://speech.example.com/v1`.
+
+- It may end with a `/` or not. Both give the same requests.
+- A path is kept: `https://api.example.com/openai/v1` gives
+  `https://api.example.com/openai/v1/audio/speech`.
+- A query is kept on every request, for servers that need one.
+
+## What the adapter sends
+
+The credential is sent as `Authorization: Bearer <credential>` on every
+request.
+
+Speech to text is a multipart form:
+
+| Field | Value |
+| --- | --- |
+| `file` | The clip, named `audio.<extension>` with its media type. |
+| `model` | The model you named. |
+| `response_format` | `json` for text only; `verbose_json` for segment or word timings. |
+| `language` | The language hint, when the request has one. |
+| `prompt` | The prompt, when the request has one. |
+| `timestamp_granularities[]` | `word` and `segment`, when word timings are asked for. |
+
+Text to speech is a JSON body:
+
+| Field | Value |
+| --- | --- |
+| `model` | The model you named. |
+| `input` | The text to speak. |
+| `voice` | The voice you named. |
+| `response_format` | The name of the output format: `wav`, `mp3`, `opus`, `flac` or `pcm`. |
+| `speed` | The speaking speed, only when the request sets one. |
+
+The format has no field for the language of the text, so none is sent. It has
+no confidence score, so a transcript never carries one.
+
+## Voices
+
+The OpenAI format has no endpoint that lists voices. A named vendor's provider
+carries a fixed list. A server you configure yourself has an empty list: pass
+the voice name your server expects.
+
+## What a vendor does not support
+
+A vendor's provider can list what the vendor lacks: a language hint, a prompt,
+segment timings, word timings, a speaking speed, a voice list, or an output
+format. A request that needs one of these fails with the error code
+`unsupported_capability` and is not sent to the vendor. A server you configure
+yourself has no such list, so every request is sent and the server decides.
+
+## Errors
+
+| The server answers | speakmux reports |
+| --- | --- |
+| 401 or 403 | `provider_auth` |
+| 402 or 429 | `provider_quota`, with the wait from a `retry-after` header given in whole seconds |
+| 413 | `input_too_large` |
+| 400, 404 or 422 | `invalid_request` |
+| Any other failure status | `provider_error` |
+| No answer in time | `provider_timeout` |
+| No connection | `provider_error` |
+| Success with a body that is not a transcript, or JSON where audio was expected | `provider_error` |
+
+The error message is the server's own `error.message` when the body has the
+OpenAI error shape, and `HTTP <status>` otherwise. If the server repeats the
+credential in its message, speakmux replaces it with `[redacted]`.
+
+## Terms
+
+speakmux has no terms for this provider. The terms that apply are those of the
+server you point it at: your own for a self-hosted server, or the vendor's.
