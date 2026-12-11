@@ -1,0 +1,1 @@
+{"error":{"message":"The model `speakmux-no-such-model` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.","type":"invalid_request_error","code":"model_not_found"}}

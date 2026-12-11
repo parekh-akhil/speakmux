@@ -1,0 +1,92 @@
+# Groq, through the shared OpenAI-compatible adapter. The statuses below come
+# from the live run of 2026-12-11 and the answers recorded in it.
+#
+# Speech to text was called live on both Whisper models. Text to speech was
+# not: Groq answered every speech request with status 400 until the
+# organisation accepts the terms of the Orpheus models in the console, so
+# every text-to-speech capability is still "planned".
+
+schema = 1
+id = "groq"
+name = "Groq"
+homepage = "https://groq.com"
+docs = "https://console.groq.com/docs/speech-to-text"
+terms = "https://console.groq.com/docs/legal/services-agreement"
+auth = "bearer"
+
+[stt.capabilities]
+sync = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run." }
+language_hint = { status = "partial", note = "Recorded and live checks pass, with an English and a Hindi clip; awaiting the end-to-end run." }
+language_detect = { status = "planned", note = "Observed on 2026-12-11: a plain (json) answer names no language; a verbose_json answer names it as a word (\"English\"), not as a code. Reporting the detected language is decided with the language retry in milestone 2b." }
+prompt = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run." }
+word_timestamps = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run." }
+verbose = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run." }
+confidence = { status = "planned", note = "Decided with the language retry in milestone 2b. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob." }
+max_clip = { status = "planned", note = "Milestone 2b." }
+
+[tts.capabilities]
+synthesis = { status = "planned", note = "Not verified. On 2026-12-11 Groq answered every speech request with status 400: \"The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please have the org admin accept the terms at https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english\". Waits for a live run after the terms are accepted." }
+voices = { status = "planned", note = "The voice list is taken from Groq's documentation and holds the voices of both Orpheus models. No voice has been checked live: Groq requires the model terms to be accepted first." }
+speed = { status = "planned", note = "Not verified: Groq requires the model terms to be accepted first. Groq's API reference lists a speed from 0.5 to 5 and the Orpheus page does not mention one; the live call decides." }
+format_wav = { status = "planned", note = "Not verified: Groq requires the model terms to be accepted first. Groq's Orpheus page says WAV is the only output format." }
+format_pcm = { status = "planned", note = "Not verified: Groq requires the model terms to be accepted first. Groq's documentation lists no PCM output; the live call decides." }
+format_mp3 = { status = "planned", note = "Not verified: Groq requires the model terms to be accepted first. Groq's API reference lists mp3 and the Orpheus page says WAV only; the live call decides." }
+format_opus = { status = "planned", note = "Not verified: Groq requires the model terms to be accepted first. Groq's documentation lists no Opus output; the live call decides." }
+chunking = { status = "planned", note = "Milestone 2b. Groq limits the text of one request to 200 characters." }
+
+[common.capabilities]
+error_mapping = { status = "partial", note = "Recorded and live checks pass for a rejected key and a model that does not exist; awaiting the end-to-end run." }
+quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from Groq's documented 429 answer and retry-after header, not captured: the live tests do not provoke a rate limit." }
+multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
+passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
+cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
+recorded_tests = { status = "partial", note = "Speech-to-text and error answers are recorded. No text-to-speech answer is recorded yet." }
+live_test = { status = "partial", note = "Live tests cover speech to text and errors. Text to speech waits for the model terms to be accepted." }
+docs_page = { status = "done" }
+
+# Prices are from https://console.groq.com/docs/models and limits from
+# https://console.groq.com/docs/speech-to-text and
+# https://console.groq.com/docs/text-to-speech/orpheus, all read on 2026-12-11.
+# max_bytes is the free tier's 25 MB upload limit, counted as 25 000 000
+# bytes. Groq calls the Whisper models multilingual and the pages read give
+# no list of languages, so none is given here.
+
+[[models]]
+id = "whisper-large-v3"
+kind = "stt"
+group = "free"
+live_verified = "2026-12-11"
+max_bytes = 25000000
+input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
+price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+
+[[models]]
+id = "whisper-large-v3-turbo"
+kind = "stt"
+group = "free"
+live_verified = "2026-12-11"
+max_bytes = 25000000
+input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
+price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+
+# Not called successfully yet, so neither has a live_verified date.
+# output_formats is what Groq's Orpheus page says, not what a call returned.
+
+[[models]]
+id = "canopylabs/orpheus-v1-english"
+kind = "tts"
+group = "free"
+languages = ["en"]
+max_chars = 200
+output_formats = ["wav"]
+price = { amount = 22.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
+
+[[models]]
+id = "canopylabs/orpheus-arabic-saudi"
+kind = "tts"
+group = "free"
+languages = ["ar"]
+max_chars = 200
+output_formats = ["wav"]
+price = { amount = 40.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }

@@ -1,0 +1,36 @@
+{
+  "name": "stt_word_timestamps",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ],
+    [
+      "x-ratelimit-limit-audio-seconds",
+      "7200"
+    ],
+    [
+      "x-ratelimit-limit-requests",
+      "2000"
+    ],
+    [
+      "x-ratelimit-remaining-audio-seconds",
+      "7171"
+    ],
+    [
+      "x-ratelimit-remaining-requests",
+      "1994"
+    ],
+    [
+      "x-ratelimit-reset-audio-seconds",
+      "14.5s"
+    ],
+    [
+      "x-ratelimit-reset-requests",
+      "4m19.2s"
+    ]
+  ],
+  "body_file": "stt_word_timestamps.body",
+  "note": "Edited after capture: the request id in `x_groq.id` was replaced with zeros, because it belongs to the account that made the call. Nothing else was changed."
+}

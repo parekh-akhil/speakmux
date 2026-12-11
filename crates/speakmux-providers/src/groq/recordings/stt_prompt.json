@@ -1,0 +1,36 @@
+{
+  "name": "stt_prompt",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ],
+    [
+      "x-ratelimit-limit-audio-seconds",
+      "7200"
+    ],
+    [
+      "x-ratelimit-limit-requests",
+      "2000"
+    ],
+    [
+      "x-ratelimit-remaining-audio-seconds",
+      "7189"
+    ],
+    [
+      "x-ratelimit-remaining-requests",
+      "1996"
+    ],
+    [
+      "x-ratelimit-reset-audio-seconds",
+      "5.5s"
+    ],
+    [
+      "x-ratelimit-reset-requests",
+      "2m52.8s"
+    ]
+  ],
+  "body_file": "stt_prompt.body",
+  "note": "Edited after capture: the request id in `x_groq.id` was replaced with zeros, because it belongs to the account that made the call. Nothing else was changed."
+}

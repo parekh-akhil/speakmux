@@ -5,4 +5,5 @@
 //! audio format reuses the adapter in [`openai_compatible`] with its own base
 //! URL and options.
 
+pub mod groq;
 pub mod openai_compatible;

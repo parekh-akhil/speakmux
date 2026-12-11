@@ -1,0 +1,16 @@
+{
+  "name": "error_quota",
+  "status": 429,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ],
+    [
+      "retry-after",
+      "2"
+    ]
+  ],
+  "body_file": "error_quota.body",
+  "note": "Not captured: built from the error shape and the `retry-after` header in Groq's documentation, because the live tests do not provoke a rate limit. The message is the documentation's description of status 429."
+}
