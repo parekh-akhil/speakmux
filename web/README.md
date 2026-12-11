@@ -1,7 +1,7 @@
 # speakmux web
 
 The React and TypeScript dashboard for speakmux. This folder currently holds the toolchain and a
-minimal shell; the dashboard itself arrives in milestone 3.
+minimal shell; the dashboard itself arrives in milestone 4.
 
 ## Requirements
 

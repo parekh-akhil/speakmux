@@ -12,7 +12,7 @@ export function App() {
       <nav aria-label="Main">
         <a href="#speech-to-text">Speech-to-Text</a> <a href="#text-to-speech">Text-to-Speech</a>
       </nav>
-      <p>The dashboard arrives in milestone 3.</p>
+      <p>The dashboard arrives in milestone 4.</p>
     </main>
   );
 }
