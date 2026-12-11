@@ -246,7 +246,7 @@ fn model_override_done() {
     override_on_first_model(
         &mut manifest,
         "word_timestamps",
-        capability(Status::Done, Some("n"), Some(Date::constant(2026, 12, 20))),
+        capability(Status::Done, Some("n"), None),
     );
 
     assert_single(
@@ -645,4 +645,54 @@ fn invalid_limit() {
         Rule::InvalidLimit,
         "models.example-voice-1.max_chars",
     );
+}
+
+#[test]
+fn common_section_cannot_carry_a_reason() {
+    let mut manifest = valid();
+    manifest.common.unsupported_reason = Some("Nothing to state.".to_owned());
+
+    assert_single(
+        &validate(&manifest),
+        Rule::ReasonWithContent,
+        "common.unsupported_reason",
+    );
+}
+
+#[test]
+fn model_override_cannot_carry_a_live_verified_date() {
+    let mut manifest = valid();
+    override_on_first_model(
+        &mut manifest,
+        "word_timestamps",
+        capability(
+            Status::Unsupported,
+            Some("This model returns text only."),
+            Some(Date::constant(2026, 12, 20)),
+        ),
+    );
+
+    assert_single(
+        &validate(&manifest),
+        Rule::LiveVerifiedNotAllowed,
+        "models.example-1.capabilities.word_timestamps",
+    );
+}
+
+#[test]
+fn model_override_date_is_rejected_for_every_status() {
+    for status in [Status::Partial, Status::Planned, Status::Unsupported] {
+        let mut manifest = valid();
+        override_on_first_model(
+            &mut manifest,
+            "word_timestamps",
+            capability(status, Some("why"), Some(Date::constant(2026, 12, 20))),
+        );
+
+        assert_single(
+            &validate(&manifest),
+            Rule::LiveVerifiedNotAllowed,
+            "models.example-1.capabilities.word_timestamps",
+        );
+    }
 }

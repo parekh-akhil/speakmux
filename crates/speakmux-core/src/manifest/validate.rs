@@ -19,13 +19,15 @@ pub enum Rule {
     /// A done capability backed by a test or a live test has no `live_verified`
     /// date. Capabilities backed by recordings or a page need none.
     LiveVerifiedRequired,
-    /// A planned or unsupported capability has a `live_verified` date.
+    /// A planned or unsupported capability, or any model override, has a
+    /// `live_verified` date.
     LiveVerifiedNotAllowed,
     /// `stt` or `tts` is absent. Each must be filled in or carry an
     /// `unsupported_reason`.
     MissingSection,
-    /// A section with an `unsupported_reason` also lists capabilities or has a
-    /// model of its kind, or the reason is blank.
+    /// An `unsupported_reason` is misused: the reason is blank, the section
+    /// also lists capabilities, a model has the kind of a section that carries
+    /// a reason, or the `common` section carries a reason at all.
     ReasonWithContent,
     /// A model overrides a capability that is not valid for the model's kind.
     ModelOverrideUnknown,
@@ -259,7 +261,7 @@ fn check_capabilities(
 
 fn check_capability(
     path: &str,
-    evidence: Option<Evidence>,
+    kind: Option<Evidence>,
     capability: &Capability,
     out: &mut Vec<Violation>,
 ) {
@@ -279,7 +281,7 @@ fn check_capability(
             "a partial, planned or unsupported capability needs a note",
         ));
     }
-    let needs_live_date = matches!(evidence, Some(Evidence::Test | Evidence::LiveTest));
+    let needs_live_date = matches!(kind, Some(Evidence::Test | Evidence::LiveTest));
     if status == Status::Done && needs_live_date && capability.live_verified.is_none() {
         out.push(violation(
             Rule::LiveVerifiedRequired,
@@ -387,6 +389,13 @@ fn check_overrides(key: &str, model: &Model, out: &mut Vec<Violation>) {
                 ),
             ));
             continue;
+        }
+        if capability.live_verified.is_some() {
+            out.push(violation(
+                Rule::LiveVerifiedNotAllowed,
+                path.clone(),
+                "a model override cannot have a live_verified date; set it on the model",
+            ));
         }
         if capability.status == Status::Done {
             out.push(violation(
