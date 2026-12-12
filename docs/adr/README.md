@@ -43,3 +43,4 @@ the two.
 | [0002](0002-provider-manifests.md) | Track each provider's status in a manifest checked by CI |
 | [0003](0003-bring-your-own-key.md) | Bring your own key: no hosted service that shares provider keys |
 | [0004](0004-provider-layout-and-capability-evidence.md) | One folder per vendor, per-model status, and evidence from the compiled test list |
+| [0005](0005-routing-retries-and-health.md) | Retries with backoff, fallback rules, round-robin and latency selection, and health cooldowns (proposed) |

@@ -182,8 +182,12 @@ shared adapter code with its own base URL; see
 
 ### 5.3 Chains
 
-A chain is an ordered list of `provider/model` steps with a per-step deadline and an overall
-deadline. On timeout or a retryable error the next step runs. A chain may define per-language
+A chain is an ordered list of steps with a per-step deadline and an overall deadline. A step holds
+one or more `provider/model` targets and a strategy for choosing among them (`ordered`,
+`round_robin` or `latency`). A failed call is retried with exponential backoff when the same
+request may succeed, and otherwise the chain moves to the next target or step; a target that keeps
+failing is skipped for a cooldown period. The rules are in
+[decision record 0005](adr/0005-routing-retries-and-health.md) (proposed). A chain may define per-language
 variants (`en`, `hi`, `gu`, default). For STT a chain may enable the language retry carried over
 from the owner's earlier private speech service: when the detected language is outside the configured set, the clip is
 re-run forced to each configured language and the most confident result is kept.
@@ -192,8 +196,8 @@ It is allowed only on a model whose manifest marks confidence score and language
 `done`; enabling it elsewhere is a config error at start **(call)**. Confidence is therefore an
 optional field of the STT result, never compared across providers.
 
-A provider may hold several credentials; on an auth or quota error the next credential is tried
-before the chain moves on.
+A provider may hold several credentials, each one a target of its own; on an auth or quota error
+the next credential is tried before the chain moves on.
 
 ### 5.4 Configuration and storage
 
