@@ -1,0 +1,49 @@
+# A configuration that uses every part: two provider entries, two chains,
+# gateway sections and overrides on one chain.
+
+[providers.groq]
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1", "env:SPEAKMUX_CHECK_FIXTURE_KEY_2"]
+strategy = "round_robin"
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_3"]
+
+[retry]
+max_attempts = 3
+
+[health]
+quota_cooldown_ms = 45000
+
+[chains.default-stt]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.default-stt.steps]]
+targets = ["groq/whisper-large-v3-turbo", "local/whisper-small"]
+strategy = "latency"
+deadline_ms = 8000
+
+[[chains.default-stt.steps]]
+targets = ["local/whisper-small"]
+
+[chains.default-stt.fallback]
+on_auth = false
+
+[chains.default-stt.health]
+enabled = true
+quota_cooldown_ms = 60000
+
+[chains.default-stt.latency]
+explore_one_in = 20
+
+[chains.default-tts]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.default-tts.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english"]
+
+[chains.default-tts.latency]
+weight = 1.0

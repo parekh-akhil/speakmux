@@ -117,4 +117,39 @@ impl ProviderError {
             | ErrorKind::InvalidResponse => false,
         }
     }
+
+    /// Whether the failure shows the provider itself to be slow, unreachable
+    /// or broken. It is true for a timeout, for a transport failure, and for
+    /// an upstream error with a status of 500 or above or with no status at
+    /// all; and false for everything else, which is about the request, the
+    /// key or the account and says nothing of how well the provider works.
+    ///
+    /// | Kind | The provider's fault |
+    /// | --- | --- |
+    /// | `Timeout`, `Transport` | yes, whatever the status |
+    /// | `Upstream` | yes with a status of 500 or above or with none; no below 500 |
+    /// | `Auth`, `Quota`, `InputTooLarge`, `InvalidRequest`, `InvalidResponse`, the three `Unsupported` kinds | no, whatever the status |
+    ///
+    /// This is the one place that says so. Routing counts such failures in a
+    /// row to set a target aside, and counts each as a slow call when it
+    /// orders targets by latency. It differs from
+    /// [`is_retryable`](Self::is_retryable) in two rows: a quota error may be
+    /// worth sending again and is not the provider's fault, and an upstream
+    /// error without a status is the provider's fault and is not sent again.
+    pub fn is_providers_fault(&self) -> bool {
+        // No arm for "any other kind": a kind that is added does not compile
+        // until it is placed here.
+        match self.kind {
+            ErrorKind::Timeout | ErrorKind::Transport => true,
+            ErrorKind::Upstream => self.status.is_none_or(|status| status >= 500),
+            ErrorKind::Auth
+            | ErrorKind::Quota
+            | ErrorKind::UnsupportedCapability
+            | ErrorKind::UnsupportedLanguage
+            | ErrorKind::UnsupportedFormat
+            | ErrorKind::InputTooLarge
+            | ErrorKind::InvalidRequest
+            | ErrorKind::InvalidResponse => false,
+        }
+    }
 }

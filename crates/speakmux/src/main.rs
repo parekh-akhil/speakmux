@@ -1,12 +1,55 @@
 //! The `speakmux` command line.
 
-use clap::Parser;
+mod check_config;
+mod report;
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
 
 /// Self-hosted gateway for speech-to-text and text-to-speech providers.
 #[derive(Parser)]
-#[command(name = "speakmux", version)]
-struct Cli {}
+#[command(
+    name = "speakmux",
+    version,
+    subcommand_required = true,
+    arg_required_else_help = true
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
 
-fn main() {
-    Cli::parse();
+#[derive(Subcommand)]
+enum Command {
+    /// Check a configuration file and print what it will do
+    ///
+    /// When the file is valid, the provider entries, the chains and, for
+    /// every chain, the effective value of every routing switch are printed
+    /// to standard output, and the exit code is 0. A value that differs
+    /// from its default is marked "(default N)", and one that the chain's
+    /// own table sets is marked "set on this chain".
+    ///
+    /// Otherwise every problem is printed to standard error, one per line,
+    /// as `file:line:column: message`, and the exit code is 1. A file that
+    /// does not exist, is a directory or cannot be read is such a problem.
+    ///
+    /// No secret is resolved or printed. For every credential written
+    /// `env:NAME` the report says whether the environment variable NAME is
+    /// set here. A variable that is not set is reported and is not an
+    /// error, because the check may run on another machine than the
+    /// gateway.
+    CheckConfig {
+        /// The configuration file. A relative path starts at the current
+        /// directory
+        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
+        config: PathBuf,
+    },
+}
+
+fn main() -> ExitCode {
+    match Cli::parse().command {
+        Command::CheckConfig { config } => check_config::run(&config),
+    }
 }

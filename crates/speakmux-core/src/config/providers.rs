@@ -1,0 +1,114 @@
+//! Checks of the `[providers.<name>]` tables.
+
+use toml::Spanned;
+use url::Url;
+
+use super::error::Findings;
+use super::names::entry_name;
+use super::raw::RawProvider;
+use super::values::{no_duplicates, strategy};
+use super::{ConfigErrorKind, ProviderEntry, SecretRef};
+
+/// Checks one provider entry.
+pub(super) fn provider(
+    name: &Spanned<String>,
+    raw: &RawProvider,
+    out: &mut Findings,
+) -> ProviderEntry {
+    entry_name(name, "a provider name", out);
+    if let Some(kind) = &raw.kind {
+        entry_name(kind, "`kind` of a provider", out);
+    }
+    ProviderEntry {
+        kind: raw
+            .kind
+            .as_ref()
+            .map_or_else(|| name.get_ref().clone(), |kind| kind.get_ref().clone()),
+        base_url: raw.base_url.as_ref().and_then(|raw| base_url(raw, out)),
+        credentials: credentials(name, raw, out),
+        strategy: strategy(raw.strategy.as_ref(), out),
+    }
+}
+
+/// The credentials of a provider: at least one, each a reference, none twice.
+fn credentials(name: &Spanned<String>, raw: &RawProvider, out: &mut Findings) -> Vec<SecretRef> {
+    let written = raw.credentials.as_ref();
+    if written.is_none_or(|credentials| credentials.get_ref().is_empty()) {
+        out.push(
+            written.map_or(name.span().start, |credentials| credentials.span().start),
+            ConfigErrorKind::NoCredentials,
+            "a provider needs `credentials` with at least one `env:NAME`".to_owned(),
+        );
+    }
+    let found: Vec<(usize, SecretRef)> = written
+        .map(|credentials| credentials.get_ref().as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|raw| Some((raw.span().start, credential(raw, out)?)))
+        .collect();
+    no_duplicates(&found, "`credentials`", out);
+    found.into_iter().map(|(_, reference)| reference).collect()
+}
+
+/// A credential reference. The finding does not repeat what is written,
+/// because text that is not a reference may be a key.
+fn credential(raw: &Spanned<String>, out: &mut Findings) -> Option<SecretRef> {
+    let reference = SecretRef::parse(raw.get_ref());
+    if reference.is_none() {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::InvalidSecretRef,
+            "each entry of `credentials` must be written `env:NAME`, where NAME is an \
+             environment variable (letters, digits and `_`, not starting with a digit); what \
+             is written here is not shown because it may be a secret"
+                .to_owned(),
+        );
+    }
+    reference
+}
+
+/// A base URL. No finding repeats what is written, because a URL can carry a
+/// password or a key.
+fn base_url(raw: &Spanned<String>, out: &mut Findings) -> Option<Url> {
+    let url = Url::parse(raw.get_ref())
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host());
+    let Some(url) = url else {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::InvalidUrl,
+            "`base_url` must be an absolute URL that starts with `http://` or `https://` and \
+             names a host; what is written here is not shown"
+                .to_owned(),
+        );
+        return None;
+    };
+    let forbidden = forbidden_parts(&url);
+    if forbidden.is_empty() {
+        return Some(url);
+    }
+    out.push(
+        raw.span().start,
+        ConfigErrorKind::InvalidUrl,
+        format!(
+            "`base_url` must not hold {}: a secret belongs in `credentials`, as `env:NAME`. A \
+             base URL is `http://` or `https://`, a host and, when needed, a port and a path; \
+             what is written here is not shown because it may hold a secret",
+            forbidden.join(", ")
+        ),
+    );
+    None
+}
+
+/// The parts of `url` that a base URL must not have, in words.
+fn forbidden_parts(url: &Url) -> Vec<&'static str> {
+    [
+        (!url.username().is_empty(), "a user name"),
+        (url.password().is_some(), "a password"),
+        (url.query().is_some(), "a query"),
+        (url.fragment().is_some(), "a fragment"),
+    ]
+    .into_iter()
+    .filter_map(|(present, part)| present.then_some(part))
+    .collect()
+}

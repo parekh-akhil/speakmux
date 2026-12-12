@@ -1,0 +1,229 @@
+//! Reading a configuration file.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+use serde::Deserialize;
+use toml::Spanned;
+use toml::de::{DeTable, Deserializer};
+
+use super::chains::{self, Context};
+use super::error::Findings;
+use super::names::is_shown_name;
+use super::providers::provider;
+use super::raw::{RawConfig, RawStep};
+use super::{
+    Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig, HealthConfig,
+    LatencyConfig, Position, RetryConfig, sections,
+};
+
+/// The mark a file may start with to say it is UTF-8.
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
+/// What `serde` says before the name of a key no table has.
+const UNKNOWN_FIELD: &str = "unknown field `";
+
+/// What the TOML reader says of a whole number that fits no integer type.
+const OVERFLOWED: &str = "integer number overflowed";
+
+/// Reads the text of a configuration file. `file_name` is only used to say
+/// where an error is; nothing is read from disk and no secret is resolved.
+///
+/// A byte-order mark at the start of the text is skipped and is not counted
+/// in a column.
+///
+/// # Errors
+///
+/// Returns every problem of the file, in file order, each with its line and
+/// column and a message that says what is allowed. Nothing is ignored: a key
+/// the configuration does not have, a value of the wrong type or out of
+/// range, a missing key, a target that names a provider the file does not
+/// configure and a credential that is not written `env:NAME` are all errors.
+/// A message does not repeat a value or a name that may be a secret.
+///
+/// Three kinds of problem end the reading where they are found, so they come
+/// alone: text that is not valid TOML ([`ConfigErrorKind::Syntax`]), an
+/// unknown key ([`ConfigErrorKind::UnknownKey`]) and a value of the wrong type
+/// ([`ConfigErrorKind::WrongType`]).
+pub fn load(text: &str, file_name: &str) -> Result<Config, ConfigErrors> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let raw = read(text).map_err(|(kind, span, message)| {
+        ConfigErrors::new(vec![ConfigError {
+            file: Some(file_name.to_owned()),
+            position: span.map(|span| Position::at(text, span.start)),
+            kind,
+            message,
+        }])
+    })?;
+    let mut findings = Findings::default();
+    let config = check(&raw, &mut findings);
+    match findings.into_errors(text, file_name) {
+        Some(errors) => Err(errors),
+        None => Ok(config),
+    }
+}
+
+/// Where the name of each provider entry is written in the text of a
+/// configuration file, by the name of the entry. A check that [`load`] does
+/// not make, such as whether an adapter exists for the `kind` of an entry,
+/// uses it to say where the entry is.
+///
+/// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
+/// read at all (it is not valid TOML, or it has an unknown key or a value of
+/// the wrong type) gives no position.
+#[must_use]
+pub fn provider_positions(text: &str) -> BTreeMap<String, Position> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
+    let place = |name: &Spanned<String>| Position::at(text, name.span().start);
+    providers
+        .keys()
+        .map(|name| (name.get_ref().clone(), place(name)))
+        .collect()
+}
+
+/// Where each target of each chain is written in the text of a
+/// configuration file: by the name of the chain, then the place of the step
+/// among the chain's steps, then the place of the target in the step's
+/// `targets`, both counted from 0. A position is that of the quote that
+/// opens the target.
+///
+/// For a text that [`load`] accepts, the places are those of
+/// [`ChainConfig::steps`](super::ChainConfig::steps) and
+/// [`StepConfig::targets`](super::StepConfig::targets), so a check that
+/// [`load`] does not make, such as whether the provider of a target can do
+/// what its chain is for, can say where the target is.
+///
+/// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
+/// read at all gives no position.
+#[must_use]
+pub fn target_positions(text: &str) -> BTreeMap<String, Vec<Vec<Position>>> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let chains = read(text).map(|raw| raw.chains).unwrap_or_default();
+    let place = |target: &Spanned<String>| Position::at(text, target.span().start);
+    let step = |step: &Spanned<RawStep>| {
+        let targets = step.get_ref().targets.as_ref();
+        let written = targets.map(|targets| targets.get_ref().as_slice());
+        written.unwrap_or_default().iter().map(place).collect()
+    };
+    chains
+        .iter()
+        .map(|(name, chain)| {
+            (
+                name.get_ref().clone(),
+                chain.steps.iter().map(step).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A problem that ends the reading: its kind, where it is, and a message.
+type Stop = (ConfigErrorKind, Option<Range<usize>>, String);
+
+/// Parses the text, then fits it to the tables and keys of the configuration.
+fn read(text: &str) -> Result<RawConfig, Stop> {
+    let table = DeTable::parse(text).map_err(|error| {
+        (
+            ConfigErrorKind::Syntax,
+            error.span(),
+            error.message().to_owned(),
+        )
+    })?;
+    RawConfig::deserialize(Deserializer::from(table)).map_err(|error| {
+        let (kind, message) = stop(error.message());
+        (kind, error.span(), message)
+    })
+}
+
+/// The kind and the message for what stopped the fitting. The text is valid
+/// TOML there, so it is a key no table has, a whole number too large to read,
+/// or a value of the wrong type. The first two are known by the words `serde`
+/// and the TOML reader use; tests hold both to those words.
+fn stop(message: &str) -> (ConfigErrorKind, String) {
+    if message.starts_with(UNKNOWN_FIELD) {
+        (ConfigErrorKind::UnknownKey, unknown_key(message))
+    } else if message == OVERFLOWED {
+        (
+            ConfigErrorKind::OutOfRange,
+            "a whole number too large for any field".to_owned(),
+        )
+    } else {
+        (ConfigErrorKind::WrongType, wrong_type(message))
+    }
+}
+
+/// The message for a key no table has. `serde` writes ``unknown field `<the
+/// key>`, expected <the keys of the table>``. The list is kept. The key is
+/// kept only when it is an ordinary, short name, because anything else may
+/// be a secret pasted where a key belongs.
+fn unknown_key(message: &str) -> String {
+    // The list holds only the keys of this schema, so the last `expected` is
+    // the one `serde` wrote, whatever the key itself contains.
+    let parts = message
+        .strip_prefix(UNKNOWN_FIELD)
+        .and_then(|rest| rest.rsplit_once("`, expected "));
+    match parts {
+        Some((key, allowed)) if is_shown_name(key) => {
+            format!("unknown key `{key}`; expected {allowed}")
+        }
+        Some((_, allowed)) => format!(
+            "unknown key, whose name is not shown because it may be a secret; expected {allowed}"
+        ),
+        None => "a key that this table of the configuration does not have".to_owned(),
+    }
+}
+
+/// The message for a value of the wrong type. `serde` writes `invalid type:
+/// <the value>, expected <a type>`; only the type is kept, in the words of a
+/// TOML file, because the value may be a secret written in the wrong place.
+fn wrong_type(message: &str) -> String {
+    let expected = match message.rsplit_once(", expected ") {
+        Some((_, "f64")) => "a number",
+        Some((_, "a sequence")) => "a list",
+        Some((_, "a map")) => "a table",
+        Some((_, expected)) if expected.starts_with("struct ") => "a table",
+        Some((_, expected)) => expected,
+        None => return "a value of the wrong type".to_owned(),
+    };
+    format!("a value of the wrong type; expected {expected}")
+}
+
+/// Checks every value. The result is complete when `out` stays empty.
+fn check(raw: &RawConfig, out: &mut Findings) -> Config {
+    let retry = RetryConfig::default();
+    let health = HealthConfig::default();
+    let gateway = Effective {
+        retry: retry.with(&sections::retry(&raw.retry, &retry, out)),
+        fallback: FallbackConfig::default().with(&sections::fallback(&raw.fallback)),
+        health: health.with(&sections::health(&raw.health, &health, out)),
+        latency: LatencyConfig::default().with(&sections::latency(&raw.latency, out)),
+    };
+    let names: BTreeSet<&str> = raw
+        .providers
+        .keys()
+        .map(|name| name.get_ref().as_str())
+        .collect();
+    let context = Context {
+        providers: &names,
+        gateway: &gateway,
+    };
+    Config {
+        providers: raw
+            .providers
+            .iter()
+            .map(|(name, raw)| (name.get_ref().clone(), provider(name, raw, out)))
+            .collect(),
+        chains: raw
+            .chains
+            .iter()
+            .filter_map(|(name, raw)| {
+                let chain = chains::chain(name, raw, &context, out)?;
+                Some((name.get_ref().clone(), chain))
+            })
+            .collect(),
+        retry: gateway.retry,
+        fallback: gateway.fallback,
+        health: gateway.health,
+        latency: gateway.latency,
+    }
+}

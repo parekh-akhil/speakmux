@@ -1,0 +1,49 @@
+//! The configuration page, `docs/configuration.md`: its tables of the
+//! routing sections list every field with the default the code has.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use speakmux_core::config::{FallbackConfig, HealthConfig, LatencyConfig, RetryConfig};
+
+const PAGE: &str = include_str!("../../../docs/configuration.md");
+
+/// The first two cells of every row of the table under the heading
+/// `### <title>`: a field and its default, as the page shows them.
+fn documented(title: &str) -> Vec<(String, String)> {
+    let page = PAGE.replace("\r\n", "\n");
+    let heading = format!("\n### {title}\n");
+    let (_, after) = page
+        .split_once(&heading)
+        .unwrap_or_else(|| panic!("the page has no heading `### {title}`"));
+    let section = after.split("\n#").next().unwrap();
+    let cells = |row: &str| {
+        let mut cells = row.split('|').skip(1).map(|cell| cell.trim().to_owned());
+        (cells.next().unwrap(), cells.next().unwrap())
+    };
+    section
+        .lines()
+        .filter(|line| line.starts_with("| `"))
+        .map(cells)
+        .collect()
+}
+
+/// The same two cells built from the code: every field of a section in the
+/// order of its declaration, with its default value.
+fn built(fields: Vec<(&'static str, String)>) -> Vec<(String, String)> {
+    fields
+        .into_iter()
+        .map(|(name, default)| (format!("`{name}`"), format!("`{default}`")))
+        .collect()
+}
+
+#[test]
+fn the_page_lists_every_routing_field_with_the_default_of_the_code() {
+    let sections = [
+        ("`[retry]`", RetryConfig::default().fields()),
+        ("`[fallback]`", FallbackConfig::default().fields()),
+        ("`[health]`", HealthConfig::default().fields()),
+        ("`[latency]`", LatencyConfig::default().fields()),
+    ];
+    for (title, fields) in sections {
+        assert_eq!(documented(title), built(fields), "{title}");
+    }
+}

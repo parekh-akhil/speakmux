@@ -10,7 +10,8 @@ To report a security problem, read [SECURITY.md](SECURITY.md) first. Do not open
 a public issue for it.
 
 The project is in early development. The provider interface, a test kit for
-providers and the first provider exist. The gateway server does not exist yet.
+providers, the first provider, the configuration file and the routing of a
+request through a chain exist. The gateway server does not exist yet.
 The status section of [README.md](README.md) says what is built. Read
 [docs/design.md](docs/design.md) to see where the project is going, and the
 [decision records](docs/adr/README.md) to see why some choices were made.
@@ -78,17 +79,22 @@ Run these from `web/`. The full list is in [web/README.md](web/README.md).
 
 ## Check your work before a pull request
 
-Run this list from the repository root. Continuous integration (CI) runs the
-same list on every pull request, so a change that passes here should pass there.
+Run this list from the repository root. It is the full list this project
+holds a change to. Continuous integration (CI) runs it on every pull request
+except the three commands without `--all-features`, so a change that passes
+here should pass there.
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --all-features --locked
+cargo test --workspace --locked
+cargo check -p speakmux-core --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
+cargo deny check
 cargo xtask check-manifests
 cargo xtask gen-providers --check
-cargo deny check
 ```
 
 `--locked` makes Cargo fail instead of changing `Cargo.lock`, as CI does. If you
@@ -110,9 +116,11 @@ If you did not touch `web/`, you can skip the second list. If `cargo fmt` or
 `npm run format:check` fails, run `cargo fmt --all` or `npm run format` and
 commit the result.
 
-Keep `--all-features` on the Cargo commands. The test kit for providers is
-behind the `testkit` feature of `speakmux-core`, and the flag makes every
-command build it.
+Clippy and the tests run twice, with `--all-features` and without. The test
+kit for providers is behind the `testkit` feature of `speakmux-core`: with the
+flag every command builds it, and without the flag the workspace is checked
+with the features each crate asks for. `cargo check -p speakmux-core --locked`
+builds the core crate on its own with its default features.
 
 Every test in these lists runs without a provider key and without network
 access. A test that calls a real provider is a live test, and it follows the
@@ -225,6 +233,70 @@ Files:
   `.editorconfig`.
 - Generated files, such as `PROVIDERS.md`, must be identical on Windows and
   Linux. Do not edit them by hand. Run `cargo xtask gen-providers`.
+
+## Routing code
+
+How a request moves through a chain is described in
+[docs/routing.md](docs/routing.md), and the rules are in
+[decision record 0005](docs/adr/0005-routing-retries-and-health.md). The code
+is in `crates/speakmux-core/src/routing/`:
+
+| Module | What it does |
+| --- | --- |
+| `retry` | Says whether a failed target is called again, and after what wait |
+| `fallback` | Says whether a chain moves on to its next target or stops |
+| `health` | Remembers recent failures and says which target is cooling down |
+| `select` | Gives the order of the targets of a step, for each strategy |
+| `chain` | Builds a chain from the configuration and the built providers |
+| `engine` | Takes one request through a chain |
+| `target`, `time`, `trace` | The name of a target, the random source, and what a chain reports |
+
+The configuration is in `crates/speakmux-core/src/config/`, and the registry
+that builds providers from it in `crates/speakmux-providers/src/registry.rs`.
+
+Rules for this code:
+
+- `retry`, `fallback`, `health` and `select` do not import each other. Each is
+  built from its own section of the configuration and tested without the
+  engine.
+- The engine holds no rule of its own. It asks the four parts and does what
+  they say; what it adds is the deadline of the step and of the chain. If a
+  change needs a new rule, the rule goes into the part it belongs to. A rule
+  that two parts need lives where both can read it without importing each
+  other: `ProviderError::is_providers_fault` is the example.
+- A part that is switched off does nothing: it does not wait, keep anything or
+  skip a call. Each part has a test for that.
+- No number of decision record 0005 is written in routing code. Each is the
+  default of a configuration field.
+- A test does not wait and does not use real randomness. The parts are given
+  the time as a value. Engine tests pause the tokio clock
+  (`#[tokio::test(start_paused = true)]`) and pass a `FixedJitter`.
+
+To add a strategy:
+
+1. Add a case to `Strategy` in `crates/speakmux-core/src/config/types.rs`,
+   with its name in `name()` and its place in `ALL`. The loader takes the
+   allowed names from there.
+2. Give it its order in `Selector::order` in
+   `crates/speakmux-core/src/routing/select.rs`. The code does not compile
+   until the new case has one. If the strategy must remember something
+   between requests, keep it in the selector; it hears of every answer,
+   failure and cut call through `record`, `record_failure` and `record_cut`.
+3. Test it in `crates/speakmux-core/tests/` beside the `routing_select` tests,
+   without the engine.
+4. Describe it in [docs/configuration.md](docs/configuration.md) and
+   [docs/routing.md](docs/routing.md). A new rule also needs a decision
+   record.
+
+The other parts do not change.
+
+To add a provider kind to the registry, add one entry to `TABLE` in
+`crates/speakmux-providers/src/registry.rs`: the kind, the sides it serves
+(speech to text, text to speech) and the function that builds the adapter,
+`Builder::Fixed` for a provider with a fixed address or `Builder::AtBaseUrl`
+for one that takes a `base_url`. Tests in `registry_tests.rs` hold the sides
+to what the adapter is built with, and require a kind for every provider
+folder. Then list the kind in [docs/configuration.md](docs/configuration.md).
 
 ## Documentation
 
