@@ -1,0 +1,122 @@
+//! The registry from the inside: the check that needs no credential, the
+//! error of an adapter that cannot be built, and the table against the
+//! provider folders.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+
+use speakmux_core::speech::{Credential, ErrorKind, ProviderContext, ProviderError, http_client};
+use url::Url;
+
+use super::{Ready, RegistryErrorKind, build, check, kinds};
+
+/// A kind shaped like a key: mixed case, so not an ordinary name.
+const KEY_SHAPED: &str = "gsk_Live0123456789abcdefABCDEF";
+
+fn context() -> ProviderContext {
+    ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("zq-context-key".to_owned()),
+    )
+}
+
+fn base_url() -> Url {
+    Url::parse("http://127.0.0.1:9/v1").unwrap()
+}
+
+#[test]
+fn check_accepts_each_kind_with_the_base_url_it_takes() {
+    assert_eq!(check("groq", None), Ok(()));
+    assert_eq!(check("openai_compatible", Some(&base_url())), Ok(()));
+}
+
+#[test]
+fn check_reports_what_build_reports() {
+    let base_url = base_url();
+    let cases = [
+        ("deepgram", None, RegistryErrorKind::UnknownKind),
+        ("deepgram", Some(&base_url), RegistryErrorKind::UnknownKind),
+        (KEY_SHAPED, None, RegistryErrorKind::UnknownKind),
+        ("openai_compatible", None, RegistryErrorKind::BaseUrlMissing),
+        (
+            "groq",
+            Some(&base_url),
+            RegistryErrorKind::BaseUrlNotAllowed,
+        ),
+    ];
+    for (kind, base_url, expected) in cases {
+        let checked = check(kind, base_url).unwrap_err();
+
+        assert_eq!(checked.kind(), expected, "{kind}");
+        assert_eq!(checked.entry(), None);
+        assert_eq!(checked, build(kind, base_url, context()).unwrap_err());
+        assert!(!format!("{checked} {checked:?}").contains("127.0.0.1"));
+        assert!(!format!("{checked} {checked:?}").contains(KEY_SHAPED));
+    }
+}
+
+#[test]
+fn an_unknown_kind_is_repeated_only_when_it_is_short() {
+    let shortest_hidden = "k".repeat(33);
+    let error = check(&shortest_hidden, None).unwrap_err();
+    assert!(error.message().contains("not shown"), "{error}");
+    assert!(!error.message().contains(&shortest_hidden), "{error}");
+
+    let longest_shown = "k".repeat(32);
+    let error = check(&longest_shown, None).unwrap_err();
+    assert!(error.message().contains(&longest_shown), "{error}");
+}
+
+#[test]
+fn an_adapter_that_cannot_be_built_is_an_adapter_error() {
+    fn refuses(_: ProviderContext) -> Result<super::Built, ProviderError> {
+        Err(ProviderError::new(
+            ErrorKind::InvalidRequest,
+            "the options do not fit",
+        ))
+    }
+    fn refuses_at(_: Url, context: ProviderContext) -> Result<super::Built, ProviderError> {
+        refuses(context)
+    }
+    let base_url = base_url();
+
+    for ready in [
+        Ready::Fixed(refuses),
+        Ready::AtBaseUrl(refuses_at, &base_url),
+    ] {
+        let error = ready.build(context()).unwrap_err();
+
+        assert_eq!(error.kind(), RegistryErrorKind::Adapter);
+        assert_eq!(error.entry(), None);
+        assert!(error.message().contains("could not be built"), "{error}");
+        assert!(error.message().contains("the options do not fit"));
+        assert!(!format!("{error} {error:?}").contains("zq-context-key"));
+        assert!(!format!("{error} {error:?}").contains("127.0.0.1"));
+    }
+}
+
+/// The folders next to this file that hold a `provider.toml`.
+fn provider_folders() -> BTreeSet<String> {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    fs::read_dir(source)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.join("provider.toml").is_file())
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn every_provider_folder_has_a_kind_and_every_kind_a_folder() {
+    let folders = provider_folders();
+    let kinds: BTreeSet<String> = kinds().iter().map(|kind| (*kind).to_owned()).collect();
+
+    assert!(!folders.is_empty());
+    assert_eq!(
+        folders, kinds,
+        "a folder with a `provider.toml` needs an entry of the same name in the registry's \
+         table, and the reverse"
+    );
+}

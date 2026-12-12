@@ -7,7 +7,10 @@ mod config_common;
 use std::collections::BTreeMap;
 
 use config_common::{CHAIN_BODY, STEP, chain, errors, single};
-use speakmux_core::config::{ConfigErrorKind, SecretRef, SecretSource, is_entry_name, load};
+use speakmux_core::config::{
+    ConfigErrorKind, MAX_SHOWN_NAME_LENGTH, SecretRef, SecretSource, TargetRef, is_entry_name,
+    is_shown_name, load,
+};
 
 /// A name shaped like a key: mixed case, so not an ordinary name.
 const KEY_SHAPED: &str = "gsk_Live0123456789abcdefABCDEF";
@@ -101,7 +104,10 @@ fn a_base_url_with_a_port_and_a_path_loads() {
 #[test]
 fn an_unknown_key_that_may_be_a_secret_is_not_repeated() {
     let long = "k".repeat(65);
-    for name in [KEY_SHAPED, long.as_str(), "with.dot", "with space"] {
+    let hex = "0123456789abcdef".repeat(4);
+    let over = "k".repeat(33);
+    let names = [KEY_SHAPED, &long, &hex, &over, "with.dot", "with space"];
+    for name in names {
         let step = format!("targets = [\"groq/whisper\"]\n\"{name}\" = 1\n");
         let cases = [
             // At the top of the file.
@@ -134,7 +140,7 @@ fn an_unknown_key_that_may_be_a_secret_is_not_repeated() {
 
 #[test]
 fn an_unknown_key_with_an_ordinary_name_is_repeated() {
-    let longest = "k".repeat(64);
+    let longest = "k".repeat(32);
     for name in ["attempts", "max-tries", "retry_2", longest.as_str()] {
         let error = single(
             &format!("[retry]\n{name} = 1\n"),
@@ -151,7 +157,8 @@ fn an_unknown_key_with_an_ordinary_name_is_repeated() {
 #[test]
 fn a_target_whose_provider_part_may_be_a_secret_does_not_repeat_it() {
     let long = "k".repeat(65);
-    for name in [KEY_SHAPED, long.as_str()] {
+    let over = "k".repeat(33);
+    for name in [KEY_SHAPED, long.as_str(), over.as_str()] {
         let text = chain(CHAIN_BODY, &format!("targets = [\"{name}/whisper\"]\n"));
         let error = single(&text, ConfigErrorKind::UnknownProvider, 7);
 
@@ -180,6 +187,28 @@ fn the_list_of_configured_providers_leaves_out_a_name_that_may_be_a_secret() {
     assert!(found[1].message.contains("`nowhere`"), "{}", found[1]);
     assert!(found[1].message.contains("`groq`"), "{}", found[1]);
     assert!(!printed(&text).contains(KEY_SHAPED));
+}
+
+#[test]
+fn the_list_of_configured_providers_leaves_out_a_long_name_and_counts_it() {
+    let hex = "0123456789abcdef".repeat(4);
+    let target = chain(CHAIN_BODY, "targets = [\"nowhere/whisper\"]\n");
+    let hidden = format!("[providers.{hex}]\ncredentials = [\"env:K\"]\n");
+
+    let text = format!("{hidden}{target}");
+    let error = single(&text, ConfigErrorKind::UnknownProvider, 9);
+    assert!(error.message.contains("`groq`"), "{error}");
+    assert!(error.message.contains("1 more"), "{error}");
+    assert!(error.message.contains("too long to show"), "{error}");
+    assert!(!printed(&text).contains(&hex));
+
+    let text = format!(
+        "{hidden}[chains.c]\n{CHAIN_BODY}[[chains.c.steps]]\ntargets = [\"nowhere/whisper\"]\n"
+    );
+    let error = single(&text, ConfigErrorKind::UnknownProvider, 7);
+    assert!(error.message.contains("too long to show"), "{error}");
+    assert!(!error.message.contains("more"), "{error}");
+    assert!(!printed(&text).contains(&hex));
 }
 
 #[test]
@@ -212,6 +241,57 @@ fn is_entry_name_follows_the_rule_for_names() {
         &"a".repeat(65),
     ] {
         assert!(!is_entry_name(bad), "{bad}");
+    }
+}
+
+#[test]
+fn a_name_is_shown_only_when_it_is_ordinary_and_short() {
+    assert_eq!(MAX_SHOWN_NAME_LENGTH, 32);
+    for shown in ["groq", "my_groq-2", &"a".repeat(32)] {
+        assert!(is_shown_name(shown), "{shown}");
+    }
+    for hidden in ["", "Groq", "a.b", KEY_SHAPED, &"a".repeat(33)] {
+        assert!(!is_shown_name(hidden), "{hidden}");
+    }
+    assert!(is_entry_name(&"a".repeat(33)), "still a valid name");
+}
+
+/// One character of every range of format characters a model must not hold:
+/// the first and the last of each.
+const FORMAT_CHARACTERS: [char; 21] = [
+    '\u{ad}', '\u{600}', '\u{605}', '\u{61c}', '\u{6dd}', '\u{70f}', '\u{180e}', '\u{200b}',
+    '\u{200f}', '\u{202a}', '\u{202e}', '\u{2060}', '\u{2064}', '\u{2066}', '\u{206f}', '\u{feff}',
+    '\u{fff9}', '\u{fffb}', '\u{200d}', '\u{2062}', '\u{2069}',
+];
+
+#[test]
+fn a_model_with_an_invisible_format_character_is_not_a_target() {
+    for character in FORMAT_CHARACTERS {
+        for model in [
+            format!("whisper{character}"),
+            format!("{character}whisper"),
+            format!("a/{character}/b"),
+        ] {
+            let written = format!("groq/{model}");
+            assert_eq!(TargetRef::parse(&written), None, "{character:?}");
+
+            let text = chain(CHAIN_BODY, &format!("targets = [\"{written}\"]\n"));
+            let error = single(&text, ConfigErrorKind::InvalidTarget, 7);
+            assert!(error.message.contains("invisible"), "{error}");
+            assert!(!printed(&text).contains(character));
+        }
+    }
+}
+
+#[test]
+fn a_model_may_hold_the_characters_next_to_the_format_ranges() {
+    let neighbours = [
+        '\u{ac}', '\u{ae}', '\u{606}', '\u{61b}', '\u{61d}', '\u{6dc}', '\u{6de}', '\u{710}',
+        '\u{180d}', '\u{2010}', '\u{2065}', '\u{2070}', '\u{fffc}', '\u{e8}',
+    ];
+    for character in neighbours {
+        let written = format!("groq/whisper{character}v3");
+        assert!(TargetRef::parse(&written).is_some(), "{character:?}");
     }
 }
 

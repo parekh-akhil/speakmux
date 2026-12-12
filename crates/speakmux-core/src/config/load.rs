@@ -8,7 +8,7 @@ use toml::de::{DeTable, Deserializer};
 
 use super::chains::{self, Context};
 use super::error::Findings;
-use super::names::is_entry_name;
+use super::names::is_shown_name;
 use super::providers::provider;
 use super::raw::RawConfig;
 use super::{
@@ -99,8 +99,8 @@ fn stop(message: &str) -> (ConfigErrorKind, String) {
 
 /// The message for a key no table has. `serde` writes ``unknown field `<the
 /// key>`, expected <the keys of the table>``. The list is kept. The key is
-/// kept only when it is an ordinary name, because anything else may be a
-/// secret pasted where a key belongs.
+/// kept only when it is an ordinary, short name, because anything else may
+/// be a secret pasted where a key belongs.
 fn unknown_key(message: &str) -> String {
     // The list holds only the keys of this schema, so the last `expected` is
     // the one `serde` wrote, whatever the key itself contains.
@@ -108,7 +108,7 @@ fn unknown_key(message: &str) -> String {
         .strip_prefix(UNKNOWN_FIELD)
         .and_then(|rest| rest.rsplit_once("`, expected "));
     match parts {
-        Some((key, allowed)) if is_entry_name(key) => {
+        Some((key, allowed)) if is_shown_name(key) => {
             format!("unknown key `{key}`; expected {allowed}")
         }
         Some((_, allowed)) => format!(

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use toml::Spanned;
 
 use super::error::Findings;
-use super::names::{MAX_MODEL_LENGTH, entry_name, is_entry_name, quoted, shown};
+use super::names::{MAX_MODEL_LENGTH, entry_name, is_entry_name, is_shown_name, quoted, shown};
 use super::raw::{RawChain, RawStep};
 use super::values::{millis, no_duplicates, strategy};
 use super::{ChainConfig, ChainKind, ConfigErrorKind, Effective, StepConfig, TargetRef, sections};
@@ -140,8 +140,8 @@ fn step(raw: &Spanned<RawStep>, context: &Context<'_>, out: &mut Findings) -> St
     }
 }
 
-/// A target. No finding repeats what is written unless it is an ordinary
-/// name, because anything else may be a secret.
+/// A target. No finding repeats what is written unless it is an ordinary,
+/// short name, because anything else may be a secret.
 fn target(
     raw: &Spanned<String>,
     providers: &BTreeSet<&str>,
@@ -154,7 +154,8 @@ fn target(
             format!(
                 "a target is written `provider/model`: the name of a provider, a `/`, and a \
                  model of 1 to {MAX_MODEL_LENGTH} characters without whitespace, control \
-                 characters or an empty part between two `/`; what is written here is not shown"
+                 characters, invisible format characters or an empty part between two `/`; \
+                 what is written here is not shown"
             ),
         );
         return None;
@@ -181,15 +182,25 @@ fn unknown_provider(name: &str, providers: &BTreeSet<&str>) -> String {
         |name| format!("no provider named {name} is configured"),
     );
     // A provider name that breaks the rule for names has a finding of its
-    // own and is left out here, for the same reason.
-    let ordinary: Vec<&str> = providers
+    // own and is left out here, for the same reason. A valid name that is
+    // too long to show is counted.
+    let listed: Vec<&str> = providers
         .iter()
         .copied()
-        .filter(|name| is_entry_name(name))
+        .filter(|name| is_shown_name(name))
         .collect();
-    if ordinary.is_empty() {
-        format!("{named}; the file configures no provider a target can name")
-    } else {
-        format!("{named}; the configured providers are {}", quoted(ordinary))
+    let too_long = providers
+        .iter()
+        .filter(|name| is_entry_name(name) && !is_shown_name(name))
+        .count();
+    match (listed.is_empty(), too_long) {
+        (true, 0) => format!("{named}; the file configures no provider a target can name"),
+        (true, _) => format!("{named}; the names of the configured providers are too long to show"),
+        (false, 0) => format!("{named}; the configured providers are {}", quoted(listed)),
+        (false, _) => format!(
+            "{named}; the configured providers are {} and {too_long} more whose names are too \
+             long to show",
+            quoted(listed)
+        ),
     }
 }

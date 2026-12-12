@@ -103,8 +103,8 @@ kinds! {
 ///
 /// It prints as `file:line:column: message`, without the parts it does not
 /// know. A message never repeats the value of a credential field or of a base
-/// URL, nor a name that is not an ordinary one (see
-/// [`is_entry_name`](super::is_entry_name)), because any of them may be a key
+/// URL, nor a name that is not an ordinary and short one (see
+/// [`is_shown_name`](super::is_shown_name)), because any of them may be a key
 /// written there by mistake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigError {

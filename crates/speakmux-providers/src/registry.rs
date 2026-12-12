@@ -14,11 +14,14 @@
 mod error;
 #[path = "registry_targets.rs"]
 mod targets;
+#[cfg(test)]
+#[path = "registry_tests.rs"]
+mod tests;
 
 use std::fmt;
 use std::sync::Arc;
 
-use speakmux_core::config::is_entry_name;
+use speakmux_core::config::is_shown_name;
 use speakmux_core::speech::{ProviderContext, ProviderError, SttProvider, TtsProvider};
 use url::Url;
 
@@ -122,7 +125,8 @@ impl fmt::Debug for Built {
 ///
 /// Returns an error of kind [`RegistryErrorKind::UnknownKind`] when no
 /// adapter has that kind; the message lists [`kinds`], and repeats `kind`
-/// only when it is an ordinary name. Returns
+/// only when it is an ordinary, short name
+/// ([`is_shown_name`]). Returns
 /// [`RegistryErrorKind::BaseUrlMissing`] when the kind needs a base URL and
 /// `base_url` is `None`, [`RegistryErrorKind::BaseUrlNotAllowed`] when the
 /// kind has a fixed address and `base_url` is given, and
@@ -135,6 +139,21 @@ pub fn build(
     context: ProviderContext,
 ) -> Result<Built, RegistryError> {
     Ready::check(kind, base_url)?.build(context)
+}
+
+/// Checks that `kind` is known and that `base_url` is what the kind takes,
+/// without building anything. It needs no credential and resolves none, so
+/// a configuration can be checked where its secrets are not set.
+///
+/// # Errors
+///
+/// Returns what [`build`] and [`targets`] report for the same kind and base
+/// URL, with the same messages: [`RegistryErrorKind::UnknownKind`],
+/// [`RegistryErrorKind::BaseUrlMissing`] or
+/// [`RegistryErrorKind::BaseUrlNotAllowed`]. The error names no entry and no
+/// message holds the base URL.
+pub fn check(kind: &str, base_url: Option<&Url>) -> Result<(), RegistryError> {
+    Ready::check(kind, base_url).map(|_| ())
 }
 
 /// A kind and base URL that fit each other: all a provider needs but its
@@ -191,7 +210,7 @@ fn unknown_kind(kind: &str) -> RegistryError {
         .map(|name| format!("`{name}`"))
         .collect::<Vec<_>>()
         .join(", ");
-    let message = if is_entry_name(kind) {
+    let message = if is_shown_name(kind) {
         format!("no adapter has the kind `{kind}`; the known kinds are {known}")
     } else {
         format!(

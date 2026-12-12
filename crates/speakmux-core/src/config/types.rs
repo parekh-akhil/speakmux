@@ -143,8 +143,8 @@ pub struct TargetRef {
     /// The name of a provider entry.
     pub provider: String,
     /// The model, as the provider names it: 1 to 200 characters, none of
-    /// them whitespace or a control character. It may contain a `/`, with
-    /// something on both sides of it.
+    /// them whitespace, a control character or an invisible format
+    /// character. It may contain a `/`, with something on both sides of it.
     pub model: String,
 }
 
@@ -155,7 +155,9 @@ impl TargetRef {
     /// `None` when there is no `/`, when the provider part is empty, or when
     /// the model part is empty, longer than
     /// [`MAX_MODEL_LENGTH`](super::MAX_MODEL_LENGTH) characters, holds
-    /// whitespace or a control character, or has nothing between two `/` or
+    /// whitespace, a control character or an invisible format character
+    /// (such as a zero-width space or a right-to-left override), or has
+    /// nothing between two `/` or
     /// after the last one (`groq//m`, `groq/m/`). There is no error value
     /// that could carry the text, because text that is not a target may be
     /// a secret.
