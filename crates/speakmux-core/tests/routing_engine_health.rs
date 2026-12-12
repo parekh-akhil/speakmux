@@ -61,8 +61,8 @@ async fn a_target_that_is_cooling_down_is_skipped_without_a_call_or_a_trace_entr
     );
 }
 
-/// Review focus 4: with every target cooling down, the one whose cooldown
-/// ends soonest is tried, across steps.
+/// With every target cooling down, the one whose cooldown ends soonest is
+/// tried, across steps.
 #[tokio::test(start_paused = true)]
 async fn when_every_target_is_cooling_down_the_one_that_ends_soonest_is_tried() {
     let a = Fake::new("a", [limited(9_000)]);
@@ -90,8 +90,8 @@ async fn when_every_target_is_cooling_down_the_one_that_ends_soonest_is_tried() 
     assert_eq!(cause(&chain, "one"), Some(Cause::Quota));
 }
 
-/// Review focus 4: a rejected key is never the one tried, even when its
-/// cooldown ends first.
+/// A rejected key is never the one tried, even when its cooldown ends
+/// first.
 #[tokio::test(start_paused = true)]
 async fn a_rejected_key_is_never_the_one_tried() {
     let rejected = Fake::new("rejected", [fail(ErrorKind::Auth)]);
@@ -111,8 +111,8 @@ async fn a_rejected_key_is_never_the_one_tried() {
     assert_eq!(rejected.calls(), 1);
 }
 
-/// Review focus 4: when only rejected keys are left the chain is exhausted
-/// without a call.
+/// When only rejected keys are left the chain is exhausted without a
+/// call.
 #[tokio::test(start_paused = true)]
 async fn only_rejected_keys_left_is_chain_exhausted_without_a_call() {
     let a = Fake::new("a", [fail(ErrorKind::Auth)]);

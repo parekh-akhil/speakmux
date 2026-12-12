@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use bytes::Bytes;
 use serde_json::json;
 use speakmux_core::config::load;
-use speakmux_core::routing::chain::{Chain, ChainBuildError};
+use speakmux_core::routing::chain::{Chain, ChainBuildError, build_all};
 use speakmux_core::routing::target::TargetId;
 use speakmux_core::routing::time::FixedJitter;
 use speakmux_core::speech::{AudioFormat, AudioInput, SttDetail, SttRequest};
@@ -69,13 +69,7 @@ async fn a_chain_over_the_registrys_targets_calls_each_key_in_the_entrys_order()
     let env = env(&[("KEY_ONE", "zq-key-one"), ("KEY_TWO", "zq-key-two")]);
     let providers = targets(&config, &env).unwrap().providers();
 
-    let chain = Chain::new(
-        "listen",
-        &config.chains["listen"],
-        &config.effective("listen").unwrap(),
-        &providers,
-    )
-    .unwrap();
+    let chain = Chain::from_config(&config, "listen", &providers).unwrap();
 
     let model = "whisper-of-the-step";
     assert_eq!(
@@ -117,18 +111,23 @@ fn the_providers_hold_every_entry_and_nothing_else() {
     let providers = targets(&config, &env(&[("GROQ_KEY", "zq-key")]))
         .unwrap()
         .providers();
-    let effective = config.effective("speak").unwrap();
 
-    let chain = Chain::new("speak", &config.chains["speak"], &effective, &providers).unwrap();
-    assert_eq!(chain.targets(), [vec![id("groq", 0, "a-voice-model")]]);
-
-    let mut other = config.chains["speak"].clone();
-    other.steps[0].targets[0].provider = "deepgram".to_owned();
+    let chains = build_all(&config, &providers).unwrap();
+    assert_eq!(chains.len(), 1);
     assert_eq!(
-        Chain::new("speak", &other, &effective, &providers).unwrap_err(),
-        ChainBuildError::NoProvider {
+        chains["speak"].targets(),
+        [vec![id("groq", 0, "a-voice-model")]]
+    );
+
+    let mut other = config.clone();
+    if let Some(chain) = other.chains.get_mut("speak") {
+        chain.steps[0].targets[0].provider = "deepgram".to_owned();
+    }
+    assert_eq!(
+        build_all(&other, &providers).unwrap_err(),
+        [ChainBuildError::NoProvider {
             chain: "speak".to_owned(),
             provider: "deepgram".to_owned()
-        }
+        }]
     );
 }

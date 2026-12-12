@@ -152,9 +152,8 @@ async fn with_health_off_rejected_keys_are_called_on_every_request() {
     }
 }
 
-/// Review focus 2: with retry, fallback and health off and the strategy
-/// `ordered`, a chain makes exactly one call to its first target and
-/// returns that result.
+/// With retry, fallback and health off and the strategy `ordered`, a chain
+/// makes exactly one call to its first target and returns that result.
 #[tokio::test(start_paused = true)]
 async fn with_every_part_off_the_first_target_is_called_once_and_its_answer_returned() {
     let asked_to_wait = error(ErrorKind::Quota).with_retry_after(ms(10));

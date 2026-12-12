@@ -183,21 +183,75 @@ fn a_quota_error_at_any_time_leaves_a_rejected_key_marked_rejected() {
     );
 }
 
+/// Failures of calls that began after the key was rejected are counted and
+/// start the target's own cooldown, once. Where it overlaps the key's the
+/// target stays marked as one with a rejected key.
 #[test]
 fn failures_in_a_row_leave_a_rejected_key_marked_rejected() {
     let start = Instant::now();
     let tracker = short_auth();
     tracker.record_failure(&one(), &error(ErrorKind::Auth), start, start);
 
-    // More than the threshold, of calls that began after the key was
-    // rejected.
-    fail(&tracker, &one(), 10, start + TICK);
-
+    fail(&tracker, &one(), 2, start + TICK);
     assert_eq!(
         tracker.state(&one(), start + TICK),
         cooling(start + SHORT_AUTH, Cause::Auth)
     );
-    assert_eq!(tracker.state(&one(), start + SHORT_AUTH), State::Available);
+    // The threshold, and more: one failure cooldown, not lengthened.
+    fail(&tracker, &one(), 10, start + TICK);
+
+    let until = start + TICK + FIRST;
+    assert_eq!(
+        tracker.state(&one(), start + TICK),
+        cooling(until, Cause::Auth)
+    );
+    assert_eq!(tracker.state(&one(), until), State::Available);
+    // Another model of the key has only the key's cooldown.
+    let other_model = target("first", 0, "model-b");
+    assert_eq!(
+        tracker.state(&other_model, start + SHORT_AUTH),
+        State::Available
+    );
+}
+
+/// A target hangs for 8 s on every call, and in the middle of each call its
+/// key gets a quota error that asks for a wait of 1 s. The wait is over
+/// when the call fails and says nothing of the target: every failure is
+/// counted, and the target is set aside at the threshold.
+#[test]
+fn a_short_quota_wait_of_the_key_during_a_call_leaves_its_failure_counted() {
+    let start = Instant::now();
+    let tracker = tracker();
+    let other_model = target("first", 0, "model-b");
+    let short = error(ErrorKind::Quota).with_retry_after(Duration::from_secs(1));
+    let hangs = Duration::from_secs(8);
+
+    let mut began = start;
+    for _ in 0..3 {
+        assert_eq!(tracker.state(&one(), began), State::Available);
+        let limited = began + hangs / 2;
+        tracker.record_failure(&other_model, &short, limited, limited);
+        tracker.record_failure(&one(), &timeout(), began, began + hangs);
+        began += hangs;
+    }
+
+    assert_eq!(
+        tracker.state(&one(), began),
+        cooling(began + FIRST, Cause::Failures)
+    );
+    // The same for a call that its caller cut after the whole time of its
+    // step.
+    let cut = target("first", 0, "model-c");
+    for call in 0..3 {
+        let began = start + hangs * call;
+        let limited = began + hangs / 2;
+        tracker.record_failure(&other_model, &short, limited, limited);
+        tracker.record_cut(&cut, hangs, hangs, began, began + hangs);
+    }
+    assert_eq!(
+        tracker.state(&cut, start + hangs * 3),
+        cooling(start + hangs * 3 + FIRST, Cause::Failures)
+    );
 }
 
 #[test]
@@ -243,8 +297,11 @@ fn a_call_that_began_while_the_cooldown_ran_counts_when_it_fails_after_it() {
     );
 }
 
+/// Only the target's own cooldown leaves a failure out. A call that began
+/// before a quota or auth cooldown of the key and fails after it is the
+/// third failure in a row.
 #[test]
-fn a_late_failure_does_not_count_after_a_quota_or_auth_cooldown_either() {
+fn a_late_failure_counts_after_a_quota_or_auth_cooldown() {
     let start = Instant::now();
     for (kind, length) in [(ErrorKind::Quota, QUOTA), (ErrorKind::Auth, AUTH)] {
         let tracker = tracker();
@@ -252,12 +309,8 @@ fn a_late_failure_does_not_count_after_a_quota_or_auth_cooldown_either() {
         tracker.record_failure(&one(), &error(kind), start, start + TICK);
         let ended = start + TICK + length;
 
-        // Began before the cooldown: not the third failure in a row.
         tracker.record_failure(&one(), &timeout(), start, ended);
-        assert_eq!(tracker.state(&one(), ended), State::Available);
 
-        // Began after it: the third.
-        tracker.record_failure(&one(), &timeout(), ended, ended);
         assert_eq!(
             tracker.state(&one(), ended),
             cooling(ended + FIRST, Cause::Failures)

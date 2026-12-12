@@ -43,7 +43,7 @@ impl Targets {
     }
 
     /// The same providers in the form a chain is built from
-    /// ([`Chain::new`](speakmux_core::routing::chain::Chain::new)): every
+    /// ([`Chain::from_config`](speakmux_core::routing::chain::Chain::from_config)): every
     /// entry under its name, with the entry's `strategy` and one provider
     /// per credential, in the order of the entry's credentials.
     #[must_use]

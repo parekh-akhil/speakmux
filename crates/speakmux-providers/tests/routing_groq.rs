@@ -132,8 +132,7 @@ fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 /// with the secrets of `env`.
 fn chain(config: &Config, name: &str, env: &BTreeMap<String, String>) -> Chain {
     let providers = registry::targets(config, env).unwrap().providers();
-    let effective = config.effective(name).unwrap();
-    Chain::new(name, &config.chains[name], &effective, &providers).unwrap()
+    Chain::from_config(config, name, &providers).unwrap()
 }
 
 fn id(provider: &str, credential: usize, model: &str) -> TargetId {
@@ -341,4 +340,59 @@ async fn round_robin_over_two_keys_of_one_entry_sends_both_keys() {
     // got no other.
     server.verify().await;
     assert_eq!(received(&server).await, 4);
+}
+
+/// A first entry that does not know its model, with the answer Groq gave
+/// for a model that does not exist (status 404), and a second that answers:
+/// the request falls back, and the first target is not set aside.
+#[tokio::test]
+async fn a_model_the_first_provider_does_not_know_falls_back_to_the_second() {
+    const RETIRED: &str = "speakmux-no-such-model";
+    let not_found = recording("error_bad_request");
+    assert_eq!(not_found.status, 404);
+    let unknowing = transcribing("error_bad_request", RETIRED, "zq-key-first").await;
+    let working = transcribing("stt_sync", MODEL, "zq-key-backup").await;
+    let text = format!(
+        "[providers.first]\nkind = \"openai_compatible\"\nbase_url = \"{}/v1\"\n\
+         credentials = [\"env:KEY_FIRST\"]\n\n\
+         [providers.backup]\nkind = \"openai_compatible\"\nbase_url = \"{}/v1\"\n\
+         credentials = [\"env:KEY_BACKUP\"]\n\n\
+         [chains.listen]\nkind = \"stt\"\ndeadline_ms = 20000\n\n\
+         [[chains.listen.steps]]\ntargets = [\"first/{RETIRED}\", \"backup/{MODEL}\"]\n",
+        unknowing.uri(),
+        working.uri()
+    );
+    let config = load(&text, "config.toml").unwrap();
+    let secrets = env(&[
+        ("KEY_FIRST", "zq-key-first"),
+        ("KEY_BACKUP", "zq-key-backup"),
+    ]);
+    let chain = chain(&config, "listen", &secrets);
+
+    for _ in 0..2 {
+        let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
+
+        assert_eq!(
+            routed.value.text.trim(),
+            "What is the weather in Mumbai today?"
+        );
+        assert_eq!(routed.target, id("backup", 0, MODEL));
+        assert_eq!(
+            outcomes(&routed.attempts),
+            [
+                (format!("first/{RETIRED}"), "invalid_request"),
+                (format!("backup/{MODEL}"), "ok")
+            ]
+        );
+        // The error says nothing of the key or of how well the provider
+        // works: the target is called again by the next request.
+        assert_eq!(
+            chain.state(&id("first", 0, RETIRED), Instant::now()),
+            State::Available
+        );
+    }
+    assert_eq!(
+        (received(&unknowing).await, received(&working).await),
+        (2, 2)
+    );
 }

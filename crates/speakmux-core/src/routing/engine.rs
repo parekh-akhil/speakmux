@@ -1,8 +1,7 @@
 //! The chain engine: one request through the steps and targets of a
 //! [`Chain`].
 //!
-//! The engine holds no rule of its own. It asks the four parts and does what
-//! they say:
+//! The engine composes the four parts. It asks them and does what they say:
 //!
 //! - the selectors give the order of the targets of a step, and hear of
 //!   every outcome;
@@ -14,9 +13,13 @@
 //! - the fallback rule says whether the chain moves on or stops.
 //!
 //! What the engine adds is time: each call is bounded by the deadline of its
-//! step and of the chain, and no call starts once either has passed. A part
-//! that is switched off answers as if it were not there, so the engine has
-//! no case for it.
+//! step and of the chain, and no call starts once either has passed. Beyond
+//! that it does two things of its own. It turns a call that a deadline cut
+//! into a failure of kind `Timeout` for the retry policy, the fallback rule
+//! and the trace. And when every target is cooling down it makes one try
+//! after all, on the target whose cooldown ends soonest among those the
+//! health tracker names as worth a try. A part that is switched off answers
+//! as if it were not there, so the engine has no case for it.
 //!
 //! # One request
 //!

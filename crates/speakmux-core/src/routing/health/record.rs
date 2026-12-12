@@ -27,16 +27,16 @@ impl Cooldown {
         self.until > now
     }
 
-    /// Whether a call that began at `started` and ended at `now` says
-    /// nothing new of the target: the cooldown is running, or the call began
-    /// no later than the cooldown did.
+    /// Whether a failure at `now` of a call that began at `started` says
+    /// nothing new to the record this cooldown belongs to: the cooldown is
+    /// running, or the call began no later than the cooldown did.
     pub(super) fn covers(self, started: Instant, now: Instant) -> bool {
         self.runs(now) || started <= self.began
     }
 
     /// Whether the cooldown is running at `now` and began no earlier than
     /// the call that began at `started`: the call was under way when the
-    /// target was set aside.
+    /// cooldown started, and its answer does not end it.
     pub(super) fn outlasts(self, started: Instant, now: Instant) -> bool {
         self.runs(now) && started <= self.began
     }
@@ -111,17 +111,26 @@ pub(super) struct Records {
 }
 
 impl Records {
-    /// The last cooldown of `target`, of its key or of its own, whichever
-    /// applies (see [`Cooldown::of_key_and_target`]). It may have ended
-    /// already.
-    pub(super) fn last(&self, target: &TargetId) -> Option<Cooldown> {
-        let key = self
-            .keys
+    /// The last quota or auth cooldown of the key of `target`. It may have
+    /// ended already.
+    pub(super) fn of_key(&self, target: &TargetId) -> Option<Cooldown> {
+        self.keys
             .get(&target.provider)
             .and_then(|keys| keys.get(&target.credential))
-            .copied();
-        let own = self.targets.get(target).and_then(|count| count.cooldown);
-        match (key, own) {
+            .copied()
+    }
+
+    /// The last failure cooldown of `target` itself. It may have ended
+    /// already.
+    pub(super) fn own(&self, target: &TargetId) -> Option<Cooldown> {
+        self.targets.get(target).and_then(|count| count.cooldown)
+    }
+
+    /// The last cooldown that sets `target` aside, of its key or of its
+    /// own, whichever applies (see [`Cooldown::of_key_and_target`]). It may
+    /// have ended already.
+    pub(super) fn last(&self, target: &TargetId) -> Option<Cooldown> {
+        match (self.of_key(target), self.own(target)) {
             (Some(key), Some(own)) => Some(Cooldown::of_key_and_target(key, own)),
             (one, other) => one.or(other),
         }
@@ -129,9 +138,7 @@ impl Records {
 
     /// Sets the key of `target` aside at `now` for `length` because of
     /// `cause`, or joins that with the cooldown of the key that is running.
-    /// A cooldown that would not end after `now` is none and is not kept:
-    /// kept, it would count as the start of a cooldown, and failures of
-    /// calls that began before it would be left out.
+    /// A cooldown that would not end after `now` is none and is not kept.
     pub(super) fn set_key_aside(
         &mut self,
         target: &TargetId,
@@ -191,9 +198,14 @@ impl Records {
         });
     }
 
-    /// Forgets everything about `target` and about its key.
-    pub(super) fn clear(&mut self, target: &TargetId) {
+    /// Forgets what is kept for `target` itself: its failures in a row, the
+    /// doubling and its failure cooldown.
+    pub(super) fn forget_own(&mut self, target: &TargetId) {
         self.targets.remove(target);
+    }
+
+    /// Forgets the cooldown of the key of `target`.
+    pub(super) fn forget_key(&mut self, target: &TargetId) {
         if let Some(keys) = self.keys.get_mut(&target.provider) {
             keys.remove(&target.credential);
             if keys.is_empty() {

@@ -134,8 +134,98 @@ async fn an_invalid_request_stops_the_chain_with_the_providers_error() {
     assert_eq!(c.calls(), 0);
 }
 
-/// Review focus 5: the message of a chain that ran out lists each attempt's
-/// target and code, and nothing a provider said.
+/// A target that answers an invalid request with status 404 does not know
+/// the model or the path it was sent. The chain moves on to the next target
+/// without a retry, and the target is not set aside for it.
+#[tokio::test(start_paused = true)]
+async fn a_target_that_does_not_know_its_model_is_passed_over() {
+    let not_found = || fail_with(error(ErrorKind::InvalidRequest).with_status(404));
+    let a = Fake::new("a", [not_found(), not_found(), not_found()]);
+    let b = Fake::new("b", [ok(), ok(), ok()]);
+    let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
+    let chain = stt_chain(
+        vec![ordered(&["one/retired", "two/m"])],
+        &effective(),
+        &providers,
+    );
+
+    // Three times, the failure threshold of this configuration.
+    for _ in 0..3 {
+        let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
+
+        assert_eq!(routed.value.text, "b");
+        assert_eq!(routed.target, id("two", 0, "m"));
+        assert_eq!(
+            outcomes(&routed.attempts),
+            [
+                ("one/retired".to_owned(), "invalid_request"),
+                ("two/m".to_owned(), "ok")
+            ]
+        );
+    }
+    assert_eq!(a.seen()[0].model, "retired");
+    assert_eq!(
+        chain.state(&id("one", 0, "retired"), Instant::now()),
+        State::Available
+    );
+}
+
+/// When the only target does not know its model the chain has run out: the
+/// request was not refused as wrong.
+#[tokio::test(start_paused = true)]
+async fn a_chain_whose_only_target_does_not_know_its_model_ran_out() {
+    let a = Fake::new(
+        "a",
+        [fail_with(error(ErrorKind::InvalidRequest).with_status(404))],
+    );
+    let providers = providers(&[("one", &[&a])]);
+    let chain = stt_chain(vec![ordered(&["one/retired"])], &effective(), &providers);
+
+    let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    assert_eq!(exhausted.code(), "chain_exhausted");
+    let ChainError::Exhausted { attempts } = &exhausted else {
+        panic!("{exhausted:?}");
+    };
+    assert_eq!(
+        outcomes(attempts),
+        [("one/retired".to_owned(), "invalid_request")]
+    );
+    assert_eq!(a.calls(), 1);
+}
+
+/// An invalid request with any other status is the request's own fault and
+/// stops the chain at the first target.
+#[tokio::test(start_paused = true)]
+async fn a_request_a_target_calls_wrong_stops_at_that_target() {
+    for status in [400, 422] {
+        let a = Fake::new(
+            "a",
+            [fail_with(
+                error(ErrorKind::InvalidRequest).with_status(status),
+            )],
+        );
+        let b = Fake::new("b", []);
+        let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
+        let chain = stt_chain(vec![ordered(&["one/m", "two/m"])], &effective(), &providers);
+
+        let stopped = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+        assert_eq!(stopped.code(), "invalid_request");
+        let ChainError::Stopped { error, attempts } = &stopped else {
+            panic!("{stopped:?}");
+        };
+        assert_eq!(error.status(), Some(status));
+        assert_eq!(
+            outcomes(attempts),
+            [("one/m".to_owned(), "invalid_request")]
+        );
+        assert_eq!((a.calls(), b.calls()), (1, 0));
+    }
+}
+
+/// The message of a chain that ran out lists each attempt's target and
+/// code, and nothing a provider said.
 #[tokio::test(start_paused = true)]
 async fn a_chain_that_ran_out_lists_targets_and_codes_and_nothing_else() {
     let key_1 = Fake::new("key 1", [fail(ErrorKind::Auth)]);

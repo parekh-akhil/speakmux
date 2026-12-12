@@ -5,6 +5,8 @@
 //! This module builds a [`Chain`]; the [`engine`](super::engine) runs a
 //! request through one.
 
+mod build;
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
@@ -12,14 +14,13 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
+use self::build::Build;
 use super::fallback::FallbackRule;
 use super::health::{HealthTracker, State};
 use super::retry::RetryPolicy;
 use super::select::Selector;
-use super::target::{TargetId, expand};
-use crate::config::{
-    ChainConfig, ChainKind, Effective, LatencyConfig, MAX_MILLIS, StepConfig, Strategy, TargetRef,
-};
+use super::target::TargetId;
+use crate::config::{ChainConfig, ChainKind, Config, Effective, MAX_MILLIS, Strategy};
 use crate::speech::{SttProvider, TtsProvider};
 
 /// The longest deadline a configuration file may hold. A longer one, built
@@ -96,6 +97,12 @@ impl Providers {
 /// has checked to hold no hidden character. No message holds a credential.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ChainBuildError {
+    /// The configuration has no chain of that name.
+    #[error("the configuration has no chain named `{chain}`")]
+    UnknownChain {
+        /// The name that was asked for.
+        chain: String,
+    },
     /// The chain has no step, or one of its steps has no target.
     #[error(
         "chain `{chain}` has nothing to call: a chain needs at least one step and every step at \
@@ -217,15 +224,39 @@ pub struct Chain {
 }
 
 impl Chain {
+    /// Builds the chain named `name` of `config` over the built
+    /// `providers`: the chain's table together with the routing sections
+    /// that apply to it ([`Config::effective`]). This is the way to build a
+    /// chain of a configuration; [`new`](Self::new) takes the two apart.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChainBuildError::UnknownChain`] when `config` has no chain
+    /// named `name`, and otherwise what [`new`](Self::new) returns.
+    pub fn from_config(
+        config: &Config,
+        name: &str,
+        providers: &Providers,
+    ) -> Result<Self, ChainBuildError> {
+        let unknown = || ChainBuildError::UnknownChain {
+            chain: name.to_owned(),
+        };
+        let table = config.chains.get(name).ok_or_else(unknown)?;
+        let effective = config.effective(name).ok_or_else(unknown)?;
+        Self::new(name, table, &effective, providers)
+    }
+
     /// Builds the chain named `name` from its table `config`, the routing
-    /// sections `effective` that apply to it
-    /// ([`Config::effective`](crate::config::Config::effective)) and the
-    /// built `providers`.
+    /// sections `effective` that apply to it and the built `providers`. A
+    /// caller that has a whole configuration uses
+    /// [`from_config`](Self::from_config), which cannot pair a table with
+    /// the sections of another chain.
     ///
     /// A deadline above the longest one a configuration file may hold is
     /// held to that. The time of a step is what
-    /// [`StepConfig::deadline_or`] gives, and a written target stands for
-    /// the targets [`expand`] gives: the same two rules a report on the
+    /// [`StepConfig::deadline_or`](crate::config::StepConfig::deadline_or)
+    /// gives, and a written target stands for the targets
+    /// [`expand`](super::target::expand) gives: the same two rules a report on the
     /// configuration uses.
     ///
     /// # Errors
@@ -247,6 +278,7 @@ impl Chain {
             config,
             latency: &effective.latency,
             providers,
+            longest: LONGEST_DEADLINE,
         };
         let steps = match config.kind {
             ChainKind::Stt => Steps::Stt(build.steps(&config.steps, |built| built.stt.clone())?),
@@ -317,83 +349,32 @@ impl fmt::Debug for Chain {
     }
 }
 
-/// What building the steps of one chain needs.
-struct Build<'a> {
-    chain: &'a str,
-    config: &'a ChainConfig,
-    latency: &'a LatencyConfig,
-    providers: &'a Providers,
-}
-
-impl Build<'_> {
-    /// The steps of the chain. `side` takes from a built provider the side
-    /// the chain's kind needs.
-    fn steps<P>(
-        &self,
-        steps: &[StepConfig],
-        side: impl Fn(&Provider) -> Option<P>,
-    ) -> Result<Vec<Step<P>>, ChainBuildError> {
-        if steps.is_empty() || steps.iter().any(|step| step.targets.is_empty()) {
-            return Err(ChainBuildError::NoTargets {
-                chain: self.chain.to_owned(),
-            });
+/// Builds every chain of `config` over the built `providers`, each under
+/// its name ([`Chain::from_config`]). A configuration without a chain gives
+/// an empty map.
+///
+/// # Errors
+///
+/// Returns the error of every chain that cannot be built, in the order of
+/// the chain names, and no chain at all: see [`Chain::new`] for what stops
+/// a chain from being built.
+pub fn build_all(
+    config: &Config,
+    providers: &Providers,
+) -> Result<BTreeMap<String, Chain>, Vec<ChainBuildError>> {
+    let mut chains = BTreeMap::new();
+    let mut errors = Vec::new();
+    for name in config.chains.keys() {
+        match Chain::from_config(config, name, providers) {
+            Ok(chain) => {
+                chains.insert(name.clone(), chain);
+            }
+            Err(error) => errors.push(error),
         }
-        steps.iter().map(|step| self.step(step, &side)).collect()
     }
-
-    fn step<P>(
-        &self,
-        step: &StepConfig,
-        side: &impl Fn(&Provider) -> Option<P>,
-    ) -> Result<Step<P>, ChainBuildError> {
-        let written = step
-            .targets
-            .iter()
-            .map(|target| self.written(target, side))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Step {
-            deadline: step.deadline_or(self.config).min(LONGEST_DEADLINE),
-            selector: Selector::new(step.strategy, self.latency),
-            keys: step
-                .targets
-                .iter()
-                .map(|target| TargetId::of(target, 0))
-                .collect(),
-            written,
-        })
-    }
-
-    /// The targets one written target stands for.
-    fn written<P>(
-        &self,
-        target: &TargetRef,
-        side: &impl Fn(&Provider) -> Option<P>,
-    ) -> Result<Written<P>, ChainBuildError> {
-        let entry = self
-            .providers
-            .entries
-            .get(&target.provider)
-            .filter(|entry| !entry.credentials.is_empty())
-            .ok_or_else(|| ChainBuildError::NoProvider {
-                chain: self.chain.to_owned(),
-                provider: target.provider.clone(),
-            })?;
-        let providers = entry
-            .credentials
-            .iter()
-            .enumerate()
-            .map(|(credential, built)| {
-                side(built).ok_or_else(|| ChainBuildError::WrongKind {
-                    chain: self.chain.to_owned(),
-                    target: TargetId::of(target, credential),
-                    kind: self.config.kind,
-                })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Written {
-            selector: Selector::new(entry.strategy, self.latency),
-            ids: expand(target, providers.len()),
-            providers,
-        })
+    if errors.is_empty() {
+        Ok(chains)
+    } else {
+        Err(errors)
     }
 }

@@ -7,11 +7,12 @@ mod routing_fake;
 use std::sync::Arc;
 
 use routing_fake::{
-    FULL, Fake, both, chain_config, effective, fail_with, id, ok, ordered, providers, step,
-    stt_chain, stt_request,
+    FULL, Fake, both, chain_config, effective, error, fail_with, id, ok, ordered, providers, step,
+    stt_chain, stt_request, tts_request,
 };
 use speakmux_core::config::{ChainKind, Strategy, load};
-use speakmux_core::routing::chain::{Chain, ChainBuildError, Provider, Providers};
+use speakmux_core::routing::chain::{Chain, ChainBuildError, Provider, Providers, build_all};
+use speakmux_core::routing::health::State;
 use speakmux_core::speech::{ErrorKind, ProviderError, SttProvider, TtsProvider};
 use tokio::time::Instant;
 
@@ -207,13 +208,7 @@ enabled = false
         keys.iter().map(both).collect(),
     );
 
-    let chain = Chain::new(
-        "default-stt",
-        &config.chains["default-stt"],
-        &config.effective("default-stt").unwrap(),
-        &providers,
-    )
-    .unwrap();
+    let chain = Chain::from_config(&config, "default-stt", &providers).unwrap();
 
     for (round, expected) in ["key 1", "key 2"].into_iter().enumerate() {
         let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
@@ -224,4 +219,130 @@ enabled = false
         assert_eq!(seen[0].model, "whisper-large-v3-turbo");
     }
     assert_eq!([keys[0].calls(), keys[1].calls()], [1, 1]);
+}
+
+/// Two chains over one provider entry. `[health]` is off for the gateway
+/// and `watched` turns it on for itself.
+const TWO_CHAINS: &str = r#"
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[health]
+enabled = false
+
+[chains.plain]
+kind = "stt"
+deadline_ms = 1000
+
+[[chains.plain.steps]]
+targets = ["groq/a-model"]
+
+[chains.watched]
+kind = "tts"
+deadline_ms = 2000
+
+[[chains.watched.steps]]
+targets = ["groq/a-voice-model"]
+
+[chains.watched.health]
+enabled = true
+"#;
+
+/// A chain built by its name runs with the sections that apply to it: the
+/// gateway's, and its own table where it sets a field.
+#[tokio::test(start_paused = true)]
+async fn a_chain_built_by_name_has_its_own_table_and_its_effective_sections() {
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
+    let rejected = || fail_with(error(ErrorKind::Auth));
+    let rejecting = Fake::new("f", [rejected(), rejected()]);
+    let providers = providers(&[("groq", &[&rejecting])]);
+
+    let plain = Chain::from_config(&config, "plain", &providers).unwrap();
+    let watched = Chain::from_config(&config, "watched", &providers).unwrap();
+
+    assert_eq!((plain.name(), plain.kind()), ("plain", ChainKind::Stt));
+    assert_eq!(
+        (watched.name(), watched.kind()),
+        ("watched", ChainKind::Tts)
+    );
+    assert_eq!(plain.targets(), [vec![id("groq", 0, "a-model")]]);
+    assert_eq!(watched.targets(), [vec![id("groq", 0, "a-voice-model")]]);
+    // The rejected key is set aside only where health is on.
+    plain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    watched.synthesize(tts_request(), &FULL).await.unwrap_err();
+    let now = Instant::now();
+    assert_eq!(
+        plain.state(&id("groq", 0, "a-model"), now),
+        State::Available
+    );
+    assert!(matches!(
+        watched.state(&id("groq", 0, "a-voice-model"), now),
+        State::CoolingDown { .. }
+    ));
+}
+
+#[test]
+fn a_chain_the_configuration_does_not_name_cannot_be_built() {
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
+    let providers = providers(&[("groq", &[&Fake::new("f", [])])]);
+
+    let error = Chain::from_config(&config, "missing", &providers).unwrap_err();
+
+    assert_eq!(
+        error,
+        ChainBuildError::UnknownChain {
+            chain: "missing".to_owned()
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "the configuration has no chain named `missing`"
+    );
+}
+
+#[test]
+fn every_chain_of_a_configuration_is_built_under_its_name() {
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
+    let providers = providers(&[("groq", &[&Fake::new("f", [])])]);
+
+    let chains = build_all(&config, &providers).unwrap();
+
+    let names: Vec<_> = chains.keys().map(String::as_str).collect();
+    assert_eq!(names, ["plain", "watched"]);
+    for (name, chain) in &chains {
+        assert_eq!(chain.name(), name);
+    }
+    assert_eq!(chains["watched"].kind(), ChainKind::Tts);
+    let nothing = load("", "config.toml").unwrap();
+    assert!(build_all(&nothing, &providers).unwrap().is_empty());
+}
+
+#[test]
+fn every_chain_that_cannot_be_built_is_reported() {
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
+    let stt_only = Provider {
+        stt: Some(Fake::new("f", []) as Arc<dyn SttProvider>),
+        tts: None,
+    };
+
+    // No provider was built at all: both chains fail, in the order of
+    // their names.
+    let errors = build_all(&config, &Providers::new()).unwrap_err();
+    let no_provider = |chain: &str| ChainBuildError::NoProvider {
+        chain: chain.to_owned(),
+        provider: "groq".to_owned(),
+    };
+    assert_eq!(errors, [no_provider("plain"), no_provider("watched")]);
+
+    // One chain can be built and the other cannot: the error, and no map.
+    let providers = Providers::new().with("groq", Strategy::Ordered, vec![stt_only]);
+    let errors = build_all(&config, &providers).unwrap_err();
+    assert_eq!(
+        errors,
+        [ChainBuildError::WrongKind {
+            chain: "watched".to_owned(),
+            target: id("groq", 0, "a-voice-model"),
+            kind: ChainKind::Tts,
+        }]
+    );
 }

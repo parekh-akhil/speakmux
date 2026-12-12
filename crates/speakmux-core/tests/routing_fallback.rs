@@ -11,10 +11,14 @@ use speakmux_core::config::{FallbackConfig, load};
 use speakmux_core::routing::fallback::{FallbackRule, Group, Outcome, group};
 use speakmux_core::speech::{ErrorKind, ProviderError};
 
-/// The group each kind belongs to. `InvalidRequest` has none. The match has
-/// no arm for "any other kind", so a kind that is added does not compile
-/// here until it has a group.
-fn belongs_to(kind: ErrorKind) -> Option<Group> {
+/// The status of an answer that says the provider does not know what was
+/// asked for.
+const NOT_FOUND: u16 = 404;
+
+/// The group each kind belongs to. `InvalidRequest` has none, except with
+/// status 404. The match has no arm for "any other kind", so a kind that is
+/// added does not compile here until it has a group.
+fn belongs_to(kind: ErrorKind, status: Option<u16>) -> Option<Group> {
     match kind {
         ErrorKind::Auth => Some(Group::Auth),
         ErrorKind::Quota => Some(Group::Quota),
@@ -26,17 +30,32 @@ fn belongs_to(kind: ErrorKind) -> Option<Group> {
         | ErrorKind::Transport
         | ErrorKind::InvalidResponse
         | ErrorKind::Upstream => Some(Group::ProviderError),
+        ErrorKind::InvalidRequest if status == Some(NOT_FOUND) => Some(Group::Unsupported),
         ErrorKind::InvalidRequest => None,
     }
 }
 
-/// Every error kind with the group it belongs to: one row for each kind,
-/// built from the list of all kinds, so the table cannot be a row short.
-fn table() -> Vec<(ErrorKind, Option<Group>)> {
-    kinds()
+/// An invalid request with each status worth telling apart, and the group
+/// it belongs to: written by hand, not taken from the code.
+const INVALID_REQUESTS: [(Option<u16>, Option<Group>); 4] = [
+    (None, None),
+    (Some(400), None),
+    (Some(404), Some(Group::Unsupported)),
+    (Some(422), None),
+];
+
+/// Every error kind with the group it belongs to: one row for each kind
+/// without a status, built from the list of all kinds, so the table cannot
+/// be a row short, and one more for each status of an invalid request.
+fn table() -> Vec<(ErrorKind, Option<u16>, Option<Group>)> {
+    let without_status = kinds()
         .into_iter()
-        .map(|kind| (kind, belongs_to(kind)))
-        .collect()
+        .map(|kind| (kind, None, belongs_to(kind, None)));
+    let invalid = INVALID_REQUESTS
+        .into_iter()
+        .filter(|(status, _)| status.is_some())
+        .map(|(status, group)| (ErrorKind::InvalidRequest, status, group));
+    without_status.chain(invalid).collect()
 }
 
 /// Every group with the name of its switch.
@@ -63,6 +82,14 @@ fn place(group: Group) -> usize {
 
 fn error(kind: ErrorKind) -> ProviderError {
     ProviderError::new(kind, "upstream said no")
+}
+
+/// An error of `kind` with `status`, or with none.
+fn error_with(kind: ErrorKind, status: Option<u16>) -> ProviderError {
+    match status {
+        Some(status) => error(kind).with_status(status),
+        None => error(kind),
+    }
 }
 
 /// The configuration with every switch on, whatever the defaults are.
@@ -107,31 +134,59 @@ fn without(group: Group) -> FallbackConfig {
 #[test]
 fn the_tables_list_every_kind_and_every_group_once() {
     let table = table();
-    assert_eq!(table.len(), kinds().len());
-    for (place, (kind, _)) in table.iter().enumerate() {
-        let twice = table[..place].iter().any(|(earlier, _)| earlier == kind);
-        assert!(!twice, "{kind:?} has two rows");
+    assert_eq!(table.len(), kinds().len() + 3);
+    for (place, (kind, status, _)) in table.iter().enumerate() {
+        let twice = table[..place]
+            .iter()
+            .any(|(earlier, with, _)| (earlier, with) == (kind, status));
+        assert!(!twice, "{kind:?} with status {status:?} has two rows");
     }
     assert_eq!(
-        table.len(),
+        kinds().len(),
         11,
         "the kinds this table was last read against"
     );
-    let without_a_group: Vec<_> = table.iter().filter(|(_, group)| group.is_none()).collect();
-    assert_eq!(without_a_group, [&(ErrorKind::InvalidRequest, None)]);
+    let without_a_group: Vec<_> = table
+        .iter()
+        .filter(|(_, _, group)| group.is_none())
+        .map(|(kind, status, _)| (*kind, *status))
+        .collect();
+    let invalid = ErrorKind::InvalidRequest;
+    assert_eq!(
+        without_a_group,
+        [(invalid, None), (invalid, Some(400)), (invalid, Some(422))]
+    );
 
     let places: Vec<_> = GROUPS.iter().map(|(group, _)| place(*group)).collect();
     assert_eq!(places, (0..GROUPS.len()).collect::<Vec<_>>());
     for (group, _) in GROUPS {
-        let used = table.iter().any(|(_, of_kind)| *of_kind == Some(group));
+        let used = table.iter().any(|(_, _, of_kind)| *of_kind == Some(group));
         assert!(used, "no kind belongs to {group:?}");
     }
 }
 
 #[test]
 fn every_kind_belongs_to_its_group() {
-    for (kind, expected) in table() {
-        assert_eq!(group(kind), expected, "{kind:?}");
+    for (kind, status, expected) in table() {
+        assert_eq!(group(kind, status), expected, "{kind:?} {status:?}");
+    }
+    for (status, expected) in INVALID_REQUESTS {
+        assert_eq!(group(ErrorKind::InvalidRequest, status), expected);
+        assert_eq!(belongs_to(ErrorKind::InvalidRequest, status), expected);
+    }
+}
+
+/// Only an invalid request is placed by its status: every other kind is in
+/// the same group with any status, 404 included.
+#[test]
+fn a_status_places_no_kind_but_an_invalid_request() {
+    for kind in kinds() {
+        if kind == ErrorKind::InvalidRequest {
+            continue;
+        }
+        for status in [400, 404, 422, 503] {
+            assert_eq!(group(kind, Some(status)), group(kind, None), "{kind:?}");
+        }
     }
 }
 
@@ -146,13 +201,18 @@ fn every_group_names_its_switch() {
 fn with_every_group_on_only_an_invalid_request_stops() {
     let rule = FallbackRule::new(&all_on());
 
-    for (kind, _) in table() {
-        let expected = if kind == ErrorKind::InvalidRequest {
+    for (kind, status, _) in table() {
+        let stops = kind == ErrorKind::InvalidRequest && status != Some(404);
+        let expected = if stops {
             Outcome::Stop
         } else {
             Outcome::MoveOn
         };
-        assert_eq!(rule.after(&error(kind)), expected, "{kind:?}");
+        assert_eq!(
+            rule.after(&error_with(kind, status)),
+            expected,
+            "{kind:?} {status:?}"
+        );
     }
     assert_eq!(
         FallbackRule::new(&FallbackConfig::default()).after(&error(ErrorKind::InvalidRequest)),
@@ -165,13 +225,50 @@ fn a_group_switched_off_alone_stops_its_kinds_and_no_others() {
     for (off, _) in GROUPS {
         let rule = FallbackRule::new(&without(off));
 
-        for (kind, belongs_to) in table() {
+        for (kind, status, belongs_to) in table() {
             let expected = match belongs_to {
                 Some(group) if group != off => Outcome::MoveOn,
                 Some(_) | None => Outcome::Stop,
             };
-            assert_eq!(rule.after(&error(kind)), expected, "{off:?} off, {kind:?}");
+            assert_eq!(
+                rule.after(&error_with(kind, status)),
+                expected,
+                "{off:?} off, {kind:?} {status:?}"
+            );
         }
+    }
+}
+
+/// A 404 says that this target does not know the model or the path, which
+/// another target may: it moves on with the `on_unsupported` switch, and
+/// with no other. Any other invalid request stops whatever the switches.
+#[test]
+fn an_invalid_request_moves_on_only_with_status_404_and_on_unsupported() {
+    let invalid = |status| error_with(ErrorKind::InvalidRequest, status);
+    let on = FallbackRule::new(&all_on());
+    let off = FallbackRule::new(&without(Group::Unsupported));
+    let disabled = FallbackRule::new(&FallbackConfig {
+        enabled: false,
+        ..all_on()
+    });
+
+    assert_eq!(on.after(&invalid(Some(404))), Outcome::MoveOn);
+    assert_eq!(off.after(&invalid(Some(404))), Outcome::Stop);
+    assert_eq!(disabled.after(&invalid(Some(404))), Outcome::Stop);
+    for status in [None, Some(400), Some(422)] {
+        for rule in [on, off, disabled] {
+            assert_eq!(rule.after(&invalid(status)), Outcome::Stop, "{status:?}");
+        }
+    }
+    // Every switch but `on_unsupported` leaves a 404 moving on.
+    for (group, _) in GROUPS {
+        let rule = FallbackRule::new(&without(group));
+        let expected = if group == Group::Unsupported {
+            Outcome::Stop
+        } else {
+            Outcome::MoveOn
+        };
+        assert_eq!(rule.after(&invalid(Some(404))), expected, "{group:?} off");
     }
 }
 
@@ -183,9 +280,10 @@ fn the_switch_a_group_names_is_the_one_the_file_sets() {
         let rule = FallbackRule::new(&config.fallback);
 
         assert_eq!(config.fallback, without(off), "{off:?}");
-        for (kind, belongs_to) in table() {
+        for (kind, status, belongs_to) in table() {
             let stops = belongs_to.is_none_or(|group| group == off);
-            assert_eq!(rule.after(&error(kind)) == Outcome::Stop, stops);
+            let after = rule.after(&error_with(kind, status));
+            assert_eq!(after == Outcome::Stop, stops, "{kind:?} {status:?}");
         }
     }
 }
@@ -197,8 +295,9 @@ fn a_disabled_rule_stops_after_every_error() {
         ..all_on()
     });
 
-    for (kind, _) in table() {
-        assert_eq!(rule.after(&error(kind)), Outcome::Stop, "{kind:?}");
+    for (kind, status, _) in table() {
+        let after = rule.after(&error_with(kind, status));
+        assert_eq!(after, Outcome::Stop, "{kind:?} {status:?}");
     }
     assert_eq!(
         rule.after(&error(ErrorKind::Upstream).with_status(503)),
@@ -227,8 +326,10 @@ fn an_upstream_error_moves_on_whatever_its_status() {
     }
 }
 
+/// The wait a provider asked for never decides, and a status decides only
+/// for an invalid request.
 #[test]
-fn only_the_kind_of_an_error_decides() {
+fn the_wait_and_the_status_of_any_other_kind_do_not_decide() {
     let rule = FallbackRule::new(&all_on());
     let wait = Duration::from_secs(30);
 

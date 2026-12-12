@@ -1,8 +1,8 @@
 //! The fallback rule: whether a chain moves on to its next target after a
 //! failed attempt, or stops and returns the error.
 //!
-//! Every error kind but one belongs to a [`Group`], and each group has its
-//! own switch in the `[fallback]` section:
+//! Every error but an invalid request belongs to a [`Group`], and each
+//! group has its own switch in the `[fallback]` section:
 //!
 //! | Error kind | Group | Switch |
 //! | --- | --- | --- |
@@ -10,8 +10,16 @@
 //! | `Quota` | [`Group::Quota`] | `on_quota` |
 //! | `InputTooLarge` | [`Group::TooLarge`] | `on_too_large` |
 //! | `UnsupportedCapability`, `UnsupportedLanguage`, `UnsupportedFormat` | [`Group::Unsupported`] | `on_unsupported` |
+//! | `InvalidRequest` with status 404 | [`Group::Unsupported`] | `on_unsupported` |
 //! | `Timeout`, `Transport`, `InvalidResponse`, `Upstream` | [`Group::ProviderError`] | `on_provider_error` |
-//! | `InvalidRequest` | none | none: the chain always stops |
+//! | `InvalidRequest` with any other status or with none | none | none: the chain always stops |
+//!
+//! An invalid request stops the chain because the request itself is wrong
+//! and every provider would refuse it. That does not hold for a status of
+//! 404. Each target is sent its own model, so a 404 says that this target
+//! does not know the model or the path: a model that was retired or
+//! mistyped, or a base URL with the wrong path. Another target may well
+//! answer, so the chain treats it as something this target lacks.
 //!
 //! The rule decides and nothing more. It keeps nothing between calls.
 
@@ -58,14 +66,22 @@ impl Group {
     }
 }
 
-/// The group `kind` belongs to. `None` for [`ErrorKind::InvalidRequest`],
-/// which has no switch: the request itself is wrong, every provider would
-/// refuse it, and the chain stops.
+/// The status of an answer that says the provider does not know what was
+/// asked for: the model, or the path of the request.
+const NOT_FOUND: u16 = 404;
+
+/// The group an error of `kind` with `status` belongs to.
 ///
-/// An [`ErrorKind::Upstream`] error is in [`Group::ProviderError`] whatever
-/// its status.
+/// `None` for an [`ErrorKind::InvalidRequest`], which has no switch: the
+/// request itself is wrong, every provider would refuse it, and the chain
+/// stops. The one exception is an invalid request with status 404, which is
+/// in [`Group::Unsupported`]: this target does not know the model or the
+/// path, and another may.
+///
+/// The status places no other kind. An [`ErrorKind::Upstream`] error is in
+/// [`Group::ProviderError`] whatever its status.
 #[must_use]
-pub fn group(kind: ErrorKind) -> Option<Group> {
+pub fn group(kind: ErrorKind, status: Option<u16>) -> Option<Group> {
     // No arm for "any other kind": a kind that is added does not compile
     // until it is placed here.
     match kind {
@@ -79,6 +95,7 @@ pub fn group(kind: ErrorKind) -> Option<Group> {
         | ErrorKind::Transport
         | ErrorKind::InvalidResponse
         | ErrorKind::Upstream => Some(Group::ProviderError),
+        ErrorKind::InvalidRequest if status == Some(NOT_FOUND) => Some(Group::Unsupported),
         ErrorKind::InvalidRequest => None,
     }
 }
@@ -114,12 +131,13 @@ impl FallbackRule {
     ///
     /// [`Outcome::MoveOn`] when the rule is enabled and the switch of the
     /// error's [`group`] is on. [`Outcome::Stop`] otherwise: when the rule is
-    /// disabled, when the switch is off, and always for
-    /// [`ErrorKind::InvalidRequest`]. Only the kind of the error decides; its
-    /// status and the wait the provider asked for do not.
+    /// disabled, when the switch is off, and for an
+    /// [`ErrorKind::InvalidRequest`] with any status but 404. The kind of
+    /// the error decides, and for an invalid request its status; the wait
+    /// the provider asked for does not.
     #[must_use]
     pub fn after(&self, error: &ProviderError) -> Outcome {
-        match group(error.kind()) {
+        match group(error.kind(), error.status()) {
             Some(group) if self.enabled && self.is_on(group) => Outcome::MoveOn,
             Some(_) | None => Outcome::Stop,
         }

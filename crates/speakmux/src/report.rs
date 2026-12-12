@@ -179,40 +179,56 @@ fn sections(chain: &ChainConfig, effective: &Effective, config: &Config) -> [Sec
         health: health_in_effect,
         latency: latency_in_effect,
     } = effective;
+    let unused = (!uses_latency(chain, config)).then_some(NO_LATENCY);
     [
+        section(
+            "[retry]",
+            [retry_in_effect, &config.retry],
+            RetryConfig::fields,
+        )
+        .on(retry.set()),
+        section(
+            "[fallback]",
+            [fallback_in_effect, &config.fallback],
+            FallbackConfig::fields,
+        )
+        .on(fallback.set()),
+        section(
+            "[health]",
+            [health_in_effect, &config.health],
+            HealthConfig::fields,
+        )
+        .on(health.set()),
         Section {
-            title: "[retry]",
-            effective: retry_in_effect.fields(),
-            default: RetryConfig::default().fields(),
-            gateway: config.retry.fields(),
-            on_chain: retry.set(),
-            note: None,
-        },
-        Section {
-            title: "[fallback]",
-            effective: fallback_in_effect.fields(),
-            default: FallbackConfig::default().fields(),
-            gateway: config.fallback.fields(),
-            on_chain: fallback.set(),
-            note: None,
-        },
-        Section {
-            title: "[health]",
-            effective: health_in_effect.fields(),
-            default: HealthConfig::default().fields(),
-            gateway: config.health.fields(),
-            on_chain: health.set(),
-            note: None,
-        },
-        Section {
-            title: "[latency]",
-            effective: latency_in_effect.fields(),
-            default: LatencyConfig::default().fields(),
-            gateway: config.latency.fields(),
-            on_chain: latency.set(),
-            note: (!uses_latency(chain, config)).then_some(NO_LATENCY),
+            note: unused,
+            ..section(
+                "[latency]",
+                [latency_in_effect, &config.latency],
+                LatencyConfig::fields,
+            )
+            .on(latency.set())
         },
     ]
+}
+
+/// The section `title` of one chain, with no field set by the chain's own
+/// table: `values` holds the section the chain runs with and the gateway's,
+/// and `fields` lists the fields of either. The defaults are those of the
+/// section's type.
+fn section<C: Default>(
+    title: &'static str,
+    values: [&C; 2],
+    fields: fn(&C) -> Vec<(&'static str, String)>,
+) -> Section {
+    let [effective, gateway] = values;
+    Section {
+        title,
+        effective: fields(effective),
+        default: fields(&C::default()),
+        gateway: fields(gateway),
+        on_chain: Vec::new(),
+        note: None,
+    }
 }
 
 /// One step: its number counted from 1, its strategy, the time it may take
@@ -276,6 +292,12 @@ struct Section {
 }
 
 impl Section {
+    /// This section with `on_chain` as the fields the chain's own table
+    /// sets.
+    fn on(self, on_chain: Vec<&'static str>) -> Self {
+        Self { on_chain, ..self }
+    }
+
     /// Prints the title, with a note when the section is disabled or not
     /// used, and every field with its effective value and its marks.
     fn print(&self, lines: &mut Lines) {

@@ -96,8 +96,10 @@ section! {
         /// Whether a failed target is called again for the same request.
         /// Default `true`.
         enabled: bool = true,
-        /// The most calls one target gets for one request, from 1 to 1000.
-        /// Default 2, which is one retry.
+        /// The most calls one target gets each time a request reaches it in
+        /// a step, from 1 to 1000. Default 2, which is one retry. The count
+        /// is per target and per step: a target written in two steps gets
+        /// up to this many calls in each.
         max_attempts: u32 = 2,
         /// The longest wait before the first retry, in milliseconds, from 1
         /// to 86400000 (24 hours) and not above `max_delay_ms`. It doubles

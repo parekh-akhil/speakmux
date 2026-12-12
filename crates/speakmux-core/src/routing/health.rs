@@ -19,8 +19,9 @@
 //! of the provider entry with that credential. The failures in a row and
 //! their cooldown belong to the target: one key with one model.
 //!
-//! A failure that counts is left out when its call began before the
-//! target's last cooldown did: see [`HealthTracker`].
+//! Each of the two is judged by its own cooldown: which cooldown a success
+//! ends, and which failure is left out of the count, is written down once,
+//! at [`HealthTracker`].
 //!
 //! The tracker records and answers, and nothing more. It does not read a
 //! clock: the caller passes the time in. It does not choose a target either;
@@ -128,6 +129,31 @@ impl Effect {
 /// both: where the two overlap they are one cooldown, from the start of the
 /// first to the end of the last.
 ///
+/// # Each record is judged by its own cooldown
+///
+/// So two records say something of a target: the one of its key, which
+/// holds a quota or auth cooldown, and the one of the target itself, which
+/// holds the failures in a row, the doubling and the failure cooldown. What
+/// a call that began at `started` and ended at `now` does to a record is
+/// decided by the cooldown of that record alone, never by the other's:
+///
+/// - A success clears a record, unless the record's cooldown is running at
+///   `now` and began at `started` or later. So a success ends each cooldown
+///   that began before its call did and leaves one that began while the call
+///   was under way, or at the same moment: the answer says nothing of the
+///   time since that one started. Clearing the target's record also clears
+///   its failure count and the doubling; with no failure cooldown running,
+///   any success clears them.
+/// - A failure that counts, or a cut that counts, is left out when the
+///   target's own failure cooldown is running at `now`, or began at
+///   `started` or later, even if it has ended since: that cooldown has
+///   already answered for the time of the call. The cooldown of the key
+///   leaves no failure out, whether it is running, has ended, or began
+///   during the call: it says something of the key and nothing of how the
+///   target answers.
+/// - A quota or auth error always applies to the key's record, whenever its
+///   call began.
+///
 /// # Rules
 ///
 /// - A cooldown ends at its time: at `until` the target is available again,
@@ -142,30 +168,22 @@ impl Effect {
 /// - Reaching `failure_threshold` starts a cooldown of `failure_cooldown_ms`.
 ///   After it has ended, the next counted failure starts one again at once,
 ///   twice as long, and so on up to `max_cooldown_ms`, until a success.
-/// - A success of a call that began after the target's cooldown did ends
-///   the cooldown, of the key and of the target, and clears the failure
-///   count and the doubling: a target that answered correctly is not kept
-///   aside, whatever set it aside. So a target that is tried while it cools
-///   down, because no other is left, is back in use as soon as it answers,
-///   and its next failures need the threshold again and start from the
-///   first cooldown length.
-/// - A success of a call that began before the cooldown did, or at the same
-///   moment, changes nothing while the cooldown runs: the call was under
-///   way when the target was set aside, and its answer says nothing of the
-///   time since. With no cooldown running, any success clears the count and
-///   the doubling.
-/// - While a cooldown runs, a counted failure changes nothing. Nor does one
-///   whose call began before the target's last cooldown did, or at the same
-///   moment, however late it fails: the cooldown has already answered for
-///   that time. So calls that were under way when a cooldown started neither
-///   lengthen it nor start the next, doubled one. A call that began while
-///   the cooldown ran (the one call a chain makes when no other target is
-///   left) and fails after its end does count.
+/// - A target that is tried while it cools down, because no other is left,
+///   is back in use as soon as it answers: its call began after every
+///   cooldown that sets it aside, so the success ends them all, and its
+///   next failures need the threshold again and start from the first
+///   cooldown length.
+/// - Calls that were under way when a failure cooldown started neither
+///   lengthen it nor start the next, doubled one, however late they fail. A
+///   call that began while the failure cooldown ran (the one call a chain
+///   makes when no other target is left) and fails after its end does
+///   count.
+/// - A target that fails while only its key is set aside is counted, and at
+///   the threshold it gets a failure cooldown of its own next to the key's.
 /// - A call that its caller cut counts as a failure only when it had the
 ///   whole time of its step ([`record_cut`](Self::record_cut)).
-/// - A quota or auth error always applies, whenever its call began: it says
-///   something about the key. When a cooldown is running the two are
-///   joined, and the later end stays.
+/// - A quota or auth error that comes while a cooldown of the key is
+///   running is joined with it, and the later end stays.
 /// - A rejected key stays marked as one. An auth error makes the cause
 ///   [`Cause::Auth`] whatever was running, and until that cooldown has ended
 ///   no quota error changes the cause or shortens it; one that ends later
@@ -206,21 +224,24 @@ impl HealthTracker {
     }
 
     /// Records that a call to `target`, which began at `started`, succeeded
-    /// at `now`. The cooldown of the target and of its key ends, and the
-    /// failure count and the doubling of the cooldown start again from
-    /// nothing, so that the target is [`State::Available`] at once.
+    /// at `now`. The cooldown of the key ends, and so does the target's own
+    /// with its failure count and its doubling, each unless it is running
+    /// at `now` and began no earlier than the call did: see the rule at
+    /// [`HealthTracker`]. A target with no cooldown left is
+    /// [`State::Available`] at once.
     ///
-    /// Nothing changes when the target is cooling down at `now` and the
-    /// call began no later than that cooldown did. A disabled tracker does
-    /// nothing.
+    /// A disabled tracker does nothing.
     pub fn record_success(&self, target: &TargetId, started: Instant, now: Instant) {
         if !self.enabled {
             return;
         }
         let mut records = self.lock();
         let under_way = |cooldown: Cooldown| cooldown.outlasts(started, now);
-        if !records.last(target).is_some_and(under_way) {
-            records.clear(target);
+        if !records.own(target).is_some_and(under_way) {
+            records.forget_own(target);
+        }
+        if !records.of_key(target).is_some_and(under_way) {
+            records.forget_key(target);
         }
     }
 
@@ -314,11 +335,12 @@ impl HealthTracker {
 
     /// Counts one failure at `now` of a call to `target` that began at
     /// `started`, and starts a failure cooldown when the count has reached
-    /// the threshold. Nothing changes when a cooldown covers the failure.
+    /// the threshold. Nothing changes when the target's own failure cooldown
+    /// covers the failure; the cooldown of its key is not asked.
     fn count(&self, target: &TargetId, started: Instant, now: Instant) {
         let mut records = self.lock();
         let covered = |cooldown: Cooldown| cooldown.covers(started, now);
-        if records.last(target).is_some_and(covered) {
+        if records.own(target).is_some_and(covered) {
             return;
         }
         records.count(

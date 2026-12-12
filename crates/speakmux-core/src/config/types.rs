@@ -196,7 +196,10 @@ pub enum Strategy {
     Ordered,
     /// Starting one place further on each request.
     RoundRobin,
-    /// Fastest first, by a moving average of recent successful calls.
+    /// Fastest first, by a moving average of the time recent calls took.
+    /// A failure that is the provider's fault is a sample too, as a slow
+    /// call. [`Selector`](crate::routing::select::Selector) holds the full
+    /// rule.
     Latency,
 }
 

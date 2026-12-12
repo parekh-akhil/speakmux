@@ -19,7 +19,7 @@ use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::ErrorKind;
 use tokio::time::Instant;
 
-/// Review focus 1: a retry starts exactly when the policy's wait has passed.
+/// A retry starts exactly when the policy's wait has passed.
 #[tokio::test(start_paused = true)]
 async fn a_retryable_error_is_retried_after_exactly_the_policys_wait() {
     let a = Fake::new("a", [fail_after(40, ErrorKind::Timeout), ok_after(10)]);
@@ -101,8 +101,8 @@ async fn a_wait_the_provider_asked_for_is_used_only_up_to_the_longest_delay() {
     );
 }
 
-/// Review focus 1: a step deadline cuts a slow call at exactly its time and
-/// the chain moves on.
+/// A step deadline cuts a slow call at exactly its time and the chain moves
+/// on.
 #[tokio::test(start_paused = true)]
 async fn a_step_deadline_cuts_a_slow_call_and_the_chain_moves_on() {
     let slow = Fake::new("slow", [ok_after(5_000)]);
@@ -185,7 +185,7 @@ async fn a_retry_that_cannot_start_before_the_step_deadline_is_not_waited_for() 
     assert_eq!(next.times(start), [ms(700)]);
 }
 
-/// Review focus 1: no call starts once the overall deadline has passed.
+/// No call starts once the overall deadline has passed.
 #[tokio::test(start_paused = true)]
 async fn the_overall_deadline_ends_the_chain_and_no_call_starts_after_it() {
     let a = Fake::new("a", [fail_after(600, ErrorKind::Auth)]);
@@ -300,8 +300,8 @@ async fn each_step_has_its_own_time() {
     assert_eq!(latencies, [ms(300), ms(500), ms(250)]);
 }
 
-/// Review focus 1: a cooldown ends at exactly its time. One millisecond
-/// before, the target is skipped; at the time, it is called.
+/// A cooldown ends at exactly its time. One millisecond before, the target
+/// is skipped; at the time, it is called.
 #[tokio::test(start_paused = true)]
 async fn a_cooldown_ends_at_exactly_its_time() {
     let a = Fake::new("a", [fail(ErrorKind::Quota), ok()]);

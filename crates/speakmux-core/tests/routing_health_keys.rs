@@ -105,10 +105,11 @@ fn the_state_of_a_target_joins_the_cooldown_of_its_key_and_its_own() {
 }
 
 /// A cooldown of the key that starts at the moment the target's own ends is
-/// a new one, not part of the first: a call that began before it did is
-/// left out when it fails after it.
+/// a new one with its own cause, and it leaves no failure out: a call that
+/// began during the target's cooldown and fails after both counts, and
+/// starts the target's second failure cooldown.
 #[test]
-fn a_cooldown_that_starts_when_another_ends_is_a_new_one() {
+fn a_cooldown_of_the_key_that_follows_the_targets_own_leaves_no_failure_out() {
     let start = Instant::now();
     let tracker = tracker();
     fail(&tracker, &one(), 3, start);
@@ -119,32 +120,44 @@ fn a_cooldown_that_starts_when_another_ends_is_a_new_one() {
         cooling(ended + QUOTA, Cause::Quota)
     );
 
-    // Began during the first cooldown and before the second.
+    // Began during the target's cooldown and before the key's.
     let began = start + Duration::from_secs(5);
     tracker.record_failure(&one(), &timeout(), began, ended + QUOTA);
 
-    assert_eq!(tracker.state(&one(), ended + QUOTA), State::Available);
+    assert_eq!(
+        tracker.state(&one(), ended + QUOTA),
+        cooling(ended + QUOTA + FIRST * 2, Cause::Failures)
+    );
 }
 
-/// A failure of one model is not counted while the key is set aside because
-/// of another model.
+/// The cooldown of a key leaves no failure of a target out: a target that
+/// fails while its key is set aside because of another model is counted,
+/// and at the threshold it has a failure cooldown of its own.
 #[test]
-fn a_failure_is_not_counted_while_the_key_is_set_aside() {
+fn a_failure_is_counted_while_only_the_key_is_set_aside() {
     let start = Instant::now();
+    let short = error(ErrorKind::Quota).with_retry_after(Duration::from_secs(5));
     let tracker = tracker();
     let other_model = target("first", 0, "model-b");
-    tracker.record_failure(&one(), &error(ErrorKind::Quota), start, start);
+    tracker.record_failure(&one(), &short, start, start);
 
-    fail(&tracker, &other_model, 5, start + TICK);
+    fail(&tracker, &other_model, 2, start + TICK);
+    assert_eq!(
+        tracker.state(&other_model, start + TICK),
+        cooling(start + Duration::from_secs(5), Cause::Quota)
+    );
+    fail(&tracker, &other_model, 1, start + TICK);
 
-    let ended = start + QUOTA;
-    assert_eq!(tracker.state(&other_model, ended), State::Available);
-    fail(&tracker, &other_model, 2, ended);
-    assert_eq!(tracker.state(&other_model, ended), State::Available);
+    let ended = start + Duration::from_secs(5);
+    assert_eq!(
+        tracker.state(&other_model, ended),
+        cooling(start + TICK + FIRST, Cause::Failures)
+    );
+    assert_eq!(tracker.state(&one(), ended), State::Available);
 }
 
-/// The reviewer's case: a call that began before the target was set aside
-/// answers while the cooldown runs. The cooldown goes on.
+/// A call that began before the target was set aside answers while the
+/// cooldown runs. The cooldown goes on.
 #[test]
 fn a_success_of_a_call_that_began_before_the_cooldown_changes_nothing() {
     let start = Instant::now();
@@ -172,6 +185,65 @@ fn a_success_of_a_call_that_began_before_the_cooldown_changes_nothing() {
         assert_eq!(tracker.state(&one(), answered), State::Available);
         assert_eq!(tracker.tracked(), 0);
     }
+}
+
+/// A success ends the cooldowns that began before its call did, each judged
+/// by its own start. Here the target's failure cooldown ends, and the quota
+/// cooldown of the key, which began while the call was under way, goes on.
+#[test]
+fn a_success_ends_only_the_cooldown_that_began_before_its_call() {
+    let start = Instant::now();
+    let long = Duration::from_secs(30);
+    let tracker = HealthTracker::new(&HealthConfig {
+        failure_cooldown_ms: 30_000,
+        ..config()
+    });
+    let other_model = target("first", 0, "model-b");
+    fail(&tracker, &one(), 3, start);
+    let limited = start + Duration::from_secs(10);
+    tracker.record_failure(&other_model, &error(ErrorKind::Quota), limited, limited);
+
+    let answered = start + Duration::from_secs(12);
+    tracker.record_success(&one(), start + Duration::from_secs(5), answered);
+
+    // Without its own cooldown the target is set aside by its key alone.
+    let quota = cooling(limited + QUOTA, Cause::Quota);
+    assert_eq!(tracker.state(&one(), answered), quota);
+    assert_eq!(tracker.state(&other_model, answered), quota);
+    assert!(limited + QUOTA > start + long);
+    // The count and the doubling went with the failure cooldown: the next
+    // one needs the threshold again and has the first length.
+    let ended = limited + QUOTA;
+    assert_eq!(tracker.state(&one(), ended), State::Available);
+    fail(&tracker, &one(), 2, ended);
+    assert_eq!(tracker.state(&one(), ended), State::Available);
+    fail(&tracker, &one(), 1, ended);
+    assert_eq!(
+        tracker.state(&one(), ended),
+        cooling(ended + long, Cause::Failures)
+    );
+}
+
+/// The other way round: the key's cooldown began before the call and the
+/// target's own while it was under way. The success ends the key's and
+/// leaves the target's.
+#[test]
+fn a_success_ends_the_cooldown_of_the_key_and_keeps_a_later_one_of_the_target() {
+    let start = Instant::now();
+    let tracker = tracker();
+    let other_model = target("first", 0, "model-b");
+    tracker.record_failure(&other_model, &error(ErrorKind::Quota), start, start);
+    let failed = start + Duration::from_secs(2);
+    fail(&tracker, &one(), 3, failed);
+
+    let answered = start + Duration::from_secs(3);
+    tracker.record_success(&one(), start + Duration::from_secs(1), answered);
+
+    assert_eq!(tracker.state(&other_model, answered), State::Available);
+    assert_eq!(
+        tracker.state(&one(), answered),
+        cooling(failed + FIRST, Cause::Failures)
+    );
 }
 
 #[test]
@@ -288,8 +360,8 @@ fn a_cut_call_is_counted_with_the_failures_and_by_their_rules() {
     );
 }
 
-/// Review focus 4, as the tracker states it: any target is worth a try when
-/// all are cooling down, except one whose key was rejected.
+/// Any target is worth a try when all are cooling down, except one whose
+/// key was rejected.
 #[test]
 fn a_target_is_worth_a_try_unless_its_key_was_rejected() {
     let until = Instant::now() + FIRST;
