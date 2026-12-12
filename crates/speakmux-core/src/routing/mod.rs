@@ -8,6 +8,7 @@
 //!   failure, or stops.
 //! - [`health`]: which targets failed lately and are skipped while they cool
 //!   down.
+//! - [`select`]: the order in which the targets of a step are tried.
 //!
 //! The parts do not use each other. Two modules hold what several of them
 //! share: [`time`], the source of the random part of a wait or a choice, and
@@ -16,5 +17,6 @@
 pub mod fallback;
 pub mod health;
 pub mod retry;
+pub mod select;
 pub mod target;
 pub mod time;
