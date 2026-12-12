@@ -1,0 +1,203 @@
+//! The provider registry: the one place that knows which adapter serves
+//! which `kind` of a provider entry.
+//!
+//! [`build`] makes one provider from a kind, a base URL and a context.
+//! [`targets`] makes every provider a configuration asks for, one per
+//! credential of each entry, and is the only place where a credential
+//! reference is resolved to its secret.
+//!
+//! Adding a provider is one entry in the table of kinds in this file: its
+//! kind, and the function that builds it, which also says whether the kind
+//! takes a base URL.
+
+#[path = "registry_error.rs"]
+mod error;
+#[path = "registry_targets.rs"]
+mod targets;
+
+use std::fmt;
+use std::sync::Arc;
+
+use speakmux_core::config::is_entry_name;
+use speakmux_core::speech::{ProviderContext, ProviderError, SttProvider, TtsProvider};
+use url::Url;
+
+use crate::groq;
+use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
+
+pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
+pub use targets::{Targets, targets};
+
+/// How the adapter of a kind is built, which is also what the kind makes of
+/// a base URL.
+enum Builder {
+    /// The adapter knows its address. An entry of the kind must not set a
+    /// base URL.
+    Fixed(fn(ProviderContext) -> Result<Built, ProviderError>),
+    /// The adapter is told its address. An entry of the kind must set a base
+    /// URL.
+    AtBaseUrl(fn(Url, ProviderContext) -> Result<Built, ProviderError>),
+}
+
+/// One kind the registry knows.
+struct Kind {
+    name: &'static str,
+    builder: Builder,
+}
+
+/// Every kind, in the order [`kinds`] lists them.
+const TABLE: &[Kind] = &[
+    Kind {
+        name: "groq",
+        builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?))),
+    },
+    Kind {
+        name: "openai_compatible",
+        builder: Builder::AtBaseUrl(|base_url, context| {
+            let options = VendorOptions::default();
+            Ok(Built::both(OpenAiCompatible::new(
+                base_url, context, options,
+            )))
+        }),
+    },
+];
+
+/// The names in [`TABLE`].
+const NAMES: [&str; TABLE.len()] = {
+    let mut names = [""; TABLE.len()];
+    let mut index = 0;
+    while index < TABLE.len() {
+        names[index] = TABLE[index].name;
+        index += 1;
+    }
+    names
+};
+
+/// The kinds the registry can build, for error messages and for a report on
+/// a configuration.
+#[must_use]
+pub fn kinds() -> &'static [&'static str] {
+    &NAMES
+}
+
+/// One built provider: what it can do, each side behind the trait the
+/// routing code calls. A side the adapter does not serve is `None`.
+///
+/// Cloning it is cheap: both sides are shared. Its `Debug` output says only
+/// which sides it has, because an adapter holds a credential.
+#[derive(Clone)]
+pub struct Built {
+    /// Speech to text, when the adapter serves it.
+    pub stt: Option<Arc<dyn SttProvider>>,
+    /// Text to speech, when the adapter serves it.
+    pub tts: Option<Arc<dyn TtsProvider>>,
+}
+
+impl Built {
+    /// An adapter that serves both sides.
+    fn both<P: SttProvider + TtsProvider + 'static>(provider: P) -> Self {
+        let provider = Arc::new(provider);
+        Self {
+            stt: Some(Arc::clone(&provider) as Arc<dyn SttProvider>),
+            tts: Some(provider),
+        }
+    }
+}
+
+impl fmt::Debug for Built {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Built")
+            .field("stt", &self.stt.is_some())
+            .field("tts", &self.tts.is_some())
+            .finish()
+    }
+}
+
+/// Builds the provider of `kind`.
+///
+/// `base_url` is the entry's base URL, if it sets one. `context` holds the
+/// HTTP client and the credential the provider sends.
+///
+/// # Errors
+///
+/// Returns an error of kind [`RegistryErrorKind::UnknownKind`] when no
+/// adapter has that kind; the message lists [`kinds`], and repeats `kind`
+/// only when it is an ordinary name. Returns
+/// [`RegistryErrorKind::BaseUrlMissing`] when the kind needs a base URL and
+/// `base_url` is `None`, [`RegistryErrorKind::BaseUrlNotAllowed`] when the
+/// kind has a fixed address and `base_url` is given, and
+/// [`RegistryErrorKind::Adapter`] when the adapter cannot be built. No
+/// message holds the base URL or the credential, and the error names no
+/// entry.
+pub fn build(
+    kind: &str,
+    base_url: Option<&Url>,
+    context: ProviderContext,
+) -> Result<Built, RegistryError> {
+    Ready::check(kind, base_url)?.build(context)
+}
+
+/// A kind and base URL that fit each other: all a provider needs but its
+/// context.
+enum Ready<'a> {
+    Fixed(fn(ProviderContext) -> Result<Built, ProviderError>),
+    AtBaseUrl(
+        fn(Url, ProviderContext) -> Result<Built, ProviderError>,
+        &'a Url,
+    ),
+}
+
+impl<'a> Ready<'a> {
+    /// Looks `kind` up and checks `base_url` against what the kind takes.
+    fn check(kind: &str, base_url: Option<&'a Url>) -> Result<Self, RegistryError> {
+        let Some(found) = TABLE.iter().find(|known| known.name == kind) else {
+            return Err(unknown_kind(kind));
+        };
+        match (&found.builder, base_url) {
+            (Builder::Fixed(build), None) => Ok(Self::Fixed(*build)),
+            (Builder::AtBaseUrl(build), Some(base_url)) => Ok(Self::AtBaseUrl(*build, base_url)),
+            (Builder::Fixed(_), Some(_)) => Err(RegistryError::new(
+                RegistryErrorKind::BaseUrlNotAllowed,
+                format!(
+                    "kind `{}` has a fixed address and takes no `base_url`",
+                    found.name
+                ),
+            )),
+            (Builder::AtBaseUrl(_), None) => Err(RegistryError::new(
+                RegistryErrorKind::BaseUrlMissing,
+                format!("kind `{}` needs a `base_url`", found.name),
+            )),
+        }
+    }
+
+    /// Builds the provider that sends the credential of `context`.
+    fn build(&self, context: ProviderContext) -> Result<Built, RegistryError> {
+        let built = match self {
+            Self::Fixed(build) => build(context),
+            Self::AtBaseUrl(build, base_url) => build((*base_url).clone(), context),
+        };
+        built.map_err(|error| {
+            RegistryError::new(
+                RegistryErrorKind::Adapter,
+                format!("the adapter could not be built: {error}"),
+            )
+        })
+    }
+}
+
+fn unknown_kind(kind: &str) -> RegistryError {
+    let known = kinds()
+        .iter()
+        .map(|name| format!("`{name}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let message = if is_entry_name(kind) {
+        format!("no adapter has the kind `{kind}`; the known kinds are {known}")
+    } else {
+        format!(
+            "no adapter has the kind written, which is not shown because it may be a secret; \
+             the known kinds are {known}"
+        )
+    };
+    RegistryError::new(RegistryErrorKind::UnknownKind, message)
+}
