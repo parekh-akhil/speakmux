@@ -55,6 +55,23 @@ async fn the_speed_is_sent_when_set() {
 }
 
 #[tokio::test]
+async fn a_speed_of_1_is_sent_when_the_vendor_supports_a_speed() {
+    let server = replay(&wav_answer()).await;
+    let request = TtsRequest {
+        speed: Some(1.0),
+        ..tts_request()
+    };
+
+    provider(&server).synthesize(request).await.unwrap();
+
+    let fields = server.last_request().unwrap().fields();
+    assert!(
+        fields.contains(&("speed".to_owned(), "1.0".to_owned())),
+        "{fields:?}"
+    );
+}
+
+#[tokio::test]
 async fn the_response_format_is_the_name_of_the_requested_format() {
     let pcm = AudioFormat::Pcm16 {
         sample_rate: 24_000,

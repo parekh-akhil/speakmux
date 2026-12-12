@@ -64,7 +64,7 @@ Text to speech is a JSON body:
 | `input` | The text to speak. |
 | `voice` | The voice you named. |
 | `response_format` | The name of the output format, from the table below. |
-| `speed` | The speaking speed, only when the request sets one. |
+| `speed` | The speaking speed, only when the request sets one. Left out for a vendor without a speaking speed: see [What a vendor does not support](#what-a-vendor-does-not-support). |
 
 The format has no field for the language of the text, so none is sent. It has
 no confidence score, so a transcript never carries one.
@@ -122,6 +122,12 @@ segment timings, word timings, a speaking speed, a voice list, or an output
 format. A request that needs one of these fails with the error code
 `unsupported_capability` and is not sent to the vendor. A server you configure
 yourself has no such list, so every request is sent and the server decides.
+
+A speaking speed has one exception. A speed of exactly 1.0 asks for the
+normal pace, so a vendor without a speaking speed is still sent the request,
+without the `speed` field. Any other speed is refused, however close to 1.0
+it is. A vendor that supports a speed is sent the speed as it is, 1.0
+included.
 
 Segment and word timings come in the same `verbose_json` answer. A vendor that
 lists segment timings as unsupported therefore also refuses word timings. The

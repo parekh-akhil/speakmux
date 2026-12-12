@@ -310,24 +310,42 @@ async fn every_output_format_but_wav_is_refused_and_nothing_is_sent() {
 }
 
 #[tokio::test]
-async fn a_speaking_speed_is_sent_to_groq_and_not_refused() {
+async fn a_speaking_speed_other_than_1_is_refused_and_nothing_is_sent() {
+    let server = silent().await;
+    let provider = server.provider(provider_at);
+
+    for speed in [0.5, 1.25, 2.0] {
+        let request = TtsRequest {
+            speed: Some(speed),
+            ..speech_case().request()
+        };
+
+        let error = provider.synthesize(request).await.unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::UnsupportedCapability, "{speed}");
+        assert_eq!(error.code(), "unsupported_capability");
+        assert!(!error.is_retryable(), "{speed}");
+    }
+    assert!(server.last_request().is_none());
+}
+
+#[tokio::test]
+async fn a_speaking_speed_of_1_is_synthesized_and_no_speed_is_sent_to_groq() {
     let server = replay_from(&recordings(), "tts_synthesis").await;
     let request = TtsRequest {
-        speed: Some(1.25),
+        speed: Some(1.0),
         ..speech_case().request()
     };
 
-    server
+    let speech = server
         .provider(provider_at)
         .synthesize(request)
         .await
         .unwrap();
 
+    assert!(!speech.audio.is_empty());
     let sent = server.last_request().unwrap().fields();
-    assert!(
-        sent.contains(&("speed".to_owned(), "1.25".to_owned())),
-        "{sent:?}"
-    );
+    assert!(sent.iter().all(|(name, _)| name != "speed"), "{sent:?}");
 }
 
 /// A key, an organisation id and an address are looked for in the file that

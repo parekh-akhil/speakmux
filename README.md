@@ -35,13 +35,13 @@ What is not built yet:
 
 What is not verified:
 
-- A speaking speed for Groq text to speech. Groq accepted a request that set one, but the speech
-  took as long as without it.
 - Text longer than Groq's documented limit of 200 characters for one speech request. speakmux
   does not split text yet.
 
-Groq returns speech as WAV only, and speakmux refuses a request for another format. A new Groq
-account must accept the terms of the speech models in Groq's console before text to speech works.
+Groq returns speech as WAV only, and speakmux refuses a request for another format. Groq accepted
+a speaking speed and ignored it when this was checked on 2026-12-11, so speakmux refuses a speed
+other than 1.0 for Groq. A new Groq account must accept the terms of the speech models in Groq's
+console before text to speech works.
 
 The sections below describe the plan for v1, not what works today.
 

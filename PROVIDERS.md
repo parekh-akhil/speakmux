@@ -15,7 +15,7 @@
 
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Groq](https://groq.com) | Free | 🟡 | 🟡 | ⏳ | 🟡 | ➖ | ➖ | ➖ | ⏳ |
+| [Groq](https://groq.com) | Free | 🟡 | 🟡 | ➖ | 🟡 | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Common
@@ -57,7 +57,7 @@
 - groq · tts.format_opus: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for Opus with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
 - groq · tts.format_pcm: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for PCM with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
 - groq · tts.format_wav: Recorded and live checks pass; awaiting the end-to-end run. Checked on canopylabs/orpheus-v1-english only. Observed: 16-bit PCM, mono, 24000 Hz, in a WAV file whose two length fields say the length is not known.
-- groq · tts.speed: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq accepted a request with a speed of 1.25 and one with a speed of 2.0 (status 200), but the speech in the audio took as long as without a speed. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. The adapter sends a speed to Groq as it is. Not claimed until a speed is seen to change the audio.
+- groq · tts.speed: Groq accepted a speed and ignored it. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with a speed of 1.25 and one with a speed of 2.0 each came back with status 200, and the speech in the audio took as long as without a speed. This was a one-off check: no test repeats the call to Groq, and canopylabs/orpheus-arabic-saudi was not checked. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. speakmux therefore refuses a request with a speed other than 1.0, for either model, before anything is sent. A speed of 1.0 is sent without the speed field.
 - groq · tts.synthesis: Recorded and live checks pass; awaiting the end-to-end run. Checked and recorded on canopylabs/orpheus-v1-english. A live synthesis on canopylabs/orpheus-arabic-saudi passed too, in the voices test, and is not recorded.
 - groq · tts.voices: The conformance and live checks pass; awaiting the end-to-end run. Each Orpheus model has its own list of six voices, fixed in code from Groq's documentation; no request is sent for it. The live tests, last run on 2026-12-11, synthesize with troy and autumn on canopylabs/orpheus-v1-english and with abdullah on canopylabs/orpheus-arabic-saudi, and Groq rejects the Arabic voice fahad for the English model. On that day fahad was also synthesized once by hand on the Arabic model; no test repeats that call. The other eight voices were not called.
 - openai_compatible · common.cost_estimate: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.

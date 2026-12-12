@@ -144,14 +144,24 @@ The WAV files that came back on 2026-12-11 all had the same format:
 
 ### Speaking speed
 
-Not verified, and it does not appear to work. Groq accepted a request with a
-speed of 1.25 and a request with a speed of 2.0: both came back with status
-200. But in each case the speech took as long as the same sentence without a
-speed. Groq's Orpheus page lists no speed parameter. Its API reference lists
-one, from 0.5 to 5.
+Not supported. A request that sets a speed other than 1.0 fails with the
+error code `unsupported_capability`, and nothing is sent to Groq.
 
-speakmux sends a speed to Groq when a request sets one, and does not refuse
-it. The capability is `planned` until a speed is seen to change the audio.
+Groq does not reject a speed: it accepted one and ignored it. On 2026-12-11
+a request to `canopylabs/orpheus-v1-english` with a speed of 1.25, and one
+with a speed of 2.0, each came back with status 200. In each case the speech
+took as long as the same sentence without a speed. This was checked once by
+hand. No test repeats the call to Groq, and the Arabic model was not checked.
+Groq's Orpheus page lists no speed parameter. Its API reference lists one,
+from 0.5 to 5.
+
+speakmux refuses the request, for either model, so that you do not get speech
+at a pace you did not ask for, and so that a fallback chain, once speakmux
+has them, can move on to a provider that changes the speed.
+
+A speed of exactly 1.0 is not refused. It asks for the normal pace, so
+speakmux sends the request without the `speed` field. A request that sets no
+speed is sent as before.
 
 ### Long text
 

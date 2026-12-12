@@ -161,15 +161,16 @@ mod long {
     }
 }
 
-/// Synthesis, WAV output and the voice list of the English speech model, and
-/// the output formats Groq rejects.
+/// Synthesis, WAV output and the voice list of the English speech model, the
+/// output formats Groq rejects, and the speaking speed Groq accepts and
+/// ignores. The speed check sends the case's speed, 1.25.
 mod speech {
     speakmux_core::provider_conformance! {
         provider: super::super::provider_at,
         recordings: super::recordings(),
         tts: super::speech_case(),
         cap: [tts.synthesis, tts.format_wav, tts.voices],
-        unsupported: [tts.format_pcm, tts.format_mp3, tts.format_opus],
+        unsupported: [tts.format_pcm, tts.format_mp3, tts.format_opus, tts.speed],
     }
 }
 

@@ -8,7 +8,8 @@
 # Text to speech was called live on both Orpheus models. The two recorded
 # speech answers are from canopylabs/orpheus-v1-english. What Groq rejected is
 # "unsupported", with Groq's message in the note, and the adapter refuses it
-# before anything is sent.
+# before anything is sent. A speaking speed is "unsupported" as well, though
+# Groq did not reject it: Groq accepted it and ignored it, as its note says.
 
 schema = 1
 id = "groq"
@@ -31,7 +32,7 @@ max_clip = { status = "planned", note = "Milestone 2b." }
 [tts.capabilities]
 synthesis = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked and recorded on canopylabs/orpheus-v1-english. A live synthesis on canopylabs/orpheus-arabic-saudi passed too, in the voices test, and is not recorded." }
 voices = { status = "partial", note = "The conformance and live checks pass; awaiting the end-to-end run. Each Orpheus model has its own list of six voices, fixed in code from Groq's documentation; no request is sent for it. The live tests, last run on 2026-12-11, synthesize with troy and autumn on canopylabs/orpheus-v1-english and with abdullah on canopylabs/orpheus-arabic-saudi, and Groq rejects the Arabic voice fahad for the English model. On that day fahad was also synthesized once by hand on the Arabic model; no test repeats that call. The other eight voices were not called." }
-speed = { status = "planned", note = "Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq accepted a request with a speed of 1.25 and one with a speed of 2.0 (status 200), but the speech in the audio took as long as without a speed. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. The adapter sends a speed to Groq as it is. Not claimed until a speed is seen to change the audio." }
+speed = { status = "unsupported", note = "Groq accepted a speed and ignored it. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with a speed of 1.25 and one with a speed of 2.0 each came back with status 200, and the speech in the audio took as long as without a speed. This was a one-off check: no test repeats the call to Groq, and canopylabs/orpheus-arabic-saudi was not checked. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. speakmux therefore refuses a request with a speed other than 1.0, for either model, before anything is sent. A speed of 1.0 is sent without the speed field." }
 format_wav = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked on canopylabs/orpheus-v1-english only. Observed: 16-bit PCM, mono, 24000 Hz, in a WAV file whose two length fields say the length is not known." }
 format_pcm = { status = "unsupported", note = "Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for PCM with status 400 and \"response_format must be one of [wav]\". The adapter refuses such a request before it is sent." }
 format_mp3 = { status = "unsupported", note = "Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for MP3 with status 400 and \"response_format must be one of [wav]\". The adapter refuses such a request before it is sent." }

@@ -8,6 +8,10 @@ use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderError, Voice};
 /// return until its options say otherwise.
 const DEFAULT_PCM_SAMPLE_RATE: u32 = 24_000;
 
+/// The speed that asks for nothing: the pace a vendor speaks at when a
+/// request sets no speed.
+const NORMAL_SPEED: f32 = 1.0;
+
 /// Something a request can ask of the adapter that a vendor may not offer.
 ///
 /// A vendor lists what it lacks in [`VendorOptions::unsupported`]. The
@@ -25,7 +29,10 @@ pub enum Capability {
     Segments,
     /// Word timings (`stt.word_timestamps`).
     WordTimestamps,
-    /// A speaking rate for synthesis (`tts.speed`).
+    /// A speaking rate for synthesis (`tts.speed`). A vendor that lists it
+    /// is still sent a request with a speed of exactly 1.0, without the
+    /// `speed` field: 1.0 asks for nothing the vendor has to offer. Any
+    /// other speed is refused.
     Speed,
     /// A voice list (`tts.voices`).
     Voices,
@@ -70,7 +77,7 @@ impl Capability {
             Self::Prompt => "a prompt",
             Self::Segments => "segment timings",
             Self::WordTimestamps => "word timings",
-            Self::Speed => "a speaking speed",
+            Self::Speed => "a speaking speed other than 1.0",
             Self::Voices => "a voice list",
             Self::FormatWav => "WAV output",
             Self::FormatMp3 => "MP3 output",
@@ -98,8 +105,8 @@ pub struct VendorOptions {
     /// The OpenAI format has no endpoint that lists voices, so the lists are
     /// fixed here.
     pub voices: BTreeMap<String, Vec<Voice>>,
-    /// What the vendor does not offer. A request that needs one of these is
-    /// refused without being sent.
+    /// What the vendor does not offer, or accepts and ignores. A request
+    /// that needs one of these is refused without being sent.
     pub unsupported: BTreeSet<Capability>,
     /// The sample rate, in samples per second, of the PCM audio the vendor
     /// returns. The OpenAI format has no field that asks for a rate, so a
@@ -143,6 +150,39 @@ impl VendorOptions {
                 ))
             }
             _ => Ok(format),
+        }
+    }
+
+    /// Gives the speed to send for the speed a request sets, if any.
+    ///
+    /// A vendor that supports a speed is sent the request's speed as it is,
+    /// 1.0 included. A vendor that lists [`Capability::Speed`] as unsupported
+    /// is sent no speed: a request without one, or with a speed of 1.0, goes
+    /// out without the field, because 1.0 asks for the pace the vendor
+    /// speaks at anyway.
+    ///
+    /// The comparison with 1.0 is exact. 1.0 is represented exactly as an
+    /// `f32`, so a caller that writes 1.0 gets it, and a value that is only
+    /// near 1.0, such as 1.001, still asks for another pace and is refused.
+    /// A speed that is not a number is refused as well.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ErrorKind::UnsupportedCapability`] error when the vendor
+    /// lists a speed as unsupported and `requested` is any speed other than
+    /// 1.0.
+    pub(super) fn speed(&self, requested: Option<f32>) -> Result<Option<f32>, ProviderError> {
+        match requested {
+            Some(speed)
+                if speed == NORMAL_SPEED && self.unsupported.contains(&Capability::Speed) =>
+            {
+                Ok(None)
+            }
+            Some(_) => {
+                self.require(Capability::Speed)?;
+                Ok(requested)
+            }
+            None => Ok(None),
         }
     }
 

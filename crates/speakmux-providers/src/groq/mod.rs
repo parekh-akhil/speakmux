@@ -124,9 +124,14 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> OpenAiCompatible 
 /// The PCM rate is the adapter's default and is never used, because PCM is
 /// refused.
 ///
-/// A speaking speed is not listed as unsupported: Groq accepted a request
-/// that set one. The audio it returned was as long as the audio without a
-/// speed, so the manifest does not claim the capability.
+/// A speaking speed is refused too, for another reason: Groq accepted it and
+/// ignored it. On 2026-12-11 a request to the English model with a speed of
+/// 1.25, and one with 2.0, came back with status 200 and audio as long as
+/// the audio without a speed. That was a one-off check: no test repeats the
+/// call, and the Arabic model was not checked. A request that sets a speed
+/// other than 1.0 is therefore refused, for either model, and nothing is
+/// sent, so that a caller is not handed speech at a pace it did not ask for.
+/// A speed of 1.0 asks for nothing and is sent without the field.
 fn options() -> VendorOptions {
     let voices = |listed: [(&str, &str); 6], language: &str| {
         listed
@@ -142,7 +147,11 @@ fn options() -> VendorOptions {
             (ENGLISH_MODEL.to_owned(), voices(ENGLISH_VOICES, "en")),
             (ARABIC_MODEL.to_owned(), voices(ARABIC_VOICES, "ar")),
         ]),
-        unsupported: OUTPUT_FORMATS.into_iter().filter_map(lacking).collect(),
+        unsupported: OUTPUT_FORMATS
+            .into_iter()
+            .filter_map(lacking)
+            .chain([Capability::Speed])
+            .collect(),
         ..VendorOptions::default()
     }
 }

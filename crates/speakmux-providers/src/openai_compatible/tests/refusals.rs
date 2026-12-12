@@ -12,7 +12,7 @@ use speakmux_core::speech::{
 use speakmux_core::testkit::{ReplayServer, SttCase, TtsCase, replay, silent, unsupported};
 
 use super::super::{Capability, OpenAiCompatible, VendorOptions};
-use super::{WAV, answer, json_answer, provider_with, stt_request, tts_request};
+use super::{WAV, answer, json_answer, pairs, provider_with, stt_request, tts_request};
 
 /// The adapter refusing exactly `refused`, pointed at `server`.
 fn refusing(server: &ReplayServer, refused: &[Capability]) -> OpenAiCompatible {
@@ -106,6 +106,61 @@ async fn a_refused_speed_sends_nothing() {
 }
 
 #[tokio::test]
+async fn a_refused_speed_of_1_25_sends_nothing() {
+    let server = silent().await;
+    let provider = refusing(&server, &[Capability::Speed]);
+    let request = TtsRequest {
+        speed: Some(1.25),
+        ..tts_request()
+    };
+
+    let result = provider.synthesize(request).await;
+
+    assert_refused(result, &server, "a speed of 1.25");
+}
+
+#[tokio::test]
+async fn every_speed_but_exactly_1_is_refused_when_speed_is_unsupported() {
+    let server = silent().await;
+    let provider = refusing(&server, &[Capability::Speed]);
+    for speed in [0.5, 0.999, 1.001, 2.0, 0.0, -1.0, f32::NAN, f32::INFINITY] {
+        let request = TtsRequest {
+            speed: Some(speed),
+            ..tts_request()
+        };
+
+        let result = provider.synthesize(request).await;
+
+        assert_refused(result, &server, &format!("a speed of {speed}"));
+    }
+}
+
+#[tokio::test]
+async fn a_speed_of_1_is_not_refused_and_is_sent_without_a_speed_field() {
+    let server = replay(&answer(200, &[("content-type", "audio/wav")], WAV)).await;
+    let provider = refusing(&server, &[Capability::Speed]);
+    let request = TtsRequest {
+        speed: Some(1.0),
+        ..tts_request()
+    };
+
+    let speech = provider.synthesize(request).await.unwrap();
+
+    assert_eq!(speech.audio.as_ref(), WAV);
+    let mut fields = server.last_request().unwrap().fields();
+    fields.sort();
+    assert_eq!(
+        fields,
+        pairs(&[
+            ("input", "Hello there."),
+            ("model", "speech-test"),
+            ("response_format", "wav"),
+            ("voice", "ava"),
+        ])
+    );
+}
+
+#[tokio::test]
 async fn a_refused_voice_list_sends_nothing() {
     let server = silent().await;
     let provider = refusing(&server, &[Capability::Voices]);
@@ -173,7 +228,10 @@ async fn a_refusal_names_what_is_not_supported() {
 
     assert_eq!(error.kind(), ErrorKind::UnsupportedCapability);
     assert_eq!(error.code(), "unsupported_capability");
-    assert!(error.to_string().contains("speed"), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "this provider does not support a speaking speed other than 1.0"
+    );
 }
 
 #[tokio::test]

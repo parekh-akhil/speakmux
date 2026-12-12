@@ -167,12 +167,13 @@ Three things to know:
   | Field | What it holds |
   | --- | --- |
   | `voices` | The voices of each model, keyed by the model's id. `voices(model)` returns the list of that model, and an empty list for a model that is not a key. The OpenAI format has no endpoint that lists voices, so the lists are fixed in code. |
-  | `unsupported` | The capabilities the provider does not offer. The adapter refuses a request that needs one of them with an `UnsupportedCapability` error. It refuses locally: nothing is sent to the provider. |
+  | `unsupported` | The capabilities the provider does not offer, or accepts and ignores. The adapter refuses a request that needs one of them with an `UnsupportedCapability` error. It refuses locally: nothing is sent to the provider. A speaking speed of exactly 1.0 is the one exception: it is sent without the `speed` field. |
   | `pcm_sample_rate` | The sample rate of the PCM audio the provider returns. The default is 24000. A request for PCM at another rate is refused locally with an `UnsupportedFormat` error. |
 
   `VendorOptions::default()` supports everything and has no voices. List a
   capability as unsupported only when you have seen the provider reject it,
-  or when its documentation says clearly that it does not offer it.
+  when you have seen it accept the parameter and ignore it, or when its
+  documentation says clearly that it does not offer it.
 
 **The provider has its own wire format.** Write the adapter in the provider's
 folder. Implement the traits from `speakmux_core::speech`:
@@ -367,9 +368,19 @@ were not accepted, a missing plan and a spent quota are such rejections. Fix
 the account and call again. In every other case leave the capability
 `planned` and write what the provider answered in the note.
 
-Do the same when a call succeeds but the capability has no effect. Groq
-accepts a speaking speed and the speech takes as long as without it, so
-Groq's `tts.speed` is `planned` and its note says what was observed.
+A provider may also accept a parameter and ignore it: the call succeeds and
+the answer is the same as without the parameter. That capability is
+`unsupported` too, and the adapter refuses it locally, so that a caller does
+not get a result that is silently wrong. There is no rejection message to
+quote, so the note holds the observation instead: what was sent, what came
+back, on which model and on which date, and whether a test repeats the call.
+Do not write that the provider rejects it. Groq's `tts.speed` is an example:
+Groq accepted a speed of 1.25 and of 2.0, and the speech took as long as
+without one.
+
+When the parameter has a value that asks for nothing, the adapter does not
+refuse that value. A speaking speed of exactly 1.0 is sent without the
+`speed` field, even to a provider that lists `Capability::Speed`.
 
 ### 8. Call `provider_conformance!`
 
@@ -436,8 +447,9 @@ Now change the statuses in the manifest to what the tests show.
 - A capability with a passing `cap_` test and a passing live test becomes
   `partial`, with a note such as "Recorded and live checks pass; awaiting the
   end-to-end run."
-- A capability the provider refuses becomes `unsupported`, with a note that
-  says why.
+- A capability the provider refuses becomes `unsupported`, with the
+  provider's message in the note. A capability the provider accepts and
+  ignores becomes `unsupported` too, with the observation in the note.
 - Everything else stays `planned`, with a note that says what is known.
 - Set a model's `live_verified` date only if a live call to that model
   passed. If a capability was checked on one model only, say so in its note.
@@ -544,7 +556,7 @@ This is what `cargo xtask check-manifests` requires for each status:
 | `planned` | Not built yet, but intended. | A `note` that is not empty. No `live_verified` date. | Nothing. |
 | `partial` | Built with known gaps, or checked by recorded and live tests but not yet through the gateway. | A `note` that is not empty. | A compiled test named `cap_<section>_<key>`, and no test named `unsupported_<section>_<key>`. |
 | `done` | Built, and proven against the real provider through the gateway. | A `live_verified` date. A note is optional. | The same as `partial`. |
-| `unsupported` | The provider cannot do it, and speakmux does not emulate it. | A `note` that is not empty. No `live_verified` date. | A compiled test named `unsupported_<section>_<key>`, and no test named `cap_<section>_<key>`. |
+| `unsupported` | The provider cannot do it, or accepts the request and ignores it, and speakmux does not emulate it. | A `note` that is not empty. No `live_verified` date. | A compiled test named `unsupported_<section>_<key>`, and no test named `cap_<section>_<key>`. |
 
 Three common capabilities have other evidence, because they are not shown by
 one test:

@@ -24,8 +24,10 @@ dashboard are not built; the entries below are the parts that exist.
   generates the tests `cap_<section>_<key>` and `unsupported_<section>_<key>`.
 - The `openai_compatible` adapter for servers that use the OpenAI audio format. A vendor built on
   it states the voices of each of its models, the capabilities it does not support and its PCM
-  sample rate; a request for something it does not support is refused before it is sent. The
-  voice list is the list of the model asked about, and is empty for a model without one.
+  sample rate; a request for something it does not support is refused before it is sent. For a
+  vendor without a speaking speed, a speed of exactly 1.0 is not refused: the request is sent
+  without the `speed` field. The voice list is the list of the model asked about, and is empty
+  for a model without one.
 - The Groq provider. Speech to text (plain transcription, language hint, prompt, segment timings
   and word timings) and error mapping are `partial`: they pass against recorded answers and
   passed live on 2026-12-11, and wait for the end-to-end run through the gateway. Quota detection
@@ -40,9 +42,11 @@ dashboard are not built; the entries below are the parts that exist.
   on the Arabic model, and Groq rejected an Arabic voice for the English model; no test
   synthesizes with the other nine voices. MP3, Opus and PCM output are `unsupported`: Groq
   rejected them, and the provider refuses any format but WAV before a request is sent. A speaking
-  speed stays `planned`: Groq accepted one, but the speech took as long as without it. Splitting
-  long text stays `planned`. A new Groq account must accept the terms of the speech models in
-  Groq's console first.
+  speed is `unsupported` as well, though Groq did not reject it: on 2026-12-11 Groq accepted a
+  speed of 1.25 and of 2.0 on the English model, and the speech took as long as without one. The
+  provider refuses a speed other than 1.0 with `unsupported_capability` before a request is
+  sent; a speed of 1.0 is sent without the `speed` field. Splitting long text stays `planned`. A
+  new Groq account must accept the terms of the speech models in Groq's console first.
 - Live tests for Groq. They are ignored by default, read the key from `GROQ_API_KEY`, and save
   recordings only when `SPEAKMUX_RECORD` is `1`. The request id in an answer is replaced with
   zeros before it is saved, and an answer that cannot be cleaned with certainty is not saved. A
