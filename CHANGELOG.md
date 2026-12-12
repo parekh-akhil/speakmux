@@ -7,11 +7,37 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-There is no release yet. The gateway server, the configuration file, fallback chains and the
-dashboard are not built; the entries below are the parts that exist.
+There is no release yet. The gateway server and the dashboard are not built; the entries below
+are the parts that exist.
 
 ### Added
 
+- The configuration file, read by `speakmux_core::config`: provider entries, chains of steps, and
+  the routing sections `[retry]`, `[fallback]`, `[health]` and `[latency]`, each of which can be
+  set for the whole gateway and overridden on one chain. An unknown key, a missing key, a value of
+  the wrong type or out of range, and an entry written twice are errors with the file, the line
+  and the column. A credential is written `env:NAME`; a configuration value never holds the
+  secret, and an error does not repeat text that may be one. See `docs/configuration.md`.
+- A provider registry in `speakmux-providers`, which builds the adapters a configuration asks
+  for, one for each credential, and says which kinds of chain a provider kind serves. It knows
+  the kinds `groq` and `openai_compatible`.
+- Routing in `speakmux_core::routing`. Four parts, each with its own switch and tested alone: a
+  retry policy with exponential backoff, a fallback rule with a switch for each group of errors,
+  a health tracker with cooldowns, and a selector with the strategies `ordered`, `round_robin`
+  and `latency`. A chain engine composes them and enforces the deadline of each step and of the
+  chain. The engine is reached from tests only, because there is no server yet. See
+  `docs/routing.md`.
+- `speakmux check-config`, which checks a configuration file and prints the provider entries,
+  the chains and the value of every routing switch for every chain, with a mark that says where
+  each value comes from. It checks provider kinds and base URLs against the registry, says
+  whether each environment variable is set, and resolves and prints no secret.
+- `ProviderError::is_providers_fault`, which says whether a failure shows the provider itself to
+  be slow, unreachable or broken.
+- The error code `chain_kind_mismatch`, for a request sent to a chain of the other kind. Its HTTP
+  status is not decided yet.
+- Decision record 0005: retries, fallback, selection and health. It is accepted, and states the
+  rules as they are built.
+- The guides `docs/configuration.md` and `docs/routing.md`.
 - The provider interface in `speakmux-core`: speech-to-text and text-to-speech request and
   response types, the `SttProvider` and `TtsProvider` traits, and `ProviderError`, whose kinds
   map to the gateway's error codes. A credential is held as a secret and is left out of debug
@@ -88,6 +114,8 @@ dashboard are not built; the entries below are the parts that exist.
 
 ### Changed
 
+- Running `speakmux` without a command prints the help and exits with code 2. It used to print
+  nothing and exit with 0.
 - `cargo xtask check-manifests` takes its evidence from the list of tests compiled into
   `speakmux-providers`, not from a search of the source text. A manifest must have both `[stt]`
   and `[tts]`, each filled in or carrying a reason.

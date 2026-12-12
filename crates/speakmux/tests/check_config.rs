@@ -86,6 +86,18 @@ fn a_valid_file_prints_the_report_and_exits_with_zero() {
     assert!(ran.stdout.ends_with('\n') && !ran.stdout.ends_with("\n\n"));
 }
 
+/// The configuration page shows how the report starts. What it shows is
+/// the start of the golden report, line for line.
+#[test]
+fn the_report_the_configuration_page_shows_is_the_start_of_the_golden_report() {
+    let page = include_str!("../../../docs/configuration.md").replace("\r\n", "\n");
+    let (_, after) = page.split_once("```text\n").unwrap();
+    let (shown, _) = after.split_once("```").unwrap();
+
+    assert!(shown.lines().count() > 20, "the page shows a report");
+    assert!(golden().starts_with(shown), "{shown}");
+}
+
 /// The example of decision record 0005, which a test of the configuration
 /// holds to the text of the record, passes the whole check: its kinds exist
 /// and serve its chain.

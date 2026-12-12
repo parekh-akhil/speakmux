@@ -195,7 +195,8 @@ deadline of its own; a step without one has the chain's. A failed call is retrie
 backoff when the same request may succeed, and otherwise the chain moves to the next target or
 step; a key that was rejected or is out of quota, and a target that keeps failing, are skipped for
 a cooldown period. Each of these behaviours has its own switch. The rules are in
-[decision record 0005](adr/0005-routing-retries-and-health.md).
+[decision record 0005](adr/0005-routing-retries-and-health.md), and [routing.md](routing.md)
+walks through them with examples.
 
 A provider entry may hold several credentials, each one a target of its own. The entry's own
 strategy orders them, and after a failure the next credential is tried before the chain moves on
@@ -221,7 +222,8 @@ never compared across providers.
   `[fallback]`, `[health]`, `[latency]`), each of which can be set for the whole gateway and
   overridden on one chain. Anything the loader does not understand is an error with its file,
   line and column; nothing is ignored. `speakmux check-config` checks a file and prints what it
-  will do. Proxies, server settings and the dashboard are not built.
+  will do. [configuration.md](configuration.md) lists every field. Proxies, server settings and
+  the dashboard are not built.
 - A secret is referenced as `env:NAME` and is never written in `config.toml`. A provider entry
   needs at least one such reference today, so a provider without a key (a local engine) cannot be
   configured until the local-engine milestone. A `secrets.toml` with owner-only permissions is

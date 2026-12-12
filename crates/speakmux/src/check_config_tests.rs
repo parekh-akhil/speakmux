@@ -37,6 +37,32 @@ fn a_valid_text_gives_the_report() {
     );
 }
 
+/// Every example file shown in the guides passes the whole check, so a
+/// guide cannot show a file that would be refused.
+#[test]
+fn every_configuration_shown_in_the_guides_is_valid() {
+    let guides = [
+        (
+            "configuration.md",
+            include_str!("../../../docs/configuration.md"),
+        ),
+        ("routing.md", include_str!("../../../docs/routing.md")),
+    ];
+    for (guide, text) in guides {
+        let text = text.replace("\r\n", "\n");
+        let examples: Vec<&str> = text
+            .split("```toml\n")
+            .skip(1)
+            .filter_map(|after| after.split("```").next())
+            .collect();
+        assert!(examples.len() >= 2, "{guide} shows configuration files");
+        for example in examples {
+            let checked = check(example, guide, &nothing_set());
+            assert!(checked.is_ok(), "{guide}:\n{example}\n{checked:?}");
+        }
+    }
+}
+
 #[test]
 fn what_load_refuses_comes_first_and_alone() {
     // A value out of range and a kind no adapter has: the kind is checked
