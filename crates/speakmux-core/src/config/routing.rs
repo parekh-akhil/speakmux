@@ -14,7 +14,8 @@
 use std::time::Duration;
 
 /// Declares a routing section: the full type with its defaults, the override
-/// type with every field optional, and `with`, which merges the two.
+/// type with every field optional, `with`, which merges the two, and the
+/// lists of fields that a report on a configuration prints.
 macro_rules! section {
     (
         $(#[$config_doc:meta])*
@@ -48,6 +49,13 @@ macro_rules! section {
             pub fn with(&self, over: &$over) -> Self {
                 Self { $( $field: over.$field.unwrap_or(self.$field), )+ }
             }
+
+            /// Every field in the order of the declaration: its name as the
+            /// file writes it, and its value as the file would write it.
+            #[must_use]
+            pub fn fields(&self) -> Vec<(&'static str, String)> {
+                vec![ $( (stringify!($field), self.$field.to_string()), )+ ]
+            }
         }
 
         $(#[$over_doc])*
@@ -60,6 +68,18 @@ macro_rules! section {
                 )]
                 pub $field: Option<$ty>,
             )+
+        }
+
+        impl $over {
+            /// The names of the fields the table sets, as the file writes
+            /// them, in the order of the declaration.
+            #[must_use]
+            pub fn set(&self) -> Vec<&'static str> {
+                [ $( self.$field.map(|_| stringify!($field)), )+ ]
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            }
         }
     };
 }

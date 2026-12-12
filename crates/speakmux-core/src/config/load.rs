@@ -1,9 +1,10 @@
 //! Reading a configuration file.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use serde::Deserialize;
+use toml::Spanned;
 use toml::de::{DeTable, Deserializer};
 
 use super::chains::{self, Context};
@@ -60,6 +61,25 @@ pub fn load(text: &str, file_name: &str) -> Result<Config, ConfigErrors> {
         Some(errors) => Err(errors),
         None => Ok(config),
     }
+}
+
+/// Where the name of each provider entry is written in the text of a
+/// configuration file, by the name of the entry. A check that [`load`] does
+/// not make, such as whether an adapter exists for the `kind` of an entry,
+/// uses it to say where the entry is.
+///
+/// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
+/// read at all (it is not valid TOML, or it has an unknown key or a value of
+/// the wrong type) gives no position.
+#[must_use]
+pub fn provider_positions(text: &str) -> BTreeMap<String, Position> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
+    let place = |name: &Spanned<String>| Position::at(text, name.span().start);
+    providers
+        .keys()
+        .map(|name| (name.get_ref().clone(), place(name)))
+        .collect()
 }
 
 /// A problem that ends the reading: its kind, where it is, and a message.

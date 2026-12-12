@@ -53,3 +53,14 @@ impl fmt::Display for TargetId {
         }
     }
 }
+
+/// The targets that `written`, a target as a step writes it, stands for when
+/// its provider entry holds `credentials` credentials: one target for each,
+/// in the order of the entry's list. This is the one rule by which a chain
+/// and a report on a configuration expand a written target.
+#[must_use]
+pub fn expand(written: &TargetRef, credentials: usize) -> Vec<TargetId> {
+    (0..credentials)
+        .map(|credential| TargetId::of(written, credential))
+        .collect()
+}

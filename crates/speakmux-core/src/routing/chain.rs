@@ -16,7 +16,7 @@ use super::fallback::FallbackRule;
 use super::health::{HealthTracker, State};
 use super::retry::RetryPolicy;
 use super::select::Selector;
-use super::target::TargetId;
+use super::target::{TargetId, expand};
 use crate::config::{
     ChainConfig, ChainKind, Effective, LatencyConfig, MAX_MILLIS, StepConfig, Strategy, TargetRef,
 };
@@ -387,9 +387,7 @@ impl Build<'_> {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Written {
             selector: Selector::new(entry.strategy, self.latency),
-            ids: (0..providers.len())
-                .map(|credential| TargetId::of(target, credential))
-                .collect(),
+            ids: expand(target, providers.len()),
             providers,
         })
     }

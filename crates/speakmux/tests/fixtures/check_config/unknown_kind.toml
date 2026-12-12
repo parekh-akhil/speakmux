@@ -1,0 +1,13 @@
+[providers.mystery]
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1"]
+
+[providers.local]
+kind = "openai_compatible"
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_2"]
+
+[chains.default-stt]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.default-stt.steps]]
+targets = ["mystery/some-model", "local/whisper-small"]

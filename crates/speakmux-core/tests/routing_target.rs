@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::TargetRef;
-use speakmux_core::routing::target::TargetId;
+use speakmux_core::routing::target::{TargetId, expand};
 
 fn target(provider: &str, credential: usize, model: &str) -> TargetId {
     TargetId {
@@ -51,4 +51,17 @@ fn the_largest_credential_number_does_not_overflow() {
         target("groq", usize::MAX, "whisper").to_string(),
         format!("groq/whisper#{}", u128::try_from(usize::MAX).unwrap() + 1)
     );
+}
+
+#[test]
+fn a_written_target_expands_to_one_target_for_each_credential() {
+    let written = TargetRef::parse("groq/whisper").unwrap();
+
+    assert_eq!(expand(&written, 0), []);
+    assert_eq!(expand(&written, 1), [target("groq", 0, "whisper")]);
+    let three: Vec<String> = expand(&written, 3)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(three, ["groq/whisper", "groq/whisper#2", "groq/whisper#3"]);
 }

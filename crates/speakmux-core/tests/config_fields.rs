@@ -1,0 +1,135 @@
+//! What a report on a configuration reads: the fields of each routing
+//! section by the names the file uses, the fields a chain sets, and where a
+//! provider entry is written.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use speakmux_core::config::{
+    FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
+    Position, RetryConfig, RetryOverride, load, provider_positions,
+};
+
+fn owned(fields: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
+    fields
+        .iter()
+        .map(|(name, value)| (*name, (*value).to_owned()))
+        .collect()
+}
+
+#[test]
+fn the_fields_of_each_section_have_the_names_and_the_defaults_of_the_file() {
+    assert_eq!(
+        RetryConfig::default().fields(),
+        owned(&[
+            ("enabled", "true"),
+            ("max_attempts", "2"),
+            ("base_delay_ms", "250"),
+            ("max_delay_ms", "5000"),
+            ("honor_retry_after", "true"),
+        ])
+    );
+    assert_eq!(
+        FallbackConfig::default().fields(),
+        owned(&[
+            ("enabled", "true"),
+            ("on_auth", "true"),
+            ("on_quota", "true"),
+            ("on_too_large", "true"),
+            ("on_unsupported", "true"),
+            ("on_provider_error", "true"),
+        ])
+    );
+    assert_eq!(
+        HealthConfig::default().fields(),
+        owned(&[
+            ("enabled", "true"),
+            ("quota_cooldown_ms", "60000"),
+            ("auth_cooldown_ms", "600000"),
+            ("failure_threshold", "3"),
+            ("failure_cooldown_ms", "30000"),
+            ("max_cooldown_ms", "300000"),
+        ])
+    );
+    assert_eq!(
+        LatencyConfig::default().fields(),
+        owned(&[("weight", "0.2"), ("explore_one_in", "10")])
+    );
+}
+
+#[test]
+fn the_fields_show_the_values_a_file_set() {
+    let text = "[retry]\nenabled = false\nmax_attempts = 7\n\n[latency]\nweight = 1.0\n";
+    let config = load(text, "config.toml").unwrap();
+
+    let retry = config.retry.fields();
+    assert_eq!(retry[0], ("enabled", "false".to_owned()));
+    assert_eq!(retry[1], ("max_attempts", "7".to_owned()));
+    assert_eq!(config.latency.fields()[0], ("weight", "1".to_owned()));
+    // Every name of a section is a key the file accepts.
+    for (name, value) in retry {
+        let written = format!("[retry]\n{name} = {value}\n");
+        assert!(load(&written, "config.toml").is_ok(), "{written}");
+    }
+}
+
+#[test]
+fn an_override_names_the_fields_it_sets() {
+    assert!(RetryOverride::default().set().is_empty());
+    assert!(FallbackOverride::default().set().is_empty());
+    assert!(HealthOverride::default().set().is_empty());
+    assert!(LatencyOverride::default().set().is_empty());
+
+    let retry = RetryOverride {
+        max_delay_ms: Some(5_000),
+        enabled: Some(true),
+        ..RetryOverride::default()
+    };
+    assert_eq!(retry.set(), ["enabled", "max_delay_ms"]);
+
+    let text = "[providers.p]\ncredentials = [\"env:A\"]\n\n[chains.c]\nkind = \"stt\"\n\
+                deadline_ms = 10\n\n[[chains.c.steps]]\ntargets = [\"p/m\"]\n\n\
+                [chains.c.fallback]\non_auth = false\n\n[chains.c.health]\n\
+                failure_threshold = 3\nenabled = true\n";
+    let config = load(text, "config.toml").unwrap();
+    let chain = &config.chains["c"];
+    assert_eq!(chain.fallback.set(), ["on_auth"]);
+    assert_eq!(chain.health.set(), ["enabled", "failure_threshold"]);
+    assert!(chain.retry.set().is_empty());
+    assert!(chain.latency.set().is_empty());
+}
+
+#[test]
+fn a_provider_entry_is_found_where_its_name_is_written() {
+    let text = "[retry]\nenabled = true\n\n[providers.groq]\ncredentials = [\"env:A\"]\n\n\
+                [providers]\nlocal = { credentials = [\"env:B\"] }\n";
+
+    let positions = provider_positions(text);
+
+    assert_eq!(positions.len(), 2);
+    assert_eq!(
+        positions["groq"],
+        Position {
+            line: 4,
+            column: 12
+        }
+    );
+    assert_eq!(positions["local"], Position { line: 8, column: 1 });
+    // A byte-order mark is not counted, as in the errors of `load`.
+    let marked = format!(
+        "\u{feff}{}",
+        "[providers.groq]\ncredentials = [\"env:A\"]\n"
+    );
+    assert_eq!(
+        provider_positions(&marked)["groq"],
+        Position {
+            line: 1,
+            column: 12
+        }
+    );
+}
+
+#[test]
+fn a_file_that_cannot_be_read_has_no_provider_positions() {
+    assert!(provider_positions("").is_empty());
+    assert!(provider_positions("[providers.groq").is_empty());
+    assert!(provider_positions("[providers.groq]\nnot_a_key = 1\n").is_empty());
+}

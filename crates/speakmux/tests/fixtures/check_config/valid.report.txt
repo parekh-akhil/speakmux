@@ -1,0 +1,89 @@
+Providers (2)
+
+  groq
+    kind = "groq"
+    strategy = "round_robin"
+    credentials: 2
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_2 is not set
+
+  local
+    kind = "openai_compatible"
+    base_url = "http://127.0.0.1:8000/v1"
+    strategy = "ordered"
+    credentials: 1
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
+
+Chains (2)
+
+  default-stt
+    kind = "stt"
+    deadline_ms = 20000
+    step 1
+      strategy = "latency"
+      deadline_ms = 8000
+      targets: 2
+        groq/whisper-large-v3-turbo: 2 credentials (groq/whisper-large-v3-turbo, groq/whisper-large-v3-turbo#2)
+        local/whisper-small: 1 credential
+    step 2
+      strategy = "ordered"
+      deadline_ms = 20000  (the chain's)
+      targets: 1
+        local/whisper-small: 1 credential
+    [retry]
+      enabled = true
+      max_attempts = 3  (changed from 2)
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = false  (changed from true, set on this chain)
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true  (set on this chain)
+      quota_cooldown_ms = 60000  (set on this chain)
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]
+      weight = 0.2
+      explore_one_in = 20  (changed from 10, set on this chain)
+
+  default-tts
+    kind = "tts"
+    deadline_ms = 30000
+    step 1
+      strategy = "ordered"
+      deadline_ms = 30000  (the chain's)
+      targets: 1
+        groq/canopylabs/orpheus-v1-english: 2 credentials (groq/canopylabs/orpheus-v1-english, groq/canopylabs/orpheus-v1-english#2)
+    [retry]
+      enabled = true
+      max_attempts = 3  (changed from 2)
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 45000  (changed from 60000)
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+Environment variables not set (2 of 3): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
