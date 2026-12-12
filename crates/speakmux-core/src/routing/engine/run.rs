@@ -34,10 +34,11 @@ enum Next {
 /// The time of one step for one request.
 #[derive(Clone, Copy)]
 struct Window {
-    /// The whole time a step gives: its deadline.
+    /// The whole time of the step: what it had when it started, which is
+    /// its deadline or what the chain had left, whichever is shorter.
     whole: Duration,
     /// When the step's time is over for this request: `whole` after the
-    /// step started, or the chain's deadline when that comes first.
+    /// step started.
     end: Instant,
 }
 
@@ -89,9 +90,10 @@ impl<'a, P, T> Run<'a, P, T> {
 
     /// The time of `step`, if the step starts now.
     fn window(&self, step: &Step<P>) -> Window {
+        let end = (self.now + step.deadline).min(self.end);
         Window {
-            whole: step.deadline,
-            end: (self.now + step.deadline).min(self.end),
+            whole: end.saturating_duration_since(self.now),
+            end,
         }
     }
 
@@ -194,9 +196,10 @@ impl<'a, P, T> Run<'a, P, T> {
 
     /// Makes one call, cut when the time of `window` is over, and records
     /// how it went: in the trace, and with health and the selectors. They
-    /// get the latency of an answer; of a failure the time the call was
-    /// given and whether it was the provider's fault; and of a call that
-    /// was cut the time it was given and the whole time of the step.
+    /// get the latency of an answer; of a failure the error, or the whole
+    /// time of the step and whether the error says it is the provider's
+    /// fault; and of a call that was cut the time it was given and the
+    /// whole time of the step.
     async fn call_once(&mut self, pick: Pick<'a, P>, window: Window) -> Result<T, ProviderError> {
         let began = self.now;
         let had = window.end.saturating_duration_since(began);
@@ -215,9 +218,9 @@ impl<'a, P, T> Run<'a, P, T> {
             }
             Ok(Err(error)) => {
                 health.record_failure(pick.id, &error, began, self.now);
-                let fault = providers_fault(&error);
-                of_step.record_failure(pick.key, had, fault);
-                of_key.record_failure(pick.id, had, fault);
+                let fault = error.is_providers_fault();
+                of_step.record_failure(pick.key, window.whole, fault);
+                of_key.record_failure(pick.id, window.whole, fault);
                 Err(error)
             }
             Err(_) => {
@@ -273,33 +276,6 @@ impl<'a, P, T> Run<'a, P, T> {
                 attempts: self.attempts,
             }
         }
-    }
-}
-
-/// The first HTTP status that says the provider's server failed, and not
-/// that the request was refused.
-const SERVER_FAILED: u16 = 500;
-
-/// Whether `error` shows the target to be slow or broken, so that the
-/// `latency` strategy counts the failed call as one that took all the time
-/// it was allowed: a timeout, a connection that failed, or an error status
-/// of the provider's server (or an error without a status). Every other
-/// failure is about the request, the key or the account, and says nothing
-/// of the target's speed.
-fn providers_fault(error: &ProviderError) -> bool {
-    // No arm for "any other kind": a kind that is added does not compile
-    // until it is placed here.
-    match error.kind() {
-        ErrorKind::Timeout | ErrorKind::Transport => true,
-        ErrorKind::Upstream => error.status().is_none_or(|status| status >= SERVER_FAILED),
-        ErrorKind::Auth
-        | ErrorKind::Quota
-        | ErrorKind::UnsupportedCapability
-        | ErrorKind::UnsupportedLanguage
-        | ErrorKind::UnsupportedFormat
-        | ErrorKind::InputTooLarge
-        | ErrorKind::InvalidRequest
-        | ErrorKind::InvalidResponse => false,
     }
 }
 

@@ -117,6 +117,28 @@ fn a_wait_of_zero_from_the_provider_leaves_the_target_available() {
     tracker.record_failure(&one(), &failure, start, start);
 
     assert_eq!(tracker.state(&one(), start), State::Available);
+    assert_eq!(tracker.tracked(), 0, "no cooldown began, so none is kept");
+}
+
+/// A wait of zero is no cooldown, so it is not the start of one either:
+/// failures of calls that began before it are counted as before.
+#[test]
+fn a_wait_of_zero_does_not_hide_the_failures_of_calls_that_began_before_it() {
+    let start = Instant::now();
+    let tracker = tracker();
+    let failure = error(ErrorKind::Quota).with_retry_after(Duration::ZERO);
+    let second = Duration::from_secs(1);
+    fail(&tracker, &one(), 2, start);
+
+    tracker.record_failure(&one(), &failure, start, start + second);
+    // A call that began before the quota error and failed after it: the
+    // third failure in a row.
+    tracker.record_failure(&one(), &timeout(), start, start + second * 2);
+
+    assert_eq!(
+        tracker.state(&one(), start + second * 2),
+        cooling(start + second * 2 + FIRST, Cause::Failures)
+    );
 }
 
 #[test]

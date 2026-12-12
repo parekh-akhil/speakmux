@@ -3,7 +3,7 @@
 
 use super::error::Findings;
 use super::raw::{RawFallback, RawHealth, RawLatency, RawRetry};
-use super::values::{Bound, count, millis, ordered, weight};
+use super::values::{Bound, MIN_EXPLORE_ONE_IN, count, count_from, millis, ordered, weight};
 use super::{
     FallbackOverride, HealthConfig, HealthOverride, LatencyOverride, RetryConfig, RetryOverride,
 };
@@ -77,8 +77,9 @@ pub(super) fn health(raw: &RawHealth, base: &HealthConfig, out: &mut Findings) -
 
 /// What a `[latency]` table sets.
 pub(super) fn latency(raw: &RawLatency, out: &mut Findings) -> LatencyOverride {
+    let explore_one_in = raw.explore_one_in.as_ref();
     LatencyOverride {
         weight: weight(raw.weight.as_ref(), "weight", out),
-        explore_one_in: count(raw.explore_one_in.as_ref(), "explore_one_in", out),
+        explore_one_in: count_from(MIN_EXPLORE_ONE_IN, explore_one_in, "explore_one_in", out),
     }
 }

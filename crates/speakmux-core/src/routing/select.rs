@@ -19,19 +19,18 @@ use std::time::Duration;
 
 use super::target::TargetId;
 use super::time::Jitter;
-use crate::config::{LatencyConfig, MAX_MILLIS, Strategy};
+use crate::config::{LatencyConfig, MAX_MILLIS, MIN_EXPLORE_ONE_IN, Strategy};
 
 /// The longest time a call is recorded with: the longest time a deadline of
 /// the configuration can be. A longer one is a mistake of the caller, and
 /// held to this it cannot keep a target at the end for good.
 const LONGEST_SAMPLE: Duration = Duration::from_millis(MAX_MILLIS);
 
-/// What the `latency` strategy knows of one target. The order of the cases
-/// is the order in which targets are tried.
+/// What the `latency` strategy knows of a target that was called. A target
+/// that was never called has no such value: it is tried first, so that it
+/// gets measured.
 #[derive(Debug, Clone, Copy)]
 enum Known {
-    /// Never called: tried first, so that it gets measured.
-    Untried,
     /// Answered at least once: the moving average of its calls, in seconds.
     Measured(f64),
     /// Called, and has never answered. It has no average, so there is
@@ -39,24 +38,22 @@ enum Known {
     Failed,
 }
 
-impl Known {
-    /// The place of the case among the three.
-    fn rank(self) -> u8 {
-        match self {
-            Self::Untried => 0,
-            Self::Measured(_) => 1,
-            Self::Failed => 2,
-        }
+/// The place of a target among the three groups the `latency` strategy
+/// tries in order: never called, measured, failed and never answered.
+fn rank(known: Option<Known>) -> u8 {
+    match known {
+        None => 0,
+        Some(Known::Measured(_)) => 1,
+        Some(Known::Failed) => 2,
     }
+}
 
-    /// Which of two targets is tried first. Two measured ones compare by
-    /// their averages; the comparison is total, so no value can upset a
-    /// sort.
-    fn compare(self, other: Self) -> Ordering {
-        match (self, other) {
-            (Self::Measured(a), Self::Measured(b)) => a.total_cmp(&b),
-            _ => self.rank().cmp(&other.rank()),
-        }
+/// Which of two targets is tried first. Two measured ones compare by their
+/// averages; the comparison is total, so no value can upset a sort.
+fn compare(one: Option<Known>, other: Option<Known>) -> Ordering {
+    match (one, other) {
+        (Some(Known::Measured(a)), Some(Known::Measured(b))) => a.total_cmp(&b),
+        _ => rank(one).cmp(&rank(other)),
     }
 }
 
@@ -90,8 +87,11 @@ impl Known {
 ///   its like, until an answer gives it a first measurement. Otherwise a
 ///   target that never works would be tried first on every request.
 /// - A failure that is the provider's fault changes the average like a call
-///   that took the whole time it was allowed. So a target that is fast when
+///   that took the whole time of its step. So a target that is fast when
 ///   it answers and often times out does not keep a fast average.
+/// - A failure never lowers an average. Where the average is already
+///   longer than the whole time of the step, the failure counts as a call
+///   of the average, and the average stays where it is.
 /// - A failure never starts an average. A target without one has nothing a
 ///   failure could raise, and it is already tried last; the time it was
 ///   allowed is dropped, and its first answer is its first measurement,
@@ -105,8 +105,10 @@ impl Known {
 /// therefore first on one call in `explore_one_in`; with one target nothing
 /// changes. The jitter decides which call explores: the one for which the
 /// fraction it draws is below `1 / explore_one_in`. A test forces either
-/// branch with a fixed jitter. With `explore_one_in` at 1 every call
-/// explores and the jitter is not asked.
+/// branch with a fixed jitter. The configuration refuses an
+/// `explore_one_in` below [`MIN_EXPLORE_ONE_IN`]: with 1 every call would
+/// explore and the fastest target would never be first. A lower value
+/// built in code is held to that lowest one.
 ///
 /// The selector holds one small value per target that was called. Targets
 /// come from the configuration, so the memory is bounded by the
@@ -119,8 +121,8 @@ pub struct Selector {
     explore_one_in: u32,
     /// How many round-robin orders were given, or how many calls explored.
     turn: AtomicUsize,
-    /// What is known of each target that was called: [`Known::Measured`] or
-    /// [`Known::Failed`]. A target that is not here is [`Known::Untried`].
+    /// What is known of each target that was called. A target that is not
+    /// here was never called.
     known: Mutex<HashMap<TargetId, Known>>,
 }
 
@@ -131,7 +133,8 @@ impl Selector {
     /// The configuration keeps `weight` above 0 and at most 1. A weight
     /// outside that range is held to it, and one that is not a number counts
     /// as 1, so that an average is always a time between the shortest and
-    /// the longest one recorded.
+    /// the longest one recorded. An `explore_one_in` below
+    /// [`MIN_EXPLORE_ONE_IN`] is held to it in the same way.
     #[must_use]
     pub fn new(strategy: Strategy, latency: &LatencyConfig) -> Self {
         let weight = if latency.weight.is_nan() {
@@ -142,7 +145,7 @@ impl Selector {
         Self {
             strategy,
             weight,
-            explore_one_in: latency.explore_one_in,
+            explore_one_in: latency.explore_one_in.max(MIN_EXPLORE_ONE_IN),
             turn: AtomicUsize::new(0),
             known: Mutex::new(HashMap::new()),
         }
@@ -194,37 +197,40 @@ impl Selector {
         let mut known = self.lock();
         let average = match known.get(target) {
             Some(Known::Measured(average)) => self.mixed(*average, sample),
-            Some(Known::Failed | Known::Untried) | None => sample,
+            Some(Known::Failed) | None => sample,
         };
         known.insert(target.clone(), Known::Measured(average));
     }
 
-    /// Records that a call to `target` failed. `budget` is the time the
-    /// call was allowed, and `providers_fault` says whether the failure
-    /// shows the target to be slow or broken (a timeout, a connection that
-    /// failed, an error of the provider's server) and not the request or
-    /// the account to be at fault. The caller decides that; the selector
-    /// knows no error kind.
+    /// Records that a call to `target` failed. `whole` is the whole time of
+    /// the step the call was made in, and `providers_fault` says whether the
+    /// failure shows the target to be slow or broken (a timeout, a
+    /// connection that failed, an error of the provider's server) and not
+    /// the request or the account to be at fault. The caller passes that
+    /// in; the selector knows no error kind.
     ///
     /// A target that has never answered is marked as called and is from
     /// then on tried after every measured target. For a measured target, a
     /// failure that is the provider's fault changes the average like a call
-    /// that took `budget`, held to the longest deadline the configuration
-    /// allows; any other failure leaves the average as it is.
+    /// that took `whole`, held to the longest deadline the configuration
+    /// allows, or like a call that took the average itself when that is
+    /// longer: a failure never lowers an average, so a target cannot look
+    /// faster for having failed. Any other failure leaves the average as it
+    /// is.
     ///
     /// Only the `latency` strategy keeps anything; with `ordered` and
     /// `round_robin` this does nothing.
-    pub fn record_failure(&self, target: &TargetId, budget: Duration, providers_fault: bool) {
+    pub fn record_failure(&self, target: &TargetId, whole: Duration, providers_fault: bool) {
         if self.strategy != Strategy::Latency {
             return;
         }
         let mut known = self.lock();
         let after = match known.get(target) {
             Some(Known::Measured(average)) if providers_fault => {
-                Known::Measured(self.mixed(*average, seconds(budget)))
+                Known::Measured(self.mixed(*average, seconds(whole).max(*average)))
             }
             Some(Known::Measured(_) | Known::Failed) => return,
-            Some(Known::Untried) | None => Known::Failed,
+            None => Known::Failed,
         };
         known.insert(target.clone(), after);
     }
@@ -233,10 +239,10 @@ impl Selector {
     /// time was over. The call was given `had`, and `whole` is the whole
     /// time of the step it was made in.
     ///
-    /// When `had` is no less than `whole`, the target had all the time a
-    /// step gives and did not answer: that is recorded like a failure that
-    /// is the provider's fault and was allowed `had`
-    /// ([`record_failure`](Self::record_failure)). A call that got what an
+    /// When `had` is no less than `whole`, the target had all the time of
+    /// the step and did not answer: that is recorded like a failure that is
+    /// the provider's fault ([`record_failure`](Self::record_failure)), and
+    /// like it never lowers an average. A call that got what an
     /// earlier call of the step left over was cut for want of time. It says
     /// nothing about its target and changes nothing: no average, and a
     /// target that was never called still counts as never called.
@@ -245,7 +251,7 @@ impl Selector {
     /// `round_robin` this does nothing.
     pub fn record_cut(&self, target: &TargetId, had: Duration, whole: Duration) {
         if had >= whole {
-            self.record_failure(target, had, true);
+            self.record_failure(target, whole, true);
         }
     }
 
@@ -285,20 +291,20 @@ impl Selector {
 
     /// Whether this call of the `latency` strategy explores.
     fn explores(&self, jitter: &dyn Jitter) -> bool {
-        self.explore_one_in <= 1 || jitter.fraction() < 1.0 / f64::from(self.explore_one_in)
+        jitter.fraction() < 1.0 / f64::from(self.explore_one_in)
     }
 
     /// The places of `targets` in latency order: by what is known of each,
     /// and by rising average among the measured ones. Equal ones stay in
     /// written order.
     fn fastest_first(&self, targets: &[TargetId]) -> Vec<usize> {
-        let mut placed: Vec<(usize, Known)> = {
+        let mut placed: Vec<(usize, Option<Known>)> = {
             let known = self.lock();
-            let of = |target: &TargetId| known.get(target).copied().unwrap_or(Known::Untried);
+            let of = |target: &TargetId| known.get(target).copied();
             targets.iter().map(of).enumerate().collect()
         };
         // The sort keeps equal places in their order.
-        placed.sort_by(|(_, a), (_, b)| a.compare(*b));
+        placed.sort_by(|(_, a), (_, b)| compare(*a, *b));
         placed.into_iter().map(|(place, _)| place).collect()
     }
 

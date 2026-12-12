@@ -102,6 +102,31 @@ fn a_failure_that_is_the_providers_fault_counts_as_a_call_of_the_time_allowed() 
     assert_eq!(selector.order(&targets, &STAY), [0, 1]);
 }
 
+/// A failure late in a step comes with little time: mixed in as it is, it
+/// would make the target that just failed look faster.
+#[test]
+fn a_failure_never_lowers_an_average() {
+    let micros = Duration::from_micros;
+    let selector = selector(Strategy::Latency);
+    let targets = targets(3);
+    selector.record(&targets[0], millis(2_000));
+    selector.record(&targets[1], millis(1_800));
+    assert_eq!(selector.order(&targets[..2], &STAY), [1, 0]);
+
+    // 0.2 x 100 + 0.8 x 2000 would be 1620, ahead of 1800.
+    selector.record_failure(&targets[0], millis(100), true);
+
+    assert_eq!(selector.order(&targets[..2], &STAY), [1, 0]);
+    // The average did not drop at all: a target just under 2000 ms is
+    // still ahead of it.
+    selector.record(&targets[2], micros(1_999_999));
+    assert_eq!(selector.order(&targets, &STAY), [1, 2, 0]);
+
+    // The same for a call that was cut after the whole of a short step.
+    selector.record_cut(&targets[0], millis(100), millis(100));
+    assert_eq!(selector.order(&targets, &STAY), [1, 2, 0]);
+}
+
 #[test]
 fn a_target_that_is_fast_and_then_times_out_falls_behind_a_steady_one() {
     let selector = selector(Strategy::Latency);

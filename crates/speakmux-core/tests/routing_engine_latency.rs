@@ -68,8 +68,56 @@ async fn a_failure_that_is_not_the_providers_fault_leaves_the_latency_alone() {
     assert_eq!(outcomes(&fourth.attempts), [("two/m".to_owned(), "ok")]);
 }
 
-/// A call that times out counts as one that took the time it was allowed,
-/// which is what is left of the step's deadline when it starts.
+/// A target that fails late in a step, with little of the step left, does
+/// not look faster for it: the failure counts as a call of the whole time
+/// of the step, and never as one shorter than the target's average.
+#[tokio::test(start_paused = true)]
+async fn a_failure_with_little_time_left_does_not_make_its_target_look_fast() {
+    let a = Fake::new(
+        "a",
+        [
+            ok_after(2_000),
+            fail_after(50, ErrorKind::Transport),
+            ok_after(2_000),
+        ],
+    );
+    let b = Fake::new(
+        "b",
+        [
+            ok_after(1_800),
+            fail_after(2_900, ErrorKind::InputTooLarge),
+            ok_after(1_800),
+        ],
+    );
+    let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
+    let chain = stt_chain(
+        vec![step(&["one/m", "two/m"], Strategy::Latency, Some(3_000))],
+        &plain(),
+        &providers,
+    );
+
+    // `one` is measured at 2000 ms and `two` at 1800 ms.
+    chain.transcribe(stt_request(), &STAY).await.unwrap();
+    chain.transcribe(stt_request(), &STAY).await.unwrap();
+    // `two` is first and fails after 2900 ms, which is not its fault. `one`
+    // has the 100 ms that are left and fails after 50 ms of them.
+    let third = chain.transcribe(stt_request(), &STAY).await.unwrap_err();
+    assert_eq!(
+        outcomes(third.attempts()),
+        [
+            ("two/m".to_owned(), "input_too_large"),
+            ("one/m".to_owned(), "provider_error")
+        ]
+    );
+
+    // Recorded as 100 ms or 50 ms, `one` would now be first.
+    let fourth = chain.transcribe(stt_request(), &STAY).await.unwrap();
+    assert_eq!(outcomes(&fourth.attempts), [("two/m".to_owned(), "ok")]);
+    assert_eq!(a.calls(), 2);
+}
+
+/// A call that times out counts as one that took the whole time of its
+/// step.
 #[tokio::test(start_paused = true)]
 async fn a_call_that_times_out_counts_as_slow_for_the_time_it_was_allowed() {
     let a = Fake::new(

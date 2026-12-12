@@ -22,9 +22,7 @@ pub const DEFAULT_PATH: &str = "config.toml";
 /// and exit code 1. The path is printed as it was given.
 pub fn run(path: &Path) -> ExitCode {
     let shown = path.display().to_string();
-    let outcome = std::fs::read_to_string(path)
-        .map_err(|error| vec![unreadable(&shown, &error)])
-        .and_then(|text| check(&text, &shown, &ProcessEnv));
+    let outcome = read(path, &shown).and_then(|text| check(&text, &shown, &ProcessEnv));
     let printed = match &outcome {
         Ok(report) => io::stdout().lock().write_all(report.as_bytes()),
         Err(problems) => {
@@ -43,8 +41,20 @@ pub fn run(path: &Path) -> ExitCode {
     }
 }
 
+/// The text of the file at `path`, or the one problem that it could not be
+/// read, with the path as `shown`. A directory is told apart before it is
+/// read, because reading one fails with another error on each platform.
+fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
+    if path.is_dir() {
+        let problem =
+            format!("{shown}: this is a directory; `--config <PATH>` names the file to check");
+        return Err(vec![problem]);
+    }
+    std::fs::read_to_string(path).map_err(|error| vec![unreadable(shown, &error)])
+}
+
 /// Checks `text`, the content of the file shown as `file`. The report says
-/// of each variable whether `env` has it; no secret is read.
+/// of each variable whether `env` has it; no secret is resolved or printed.
 ///
 /// # Errors
 ///
@@ -152,7 +162,7 @@ fn wrong_side(
 
 /// The problem of a file that could not be read. The message of the
 /// operating system differs between platforms, so a missing file, the
-/// common case, has a message of its own.
+/// common case, has a message of its own, as a directory has.
 fn unreadable(file: &str, error: &io::Error) -> String {
     match error.kind() {
         io::ErrorKind::NotFound => {

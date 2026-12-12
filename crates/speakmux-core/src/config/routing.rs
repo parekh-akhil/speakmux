@@ -218,7 +218,8 @@ section! {
         weight: f64 = 0.2,
         /// One request in this many tries first a target other than the
         /// fastest, each of the others in its turn, so that a target that
-        /// became faster is noticed; from 1 to 1000. Default 10.
+        /// became faster is noticed; from 2 to 1000. With 1 the fastest
+        /// target would never be first, so 1 is refused. Default 10.
         explore_one_in: u32 = 10,
     }
 }

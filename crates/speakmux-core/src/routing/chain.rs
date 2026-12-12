@@ -22,9 +22,8 @@ use crate::config::{
 };
 use crate::speech::{SttProvider, TtsProvider};
 
-/// The longest deadline the configuration allows. A longer one in a
-/// configuration value that was not loaded from a file is held to it, so
-/// that adding a deadline to the time of the clock cannot overflow.
+/// The longest deadline a configuration file may hold. A longer one, built
+/// in code, is held to it, so that adding it to the clock cannot overflow.
 const LONGEST_DEADLINE: Duration = Duration::from_millis(MAX_MILLIS);
 
 /// One built provider: the adapter of one provider entry, sending one of the
@@ -92,10 +91,9 @@ impl Providers {
 
 /// Why a chain could not be built.
 ///
-/// The messages repeat the name of the chain, the name of a provider entry
-/// and a model. All three come from the configuration, which
-/// [`load`](crate::config::load) has checked to be ordinary names and a
-/// model without hidden characters. No message holds a credential.
+/// The messages repeat the name of the chain, of a provider entry and a
+/// model, all from the configuration, which [`load`](crate::config::load)
+/// has checked to hold no hidden character. No message holds a credential.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ChainBuildError {
     /// The chain has no step, or one of its steps has no target.
@@ -354,7 +352,6 @@ impl Build<'_> {
             .map(|target| self.written(target, side))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Step {
-            // The rule for the time of a step is the configuration's.
             deadline: step.deadline_or(self.config).min(LONGEST_DEADLINE),
             selector: Selector::new(step.strategy, self.latency),
             keys: step

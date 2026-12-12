@@ -15,9 +15,9 @@ use crate::config::TargetRef;
 /// first credential of the entry. For a later credential it adds `#` and the
 /// number of the credential counted from 1: the second credential of `groq`
 /// with the model `whisper-large-v3` prints as `groq/whisper-large-v3#2`.
-/// This is the form a `chain_exhausted` message and `check-config` show. It
-/// is made of the entry name, the model and a number, and never of a
-/// credential.
+/// This is the form a `chain_exhausted` message and the attempts of a
+/// request show. It is made of the entry name, the model and a number, and
+/// never of a credential.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TargetId {
     /// The name of the provider entry in the configuration.

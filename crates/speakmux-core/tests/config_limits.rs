@@ -23,11 +23,11 @@ const MILLIS: [(&str, &str); 6] = [
     ("health", "max_cooldown_ms"),
 ];
 
-/// Every field that holds a count.
-const COUNTS: [(&str, &str); 3] = [
-    ("retry", "max_attempts"),
-    ("health", "failure_threshold"),
-    ("latency", "explore_one_in"),
+/// Every field that holds a count, with its lowest value.
+const COUNTS: [(&str, &str, u32); 3] = [
+    ("retry", "max_attempts", 1),
+    ("health", "failure_threshold", 1),
+    ("latency", "explore_one_in", 2),
 ];
 
 #[test]
@@ -73,14 +73,15 @@ fn a_time_above_a_day_is_out_of_range() {
 
 #[test]
 fn a_count_above_a_thousand_is_out_of_range() {
-    for (section, field) in COUNTS {
+    for (section, field, lowest) in COUNTS {
         let error = single(
             &format!("[{section}]\n{field} = 1001\n"),
             ConfigErrorKind::OutOfRange,
             2,
         );
         assert!(error.message.contains(field), "{error}");
-        assert!(error.message.contains("from 1 to 1000"), "{error}");
+        let range = format!("from {lowest} to 1000");
+        assert!(error.message.contains(&range), "{error}");
     }
 }
 

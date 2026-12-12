@@ -110,26 +110,86 @@ fn a_default_value_has_no_mark() {
     );
 }
 
+/// A mark says where a value comes from: the default, the gateway's
+/// section or the chain's own table.
 #[test]
-fn a_changed_value_and_a_value_set_on_the_chain_are_marked() {
-    let more = "[retry]\nmax_attempts = 5\nbase_delay_ms = 250\n\n[fallback]\nenabled = false\n\n\
+fn a_mark_names_the_default_the_gateway_and_the_chain() {
+    let more = "[retry]\nmax_attempts = 5\nbase_delay_ms = 250\nmax_delay_ms = 7000\n\n\
+                [fallback]\nenabled = false\n\n[health]\nfailure_threshold = 4\n\n\
                 [chains.c.retry]\nmax_delay_ms = 9000\nhonor_retry_after = true\n\n\
-                [chains.c.fallback]\nenabled = true\n";
+                [chains.c.fallback]\nenabled = true\n\n[chains.c.health]\nfailure_threshold = 4\n";
 
     let report = report(&config(&small(more)), &set(&[]));
     let lines = block(&report, "[retry]");
 
-    // Changed for the whole gateway.
-    assert!(lines.contains(&"max_attempts = 5  (changed from 2)"));
+    // Set for the whole gateway to another value than the default.
+    assert!(lines.contains(&"max_attempts = 5  (default 2)"));
     // Written for the gateway with its default value: nothing to mark.
     assert!(lines.contains(&"base_delay_ms = 250"));
-    // Changed by the chain's own table.
-    assert!(lines.contains(&"max_delay_ms = 9000  (changed from 5000, set on this chain)"));
-    // Set by the chain's own table to the default value.
+    // The chain's own table sets a third value.
+    assert!(
+        lines.contains(&"max_delay_ms = 9000  (default 5000; gateway 7000; set on this chain)")
+    );
+    // The chain's own table writes the default value.
     assert!(lines.contains(&"honor_retry_after = true  (set on this chain)"));
-    // Changed for the gateway and set back by the chain.
-    let fallback = block(&report, "[fallback]");
-    assert_eq!(fallback[1], "enabled = true  (set on this chain)");
+    // Changed for the gateway and set back to the default by the chain.
+    assert!(lines.contains(&"enabled = true  (gateway false; set on this chain)"));
+    // The chain writes the value the gateway already has.
+    assert!(lines.contains(&"failure_threshold = 4  (default 3; set on this chain)"));
+    assert!(!report.contains("changed"));
+}
+
+/// The marks are explained once, above the chains, and only where there is
+/// a chain to read them on.
+#[test]
+fn the_marks_are_explained_above_the_chains() {
+    let report_of = |text: &str| report(&config(text), &set(&[]));
+
+    let with_chain = report_of(&small(""));
+    assert_eq!(
+        block(&with_chain, "Marks on a value:"),
+        [
+            "Marks on a value:",
+            "no mark              the value is the default",
+            "(default N)          the value is not the default, which is N; alone, it is set in \
+             the gateway's section",
+            "(set on this chain)  the chain's own table sets the value",
+            "(gateway N)          the gateway's section says N and the chain sets another value",
+        ]
+    );
+    assert!(!report_of("").contains("Marks"));
+}
+
+#[test]
+fn the_other_fields_of_a_disabled_section_are_marked_as_not_used() {
+    let disabled = "(disabled: its other fields are not used)";
+    let more = "[retry]\nenabled = false\n\n[chains.c.health]\nenabled = false\n";
+
+    let report = report(&config(&small(more)), &set(&[]));
+    let lines = block(&report, "c");
+
+    assert!(lines.contains(&format!("[retry]  {disabled}").as_str()));
+    assert!(lines.contains(&"[fallback]"));
+    assert!(lines.contains(&format!("[health]  {disabled}").as_str()));
+    // The switch itself keeps its own mark.
+    assert!(lines.contains(&"enabled = false  (default true)"));
+    assert!(lines.contains(&"enabled = false  (default true; set on this chain)"));
+}
+
+#[test]
+fn a_file_without_a_chain_says_that_nothing_can_be_routed() {
+    let report_of = |text: &str| report(&config(text), &set(&[]));
+
+    assert!(report_of("").ends_with(
+        "Providers (0)\n\nChains (0)\n\nNote: the file defines no provider and no chain, so no \
+         request can be routed.\n\nEnvironment variables: none referenced\n"
+    ));
+    let only_a_provider = "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n";
+    assert!(
+        report_of(only_a_provider)
+            .contains("\nNote: the file defines no chain, so no request can be routed.\n")
+    );
+    assert!(!report_of(&small("")).contains("Note:"));
 }
 
 #[test]
@@ -141,9 +201,9 @@ fn the_overrides_of_one_chain_do_not_show_on_another() {
 
     let first = block(&report, "c");
     let other = block(&report, "other");
-    let marked = |line: &&str| line.contains("changed") || line.contains("set on this chain");
+    let marked = |line: &&str| line.contains("default") || line.contains("set on this chain");
     assert!(first.contains(&"enabled = true") && !first.iter().any(marked));
-    assert!(other.contains(&"enabled = false  (changed from true, set on this chain)"));
+    assert!(other.contains(&"enabled = false  (default true; set on this chain)"));
 }
 
 #[test]
@@ -160,34 +220,35 @@ fn a_step_shows_its_own_deadline_or_the_chains() {
         [
             "step 1",
             "strategy = \"ordered\"",
-            "deadline_ms = 1000  (the chain's)",
-            "targets: 1",
-            "groq/m: 1 credential",
+            "deadline_ms = 1000  (the chain's deadline; the step sets none)",
+            "targets (1):",
+            "groq/m: 1 key (env:KEY_A)",
             "step 2",
             "strategy = \"round_robin\"",
             "deadline_ms = 400",
-            "targets: 1",
-            "groq/n: 1 credential",
+            "targets (1):",
+            "groq/n: 1 key (env:KEY_A)",
         ]
     );
 }
 
 #[test]
-fn a_written_target_shows_the_targets_it_expands_to() {
+fn a_written_target_shows_the_keys_it_is_tried_with_by_their_variables() {
     let text = "[providers.groq]\ncredentials = [\"env:A\", \"env:B\", \"env:C\"]\n\n[chains.c]\n\
                 kind = \"stt\"\ndeadline_ms = 1000\n\n[[chains.c.steps]]\n\
                 targets = [\"groq/org/model\"]\n";
 
     let report = report(&config(text), &set(&["B"]));
 
-    assert!(report.contains(
-        "        groq/org/model: 3 credentials (groq/org/model, groq/org/model#2, \
-         groq/org/model#3)\n"
-    ));
+    assert!(report.contains("        groq/org/model: 3 keys (env:A, env:B, env:C)\n"));
+    assert!(
+        !report.contains('#'),
+        "no place number without its variable"
+    );
     assert_eq!(
         block(&report, "groq")[3..],
         [
-            "credentials: 3",
+            "credentials (3):",
             "env:A is not set",
             "env:B is set",
             "env:C is not set"
@@ -223,6 +284,6 @@ fn the_last_line_counts_each_variable_once() {
     );
     assert!(
         report(&load("", "config.toml").unwrap(), &set(&[]))
-            .ends_with("Chains (0)\n\nEnvironment variables: none referenced\n")
+            .ends_with("\n\nEnvironment variables: none referenced\n")
     );
 }

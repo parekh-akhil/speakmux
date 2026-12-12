@@ -12,8 +12,14 @@ use super::{ConfigErrorKind, Strategy};
 pub const MAX_MILLIS: u64 = 86_400_000;
 
 /// The largest value of `max_attempts`, `failure_threshold` and
-/// `explore_one_in`.
+/// `explore_one_in`. The first two start at 1 and `explore_one_in` at
+/// [`MIN_EXPLORE_ONE_IN`].
 pub const MAX_COUNT: u32 = 1_000;
+
+/// The smallest value of `explore_one_in`. With 1 every request would put a
+/// target other than the fastest first, and the fastest would never be
+/// tried first.
+pub const MIN_EXPLORE_ONE_IN: u32 = 2;
 
 /// A whole number of milliseconds, from 1 to [`MAX_MILLIS`].
 pub(super) fn millis(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u64> {
@@ -37,17 +43,27 @@ pub(super) fn millis(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Finding
 
 /// A count, from 1 to [`MAX_COUNT`].
 pub(super) fn count(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u32> {
+    count_from(1, raw, name, out)
+}
+
+/// A count, from `lowest` to [`MAX_COUNT`].
+pub(super) fn count_from(
+    lowest: u32,
+    raw: Option<&Spanned<Whole>>,
+    name: &str,
+    out: &mut Findings,
+) -> Option<u32> {
     let raw = raw?;
     let value = raw
         .get_ref()
         .0
         .and_then(|value| u32::try_from(value).ok())
-        .filter(|value| (1..=MAX_COUNT).contains(value));
+        .filter(|value| (lowest..=MAX_COUNT).contains(value));
     if value.is_none() {
         out.push(
             raw.span().start,
             ConfigErrorKind::OutOfRange,
-            format!("`{name}` must be a whole number from 1 to {MAX_COUNT}"),
+            format!("`{name}` must be a whole number from {lowest} to {MAX_COUNT}"),
         );
     }
     value

@@ -129,6 +129,9 @@ impl Records {
 
     /// Sets the key of `target` aside at `now` for `length` because of
     /// `cause`, or joins that with the cooldown of the key that is running.
+    /// A cooldown that would not end after `now` is none and is not kept:
+    /// kept, it would count as the start of a cooldown, and failures of
+    /// calls that began before it would be left out.
     pub(super) fn set_key_aside(
         &mut self,
         target: &TargetId,
@@ -137,6 +140,9 @@ impl Records {
         cause: Cause,
     ) {
         let until = after(now, length);
+        if until <= now {
+            return;
+        }
         let keys = self.keys.entry(target.provider.clone()).or_default();
         let running = keys
             .get(&target.credential)
@@ -154,7 +160,8 @@ impl Records {
 
     /// Counts one failure of `target` at `now`. When the count has reached
     /// `threshold`, a failure cooldown starts: `first` long, doubled for
-    /// each one since the last success, and at most `longest`.
+    /// each one since the last success, and at most `longest`. One that
+    /// would not end after `now` is none and is not kept.
     pub(super) fn count(
         &mut self,
         target: &TargetId,
@@ -172,10 +179,14 @@ impl Records {
             .checked_shl(count.repeats)
             .map_or(Duration::MAX, |factor| first.saturating_mul(factor))
             .min(longest);
+        let until = after(now, length);
+        if until <= now {
+            return;
+        }
         count.repeats = count.repeats.saturating_add(1);
         count.cooldown = Some(Cooldown {
             began: now,
-            until: after(now, length),
+            until,
             cause: Cause::Failures,
         });
     }

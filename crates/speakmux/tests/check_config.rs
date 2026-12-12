@@ -203,12 +203,10 @@ fn a_directory_is_not_a_configuration_file() {
 
     assert_eq!(ran.code, Some(1));
     assert_eq!(ran.stdout, "");
-    let errors = ran.errors();
-    assert_eq!(errors.len(), 1, "{}", ran.stderr);
-    assert!(
-        errors[0].starts_with("default: the file could not be read"),
-        "{}",
-        errors[0]
+    // The same words on every platform, not the operating system's.
+    assert_eq!(
+        ran.errors(),
+        ["default: this is a directory; `--config <PATH>` names the file to check"]
     );
 }
 
@@ -251,13 +249,17 @@ fn help_says_where_the_file_comes_from_and_what_the_exit_codes_mean() {
     let ran = check_in(&fixtures(), &["--help"], &[]);
 
     assert_eq!(ran.code, Some(0));
+    // The help is wrapped to a width: compare without the line breaks.
+    let help = ran.stdout.split_whitespace().collect::<Vec<_>>().join(" ");
     for part in [
         "--config <PATH>",
         "config.toml",
         "exit code",
         "standard error",
+        "No secret is resolved or printed",
+        "(default N)",
     ] {
-        assert!(ran.stdout.contains(part), "`{part}` in:\n{}", ran.stdout);
+        assert!(help.contains(part), "`{part}` in:\n{}", ran.stdout);
     }
 }
 

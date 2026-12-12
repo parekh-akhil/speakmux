@@ -33,7 +33,9 @@
 //!    and goes to the retry policy and the fallback rule as one. Health and
 //!    the selectors are told that it was cut, the time it was given and the
 //!    whole time of its step: what a cut says about a target is theirs to
-//!    judge.
+//!    judge. Whether a failure is the provider's fault is not the engine's
+//!    to judge either: the error says so itself
+//!    ([`ProviderError::is_providers_fault`](crate::speech::ProviderError::is_providers_fault)).
 //! 3. On an answer, the request is done.
 //! 4. On a failure the retry policy is asked. If it gives a wait, the engine
 //!    waits and calls the same target again, whether or not the failure
@@ -45,7 +47,9 @@
 //!    the last target of a step to the next step.
 //!
 //! A step's time starts when the step starts, and is the step's deadline or
-//! what is left of the chain's, whichever is shorter. When it is over the
+//! what is left of the chain's, whichever is shorter. That is the whole time
+//! of the step: the first call of a step has all of it, and a later call
+//! has what the calls and waits before it left over. When it is over the
 //! chain goes to the next step. When the chain's deadline has passed the
 //! request ends with [`ChainError::Deadline`]; when the targets are used up
 //! before that, with [`ChainError::Exhausted`].

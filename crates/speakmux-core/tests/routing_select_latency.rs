@@ -118,34 +118,34 @@ fn latency_explores_when_the_jitter_is_below_one_in_explore_one_in() {
     }
 }
 
+/// The configuration refuses an `explore_one_in` below 2. A value built in
+/// code is held to 2: one call in two explores, and the fastest target is
+/// still first on the others.
 #[test]
-fn with_explore_one_in_one_every_call_explores_and_the_jitter_is_not_asked() {
-    let targets = targets(3);
-    // Even the largest value a jitter gives explores.
-    for fraction in [0.0, 0.5, 0.999_999, 1.0] {
-        let selector = Selector::new(
-            Strategy::Latency,
-            &LatencyConfig {
-                weight: 0.2,
-                explore_one_in: 1,
-            },
-        );
-        selector.record(&targets[2], millis(1));
-        selector.record(&targets[1], millis(50));
-        selector.record(&targets[0], millis(900));
-        let jitter = Script::new(&[fraction]);
+fn an_explore_one_in_below_two_counts_as_two() {
+    let targets = targets(2);
+    for explore_one_in in [0, 1, 2] {
+        for (fraction, explores) in [(0.0, true), (0.499, true), (0.5, false), (1.0, false)] {
+            let selector = Selector::new(
+                Strategy::Latency,
+                &LatencyConfig {
+                    weight: 0.2,
+                    explore_one_in,
+                },
+            );
+            selector.record(&targets[0], millis(900));
+            selector.record(&targets[1], millis(10));
+            let jitter = Script::new(&[fraction]);
 
-        let orders: Vec<Vec<usize>> = (0..3).map(|_| selector.order(&targets, &jitter)).collect();
+            let order = selector.order(&targets, &jitter);
 
-        // The fastest is never first; the two others take turns, and the
-        // rest follow fastest first.
-        assert_eq!(orders, [[0, 2, 1], [1, 2, 0], [0, 2, 1]]);
-        assert_eq!(jitter.asked(), 0);
+            let expected = if explores { [0, 1] } else { [1, 0] };
+            assert_eq!(order, expected, "{explore_one_in} {fraction}");
+            assert_eq!(jitter.asked(), 1);
+        }
     }
 }
 
-/// Review focus 7: one fast and one slow target. The fast one is first on
-/// nine calls of ten and the slow one on the tenth, exactly.
 #[test]
 fn a_fast_target_is_first_nine_times_in_ten_and_the_slow_one_on_the_tenth() {
     let selector = selector(Strategy::Latency);

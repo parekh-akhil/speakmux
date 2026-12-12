@@ -194,6 +194,50 @@ async fn a_call_cut_after_the_whole_time_of_its_step_counts_as_a_failure() {
     assert_eq!(slow.calls(), 3);
 }
 
+/// The whole time of a step is what the step had when it started. A second
+/// step without a deadline of its own has what the first left of the
+/// chain's: a target that hangs for all of that is counted, and set aside
+/// at the third time.
+#[tokio::test(start_paused = true)]
+async fn a_hang_in_a_later_step_that_has_the_rest_of_the_chain_is_counted() {
+    let quick = Fake::new(
+        "quick",
+        (0..4).map(|_| fail_after(100, ErrorKind::InputTooLarge)),
+    );
+    let hangs = Fake::new("hangs", (0..3).map(|_| ok_after(5_000)));
+    let providers = providers(&[("one", &[&quick]), ("two", &[&hangs])]);
+    let steps = vec![
+        step(&["one/m"], Strategy::Ordered, Some(200)),
+        ordered(&["two/m"]),
+    ];
+    let config = chain_config(ChainKind::Stt, 1_000, steps);
+    let chain = Chain::new("test", &config, &effective(), &providers).unwrap();
+    let two = id("two", 0, "m");
+
+    for _ in 0..2 {
+        let late = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+        // Cut after the 900 ms the chain had left when the step started.
+        assert_eq!(latencies(late.attempts()), [ms(100), ms(900)]);
+        assert_eq!(chain.state(&two, Instant::now()), State::Available);
+    }
+    let third = Instant::now();
+    chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    assert_eq!(
+        chain.state(&two, Instant::now()),
+        State::CoolingDown {
+            until: third + ms(1_000) + ms(10_000),
+            cause: Cause::Failures
+        }
+    );
+    let fourth = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    assert_eq!(
+        outcomes(fourth.attempts()),
+        [("one/m".to_owned(), "input_too_large")]
+    );
+    assert_eq!(hangs.calls(), 3);
+}
+
 /// The same for the `latency` strategy: a target that was cut after what
 /// another left of the step was not tried in earnest. It stays a target
 /// that was never called and is tried first on the next request.

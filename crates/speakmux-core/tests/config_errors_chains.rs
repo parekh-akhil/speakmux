@@ -109,6 +109,28 @@ fn an_override_field_is_range_checked() {
     single(&text, ConfigErrorKind::OutOfRange, 9);
 }
 
+/// With 1 every request would put a target other than the fastest first.
+#[test]
+fn explore_one_in_starts_at_two_for_the_gateway_and_for_a_chain() {
+    let error = single(
+        "[latency]\nexplore_one_in = 1\n",
+        ConfigErrorKind::OutOfRange,
+        2,
+    );
+    assert!(error.message.contains("`explore_one_in`"), "{error}");
+    assert!(error.message.contains("from 2 to 1000"), "{error}");
+
+    let text = format!(
+        "{}[chains.c.latency]\nexplore_one_in = 1\n",
+        chain(CHAIN_BODY, STEP)
+    );
+    let error = single(&text, ConfigErrorKind::OutOfRange, 9);
+    assert!(error.message.contains("from 2 to 1000"), "{error}");
+
+    let config = load("[latency]\nexplore_one_in = 2\n", "config.toml").unwrap();
+    assert_eq!(config.latency.explore_one_in, 2);
+}
+
 #[test]
 fn target_without_a_slash_or_with_an_empty_part() {
     for bad in ["whisper", "groq/", "/whisper", ""] {

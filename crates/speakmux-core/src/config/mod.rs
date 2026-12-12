@@ -32,4 +32,4 @@ pub use secret::{ProcessEnv, SecretRef, SecretSource};
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
 };
-pub use values::{MAX_COUNT, MAX_MILLIS};
+pub use values::{MAX_COUNT, MAX_MILLIS, MIN_EXPLORE_ONE_IN};

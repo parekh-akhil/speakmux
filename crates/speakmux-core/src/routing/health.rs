@@ -97,25 +97,15 @@ enum Effect {
 }
 
 impl Effect {
-    /// The effect of `error`. An `Upstream` error counts unless it has a
-    /// status below 500.
+    /// The effect of `error`. A quota or auth error has its own; any other
+    /// counts when it is the provider's fault, which the error itself says
+    /// ([`ProviderError::is_providers_fault`]).
     fn of(error: &ProviderError) -> Self {
-        // No arm for "any other kind": a kind that is added does not compile
-        // until it is placed here.
         match error.kind() {
             ErrorKind::Quota => Self::Quota,
             ErrorKind::Auth => Self::Auth,
-            ErrorKind::Timeout | ErrorKind::Transport => Self::Counts,
-            ErrorKind::Upstream => match error.status() {
-                Some(status) if status < 500 => Self::Nothing,
-                Some(_) | None => Self::Counts,
-            },
-            ErrorKind::UnsupportedCapability
-            | ErrorKind::UnsupportedLanguage
-            | ErrorKind::UnsupportedFormat
-            | ErrorKind::InputTooLarge
-            | ErrorKind::InvalidRequest
-            | ErrorKind::InvalidResponse => Self::Nothing,
+            _ if error.is_providers_fault() => Self::Counts,
+            _ => Self::Nothing,
         }
     }
 }
@@ -142,6 +132,8 @@ impl Effect {
 ///
 /// - A cooldown ends at its time: at `until` the target is available again,
 ///   and no call is needed to make it so.
+/// - A cooldown of no length is none: a provider that asks for a wait of
+///   zero with a quota error sets nothing aside, and nothing is recorded.
 /// - A quota cooldown lasts as long as the provider asked, held to
 ///   `max_cooldown_ms`, so that a provider cannot set a key aside for
 ///   longer than the configuration allows. `quota_cooldown_ms` and
@@ -268,11 +260,13 @@ impl HealthTracker {
     /// call's time was over. The call began at `started` and was given
     /// `had`; `whole` is the whole time of the step it was made in.
     ///
-    /// The cut counts toward `failure_threshold`, like a `Timeout`, only
-    /// when `had` is no less than `whole`: the target had all the time a
-    /// step gives and did not answer. A call that got what an earlier call
-    /// of the step left over was cut for want of time, which says nothing
-    /// about its target, and changes nothing here.
+    /// The whole time of a step is what the step had when it started: its
+    /// deadline, or what was left of the chain's when that was less. The cut
+    /// counts toward `failure_threshold`, like a `Timeout`, only when `had`
+    /// is no less than `whole`: the target had all of it and did not answer.
+    /// A call that got what an earlier call of the step left over was cut
+    /// for want of time, which says nothing about its target, and changes
+    /// nothing here.
     ///
     /// A timeout that the provider reported itself is an error like any
     /// other and goes to [`record_failure`](Self::record_failure). A
