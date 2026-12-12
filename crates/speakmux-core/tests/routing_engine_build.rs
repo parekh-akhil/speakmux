@@ -7,12 +7,13 @@ mod routing_fake;
 use std::sync::Arc;
 
 use routing_fake::{
-    FULL, Fake, both, chain_config, effective, id, ok, ordered, providers, step, stt_chain,
-    stt_request,
+    FULL, Fake, both, chain_config, effective, fail_with, id, ok, ordered, providers, step,
+    stt_chain, stt_request,
 };
 use speakmux_core::config::{ChainKind, Strategy, load};
 use speakmux_core::routing::chain::{Chain, ChainBuildError, Provider, Providers};
-use speakmux_core::speech::{SttProvider, TtsProvider};
+use speakmux_core::speech::{ErrorKind, ProviderError, SttProvider, TtsProvider};
+use tokio::time::Instant;
 
 fn build(
     kind: ChainKind,
@@ -140,18 +141,43 @@ fn a_chain_without_a_target_cannot_be_built() {
     }
 }
 
-#[test]
-fn what_is_built_and_what_went_wrong_print_no_provider() {
-    let fake = Fake::new("f", []);
+/// A mark in every place of a provider where a secret could be: what the
+/// adapter holds, and what a provider says when it fails.
+const SECRET: &str = "sk-marker-4f1d9c";
+
+/// Nothing that is built prints what a provider holds or said: not a built
+/// provider, not the providers of a configuration, not a chain, before or
+/// after it made calls that failed, and not what a request reports.
+#[tokio::test(start_paused = true)]
+async fn nothing_that_is_built_prints_what_a_provider_holds_or_says() {
+    let said = || fail_with(ProviderError::new(ErrorKind::Auth, SECRET));
+    let fake = Fake::new(SECRET, [said(), said()]);
     let providers = providers(&[("groq", &[&fake])]);
     let chain = stt_chain(vec![ordered(&["groq/a"])], &effective(), &providers);
-
-    assert_eq!(
+    let mut printed = vec![
         format!("{:?}", both(&fake)),
-        "Provider { stt: true, tts: true }"
-    );
-    assert!(format!("{providers:?}").contains("groq"));
-    assert!(format!("{chain:?}").contains("groq"));
+        format!("{providers:?}"),
+        format!("{chain:?}"),
+    ];
+
+    let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    assert_eq!(fake.calls(), 1, "the provider did say it");
+    printed.extend([
+        format!("{chain:?}"),
+        format!("{exhausted:?}"),
+        exhausted.to_string(),
+        format!("{:?}", exhausted.attempts()),
+        format!("{:?}", chain.state(&id("groq", 0, "a"), Instant::now())),
+    ]);
+
+    for text in &printed {
+        assert!(!text.contains(SECRET), "{text}");
+        assert!(!text.contains("marker"), "{text}");
+    }
+    assert_eq!(printed[0], "Provider { stt: true, tts: true }");
+    // What is printed names the entry and the target, so that it is of use.
+    assert!(printed[1].contains("groq"), "{}", printed[1]);
+    assert!(printed[2].contains("groq"), "{}", printed[2]);
 }
 
 /// A chain is built from a loaded configuration: the chain's table, its
@@ -189,9 +215,13 @@ enabled = false
     )
     .unwrap();
 
-    for expected in ["key 1", "key 2"] {
+    for (round, expected) in ["key 1", "key 2"].into_iter().enumerate() {
         let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
         assert_eq!(routed.value.text, expected);
-        assert_eq!(keys[0].seen()[0].model, "whisper-large-v3-turbo");
+        assert_eq!(routed.target, id("groq", round, "whisper-large-v3-turbo"));
+        let seen = keys[round].seen();
+        assert_eq!(seen.len(), 1, "round {round}");
+        assert_eq!(seen[0].model, "whisper-large-v3-turbo");
     }
+    assert_eq!([keys[0].calls(), keys[1].calls()], [1, 1]);
 }

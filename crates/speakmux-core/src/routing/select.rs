@@ -229,6 +229,26 @@ impl Selector {
         known.insert(target.clone(), after);
     }
 
+    /// Records that the caller cut a call to `target` because the call's
+    /// time was over. The call was given `had`, and `whole` is the whole
+    /// time of the step it was made in.
+    ///
+    /// When `had` is no less than `whole`, the target had all the time a
+    /// step gives and did not answer: that is recorded like a failure that
+    /// is the provider's fault and was allowed `had`
+    /// ([`record_failure`](Self::record_failure)). A call that got what an
+    /// earlier call of the step left over was cut for want of time. It says
+    /// nothing about its target and changes nothing: no average, and a
+    /// target that was never called still counts as never called.
+    ///
+    /// Only the `latency` strategy keeps anything; with `ordered` and
+    /// `round_robin` this does nothing.
+    pub fn record_cut(&self, target: &TargetId, had: Duration, whole: Duration) {
+        if had >= whole {
+            self.record_failure(target, had, true);
+        }
+    }
+
     /// How many targets the selector holds an average for. It is 0 unless
     /// the strategy is `latency`, and never more than the number of targets
     /// that answered, however many calls were recorded.

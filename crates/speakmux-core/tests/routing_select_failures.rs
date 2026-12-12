@@ -187,3 +187,59 @@ fn ordered_and_round_robin_ignore_failures_and_keep_nothing() {
     assert_eq!(round_robin.order(&targets, &STAY), [0, 1, 2]);
     assert_eq!(round_robin.order(&targets, &STAY), [1, 2, 0]);
 }
+
+/// A call cut after the whole time of its step is recorded like a failure
+/// of the provider that was allowed that time.
+#[test]
+fn a_call_cut_after_the_whole_time_of_its_step_makes_its_target_slow() {
+    let step = millis(800);
+    for had in [step, step * 2] {
+        let selector = weighted(1.0);
+        let targets = targets(3);
+        selector.record(&targets[0], millis(100));
+        selector.record(&targets[1], millis(300));
+        assert_eq!(selector.order(&targets, &STAY), [2, 0, 1]);
+
+        selector.record_cut(&targets[0], had, step);
+        // A target that was never called and is cut is called from then on.
+        selector.record_cut(&targets[2], had, step);
+
+        assert_eq!(selector.order(&targets, &STAY), [1, 0, 2]);
+        assert_eq!(selector.tracked(), 3);
+    }
+}
+
+/// A call cut after what an earlier call left of the step teaches nothing:
+/// the average stays, and a target that was never called is still one.
+#[test]
+fn a_call_cut_after_part_of_the_time_of_its_step_changes_nothing() {
+    let step = millis(800);
+    for had in [Duration::ZERO, millis(10), step - Duration::from_nanos(1)] {
+        let selector = weighted(1.0);
+        let targets = targets(3);
+        selector.record(&targets[0], millis(300));
+        selector.record(&targets[1], millis(200));
+
+        for _ in 0..5 {
+            // Mixed in as a time, 10 ms would put the first target ahead.
+            selector.record_cut(&targets[0], had, step);
+            selector.record_cut(&targets[2], had, step);
+        }
+
+        assert_eq!(selector.order(&targets, &STAY), [2, 1, 0]);
+        assert_eq!(selector.measured(), 2);
+        assert_eq!(selector.tracked(), 2);
+    }
+}
+
+#[test]
+fn a_cut_call_is_not_kept_by_ordered_and_round_robin() {
+    for strategy in [Strategy::Ordered, Strategy::RoundRobin] {
+        let selector = selector(strategy);
+        let targets = targets(2);
+
+        selector.record_cut(&targets[0], millis(800), millis(800));
+
+        assert_eq!(selector.tracked(), 0);
+    }
+}

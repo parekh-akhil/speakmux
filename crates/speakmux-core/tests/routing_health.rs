@@ -196,16 +196,15 @@ fn the_defaults_of_the_configuration_are_what_a_default_tracker_uses() {
 }
 
 #[test]
-fn targets_do_not_affect_each_other() {
+fn keys_and_providers_do_not_affect_each_other() {
     let start = Instant::now();
     let tracker = tracker();
     let same_provider_other_key = target("first", 1, "model-a");
-    let same_key_other_model = target("first", 0, "model-b");
     let other_provider = target("second", 0, "model-a");
 
     tracker.record_failure(&one(), &error(ErrorKind::Auth), start, start);
-    fail(&tracker, &same_key_other_model, 2, start);
-    tracker.record_success(&other_provider);
+    fail(&tracker, &same_provider_other_key, 2, start);
+    tracker.record_success(&other_provider, start, start);
 
     assert_eq!(
         tracker.state(&one(), start),
@@ -217,9 +216,9 @@ fn targets_do_not_affect_each_other() {
     );
     assert_eq!(tracker.state(&other_provider, start), State::Available);
     // The success of another target did not clear the count of this one.
-    fail(&tracker, &same_key_other_model, 1, start);
+    fail(&tracker, &same_provider_other_key, 1, start);
     assert_eq!(
-        tracker.state(&same_key_other_model, start),
+        tracker.state(&same_provider_other_key, start),
         cooling(start + FIRST, Cause::Failures)
     );
 }
@@ -238,30 +237,42 @@ fn a_disabled_tracker_keeps_nothing_and_always_answers_available() {
         }
         assert_eq!(tracker.state(&one(), start), State::Available);
     }
-    tracker.record_success(&one());
+    tracker.record_success(&one(), start, start);
+    tracker.record_cut(&one(), FIRST, FIRST, start, start);
 
     assert_eq!(tracker.state(&one(), start), State::Available);
     assert_eq!(tracker.tracked(), 0);
 }
 
+/// The tracker holds a record for a key that had a quota or auth error and
+/// one for a target that had a counted failure, until a success clears it.
 #[test]
-fn the_tracker_grows_by_targets_and_not_by_calls() {
+fn the_tracker_grows_by_keys_and_targets_and_not_by_calls() {
     let start = Instant::now();
     let tracker = tracker();
     let other = target("second", 0, "model-a");
+    let other_model = target("second", 0, "model-b");
 
-    tracker.record_success(&one());
+    tracker.record_success(&one(), start, start);
     assert_eq!(tracker.state(&one(), start), State::Available);
     assert_eq!(tracker.tracked(), 0);
 
     for round in 0..100 {
         let now = start + Duration::from_secs(round);
         fail(&tracker, &one(), 1, now);
+        // Two models of one key: one record, for the key.
         tracker.record_failure(&other, &error(ErrorKind::Quota), now, now);
-        tracker.record_success(&one());
+        tracker.record_failure(&other_model, &error(ErrorKind::Auth), now, now);
+        assert_eq!(tracker.tracked(), 2, "one target and one key");
+        tracker.record_success(&one(), now, now);
+        assert_eq!(tracker.tracked(), 1, "the success cleared its target");
     }
 
-    assert_eq!(tracker.tracked(), 2);
+    // A counted failure is kept for the target: two models, two records.
+    let end = start + Duration::from_secs(100);
+    fail(&tracker, &one(), 1, end);
+    fail(&tracker, &target("first", 0, "model-b"), 1, end);
+    assert_eq!(tracker.tracked(), 3);
 }
 
 #[test]

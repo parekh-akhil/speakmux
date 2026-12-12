@@ -171,6 +171,37 @@ async fn the_keys_of_a_provider_are_ordered_by_their_own_latency() {
     assert_eq!(broken.calls(), 1);
 }
 
+/// For a step's `latency` strategy the time of a written target is the
+/// average over the answers of all its keys, whichever key gave them.
+#[tokio::test(start_paused = true)]
+async fn a_written_target_is_measured_over_all_its_keys() {
+    let quick = Fake::new("quick key", [ok_after(100)]);
+    let slow = Fake::new("slow key", [ok_after(900)]);
+    let other = Fake::new("other", [ok_after(300), ok_after(300)]);
+    let providers = Providers::new()
+        .with("one", Strategy::RoundRobin, vec![both(&quick), both(&slow)])
+        .with("two", Strategy::Ordered, vec![both(&other)]);
+    let mut config = plain();
+    config.latency.weight = 0.5;
+    let chain = stt_chain(
+        vec![step(&["one/m", "two/m"], Strategy::Latency, None)],
+        &config,
+        &providers,
+    );
+
+    let mut answered = Vec::new();
+    for _ in 0..4 {
+        let routed = chain.transcribe(stt_request(), &STAY).await.unwrap();
+        answered.push(routed.target.to_string());
+    }
+
+    // `one` is measured at 100 ms by its first key and `two` at 300 ms.
+    // Then the second key of `one` takes 900 ms: the average of `one` is
+    // 500 ms and `two` goes first. Were only the first key's answers
+    // counted for `one`, it would still stand at 100 ms and go first.
+    assert_eq!(answered, ["one/m", "two/m", "one/m#2", "two/m"]);
+}
+
 /// Whether a failure of `kind` with `status` is one of the provider, for
 /// the `latency` strategy. Written by hand: a timeout, a connection that
 /// failed and an error of the provider's server (a status of 500 or above,

@@ -90,7 +90,7 @@ fn a_success_clears_the_failure_count() {
     let tracker = tracker();
 
     fail(&tracker, &one(), 2, start);
-    tracker.record_success(&one());
+    tracker.record_success(&one(), start, start);
     fail(&tracker, &one(), 2, start);
     assert_eq!(tracker.state(&one(), start), State::Available);
 
@@ -110,7 +110,7 @@ fn a_success_clears_the_doubling() {
     fail(&tracker, &one(), 1, now);
     now += Duration::from_secs(20);
 
-    tracker.record_success(&one());
+    tracker.record_success(&one(), now, now);
 
     fail(&tracker, &one(), 2, now);
     assert_eq!(tracker.state(&one(), now), State::Available);
@@ -148,7 +148,7 @@ fn a_success_ends_a_running_cooldown_whatever_started_it() {
         }
         assert_eq!(tracker.state(&one(), start + TICK), cooling_down);
 
-        tracker.record_success(&one());
+        tracker.record_success(&one(), start + TICK, start + TICK);
 
         assert_eq!(tracker.state(&one(), start), State::Available);
         assert_eq!(tracker.state(&one(), start + TICK), State::Available);
@@ -169,7 +169,7 @@ fn after_a_success_during_a_cooldown_failures_start_from_nothing() {
     );
     now += TICK;
 
-    tracker.record_success(&one());
+    tracker.record_success(&one(), now, now);
     assert_eq!(tracker.state(&one(), now), State::Available);
 
     // The threshold is needed again, and the cooldown has its first length.
@@ -190,7 +190,7 @@ fn a_success_of_one_target_does_not_end_the_cooldown_of_another() {
     tracker.record_failure(&one(), &error(ErrorKind::Auth), start, start);
     tracker.record_failure(&other_key, &error(ErrorKind::Quota), start, start);
 
-    tracker.record_success(&other_key);
+    tracker.record_success(&other_key, start + TICK, start + TICK);
 
     assert_eq!(tracker.state(&other_key, start), State::Available);
     assert_eq!(

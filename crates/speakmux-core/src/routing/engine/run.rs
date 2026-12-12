@@ -1,0 +1,313 @@
+//! One request on its way through a chain: the loop of the engine.
+
+use std::time::Duration;
+
+use tokio::time::Instant;
+
+use crate::routing::call::Call;
+use crate::routing::chain::{Chain, Step};
+use crate::routing::fallback::Outcome;
+use crate::routing::health::State;
+use crate::routing::pick::{Pick, written};
+use crate::routing::time::Jitter;
+use crate::routing::trace::{Attempt, ChainError, Routed};
+use crate::speech::{ErrorKind, ProviderError};
+
+/// A target that was skipped because it is cooling down.
+struct Skipped<'a, P> {
+    pick: Pick<'a, P>,
+    until: Instant,
+    /// What the health tracker said of the target.
+    state: State,
+}
+
+/// What to do with the next target of a step.
+enum Next {
+    /// Call it.
+    Call,
+    /// It is cooling down: go to the one after it.
+    Skip,
+    /// The step's time is over: go to the next step.
+    LeaveStep,
+}
+
+/// The time of one step for one request.
+#[derive(Clone, Copy)]
+struct Window {
+    /// The whole time a step gives: its deadline.
+    whole: Duration,
+    /// When the step's time is over for this request: `whole` after the
+    /// step started, or the chain's deadline when that comes first.
+    end: Instant,
+}
+
+/// One request on its way through a chain.
+pub(super) struct Run<'a, P, T> {
+    chain: &'a Chain,
+    jitter: &'a dyn Jitter,
+    call: &'a dyn Call<P, T>,
+    /// The time, as read when the request started and after each call and
+    /// each wait. Nothing else the engine does takes time, so everything
+    /// between two of those is decided at one moment: a step and its first
+    /// call start together, and that call has the step's whole time.
+    now: Instant,
+    /// The chain's deadline for this request.
+    end: Instant,
+    attempts: Vec<Attempt>,
+    skipped: Vec<Skipped<'a, P>>,
+}
+
+impl<'a, P, T> Run<'a, P, T> {
+    pub(super) fn new(chain: &'a Chain, jitter: &'a dyn Jitter, call: &'a dyn Call<P, T>) -> Self {
+        let now = Instant::now();
+        Self {
+            chain,
+            jitter,
+            call,
+            now,
+            end: now + chain.deadline,
+            attempts: Vec::new(),
+            skipped: Vec::new(),
+        }
+    }
+
+    /// Takes the request through `steps` in order.
+    pub(super) async fn through(mut self, steps: &'a [Step<P>]) -> Result<Routed<T>, ChainError> {
+        for step in steps {
+            // A step that cannot start in time is not even ordered, so its
+            // round robin stays where it is.
+            if self.now >= self.end {
+                break;
+            }
+            let window = self.window(step);
+            if let Some(routed) = self.step(step, window).await? {
+                return Ok(routed);
+            }
+        }
+        self.after_the_last_step().await
+    }
+
+    /// The time of `step`, if the step starts now.
+    fn window(&self, step: &Step<P>) -> Window {
+        Window {
+            whole: step.deadline,
+            end: (self.now + step.deadline).min(self.end),
+        }
+    }
+
+    /// Tries the targets of `step` in order. `Ok(None)` means the chain
+    /// goes to its next step.
+    async fn step(
+        &mut self,
+        step: &'a Step<P>,
+        window: Window,
+    ) -> Result<Option<Routed<T>>, ChainError> {
+        for unit in written(step, self.jitter) {
+            // A written target the step has no time for is not reached: its
+            // credentials are not ordered.
+            if self.now >= window.end {
+                break;
+            }
+            for pick in unit.credentials(self.jitter) {
+                match self.next(pick, window) {
+                    Next::Call => {}
+                    Next::Skip => continue,
+                    Next::LeaveStep => return Ok(None),
+                }
+                if let Some(routed) = self.attempt(pick, window).await? {
+                    return Ok(Some(routed));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// What to do with `pick`, the next target of a step with the time
+    /// `window`. A target that is cooling down is remembered as skipped.
+    fn next(&mut self, pick: Pick<'a, P>, window: Window) -> Next {
+        // The step's time never ends after the chain's, so this also holds
+        // once the chain's deadline has passed.
+        if self.now >= window.end {
+            return Next::LeaveStep;
+        }
+        match self.chain.health.state(pick.id, self.now) {
+            State::Available => Next::Call,
+            state @ State::CoolingDown { until, .. } => {
+                self.skipped.push(Skipped { pick, until, state });
+                Next::Skip
+            }
+        }
+    }
+
+    /// Runs one target with its retries. `Ok(Some(_))` is the answer,
+    /// `Ok(None)` means the chain moves on, and the error is the end of the
+    /// request because the fallback rule said to stop.
+    async fn attempt(
+        &mut self,
+        pick: Pick<'a, P>,
+        window: Window,
+    ) -> Result<Option<Routed<T>>, ChainError> {
+        match self.call_with_retries(pick, window).await {
+            Ok(value) => Ok(Some(Routed {
+                value,
+                target: pick.id.clone(),
+                attempts: std::mem::take(&mut self.attempts),
+            })),
+            Err(error) => match self.chain.fallback.after(&error) {
+                Outcome::MoveOn => Ok(None),
+                Outcome::Stop => Err(ChainError::Stopped {
+                    error,
+                    attempts: std::mem::take(&mut self.attempts),
+                }),
+            },
+        }
+    }
+
+    /// Calls one target until it answers or no further call can be made.
+    /// The error is the one of the last call.
+    async fn call_with_retries(
+        &mut self,
+        pick: Pick<'a, P>,
+        window: Window,
+    ) -> Result<T, ProviderError> {
+        let mut made = 0_u32;
+        loop {
+            let error = match self.call_once(pick, window).await {
+                Ok(value) => return Ok(value),
+                Err(error) => error,
+            };
+            made = made.saturating_add(1);
+            let left = window.end.saturating_duration_since(self.now);
+            let Some(wait) = self.chain.retry.next_wait(made, &error, left, self.jitter) else {
+                return Err(error);
+            };
+            tokio::time::sleep(wait).await;
+            self.now = Instant::now();
+            // The policy gives only a wait shorter than `left`, but a timer
+            // ends on a whole millisecond and may end late. No call starts
+            // when the step's time is over.
+            if self.now >= window.end {
+                return Err(error);
+            }
+        }
+    }
+
+    /// Makes one call, cut when the time of `window` is over, and records
+    /// how it went: in the trace, and with health and the selectors. They
+    /// get the latency of an answer; of a failure the time the call was
+    /// given and whether it was the provider's fault; and of a call that
+    /// was cut the time it was given and the whole time of the step.
+    async fn call_once(&mut self, pick: Pick<'a, P>, window: Window) -> Result<T, ProviderError> {
+        let began = self.now;
+        let had = window.end.saturating_duration_since(began);
+        let calling = self.call.call(pick.provider, &pick.id.model);
+        let ended = tokio::time::timeout_at(window.end, calling).await;
+        self.now = Instant::now();
+        let latency = self.now.saturating_duration_since(began);
+        let health = &self.chain.health;
+        let (of_step, of_key) = (&pick.step.selector, &pick.written.selector);
+        let result = match ended {
+            Ok(Ok(value)) => {
+                health.record_success(pick.id, began, self.now);
+                of_step.record(pick.key, latency);
+                of_key.record(pick.id, latency);
+                Ok(value)
+            }
+            Ok(Err(error)) => {
+                health.record_failure(pick.id, &error, began, self.now);
+                let fault = providers_fault(&error);
+                of_step.record_failure(pick.key, had, fault);
+                of_key.record_failure(pick.id, had, fault);
+                Err(error)
+            }
+            Err(_) => {
+                health.record_cut(pick.id, had, window.whole, began, self.now);
+                of_step.record_cut(pick.key, had, window.whole);
+                of_key.record_cut(pick.id, had, window.whole);
+                Err(cut_by_the_deadline())
+            }
+        };
+        self.attempts.push(Attempt {
+            target: pick.id.clone(),
+            outcome: result.as_ref().map(|_| ()).map_err(ProviderError::code),
+            latency,
+        });
+        result
+    }
+
+    /// After the last step: if no call was made because every target is
+    /// cooling down, one of them is tried after all, within the time of its
+    /// step; then the request is over.
+    async fn after_the_last_step(mut self) -> Result<Routed<T>, ChainError> {
+        if self.attempts.is_empty()
+            && self.now < self.end
+            && let Some(pick) = self.soonest()
+        {
+            let window = self.window(pick.step);
+            if let Some(routed) = self.attempt(pick, window).await? {
+                return Ok(routed);
+            }
+        }
+        Err(self.out())
+    }
+
+    /// Among the skipped targets that the health tracker holds to be worth
+    /// a try, the one whose cooldown ends soonest; the earliest in the
+    /// chain when two end together.
+    fn soonest(&self) -> Option<Pick<'a, P>> {
+        self.skipped
+            .iter()
+            .filter(|skipped| skipped.state.worth_a_try())
+            .min_by_key(|skipped| skipped.until)
+            .map(|skipped| skipped.pick)
+    }
+
+    /// The error of a request that got no answer and was not stopped.
+    fn out(self) -> ChainError {
+        if self.now >= self.end {
+            ChainError::Deadline {
+                attempts: self.attempts,
+            }
+        } else {
+            ChainError::Exhausted {
+                attempts: self.attempts,
+            }
+        }
+    }
+}
+
+/// The first HTTP status that says the provider's server failed, and not
+/// that the request was refused.
+const SERVER_FAILED: u16 = 500;
+
+/// Whether `error` shows the target to be slow or broken, so that the
+/// `latency` strategy counts the failed call as one that took all the time
+/// it was allowed: a timeout, a connection that failed, or an error status
+/// of the provider's server (or an error without a status). Every other
+/// failure is about the request, the key or the account, and says nothing
+/// of the target's speed.
+fn providers_fault(error: &ProviderError) -> bool {
+    // No arm for "any other kind": a kind that is added does not compile
+    // until it is placed here.
+    match error.kind() {
+        ErrorKind::Timeout | ErrorKind::Transport => true,
+        ErrorKind::Upstream => error.status().is_none_or(|status| status >= SERVER_FAILED),
+        ErrorKind::Auth
+        | ErrorKind::Quota
+        | ErrorKind::UnsupportedCapability
+        | ErrorKind::UnsupportedLanguage
+        | ErrorKind::UnsupportedFormat
+        | ErrorKind::InputTooLarge
+        | ErrorKind::InvalidRequest
+        | ErrorKind::InvalidResponse => false,
+    }
+}
+
+/// The failure the retry policy, the fallback rule and the trace get for a
+/// call that was cut because the time of its step or of the chain was over.
+fn cut_by_the_deadline() -> ProviderError {
+    ProviderError::new(
+        ErrorKind::Timeout,
+        "the call did not finish before the deadline",
+    )
+}

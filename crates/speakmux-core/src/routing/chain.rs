@@ -194,13 +194,21 @@ pub(super) enum Steps {
 /// latencies of its own for its credentials: the same provider entry
 /// written in two steps, or with two models, is not spread as one.
 ///
+/// A request orders the credentials of a written target when it gets to
+/// that written target, and not before. So a round robin among the keys of
+/// a provider moves only for a request that reaches the provider, and
+/// `round_robin` among the written targets of a step together with
+/// `round_robin` among the keys of each spreads the first calls evenly over
+/// every pair of target and key.
+///
 /// # Health
 ///
-/// Health is kept per target (provider entry, credential and model) by one
-/// tracker for the chain: a target written in two steps of the chain is one
-/// target. Two chains do not share it: a key that one chain has set aside
-/// is still tried by another chain that uses it, until it fails there too.
-/// This is a known limit.
+/// One tracker keeps the health of the whole chain. A rejected or
+/// rate-limited key is set aside for every model and every step of the
+/// chain that uses it; failures in a row set aside one target (a key with
+/// one model), wherever the chain writes it. Two chains do not share a
+/// tracker: a key that one chain has set aside is still tried by another
+/// chain that uses it, until it fails there too. This is a known limit.
 pub struct Chain {
     name: String,
     pub(super) deadline: Duration,

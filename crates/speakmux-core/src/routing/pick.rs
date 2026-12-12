@@ -4,6 +4,14 @@ use super::chain::{Step, Written};
 use super::target::TargetId;
 use super::time::Jitter;
 
+/// One written target of a step, at its place in the order of a request.
+pub(super) struct Unit<'a, P> {
+    step: &'a Step<P>,
+    /// The name of the written target for the step's selector.
+    key: &'a TargetId,
+    written: &'a Written<P>,
+}
+
 /// One target of a step, with what the engine needs to call it and to
 /// record how the call went.
 pub(super) struct Pick<'a, P> {
@@ -23,26 +31,36 @@ impl<P> Clone for Pick<'_, P> {
 
 impl<P> Copy for Pick<'_, P> {}
 
-/// The targets of `step` in the order to try them: the written targets in
-/// the order of the step's selector, and for each one its credentials in
-/// the order of the provider's selector.
-pub(super) fn order<'a, P>(step: &'a Step<P>, jitter: &dyn Jitter) -> Vec<Pick<'a, P>> {
+/// The written targets of `step` in the order of the step's selector. Their
+/// credentials are not ordered yet: that is done for one written target at
+/// a time, when a request gets to it ([`Unit::credentials`]).
+pub(super) fn written<'a, P>(step: &'a Step<P>, jitter: &dyn Jitter) -> Vec<Unit<'a, P>> {
     let places = step.selector.order(&step.keys, jitter);
-    let written = places
-        .into_iter()
-        .filter_map(|place| Some((step.keys.get(place)?, step.written.get(place)?)));
-    written
-        .flat_map(|(key, written)| {
-            let credentials = written.selector.order(&written.ids, jitter);
-            credentials.into_iter().filter_map(move |credential| {
-                Some(Pick {
-                    step,
-                    key,
-                    written,
-                    id: written.ids.get(credential)?,
-                    provider: written.providers.get(credential)?,
-                })
-            })
+    let unit = |place: usize| {
+        Some(Unit {
+            step,
+            key: step.keys.get(place)?,
+            written: step.written.get(place)?,
         })
-        .collect()
+    };
+    places.into_iter().filter_map(unit).collect()
+}
+
+impl<'a, P> Unit<'a, P> {
+    /// The targets the written target stands for, in the order of the
+    /// provider's selector. Each call is one order of that selector: a
+    /// round robin among the credentials moves one place on.
+    pub(super) fn credentials(&self, jitter: &dyn Jitter) -> Vec<Pick<'a, P>> {
+        let places = self.written.selector.order(&self.written.ids, jitter);
+        let pick = |place: usize| {
+            Some(Pick {
+                step: self.step,
+                key: self.key,
+                written: self.written,
+                id: self.written.ids.get(place)?,
+                provider: self.written.providers.get(place)?,
+            })
+        };
+        places.into_iter().filter_map(pick).collect()
+    }
 }

@@ -8,6 +8,7 @@
 #![allow(dead_code)]
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,7 +21,7 @@ use speakmux_core::config::{
 };
 use speakmux_core::routing::chain::{Chain, Provider, Providers};
 use speakmux_core::routing::target::TargetId;
-use speakmux_core::routing::time::FixedJitter;
+use speakmux_core::routing::time::{FixedJitter, Jitter};
 use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::{
     AudioFormat, AudioInput, ErrorKind, ProviderError, Speech, SttDetail, SttProvider, SttRequest,
@@ -34,6 +35,34 @@ pub const RAW: &str = "raw upstream text sk-live-0123 https://api.example.test/v
 
 /// The whole of a computed wait, and never an exploring request.
 pub const FULL: FixedJitter = FixedJitter(1.0);
+
+/// A jitter that always gives the same fraction and counts how often it is
+/// asked.
+pub struct Counting {
+    fraction: f64,
+    asked: AtomicUsize,
+}
+
+impl Counting {
+    pub fn new(fraction: f64) -> Self {
+        Self {
+            fraction,
+            asked: AtomicUsize::new(0),
+        }
+    }
+
+    /// How many fractions were asked for so far.
+    pub fn asked(&self) -> usize {
+        self.asked.load(Ordering::Relaxed)
+    }
+}
+
+impl Jitter for Counting {
+    fn fraction(&self) -> f64 {
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        self.fraction
+    }
+}
 
 /// One answer of a script: how long the call takes and how it ends.
 pub type Answer = (Duration, Result<(), ProviderError>);

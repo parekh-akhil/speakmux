@@ -8,8 +8,8 @@ mod routing_fake;
 use std::sync::Arc;
 
 use routing_fake::{
-    FULL, Fake, effective, error, fail, fail_after, fail_with, id, ms, ok, ordered, outcomes,
-    providers, stt_chain, stt_request,
+    FULL, Fake, effective, error, fail, fail_after, fail_with, id, ms, ok, ok_after, ordered,
+    outcomes, providers, stt_chain, stt_request,
 };
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State};
@@ -205,10 +205,12 @@ async fn a_cooling_target_is_not_tried_when_any_call_was_made() {
 }
 
 /// One tracker for the chain: a target written in two steps is one target.
+/// And a key that was rejected is set aside for every model of its provider
+/// entry: the provider rejected the key, not the model.
 #[tokio::test(start_paused = true)]
-async fn health_is_kept_per_target_for_the_whole_chain() {
-    let a = Fake::new("a", [fail(ErrorKind::Auth), ok()]);
-    let b: Arc<Fake> = Fake::new("b", [ok(), ok()]);
+async fn a_rejected_key_is_set_aside_for_every_model_and_in_every_step() {
+    let a = Fake::new("a", [fail(ErrorKind::Auth)]);
+    let b: Arc<Fake> = Fake::new("b", [ok()]);
     let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
     let steps = vec![
         ordered(&["one/m"]),
@@ -218,17 +220,77 @@ async fn health_is_kept_per_target_for_the_whole_chain() {
 
     let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
 
-    // `one/m` is skipped in the second step; another model of the same key
-    // is another target and is called.
     assert_eq!(
         outcomes(&routed.attempts),
         [
             ("one/m".to_owned(), "provider_auth"),
-            ("one/other".to_owned(), "ok")
+            ("two/m".to_owned(), "ok")
         ]
     );
-    assert_eq!(a.seen()[1].model, "other");
-    assert_eq!(b.calls(), 0);
+    assert_eq!(a.calls(), 1, "not called again with the other model");
+    let now = Instant::now();
+    let until = now + ms(500_000);
+    let cause = Cause::Auth;
+    for model in ["m", "other", "never-written"] {
+        assert_eq!(
+            chain.state(&id("one", 0, model), now),
+            State::CoolingDown { until, cause }
+        );
+    }
+}
+
+/// A key that ran out of quota is set aside for every model too.
+#[tokio::test(start_paused = true)]
+async fn a_key_out_of_quota_is_set_aside_for_every_model() {
+    let a = Fake::new("a", [limited(4_000)]);
+    let b = Fake::new("b", [ok()]);
+    let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
+    let steps = vec![ordered(&["one/m", "one/other", "two/m"])];
+    let chain = stt_chain(steps, &effective(), &providers);
+
+    let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
+
+    assert_eq!(routed.value.text, "b");
+    assert_eq!(a.calls(), 1);
+    assert_eq!(cause(&chain, "one"), Some(Cause::Quota));
+}
+
+/// Health hears when an answered call began. An answer to a call that began
+/// before the target was set aside says nothing about the time since: the
+/// cooldown goes on. An answer to a call that began during the cooldown
+/// ends it.
+#[tokio::test(start_paused = true)]
+async fn an_answer_to_a_call_that_began_before_the_cooldown_does_not_end_it() {
+    let a = Fake::new("a", [ok_after(500), fail(ErrorKind::Quota), ok_after(10)]);
+    let providers = providers(&[("one", &[&a])]);
+    let chain = stt_chain(vec![ordered(&["one/m"])], &effective(), &providers);
+    let one = id("one", 0, "m");
+    let start = Instant::now();
+
+    // The first request starts at 0 and is answered at 500 ms. The second
+    // starts at 100 ms and is told at once that the key is rate limited.
+    let slow = chain.transcribe(stt_request(), &FULL);
+    let limited = async {
+        tokio::time::sleep(ms(100)).await;
+        chain.transcribe(stt_request(), &FULL).await
+    };
+    let (slow, limited) = tokio::join!(slow, limited);
+    slow.unwrap();
+    limited.unwrap_err();
+
+    assert_eq!(Instant::now(), start + ms(500));
+    let until = start + ms(100) + ms(40_000);
+    let cause = Cause::Quota;
+    assert_eq!(
+        chain.state(&one, Instant::now()),
+        State::CoolingDown { until, cause }
+    );
+
+    // No other target is left, so the next request tries this one after
+    // all. Its call began during the cooldown, and its answer ends it.
+    chain.transcribe(stt_request(), &FULL).await.unwrap();
+    assert_eq!(a.times(start), [ms(0), ms(100), ms(500)]);
+    assert_eq!(chain.state(&one, Instant::now()), State::Available);
 }
 
 /// Health hears when a call began: a call that was under way when the
