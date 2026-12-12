@@ -10,6 +10,9 @@
 //! | `Timeout`, `Transport`, `Upstream` with status 500 or above or with no status | Counts toward `failure_threshold`; reaching it starts a cooldown of `failure_cooldown_ms` |
 //! | `InvalidRequest`, `InputTooLarge`, `InvalidResponse`, the three `Unsupported` kinds, `Upstream` below 500 | None: it is not counted and clears nothing |
 //!
+//! A failure that counts is left out when its call began before the
+//! target's last cooldown did: see [`HealthTracker`].
+//!
 //! The tracker records and answers, and nothing more. It does not read a
 //! clock: the caller passes the time in. It does not choose a target either;
 //! [`State`] tells the caller when a cooldown ends and why it started.
@@ -95,24 +98,70 @@ struct Record {
     /// Failure cooldowns started since the last success. Each one doubles the
     /// next.
     repeats: u32,
-    /// The last cooldown that started since the last success: when it ends
-    /// and why. It may have ended already.
-    cooldown: Option<(Instant, Cause)>,
+    /// The last cooldown that started since the last success. It may have
+    /// ended already.
+    cooldown: Option<Cooldown>,
+}
+
+/// One cooldown of a target: the time from `began` to `until`.
+#[derive(Debug, Clone, Copy)]
+struct Cooldown {
+    /// When it started. A call that began no later than this was under way
+    /// when the cooldown started.
+    began: Instant,
+    /// When it ends.
+    until: Instant,
+    /// Why the target is set aside.
+    cause: Cause,
+}
+
+impl Cooldown {
+    /// This cooldown, still running, joined with one of `cause` that would
+    /// end at `until`. The later end stays. The cause is a rejected key when
+    /// either is one, and otherwise the cause of the one that ends later; on
+    /// a tie the running one.
+    fn joined(self, until: Instant, cause: Cause) -> Self {
+        let cause = if self.cause == Cause::Auth || cause == Cause::Auth {
+            Cause::Auth
+        } else if until > self.until {
+            cause
+        } else {
+            self.cause
+        };
+        Self {
+            began: self.began,
+            until: self.until.max(until),
+            cause,
+        }
+    }
 }
 
 impl Record {
     /// The cooldown that is still running at `now`.
-    fn running(&self, now: Instant) -> Option<(Instant, Cause)> {
-        self.cooldown.filter(|(until, _)| *until > now)
+    fn running(&self, now: Instant) -> Option<Cooldown> {
+        self.cooldown.filter(|cooldown| cooldown.until > now)
     }
 
-    /// Starts a cooldown of `length` at `now`, unless one is running that
-    /// ends at the same time or later.
+    /// Whether a failure at `now` of a call that began at `started` is left
+    /// uncounted: a cooldown is running, or the call began no later than the
+    /// last cooldown did.
+    fn covers(&self, started: Instant, now: Instant) -> bool {
+        self.cooldown
+            .is_some_and(|cooldown| cooldown.until > now || started <= cooldown.began)
+    }
+
+    /// Starts a cooldown of `length` and `cause` at `now`, or joins it with
+    /// the one that is running.
     fn cool_down(&mut self, now: Instant, length: Duration, cause: Cause) {
         let until = after(now, length);
-        if self.running(now).is_none_or(|(running, _)| running < until) {
-            self.cooldown = Some((until, cause));
-        }
+        self.cooldown = Some(match self.running(now) {
+            Some(running) => running.joined(until, cause),
+            None => Cooldown {
+                began: now,
+                until,
+                cause,
+            },
+        });
     }
 }
 
@@ -141,9 +190,21 @@ impl Record {
 ///   no other is left, is back in use as soon as it answers, and its next
 ///   failures need the threshold again and start from the first cooldown
 ///   length.
-/// - While a cooldown runs, a counted failure changes nothing, so calls that
-///   were under way when it started do not lengthen or double it. A quota or
-///   auth error then replaces the cooldown only if its own ends later.
+/// - While a cooldown runs, a counted failure changes nothing. Nor does one
+///   whose call began before the target's last cooldown did, or at the same
+///   moment, however late it fails: the cooldown has already answered for
+///   that time. So calls that were under way when a cooldown started neither
+///   lengthen it nor start the next, doubled one. A call that began while
+///   the cooldown ran (the one call a chain makes when no other target is
+///   left) and fails after its end does count.
+/// - A quota or auth error always applies, whenever its call began: it says
+///   something about the key. When a cooldown is running the two are
+///   joined, and the later end stays.
+/// - A rejected key stays marked as one. An auth error makes the cause
+///   [`Cause::Auth`] whatever was running, and until that cooldown has ended
+///   no quota error changes the cause or shortens it; one that ends later
+///   lengthens it, still as [`Cause::Auth`]. Otherwise the cause is the one
+///   of the cooldown that ends later, and on a tie the one that was running.
 /// - A quota or auth error leaves the failure count and the doubling as they
 ///   are.
 ///
@@ -191,12 +252,19 @@ impl HealthTracker {
         }
     }
 
-    /// Records that a call to `target` failed with `error` at `now`, and
-    /// starts a cooldown when the rules of [`HealthTracker`] say so.
+    /// Records that a call to `target`, which began at `started`, failed
+    /// with `error` at `now`, and starts a cooldown when the rules of
+    /// [`HealthTracker`] say so.
     ///
     /// A disabled tracker does nothing, and so does an error that is not the
     /// provider's fault.
-    pub fn record_failure(&self, target: &TargetId, error: &ProviderError, now: Instant) {
+    pub fn record_failure(
+        &self,
+        target: &TargetId,
+        error: &ProviderError,
+        started: Instant,
+        now: Instant,
+    ) {
         if !self.enabled {
             return;
         }
@@ -214,7 +282,7 @@ impl HealthTracker {
                 record.cool_down(now, length, Cause::Quota);
             }
             Effect::Auth => record.cool_down(now, self.auth_cooldown, Cause::Auth),
-            Effect::Counts => self.count(record, now),
+            Effect::Counts => self.count(record, started, now),
             Effect::Nothing => {}
         }
     }
@@ -234,7 +302,7 @@ impl HealthTracker {
             .get(target)
             .and_then(|record| record.running(now));
         match running {
-            Some((until, cause)) => State::CoolingDown { until, cause },
+            Some(Cooldown { until, cause, .. }) => State::CoolingDown { until, cause },
             None => State::Available,
         }
     }
@@ -247,11 +315,11 @@ impl HealthTracker {
         self.lock().len()
     }
 
-    /// Counts one failure at `now`, and starts a failure cooldown when the
-    /// count has reached the threshold. Nothing changes while a cooldown
-    /// runs.
-    fn count(&self, record: &mut Record, now: Instant) {
-        if record.running(now).is_some() {
+    /// Counts one failure at `now` of a call that began at `started`, and
+    /// starts a failure cooldown when the count has reached the threshold.
+    /// Nothing changes when a cooldown covers the failure.
+    fn count(&self, record: &mut Record, started: Instant, now: Instant) {
+        if record.covers(started, now) {
             return;
         }
         record.failures = record.failures.saturating_add(1);

@@ -1,8 +1,9 @@
-//! The health tracker: failures in a row, the doubling of their cooldown,
-//! what a success clears, and cooldowns that overlap.
+//! The health tracker: failures in a row, the doubling of their cooldown and
+//! what a success clears.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod routing_health_common;
+mod routing_kinds;
 
 use std::time::Duration;
 
@@ -143,7 +144,7 @@ fn a_success_ends_a_running_cooldown_whatever_started_it() {
     for (failures, cooling_down) in cases {
         let tracker = tracker();
         for failure in &failures {
-            tracker.record_failure(&one(), failure, start);
+            tracker.record_failure(&one(), failure, start, start);
         }
         assert_eq!(tracker.state(&one(), start + TICK), cooling_down);
 
@@ -186,8 +187,8 @@ fn a_success_of_one_target_does_not_end_the_cooldown_of_another() {
     let start = Instant::now();
     let tracker = tracker();
     let other_key = target("first", 1, "model-a");
-    tracker.record_failure(&one(), &error(ErrorKind::Auth), start);
-    tracker.record_failure(&other_key, &error(ErrorKind::Quota), start);
+    tracker.record_failure(&one(), &error(ErrorKind::Auth), start, start);
+    tracker.record_failure(&other_key, &error(ErrorKind::Quota), start, start);
 
     tracker.record_success(&other_key);
 
@@ -206,12 +207,14 @@ fn an_error_that_is_not_the_providers_fault_neither_counts_nor_clears() {
         .filter(|(_, effect)| *effect == Effect::Nothing)
         .map(|(failure, _)| failure)
         .collect();
-    assert_eq!(harmless.len(), 6 * 6 + 3);
+    // Three rows for each of the six kinds that never count, and the three
+    // rows of `Upstream` with a status below 500.
+    assert_eq!(harmless.len(), 6 * 3 + 3);
     let tracker = tracker();
 
     for _ in 0..50 {
         for failure in &harmless {
-            tracker.record_failure(&one(), failure, start);
+            tracker.record_failure(&one(), failure, start, start);
         }
     }
     assert_eq!(tracker.state(&one(), start), State::Available);
@@ -221,7 +224,7 @@ fn an_error_that_is_not_the_providers_fault_neither_counts_nor_clears() {
     // reaches the threshold.
     fail(&tracker, &one(), 2, start);
     for failure in &harmless {
-        tracker.record_failure(&one(), failure, start);
+        tracker.record_failure(&one(), failure, start, start);
     }
     assert_eq!(tracker.state(&one(), start), State::Available);
     fail(&tracker, &one(), 1, start);
@@ -233,7 +236,7 @@ fn an_error_that_is_not_the_providers_fault_neither_counts_nor_clears() {
     // After the cooldown they do not start it again, and the doubling stays.
     let after = start + FIRST;
     for failure in &harmless {
-        tracker.record_failure(&one(), failure, after);
+        tracker.record_failure(&one(), failure, after, after);
     }
     assert_eq!(tracker.state(&one(), after), State::Available);
     fail(&tracker, &one(), 1, after);
@@ -250,7 +253,7 @@ fn a_quota_or_auth_error_leaves_the_failure_count_alone() {
         let tracker = tracker();
         fail(&tracker, &one(), 2, start);
 
-        tracker.record_failure(&one(), &error(kind), start);
+        tracker.record_failure(&one(), &error(kind), start, start);
         let after = start + length;
         assert_eq!(tracker.state(&one(), after), State::Available);
 
@@ -260,81 +263,6 @@ fn a_quota_or_auth_error_leaves_the_failure_count_alone() {
             cooling(after + FIRST, Cause::Failures)
         );
     }
-}
-
-#[test]
-fn a_failure_during_a_cooldown_neither_lengthens_nor_doubles_it() {
-    let start = Instant::now();
-    let tracker = tracker();
-    fail(&tracker, &one(), 3, start);
-    let until = start + FIRST;
-
-    // Calls that were under way when the cooldown started, failing late.
-    fail(&tracker, &one(), 5, start + Duration::from_secs(1));
-    fail(&tracker, &one(), 5, until - TICK);
-
-    assert_eq!(
-        tracker.state(&one(), until - TICK),
-        cooling(until, Cause::Failures)
-    );
-    fail(&tracker, &one(), 1, until);
-    assert_eq!(
-        tracker.state(&one(), until),
-        cooling(until + Duration::from_secs(20), Cause::Failures)
-    );
-}
-
-#[test]
-fn of_two_cooldowns_the_one_that_ends_later_stays() {
-    let start = Instant::now();
-    let tracker = tracker();
-    let short = error(ErrorKind::Quota).with_retry_after(Duration::from_secs(5));
-
-    // A rejected key, then a short quota wait: the key stays rejected.
-    tracker.record_failure(&one(), &error(ErrorKind::Auth), start);
-    tracker.record_failure(&one(), &short, start + TICK);
-    assert_eq!(
-        tracker.state(&one(), start + TICK),
-        cooling(start + AUTH, Cause::Auth)
-    );
-
-    // A short quota wait, then a rejected key: the longer one takes over.
-    let other = target("second", 0, "model-a");
-    tracker.record_failure(&other, &short, start);
-    tracker.record_failure(&other, &error(ErrorKind::Auth), start + TICK);
-    assert_eq!(
-        tracker.state(&other, start + TICK),
-        cooling(start + TICK + AUTH, Cause::Auth)
-    );
-
-    // Two that end at the same time: the first stays.
-    let third = target("third", 0, "model-a");
-    fail(&tracker, &third, 3, start);
-    tracker.record_failure(
-        &third,
-        &error(ErrorKind::Quota).with_retry_after(FIRST),
-        start,
-    );
-    assert_eq!(
-        tracker.state(&third, start),
-        cooling(start + FIRST, Cause::Failures)
-    );
-}
-
-#[test]
-fn a_cooldown_that_ended_is_replaced_by_a_shorter_new_one() {
-    let start = Instant::now();
-    let tracker = tracker();
-    tracker.record_failure(&one(), &error(ErrorKind::Quota), start);
-    let after = start + QUOTA;
-    let short = error(ErrorKind::Quota).with_retry_after(Duration::from_secs(5));
-
-    tracker.record_failure(&one(), &short, after);
-
-    assert_eq!(
-        tracker.state(&one(), after),
-        cooling(after + Duration::from_secs(5), Cause::Quota)
-    );
 }
 
 #[test]

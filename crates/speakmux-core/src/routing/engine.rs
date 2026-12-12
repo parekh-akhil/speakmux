@@ -4,9 +4,10 @@
 //! The engine holds no rule of its own. It asks the four parts and does what
 //! they say:
 //!
-//! - the selectors give the order of the targets of a step;
+//! - the selectors give the order of the targets of a step, and hear of
+//!   every outcome;
 //! - the health tracker says which target to skip, and hears of every
-//!   outcome;
+//!   outcome with the time its call began;
 //! - the retry policy says whether the target that failed is called again,
 //!   and after what wait;
 //! - the fallback rule says whether the chain moves on or stops.
@@ -49,13 +50,15 @@
 //! health tracker ends the target's cooldown. If only rejected keys are
 //! left, the request ends with [`ChainError::Exhausted`] and no attempt.
 
+use std::time::Duration;
+
 use tokio::time::Instant;
 
 use super::call::{Call, Synthesize, Transcribe};
-use super::chain::{Chain, Step, Steps, Written};
+use super::chain::{Chain, Step, Steps};
 use super::fallback::Outcome;
 use super::health::{Cause, State};
-use super::target::TargetId;
+use super::pick::{Pick, order};
 use super::time::Jitter;
 use super::trace::{Attempt, ChainError, Routed};
 use crate::config::ChainKind;
@@ -125,25 +128,6 @@ impl Chain {
         }
     }
 }
-
-/// One target of a step, with what the engine needs to call it and to
-/// record how the call went.
-struct Pick<'a, P> {
-    step: &'a Step<P>,
-    /// The name of the written target for the step's selector.
-    key: &'a TargetId,
-    written: &'a Written<P>,
-    id: &'a TargetId,
-    provider: &'a P,
-}
-
-impl<P> Clone for Pick<'_, P> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<P> Copy for Pick<'_, P> {}
 
 /// A target that was skipped because it is cooling down.
 struct Skipped<'a, P> {
@@ -290,14 +274,22 @@ impl<'a, P, T> Run<'a, P, T> {
         let result = tokio::time::timeout(budget, calling)
             .await
             .unwrap_or_else(|_| Err(cut_by_the_deadline()));
-        self.record(pick, result.as_ref().err(), began);
+        self.record(pick, result.as_ref().err(), began, budget);
         result
     }
 
-    /// Records the outcome of a call that began at `began`: `failure` is
-    /// its error, `None` when it answered. Health hears of both; the
-    /// selectors hear the latency of an answer only.
-    fn record(&mut self, pick: Pick<'a, P>, failure: Option<&ProviderError>, began: Instant) {
+    /// Records the outcome of a call that began at `began` and was allowed
+    /// `budget`: `failure` is its error, `None` when it answered. Health and
+    /// the selectors hear of both: the selectors get the latency of an
+    /// answer, and of a failure the time it was allowed and whether it was
+    /// the provider's fault.
+    fn record(
+        &mut self,
+        pick: Pick<'a, P>,
+        failure: Option<&ProviderError>,
+        began: Instant,
+        budget: Duration,
+    ) {
         let now = Instant::now();
         let latency = now.saturating_duration_since(began);
         let outcome = match failure {
@@ -308,7 +300,10 @@ impl<'a, P, T> Run<'a, P, T> {
                 Ok(())
             }
             Some(error) => {
-                self.chain.health.record_failure(pick.id, error, now);
+                self.chain.health.record_failure(pick.id, error, began, now);
+                let fault = providers_fault(error);
+                pick.step.selector.record_failure(pick.key, budget, fault);
+                pick.written.selector.record_failure(pick.id, budget, fault);
                 Err(error.code())
             }
         };
@@ -360,28 +355,31 @@ impl<'a, P, T> Run<'a, P, T> {
     }
 }
 
-/// The targets of `step` in the order to try them: the written targets in
-/// the order of the step's selector, and for each one its credentials in
-/// the order of the provider's selector.
-fn order<'a, P>(step: &'a Step<P>, jitter: &dyn Jitter) -> Vec<Pick<'a, P>> {
-    let places = step.selector.order(&step.keys, jitter);
-    let written = places
-        .into_iter()
-        .filter_map(|place| Some((step.keys.get(place)?, step.written.get(place)?)));
-    written
-        .flat_map(|(key, written)| {
-            let credentials = written.selector.order(&written.ids, jitter);
-            credentials.into_iter().filter_map(move |credential| {
-                Some(Pick {
-                    step,
-                    key,
-                    written,
-                    id: written.ids.get(credential)?,
-                    provider: written.providers.get(credential)?,
-                })
-            })
-        })
-        .collect()
+/// The first HTTP status that says the provider's server failed, and not
+/// that the request was refused.
+const SERVER_FAILED: u16 = 500;
+
+/// Whether `error` shows the target to be slow or broken, so that the
+/// `latency` strategy counts the failed call as one that took all the time
+/// it was allowed: a timeout, a connection that failed, or an error status
+/// of the provider's server (or an error without a status). Every other
+/// failure is about the request, the key or the account, and says nothing
+/// of the target's speed.
+fn providers_fault(error: &ProviderError) -> bool {
+    // No arm for "any other kind": a kind that is added does not compile
+    // until it is placed here.
+    match error.kind() {
+        ErrorKind::Timeout | ErrorKind::Transport => true,
+        ErrorKind::Upstream => error.status().is_none_or(|status| status >= SERVER_FAILED),
+        ErrorKind::Auth
+        | ErrorKind::Quota
+        | ErrorKind::UnsupportedCapability
+        | ErrorKind::UnsupportedLanguage
+        | ErrorKind::UnsupportedFormat
+        | ErrorKind::InputTooLarge
+        | ErrorKind::InvalidRequest
+        | ErrorKind::InvalidResponse => false,
+    }
 }
 
 /// The failure recorded for a call that was cut because the time of its

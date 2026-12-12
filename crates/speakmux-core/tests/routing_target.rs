@@ -1,6 +1,7 @@
 //! How a target is printed in messages and reports.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use speakmux_core::config::TargetRef;
 use speakmux_core::routing::target::TargetId;
 
 fn target(provider: &str, credential: usize, model: &str) -> TargetId {
@@ -9,6 +10,20 @@ fn target(provider: &str, credential: usize, model: &str) -> TargetId {
         credential,
         model: model.to_owned(),
     }
+}
+
+#[test]
+fn a_written_target_and_the_place_of_a_credential_name_a_target() {
+    let written = TargetRef::parse("groq/canopylabs/orpheus-v1-english").unwrap();
+
+    assert_eq!(
+        TargetId::of(&written, 0),
+        target("groq", 0, "canopylabs/orpheus-v1-english")
+    );
+    assert_eq!(
+        TargetId::of(&written, 3),
+        target("groq", 3, "canopylabs/orpheus-v1-english")
+    );
 }
 
 #[test]

@@ -24,6 +24,7 @@ pub mod chain;
 pub mod engine;
 pub mod fallback;
 pub mod health;
+mod pick;
 pub mod retry;
 pub mod select;
 pub mod target;

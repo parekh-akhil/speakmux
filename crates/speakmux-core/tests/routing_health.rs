@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod routing_health_common;
+mod routing_kinds;
 
 use std::time::Duration;
 
@@ -30,10 +31,10 @@ fn every_kind_of_failure_has_its_effect() {
         let tracker = tracker();
         let threshold = config().failure_threshold;
 
-        tracker.record_failure(&one(), &failure, start);
+        tracker.record_failure(&one(), &failure, start, start);
         let after_one = tracker.state(&one(), start);
         for _ in 1..threshold {
-            tracker.record_failure(&one(), &failure, start);
+            tracker.record_failure(&one(), &failure, start, start);
         }
         let after_all = tracker.state(&one(), start);
 
@@ -66,7 +67,7 @@ fn a_cooldown_ends_at_exactly_its_time() {
         let tracker = tracker();
         let until = start + length;
 
-        tracker.record_failure(&one(), &failure, start);
+        tracker.record_failure(&one(), &failure, start, start);
 
         assert_eq!(tracker.state(&one(), start), cooling(until, cause));
         assert_eq!(tracker.state(&one(), until - TICK), cooling(until, cause));
@@ -82,7 +83,7 @@ fn a_quota_cooldown_lasts_as_long_as_the_provider_asked() {
         let tracker = tracker();
         let failure = error(ErrorKind::Quota).with_retry_after(asked);
 
-        tracker.record_failure(&one(), &failure, start);
+        tracker.record_failure(&one(), &failure, start, start);
 
         assert_eq!(
             tracker.state(&one(), start),
@@ -98,7 +99,7 @@ fn a_wait_the_provider_asked_for_is_held_to_the_longest_cooldown() {
         let tracker = tracker();
         let failure = error(ErrorKind::Quota).with_retry_after(asked);
 
-        tracker.record_failure(&one(), &failure, start);
+        tracker.record_failure(&one(), &failure, start, start);
 
         assert_eq!(
             tracker.state(&one(), start),
@@ -113,7 +114,7 @@ fn a_wait_of_zero_from_the_provider_leaves_the_target_available() {
     let tracker = tracker();
     let failure = error(ErrorKind::Quota).with_retry_after(Duration::ZERO);
 
-    tracker.record_failure(&one(), &failure, start);
+    tracker.record_failure(&one(), &failure, start, start);
 
     assert_eq!(tracker.state(&one(), start), State::Available);
 }
@@ -128,10 +129,11 @@ fn only_a_quota_error_uses_the_wait_the_provider_asked_for() {
         &one(),
         &error(ErrorKind::Auth).with_retry_after(asked),
         start,
+        start,
     );
     let other = target("second", 0, "model-a");
     for _ in 0..3 {
-        tracker.record_failure(&other, &timeout().with_retry_after(asked), start);
+        tracker.record_failure(&other, &timeout().with_retry_after(asked), start, start);
     }
 
     assert_eq!(
@@ -153,8 +155,8 @@ fn the_configured_quota_and_auth_cooldowns_are_used_as_given() {
     let tracker = tracker();
     let other = target("second", 0, "model-a");
 
-    tracker.record_failure(&one(), &error(ErrorKind::Quota), start);
-    tracker.record_failure(&other, &error(ErrorKind::Auth), start);
+    tracker.record_failure(&one(), &error(ErrorKind::Quota), start, start);
+    tracker.record_failure(&other, &error(ErrorKind::Auth), start, start);
 
     assert_eq!(
         tracker.state(&one(), start),
@@ -173,8 +175,8 @@ fn the_defaults_of_the_configuration_are_what_a_default_tracker_uses() {
     let tracker = HealthTracker::new(&defaults);
     let (quota, auth, failing) = (one(), target("b", 0, "m"), target("c", 0, "m"));
 
-    tracker.record_failure(&quota, &error(ErrorKind::Quota), start);
-    tracker.record_failure(&auth, &error(ErrorKind::Auth), start);
+    tracker.record_failure(&quota, &error(ErrorKind::Quota), start, start);
+    tracker.record_failure(&auth, &error(ErrorKind::Auth), start, start);
     fail(&tracker, &failing, defaults.failure_threshold - 1, start);
     assert_eq!(tracker.state(&failing, start), State::Available);
     fail(&tracker, &failing, 1, start);
@@ -201,7 +203,7 @@ fn targets_do_not_affect_each_other() {
     let same_key_other_model = target("first", 0, "model-b");
     let other_provider = target("second", 0, "model-a");
 
-    tracker.record_failure(&one(), &error(ErrorKind::Auth), start);
+    tracker.record_failure(&one(), &error(ErrorKind::Auth), start, start);
     fail(&tracker, &same_key_other_model, 2, start);
     tracker.record_success(&other_provider);
 
@@ -232,7 +234,7 @@ fn a_disabled_tracker_keeps_nothing_and_always_answers_available() {
 
     for (failure, _) in failures() {
         for _ in 0..5 {
-            tracker.record_failure(&one(), &failure, start);
+            tracker.record_failure(&one(), &failure, start, start);
         }
         assert_eq!(tracker.state(&one(), start), State::Available);
     }
@@ -255,7 +257,7 @@ fn the_tracker_grows_by_targets_and_not_by_calls() {
     for round in 0..100 {
         let now = start + Duration::from_secs(round);
         fail(&tracker, &one(), 1, now);
-        tracker.record_failure(&other, &error(ErrorKind::Quota), now);
+        tracker.record_failure(&other, &error(ErrorKind::Quota), now, now);
         tracker.record_success(&one());
     }
 
@@ -294,7 +296,7 @@ fn a_tracker_is_shared_between_threads() {
 async fn under_paused_time_a_cooldown_ends_when_the_clock_reaches_it() {
     let tracker = tracker();
     let start = Instant::now();
-    tracker.record_failure(&one(), &error(ErrorKind::Quota), start);
+    tracker.record_failure(&one(), &error(ErrorKind::Quota), start, start);
 
     tokio::time::advance(QUOTA - TICK).await;
     assert_eq!(

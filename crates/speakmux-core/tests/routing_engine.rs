@@ -14,7 +14,6 @@ use routing_fake::{
 use speakmux_core::config::Strategy;
 use speakmux_core::routing::chain::{Chain, Providers};
 use speakmux_core::routing::health::State;
-use speakmux_core::routing::time::FixedJitter;
 use speakmux_core::routing::trace::{Attempt, ChainError};
 use speakmux_core::speech::ErrorKind;
 use tokio::time::Instant;
@@ -187,11 +186,7 @@ async fn the_keys_of_a_provider_are_tried_before_the_next_written_target() {
         .with("deepgram", Strategy::Ordered, vec![both(&other)]);
     let mut off = effective();
     off.health.enabled = false;
-    let chain = stt_chain(
-        vec![step(&["groq/a", "deepgram/b"], Strategy::Latency, None)],
-        &off,
-        &providers,
-    );
+    let chain = stt_chain(vec![ordered(&["groq/a", "deepgram/b"])], &off, &providers);
     assert_eq!(
         chain.targets(),
         [vec![
@@ -212,73 +207,9 @@ async fn the_keys_of_a_provider_are_tried_before_the_next_written_target() {
     );
 
     // The provider's round robin starts one key further on the next request.
-    // `groq/a` has no measurement yet, so the step still tries it first.
     let second = chain.transcribe(stt_request(), &FULL).await.unwrap();
     assert_eq!(outcomes(&second.attempts), [("groq/a#2".to_owned(), "ok")]);
     assert_eq!(second.target, id("groq", 1, "a"));
-}
-
-/// Latency reaches the selector only from a success: a slow failure does
-/// not make a target look slow.
-#[tokio::test(start_paused = true)]
-async fn latency_is_recorded_only_on_success() {
-    let a = Fake::new("a", [ok_after(300), ok_after(300), ok_after(300)]);
-    let b = Fake::new(
-        "b",
-        [
-            ok_after(100),
-            fail_after(900, ErrorKind::Auth),
-            ok_after(100),
-        ],
-    );
-    let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
-    let mut config = effective();
-    config.health.enabled = false;
-    let chain = stt_chain(
-        vec![step(&["one/m", "two/m"], Strategy::Latency, None)],
-        &config,
-        &providers,
-    );
-    let jitter = FixedJitter(0.99);
-
-    // Neither is measured: written order. Then `two` is the one not measured.
-    let first = chain.transcribe(stt_request(), &jitter).await.unwrap();
-    assert_eq!(first.value.text, "a");
-    let second = chain.transcribe(stt_request(), &jitter).await.unwrap();
-    assert_eq!(second.value.text, "b");
-    // `two` is faster and first; it fails after 900 ms and `one` answers.
-    let third = chain.transcribe(stt_request(), &jitter).await.unwrap();
-    assert_eq!(
-        outcomes(&third.attempts),
-        [
-            ("two/m".to_owned(), "provider_auth"),
-            ("one/m".to_owned(), "ok")
-        ]
-    );
-    assert_eq!(third.attempts[0].latency, ms(900));
-    // With a weight of 1 a recorded 900 ms would put `two` last. It is first.
-    let fourth = chain.transcribe(stt_request(), &jitter).await.unwrap();
-    assert_eq!(outcomes(&fourth.attempts), [("two/m".to_owned(), "ok")]);
-}
-
-/// A provider entry with the `latency` strategy measures each of its keys.
-#[tokio::test(start_paused = true)]
-async fn the_keys_of_a_provider_are_ordered_by_their_own_latency() {
-    let slow = Fake::new("slow", [ok_after(300)]);
-    let fast = Fake::new("fast", [ok_after(100), ok_after(100), ok_after(100)]);
-    let providers =
-        Providers::new().with("groq", Strategy::Latency, vec![both(&slow), both(&fast)]);
-    let chain = stt_chain(vec![ordered(&["groq/a"])], &effective(), &providers);
-    let jitter = FixedJitter(0.99);
-
-    let mut answered = Vec::new();
-    for _ in 0..4 {
-        let routed = chain.transcribe(stt_request(), &jitter).await.unwrap();
-        answered.push(routed.target.to_string());
-    }
-
-    // Each key once while it has no measurement, then the faster one.
-    assert_eq!(answered, ["groq/a", "groq/a#2", "groq/a#2", "groq/a#2"]);
 }
 
 /// Health hears of every outcome: failures count toward the threshold and a

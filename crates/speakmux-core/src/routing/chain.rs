@@ -189,10 +189,10 @@ pub(super) enum Steps {
 /// first and the two `groq` targets follow, still next to each other.
 ///
 /// For the step's `latency` strategy the time of a written target is the
-/// average over the successful calls of all its credentials. Each written
-/// target of each step has a round robin and latencies of its own for its
-/// credentials: the same provider entry written in two steps, or with two
-/// models, is not spread as one.
+/// average over the calls of all its credentials (see
+/// [`Selector`]). Each written target of each step has a round robin and
+/// latencies of its own for its credentials: the same provider entry
+/// written in two steps, or with two models, is not spread as one.
 ///
 /// # Health
 ///
@@ -349,7 +349,11 @@ impl Build<'_> {
                 .deadline()
                 .map_or(self.deadline, |own| own.min(self.deadline)),
             selector: Selector::new(step.strategy, self.latency),
-            keys: step.targets.iter().map(|target| id(target, 0)).collect(),
+            keys: step
+                .targets
+                .iter()
+                .map(|target| TargetId::of(target, 0))
+                .collect(),
             written,
         })
     }
@@ -376,7 +380,7 @@ impl Build<'_> {
             .map(|(credential, built)| {
                 side(built).ok_or_else(|| ChainBuildError::WrongKind {
                     chain: self.chain.to_owned(),
-                    target: id(target, credential),
+                    target: TargetId::of(target, credential),
                     kind: self.kind,
                 })
             })
@@ -384,18 +388,9 @@ impl Build<'_> {
         Ok(Written {
             selector: Selector::new(entry.strategy, self.latency),
             ids: (0..providers.len())
-                .map(|credential| id(target, credential))
+                .map(|credential| TargetId::of(target, credential))
                 .collect(),
             providers,
         })
-    }
-}
-
-/// The target that `written` stands for with the credential at `credential`.
-fn id(written: &TargetRef, credential: usize) -> TargetId {
-    TargetId {
-        provider: written.provider.clone(),
-        credential,
-        model: written.model.clone(),
     }
 }

@@ -1,5 +1,7 @@
 //! Helpers shared by the tests of the health tracker.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+// Each test file uses its own part of these helpers.
+#![allow(dead_code)]
 
 use std::time::Duration;
 
@@ -8,6 +10,8 @@ use speakmux_core::routing::health::{Cause, HealthTracker, State};
 use speakmux_core::routing::target::TargetId;
 use speakmux_core::speech::{ErrorKind, ProviderError};
 use tokio::time::Instant;
+
+use crate::routing_kinds::kinds;
 
 pub const QUOTA: Duration = Duration::from_secs(40);
 pub const AUTH: Duration = Duration::from_secs(500);
@@ -56,10 +60,11 @@ pub fn cooling(until: Instant, cause: Cause) -> State {
     State::CoolingDown { until, cause }
 }
 
-/// Records `count` timeouts for `target`, all at `now`.
+/// Records `count` timeouts for `target`, each of a call that started and
+/// failed at `now`.
 pub fn fail(tracker: &HealthTracker, target: &TargetId, count: u32, now: Instant) {
     for _ in 0..count {
-        tracker.record_failure(target, &timeout(), now);
+        tracker.record_failure(target, &timeout(), now, now);
     }
 }
 
@@ -76,53 +81,69 @@ pub enum Effect {
     Nothing,
 }
 
-/// Every error kind, with a status where the status decides. The match has
-/// no arm for "any other kind", so a kind that is added does not compile
-/// here until it has a row.
-pub fn effect(kind: ErrorKind, status: Option<u16>) -> Effect {
-    match kind {
-        ErrorKind::Quota => Effect::Quota,
-        ErrorKind::Auth => Effect::Auth,
-        ErrorKind::Timeout | ErrorKind::Transport => Effect::Counts,
-        ErrorKind::Upstream => match status {
-            Some(status) if status < 500 => Effect::Nothing,
-            Some(_) | None => Effect::Counts,
-        },
-        ErrorKind::UnsupportedCapability
-        | ErrorKind::UnsupportedLanguage
-        | ErrorKind::UnsupportedFormat
-        | ErrorKind::InputTooLarge
-        | ErrorKind::InvalidRequest
-        | ErrorKind::InvalidResponse => Effect::Nothing,
-    }
-}
-
-pub const KINDS: [ErrorKind; 11] = [
-    ErrorKind::Auth,
-    ErrorKind::Quota,
-    ErrorKind::Timeout,
-    ErrorKind::Transport,
-    ErrorKind::UnsupportedCapability,
-    ErrorKind::UnsupportedLanguage,
-    ErrorKind::UnsupportedFormat,
-    ErrorKind::InputTooLarge,
-    ErrorKind::InvalidRequest,
-    ErrorKind::InvalidResponse,
-    ErrorKind::Upstream,
+/// What each failure does, written by hand from point 5 of decision record
+/// 0005 and not from the code. Every kind has a row without a status, with a
+/// status below 500 and with one of 500 or above; `Upstream`, the one kind
+/// whose status decides, has each status worth telling apart.
+const TABLE: [(ErrorKind, Option<u16>, Effect); 36] = [
+    (ErrorKind::Auth, None, Effect::Auth),
+    (ErrorKind::Auth, Some(400), Effect::Auth),
+    (ErrorKind::Auth, Some(503), Effect::Auth),
+    (ErrorKind::Quota, None, Effect::Quota),
+    (ErrorKind::Quota, Some(400), Effect::Quota),
+    (ErrorKind::Quota, Some(503), Effect::Quota),
+    (ErrorKind::Timeout, None, Effect::Counts),
+    (ErrorKind::Timeout, Some(400), Effect::Counts),
+    (ErrorKind::Timeout, Some(503), Effect::Counts),
+    (ErrorKind::Transport, None, Effect::Counts),
+    (ErrorKind::Transport, Some(400), Effect::Counts),
+    (ErrorKind::Transport, Some(503), Effect::Counts),
+    (ErrorKind::UnsupportedCapability, None, Effect::Nothing),
+    (ErrorKind::UnsupportedCapability, Some(400), Effect::Nothing),
+    (ErrorKind::UnsupportedCapability, Some(503), Effect::Nothing),
+    (ErrorKind::UnsupportedLanguage, None, Effect::Nothing),
+    (ErrorKind::UnsupportedLanguage, Some(400), Effect::Nothing),
+    (ErrorKind::UnsupportedLanguage, Some(503), Effect::Nothing),
+    (ErrorKind::UnsupportedFormat, None, Effect::Nothing),
+    (ErrorKind::UnsupportedFormat, Some(400), Effect::Nothing),
+    (ErrorKind::UnsupportedFormat, Some(503), Effect::Nothing),
+    (ErrorKind::InputTooLarge, None, Effect::Nothing),
+    (ErrorKind::InputTooLarge, Some(400), Effect::Nothing),
+    (ErrorKind::InputTooLarge, Some(503), Effect::Nothing),
+    (ErrorKind::InvalidRequest, None, Effect::Nothing),
+    (ErrorKind::InvalidRequest, Some(400), Effect::Nothing),
+    (ErrorKind::InvalidRequest, Some(503), Effect::Nothing),
+    (ErrorKind::InvalidResponse, None, Effect::Nothing),
+    (ErrorKind::InvalidResponse, Some(400), Effect::Nothing),
+    (ErrorKind::InvalidResponse, Some(503), Effect::Nothing),
+    (ErrorKind::Upstream, None, Effect::Counts),
+    (ErrorKind::Upstream, Some(400), Effect::Nothing),
+    (ErrorKind::Upstream, Some(404), Effect::Nothing),
+    (ErrorKind::Upstream, Some(499), Effect::Nothing),
+    (ErrorKind::Upstream, Some(500), Effect::Counts),
+    (ErrorKind::Upstream, Some(503), Effect::Counts),
 ];
 
-/// Every kind without a status and with each status worth telling apart.
+/// Every row of the table as an error with what it does. The list of every
+/// error kind does not compile until a kind that is added has a place in it,
+/// and this fails until that kind has its rows here.
 pub fn failures() -> Vec<(ProviderError, Effect)> {
-    let statuses = [None, Some(400), Some(404), Some(499), Some(500), Some(503)];
-    let mut all = Vec::new();
-    for kind in KINDS {
-        for status in statuses {
-            let failure = match status {
-                Some(status) => error(kind).with_status(status),
-                None => error(kind),
-            };
-            all.push((failure, effect(kind, status)));
+    for kind in kinds() {
+        for status in [None, Some(400), Some(503)] {
+            let rows = TABLE
+                .iter()
+                .filter(|(of, with, _)| *of == kind && *with == status);
+            assert_eq!(rows.count(), 1, "{kind:?} with status {status:?}");
         }
     }
-    all
+    TABLE
+        .iter()
+        .map(|(kind, status, effect)| {
+            let failure = match status {
+                Some(status) => error(*kind).with_status(*status),
+                None => error(*kind),
+            };
+            (failure, *effect)
+        })
+        .collect()
 }

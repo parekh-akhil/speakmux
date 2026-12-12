@@ -111,38 +111,43 @@ fn latency_explores_when_the_jitter_is_below_one_in_explore_one_in() {
 
         let order = selector.order(&targets, &FixedJitter(fraction));
 
-        // Round-robin order starts at the first place; latency order puts
-        // the fast second target first.
+        // Latency order puts the fast second target first; a call that
+        // explores puts the other one first.
         let expected = if explores { [0, 1] } else { [1, 0] };
         assert_eq!(order, expected, "fraction {fraction}");
     }
 }
 
 #[test]
-fn latency_with_explore_one_in_one_is_always_round_robin() {
-    let selector = Selector::new(
-        Strategy::Latency,
-        &LatencyConfig {
-            weight: 0.2,
-            explore_one_in: 1,
-        },
-    );
+fn with_explore_one_in_one_every_call_explores_and_the_jitter_is_not_asked() {
     let targets = targets(3);
-    selector.record(&targets[2], millis(1));
-    selector.record(&targets[1], millis(50));
-    selector.record(&targets[0], millis(900));
-
     // Even the largest value a jitter gives explores.
-    for jitter in [0.0, 0.5, 0.999_999, 1.0] {
-        let orders: Vec<Vec<usize>> = (0..3)
-            .map(|_| selector.order(&targets, &FixedJitter(jitter)))
-            .collect();
-        assert_eq!(orders, [[0, 1, 2], [1, 2, 0], [2, 0, 1]]);
+    for fraction in [0.0, 0.5, 0.999_999, 1.0] {
+        let selector = Selector::new(
+            Strategy::Latency,
+            &LatencyConfig {
+                weight: 0.2,
+                explore_one_in: 1,
+            },
+        );
+        selector.record(&targets[2], millis(1));
+        selector.record(&targets[1], millis(50));
+        selector.record(&targets[0], millis(900));
+        let jitter = Script::new(&[fraction]);
+
+        let orders: Vec<Vec<usize>> = (0..3).map(|_| selector.order(&targets, &jitter)).collect();
+
+        // The fastest is never first; the two others take turns, and the
+        // rest follow fastest first.
+        assert_eq!(orders, [[0, 2, 1], [1, 2, 0], [0, 2, 1]]);
+        assert_eq!(jitter.asked(), 0);
     }
 }
 
+/// Review focus 7: one fast and one slow target. The fast one is first on
+/// nine calls of ten and the slow one on the tenth, exactly.
 #[test]
-fn a_fast_target_is_first_nine_times_in_ten_and_a_slow_one_is_still_tried() {
+fn a_fast_target_is_first_nine_times_in_ten_and_the_slow_one_on_the_tenth() {
     let selector = selector(Strategy::Latency);
     let (slow, fast) = (target("slow"), target("fast"));
     let targets = [slow.clone(), fast.clone()];
@@ -152,7 +157,7 @@ fn a_fast_target_is_first_nine_times_in_ten_and_a_slow_one_is_still_tried() {
     // explores.
     let jitter = Script::new(&[0.9, 0.5, 0.3, 0.05, 0.7, 0.1, 0.99, 0.2, 0.6, 0.4]);
 
-    let firsts: Vec<usize> = (0..20)
+    let firsts: Vec<usize> = (0..30)
         .map(|_| {
             let order = selector.order(&targets, &jitter);
             assert!(is_permutation(&order, 2), "{order:?}");
@@ -163,13 +168,74 @@ fn a_fast_target_is_first_nine_times_in_ten_and_a_slow_one_is_still_tried() {
         })
         .collect();
 
-    // The slow target is at place 0 and the fast one at place 1. The first
-    // exploring call uses round-robin order from place 0, so the slow target
-    // is first; the second one starts at place 1, where the fast one is.
-    let mut expected = vec![1; 20];
-    expected[3] = 0;
+    // The slow target is at place 0 and the fast one at place 1. Every call
+    // that explores puts the slow one first, and no other call does.
+    let mut expected = vec![1; 30];
+    for exploring in [3, 13, 23] {
+        expected[exploring] = 0;
+    }
     assert_eq!(firsts, expected);
-    assert_eq!(jitter.asked(), 20);
+    assert_eq!(jitter.asked(), 30);
+}
+
+#[test]
+fn each_target_but_the_fastest_gets_its_turn_on_a_call_that_explores() {
+    let selector = selector(Strategy::Latency);
+    let targets = targets(4);
+    // By speed: place 2, then 0, then 3, then 1.
+    for (place, latency) in [(0, 200), (1, 900), (2, 10), (3, 500)] {
+        selector.record(&targets[place], millis(latency));
+    }
+    // Every third call explores.
+    let jitter = Script::new(&[0.5, 0.5, 0.0]);
+
+    let orders: Vec<Vec<usize>> = (0..12).map(|_| selector.order(&targets, &jitter)).collect();
+
+    // The others take the first place in written order, one on each call
+    // that explores, and the rest follow fastest first.
+    let fastest_first = vec![2, 0, 3, 1];
+    let exploring = [[0, 2, 3, 1], [1, 2, 0, 3], [3, 2, 0, 1], [0, 2, 3, 1]];
+    for (call, order) in orders.iter().enumerate() {
+        let expected = if call % 3 == 2 {
+            exploring[call / 3].to_vec()
+        } else {
+            fastest_first.clone()
+        };
+        assert_eq!(*order, expected, "call {call}");
+    }
+}
+
+#[test]
+fn a_call_that_explores_changes_nothing_for_a_single_target() {
+    let selector = selector(Strategy::Latency);
+    let all = targets(3);
+    let one = &all[..1];
+    selector.record(&all[0], millis(900));
+    selector.record(&all[1], millis(10));
+    selector.record(&all[2], millis(300));
+    let explore = FixedJitter(0.0);
+
+    for _ in 0..3 {
+        assert_eq!(selector.order(one, &explore), [0]);
+    }
+    // The turn did not move on: the first call that explores among three
+    // targets still starts with the first of the others.
+    assert_eq!(selector.order(&all, &explore), [0, 1, 2]);
+    assert_eq!(selector.order(&all, &explore), [2, 1, 0]);
+}
+
+#[test]
+fn a_call_that_explores_puts_a_target_never_called_behind_the_one_it_chose() {
+    let selector = selector(Strategy::Latency);
+    let targets = targets(3);
+    selector.record(&targets[0], millis(10));
+    selector.record(&targets[1], millis(900));
+    let explore = FixedJitter(0.0);
+
+    // Latency order is 2 (never called), 0, 1. The others are 0 and 1.
+    assert_eq!(selector.order(&targets, &STAY), [2, 0, 1]);
+    assert_eq!(selector.order(&targets, &explore), [0, 2, 1]);
+    assert_eq!(selector.order(&targets, &explore), [1, 2, 0]);
 }
 
 #[test]

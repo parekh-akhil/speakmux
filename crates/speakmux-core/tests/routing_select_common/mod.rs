@@ -1,5 +1,7 @@
 //! Helpers shared by the tests of the selector.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+// Each test file uses its own part of these helpers.
+#![allow(dead_code)]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;

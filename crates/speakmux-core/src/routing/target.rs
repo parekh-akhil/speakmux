@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::config::TargetRef;
+
 /// One target: a provider entry, one of its credentials and a model.
 ///
 /// It names the target and holds nothing secret: the credential is its place
@@ -24,6 +26,20 @@ pub struct TargetId {
     pub credential: usize,
     /// The model, as the provider names it.
     pub model: String,
+}
+
+impl TargetId {
+    /// The target that `written`, a target as a step writes it, stands for
+    /// with the credential at place `credential` of its provider entry's
+    /// list, counted from 0.
+    #[must_use]
+    pub fn of(written: &TargetRef, credential: usize) -> Self {
+        Self {
+            provider: written.provider.clone(),
+            credential,
+            model: written.model.clone(),
+        }
+    }
 }
 
 impl fmt::Display for TargetId {

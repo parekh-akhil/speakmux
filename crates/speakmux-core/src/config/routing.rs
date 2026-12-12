@@ -150,7 +150,10 @@ section! {
         /// doubles on each repeat. Default 30000.
         failure_cooldown_ms: u64 = 30_000,
         /// The longest cooldown the doubling reaches, in milliseconds, from 1
-        /// to 86400000 (24 hours). Default 300000.
+        /// to 86400000 (24 hours). It also bounds a wait the provider asked
+        /// for with a quota error (`retry_after`). It does not bound
+        /// `quota_cooldown_ms` and `auth_cooldown_ms`, which are used as
+        /// written. Default 300000.
         max_cooldown_ms: u64 = 300_000,
     }
 }
@@ -190,8 +193,9 @@ section! {
         /// The weight of the newest call in the moving average, above 0 and
         /// at most 1. Default 0.2.
         weight: f64 = 0.2,
-        /// One request in this many is ordered as `round_robin`, so that a
-        /// target that became faster is noticed; from 1 to 1000. Default 10.
+        /// One request in this many tries first a target other than the
+        /// fastest, each of the others in its turn, so that a target that
+        /// became faster is noticed; from 1 to 1000. Default 10.
         explore_one_in: u32 = 10,
     }
 }

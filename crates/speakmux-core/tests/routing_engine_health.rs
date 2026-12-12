@@ -8,8 +8,8 @@ mod routing_fake;
 use std::sync::Arc;
 
 use routing_fake::{
-    FULL, Fake, effective, error, fail, fail_with, id, ms, ok, ordered, outcomes, providers,
-    stt_chain, stt_request,
+    FULL, Fake, effective, error, fail, fail_after, fail_with, id, ms, ok, ordered, outcomes,
+    providers, stt_chain, stt_request,
 };
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State};
@@ -229,4 +229,59 @@ async fn health_is_kept_per_target_for_the_whole_chain() {
     );
     assert_eq!(a.seen()[1].model, "other");
     assert_eq!(b.calls(), 0);
+}
+
+/// Health hears when a call began: a call that was under way when the
+/// cooldown started, and fails after it has ended, does not start the next
+/// one.
+#[tokio::test(start_paused = true)]
+async fn a_call_under_way_when_the_cooldown_started_does_not_start_another() {
+    let a = Fake::new(
+        "a",
+        [
+            fail_after(11_000, ErrorKind::Timeout),
+            fail(ErrorKind::Timeout),
+            fail(ErrorKind::Timeout),
+        ],
+    );
+    let providers = providers(&[("one", &[&a])]);
+    let mut config = effective();
+    config.retry.enabled = false;
+    config.health.failure_threshold = 1;
+    let chain = stt_chain(vec![ordered(&["one/m"])], &config, &providers);
+    let one = id("one", 0, "m");
+    let start = Instant::now();
+
+    // Two requests at the same time. The call of the first takes 11 s; the
+    // call of the second fails at once and starts a cooldown of 10 s.
+    let slow = chain.transcribe(stt_request(), &FULL);
+    let quick = async {
+        let failed = chain.transcribe(stt_request(), &FULL).await;
+        let until = start + ms(10_000);
+        let cause = Cause::Failures;
+        assert_eq!(
+            chain.state(&one, Instant::now()),
+            State::CoolingDown { until, cause }
+        );
+        failed
+    };
+    let (slow, quick) = tokio::join!(slow, quick);
+    slow.unwrap_err();
+    quick.unwrap_err();
+
+    // The slow call failed 1 s after the cooldown ended. It began before
+    // the cooldown, so the target is not set aside again.
+    assert_eq!(Instant::now(), start + ms(11_000));
+    assert_eq!(chain.state(&one, Instant::now()), State::Available);
+
+    // A call that begins now and fails starts the second cooldown, twice
+    // the first: the slow call did not count as a repeat either.
+    fail_all(&chain).await;
+    let until = start + ms(11_000 + 20_000);
+    let cause = Cause::Failures;
+    assert_eq!(
+        chain.state(&one, Instant::now()),
+        State::CoolingDown { until, cause }
+    );
+    assert_eq!(a.times(start), [ms(0), ms(0), ms(11_000)]);
 }

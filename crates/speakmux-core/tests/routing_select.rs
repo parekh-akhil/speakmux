@@ -30,9 +30,12 @@ fn ordered_keeps_nothing_of_what_is_recorded() {
 
     selector.record(&targets[2], millis(1));
     selector.record(&targets[0], millis(900));
+    selector.record_failure(&targets[0], millis(5_000), true);
+    selector.record_failure(&targets[1], millis(5_000), false);
 
     assert_eq!(selector.order(&targets, &EXPLORE), [0, 1, 2]);
     assert_eq!(selector.measured(), 0);
+    assert_eq!(selector.tracked(), 0);
 }
 
 #[test]
@@ -65,10 +68,13 @@ fn round_robin_keeps_nothing_of_what_is_recorded() {
 
     selector.record(&targets[1], millis(1));
     selector.record(&targets[0], millis(900));
+    selector.record_failure(&targets[0], millis(5_000), true);
+    selector.record_failure(&targets[1], millis(5_000), false);
 
     assert_eq!(selector.order(&targets, &STAY), [0, 1]);
     assert_eq!(selector.order(&targets, &STAY), [1, 0]);
     assert_eq!(selector.measured(), 0);
+    assert_eq!(selector.tracked(), 0);
 }
 
 #[test]
@@ -120,6 +126,8 @@ fn every_order_holds_each_place_exactly_once() {
                 if count > 0 {
                     let measured = (round * 7) % count;
                     selector.record(&targets[measured], millis(13 * round as u64 % 40));
+                    let failed = (round * 5) % count;
+                    selector.record_failure(&targets[failed], millis(700), round % 2 == 0);
                 }
             }
         }
@@ -167,10 +175,11 @@ fn a_selector_is_shared_between_threads() {
                     let order = selector.order(targets, &FixedJitter(0.5));
                     assert!(is_permutation(&order, 4), "{order:?}");
                     selector.record(&targets[order[0]], millis(worker + call % 7));
+                    selector.record_failure(&targets[order[3]], millis(50), call % 2 == 0);
                 }
             });
         }
     });
 
-    assert_eq!(selector.measured(), 4);
+    assert_eq!(selector.tracked(), 4);
 }
