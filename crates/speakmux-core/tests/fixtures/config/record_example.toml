@@ -1,0 +1,38 @@
+# The example of decision record 0005 point 7, with what a complete file also
+# needs: the kind of the chain, and an entry for every provider a target names.
+
+[providers.groq]
+credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
+strategy = "round_robin"            # among this provider's credentials
+
+[providers.deepgram]
+credentials = ["env:DEEPGRAM_KEY"]
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:LOCAL_KEY"]
+
+[chains.default-stt]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.default-stt.steps]]
+targets = ["groq/whisper-large-v3-turbo", "deepgram/nova-3"]
+strategy = "latency"                # among the targets of this step
+deadline_ms = 8000
+
+[[chains.default-stt.steps]]
+targets = ["local/whisper-small"]
+
+[retry]
+enabled = true
+max_attempts = 2
+base_delay_ms = 250
+max_delay_ms = 5000
+
+[health]
+enabled = true
+
+[chains.default-stt.fallback]       # override for one chain
+on_auth = false
