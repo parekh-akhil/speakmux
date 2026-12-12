@@ -4,35 +4,50 @@
 use toml::Spanned;
 
 use super::error::Findings;
+use super::names::quoted;
+use super::raw::Whole;
 use super::{ConfigErrorKind, Strategy};
 
-/// A whole number of milliseconds, 1 or more.
-pub(super) fn millis(raw: Option<&Spanned<i64>>, name: &str, out: &mut Findings) -> Option<u64> {
+/// The largest value of a field that holds milliseconds: 24 hours.
+pub const MAX_MILLIS: u64 = 86_400_000;
+
+/// The largest value of `max_attempts`, `failure_threshold` and
+/// `explore_one_in`.
+pub const MAX_COUNT: u32 = 1_000;
+
+/// A whole number of milliseconds, from 1 to [`MAX_MILLIS`].
+pub(super) fn millis(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u64> {
     let raw = raw?;
-    let value = u64::try_from(*raw.get_ref())
-        .ok()
-        .filter(|value| *value > 0);
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u64::try_from(value).ok())
+        .filter(|value| (1..=MAX_MILLIS).contains(value));
     if value.is_none() {
         out.push(
             raw.span().start,
             ConfigErrorKind::OutOfRange,
-            format!("`{name}` must be a whole number of milliseconds, 1 or more"),
+            format!(
+                "`{name}` must be a whole number of milliseconds from 1 to {MAX_MILLIS} (24 hours)"
+            ),
         );
     }
     value
 }
 
-/// A count, 1 or more.
-pub(super) fn count(raw: Option<&Spanned<i64>>, name: &str, out: &mut Findings) -> Option<u32> {
+/// A count, from 1 to [`MAX_COUNT`].
+pub(super) fn count(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u32> {
     let raw = raw?;
-    let value = u32::try_from(*raw.get_ref())
-        .ok()
-        .filter(|value| *value > 0);
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u32::try_from(value).ok())
+        .filter(|value| (1..=MAX_COUNT).contains(value));
     if value.is_none() {
         out.push(
             raw.span().start,
             ConfigErrorKind::OutOfRange,
-            format!("`{name}` must be a whole number from 1 to {}", u32::MAX),
+            format!("`{name}` must be a whole number from 1 to {MAX_COUNT}"),
         );
     }
     value
@@ -56,7 +71,7 @@ pub(super) fn weight(raw: Option<&Spanned<f64>>, name: &str, out: &mut Findings)
 /// One field of a pair in which the first must not be above the second.
 pub(super) struct Bound<'a> {
     /// The field as the table wrote it, if it did.
-    pub raw: Option<&'a Spanned<i64>>,
+    pub raw: Option<&'a Spanned<Whole>>,
     /// The field's name.
     pub name: &'a str,
     /// The value in effect, written here or inherited.
@@ -103,30 +118,21 @@ pub(super) fn strategy(raw: Option<&Spanned<String>>, out: &mut Findings) -> Str
     found.unwrap_or_default()
 }
 
-/// Checks the name of a provider entry or a chain. `what` is `provider` or
-/// `chain`.
-pub(super) fn entry_name(name: &Spanned<String>, what: &str, out: &mut Findings) {
-    let allowed = |byte: u8| {
-        byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
-    };
-    let text = name.get_ref();
-    if text.is_empty() || !text.bytes().all(allowed) {
-        out.push(
-            name.span().start,
-            ConfigErrorKind::InvalidName,
-            format!(
-                "a {what} name must not be empty and may use only lowercase letters, digits, \
-                 `-` and `_`"
-            ),
-        );
+/// Records a finding for each item of `items` that an earlier item equals,
+/// at the place of the later one. Each item comes with the byte offset it is
+/// written at. `list` names the list, for example `` `credentials` ``. The
+/// finding does not repeat the item.
+pub(super) fn no_duplicates<T: PartialEq>(items: &[(usize, T)], list: &str, out: &mut Findings) {
+    for (index, (at, item)) in items.iter().enumerate() {
+        if items[..index].iter().any(|(_, earlier)| earlier == item) {
+            out.push(
+                *at,
+                ConfigErrorKind::Duplicate,
+                format!(
+                    "this entry is already in {list}; an entry written twice would get a double \
+                     share of the requests"
+                ),
+            );
+        }
     }
-}
-
-/// Names for a message: `` `a`, `b`, `c` ``.
-pub(super) fn quoted<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
-    names
-        .into_iter()
-        .map(|name| format!("`{name}`"))
-        .collect::<Vec<_>>()
-        .join(", ")
 }

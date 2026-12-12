@@ -24,103 +24,88 @@ impl Position {
     }
 }
 
-/// The kind of a [`ConfigError`]. Code and tests match on it; the text of a
-/// message may change, a kind does not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ConfigErrorKind {
+/// Declares [`ConfigErrorKind`] with `ALL` and `code` from one list, so a kind
+/// cannot be added without a place in `ALL` and a code.
+macro_rules! kinds {
+    ($( $(#[$doc:meta])* $variant:ident => $code:literal, )+) => {
+        /// The kind of a [`ConfigError`]. Code and tests match on it; the text
+        /// of a message may change, a kind does not.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum ConfigErrorKind {
+            $( $(#[$doc])* $variant, )+
+        }
+
+        impl ConfigErrorKind {
+            /// Every kind, in the order of the declaration.
+            pub const ALL: [Self; [$( $code ),+].len()] = [$( Self::$variant ),+];
+
+            /// A stable name for the kind in lowercase with underscores, for
+            /// output that a program reads.
+            #[must_use]
+            pub fn code(self) -> &'static str {
+                match self {
+                    $( Self::$variant => $code, )+
+                }
+            }
+        }
+    };
+}
+
+kinds! {
     /// The file is not valid TOML. The parser stops at the first such problem.
-    Syntax,
+    Syntax => "syntax",
     /// A key that no table of the configuration has.
-    UnknownKey,
+    UnknownKey => "unknown_key",
     /// A key that must be written is absent.
-    MissingKey,
+    MissingKey => "missing_key",
     /// A value of the wrong type, such as text where a number belongs.
-    WrongType,
-    /// A provider or chain name with a character other than a lowercase
-    /// letter, a digit, `-` or `_`, or an empty name.
-    InvalidName,
+    WrongType => "wrong_type",
+    /// A provider name, a chain name or a provider `kind` that is empty, longer
+    /// than 64 characters, or has a character other than a lowercase letter,
+    /// a digit, `-` or `_`.
+    InvalidName => "invalid_name",
     /// A `strategy` that is not one of the known strategies.
-    UnknownStrategy,
+    UnknownStrategy => "unknown_strategy",
     /// A chain `kind` that is not `stt` or `tts`.
-    UnknownChainKind,
-    /// A number outside the range its field allows.
-    OutOfRange,
+    UnknownChainKind => "unknown_chain_kind",
+    /// A number outside the range its field allows, or too large for any
+    /// field.
+    OutOfRange => "out_of_range",
     /// A value above the limit another field sets: `base_delay_ms` above
     /// `max_delay_ms`, `failure_cooldown_ms` above `max_cooldown_ms`, or a
     /// step deadline above the chain deadline.
-    ExceedsLimit,
+    ExceedsLimit => "exceeds_limit",
     /// A credential that is not written `env:NAME`.
-    InvalidSecretRef,
-    /// A `base_url` that is not an absolute `http` or `https` URL.
-    InvalidUrl,
-    /// A target that is not written `provider/model`.
-    InvalidTarget,
+    InvalidSecretRef => "invalid_secret_ref",
+    /// A `base_url` that is not an absolute `http` or `https` URL with a
+    /// host, or that holds a user name, a password, a query or a fragment.
+    InvalidUrl => "invalid_url",
+    /// A target that is not written `provider/model`, or whose model breaks
+    /// the rule for models.
+    InvalidTarget => "invalid_target",
     /// A target that names a provider the file does not configure.
-    UnknownProvider,
+    UnknownProvider => "unknown_provider",
     /// A provider without a credential.
-    NoCredentials,
+    NoCredentials => "no_credentials",
     /// A step without a target.
-    NoTargets,
+    NoTargets => "no_targets",
     /// A chain without a step.
-    NoSteps,
+    NoSteps => "no_steps",
+    /// The same credential twice in one provider, or the same target twice in
+    /// one step. With `round_robin` it would get a double share unnoticed.
+    Duplicate => "duplicate",
     /// A referenced environment variable is unset or empty. This kind comes
     /// from resolving a secret, never from loading a file.
-    SecretNotSet,
-}
-
-impl ConfigErrorKind {
-    /// Every kind, in the order of the declaration.
-    pub const ALL: [Self; 17] = [
-        Self::Syntax,
-        Self::UnknownKey,
-        Self::MissingKey,
-        Self::WrongType,
-        Self::InvalidName,
-        Self::UnknownStrategy,
-        Self::UnknownChainKind,
-        Self::OutOfRange,
-        Self::ExceedsLimit,
-        Self::InvalidSecretRef,
-        Self::InvalidUrl,
-        Self::InvalidTarget,
-        Self::UnknownProvider,
-        Self::NoCredentials,
-        Self::NoTargets,
-        Self::NoSteps,
-        Self::SecretNotSet,
-    ];
-
-    /// A stable name for the kind in lowercase with underscores, for output
-    /// that a program reads.
-    #[must_use]
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Syntax => "syntax",
-            Self::UnknownKey => "unknown_key",
-            Self::MissingKey => "missing_key",
-            Self::WrongType => "wrong_type",
-            Self::InvalidName => "invalid_name",
-            Self::UnknownStrategy => "unknown_strategy",
-            Self::UnknownChainKind => "unknown_chain_kind",
-            Self::OutOfRange => "out_of_range",
-            Self::ExceedsLimit => "exceeds_limit",
-            Self::InvalidSecretRef => "invalid_secret_ref",
-            Self::InvalidUrl => "invalid_url",
-            Self::InvalidTarget => "invalid_target",
-            Self::UnknownProvider => "unknown_provider",
-            Self::NoCredentials => "no_credentials",
-            Self::NoTargets => "no_targets",
-            Self::NoSteps => "no_steps",
-            Self::SecretNotSet => "secret_not_set",
-        }
-    }
+    SecretNotSet => "secret_not_set",
 }
 
 /// One problem with a configuration.
 ///
 /// It prints as `file:line:column: message`, without the parts it does not
-/// know. A message never repeats the value of a credential field, because that
-/// value may be a key written there by mistake.
+/// know. A message never repeats the value of a credential field or of a base
+/// URL, nor a name that is not an ordinary one (see
+/// [`is_entry_name`](super::is_entry_name)), because any of them may be a key
+/// written there by mistake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigError {
     /// The file name given to [`load`](super::load), when the error comes from

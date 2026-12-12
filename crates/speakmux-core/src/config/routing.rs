@@ -73,15 +73,15 @@ section! {
         /// Whether a failed target is called again for the same request.
         /// Default `true`.
         enabled: bool = true,
-        /// The most calls one target gets for one request, 1 or more. Default
-        /// 2, which is one retry.
+        /// The most calls one target gets for one request, from 1 to 1000.
+        /// Default 2, which is one retry.
         max_attempts: u32 = 2,
-        /// The longest wait before the first retry, in milliseconds, 1 or
-        /// more and not above `max_delay_ms`. It doubles for each further
-        /// retry. Default 250.
+        /// The longest wait before the first retry, in milliseconds, from 1
+        /// to 86400000 (24 hours) and not above `max_delay_ms`. It doubles
+        /// for each further retry. Default 250.
         base_delay_ms: u64 = 250,
-        /// The longest wait before any retry, in milliseconds, 1 or more.
-        /// Default 5000.
+        /// The longest wait before any retry, in milliseconds, from 1 to
+        /// 86400000 (24 hours). Default 5000.
         max_delay_ms: u64 = 5_000,
         /// Whether a wait the provider asked for replaces the computed one.
         /// Default `true`.
@@ -136,20 +136,21 @@ section! {
         /// Whether a target that is cooling down is skipped. Default `true`.
         enabled: bool = true,
         /// The cooldown after a quota error for which the provider gave no
-        /// time, in milliseconds, 1 or more. Default 60000.
+        /// time, in milliseconds, from 1 to 86400000 (24 hours). Default
+        /// 60000.
         quota_cooldown_ms: u64 = 60_000,
-        /// The cooldown after a rejected key, in milliseconds, 1 or more.
-        /// Default 600000.
+        /// The cooldown after a rejected key, in milliseconds, from 1 to
+        /// 86400000 (24 hours). Default 600000.
         auth_cooldown_ms: u64 = 600_000,
-        /// How many failed attempts in a row start a cooldown, 1 or more.
-        /// Default 3.
+        /// How many failed attempts in a row start a cooldown, from 1 to
+        /// 1000. Default 3.
         failure_threshold: u32 = 3,
-        /// The first cooldown after that many failures, in milliseconds, 1
-        /// or more and not above `max_cooldown_ms`. It doubles on each
-        /// repeat. Default 30000.
+        /// The first cooldown after that many failures, in milliseconds, from
+        /// 1 to 86400000 (24 hours) and not above `max_cooldown_ms`. It
+        /// doubles on each repeat. Default 30000.
         failure_cooldown_ms: u64 = 30_000,
-        /// The longest cooldown the doubling reaches, in milliseconds, 1 or
-        /// more. Default 300000.
+        /// The longest cooldown the doubling reaches, in milliseconds, from 1
+        /// to 86400000 (24 hours). Default 300000.
         max_cooldown_ms: u64 = 300_000,
     }
 }
@@ -190,7 +191,7 @@ section! {
         /// at most 1. Default 0.2.
         weight: f64 = 0.2,
         /// One request in this many is ordered as `round_robin`, so that a
-        /// target that became faster is noticed; 1 or more. Default 10.
+        /// target that became faster is noticed; from 1 to 1000. Default 10.
         explore_one_in: u32 = 10,
     }
 }

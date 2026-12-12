@@ -62,6 +62,15 @@ impl SecretRef {
     }
 }
 
+impl SecretRef {
+    /// Whether [`resolve`](Self::resolve) would find the secret in `source`.
+    /// The value is not read out.
+    #[must_use]
+    pub fn is_set(&self, source: &dyn SecretSource) -> bool {
+        source.is_set(&self.name)
+    }
+}
+
 impl fmt::Display for SecretRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{ENV_PREFIX}{}", self.name)
@@ -89,6 +98,14 @@ fn is_variable_name(name: &str) -> bool {
 pub trait SecretSource {
     /// The value of the variable `name`, or `None` when it is not set.
     fn get(&self, name: &str) -> Option<String>;
+
+    /// Whether the variable `name` is set to something other than
+    /// whitespace, which is what [`SecretRef::resolve`] needs. It answers
+    /// without handing out the value, so a report can say which variables are
+    /// missing.
+    fn is_set(&self, name: &str) -> bool {
+        self.get(name).is_some_and(|value| !value.trim().is_empty())
+    }
 }
 
 /// The environment of the running process.

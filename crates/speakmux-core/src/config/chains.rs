@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 use toml::Spanned;
 
 use super::error::Findings;
+use super::names::{MAX_MODEL_LENGTH, entry_name, is_entry_name, quoted, shown};
 use super::raw::{RawChain, RawStep};
-use super::values::{entry_name, millis, quoted, strategy};
+use super::values::{millis, no_duplicates, strategy};
 use super::{ChainConfig, ChainKind, ConfigErrorKind, Effective, StepConfig, TargetRef, sections};
 
 /// What the checks of one chain need from the rest of the file.
@@ -25,7 +26,7 @@ pub(super) fn chain(
     context: &Context<'_>,
     out: &mut Findings,
 ) -> Option<ChainConfig> {
-    entry_name(name, "chain", out);
+    entry_name(name, "a chain name", out);
     let kind = kind(name, raw, out);
     let deadline_ms = match &raw.deadline_ms {
         Some(written) => millis(Some(written), "deadline_ms", out),
@@ -44,18 +45,45 @@ pub(super) fn chain(
     let steps = raw
         .steps
         .iter()
-        .map(|raw| step(raw, deadline_ms, context, out))
+        .map(|raw| step(raw, context, out))
         .collect();
     let gateway = context.gateway;
-    Some(ChainConfig {
-        retry: sections::retry(&raw.retry, &gateway.retry, out),
-        fallback: sections::fallback(&raw.fallback),
-        health: sections::health(&raw.health, &gateway.health, out),
-        latency: sections::latency(&raw.latency, out),
-        kind: kind?,
+    let retry = sections::retry(&raw.retry, &gateway.retry, out);
+    let health = sections::health(&raw.health, &gateway.health, out);
+    let latency = sections::latency(&raw.latency, out);
+    // The kind plays no part in the deadlines, so the steps' deadlines are
+    // checked even when it is absent or wrong; any kind will do for that.
+    let chain = ChainConfig {
+        kind: kind.unwrap_or(ChainKind::Stt),
         deadline_ms: deadline_ms?,
         steps,
-    })
+        retry,
+        fallback: sections::fallback(&raw.fallback),
+        health,
+        latency,
+    };
+    step_deadlines(raw, &chain, out);
+    kind.map(|kind| ChainConfig { kind, ..chain })
+}
+
+/// Records a finding for each step that wrote a deadline above the chain's.
+fn step_deadlines(raw: &RawChain, chain: &ChainConfig, out: &mut Findings) {
+    for (raw, step) in raw.steps.iter().zip(&chain.steps) {
+        if let Some(written) = &raw.get_ref().deadline_ms
+            && step.deadline_or(chain) > chain.deadline()
+        {
+            out.push(
+                written.span().start,
+                ConfigErrorKind::ExceedsLimit,
+                format!(
+                    "the step's `deadline_ms` is {} and the chain's is {}; a step deadline \
+                     must not be above the chain deadline",
+                    step.deadline_or(chain).as_millis(),
+                    chain.deadline_ms
+                ),
+            );
+        }
+    }
 }
 
 fn kind(name: &Spanned<String>, raw: &RawChain, out: &mut Findings) -> Option<ChainKind> {
@@ -87,12 +115,7 @@ fn missing(name: &Spanned<String>, key: &str, out: &mut Findings) {
     );
 }
 
-fn step(
-    raw: &Spanned<RawStep>,
-    chain_deadline_ms: Option<u64>,
-    context: &Context<'_>,
-    out: &mut Findings,
-) -> StepConfig {
+fn step(raw: &Spanned<RawStep>, context: &Context<'_>, out: &mut Findings) -> StepConfig {
     let at = raw.span().start;
     let raw = raw.get_ref();
     let written = raw.targets.as_ref();
@@ -103,33 +126,22 @@ fn step(
             "a step needs `targets` with at least one `provider/model`".to_owned(),
         );
     }
-    let targets = written
+    let found: Vec<(usize, TargetRef)> = written
         .map(|targets| targets.get_ref().as_slice())
         .unwrap_or_default()
         .iter()
-        .filter_map(|raw| target(raw, context.providers, out))
+        .filter_map(|raw| Some((raw.span().start, target(raw, context.providers, out)?)))
         .collect();
-    let deadline_ms = millis(raw.deadline_ms.as_ref(), "deadline_ms", out);
-    if let (Some(written), Some(step), Some(chain)) =
-        (&raw.deadline_ms, deadline_ms, chain_deadline_ms)
-        && step > chain
-    {
-        out.push(
-            written.span().start,
-            ConfigErrorKind::ExceedsLimit,
-            format!(
-                "the step's `deadline_ms` is {step} and the chain's is {chain}; a step \
-                 deadline must not be above the chain deadline"
-            ),
-        );
-    }
+    no_duplicates(&found, "`targets`", out);
     StepConfig {
-        targets,
+        targets: found.into_iter().map(|(_, target)| target).collect(),
         strategy: strategy(raw.strategy.as_ref(), out),
-        deadline_ms,
+        deadline_ms: millis(raw.deadline_ms.as_ref(), "deadline_ms", out),
     }
 }
 
+/// A target. No finding repeats what is written unless it is an ordinary
+/// name, because anything else may be a secret.
 fn target(
     raw: &Spanned<String>,
     providers: &BTreeSet<&str>,
@@ -139,28 +151,45 @@ fn target(
         out.push(
             raw.span().start,
             ConfigErrorKind::InvalidTarget,
-            "a target is written `provider/model`, with both parts present".to_owned(),
+            format!(
+                "a target is written `provider/model`: the name of a provider, a `/`, and a \
+                 model of 1 to {MAX_MODEL_LENGTH} characters without whitespace, control \
+                 characters or an empty part between two `/`; what is written here is not shown"
+            ),
         );
         return None;
     };
     if !providers.contains(target.provider.as_str()) {
-        let configured = if providers.is_empty() {
-            "the file configures no provider".to_owned()
-        } else {
-            format!(
-                "the configured providers are {}",
-                quoted(providers.iter().copied())
-            )
-        };
         out.push(
             raw.span().start,
             ConfigErrorKind::UnknownProvider,
-            format!(
-                "no provider named `{}` is configured; {configured}",
-                target.provider
-            ),
+            unknown_provider(&target.provider, providers),
         );
         return None;
     }
     Some(target)
+}
+
+/// The message for a target whose provider part names no provider entry.
+fn unknown_provider(name: &str, providers: &BTreeSet<&str>) -> String {
+    let named = shown(name).map_or_else(
+        || {
+            "the provider part of this target, which is not shown because it may be a secret, \
+             names no configured provider"
+                .to_owned()
+        },
+        |name| format!("no provider named {name} is configured"),
+    );
+    // A provider name that breaks the rule for names has a finding of its
+    // own and is left out here, for the same reason.
+    let ordinary: Vec<&str> = providers
+        .iter()
+        .copied()
+        .filter(|name| is_entry_name(name))
+        .collect();
+    if ordinary.is_empty() {
+        format!("{named}; the file configures no provider a target can name")
+    } else {
+        format!("{named}; the configured providers are {}", quoted(ordinary))
+    }
 }

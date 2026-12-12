@@ -10,6 +10,8 @@
 mod chains;
 mod error;
 mod load;
+mod names;
+mod providers;
 mod raw;
 mod routing;
 mod secret;
@@ -19,6 +21,7 @@ mod values;
 
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use load::load;
+pub use names::{MAX_MODEL_LENGTH, MAX_NAME_LENGTH, is_entry_name};
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
     RetryConfig, RetryOverride,
@@ -27,3 +30,4 @@ pub use secret::{ProcessEnv, SecretRef, SecretSource};
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
 };
+pub use values::{MAX_COUNT, MAX_MILLIS};

@@ -4,21 +4,32 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use serde::Deserialize;
-use toml::Spanned;
 use toml::de::{DeTable, Deserializer};
-use url::Url;
 
 use super::chains::{self, Context};
 use super::error::Findings;
-use super::raw::{RawConfig, RawProvider};
-use super::values::{entry_name, strategy};
+use super::names::is_entry_name;
+use super::providers::provider;
+use super::raw::RawConfig;
 use super::{
     Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig, HealthConfig,
-    LatencyConfig, Position, ProviderEntry, RetryConfig, SecretRef, sections,
+    LatencyConfig, Position, RetryConfig, sections,
 };
+
+/// The mark a file may start with to say it is UTF-8.
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
+/// What `serde` says before the name of a key no table has.
+const UNKNOWN_FIELD: &str = "unknown field `";
+
+/// What the TOML reader says of a whole number that fits no integer type.
+const OVERFLOWED: &str = "integer number overflowed";
 
 /// Reads the text of a configuration file. `file_name` is only used to say
 /// where an error is; nothing is read from disk and no secret is resolved.
+///
+/// A byte-order mark at the start of the text is skipped and is not counted
+/// in a column.
 ///
 /// # Errors
 ///
@@ -27,12 +38,14 @@ use super::{
 /// the configuration does not have, a value of the wrong type or out of
 /// range, a missing key, a target that names a provider the file does not
 /// configure and a credential that is not written `env:NAME` are all errors.
+/// A message does not repeat a value or a name that may be a secret.
 ///
 /// Three kinds of problem end the reading where they are found, so they come
 /// alone: text that is not valid TOML ([`ConfigErrorKind::Syntax`]), an
 /// unknown key ([`ConfigErrorKind::UnknownKey`]) and a value of the wrong type
 /// ([`ConfigErrorKind::WrongType`]).
 pub fn load(text: &str, file_name: &str) -> Result<Config, ConfigErrors> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
     let raw = read(text).map_err(|(kind, span, message)| {
         ConfigErrors::new(vec![ConfigError {
             file: Some(file_name.to_owned()),
@@ -62,16 +75,47 @@ fn read(text: &str) -> Result<RawConfig, Stop> {
         )
     })?;
     RawConfig::deserialize(Deserializer::from(table)).map_err(|error| {
-        // The text is valid TOML here, so what is left is a key no table has
-        // or a value of the wrong type. `serde` words the first one this way.
-        if error.message().starts_with("unknown field") {
-            let message = error.message().replacen("field", "key", 1);
-            (ConfigErrorKind::UnknownKey, error.span(), message)
-        } else {
-            let message = wrong_type(error.message());
-            (ConfigErrorKind::WrongType, error.span(), message)
-        }
+        let (kind, message) = stop(error.message());
+        (kind, error.span(), message)
     })
+}
+
+/// The kind and the message for what stopped the fitting. The text is valid
+/// TOML there, so it is a key no table has, a whole number too large to read,
+/// or a value of the wrong type. The first two are known by the words `serde`
+/// and the TOML reader use; tests hold both to those words.
+fn stop(message: &str) -> (ConfigErrorKind, String) {
+    if message.starts_with(UNKNOWN_FIELD) {
+        (ConfigErrorKind::UnknownKey, unknown_key(message))
+    } else if message == OVERFLOWED {
+        (
+            ConfigErrorKind::OutOfRange,
+            "a whole number too large for any field".to_owned(),
+        )
+    } else {
+        (ConfigErrorKind::WrongType, wrong_type(message))
+    }
+}
+
+/// The message for a key no table has. `serde` writes ``unknown field `<the
+/// key>`, expected <the keys of the table>``. The list is kept. The key is
+/// kept only when it is an ordinary name, because anything else may be a
+/// secret pasted where a key belongs.
+fn unknown_key(message: &str) -> String {
+    // The list holds only the keys of this schema, so the last `expected` is
+    // the one `serde` wrote, whatever the key itself contains.
+    let parts = message
+        .strip_prefix(UNKNOWN_FIELD)
+        .and_then(|rest| rest.rsplit_once("`, expected "));
+    match parts {
+        Some((key, allowed)) if is_entry_name(key) => {
+            format!("unknown key `{key}`; expected {allowed}")
+        }
+        Some((_, allowed)) => format!(
+            "unknown key, whose name is not shown because it may be a secret; expected {allowed}"
+        ),
+        None => "a key that this table of the configuration does not have".to_owned(),
+    }
 }
 
 /// The message for a value of the wrong type. `serde` writes `invalid type:
@@ -79,7 +123,6 @@ fn read(text: &str) -> Result<RawConfig, Stop> {
 /// TOML file, because the value may be a secret written in the wrong place.
 fn wrong_type(message: &str) -> String {
     let expected = match message.rsplit_once(", expected ") {
-        Some((_, "i64")) => "a whole number",
         Some((_, "f64")) => "a number",
         Some((_, "a sequence")) => "a list",
         Some((_, "a map")) => "a table",
@@ -128,64 +171,4 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         health: gateway.health,
         latency: gateway.latency,
     }
-}
-
-fn provider(name: &Spanned<String>, raw: &RawProvider, out: &mut Findings) -> ProviderEntry {
-    entry_name(name, "provider", out);
-    let written = raw.credentials.as_ref();
-    if written.is_none_or(|credentials| credentials.get_ref().is_empty()) {
-        out.push(
-            written.map_or(name.span().start, |credentials| credentials.span().start),
-            ConfigErrorKind::NoCredentials,
-            "a provider needs `credentials` with at least one `env:NAME`".to_owned(),
-        );
-    }
-    ProviderEntry {
-        kind: raw
-            .kind
-            .as_ref()
-            .map_or_else(|| name.get_ref().clone(), |kind| kind.get_ref().clone()),
-        base_url: raw.base_url.as_ref().and_then(|raw| base_url(raw, out)),
-        credentials: written
-            .map(|credentials| credentials.get_ref().as_slice())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|raw| credential(raw, out))
-            .collect(),
-        strategy: strategy(raw.strategy.as_ref(), out),
-    }
-}
-
-/// A credential reference. The finding does not repeat what is written,
-/// because text that is not a reference may be a key.
-fn credential(raw: &Spanned<String>, out: &mut Findings) -> Option<SecretRef> {
-    let reference = SecretRef::parse(raw.get_ref());
-    if reference.is_none() {
-        out.push(
-            raw.span().start,
-            ConfigErrorKind::InvalidSecretRef,
-            "each entry of `credentials` must be written `env:NAME`, where NAME is an \
-             environment variable (letters, digits and `_`, not starting with a digit); what \
-             is written here is not shown because it may be a secret"
-                .to_owned(),
-        );
-    }
-    reference
-}
-
-/// A base URL. The finding does not repeat what is written, because a URL can
-/// carry a password.
-fn base_url(raw: &Spanned<String>, out: &mut Findings) -> Option<Url> {
-    let url = Url::parse(raw.get_ref())
-        .ok()
-        .filter(|url| matches!(url.scheme(), "http" | "https"));
-    if url.is_none() {
-        out.push(
-            raw.span().start,
-            ConfigErrorKind::InvalidUrl,
-            "`base_url` must be an absolute URL that starts with `http://` or `https://`"
-                .to_owned(),
-        );
-    }
-    url
 }

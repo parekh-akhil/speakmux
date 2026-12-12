@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use url::Url;
 
+use super::names::is_model;
 use super::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
     RetryConfig, RetryOverride, SecretRef,
@@ -62,15 +63,19 @@ pub struct Effective {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderEntry {
     /// Which adapter serves the entry. It is the entry's name unless the file
-    /// sets `kind`. Loading does not check it against the adapters that
-    /// exist; the provider registry does.
+    /// sets `kind`, and follows the same rule as a name (see
+    /// [`is_entry_name`](super::is_entry_name)). Loading does not check it
+    /// against the adapters that exist; the provider registry does.
     pub kind: String,
     /// The base URL of the provider's API, for an adapter that needs one. An
-    /// absolute `http` or `https` URL.
+    /// absolute `http` or `https` URL with a host and without a user name, a
+    /// password, a query or a fragment, so that it cannot carry a secret.
     pub base_url: Option<Url>,
-    /// The credentials, at least one. Each is one target.
+    /// The credentials, at least one and none twice. Each is one target.
     pub credentials: Vec<SecretRef>,
-    /// The order in which the credentials are tried.
+    /// The order in which the credentials are tried. `latency` among
+    /// credentials uses the `[latency]` values of the chain being served,
+    /// because a provider entry has no `[latency]` table of its own.
     pub strategy: Strategy,
 }
 
@@ -79,8 +84,8 @@ pub struct ProviderEntry {
 pub struct ChainConfig {
     /// Whether the chain serves speech to text or text to speech.
     pub kind: ChainKind,
-    /// The time one request may take over all steps, in milliseconds, 1 or
-    /// more.
+    /// The time one request may take over all steps, in milliseconds, from 1
+    /// to 86400000 (24 hours).
     pub deadline_ms: u64,
     /// The steps in the order they run, at least one.
     pub steps: Vec<StepConfig>,
@@ -105,13 +110,14 @@ impl ChainConfig {
 /// One `[[chains.<name>.steps]]` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StepConfig {
-    /// The targets that can do the step's job, at least one. Each names a
-    /// configured provider.
+    /// The targets that can do the step's job, at least one and none twice.
+    /// Each names a configured provider.
     pub targets: Vec<TargetRef>,
     /// The order in which the targets are tried.
     pub strategy: Strategy,
-    /// The time the step may take, in milliseconds, 1 or more and not above
-    /// the chain's deadline. `None` leaves the step the chain's deadline.
+    /// The time the step may take, in milliseconds, from 1 to 86400000 (24
+    /// hours) and not above the chain's deadline. `None` leaves the step the
+    /// chain's deadline; see [`deadline_or`](Self::deadline_or).
     pub deadline_ms: Option<u64>,
 }
 
@@ -121,6 +127,13 @@ impl StepConfig {
     pub fn deadline(&self) -> Option<Duration> {
         self.deadline_ms.map(Duration::from_millis)
     }
+
+    /// The time the step may take as a step of `chain`: its own deadline, or
+    /// the chain's when it has none.
+    #[must_use]
+    pub fn deadline_or(&self, chain: &ChainConfig) -> Duration {
+        self.deadline().unwrap_or_else(|| chain.deadline())
+    }
 }
 
 /// A target as a step writes it, `provider/model`. It stands for one target
@@ -129,16 +142,30 @@ impl StepConfig {
 pub struct TargetRef {
     /// The name of a provider entry.
     pub provider: String,
-    /// The model, as the provider names it. It may contain a `/`.
+    /// The model, as the provider names it: 1 to 200 characters, none of
+    /// them whitespace or a control character. It may contain a `/`, with
+    /// something on both sides of it.
     pub model: String,
 }
 
 impl TargetRef {
-    /// Reads `provider/model`, split at the first `/`. `None` when there is
-    /// no `/` or a part is empty.
-    pub(super) fn parse(text: &str) -> Option<Self> {
+    /// Reads `provider/model`, split at the first `/`, so that the model may
+    /// itself contain one, as in `groq/canopylabs/orpheus-v1-english`.
+    ///
+    /// `None` when there is no `/`, when the provider part is empty, or when
+    /// the model part is empty, longer than
+    /// [`MAX_MODEL_LENGTH`](super::MAX_MODEL_LENGTH) characters, holds
+    /// whitespace or a control character, or has nothing between two `/` or
+    /// after the last one (`groq//m`, `groq/m/`). There is no error value
+    /// that could carry the text, because text that is not a target may be
+    /// a secret.
+    ///
+    /// The provider part is not checked further: whether it names a
+    /// configured provider is for the caller to look up.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
         let (provider, model) = text.split_once('/')?;
-        (!provider.is_empty() && !model.is_empty()).then(|| Self {
+        (!provider.is_empty() && is_model(model)).then(|| Self {
             provider: provider.to_owned(),
             model: model.to_owned(),
         })
