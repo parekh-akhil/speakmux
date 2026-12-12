@@ -95,8 +95,8 @@ struct Record {
     /// Failure cooldowns started since the last success. Each one doubles the
     /// next.
     repeats: u32,
-    /// The last cooldown that started: when it ends and why. It may have
-    /// ended already.
+    /// The last cooldown that started since the last success: when it ends
+    /// and why. It may have ended already.
     cooldown: Option<(Instant, Cause)>,
 }
 
@@ -135,9 +135,12 @@ impl Record {
 /// - Reaching `failure_threshold` starts a cooldown of `failure_cooldown_ms`.
 ///   After it has ended, the next counted failure starts one again at once,
 ///   twice as long, and so on up to `max_cooldown_ms`, until a success.
-/// - A success clears the failure count and the doubling. It does not end a
-///   running cooldown: a call that began before the cooldown may succeed
-///   late, and says nothing about the reason for the cooldown.
+/// - A success ends a running cooldown and clears the failure count and the
+///   doubling: a target that answered correctly is not kept aside, whatever
+///   set it aside. So a target that is tried while it cools down, because
+///   no other is left, is back in use as soon as it answers, and its next
+///   failures need the threshold again and start from the first cooldown
+///   length.
 /// - While a cooldown runs, a counted failure changes nothing, so calls that
 ///   were under way when it started do not lengthen or double it. A quota or
 ///   auth error then replaces the cooldown only if its own ends later.
@@ -174,8 +177,9 @@ impl HealthTracker {
         }
     }
 
-    /// Records that a call to `target` succeeded: its failure count and the
-    /// doubling of its cooldown start again from nothing.
+    /// Records that a call to `target` succeeded: a cooldown that is running
+    /// ends, and the failure count and the doubling of the cooldown start
+    /// again from nothing. The target is [`State::Available`] at once.
     ///
     /// A disabled tracker does nothing.
     pub fn record_success(&self, target: &TargetId) {
@@ -183,8 +187,7 @@ impl HealthTracker {
             return;
         }
         if let Some(record) = self.lock().get_mut(target) {
-            record.failures = 0;
-            record.repeats = 0;
+            *record = Record::default();
         }
     }
 

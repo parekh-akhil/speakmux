@@ -50,15 +50,24 @@ impl RetryPolicy {
     /// - `error` is not retryable ([`ProviderError::is_retryable`]);
     /// - `error` is a quota error and no wait from the provider is used,
     ///   because the provider gave none or `honor_retry_after` is off;
-    /// - the wait is longer than `time_left`.
+    /// - the provider asked for a wait longer than `max_delay` and
+    ///   `honor_retry_after` is on. A caller is not kept waiting that long
+    ///   where another target could answer; the chain moves on, and the
+    ///   health tracker sets the target aside for the time the provider
+    ///   asked. No computed wait is used in its place, and `jitter` is not
+    ///   asked;
+    /// - the wait is not shorter than `time_left`. A retry needs time to run
+    ///   after its wait, so a wait that ends with the time left is no retry,
+    ///   and with no time left there is none even after a wait of nothing.
     ///
     /// Otherwise the wait is the one the provider asked for, when it gave one
-    /// and `honor_retry_after` is on. It is used as given: it may be zero, and
-    /// it has no random part. In every other case the wait is a fraction,
-    /// taken from `jitter`, of `base_delay` doubled once for each attempt
-    /// after the first and held to `max_delay`. A fraction below 0 counts as
-    /// 0, and one above 1 or not a number counts as 1, so a wait is never
-    /// longer than `max_delay`. Parts of a nanosecond are dropped.
+    /// of at most `max_delay` and `honor_retry_after` is on. It is used as
+    /// given: it may be zero, and it has no random part. In every other case
+    /// the wait is a fraction, taken from `jitter`, of `base_delay` doubled
+    /// once for each attempt after the first and held to `max_delay`. A
+    /// fraction below 0 counts as 0, and one above 1 or not a number counts
+    /// as 1. So no wait is ever longer than `max_delay`. Parts of a
+    /// nanosecond are dropped.
     ///
     /// No value of `attempts_made`, and no delay, makes the arithmetic
     /// overflow.
@@ -75,11 +84,12 @@ impl RetryPolicy {
         }
         let asked = error.retry_after().filter(|_| self.honor_retry_after);
         let wait = match (asked, error.kind()) {
+            (Some(asked), _) if asked > self.max_delay => return None,
             (Some(asked), _) => asked,
             (None, ErrorKind::Quota) => return None,
             (None, _) => fraction_of(self.longest_wait(attempts_made), jitter.fraction()),
         };
-        (wait <= time_left).then_some(wait)
+        (wait < time_left).then_some(wait)
     }
 
     /// The longest computed wait after `attempts_made` calls: `base_delay`

@@ -256,17 +256,48 @@ fn a_name_is_shown_only_when_it_is_ordinary_and_short() {
     assert!(is_entry_name(&"a".repeat(33)), "still a valid name");
 }
 
-/// One character of every range of format characters a model must not hold:
-/// the first and the last of each.
-const FORMAT_CHARACTERS: [char; 21] = [
-    '\u{ad}', '\u{600}', '\u{605}', '\u{61c}', '\u{6dd}', '\u{70f}', '\u{180e}', '\u{200b}',
-    '\u{200f}', '\u{202a}', '\u{202e}', '\u{2060}', '\u{2064}', '\u{2066}', '\u{206f}', '\u{feff}',
-    '\u{fff9}', '\u{fffb}', '\u{200d}', '\u{2062}', '\u{2069}',
+/// The code point of one character of every range of format characters a
+/// model must not hold: the first and the last of each.
+const FORMAT_CHARACTERS: [u32; 35] = [
+    0xad, 0x600, 0x605, 0x61c, 0x6dd, 0x70f, 0x180e, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060,
+    0x2064, 0x2066, 0x206f, 0xfeff, 0xfff9, 0xfffb, 0x200d, 0x2062, 0x2069, 0x890, 0x891, 0x8e2,
+    0x110bd, 0x110cd, 0x13430, 0x1343f, 0x1bca0, 0x1bca3, 0x1d173, 0x1d17a, 0xe0001, 0xe0020,
+    0xe007f,
 ];
+
+/// The code points next to those ranges, which a model may hold.
+const NEIGHBOURS: [u32; 27] = [
+    0xac, 0xae, 0x606, 0x61b, 0x61d, 0x6dc, 0x6de, 0x710, 0x180d, 0x2010, 0x2065, 0x2070, 0xfffc,
+    0xe8, 0x88f, 0x892, 0x8e1, 0x8e3, 0x110bc, 0x110be, 0x110cc, 0x110ce, 0x1342f, 0x13440,
+    0x1bc9f, 0x1bca4, 0x1d172,
+];
+
+fn characters(code_points: &[u32]) -> Vec<char> {
+    code_points
+        .iter()
+        .map(|code_point| char::from_u32(*code_point).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_model_with_an_invisible_tag_letter_is_not_a_target() {
+    assert_eq!(TargetRef::parse("groq/whisper\u{E0061}"), None);
+    assert!(TargetRef::parse("groq/whisper").is_some());
+    for next_to_the_tags in [
+        '\u{1d17b}',
+        '\u{e0000}',
+        '\u{e0002}',
+        '\u{e001f}',
+        '\u{e0080}',
+    ] {
+        let written = format!("groq/whisper{next_to_the_tags}");
+        assert!(TargetRef::parse(&written).is_some(), "{next_to_the_tags:?}");
+    }
+}
 
 #[test]
 fn a_model_with_an_invisible_format_character_is_not_a_target() {
-    for character in FORMAT_CHARACTERS {
+    for character in characters(&FORMAT_CHARACTERS) {
         for model in [
             format!("whisper{character}"),
             format!("{character}whisper"),
@@ -285,11 +316,7 @@ fn a_model_with_an_invisible_format_character_is_not_a_target() {
 
 #[test]
 fn a_model_may_hold_the_characters_next_to_the_format_ranges() {
-    let neighbours = [
-        '\u{ac}', '\u{ae}', '\u{606}', '\u{61b}', '\u{61d}', '\u{6dc}', '\u{6de}', '\u{710}',
-        '\u{180d}', '\u{2010}', '\u{2065}', '\u{2070}', '\u{fffc}', '\u{e8}',
-    ];
-    for character in neighbours {
+    for character in characters(&NEIGHBOURS) {
         let written = format!("groq/whisper{character}v3");
         assert!(TargetRef::parse(&written).is_some(), "{character:?}");
     }

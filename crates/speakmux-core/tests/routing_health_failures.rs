@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use routing_health_common::{
     AUTH, Effect, FIRST, LONGEST, QUOTA, TICK, config, cooling, error, fail, failures, one, target,
-    tracker,
+    timeout, tracker,
 };
 use speakmux_core::config::HealthConfig;
 use speakmux_core::routing::health::{Cause, HealthTracker, State};
@@ -121,15 +121,79 @@ fn a_success_clears_the_doubling() {
 }
 
 #[test]
-fn a_success_does_not_end_a_running_cooldown() {
+fn a_success_ends_a_running_cooldown_whatever_started_it() {
     let start = Instant::now();
+    let rejected = error(ErrorKind::Auth);
+    let limited = error(ErrorKind::Quota).with_retry_after(Duration::from_secs(30));
+    let cases = [
+        (vec![rejected], cooling(start + AUTH, Cause::Auth)),
+        (
+            vec![error(ErrorKind::Quota)],
+            cooling(start + QUOTA, Cause::Quota),
+        ),
+        (
+            vec![limited],
+            cooling(start + Duration::from_secs(30), Cause::Quota),
+        ),
+        (
+            vec![timeout(), timeout(), timeout()],
+            cooling(start + FIRST, Cause::Failures),
+        ),
+    ];
+    for (failures, cooling_down) in cases {
+        let tracker = tracker();
+        for failure in &failures {
+            tracker.record_failure(&one(), failure, start);
+        }
+        assert_eq!(tracker.state(&one(), start + TICK), cooling_down);
+
+        tracker.record_success(&one());
+
+        assert_eq!(tracker.state(&one(), start), State::Available);
+        assert_eq!(tracker.state(&one(), start + TICK), State::Available);
+    }
+}
+
+#[test]
+fn after_a_success_during_a_cooldown_failures_start_from_nothing() {
     let tracker = tracker();
-    tracker.record_failure(&one(), &error(ErrorKind::Auth), start);
+    let mut now = Instant::now();
+    // A first cooldown, and a second one that is doubled and still runs.
+    fail(&tracker, &one(), 3, now);
+    now += FIRST;
+    fail(&tracker, &one(), 1, now);
+    assert_eq!(
+        tracker.state(&one(), now),
+        cooling(now + Duration::from_secs(20), Cause::Failures)
+    );
+    now += TICK;
 
     tracker.record_success(&one());
+    assert_eq!(tracker.state(&one(), now), State::Available);
 
+    // The threshold is needed again, and the cooldown has its first length.
+    fail(&tracker, &one(), 2, now);
+    assert_eq!(tracker.state(&one(), now), State::Available);
+    fail(&tracker, &one(), 1, now);
     assert_eq!(
-        tracker.state(&one(), start + TICK),
+        tracker.state(&one(), now),
+        cooling(now + FIRST, Cause::Failures)
+    );
+}
+
+#[test]
+fn a_success_of_one_target_does_not_end_the_cooldown_of_another() {
+    let start = Instant::now();
+    let tracker = tracker();
+    let other_key = target("first", 1, "model-a");
+    tracker.record_failure(&one(), &error(ErrorKind::Auth), start);
+    tracker.record_failure(&other_key, &error(ErrorKind::Quota), start);
+
+    tracker.record_success(&other_key);
+
+    assert_eq!(tracker.state(&other_key, start), State::Available);
+    assert_eq!(
+        tracker.state(&one(), start),
         cooling(start + AUTH, Cause::Auth)
     );
 }

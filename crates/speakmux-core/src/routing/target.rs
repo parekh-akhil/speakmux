@@ -1,9 +1,21 @@
 //! The name of a target, shared by the parts that keep something per target.
 
+use std::fmt;
+
 /// One target: a provider entry, one of its credentials and a model.
 ///
 /// It names the target and holds nothing secret: the credential is its place
 /// in the entry's list of credentials, not the credential itself.
+///
+/// # How it prints
+///
+/// `Display` gives the target as a step writes it, `provider/model`, for the
+/// first credential of the entry. For a later credential it adds `#` and the
+/// number of the credential counted from 1: the second credential of `groq`
+/// with the model `whisper-large-v3` prints as `groq/whisper-large-v3#2`.
+/// This is the form a `chain_exhausted` message and `check-config` show. It
+/// is made of the entry name, the model and a number, and never of a
+/// credential.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TargetId {
     /// The name of the provider entry in the configuration.
@@ -12,4 +24,16 @@ pub struct TargetId {
     pub credential: usize,
     /// The model, as the provider names it.
     pub model: String,
+}
+
+impl fmt::Display for TargetId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.provider, self.model)?;
+        match self.credential {
+            0 => Ok(()),
+            // A wider number, so that the largest place does not overflow
+            // when 1 is added.
+            place => write!(f, "#{}", place as u128 + 1),
+        }
+    }
 }

@@ -2,26 +2,42 @@
 //! target, with one switch per group of errors.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod routing_kinds;
+
 use std::time::Duration;
 
+use routing_kinds::kinds;
 use speakmux_core::config::{FallbackConfig, load};
 use speakmux_core::routing::fallback::{FallbackRule, Group, Outcome, group};
 use speakmux_core::speech::{ErrorKind, ProviderError};
 
-/// Every error kind with the group it belongs to. `InvalidRequest` has none.
-const TABLE: [(ErrorKind, Option<Group>); 11] = [
-    (ErrorKind::Auth, Some(Group::Auth)),
-    (ErrorKind::Quota, Some(Group::Quota)),
-    (ErrorKind::Timeout, Some(Group::ProviderError)),
-    (ErrorKind::Transport, Some(Group::ProviderError)),
-    (ErrorKind::UnsupportedCapability, Some(Group::Unsupported)),
-    (ErrorKind::UnsupportedLanguage, Some(Group::Unsupported)),
-    (ErrorKind::UnsupportedFormat, Some(Group::Unsupported)),
-    (ErrorKind::InputTooLarge, Some(Group::TooLarge)),
-    (ErrorKind::InvalidRequest, None),
-    (ErrorKind::InvalidResponse, Some(Group::ProviderError)),
-    (ErrorKind::Upstream, Some(Group::ProviderError)),
-];
+/// The group each kind belongs to. `InvalidRequest` has none. The match has
+/// no arm for "any other kind", so a kind that is added does not compile
+/// here until it has a group.
+fn belongs_to(kind: ErrorKind) -> Option<Group> {
+    match kind {
+        ErrorKind::Auth => Some(Group::Auth),
+        ErrorKind::Quota => Some(Group::Quota),
+        ErrorKind::InputTooLarge => Some(Group::TooLarge),
+        ErrorKind::UnsupportedCapability
+        | ErrorKind::UnsupportedLanguage
+        | ErrorKind::UnsupportedFormat => Some(Group::Unsupported),
+        ErrorKind::Timeout
+        | ErrorKind::Transport
+        | ErrorKind::InvalidResponse
+        | ErrorKind::Upstream => Some(Group::ProviderError),
+        ErrorKind::InvalidRequest => None,
+    }
+}
+
+/// Every error kind with the group it belongs to: one row for each kind,
+/// built from the list of all kinds, so the table cannot be a row short.
+fn table() -> Vec<(ErrorKind, Option<Group>)> {
+    kinds()
+        .into_iter()
+        .map(|kind| (kind, belongs_to(kind)))
+        .collect()
+}
 
 /// Every group with the name of its switch.
 const GROUPS: [(Group, &str); 5] = [
@@ -32,25 +48,9 @@ const GROUPS: [(Group, &str); 5] = [
     (Group::ProviderError, "on_provider_error"),
 ];
 
-/// The row of each kind in `TABLE`. The match has no arm for "any other
-/// kind", so a kind that is added does not compile here until it has a row.
-fn row(kind: ErrorKind) -> usize {
-    match kind {
-        ErrorKind::Auth => 0,
-        ErrorKind::Quota => 1,
-        ErrorKind::Timeout => 2,
-        ErrorKind::Transport => 3,
-        ErrorKind::UnsupportedCapability => 4,
-        ErrorKind::UnsupportedLanguage => 5,
-        ErrorKind::UnsupportedFormat => 6,
-        ErrorKind::InputTooLarge => 7,
-        ErrorKind::InvalidRequest => 8,
-        ErrorKind::InvalidResponse => 9,
-        ErrorKind::Upstream => 10,
-    }
-}
-
-/// The place of each group in `GROUPS`, complete for the same reason.
+/// The place of each group in `GROUPS`. The match has no arm for "any other
+/// group", so a group that is added does not compile here until it has a
+/// place.
 fn place(group: Group) -> usize {
     match group {
         Group::Auth => 0,
@@ -106,16 +106,31 @@ fn without(group: Group) -> FallbackConfig {
 
 #[test]
 fn the_tables_list_every_kind_and_every_group_once() {
-    let rows: Vec<_> = TABLE.iter().map(|(kind, _)| row(*kind)).collect();
-    assert_eq!(rows, (0..11).collect::<Vec<_>>());
+    let table = table();
+    assert_eq!(table.len(), kinds().len());
+    for (place, (kind, _)) in table.iter().enumerate() {
+        let twice = table[..place].iter().any(|(earlier, _)| earlier == kind);
+        assert!(!twice, "{kind:?} has two rows");
+    }
+    assert_eq!(
+        table.len(),
+        11,
+        "the kinds this table was last read against"
+    );
+    let without_a_group: Vec<_> = table.iter().filter(|(_, group)| group.is_none()).collect();
+    assert_eq!(without_a_group, [&(ErrorKind::InvalidRequest, None)]);
 
     let places: Vec<_> = GROUPS.iter().map(|(group, _)| place(*group)).collect();
-    assert_eq!(places, (0..5).collect::<Vec<_>>());
+    assert_eq!(places, (0..GROUPS.len()).collect::<Vec<_>>());
+    for (group, _) in GROUPS {
+        let used = table.iter().any(|(_, of_kind)| *of_kind == Some(group));
+        assert!(used, "no kind belongs to {group:?}");
+    }
 }
 
 #[test]
 fn every_kind_belongs_to_its_group() {
-    for (kind, expected) in TABLE {
+    for (kind, expected) in table() {
         assert_eq!(group(kind), expected, "{kind:?}");
     }
 }
@@ -131,7 +146,7 @@ fn every_group_names_its_switch() {
 fn with_every_group_on_only_an_invalid_request_stops() {
     let rule = FallbackRule::new(&all_on());
 
-    for (kind, _) in TABLE {
+    for (kind, _) in table() {
         let expected = if kind == ErrorKind::InvalidRequest {
             Outcome::Stop
         } else {
@@ -150,7 +165,7 @@ fn a_group_switched_off_alone_stops_its_kinds_and_no_others() {
     for (off, _) in GROUPS {
         let rule = FallbackRule::new(&without(off));
 
-        for (kind, belongs_to) in TABLE {
+        for (kind, belongs_to) in table() {
             let expected = match belongs_to {
                 Some(group) if group != off => Outcome::MoveOn,
                 Some(_) | None => Outcome::Stop,
@@ -168,7 +183,7 @@ fn the_switch_a_group_names_is_the_one_the_file_sets() {
         let rule = FallbackRule::new(&config.fallback);
 
         assert_eq!(config.fallback, without(off), "{off:?}");
-        for (kind, belongs_to) in TABLE {
+        for (kind, belongs_to) in table() {
             let stops = belongs_to.is_none_or(|group| group == off);
             assert_eq!(rule.after(&error(kind)) == Outcome::Stop, stops);
         }
@@ -182,7 +197,7 @@ fn a_disabled_rule_stops_after_every_error() {
         ..all_on()
     });
 
-    for (kind, _) in TABLE {
+    for (kind, _) in table() {
         assert_eq!(rule.after(&error(kind)), Outcome::Stop, "{kind:?}");
     }
     assert_eq!(

@@ -1,72 +1,18 @@
-//! The retry policy: when a failed target is called again and how long the
-//! wait is. No test waits; the random part of a wait is a fixed fraction.
+//! The retry policy: which errors are retried, how many calls a target
+//! gets, and the wait a provider asked for. No test waits; the random part
+//! of a wait is a fixed fraction.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::sync::atomic::{AtomicU32, Ordering};
+mod routing_kinds;
+mod routing_retry_common;
+
 use std::time::Duration;
 
-use speakmux_core::config::{MAX_MILLIS, RetryConfig};
+use routing_kinds::kinds;
+use routing_retry_common::{Counting, FULL, PLENTY, config, error, millis, policy, timeout};
+use speakmux_core::config::RetryConfig;
 use speakmux_core::routing::retry::RetryPolicy;
-use speakmux_core::routing::time::{FixedJitter, Jitter};
 use speakmux_core::speech::{ErrorKind, ProviderError};
-
-/// The whole of the computed wait.
-const FULL: FixedJitter = FixedJitter(1.0);
-
-/// More time than any wait of these tests.
-const PLENTY: Duration = Duration::from_hours(48);
-
-/// A jitter that counts how often it is asked.
-struct Counting {
-    asked: AtomicU32,
-}
-
-impl Counting {
-    fn new() -> Self {
-        Self {
-            asked: AtomicU32::new(0),
-        }
-    }
-
-    fn asked(&self) -> u32 {
-        self.asked.load(Ordering::SeqCst)
-    }
-}
-
-impl Jitter for Counting {
-    fn fraction(&self) -> f64 {
-        self.asked.fetch_add(1, Ordering::SeqCst);
-        1.0
-    }
-}
-
-/// A policy with waits of 100 ms doubling up to 1 s, and `max_attempts`
-/// calls for one target.
-fn policy(max_attempts: u32) -> RetryPolicy {
-    RetryPolicy::new(&config(max_attempts))
-}
-
-fn config(max_attempts: u32) -> RetryConfig {
-    RetryConfig {
-        enabled: true,
-        max_attempts,
-        base_delay_ms: 100,
-        max_delay_ms: 1_000,
-        honor_retry_after: true,
-    }
-}
-
-fn error(kind: ErrorKind) -> ProviderError {
-    ProviderError::new(kind, "upstream said no")
-}
-
-fn timeout() -> ProviderError {
-    error(ErrorKind::Timeout)
-}
-
-fn millis(value: u64) -> Option<Duration> {
-    Some(Duration::from_millis(value))
-}
 
 #[test]
 fn a_disabled_policy_never_retries_and_never_asks_the_jitter() {
@@ -150,6 +96,92 @@ fn a_retryable_error_is_retried_after_the_computed_wait() {
     }
 }
 
+/// When a kind is retried, with every switch on and attempts left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Retried {
+    /// After the computed wait, or the one the provider asked for.
+    Always,
+    /// Only after a wait the provider asked for.
+    WhenTheProviderGaveAWait,
+    /// Only when the status is 500 or above.
+    WhenTheStatusIsAServerError,
+    /// Never.
+    Never,
+}
+
+/// The rule for each kind. The match has no arm for "any other kind", so a
+/// kind that is added does not compile here until it has a rule.
+fn retried(kind: ErrorKind) -> Retried {
+    match kind {
+        ErrorKind::Timeout | ErrorKind::Transport => Retried::Always,
+        ErrorKind::Quota => Retried::WhenTheProviderGaveAWait,
+        ErrorKind::Upstream => Retried::WhenTheStatusIsAServerError,
+        ErrorKind::Auth
+        | ErrorKind::UnsupportedCapability
+        | ErrorKind::UnsupportedLanguage
+        | ErrorKind::UnsupportedFormat
+        | ErrorKind::InputTooLarge
+        | ErrorKind::InvalidRequest
+        | ErrorKind::InvalidResponse => Retried::Never,
+    }
+}
+
+#[test]
+fn every_kind_of_error_has_its_retry_rule() {
+    let policy = policy(10);
+    let computed = millis(100);
+    let asked = Duration::from_millis(300);
+    assert_eq!(
+        kinds().len(),
+        11,
+        "the kinds this table was last read against"
+    );
+
+    for kind in kinds() {
+        let rule = retried(kind);
+        let plain = error(kind);
+        let client_error = error(kind).with_status(400);
+        let server_error = error(kind).with_status(503);
+        let told_to_wait = error(kind).with_retry_after(asked);
+        let server_error_told_to_wait = error(kind).with_status(503).with_retry_after(asked);
+
+        let wait = |failure: &ProviderError| policy.next_wait(1, failure, PLENTY, &FULL);
+        let when = |holds: bool, wait: Option<Duration>| wait.filter(|_| holds);
+
+        assert_eq!(
+            wait(&plain),
+            when(rule == Retried::Always, computed),
+            "{kind:?}"
+        );
+        assert_eq!(
+            wait(&client_error),
+            when(rule == Retried::Always, computed),
+            "{kind:?} with status 400"
+        );
+        assert_eq!(
+            wait(&server_error),
+            when(
+                matches!(rule, Retried::Always | Retried::WhenTheStatusIsAServerError),
+                computed
+            ),
+            "{kind:?} with status 503"
+        );
+        assert_eq!(
+            wait(&told_to_wait),
+            when(
+                matches!(rule, Retried::Always | Retried::WhenTheProviderGaveAWait),
+                Some(asked)
+            ),
+            "{kind:?} with a wait from the provider"
+        );
+        assert_eq!(
+            wait(&server_error_told_to_wait),
+            when(rule != Retried::Never, Some(asked)),
+            "{kind:?} with status 503 and a wait from the provider"
+        );
+    }
+}
+
 #[test]
 fn a_quota_error_without_a_wait_from_the_provider_is_not_retried() {
     let policy = policy(10);
@@ -171,7 +203,7 @@ fn a_quota_error_without_a_wait_from_the_provider_is_not_retried() {
 fn the_wait_the_provider_asked_for_replaces_the_computed_one() {
     let policy = policy(10);
     let jitter = Counting::new();
-    let asked = Duration::from_millis(7_300);
+    let asked = Duration::from_millis(730);
 
     let quota = error(ErrorKind::Quota).with_retry_after(asked);
     assert_eq!(policy.next_wait(1, &quota, PLENTY, &jitter), Some(asked));
@@ -187,9 +219,51 @@ fn the_wait_the_provider_asked_for_replaces_the_computed_one() {
 }
 
 #[test]
-fn a_wait_from_the_provider_may_be_zero_and_is_never_used_past_the_time_left() {
+fn a_wait_from_the_provider_above_the_longest_delay_is_not_waited_for() {
+    let policy = RetryPolicy::new(&RetryConfig {
+        max_delay_ms: 5_000,
+        ..config(10)
+    });
+    let jitter = Counting::new();
+    let asked = |kind, status: u16, seconds| {
+        error(kind)
+            .with_status(status)
+            .with_retry_after(Duration::from_secs(seconds))
+    };
+
+    for (kind, status) in [(ErrorKind::Upstream, 503), (ErrorKind::Quota, 429)] {
+        assert_eq!(
+            policy.next_wait(1, &asked(kind, status, 3), PLENTY, &jitter),
+            Some(Duration::from_secs(3)),
+            "{kind:?}"
+        );
+        assert_eq!(
+            policy.next_wait(1, &asked(kind, status, 5), PLENTY, &jitter),
+            Some(Duration::from_secs(5)),
+            "{kind:?}: a wait of exactly the longest delay is used"
+        );
+        assert_eq!(
+            policy.next_wait(1, &asked(kind, status, 7), PLENTY, &jitter),
+            None,
+            "{kind:?}"
+        );
+    }
+    let just_over = error(ErrorKind::Timeout).with_retry_after(Duration::from_nanos(5_000_000_001));
+    assert_eq!(policy.next_wait(1, &just_over, PLENTY, &jitter), None);
+    let forever = error(ErrorKind::Timeout).with_retry_after(Duration::MAX);
+    assert_eq!(policy.next_wait(1, &forever, Duration::MAX, &jitter), None);
+    assert_eq!(
+        jitter.asked(),
+        0,
+        "a wait that is too long is not replaced by a computed one"
+    );
+}
+
+#[test]
+fn a_wait_from_the_provider_may_be_zero_and_must_end_before_the_time_left_does() {
     let policy = policy(10);
-    let left = Duration::from_secs(5);
+    let left = Duration::from_millis(500);
+    let tick = Duration::from_nanos(1);
     let quota = |wait| error(ErrorKind::Quota).with_retry_after(wait);
 
     assert_eq!(
@@ -197,172 +271,21 @@ fn a_wait_from_the_provider_may_be_zero_and_is_never_used_past_the_time_left() {
         Some(Duration::ZERO)
     );
     assert_eq!(
-        policy.next_wait(1, &quota(Duration::ZERO), Duration::ZERO, &FULL),
+        policy.next_wait(1, &quota(Duration::ZERO), tick, &FULL),
         Some(Duration::ZERO)
     );
-    assert_eq!(policy.next_wait(1, &quota(left), left, &FULL), Some(left));
-
-    let just_over = left + Duration::from_nanos(1);
-    assert_eq!(policy.next_wait(1, &quota(just_over), left, &FULL), None);
+    // No time left: a retry at once would still start at the deadline.
     assert_eq!(
-        policy.next_wait(1, &quota(Duration::MAX), left, &FULL),
-        None
-    );
-    let timeout = timeout().with_retry_after(Duration::MAX);
-    assert_eq!(policy.next_wait(1, &timeout, left, &FULL), None);
-}
-
-#[test]
-fn a_computed_wait_that_does_not_fit_in_the_time_left_is_no_retry() {
-    let policy = policy(10);
-    let wait = Duration::from_millis(400);
-
-    assert_eq!(policy.next_wait(3, &timeout(), PLENTY, &FULL), Some(wait));
-    assert_eq!(policy.next_wait(3, &timeout(), wait, &FULL), Some(wait));
-    assert_eq!(
-        policy.next_wait(3, &timeout(), wait - Duration::from_nanos(1), &FULL),
-        None
-    );
-    assert_eq!(policy.next_wait(3, &timeout(), Duration::ZERO, &FULL), None);
-
-    // The random part decides: half of the wait fits where the whole does not.
-    let half = FixedJitter(0.5);
-    assert_eq!(
-        policy.next_wait(3, &timeout(), Duration::from_millis(200), &half),
-        millis(200)
-    );
-}
-
-#[test]
-fn the_wait_doubles_with_each_attempt_and_stops_at_the_longest() {
-    let policy = policy(1_000);
-
-    let waits: Vec<_> = (1..=7)
-        .map(|attempts_made| policy.next_wait(attempts_made, &timeout(), PLENTY, &FULL))
-        .collect();
-
-    assert_eq!(waits, [100, 200, 400, 800, 1_000, 1_000, 1_000].map(millis));
-}
-
-#[test]
-fn the_jitter_takes_a_fraction_of_the_computed_wait() {
-    let policy = policy(10);
-    let cases = [(0.0, 0), (0.25, 100), (0.5, 200), (0.75, 300), (1.0, 400)];
-    for (fraction, expected) in cases {
-        let jitter = FixedJitter(fraction);
-        assert_eq!(
-            policy.next_wait(3, &timeout(), PLENTY, &jitter),
-            millis(expected),
-            "{fraction}"
-        );
-    }
-
-    let jitter = Counting::new();
-    assert_eq!(
-        policy.next_wait(3, &timeout(), PLENTY, &jitter),
-        millis(400)
-    );
-    assert_eq!(jitter.asked(), 1, "one random value for one wait");
-}
-
-#[test]
-fn a_fraction_outside_zero_to_one_cannot_lengthen_or_break_the_wait() {
-    let policy = policy(10);
-    let cases = [
-        (2.0, 400),
-        (f64::INFINITY, 400),
-        (f64::NAN, 400),
-        (-0.5, 0),
-        (f64::NEG_INFINITY, 0),
-    ];
-    for (fraction, expected) in cases {
-        let jitter = FixedJitter(fraction);
-        assert_eq!(
-            policy.next_wait(3, &timeout(), PLENTY, &jitter),
-            millis(expected),
-            "{fraction}"
-        );
-    }
-}
-
-#[test]
-fn a_huge_attempt_number_and_the_longest_delays_do_not_overflow() {
-    let longest = Duration::from_millis(MAX_MILLIS);
-    let policy = RetryPolicy::new(&RetryConfig {
-        enabled: true,
-        max_attempts: u32::MAX,
-        base_delay_ms: MAX_MILLIS,
-        max_delay_ms: MAX_MILLIS,
-        honor_retry_after: true,
-    });
-    for attempts_made in [1, 2, 31, 32, 33, 34, 63, 64, 65, 1_000_000, u32::MAX - 1] {
-        assert_eq!(
-            policy.next_wait(attempts_made, &timeout(), Duration::MAX, &FULL),
-            Some(longest),
-            "{attempts_made}"
-        );
-    }
-    assert_eq!(
-        policy.next_wait(u32::MAX, &timeout(), Duration::MAX, &FULL),
+        policy.next_wait(1, &quota(Duration::ZERO), Duration::ZERO, &FULL),
         None
     );
 
-    let from_one = RetryPolicy::new(&RetryConfig {
-        base_delay_ms: 1,
-        max_delay_ms: MAX_MILLIS,
-        ..config(u32::MAX)
-    });
     assert_eq!(
-        from_one.next_wait(27, &timeout(), Duration::MAX, &FULL),
-        millis(1 << 26)
+        policy.next_wait(1, &quota(left - tick), left, &FULL),
+        Some(left - tick)
     );
-    assert_eq!(
-        from_one.next_wait(28, &timeout(), Duration::MAX, &FULL),
-        Some(longest)
-    );
-    assert_eq!(
-        from_one.next_wait(u32::MAX - 1, &timeout(), Duration::MAX, &FULL),
-        Some(longest)
-    );
-}
-
-#[test]
-fn delays_beyond_what_a_file_may_hold_do_not_overflow_either() {
-    let policy = RetryPolicy::new(&RetryConfig {
-        base_delay_ms: u64::MAX,
-        max_delay_ms: u64::MAX,
-        ..config(u32::MAX)
-    });
-    for attempts_made in [1, 2, 40, u32::MAX - 1] {
-        let wait = policy
-            .next_wait(attempts_made, &timeout(), Duration::MAX, &FULL)
-            .unwrap();
-        assert!(wait <= Duration::from_millis(u64::MAX), "{attempts_made}");
-        assert!(wait > Duration::from_hours(24), "{attempts_made}");
-    }
-}
-
-#[test]
-fn a_base_delay_above_the_longest_delay_is_held_to_the_longest() {
-    let policy = RetryPolicy::new(&RetryConfig {
-        base_delay_ms: 5_000,
-        max_delay_ms: 300,
-        ..config(10)
-    });
-
-    assert_eq!(policy.next_wait(1, &timeout(), PLENTY, &FULL), millis(300));
-}
-
-#[test]
-fn zero_attempts_made_counts_as_the_first() {
-    let policy = policy(10);
-
-    assert_eq!(policy.next_wait(0, &timeout(), PLENTY, &FULL), millis(100));
-    assert_eq!(policy.next_wait(1, &timeout(), PLENTY, &FULL), millis(100));
-    assert_eq!(
-        policy.next_wait(0, &error(ErrorKind::Auth), PLENTY, &FULL),
-        None
-    );
+    assert_eq!(policy.next_wait(1, &quota(left), left, &FULL), None);
+    assert_eq!(policy.next_wait(1, &quota(left + tick), left, &FULL), None);
 }
 
 #[test]

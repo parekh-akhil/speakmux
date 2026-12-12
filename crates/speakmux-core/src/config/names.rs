@@ -64,8 +64,10 @@ pub(super) fn is_model(text: &str) -> bool {
 /// marks that take no room, the Mongolian vowel separator, the zero-width
 /// characters and direction marks, the direction embeddings, overrides and
 /// isolates, the word joiner and the invisible operators, the deprecated
-/// format characters, the byte-order mark and the interlinear annotation
-/// marks.
+/// format characters, the byte-order mark, the interlinear annotation
+/// marks, the Kaithi number signs, the Egyptian hieroglyph format controls,
+/// the shorthand format controls, the musical format characters and the tag
+/// characters, with which a second, unseen text can be written.
 fn is_format(character: char) -> bool {
     matches!(
         character,
@@ -74,6 +76,8 @@ fn is_format(character: char) -> bool {
             | '\u{061C}'
             | '\u{06DD}'
             | '\u{070F}'
+            | '\u{0890}'..='\u{0891}'
+            | '\u{08E2}'
             | '\u{180E}'
             | '\u{200B}'..='\u{200F}'
             | '\u{202A}'..='\u{202E}'
@@ -81,6 +85,13 @@ fn is_format(character: char) -> bool {
             | '\u{2066}'..='\u{206F}'
             | '\u{FEFF}'
             | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{110BD}'
+            | '\u{110CD}'
+            | '\u{13430}'..='\u{1343F}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0001}'
+            | '\u{E0020}'..='\u{E007F}'
     )
 }
 

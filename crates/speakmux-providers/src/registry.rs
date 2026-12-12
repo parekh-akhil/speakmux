@@ -147,11 +147,12 @@ pub fn build(
 ///
 /// # Errors
 ///
-/// Returns what [`build`] and [`targets`] report for the same kind and base
-/// URL, with the same messages: [`RegistryErrorKind::UnknownKind`],
+/// Returns what [`build`] reports for the same kind and base URL, with the
+/// same message: [`RegistryErrorKind::UnknownKind`],
 /// [`RegistryErrorKind::BaseUrlMissing`] or
 /// [`RegistryErrorKind::BaseUrlNotAllowed`]. The error names no entry and no
-/// message holds the base URL.
+/// message holds the base URL. [`targets`] reports the same problems for an
+/// entry of a configuration, with the name of the entry added.
 pub fn check(kind: &str, base_url: Option<&Url>) -> Result<(), RegistryError> {
     Ready::check(kind, base_url).map(|_| ())
 }

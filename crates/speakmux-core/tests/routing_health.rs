@@ -203,7 +203,7 @@ fn targets_do_not_affect_each_other() {
 
     tracker.record_failure(&one(), &error(ErrorKind::Auth), start);
     fail(&tracker, &same_key_other_model, 2, start);
-    tracker.record_success(&one());
+    tracker.record_success(&other_provider);
 
     assert_eq!(
         tracker.state(&one(), start),
@@ -214,7 +214,7 @@ fn targets_do_not_affect_each_other() {
         State::Available
     );
     assert_eq!(tracker.state(&other_provider, start), State::Available);
-    // The success of the first target did not clear the count of this one.
+    // The success of another target did not clear the count of this one.
     fail(&tracker, &same_key_other_model, 1, start);
     assert_eq!(
         tracker.state(&same_key_other_model, start),
