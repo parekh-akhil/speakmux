@@ -140,8 +140,16 @@ Had the second key failed as well, `backup/whisper-1` would have been called.
 With `on_auth = false` the request ends after the first attempt, and the caller gets the
 provider's error with the code `provider_auth`.
 
-A request that the provider calls invalid (status 400) always ends the request. The request itself
-is wrong, and another provider would refuse it too.
+A request that the provider calls invalid, with status 400 or 422, always ends the request. The
+request itself is wrong, and another provider would refuse it too.
+
+Status 404 is different, and the chain moves on after it. Each target is sent its own model, so a
+404 says that this target does not know the model or the path: the model was retired or mistyped,
+or the `base_url` has the wrong path. Another target may well answer. With `groq/a-retired-model`
+written before `backup/whisper-1`, the list of attempts has `groq/a-retired-model` with the code
+`invalid_request`, then the same for the second key of `groq`, then `backup/whisper-1` with a
+success. A 404 is not retried and sets nothing aside. Its switch is `on_unsupported`: with
+`on_unsupported = false` it ends the request like any other invalid request.
 
 ### Round robin over several keys
 
@@ -214,8 +222,14 @@ A target that fails `failure_threshold` (3) times in a row with a timeout, a con
 a status of 500 or above is set aside too, for `failure_cooldown_ms` (30 seconds). Unlike a quota
 cooldown, this one belongs to the target: one key with one model. If the first call after the
 cooldown fails again, the next cooldown starts at once and is twice as long: 60, 120, 240 and
-then 300 seconds, where `max_cooldown_ms` stops it. A success ends a cooldown and starts the
-count from nothing.
+then 300 seconds, where `max_cooldown_ms` stops it. A success of a call that began after the
+cooldown did ends it and starts the count from nothing. An answer to a call that was already under
+way when the cooldown started does not end it.
+
+The cooldown of a key and the cooldown of a target are kept apart, and each is judged on its own.
+A success ends the ones that began before its call did. A failure is counted toward the three
+whatever the key's cooldown is doing: only the target's own cooldown leaves a failure out, while
+it runs and for calls that began no later than it did.
 
 A call that was cut because the step's time was over counts as one of the three failures only
 when it had the whole time of the step. A call that got only what an earlier call left over was
@@ -262,7 +276,7 @@ If only rejected keys are left, no call is made at all, and the request ends wit
 | `[retry] enabled` | A target that failed is not called again in that step for the same request. Nothing waits |
 | `[retry] honor_retry_after` | A wait the provider asks for is ignored. The computed wait is used, and a quota error is not retried |
 | `[fallback] enabled` | No other target is tried. The failure of the first target that was called is returned, after its retries when `[retry]` is on |
-| `[fallback] on_auth`, `on_quota`, `on_too_large`, `on_unsupported`, `on_provider_error` | An error of that group ends the request, and the provider's error is returned |
+| `[fallback] on_auth`, `on_quota`, `on_too_large`, `on_unsupported`, `on_provider_error` | An error of that group ends the request, and the provider's error is returned. A status of 404 is in the group of `on_unsupported` |
 | `[health] enabled` | No target is ever skipped and nothing is remembered. Every request tries the targets in the order of the strategy |
 | `strategy` left out | It is `ordered`: targets are tried as written, nothing is spread and nothing is measured |
 
@@ -298,6 +312,18 @@ holds no key, no address and no text from a provider.
 - **Latency is not corrected for the length of the clip or the text.** A provider that happened
   to get the long clips looks slower. Over many requests this evens out; the first few
   measurements can mislead.
+- **A target that hangs is set aside only for calls that had the whole time of their step.** A
+  call that was cut counts as a failure only when no call or wait of the step came before it. Say
+  the first target of a step answers every request with status 404, because its model was
+  retired, and the second target hangs. The second is cut on every request, but it never had the
+  whole time of the step, so it is never set aside. The cost has a bound: each request spends at
+  most the step's `deadline_ms` there before it goes to the next step.
+- **Each failed call counts on its own.** A call and its failed retry are two failures for health
+  and two times for the `latency` strategy. In the latency example above, one call to `groq` that
+  fails with status 503 moves its average from 400 ms to 0.2 × 8000 + 0.8 × 400 = 1920 ms. When
+  the retry fails too, the average becomes 0.2 × 8000 + 0.8 × 1920 = 3136 ms, and it then takes
+  eight answers of 400 ms, not five, to bring it back under 900 ms. The two are also two of the
+  three failures in a row that set the target aside.
 - **The defaults are not tuned against real traffic.** They are starting values.
 - **A target that failed and never answered** waits behind the measured ones under the `latency`
   strategy. It is called again when they fail or are skipped, or on an exploring request.

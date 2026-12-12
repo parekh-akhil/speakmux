@@ -25,8 +25,9 @@ are the parts that exist.
   retry policy with exponential backoff, a fallback rule with a switch for each group of errors,
   a health tracker with cooldowns, and a selector with the strategies `ordered`, `round_robin`
   and `latency`. A chain engine composes them and enforces the deadline of each step and of the
-  chain. The engine is reached from tests only, because there is no server yet. See
-  `docs/routing.md`.
+  chain. A request that a provider calls invalid stops the chain, except with status 404: that
+  says one target does not know its model or its path, so the chain moves on to the next target.
+  The engine is reached from tests only, because there is no server yet. See `docs/routing.md`.
 - `speakmux check-config`, which checks a configuration file and prints the provider entries,
   the chains and the value of every routing switch for every chain, with a mark that says where
   each value comes from. It checks provider kinds and base URLs against the registry, says

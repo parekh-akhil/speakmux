@@ -64,6 +64,8 @@ the process that builds the providers.
 - A key written in the file in place of a reference is refused, and the error does not repeat it.
 - A `base_url` with a user name, a password, a query or a fragment is refused, because any of them
   can carry a key. The error does not repeat the URL.
+- The path of a `base_url` is not treated as a secret. `speakmux check-config` prints the URL with
+  its path, and it may be written to a log. Do not put a key in the path either.
 - Loading a file does not look at the variables. `speakmux check-config` says whether each one is
   set, and never prints a value.
 - A variable that is empty or holds only spaces counts as not set.
@@ -151,10 +153,12 @@ group has its switch.
 | `on_auth` | `true` | `true`, `false` | Move on after a rejected key |
 | `on_quota` | `true` | `true`, `false` | Move on after a quota or rate-limit error |
 | `on_too_large` | `true` | `true`, `false` | Move on after the provider found the input too large |
-| `on_unsupported` | `true` | `true`, `false` | Move on after the provider lacked a capability, a language or a format |
+| `on_unsupported` | `true` | `true`, `false` | Move on after the provider lacked a capability, a language or a format, or did not know the model or the path (status 404) |
 | `on_provider_error` | `true` | `true`, `false` | Move on after a timeout, a connection failure, an error status or an answer that could not be read |
 
-A request that the provider calls invalid always stops the chain. It has no switch.
+A request that the provider calls invalid (status 400 or 422) always stops the chain. It has no
+switch. Status 404 is not such a request: it says that one target does not know its model or its
+path, which another target may, so it belongs to `on_unsupported`.
 
 ```toml
 [fallback]
@@ -282,6 +286,8 @@ Chains (2)
 
 What the report shows:
 
+- Provider entries and chains are listed by name, in sorted order, not in the order of the file.
+  The steps of a chain keep the order of the file.
 - For each provider entry: its kind, base URL and strategy, and each credential by the name of
   its variable, with whether the variable is set where the command runs.
 - For each chain: its kind and deadline, each step with its strategy, its time and the keys each

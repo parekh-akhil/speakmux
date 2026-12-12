@@ -58,12 +58,23 @@ Each error kind has one of four outcomes.
 | `Timeout`, `Transport`, `Upstream` with status 500 or above | Retry the same target, then move on |
 | `Quota` | Retry the same target only if the provider gave a `retry_after` that is used (point 3); otherwise move on |
 | `Auth`, `InputTooLarge`, `UnsupportedCapability`, `UnsupportedLanguage`, `UnsupportedFormat`, `InvalidResponse`, `Upstream` below 500 or without a status | Move on, no retry |
-| `InvalidRequest` | Stop the chain and return the error |
+| `InvalidRequest` with status 404 | Move on, no retry |
+| `InvalidRequest` with any other status or without one | Stop the chain and return the error |
 
 "Move on" means the next credential of the same written target, then the next
 written target of the step, and after the last one the next step.
 `InvalidRequest` stops the chain because the request itself is wrong and every
 provider would refuse it.
+
+That reason does not hold for a status of 404. The engine sends each target
+its own model, so a 404 says that this target does not know the model or the
+path: a model that was retired or mistyped, or a `base_url` with the wrong
+path. Another target may well answer. So an `InvalidRequest` with status 404
+moves on, in the group of the `on_unsupported` switch (point 8): the target
+lacks what was asked of it. The error keeps its kind and its code,
+`invalid_request`. It is not retried, health does not count it, and it leaves
+a latency average alone. The OpenAI-compatible adapter gives the kind
+`InvalidRequest` to the statuses 400, 404 and 422.
 
 A call that the engine cut because a deadline passed is a failure of kind
 `Timeout` for this table.
@@ -178,13 +189,24 @@ What counts and what clears:
 - `Quota` and `Auth` start their cooldown at once. They neither count toward
   the threshold nor clear the count. No other failure counts or clears.
 - Only a success breaks a row of failures.
-- A success clears the failure count and the doubling of its target, and ends
-  the cooldown of the target and of its key. A target that answers is not kept
-  aside.
-- Results of calls that were already under way are left out. While a cooldown
-  runs, a counted failure changes nothing. A counted failure, or a success
-  during the cooldown, of a call that began before the cooldown did, or at the
-  same moment, changes nothing either. `Quota` and `Auth` always apply.
+- Two records say something of a target: the one of its key, which holds a
+  `Quota` or `Auth` cooldown, and the one of the target itself, which holds
+  the failure count, the doubling and the failure cooldown. What a call does
+  to a record is decided by the cooldown of that record alone, never by the
+  other's.
+- A success clears a record, unless the record's cooldown is running and
+  began when the call did or later. So a success ends each cooldown that began
+  before its call did, and leaves one that began while the call was under
+  way: the answer says nothing of the time since that one started. Clearing
+  the target's record clears its failure count and the doubling too, and with
+  no failure cooldown running any success clears them. A target that answers
+  a call made after it was set aside is not kept aside.
+- A counted failure changes nothing while the target's own failure cooldown
+  runs. Nor does one whose call began before that cooldown did, or at the same
+  moment, however late it fails: the cooldown has already answered for that
+  time. A cooldown of the key leaves no failure out. A target that fails while
+  only its key is set aside, or whose call was under way when its key was set
+  aside, is counted. `Quota` and `Auth` always apply.
 - When a cooldown ends, the next request calls the target. If that call fails
   and counts, the cooldown starts again at once, twice as long, and so on up
   to `max_cooldown_ms`, until a success.
@@ -364,9 +386,9 @@ The error groups of `[fallback]`:
 | `on_auth` | `Auth` |
 | `on_quota` | `Quota` |
 | `on_too_large` | `InputTooLarge` |
-| `on_unsupported` | `UnsupportedCapability`, `UnsupportedLanguage`, `UnsupportedFormat` |
+| `on_unsupported` | `UnsupportedCapability`, `UnsupportedLanguage`, `UnsupportedFormat`, `InvalidRequest` with status 404 |
 | `on_provider_error` | `Timeout`, `Transport`, `InvalidResponse`, `Upstream` with any status |
-| none | `InvalidRequest` always stops the chain |
+| none | `InvalidRequest` with any other status or without one always stops the chain |
 
 Rules for these switches:
 
@@ -391,10 +413,13 @@ Rules for these switches:
 In the code, each part is its own module behind a small interface:
 `routing::retry`, `routing::fallback`, `routing::health` and
 `routing::select`. They do not use each other, and each is tested alone. The
-engine composes them and holds no rule of its own; what it adds is the two
-deadlines. A new strategy is a new case of `Strategy` and its order in
-`routing::select`, with no change to the other parts. A new provider kind is
-one entry in the registry's table.
+engine composes them and adds the two deadlines. Beyond that it does two
+things of its own. It turns a call that a deadline cut into a failure of kind
+`Timeout` (point 2). And when every target is cooling down it makes the single
+try of point 5, on the target whose cooldown ends soonest among those that
+health names as worth trying. A new strategy is a new case of `Strategy` and
+its order in `routing::select`, with no change to the other parts. A new
+provider kind is one entry in the registry's table.
 
 Compile-time features (Cargo features) are kept for parts that bring heavy
 dependencies, so that a build can leave them out: `local-speech` for the local
@@ -405,8 +430,8 @@ building the gateway again.
 ## Consequences
 
 - A request that one provider cannot serve (wrong format, clip too large,
-  rejected key, a capability the provider lacks) reaches a provider that can,
-  where one is configured.
+  rejected key, a capability the provider lacks, a model it does not know)
+  reaches a provider that can, where one is configured.
 - A bad key or an exhausted quota costs time on one request, not on every one.
 - Health and latency live in memory, per chain, in one process. Chains do not
   share them, several gateway processes do not share them, and a restart
@@ -460,6 +485,15 @@ building the gateway again.
   target that answers should not stay aside.
 - Results of calls that began before a cooldown are left out. Without that,
   calls under way doubled a cooldown or ended one.
+- The record of a key and the record of a target are each judged by their own
+  cooldown. Judged as one, a success ended a cooldown of the key that began
+  while its call was under way, and a short `Quota` cooldown of the key during
+  a call kept that call's failure from being counted, so a target that hung
+  was never set aside.
+- An `InvalidRequest` with status 404 moves on, in the `on_unsupported` group.
+  The first text stopped the chain on every `InvalidRequest`, so a chain whose
+  first target named a retired model failed every request and never reached
+  its next target.
 - An `Upstream` error without a status counts as the provider's fault.
 - A call cut by a deadline counts toward health and latency only when it had
   the whole time of its step. A call that got what another left over says

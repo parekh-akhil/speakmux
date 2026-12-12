@@ -79,17 +79,22 @@ Run these from `web/`. The full list is in [web/README.md](web/README.md).
 
 ## Check your work before a pull request
 
-Run this list from the repository root. Continuous integration (CI) runs the
-same list on every pull request, so a change that passes here should pass there.
+Run this list from the repository root. It is the full list this project
+holds a change to. Continuous integration (CI) runs it on every pull request
+except the three commands without `--all-features`, so a change that passes
+here should pass there.
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --all-features --locked
+cargo test --workspace --locked
+cargo check -p speakmux-core --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
+cargo deny check
 cargo xtask check-manifests
 cargo xtask gen-providers --check
-cargo deny check
 ```
 
 `--locked` makes Cargo fail instead of changing `Cargo.lock`, as CI does. If you
@@ -111,9 +116,11 @@ If you did not touch `web/`, you can skip the second list. If `cargo fmt` or
 `npm run format:check` fails, run `cargo fmt --all` or `npm run format` and
 commit the result.
 
-Keep `--all-features` on the Cargo commands. The test kit for providers is
-behind the `testkit` feature of `speakmux-core`, and the flag makes every
-command build it.
+Clippy and the tests run twice, with `--all-features` and without. The test
+kit for providers is behind the `testkit` feature of `speakmux-core`: with the
+flag every command builds it, and without the flag the workspace is checked
+with the features each crate asks for. `cargo check -p speakmux-core --locked`
+builds the core crate on its own with its default features.
 
 Every test in these lists runs without a provider key and without network
 access. A test that calls a real provider is a live test, and it follows the

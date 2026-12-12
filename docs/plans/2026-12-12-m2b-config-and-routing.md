@@ -20,6 +20,7 @@ The plan below is kept as it was written. These things were built differently:
 - The engine is `engine.rs` and `engine/run.rs`, with the private modules `call` and `pick`; health is `health.rs` and `health/record.rs`. The tests are in more files than the plan names.
 - `check-config` also checks provider kinds, base URLs and which kinds of chain a provider serves. Running `speakmux` without a command prints the help and exits with 2.
 - The through-the-stack test uses `openai_compatible` entries with a `base_url`, serving Groq's recordings: a `groq` entry has a fixed address.
+- `speakmux check-config` validates a file and prints a report. It does not call the engine, which is reached from tests only; the Goal line below says otherwise.
 - Decision record 0005 was accepted and the design updated at the end, not first. The record was corrected to match what was built; its last section lists the changes.
 
 **Goal:** A request can be routed through a configured chain of providers, with retries, fallback, selection strategies and health cooldowns, each behind its own switch. There is still no HTTP server; the engine is called from tests and from `speakmux check-config`.
