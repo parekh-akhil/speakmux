@@ -142,15 +142,59 @@ deadline_ms = 8000
 targets = ["local/whisper-small"]
 
 [retry]
+enabled = true
 max_attempts = 2
 base_delay_ms = 250
 max_delay_ms = 5000
+
+[health]
+enabled = true
+
+[chains.default-stt.fallback]       # override for one chain
+on_auth = false
 ```
 
 A target written as `provider/model` stands for one target per credential of
-that provider, ordered by the provider's own `strategy`. `[retry]` may also be
-set on one chain. The exact field names are settled with the configuration
-schema in the plan.
+that provider, ordered by the provider's own `strategy`. The exact field names
+are settled with the configuration schema in the plan.
+
+### 8. Every behaviour has its own switch
+
+Each behaviour above is a separate part of the engine with its own section in
+the configuration and its own `enabled` switch. A user turns on what they need,
+and a part that is off costs nothing and cannot affect a request.
+
+| Section | Switches | Default | When it is off |
+| --- | --- | --- | --- |
+| `[retry]` | `enabled`, `max_attempts`, `base_delay_ms`, `max_delay_ms`, `honor_retry_after` | on | A failed target is never called again for the same request |
+| `[fallback]` | `enabled`, and one switch per error group: `on_auth`, `on_quota`, `on_too_large`, `on_unsupported`, `on_provider_error` | on, every group on | The first failure is returned to the caller; with one group off, that kind of error stops the chain |
+| `[health]` | `enabled`, `quota_cooldown_ms`, `auth_cooldown_ms`, `failure_threshold`, `failure_cooldown_ms`, `max_cooldown_ms` | on | No target is ever skipped; every request tries targets in strategy order |
+| `strategy` on a step or provider | `ordered`, `round_robin`, `latency` | `ordered` | `ordered` is the plain behaviour: no spreading, no measuring |
+| `[latency]` | `weight`, `explore_one_in` | used only by the `latency` strategy | Not applicable |
+
+Rules for these switches:
+
+- Each section can be set once for the whole gateway and overridden on one
+  chain. A chain's value wins.
+- Every number in this record is a default in that table's sections. None is
+  fixed in code.
+- With `[retry]`, `[fallback]` and `[health]` all off and every strategy
+  `ordered`, a chain calls its first target once and returns what it gets.
+- An unknown switch or a value out of range is an error when the configuration
+  is loaded, with the file, line and allowed values. It is never ignored.
+- `speakmux check-config` prints the effective value of every switch for every
+  chain, so a user can see what will run.
+
+In the code, each part is its own module behind a small interface (a retry
+policy, a fallback rule, a health tracker, a selector). The engine composes
+them, and each is tested alone. A new strategy or a new rule is a new module and
+one line where they are registered, with no change to the others.
+
+Compile-time features (Cargo features) are kept for parts that bring heavy
+dependencies, so that a build can leave them out: `local-speech` for the local
+engines, and later the embedded dashboard. Routing has no heavy dependency, so
+its switches are in the configuration, where a user can change them without
+building the gateway again.
 
 ## Consequences
 
@@ -163,8 +207,10 @@ schema in the plan.
   self-hosted, single-process gateway.
 - Behaviour depends on timing and on random waits, so the engine takes its clock
   and its random source as inputs, and tests supply fixed ones.
-- The numbers above are defaults. Each can be changed in the configuration; none
+- The numbers above are defaults, changed in the configuration (point 8). None
   is tuned against real traffic yet.
+- More switches mean more combinations to test. The engine's tests cover each
+  part alone, all parts off, and all parts on; not every combination.
 - The design's sentence "on an auth or quota error the next credential is tried
   before the chain moves on" becomes a case of the table in point 2: the next
   credential is the next target.
