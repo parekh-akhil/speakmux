@@ -140,7 +140,9 @@ OpenAI wire format, so existing OpenAI SDKs work by changing the base URL.
 example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
 `X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`. Errors use the OpenAI error shape with a stable
 gateway `code` (`provider_timeout`, `provider_auth`, `provider_quota`, `unsupported_language`,
-`unsupported_format`, `input_too_large`, `chain_exhausted`).
+`unsupported_format`, `unsupported_capability`, `input_too_large`, `invalid_request`,
+`provider_error`, `chain_exhausted`). `provider_error` covers a provider that could not be reached,
+answered with something unreadable, or failed with an error of its own.
 
 Voice and language for TTS **(call)**:
 
@@ -314,13 +316,18 @@ estimate, recorded-response tests, live test, documentation page. Everything els
 the reason, or the adapter moves to the next release; neither blocks v1.
 
 Recordings for the conformance suite are real provider responses, captured using the
-maintainer's own provider accounts.
+maintainer's own provider accounts. There is one exception: when provoking the real answer is
+not reasonable, as with a rate-limit answer, the recording may be built from the answer the
+provider documents. Such a recording says so in its `note`.
 
 A capability is marked `done` only after both of these pass against the real provider (decided
 by the owner): a smoke test (one live call per capability through the adapter) and an end-to-end
 test (the same call through the running gateway: public API, chain, usage log, and the
 playground). Passing recorded-response tests alone leaves it at `partial`. The manifest records
-the date of the last passing live run per capability.
+the date of the last passing live run in two places, both named `live_verified`: on a
+capability, where a `done` capability backed by a test or a live test must have it, and on each
+model, as the date of that model's last passing live call. A model without the date is listed
+as untested.
 
 Each provider also has one GitHub tracking issue that links to its manifest, for discussion.
 

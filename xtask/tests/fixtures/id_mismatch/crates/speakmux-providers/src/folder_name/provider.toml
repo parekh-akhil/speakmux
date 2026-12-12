@@ -8,35 +8,35 @@ auth = "header-key"
 tracking_issue = 12
 
 [stt.capabilities]
-sync = { status = "done", live_verified = "2026-12-20" }
-language_hint = { status = "done", live_verified = "2026-12-20" }
+sync = { status = "planned", note = "later" }
+language_hint = { status = "planned", note = "later" }
 language_detect = { status = "planned", note = "after milestone 5" }
-prompt = { status = "unsupported", note = "the provider has no prompt parameter" }
-word_timestamps = { status = "partial", note = "segment level only" }
-verbose = { status = "done", live_verified = "2026-12-20" }
-confidence = { status = "unsupported", note = "the provider returns no scores" }
-max_clip = { status = "done", live_verified = "2026-12-20" }
+prompt = { status = "planned", note = "later" }
+word_timestamps = { status = "planned", note = "later" }
+verbose = { status = "planned", note = "later" }
+confidence = { status = "planned", note = "later" }
+max_clip = { status = "planned", note = "later" }
 
 [tts.capabilities]
-synthesis = { status = "done", live_verified = "2026-12-20" }
-voices = { status = "done", live_verified = "2026-12-20" }
-speed = { status = "partial", note = "0.5 to 2.0 only" }
-format_wav = { status = "done", live_verified = "2026-12-20" }
-format_pcm = { status = "done", live_verified = "2026-12-20" }
-format_mp3 = { status = "done", live_verified = "2026-12-20" }
-format_opus = { status = "unsupported", note = "the provider offers no opus output" }
+synthesis = { status = "planned", note = "later" }
+voices = { status = "planned", note = "later" }
+speed = { status = "planned", note = "later" }
+format_wav = { status = "planned", note = "later" }
+format_pcm = { status = "planned", note = "later" }
+format_mp3 = { status = "planned", note = "later" }
+format_opus = { status = "planned", note = "later" }
 chunking = { status = "planned", note = "after milestone 5" }
 
 [common.capabilities]
-error_mapping = { status = "partial", note = "quota errors not yet distinguished" }
+error_mapping = { status = "planned", note = "later" }
 quota_detection = { status = "planned", note = "after milestone 5" }
-multi_credential = { status = "done", live_verified = "2026-12-20" }
-outbound_proxy = { status = "done", live_verified = "2026-12-20" }
-passthrough = { status = "done", live_verified = "2026-12-20" }
-cost_estimate = { status = "done", live_verified = "2026-12-20" }
-recorded_tests = { status = "done", live_verified = "2026-12-20" }
-live_test = { status = "done", live_verified = "2026-12-20" }
-docs_page = { status = "done", live_verified = "2026-12-20" }
+multi_credential = { status = "planned", note = "later" }
+outbound_proxy = { status = "planned", note = "later" }
+passthrough = { status = "planned", note = "later" }
+cost_estimate = { status = "planned", note = "later" }
+recorded_tests = { status = "planned", note = "later" }
+live_test = { status = "planned", note = "later" }
+docs_page = { status = "planned", note = "later" }
 
 [[models]]
 id = "example-1"

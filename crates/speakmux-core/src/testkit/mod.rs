@@ -1,0 +1,43 @@
+//! Test support for provider crates, behind the `testkit` feature.
+//!
+//! A provider proves its capabilities offline by replaying recorded responses:
+//!
+//! - a [`Recording`] is one recorded response, kept on disk by [`save`] and
+//!   read back by [`load`];
+//! - [`replay`] starts a local server that answers every request with a
+//!   recording and remembers the last request it saw;
+//! - [`capture`] starts a local server that passes a live test's requests on
+//!   to the real provider and keeps the answer as a recording;
+//! - [`checks`] holds one function per capability that panics when the
+//!   capability's contract is broken, and [`unsupported`] holds the checks for
+//!   capabilities a provider refuses;
+//! - [`provider_conformance!`](crate::provider_conformance) generates the
+//!   tests `cap_<section>_<key>` and `unsupported_<section>_<key>` that
+//!   `cargo xtask check-manifests` looks for.
+//!
+//! Everything here is meant to be called from tests. A broken contract, a
+//! recording that cannot be read or a server that cannot start is reported by
+//! panicking, as an assertion is.
+
+// The kit is test support: it reports a failure by panicking, like `assert!`.
+// The lints that keep panics out of the library are lifted for this module
+// only.
+#![allow(clippy::expect_used, clippy::panic)]
+
+mod capture;
+mod case;
+pub mod checks;
+mod fields;
+mod harness;
+mod macros;
+mod recording;
+mod replay;
+pub mod unsupported;
+
+pub use capture::{CaptureServer, capture};
+pub use case::{DEFAULT_PCM_SAMPLE_RATE, DEFAULT_PROMPT, DEFAULT_SPEED, SttCase, TtsCase};
+pub use harness::{
+    replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,
+};
+pub use recording::{Recording, load, save};
+pub use replay::{ReplayServer, SeenRequest, replay, silent};

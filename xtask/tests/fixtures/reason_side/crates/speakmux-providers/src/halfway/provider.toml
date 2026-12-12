@@ -1,0 +1,36 @@
+schema = 1
+id = "halfway"
+name = "Half Speech"
+homepage = "https://example.com"
+docs = "https://example.com/docs"
+terms = "https://example.com/terms"
+auth = "bearer"
+
+[stt.capabilities]
+sync = { status = "done", live_verified = "2026-12-20" }
+language_hint = { status = "planned", note = "later" }
+language_detect = { status = "planned", note = "later" }
+prompt = { status = "planned", note = "later" }
+word_timestamps = { status = "planned", note = "later" }
+verbose = { status = "planned", note = "later" }
+confidence = { status = "planned", note = "later" }
+max_clip = { status = "planned", note = "later" }
+
+[tts]
+unsupported_reason = "The free tier has no text-to-speech."
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "later" }
+quota_detection = { status = "planned", note = "later" }
+multi_credential = { status = "planned", note = "later" }
+outbound_proxy = { status = "planned", note = "later" }
+passthrough = { status = "planned", note = "later" }
+cost_estimate = { status = "planned", note = "later" }
+recorded_tests = { status = "planned", note = "later" }
+live_test = { status = "planned", note = "later" }
+docs_page = { status = "planned", note = "later" }
+
+[[models]]
+id = "half-1"
+kind = "stt"
+group = "free"

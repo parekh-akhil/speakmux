@@ -1,8 +1,8 @@
 //! Semantic rules a parsed manifest must satisfy.
 
 use super::{
-    COMMON_CAPABILITIES, Capability, Kind, Manifest, Model, PriceUnit, SCHEMA_VERSION,
-    STT_CAPABILITIES, Section, Status, TTS_CAPABILITIES,
+    COMMON_CAPABILITIES, Capability, Evidence, Kind, Manifest, Model, PriceUnit, SCHEMA_VERSION,
+    STT_CAPABILITIES, Section, SectionName, Status, TTS_CAPABILITIES, evidence,
 };
 
 /// The rule a [`Violation`] breaks.
@@ -16,12 +16,25 @@ pub enum Rule {
     MissingCapability,
     /// A partial, planned or unsupported capability has no note.
     NoteRequired,
-    /// A done capability has no `live_verified` date.
+    /// A done capability backed by a test or a live test has no `live_verified`
+    /// date. Capabilities backed by recordings or a page need none.
     LiveVerifiedRequired,
-    /// A planned or unsupported capability has a `live_verified` date.
+    /// A planned or unsupported capability, or any model override, has a
+    /// `live_verified` date.
     LiveVerifiedNotAllowed,
-    /// Neither `stt` nor `tts` is present.
-    NoSpeechSection,
+    /// `stt` or `tts` is absent. Each must be filled in or carry an
+    /// `unsupported_reason`.
+    MissingSection,
+    /// An `unsupported_reason` is misused: the reason is blank, the section
+    /// also lists capabilities, a model has the kind of a section that carries
+    /// a reason, or the `common` section carries a reason at all.
+    ReasonWithContent,
+    /// A model overrides a capability that is not valid for the model's kind.
+    ModelOverrideUnknown,
+    /// A model overrides a capability with `done`, which only the provider sets.
+    ModelOverrideDone,
+    /// A model override has no note.
+    ModelOverrideNoteRequired,
     /// A model's kind has no matching `stt` or `tts` section.
     ModelKindWithoutSection,
     /// Two models share an id and kind.
@@ -141,30 +154,92 @@ fn check_identity(manifest: &Manifest, out: &mut Vec<Violation>) {
 }
 
 fn check_sections(manifest: &Manifest, out: &mut Vec<Violation>) {
-    if manifest.stt.is_none() && manifest.tts.is_none() {
-        out.push(violation(
-            Rule::NoSpeechSection,
+    let sides = [
+        (
             "stt",
-            "manifest has neither an stt nor a tts section",
+            SectionName::Stt,
+            manifest.stt.as_ref(),
+            STT_CAPABILITIES,
+        ),
+        (
+            "tts",
+            SectionName::Tts,
+            manifest.tts.as_ref(),
+            TTS_CAPABILITIES,
+        ),
+    ];
+    for (name, which, section, known) in sides {
+        match section {
+            Some(section) => check_section(name, which, section, known, out),
+            None => out.push(violation(
+                Rule::MissingSection,
+                name,
+                format!(
+                    "the {name} section is absent; fill it in or give it an unsupported_reason"
+                ),
+            )),
+        }
+    }
+    check_common_section(&manifest.common, out);
+}
+
+fn check_common_section(section: &Section, out: &mut Vec<Violation>) {
+    if section.unsupported_reason.is_some() {
+        out.push(violation(
+            Rule::ReasonWithContent,
+            "common.unsupported_reason",
+            "the common section cannot be unsupported; it must state its capabilities",
         ));
     }
-    let sections = [
-        ("stt", manifest.stt.as_ref(), STT_CAPABILITIES),
-        ("tts", manifest.tts.as_ref(), TTS_CAPABILITIES),
-        ("common", Some(&manifest.common), COMMON_CAPABILITIES),
-    ];
-    for (name, section, known) in sections {
-        if let Some(section) = section {
-            check_section(name, section, known, out);
-        }
+    check_capabilities(
+        "common",
+        SectionName::Common,
+        section,
+        COMMON_CAPABILITIES,
+        out,
+    );
+}
+
+fn check_section(
+    name: &str,
+    which: SectionName,
+    section: &Section,
+    known: &[&str],
+    out: &mut Vec<Violation>,
+) {
+    let Some(reason) = &section.unsupported_reason else {
+        check_capabilities(name, which, section, known, out);
+        return;
+    };
+    if reason.trim().is_empty() {
+        out.push(violation(
+            Rule::ReasonWithContent,
+            format!("{name}.unsupported_reason"),
+            format!("the {name} unsupported_reason is blank; state why the provider has no {name}"),
+        ));
+    }
+    if !section.capabilities.is_empty() {
+        out.push(violation(
+            Rule::ReasonWithContent,
+            name,
+            format!(
+                "the {name} section has an unsupported_reason, so it must list no capabilities"
+            ),
+        ));
     }
 }
 
-fn check_section(name: &str, section: &Section, known: &[&str], out: &mut Vec<Violation>) {
+fn check_capabilities(
+    name: &str,
+    which: SectionName,
+    section: &Section,
+    known: &[&str],
+    out: &mut Vec<Violation>,
+) {
     for (key, capability) in &section.capabilities {
         let path = format!("{name}.capabilities.{key}");
         if known.contains(&key.as_str()) {
-            check_capability(&path, capability, out);
+            check_capability(&path, evidence(which, key), capability, out);
         } else {
             out.push(violation(
                 Rule::UnknownCapability,
@@ -184,7 +259,12 @@ fn check_section(name: &str, section: &Section, known: &[&str], out: &mut Vec<Vi
     }
 }
 
-fn check_capability(path: &str, capability: &Capability, out: &mut Vec<Violation>) {
+fn check_capability(
+    path: &str,
+    kind: Option<Evidence>,
+    capability: &Capability,
+    out: &mut Vec<Violation>,
+) {
     let status = capability.status;
     let needs_note = matches!(
         status,
@@ -201,7 +281,8 @@ fn check_capability(path: &str, capability: &Capability, out: &mut Vec<Violation
             "a partial, planned or unsupported capability needs a note",
         ));
     }
-    if status == Status::Done && capability.live_verified.is_none() {
+    let needs_live_date = matches!(kind, Some(Evidence::Test | Evidence::LiveTest));
+    if status == Status::Done && needs_live_date && capability.live_verified.is_none() {
         out.push(violation(
             Rule::LiveVerifiedRequired,
             path,
@@ -220,11 +301,12 @@ fn check_capability(path: &str, capability: &Capability, out: &mut Vec<Violation
 
 fn check_section_models(manifest: &Manifest, out: &mut Vec<Violation>) {
     let sections = [
-        ("stt", manifest.stt.is_some(), Kind::Stt),
-        ("tts", manifest.tts.is_some(), Kind::Tts),
+        ("stt", manifest.stt.as_ref(), Kind::Stt),
+        ("tts", manifest.tts.as_ref(), Kind::Tts),
     ];
-    for (name, present, kind) in sections {
-        if present && !manifest.models.iter().any(|model| model.kind == kind) {
+    for (name, section, kind) in sections {
+        let needs_models = section.is_some_and(|section| section.unsupported_reason.is_none());
+        if needs_models && !manifest.models.iter().any(|model| model.kind == kind) {
             out.push(violation(
                 Rule::SectionWithoutModel,
                 name,
@@ -237,20 +319,8 @@ fn check_section_models(manifest: &Manifest, out: &mut Vec<Violation>) {
 fn check_models(manifest: &Manifest, out: &mut Vec<Violation>) {
     for (index, model) in manifest.models.iter().enumerate() {
         let key = format!("models.{}", model.id);
-        let has_section = match model.kind {
-            Kind::Stt => manifest.stt.is_some(),
-            Kind::Tts => manifest.tts.is_some(),
-        };
-        if !has_section {
-            out.push(violation(
-                Rule::ModelKindWithoutSection,
-                key.clone(),
-                format!(
-                    "model {:?} is {:?} but that section is absent",
-                    model.id, model.kind
-                ),
-            ));
-        }
+        check_model_section(manifest, model, &key, out);
+        check_overrides(&key, model, out);
         let seen = manifest.models[..index]
             .iter()
             .any(|earlier| earlier.id == model.id && earlier.kind == model.kind);
@@ -273,6 +343,78 @@ fn check_models(manifest: &Manifest, out: &mut Vec<Violation>) {
         }
         check_price_amount(&key, model, out);
         check_limits(&key, model, out);
+    }
+}
+
+fn check_model_section(manifest: &Manifest, model: &Model, key: &str, out: &mut Vec<Violation>) {
+    let section = match model.kind {
+        Kind::Stt => manifest.stt.as_ref(),
+        Kind::Tts => manifest.tts.as_ref(),
+    };
+    match section {
+        None => out.push(violation(
+            Rule::ModelKindWithoutSection,
+            key,
+            format!(
+                "model {:?} is {:?} but that section is absent",
+                model.id, model.kind
+            ),
+        )),
+        Some(section) if section.unsupported_reason.is_some() => out.push(violation(
+            Rule::ReasonWithContent,
+            key,
+            format!(
+                "model {:?} is {:?} but that section has an unsupported_reason",
+                model.id, model.kind
+            ),
+        )),
+        Some(_) => {}
+    }
+}
+
+fn check_overrides(key: &str, model: &Model, out: &mut Vec<Violation>) {
+    let known = match model.kind {
+        Kind::Stt => STT_CAPABILITIES,
+        Kind::Tts => TTS_CAPABILITIES,
+    };
+    for (name, capability) in &model.capabilities {
+        let path = format!("{key}.capabilities.{name}");
+        if !known.contains(&name.as_str()) {
+            out.push(violation(
+                Rule::ModelOverrideUnknown,
+                path,
+                format!(
+                    "{name:?} is not a capability of a {:?} model; model {:?} cannot override it",
+                    model.kind, model.id
+                ),
+            ));
+            continue;
+        }
+        if capability.live_verified.is_some() {
+            out.push(violation(
+                Rule::LiveVerifiedNotAllowed,
+                path.clone(),
+                "a model override cannot have a live_verified date; set it on the model",
+            ));
+        }
+        if capability.status == Status::Done {
+            out.push(violation(
+                Rule::ModelOverrideDone,
+                path.clone(),
+                "a model may only lower a capability; done is set for the provider",
+            ));
+        }
+        let has_note = capability
+            .note
+            .as_deref()
+            .is_some_and(|note| !note.trim().is_empty());
+        if !has_note {
+            out.push(violation(
+                Rule::ModelOverrideNoteRequired,
+                path,
+                "a model override needs a note saying what differs for this model",
+            ));
+        }
     }
 }
 

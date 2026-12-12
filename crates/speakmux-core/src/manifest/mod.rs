@@ -4,7 +4,10 @@ mod capability;
 mod types;
 mod validate;
 
-pub use capability::{COMMON_CAPABILITIES, STT_CAPABILITIES, TTS_CAPABILITIES};
+pub use capability::{
+    COMMON_CAPABILITIES, Evidence, STT_CAPABILITIES, SectionName, TTS_CAPABILITIES,
+    effective_status, evidence,
+};
 pub use types::{
     Auth, Capability, Date, Group, Kind, Manifest, Model, Price, PriceUnit, Section, Status,
 };

@@ -44,6 +44,7 @@ kind = "stt"
 group = "free"
 badge = "$200 credit"
 languages = ["en", "hi", "gu"]
+live_verified = "2026-12-20"
 max_clip_seconds = 30
 input_formats = ["wav", "mp3"]
 price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }

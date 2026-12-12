@@ -1,0 +1,36 @@
+{
+  "name": "stt_verbose",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ],
+    [
+      "x-ratelimit-limit-audio-seconds",
+      "7200"
+    ],
+    [
+      "x-ratelimit-limit-requests",
+      "2000"
+    ],
+    [
+      "x-ratelimit-remaining-audio-seconds",
+      "7180"
+    ],
+    [
+      "x-ratelimit-remaining-requests",
+      "1995"
+    ],
+    [
+      "x-ratelimit-reset-audio-seconds",
+      "10s"
+    ],
+    [
+      "x-ratelimit-reset-requests",
+      "3m36s"
+    ]
+  ],
+  "body_file": "stt_verbose.body",
+  "note": "Edited after capture: the request id in `x_groq.id` was replaced with zeros, because it belongs to the account that made the call. Nothing else was changed."
+}

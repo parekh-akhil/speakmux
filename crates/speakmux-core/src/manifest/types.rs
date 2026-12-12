@@ -27,10 +27,14 @@ pub struct Manifest {
     /// GitHub issue tracking this provider, if any.
     #[serde(default)]
     pub tracking_issue: Option<u32>,
-    /// Speech-to-text capabilities, if the provider offers STT.
+    /// Speech-to-text capabilities, or the reason the provider has none.
+    ///
+    /// Optional for parsing; validation requires the section.
     #[serde(default)]
     pub stt: Option<Section>,
-    /// Text-to-speech capabilities, if the provider offers TTS.
+    /// Text-to-speech capabilities, or the reason the provider has none.
+    ///
+    /// Optional for parsing; validation requires the section.
     #[serde(default)]
     pub tts: Option<Section>,
     /// Capabilities shared by every modality.
@@ -47,6 +51,9 @@ pub struct Section {
     /// Capability entries by name.
     #[serde(default)]
     pub capabilities: BTreeMap<String, Capability>,
+    /// Why the provider does not offer this side, instead of capabilities.
+    #[serde(default)]
+    pub unsupported_reason: Option<String>,
 }
 
 /// Support level of one capability.
@@ -111,6 +118,14 @@ pub struct Model {
     /// Supported language codes.
     #[serde(default)]
     pub languages: Vec<String>,
+    /// Date of the model's last passing live call; absent means untested.
+    #[serde(default)]
+    pub live_verified: Option<Date>,
+    /// Capabilities this model supports less well than the provider does.
+    ///
+    /// Each entry lowers the provider's status for this model only.
+    #[serde(default)]
+    pub capabilities: BTreeMap<String, Capability>,
     /// Longest audio clip accepted, in seconds.
     #[serde(default)]
     pub max_clip_seconds: Option<u32>,

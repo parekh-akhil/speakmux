@@ -31,6 +31,10 @@ No providers yet.
 
 No providers yet.
 
+## Models
+
+No models yet.
+
 ## Notes
 
 No notes.
@@ -184,4 +188,64 @@ fn invalid_manifests_stop_both_modes_and_write_nothing() {
     }
     assert!(matches!(check_fresh(&root), Err(GenerateError::Invalid(_))));
     assert!(!providers_file(&root).exists());
+}
+
+fn row_of<'a>(output: &'a str, heading: &str, name: &str) -> &'a str {
+    let section = output.split(heading).nth(1).unwrap();
+    section
+        .lines()
+        .take_while(|line| !line.starts_with("## "))
+        .find(|line| line.contains(name))
+        .unwrap()
+}
+
+#[test]
+fn a_side_with_a_reason_renders_as_not_supported_in_its_table() {
+    let output = render(&two());
+    let row = row_of(&output, "## Text-to-speech", "Bravo Voice");
+    assert_eq!(
+        row,
+        "| [Bravo Voice](https://bravo.example.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |"
+    );
+}
+
+#[test]
+fn a_side_with_a_reason_states_the_reason_in_notes() {
+    let output = render(&two());
+    assert!(
+        output.contains("\n- bravo · tts: not offered\n"),
+        "{output}"
+    );
+}
+
+#[test]
+fn the_reason_is_escaped_like_any_note() {
+    let mut bravo = manifest("bravo.toml");
+    bravo.tts.as_mut().unwrap().unsupported_reason = Some("no | tts\nat all".to_owned());
+    let output = render(&[bravo]);
+    assert!(
+        output.contains("\n- bravo · tts: no \\| tts at all\n"),
+        "{output}"
+    );
+}
+
+#[test]
+fn a_model_without_live_verified_is_marked_untested() {
+    let output = render(&two());
+    assert!(output.contains("\n- alpha · tts · example-voice-1 (untested)\n"));
+    assert!(output.contains("\n- bravo · stt · bravo-fast (untested)\n"));
+}
+
+#[test]
+fn a_model_with_live_verified_is_not_marked() {
+    let output = render(&two());
+    assert!(output.contains("\n- alpha · stt · example-1\n"));
+}
+
+#[test]
+fn model_names_are_escaped() {
+    let mut alpha = manifest("alpha.toml");
+    alpha.models[0].id = "a|b\nc".to_owned();
+    let output = render(&[alpha]);
+    assert!(output.contains("\n- alpha · stt · a\\|b c\n"), "{output}");
 }

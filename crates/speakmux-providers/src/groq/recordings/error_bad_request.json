@@ -1,0 +1,11 @@
+{
+  "name": "error_bad_request",
+  "status": 404,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "error_bad_request.body"
+}

@@ -1,0 +1,100 @@
+# Groq, through the shared OpenAI-compatible adapter. The statuses below come
+# from the live run of 2026-12-11 and the answers recorded in it.
+#
+# A plain transcription was called live on both Whisper models. The language
+# hint, the prompt and the segment and word timings were called on
+# whisper-large-v3 only, and their notes say so.
+#
+# Text to speech was called live on both Orpheus models. The two recorded
+# speech answers are from canopylabs/orpheus-v1-english. What Groq rejected is
+# "unsupported", with Groq's message in the note, and the adapter refuses it
+# before anything is sent. A speaking speed is "unsupported" as well, though
+# Groq did not reject it: Groq accepted it and ignored it, as its note says.
+
+schema = 1
+id = "groq"
+name = "Groq"
+homepage = "https://groq.com"
+docs = "https://console.groq.com/docs/speech-to-text"
+terms = "https://console.groq.com/docs/legal/services-agreement"
+auth = "bearer"
+
+[stt.capabilities]
+sync = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 and whisper-large-v3-turbo." }
+language_hint = { status = "partial", note = "Recorded and live checks pass, with an English and a Hindi clip; awaiting the end-to-end run. Checked on whisper-large-v3 only." }
+language_detect = { status = "planned", note = "Observed on 2026-12-11: a plain (json) answer names no language; a verbose_json answer names it as a word (\"English\"), not as a code. Reporting the detected language is decided with the language retry in milestone 2b." }
+prompt = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only." }
+word_timestamps = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only." }
+verbose = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked on whisper-large-v3 only." }
+confidence = { status = "planned", note = "Decided with the language retry in milestone 2b. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob." }
+max_clip = { status = "planned", note = "Milestone 2b." }
+
+[tts.capabilities]
+synthesis = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked and recorded on canopylabs/orpheus-v1-english. A live synthesis on canopylabs/orpheus-arabic-saudi passed too, in the voices test, and is not recorded." }
+voices = { status = "partial", note = "The conformance and live checks pass; awaiting the end-to-end run. Each Orpheus model has its own list of six voices, fixed in code from Groq's documentation; no request is sent for it. The live tests, last run on 2026-12-11, synthesize with troy and autumn on canopylabs/orpheus-v1-english and with abdullah on canopylabs/orpheus-arabic-saudi, and Groq rejects the Arabic voice fahad for the English model. On that day fahad was also synthesized once by hand on the Arabic model; no test repeats that call. The other eight voices were not called." }
+speed = { status = "unsupported", note = "Groq accepted a speed and ignored it. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with a speed of 1.25 and one with a speed of 2.0 each came back with status 200, and the speech in the audio took as long as without a speed. This was a one-off check: no test repeats the call to Groq, and canopylabs/orpheus-arabic-saudi was not checked. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. speakmux therefore refuses a request with a speed other than 1.0, for either model, before anything is sent. A speed of 1.0 is sent without the speed field." }
+format_wav = { status = "partial", note = "Recorded and live checks pass; awaiting the end-to-end run. Checked on canopylabs/orpheus-v1-english only. Observed: 16-bit PCM, mono, 24000 Hz, in a WAV file whose two length fields say the length is not known." }
+format_pcm = { status = "unsupported", note = "Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for PCM with status 400 and \"response_format must be one of [wav]\". The adapter refuses such a request before it is sent." }
+format_mp3 = { status = "unsupported", note = "Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for MP3 with status 400 and \"response_format must be one of [wav]\". The adapter refuses such a request before it is sent." }
+format_opus = { status = "unsupported", note = "Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for Opus with status 400 and \"response_format must be one of [wav]\". The adapter refuses such a request before it is sent." }
+chunking = { status = "planned", note = "Milestone 2b. Groq's documentation says one request takes at most 200 characters of text. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with 240 characters was not rejected. Sent three times, it came back twice with status 200 and about 19 seconds of audio, and once no answer arrived within 60 seconds. Whether the audio holds all of the text was not established." }
+
+[common.capabilities]
+error_mapping = { status = "partial", note = "Recorded and live checks pass for a rejected key and a model that does not exist; awaiting the end-to-end run." }
+quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from Groq's documented 429 answer and retry-after header, not captured: the live tests do not provoke a rate limit." }
+multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
+passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
+cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
+recorded_tests = { status = "partial", note = "Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english." }
+live_test = { status = "partial", note = "Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11." }
+docs_page = { status = "done" }
+
+# Prices are from https://console.groq.com/docs/models and limits from
+# https://console.groq.com/docs/speech-to-text and
+# https://console.groq.com/docs/text-to-speech/orpheus, all read on 2026-12-11.
+# max_bytes is the free tier's 25 MB upload limit, counted as 25 000 000
+# bytes. Groq calls the Whisper models multilingual and the pages read give
+# no list of languages, so none is given here.
+
+[[models]]
+id = "whisper-large-v3"
+kind = "stt"
+group = "free"
+live_verified = "2026-12-11"
+max_bytes = 25000000
+input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
+price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+
+[[models]]
+id = "whisper-large-v3-turbo"
+kind = "stt"
+group = "free"
+live_verified = "2026-12-11"
+max_bytes = 25000000
+input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
+price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+
+# output_formats is what Groq's Orpheus page says and what the live calls
+# returned. max_chars is what the page says; a longer request was not rejected,
+# as the note of tts.chunking says.
+
+[[models]]
+id = "canopylabs/orpheus-v1-english"
+kind = "tts"
+group = "free"
+live_verified = "2026-12-11"
+languages = ["en"]
+max_chars = 200
+output_formats = ["wav"]
+price = { amount = 22.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
+
+[[models]]
+id = "canopylabs/orpheus-arabic-saudi"
+kind = "tts"
+group = "free"
+live_verified = "2026-12-11"
+languages = ["ar"]
+max_chars = 200
+output_formats = ["wav"]
+price = { amount = 40.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
