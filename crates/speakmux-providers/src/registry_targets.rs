@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use speakmux_core::config::{Config, ProviderEntry, SecretSource};
+use speakmux_core::config::{Config, ProviderEntry, SecretSource, Strategy};
+use speakmux_core::routing::chain::{Provider, Providers};
 use speakmux_core::speech::{ProviderContext, http_client};
 
 use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
@@ -16,7 +17,14 @@ use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
 /// credential.
 #[derive(Debug, Clone)]
 pub struct Targets {
-    entries: BTreeMap<String, Vec<Built>>,
+    entries: BTreeMap<String, Entry>,
+}
+
+/// The providers of one entry, and the order the entry wants among them.
+#[derive(Debug, Clone)]
+struct Entry {
+    strategy: Strategy,
+    built: Vec<Built>,
 }
 
 impl Targets {
@@ -24,14 +32,35 @@ impl Targets {
     /// credential. `None` when the configuration has no such entry.
     #[must_use]
     pub fn get(&self, entry: &str) -> Option<&[Built]> {
-        self.entries.get(entry).map(Vec::as_slice)
+        self.entries.get(entry).map(|entry| entry.built.as_slice())
     }
 
     /// Every entry with its providers, in the order of the entry names.
     pub fn entries(&self) -> impl Iterator<Item = (&str, &[Built])> {
         self.entries
             .iter()
-            .map(|(name, built)| (name.as_str(), built.as_slice()))
+            .map(|(name, entry)| (name.as_str(), entry.built.as_slice()))
+    }
+
+    /// The same providers in the form a chain is built from
+    /// ([`Chain::new`](speakmux_core::routing::chain::Chain::new)): every
+    /// entry under its name, with the entry's `strategy` and one provider
+    /// per credential, in the order of the entry's credentials.
+    #[must_use]
+    pub fn providers(&self) -> Providers {
+        self.entries
+            .iter()
+            .fold(Providers::new(), |providers, (name, entry)| {
+                let credentials = entry
+                    .built
+                    .iter()
+                    .map(|built| Provider {
+                        stt: built.stt.clone(),
+                        tts: built.tts.clone(),
+                    })
+                    .collect();
+                providers.with(name, entry.strategy, credentials)
+            })
     }
 }
 
@@ -64,7 +93,11 @@ pub fn targets(config: &Config, env: &dyn SecretSource) -> Result<Targets, Regis
             let built = entry_targets(entry, env, &http, &mut |error: RegistryError| {
                 errors.push(error.about(name));
             });
-            (name.clone(), built)
+            let entry = Entry {
+                strategy: entry.strategy,
+                built,
+            };
+            (name.clone(), entry)
         })
         .collect();
     if errors.is_empty() {
