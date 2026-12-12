@@ -27,8 +27,9 @@ The last column says what each clip is meant for. Not every clip is used by a te
 
 ## Which clips the tests use
 
-Today only the Groq tests send clips, in `crates/speakmux-providers/src/groq/tests.rs`. The live
-tests send the same clips as the recorded tests.
+Today the Groq tests send clips, in `crates/speakmux-providers/src/groq/tests.rs`. The live
+tests send the same clips as the recorded tests. The routing test in
+`crates/speakmux-providers/tests/routing_groq.rs` sends `en-weather.wav` through a chain.
 
 | File             | Used by the checks for                                             |
 | ---------------- | ------------------------------------------------------------------ |

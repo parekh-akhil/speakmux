@@ -299,7 +299,7 @@ impl Chain {
 
     /// Whether the chain would call `target` at `now` or skip it because it
     /// is cooling down. Always [`State::Available`] when `[health]` is off
-    /// for the chain, and for a target the chain does not have.
+    /// for the chain, and for a target whose key the chain does not have.
     #[must_use]
     pub fn state(&self, target: &TargetId, now: Instant) -> State {
         self.health.state(target, now)
