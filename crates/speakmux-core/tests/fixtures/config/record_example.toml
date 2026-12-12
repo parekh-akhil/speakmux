@@ -1,12 +1,11 @@
-# The example of decision record 0005 point 7, with what a complete file also
-# needs: the kind of the chain, and an entry for every provider a target names.
-
 [providers.groq]
 credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
 strategy = "round_robin"            # among this provider's credentials
 
-[providers.deepgram]
-credentials = ["env:DEEPGRAM_KEY"]
+[providers.backup]
+kind = "openai_compatible"          # the adapter; the entry's name when absent
+base_url = "https://speech.example.com/v1"
+credentials = ["env:BACKUP_KEY"]
 
 [providers.local]
 kind = "openai_compatible"
@@ -14,16 +13,16 @@ base_url = "http://127.0.0.1:8000/v1"
 credentials = ["env:LOCAL_KEY"]
 
 [chains.default-stt]
-kind = "stt"
+kind = "stt"                        # "stt" or "tts"
 deadline_ms = 20000
 
 [[chains.default-stt.steps]]
-targets = ["groq/whisper-large-v3-turbo", "deepgram/nova-3"]
+targets = ["groq/whisper-large-v3-turbo", "backup/whisper-1"]
 strategy = "latency"                # among the targets of this step
 deadline_ms = 8000
 
 [[chains.default-stt.steps]]
-targets = ["local/whisper-small"]
+targets = ["local/whisper-small"]   # no deadline of its own: the chain's
 
 [retry]
 enabled = true

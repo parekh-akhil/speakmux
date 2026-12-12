@@ -39,13 +39,25 @@ fn source(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The record cannot show a file that does not load.
+#[test]
+fn the_fixture_is_the_example_the_record_shows() {
+    let record = include_str!("../../../docs/adr/0005-routing-retries-and-health.md");
+    let record = record.replace("\r\n", "\n");
+    let (_, after) = record.split_once("### 7. Configuration shape").unwrap();
+    let (_, block) = after.split_once("```toml\n").unwrap();
+    let (example, _) = block.split_once("```").unwrap();
+
+    assert_eq!(example, RECORD_EXAMPLE.replace("\r\n", "\n"));
+}
+
 #[test]
 fn record_example_providers() {
     let config = record_example();
 
     assert_eq!(
         config.providers.keys().collect::<Vec<_>>(),
-        ["deepgram", "groq", "local"]
+        ["backup", "groq", "local"]
     );
 
     let groq = &config.providers["groq"];
@@ -54,9 +66,10 @@ fn record_example_providers() {
     assert_eq!(names(&groq.credentials), ["GROQ_KEY_1", "GROQ_KEY_2"]);
     assert_eq!(groq.strategy, Strategy::RoundRobin);
 
-    let deepgram = &config.providers["deepgram"];
-    assert_eq!(deepgram.kind, "deepgram");
-    assert_eq!(deepgram.strategy, Strategy::Ordered);
+    let backup = &config.providers["backup"];
+    assert_eq!(backup.kind, "openai_compatible");
+    assert_eq!(names(&backup.credentials), ["BACKUP_KEY"]);
+    assert_eq!(backup.strategy, Strategy::Ordered);
 
     let local = &config.providers["local"];
     assert_eq!(local.kind, "openai_compatible");
@@ -82,7 +95,7 @@ fn record_example_chain() {
         first.targets,
         [
             target("groq", "whisper-large-v3-turbo"),
-            target("deepgram", "nova-3")
+            target("backup", "whisper-1")
         ]
     );
     assert_eq!(first.strategy, Strategy::Latency);
@@ -322,7 +335,7 @@ fn debug_of_a_config_shows_the_reference_only() {
 
     assert!(debug.contains("env:GROQ_KEY_1"), "{debug}");
     assert!(debug.contains("env:GROQ_KEY_2"), "{debug}");
-    assert!(debug.contains("env:DEEPGRAM_KEY"), "{debug}");
+    assert!(debug.contains("env:BACKUP_KEY"), "{debug}");
 }
 
 #[test]

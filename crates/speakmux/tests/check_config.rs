@@ -86,6 +86,22 @@ fn a_valid_file_prints_the_report_and_exits_with_zero() {
     assert!(ran.stdout.ends_with('\n') && !ran.stdout.ends_with("\n\n"));
 }
 
+/// The example of decision record 0005, which a test of the configuration
+/// holds to the text of the record, passes the whole check: its kinds exist
+/// and serve its chain.
+#[test]
+fn the_example_of_the_routing_record_is_a_valid_file() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../speakmux-core/tests/fixtures/config/record_example.toml");
+
+    let ran = check(example.to_str().unwrap(), &[]);
+
+    assert_eq!(ran.stderr, "");
+    assert_eq!(ran.code, Some(0));
+    assert!(ran.stdout.starts_with("Providers (3)\n"), "{}", ran.stdout);
+    assert!(ran.stdout.contains("\nChains (1)\n"), "{}", ran.stdout);
+}
+
 #[test]
 fn no_secret_is_printed() {
     let ran = check("valid.toml", &VARIABLES);

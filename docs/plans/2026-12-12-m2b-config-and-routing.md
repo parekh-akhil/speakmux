@@ -1,5 +1,27 @@
 # speakmux Milestone 2b (Configuration and Routing) Implementation Plan
 
+## Outcome: what differs from this plan
+
+The plan below is kept as it was written. These things were built differently:
+
+- `load` and `registry::targets` return every problem of a file as a list (`ConfigErrors`, `RegistryErrors`), not the first one.
+- A chain's routing tables are override types (`RetryOverride` and so on) with every field optional, merged field by field; not `Option<RetryConfig>`.
+- A chain's `kind` and `deadline_ms` are required. Every number has an upper bound, `explore_one_in` starts at 2, and an entry written twice is an error.
+- The registry is `registry.rs` with two files beside it, not a folder: every folder under `src/` of the provider crate is a provider. It also has `check`, `sides` and `Targets::providers`.
+- `RandomJitter` uses the standard library's random hasher state; no crate was added.
+- `TargetId` lives in `routing::target`, prints as `provider/model` with `#N` for a later credential, and `expand` gives the targets a written target stands for.
+- The health tracker takes the time a call began: `record_success(target, started, now)`, `record_failure(target, error, started, now)`, and `record_cut` for a call the engine cut. `State::worth_a_try` says which target to try when all cool down.
+- Quota and auth cooldowns are kept per key, for every model; failures in a row per target. A success also ends a running cooldown.
+- The selector has `record_failure` and `record_cut`: the `latency` strategy learns from failures, and a failure never lowers an average. An exploring request puts a target other than the fastest first; it does not use round-robin order.
+- The retry policy needs a wait to end before the deadline, and does not wait for a provider's `retry_after` above `max_delay`.
+- The engine's public data is `Provider` and `Providers`, not `Target`. `ChainError` has a fourth case, `WrongKind`, with the code `chain_kind_mismatch`, and building a chain can fail with `ChainBuildError`.
+- A step's strategy orders its written targets and the provider entry's strategy orders its credentials, when a request reaches them.
+- `ProviderError::is_providers_fault` is the one rule for "the provider's fault", used by health and by the engine for the selector.
+- The engine is `engine.rs` and `engine/run.rs`, with the private modules `call` and `pick`; health is `health.rs` and `health/record.rs`. The tests are in more files than the plan names.
+- `check-config` also checks provider kinds, base URLs and which kinds of chain a provider serves. Running `speakmux` without a command prints the help and exits with 2.
+- The through-the-stack test uses `openai_compatible` entries with a `base_url`, serving Groq's recordings: a `groq` entry has a fixed address.
+- Decision record 0005 was accepted and the design updated at the end, not first. The record was corrected to match what was built; its last section lists the changes.
+
 **Goal:** A request can be routed through a configured chain of providers, with retries, fallback, selection strategies and health cooldowns, each behind its own switch. There is still no HTTP server; the engine is called from tests and from `speakmux check-config`.
 
 **Architecture:** `speakmux-core` gains two modules. `config` reads `config.toml` into typed values, rejects anything it does not understand, and works out the effective switches of each chain. `routing` holds four small parts (retry policy, fallback rule, health tracker, selector) and one engine that composes them. `speakmux-providers` gains a registry that builds providers from configuration entries. The `speakmux` binary gains `check-config`.

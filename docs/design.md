@@ -116,13 +116,17 @@ Cargo workspace **(call)**:
 
 | Crate | Holds |
 |---|---|
-| `speakmux-core` | Request and response types, `SttProvider` and `TtsProvider` traits, error type, chain engine, audio helpers, config schema |
-| `speakmux-providers` | One module per cloud provider, each with its `provider.toml` |
+| `speakmux-core` | Request and response types, `SttProvider` and `TtsProvider` traits and the error type (`speech`); the configuration schema and its loader (`config`); the chain engine with retry, fallback, health and selection (`routing`); manifest types; audio helpers |
+| `speakmux-providers` | One module per cloud provider, each with its `provider.toml`, and the registry that builds providers from configuration entries (`registry`) |
 | `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
 | `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
 | `speakmux` (binary) | Command line: `serve`, `check-config`, `models` |
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
 | `web/` | React + Vite + TypeScript dashboard and playground |
+
+Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, and the `speakmux` binary with
+`check-config` as its one command. `speakmux-local` and `speakmux-server` do not exist yet, and
+the helpers that decode and resample audio are not written.
 
 ### 5.1 Public API
 
@@ -141,8 +145,10 @@ example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model
 `X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`. Errors use the OpenAI error shape with a stable
 gateway `code` (`provider_timeout`, `provider_auth`, `provider_quota`, `unsupported_language`,
 `unsupported_format`, `unsupported_capability`, `input_too_large`, `invalid_request`,
-`provider_error`, `chain_exhausted`). `provider_error` covers a provider that could not be reached,
-answered with something unreadable, or failed with an error of its own.
+`provider_error`, `chain_exhausted`, `chain_kind_mismatch`). `provider_error` covers a provider
+that could not be reached, answered with something unreadable, or failed with an error of its own.
+`chain_kind_mismatch` is the code of a speech-to-text request sent to a text-to-speech chain, or
+the other way round; its HTTP status is decided in plan 2c, with the server.
 
 Voice and language for TTS **(call)**:
 
@@ -182,30 +188,45 @@ shared adapter code with its own base URL; see
 
 ### 5.3 Chains
 
-A chain is an ordered list of steps with a per-step deadline and an overall deadline. A step holds
-one or more `provider/model` targets and a strategy for choosing among them (`ordered`,
-`round_robin` or `latency`). A failed call is retried with exponential backoff when the same
-request may succeed, and otherwise the chain moves to the next target or step; a target that keeps
-failing is skipped for a cooldown period. The rules are in
-[decision record 0005](adr/0005-routing-retries-and-health.md) (proposed). A chain may define per-language
-variants (`en`, `hi`, `gu`, default). For STT a chain may enable the language retry carried over
-from the owner's earlier private speech service: when the detected language is outside the configured set, the clip is
-re-run forced to each configured language and the most confident result is kept.
-The retry runs inside one step, against the same model, and counts against that step's deadline.
-It is allowed only on a model whose manifest marks confidence score and language auto-detect as
-`done`; enabling it elsewhere is a config error at start **(call)**. Confidence is therefore an
-optional field of the STT result, never compared across providers.
+A chain is an ordered list of steps. It serves speech to text or text to speech (`kind`), and it
+has an overall deadline, which is required. A step holds one or more `provider/model` targets, a
+strategy for choosing among them (`ordered`, `round_robin` or `latency`) and, when it sets one, a
+deadline of its own; a step without one has the chain's. A failed call is retried with exponential
+backoff when the same request may succeed, and otherwise the chain moves to the next target or
+step; a key that was rejected or is out of quota, and a target that keeps failing, are skipped for
+a cooldown period. Each of these behaviours has its own switch. The rules are in
+[decision record 0005](adr/0005-routing-retries-and-health.md).
 
-A provider may hold several credentials, each one a target of its own; on an auth or quota error
-the next credential is tried before the chain moves on.
+A provider entry may hold several credentials, each one a target of its own. The entry's own
+strategy orders them, and after a failure the next credential is tried before the chain moves on
+to another provider.
+
+Health and measured latency are kept per chain, in memory.
+
+Planned and not built yet: a chain may define per-language variants (`en`, `hi`, `gu`, default).
+For STT a chain may enable the language retry carried over from the owner's earlier private speech
+service: when the detected language is outside the configured set, the clip is re-run forced to
+each configured language and the most confident result is kept. The retry runs inside one step,
+against the same model, and counts against that step's deadline. It is allowed only on a model
+whose manifest marks confidence score and language auto-detect as `done`; enabling it elsewhere is
+a config error at start **(call)**. Confidence is therefore an optional field of the STT result,
+never compared across providers.
 
 ### 5.4 Configuration and storage
 
 - `config.toml` is the source of truth for providers, chains, proxies and server settings. The
   dashboard edits the same file and preserves comments. Editing the file by hand and reloading
   gives the same result as using the dashboard.
-- Secrets live in `secrets.toml` (owner-only permissions) or are referenced as `env:NAME`. They
-  are never written to logs or returned by the admin API after entry. **(call)**
+- Built so far: the provider entries, the chains and the routing sections (`[retry]`,
+  `[fallback]`, `[health]`, `[latency]`), each of which can be set for the whole gateway and
+  overridden on one chain. Anything the loader does not understand is an error with its file,
+  line and column; nothing is ignored. `speakmux check-config` checks a file and prints what it
+  will do. Proxies, server settings and the dashboard are not built.
+- A secret is referenced as `env:NAME` and is never written in `config.toml`. A provider entry
+  needs at least one such reference today, so a provider without a key (a local engine) cannot be
+  configured until the local-engine milestone. A `secrets.toml` with owner-only permissions is
+  planned with the dashboard and is not built. Secrets are never written to logs or returned by
+  the admin API after entry. **(call)**
 - A SQLite file holds the usage log and saved playground runs.
 - The server binds `127.0.0.1` by default. The dashboard needs an admin password set on first run.
   **(call)**
@@ -396,7 +417,14 @@ The implementation plan should be written per milestone; each ends with CI green
 
 1. Repository skeleton, standards, CI, manifest schema and `xtask`, template adapter.
 2. Core types, traits, chain engine, config; the OpenAI-compatible adapter, verified live
-   against Groq; the public API.
+   against Groq; the public API. This milestone is built in three plans:
+   - 2a (done): the provider interface, the conformance kit, the OpenAI-compatible adapter and
+     Groq. [Plan](plans/2026-12-11-m2a-provider-interface-and-groq.md).
+   - 2b (done): configuration and routing. The configuration schema, the provider registry,
+     retry, fallback, health, selection, the chain engine and `speakmux check-config`.
+     [Plan](plans/2026-12-12-m2b-config-and-routing.md).
+   - 2c (next): limits and chunking, the HTTP server, the public API, and the end-to-end run that
+     lets a capability reach `done`.
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built
    on them.
