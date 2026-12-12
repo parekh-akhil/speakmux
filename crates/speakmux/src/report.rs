@@ -145,13 +145,14 @@ fn chain(
 fn step(number: usize, step: &StepConfig, chain: &ChainConfig, config: &Config, lines: &mut Lines) {
     lines.add(2, &format!("step {number}"));
     lines.add(3, &format!("strategy = \"{}\"", step.strategy));
-    match step.deadline_ms {
-        Some(own) => lines.add(3, &format!("deadline_ms = {own}")),
-        None => lines.add(
-            3,
-            &format!("deadline_ms = {}  (the chain's)", chain.deadline_ms),
-        ),
-    }
+    // The time of a step and the targets a written target stands for are
+    // taken from the rules a built chain uses.
+    let deadline = step.deadline_or(chain).as_millis();
+    let mark = match step.deadline_ms {
+        Some(_) => "",
+        None => "  (the chain's)",
+    };
+    lines.add(3, &format!("deadline_ms = {deadline}{mark}"));
     lines.add(3, &format!("targets: {}", step.targets.len()));
     for written in &step.targets {
         let credentials = config

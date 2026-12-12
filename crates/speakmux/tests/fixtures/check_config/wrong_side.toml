@@ -1,0 +1,30 @@
+# Chains of both kinds over two provider entries. The file is valid: both
+# kinds of provider serve both sides. A test that tells the check that the
+# kind of `listener` serves speech to text only expects its targets in the
+# text-to-speech chain to be refused.
+
+[providers.listener]
+kind = "groq"
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1"]
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_3"]
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak.steps]]
+targets = ["local/voice-a", "listener/voice-b"]
+
+[[chains.speak.steps]]
+targets = ["listener/voice-c"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.listen.steps]]
+targets = ["listener/whisper", "local/whisper-small"]

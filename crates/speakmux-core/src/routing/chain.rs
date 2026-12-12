@@ -225,7 +225,10 @@ impl Chain {
     /// built `providers`.
     ///
     /// A deadline above the longest one a configuration file may hold is
-    /// held to that, and a step's deadline to the chain's.
+    /// held to that. The time of a step is what
+    /// [`StepConfig::deadline_or`] gives, and a written target stands for
+    /// the targets [`expand`] gives: the same two rules a report on the
+    /// configuration uses.
     ///
     /// # Errors
     ///
@@ -243,8 +246,7 @@ impl Chain {
         let deadline = config.deadline().min(LONGEST_DEADLINE);
         let build = Build {
             chain: name,
-            kind: config.kind,
-            deadline,
+            config,
             latency: &effective.latency,
             providers,
         };
@@ -320,8 +322,7 @@ impl fmt::Debug for Chain {
 /// What building the steps of one chain needs.
 struct Build<'a> {
     chain: &'a str,
-    kind: ChainKind,
-    deadline: Duration,
+    config: &'a ChainConfig,
     latency: &'a LatencyConfig,
     providers: &'a Providers,
 }
@@ -353,9 +354,8 @@ impl Build<'_> {
             .map(|target| self.written(target, side))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Step {
-            deadline: step
-                .deadline()
-                .map_or(self.deadline, |own| own.min(self.deadline)),
+            // The rule for the time of a step is the configuration's.
+            deadline: step.deadline_or(self.config).min(LONGEST_DEADLINE),
             selector: Selector::new(step.strategy, self.latency),
             keys: step
                 .targets
@@ -389,7 +389,7 @@ impl Build<'_> {
                 side(built).ok_or_else(|| ChainBuildError::WrongKind {
                     chain: self.chain.to_owned(),
                     target: TargetId::of(target, credential),
-                    kind: self.kind,
+                    kind: self.config.kind,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;

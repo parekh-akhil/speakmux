@@ -20,7 +20,7 @@ mod types;
 mod values;
 
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
-pub use load::{load, provider_positions};
+pub use load::{load, provider_positions, target_positions};
 pub use names::{
     MAX_MODEL_LENGTH, MAX_NAME_LENGTH, MAX_SHOWN_NAME_LENGTH, is_entry_name, is_shown_name,
 };

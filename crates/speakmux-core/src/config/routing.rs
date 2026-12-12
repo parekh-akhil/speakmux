@@ -51,10 +51,13 @@ macro_rules! section {
             }
 
             /// Every field in the order of the declaration: its name as the
-            /// file writes it, and its value as the file would write it.
+            /// file writes it, and its value as the file would write it. A
+            /// fraction keeps its point: 1.0 reads `1.0`, not `1`.
             #[must_use]
             pub fn fields(&self) -> Vec<(&'static str, String)> {
-                vec![ $( (stringify!($field), self.$field.to_string()), )+ ]
+                // The `Debug` form of a switch, a whole number and a
+                // fraction is the form a TOML file writes.
+                vec![ $( (stringify!($field), format!("{:?}", self.$field)), )+ ]
             }
         }
 

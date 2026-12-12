@@ -5,7 +5,7 @@
 
 use speakmux_core::config::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
-    Position, RetryConfig, RetryOverride, load, provider_positions,
+    Position, RetryConfig, RetryOverride, load, provider_positions, target_positions,
 };
 
 fn owned(fields: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
@@ -63,7 +63,17 @@ fn the_fields_show_the_values_a_file_set() {
     let retry = config.retry.fields();
     assert_eq!(retry[0], ("enabled", "false".to_owned()));
     assert_eq!(retry[1], ("max_attempts", "7".to_owned()));
-    assert_eq!(config.latency.fields()[0], ("weight", "1".to_owned()));
+    // A fraction reads as a fraction, as the file wrote it.
+    assert_eq!(config.latency.fields()[0], ("weight", "1.0".to_owned()));
+    let latency = LatencyConfig {
+        weight: 0.25,
+        explore_one_in: 4,
+    };
+    assert_eq!(latency.fields()[0], ("weight", "0.25".to_owned()));
+    for (name, value) in latency.fields() {
+        let written = format!("[latency]\n{name} = {value}\n");
+        assert!(load(&written, "config.toml").is_ok(), "{written}");
+    }
     // Every name of a section is a key the file accepts.
     for (name, value) in retry {
         let written = format!("[retry]\n{name} = {value}\n");
@@ -125,6 +135,44 @@ fn a_provider_entry_is_found_where_its_name_is_written() {
             column: 12
         }
     );
+}
+
+#[test]
+fn a_target_is_found_where_it_is_written() {
+    let text = "[providers.groq]\ncredentials = [\"env:A\"]\n\n[chains.b]\nkind = \"stt\"\n\
+                deadline_ms = 1000\n\n[[chains.b.steps]]\ntargets = [\"groq/m\", \"groq/n\"]\n\n\
+                [[chains.b.steps]]\ntargets = [\n  \"groq/o\",\n]\n\n[chains.a]\nkind = \"tts\"\n\
+                deadline_ms = 1000\nsteps = [{ targets = [\"groq/v\"] }]\n";
+    let at = |line, column| Position { line, column };
+
+    let positions = target_positions(text);
+
+    assert_eq!(positions.len(), 2);
+    assert_eq!(
+        positions["b"],
+        [vec![at(9, 12), at(9, 22)], vec![at(13, 3)]]
+    );
+    assert_eq!(positions["a"], [vec![at(19, 23)]]);
+    // The places are those of the loaded configuration.
+    let config = load(text, "config.toml").unwrap();
+    for (name, chain) in &config.chains {
+        let counts: Vec<usize> = chain.steps.iter().map(|step| step.targets.len()).collect();
+        let found: Vec<usize> = positions[name].iter().map(Vec::len).collect();
+        assert_eq!(counts, found, "{name}");
+    }
+    // A byte-order mark is not counted, as in the errors of `load`.
+    let marked = format!("\u{feff}{text}");
+    assert_eq!(target_positions(&marked), positions);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_has_no_target_positions() {
+    assert!(target_positions("").is_empty());
+    assert!(target_positions("[chains.c").is_empty());
+    assert!(target_positions("[chains.c]\nnot_a_key = 1\n").is_empty());
+    // A chain without steps, and a step without targets, have none.
+    let positions = target_positions("[chains.c]\nkind = \"stt\"\n\n[[chains.c.steps]]\n");
+    assert_eq!(positions["c"], [Vec::new()]);
 }
 
 #[test]

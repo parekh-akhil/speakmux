@@ -11,7 +11,7 @@ use super::chains::{self, Context};
 use super::error::Findings;
 use super::names::is_shown_name;
 use super::providers::provider;
-use super::raw::RawConfig;
+use super::raw::{RawConfig, RawStep};
 use super::{
     Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig, HealthConfig,
     LatencyConfig, Position, RetryConfig, sections,
@@ -79,6 +79,41 @@ pub fn provider_positions(text: &str) -> BTreeMap<String, Position> {
     providers
         .keys()
         .map(|name| (name.get_ref().clone(), place(name)))
+        .collect()
+}
+
+/// Where each target of each chain is written in the text of a
+/// configuration file: by the name of the chain, then the place of the step
+/// among the chain's steps, then the place of the target in the step's
+/// `targets`, both counted from 0. A position is that of the quote that
+/// opens the target.
+///
+/// For a text that [`load`] accepts, the places are those of
+/// [`ChainConfig::steps`](super::ChainConfig::steps) and
+/// [`StepConfig::targets`](super::StepConfig::targets), so a check that
+/// [`load`] does not make, such as whether the provider of a target can do
+/// what its chain is for, can say where the target is.
+///
+/// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
+/// read at all gives no position.
+#[must_use]
+pub fn target_positions(text: &str) -> BTreeMap<String, Vec<Vec<Position>>> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let chains = read(text).map(|raw| raw.chains).unwrap_or_default();
+    let place = |target: &Spanned<String>| Position::at(text, target.span().start);
+    let step = |step: &Spanned<RawStep>| {
+        let targets = step.get_ref().targets.as_ref();
+        let written = targets.map(|targets| targets.get_ref().as_slice());
+        written.unwrap_or_default().iter().map(place).collect()
+    };
+    chains
+        .iter()
+        .map(|(name, chain)| {
+            (
+                name.get_ref().clone(),
+                chain.steps.iter().map(step).collect(),
+            )
+        })
         .collect()
 }
 

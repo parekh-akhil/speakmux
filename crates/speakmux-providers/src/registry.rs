@@ -7,8 +7,10 @@
 //! reference is resolved to its secret.
 //!
 //! Adding a provider is one entry in the table of kinds in this file: its
-//! kind, and the function that builds it, which also says whether the kind
-//! takes a base URL.
+//! kind, the sides it serves (speech to text, text to speech), and the
+//! function that builds it, which also says whether the kind takes a base
+//! URL. [`sides`] gives the sides of a kind without building anything, so
+//! that a configuration can be checked where its secrets are not set.
 
 #[path = "registry_error.rs"]
 mod error;
@@ -21,7 +23,7 @@ mod tests;
 use std::fmt;
 use std::sync::Arc;
 
-use speakmux_core::config::is_shown_name;
+use speakmux_core::config::{ChainKind, is_shown_name};
 use speakmux_core::speech::{ProviderContext, ProviderError, SttProvider, TtsProvider};
 use url::Url;
 
@@ -42,9 +44,39 @@ enum Builder {
     AtBaseUrl(fn(Url, ProviderContext) -> Result<Built, ProviderError>),
 }
 
+/// Which sides a provider kind serves: what a chain may ask of a provider
+/// entry of that kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sides {
+    /// Whether the kind serves speech to text.
+    pub stt: bool,
+    /// Whether the kind serves text to speech.
+    pub tts: bool,
+}
+
+impl Sides {
+    /// Both sides.
+    pub const BOTH: Self = Self {
+        stt: true,
+        tts: true,
+    };
+
+    /// Whether a chain of `kind` can use a provider with these sides.
+    #[must_use]
+    pub fn serves(self, kind: ChainKind) -> bool {
+        match kind {
+            ChainKind::Stt => self.stt,
+            ChainKind::Tts => self.tts,
+        }
+    }
+}
+
 /// One kind the registry knows.
 struct Kind {
     name: &'static str,
+    /// The sides the adapter of the kind serves. A test builds every kind
+    /// and holds this to what was built.
+    sides: Sides,
     builder: Builder,
 }
 
@@ -52,10 +84,16 @@ struct Kind {
 const TABLE: &[Kind] = &[
     Kind {
         name: "groq",
+        sides: Sides::BOTH,
         builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?))),
     },
+    // A server that speaks the OpenAI API may offer either side or both,
+    // and which it does cannot be known without calling it. The kind is
+    // declared to serve both: a chain of either kind may name such an
+    // entry, and a side the server lacks shows as an error of the call.
     Kind {
         name: "openai_compatible",
+        sides: Sides::BOTH,
         builder: Builder::AtBaseUrl(|base_url, context| {
             let options = VendorOptions::default();
             Ok(Built::both(OpenAiCompatible::new(
@@ -81,6 +119,22 @@ const NAMES: [&str; TABLE.len()] = {
 #[must_use]
 pub fn kinds() -> &'static [&'static str] {
     &NAMES
+}
+
+/// The sides the adapter of `kind` serves, or `None` when no adapter has
+/// that kind. Nothing is built and no credential is needed.
+///
+/// It is what [`build`] gives for the kind: a side that is `true` here is
+/// `Some` in every [`Built`] of the kind, and the other way round.
+///
+/// `openai_compatible` is declared to serve both sides. A self-hosted
+/// server of that kind may offer speech to text, text to speech or both,
+/// and that cannot be known without calling it; a side such a server lacks
+/// shows when a request is sent, not when the configuration is checked.
+#[must_use]
+pub fn sides(kind: &str) -> Option<Sides> {
+    let found = TABLE.iter().find(|known| known.name == kind)?;
+    Some(found.sides)
 }
 
 /// One built provider: what it can do, each side behind the trait the

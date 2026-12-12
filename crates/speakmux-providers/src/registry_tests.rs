@@ -7,10 +7,11 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+use speakmux_core::config::ChainKind;
 use speakmux_core::speech::{Credential, ErrorKind, ProviderContext, ProviderError, http_client};
 use url::Url;
 
-use super::{Ready, RegistryErrorKind, build, check, kinds};
+use super::{Builder, Ready, RegistryErrorKind, Sides, TABLE, build, check, kinds, sides};
 
 /// A kind shaped like a key: mixed case, so not an ordinary name.
 const KEY_SHAPED: &str = "gsk_Live0123456789abcdefABCDEF";
@@ -30,6 +31,55 @@ fn base_url() -> Url {
 fn check_accepts_each_kind_with_the_base_url_it_takes() {
     assert_eq!(check("groq", None), Ok(()));
     assert_eq!(check("openai_compatible", Some(&base_url())), Ok(()));
+}
+
+/// The sides a kind declares are the sides its adapter is built with, for
+/// every kind of the table: the declaration cannot drift from the adapter.
+/// Building an adapter sends nothing.
+#[test]
+fn every_kind_declares_the_sides_its_adapter_is_built_with() {
+    assert!(!TABLE.is_empty());
+    for kind in TABLE {
+        let base_url = match kind.builder {
+            Builder::Fixed(_) => None,
+            Builder::AtBaseUrl(_) => Some(base_url()),
+        };
+
+        let built = build(kind.name, base_url.as_ref(), context()).unwrap();
+
+        let served = Sides {
+            stt: built.stt.is_some(),
+            tts: built.tts.is_some(),
+        };
+        assert_eq!(sides(kind.name), Some(served), "{}", kind.name);
+        assert_eq!(kind.sides, served, "{}", kind.name);
+    }
+}
+
+#[test]
+fn the_sides_of_a_kind_are_known_without_building_it() {
+    for kind in kinds() {
+        assert_eq!(sides(kind), Some(Sides::BOTH), "{kind}");
+    }
+    assert_eq!(sides("deepgram"), None);
+    assert_eq!(sides(""), None);
+    assert_eq!(sides(KEY_SHAPED), None);
+}
+
+#[test]
+fn a_chain_can_use_a_provider_that_serves_its_side() {
+    let only_stt = Sides {
+        stt: true,
+        tts: false,
+    };
+    let only_tts = Sides {
+        stt: false,
+        tts: true,
+    };
+
+    assert!(only_stt.serves(ChainKind::Stt) && !only_stt.serves(ChainKind::Tts));
+    assert!(only_tts.serves(ChainKind::Tts) && !only_tts.serves(ChainKind::Stt));
+    assert!(Sides::BOTH.serves(ChainKind::Stt) && Sides::BOTH.serves(ChainKind::Tts));
 }
 
 #[test]

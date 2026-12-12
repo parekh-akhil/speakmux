@@ -361,6 +361,30 @@ fn a_step_without_a_deadline_has_the_chain_deadline() {
     );
 }
 
+/// A file cannot give a step more time than its chain, but a value built in
+/// code can. The rule holds for it too: a step never has more than its
+/// chain.
+#[test]
+fn a_step_deadline_is_never_above_the_chain_deadline() {
+    let text = format!(
+        "{}[[chains.c.steps]]\ntargets = [\"groq/other\"]\ndeadline_ms = 400\n",
+        chain(CHAIN_BODY, STEP)
+    );
+    let config = load(&text, "config.toml").unwrap();
+    let chain = &config.chains["c"];
+    let mut step = chain.steps[1].clone();
+
+    for (own, expected) in [
+        (999, 999),
+        (1_000, 1_000),
+        (1_001, 1_000),
+        (u64::MAX, 1_000),
+    ] {
+        step.deadline_ms = Some(own);
+        assert_eq!(step.deadline_or(chain), Duration::from_millis(expected));
+    }
+}
+
 #[test]
 fn a_step_deadline_is_checked_even_when_the_chain_kind_is_missing() {
     let text = chain(

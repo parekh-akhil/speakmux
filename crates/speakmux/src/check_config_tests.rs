@@ -3,9 +3,24 @@
 
 use std::collections::BTreeMap;
 
-use super::check;
+use speakmux_providers::registry::{self, Sides};
+
+use super::{check, check_with};
 
 const VALID: &str = include_str!("../tests/fixtures/check_config/valid.toml");
+const WRONG_SIDE: &str = include_str!("../tests/fixtures/check_config/wrong_side.toml");
+
+/// The sides of the registry, except that the kind `groq` serves speech to
+/// text only. Every kind of the registry serves both sides, so a kind with
+/// one side is given by hand here: no kind is added to the registry for a
+/// test.
+fn groq_listens_only(kind: &str) -> Option<Sides> {
+    let only_stt = Sides {
+        stt: true,
+        tts: false,
+    };
+    registry::sides(kind).map(|sides| if kind == "groq" { only_stt } else { sides })
+}
 
 fn nothing_set() -> BTreeMap<String, String> {
     BTreeMap::new()
@@ -68,4 +83,66 @@ fn a_base_url_is_never_repeated_in_a_problem() {
 
     assert_eq!(problems.len(), 1);
     assert!(!problems[0].contains("secret-host"), "{problems:?}");
+}
+
+#[test]
+fn a_target_whose_provider_cannot_serve_the_kind_of_its_chain_is_refused_where_it_is_written() {
+    let problems =
+        check_with(WRONG_SIDE, "c.toml", &nothing_set(), &groq_listens_only).unwrap_err();
+
+    // The two targets of the text-to-speech chain that name the entry, in
+    // file order; not the target of the speech-to-text chain, and not the
+    // target of an entry that serves both sides.
+    assert_eq!(
+        problems,
+        [
+            "c.toml:20:29: chain `speak` is of kind `tts` and cannot use its target \
+             `listener/voice-b`: provider `listener` is of kind `groq`, which has no `tts` side",
+            "c.toml:23:12: chain `speak` is of kind `tts` and cannot use its target \
+             `listener/voice-c`: provider `listener` is of kind `groq`, which has no `tts` side",
+        ]
+    );
+}
+
+#[test]
+fn a_speech_to_text_chain_is_refused_a_provider_that_only_speaks() {
+    let only_tts = |kind: &str| {
+        registry::sides(kind).map(|_| Sides {
+            stt: false,
+            tts: true,
+        })
+    };
+
+    let problems = check_with(WRONG_SIDE, "c.toml", &nothing_set(), &only_tts).unwrap_err();
+
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].starts_with("c.toml:30:12: chain `listen` is of kind `stt`"));
+    assert!(problems[1].starts_with("c.toml:30:32: chain `listen` is of kind `stt`"));
+    assert!(
+        problems[1].ends_with("which has no `stt` side"),
+        "{problems:?}"
+    );
+}
+
+/// With the sides the registry declares, the same file is valid.
+#[test]
+fn the_registry_lets_a_chain_of_either_kind_name_any_kind_it_has() {
+    let report = check(WRONG_SIDE, "c.toml", &nothing_set()).unwrap();
+
+    assert!(report.contains("Chains (2)"), "{report}");
+}
+
+#[test]
+fn a_chain_is_checked_only_for_a_provider_whose_kind_is_known() {
+    // The kind of `mystery` is unknown: that is the one problem, at the
+    // entry. Its target says nothing more.
+    let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[providers.groq]\n\
+                credentials = [\"env:B\"]\n\n[chains.c]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
+                [[chains.c.steps]]\ntargets = [\"mystery/m\", \"groq/v\"]\n";
+
+    let problems = check_with(text, "c.toml", &nothing_set(), &groq_listens_only).unwrap_err();
+
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`: no adapter has the kind"));
+    assert!(problems[1].starts_with("c.toml:12:25: chain `c` is of kind `tts`"));
 }

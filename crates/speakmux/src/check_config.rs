@@ -5,8 +5,11 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use speakmux_core::config::{Config, Position, ProcessEnv, SecretSource, load, provider_positions};
-use speakmux_providers::registry;
+use speakmux_core::config::{
+    ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretSource, TargetRef, load,
+    provider_positions, target_positions,
+};
+use speakmux_providers::registry::{self, Sides};
 
 use crate::report::report;
 
@@ -46,43 +49,105 @@ pub fn run(path: &Path) -> ExitCode {
 /// # Errors
 ///
 /// Returns every problem, in file order, each as `file:line:column:
-/// message`: what [`load`] refuses, and after that a provider entry whose
-/// `kind` no adapter has or whose `base_url` does not fit its kind.
+/// message`: what [`load`] refuses, and after that what the provider
+/// registry refuses of a file that loads: a provider entry whose `kind` no
+/// adapter has or whose `base_url` does not fit its kind, and a target of a
+/// chain whose provider cannot serve the kind of the chain.
 pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<String, Vec<String>> {
+    check_with(text, file, env, &registry::sides)
+}
+
+/// A problem and where it is in the file, when that is known.
+type Problem = (Option<Position>, String);
+
+/// [`check`], with the sides each provider kind serves given by `sides` and
+/// not read from the registry.
+fn check_with(
+    text: &str,
+    file: &str,
+    env: &dyn SecretSource,
+    sides: &dyn Fn(&str) -> Option<Sides>,
+) -> Result<String, Vec<String>> {
     let config = load(text, file).map_err(|errors| {
         errors
             .into_iter()
             .map(|error| error.to_string())
             .collect::<Vec<_>>()
     })?;
-    let problems = provider_problems(&config, text, file);
+    let mut problems = provider_problems(&config, text);
+    problems.extend(side_problems(&config, text, sides));
     if problems.is_empty() {
-        Ok(report(&config, env))
-    } else {
-        Err(problems)
+        return Ok(report(&config, env));
     }
+    problems.sort_by_key(|(position, _)| *position);
+    let line = |(position, message): Problem| match position {
+        Some(at) => format!("{file}:{}:{}: {message}", at.line, at.column),
+        None => format!("{file}: {message}"),
+    };
+    Err(problems.into_iter().map(line).collect())
 }
 
 /// What the provider registry refuses of the provider entries, which
 /// [`load`] does not check: each problem at the place where the name of its
-/// entry is written, in file order.
-fn provider_problems(config: &Config, text: &str, file: &str) -> Vec<String> {
+/// entry is written.
+fn provider_problems(config: &Config, text: &str) -> Vec<Problem> {
     let positions = provider_positions(text);
-    let mut problems: Vec<(Option<Position>, String)> = config
-        .providers
-        .iter()
-        .filter_map(|(name, entry)| {
-            let error = registry::check(&entry.kind, entry.base_url.as_ref()).err()?;
-            let message = format!("provider `{name}`: {}", error.message());
-            Some((positions.get(name).copied(), message))
-        })
-        .collect();
-    problems.sort_by_key(|(position, _)| *position);
-    let line = |(position, message): (Option<Position>, String)| match position {
-        Some(at) => format!("{file}:{}:{}: {message}", at.line, at.column),
-        None => format!("{file}: {message}"),
+    let problem = |(name, entry): (&String, &ProviderEntry)| {
+        let error = registry::check(&entry.kind, entry.base_url.as_ref()).err()?;
+        let message = format!("provider `{name}`: {}", error.message());
+        Some((positions.get(name).copied(), message))
     };
-    problems.into_iter().map(line).collect()
+    config.providers.iter().filter_map(problem).collect()
+}
+
+/// The targets a chain cannot use: each target whose provider entry is of a
+/// kind that does not serve the kind of the chain, at the place where the
+/// target is written. `sides` gives the sides of a provider kind. A target
+/// whose provider entry has a kind that `sides` does not know is left out:
+/// that is a problem of the entry, reported for the entry.
+fn side_problems(
+    config: &Config,
+    text: &str,
+    sides: &dyn Fn(&str) -> Option<Sides>,
+) -> Vec<Problem> {
+    let positions = target_positions(text);
+    let mut problems = Vec::new();
+    for (name, chain) in &config.chains {
+        let written = chain.steps.iter().enumerate().flat_map(|(step, config)| {
+            let targets = config.targets.iter().enumerate();
+            targets.map(move |(place, target)| (step, place, target))
+        });
+        for (step, place, target) in written {
+            let Some(message) = wrong_side(name, chain.kind, target, config, sides) else {
+                continue;
+            };
+            let steps = positions.get(name);
+            let at = steps.and_then(|steps| steps.get(step)?.get(place));
+            problems.push((at.copied(), message));
+        }
+    }
+    problems
+}
+
+/// What is wrong with `target` in the chain named `chain`, of kind `kind`,
+/// when the kind of its provider entry does not serve that kind of chain.
+fn wrong_side(
+    chain: &str,
+    kind: ChainKind,
+    target: &TargetRef,
+    config: &Config,
+    sides: &dyn Fn(&str) -> Option<Sides>,
+) -> Option<String> {
+    let entry = config.providers.get(&target.provider)?;
+    let served = sides(&entry.kind)?;
+    let message = || {
+        format!(
+            "chain `{chain}` is of kind `{kind}` and cannot use its target `{target}`: provider \
+             `{}` is of kind `{}`, which has no `{kind}` side",
+            target.provider, entry.kind
+        )
+    };
+    (!served.serves(kind)).then(message)
 }
 
 /// The problem of a file that could not be read. The message of the

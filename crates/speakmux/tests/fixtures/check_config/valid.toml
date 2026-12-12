@@ -44,3 +44,6 @@ deadline_ms = 30000
 
 [[chains.default-tts.steps]]
 targets = ["groq/canopylabs/orpheus-v1-english"]
+
+[chains.default-tts.latency]
+weight = 1.0

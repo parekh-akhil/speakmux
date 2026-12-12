@@ -70,7 +70,8 @@ pub(super) fn chain(
 fn step_deadlines(raw: &RawChain, chain: &ChainConfig, out: &mut Findings) {
     for (raw, step) in raw.steps.iter().zip(&chain.steps) {
         if let Some(written) = &raw.get_ref().deadline_ms
-            && step.deadline_or(chain) > chain.deadline()
+            && let Some(own) = step.deadline()
+            && own > chain.deadline()
         {
             out.push(
                 written.span().start,
@@ -78,7 +79,7 @@ fn step_deadlines(raw: &RawChain, chain: &ChainConfig, out: &mut Findings) {
                 format!(
                     "the step's `deadline_ms` is {} and the chain's is {}; a step deadline \
                      must not be above the chain deadline",
-                    step.deadline_or(chain).as_millis(),
+                    own.as_millis(),
                     chain.deadline_ms
                 ),
             );

@@ -83,7 +83,7 @@ Chains (2)
       failure_cooldown_ms = 30000
       max_cooldown_ms = 300000
     [latency]  (not used: no strategy of this chain is "latency")
-      weight = 0.2
+      weight = 1.0  (changed from 0.2, set on this chain)
       explore_one_in = 10
 
 Environment variables not set (2 of 3): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3

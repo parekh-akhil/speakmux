@@ -129,10 +129,18 @@ impl StepConfig {
     }
 
     /// The time the step may take as a step of `chain`: its own deadline, or
-    /// the chain's when it has none.
+    /// the chain's when it has none, and never more than the chain's.
+    ///
+    /// This is the one rule for the time of a step. A built chain and a
+    /// report on a configuration both take it from here. [`load`] refuses a
+    /// step deadline above the chain's, so the limit only ever applies to a
+    /// value that was built in code.
+    ///
+    /// [`load`]: crate::config::load
     #[must_use]
     pub fn deadline_or(&self, chain: &ChainConfig) -> Duration {
-        self.deadline().unwrap_or_else(|| chain.deadline())
+        let whole = chain.deadline();
+        self.deadline().map_or(whole, |own| own.min(whole))
     }
 }
 
