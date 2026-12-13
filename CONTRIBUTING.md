@@ -80,9 +80,8 @@ Run these from `web/`. The full list is in [web/README.md](web/README.md).
 ## Check your work before a pull request
 
 Run this list from the repository root. It is the full list this project
-holds a change to. Continuous integration (CI) runs it on every pull request
-except the three commands without `--all-features`, so a change that passes
-here should pass there.
+holds a change to. Continuous integration (CI) runs the same list on every pull
+request, so a change that passes here should pass there.
 
 ```sh
 cargo fmt --all --check
