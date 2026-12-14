@@ -97,7 +97,9 @@ kinds! {
     /// `models` of a provider.
     Duplicate => "duplicate",
     /// A referenced environment variable is unset or empty. This kind comes
-    /// from resolving a secret, never from loading a file.
+    /// from resolving a secret or from
+    /// [`Config::serving_problems`](super::Config::serving_problems), never
+    /// from loading a file.
     SecretNotSet => "secret_not_set",
     /// An entry of the `models` of a provider that breaks the rule for
     /// models.
@@ -107,7 +109,9 @@ kinds! {
     InvalidAddress => "invalid_address",
     /// A `default_speech_format` that is not the name of an audio format.
     UnknownFormat => "unknown_format",
-    /// Authentication on without a gateway key.
+    /// Authentication on without a gateway key. This kind comes from
+    /// [`Config::serving_problems`](super::Config::serving_problems), never
+    /// from loading a file.
     NoKeys => "no_keys",
     /// Authentication off while `listen` is not a loopback address.
     AuthRequired => "auth_required",

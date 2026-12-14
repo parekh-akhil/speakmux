@@ -40,10 +40,10 @@ const OVERFLOWED: &str = "integer number overflowed";
 /// the configuration does not have, a value of the wrong type or out of
 /// range, a missing key, a target that names a provider the file does not
 /// configure, a credential or a gateway key that is not written `env:NAME`,
-/// authentication on without a gateway key (it is on unless the file turns
-/// it off, so a file needs `[server.auth]` with `keys` or with `enabled =
-/// false`), and authentication off while `listen` is not a loopback address
-/// are all errors.
+/// and authentication off while `listen` is not a loopback address are all
+/// errors. Whether a gateway key is listed and set is not checked here: a
+/// file without one loads, and [`Config::serving_problems`] says whether it
+/// can be served.
 /// A message does not repeat a value or a name that may be a secret.
 ///
 /// Three kinds of problem end the reading where they are found, so they come
@@ -120,6 +120,43 @@ pub fn target_positions(text: &str) -> BTreeMap<String, Vec<Vec<Position>>> {
             )
         })
         .collect()
+}
+
+/// Where `[server.auth]` says what it says of the gateway keys in the text
+/// of a configuration file. See [`auth_places`].
+#[derive(Debug, Default)]
+pub(super) struct AuthPlaces {
+    /// The place that says most about a missing key: the `keys` list, else
+    /// the `enabled` switch, else the `[server.auth]` table, else none.
+    pub(super) missing: Option<Position>,
+    /// The place of each key in `keys`, in the order of the list.
+    pub(super) keys: Vec<Position>,
+}
+
+/// Where `[server.auth]`, its switch and its keys are written in `text`.
+/// Text that [`load`] cannot read at all gives no position.
+pub(super) fn auth_places(text: &str) -> AuthPlaces {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let Some(table) = read(text).ok().and_then(|raw| raw.server.auth) else {
+        return AuthPlaces::default();
+    };
+    let place = |offset: usize| Position::at(text, offset);
+    let auth = table.get_ref();
+    let missing = auth
+        .keys
+        .as_ref()
+        .map(|keys| keys.span().start)
+        .or(auth.enabled.as_ref().map(|switch| switch.span().start))
+        .unwrap_or(table.span().start);
+    let keys = auth.keys.as_ref().map(|keys| keys.get_ref().as_slice());
+    AuthPlaces {
+        missing: Some(place(missing)),
+        keys: keys
+            .unwrap_or_default()
+            .iter()
+            .map(|key| place(key.span().start))
+            .collect(),
+    }
 }
 
 /// A problem that ends the reading: its kind, where it is, and a message.

@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use speakmux_core::config::{
-    ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretRef, SecretSource, TargetRef,
-    load, provider_positions, target_positions,
+    ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretSource, TargetRef, load,
+    provider_positions, target_positions,
 };
 use speakmux_providers::registry::{self, Sides};
 
@@ -62,10 +62,12 @@ fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
 /// message`: what [`load`] refuses, and after that what the provider
 /// registry refuses of a file that loads: a provider entry whose `kind` no
 /// adapter has or whose `base_url` does not fit its kind, and a target of a
-/// chain whose provider cannot serve the kind of the chain. With
-/// authentication on, a gateway key whose variable `env` does not have is a
-/// problem too, as `file: message` naming the variable, because the server
-/// could not start without it. A credential whose variable is not set is
+/// chain whose provider cannot serve the kind of the chain. Then what
+/// serving the file needs ([`Config::serving_problems`]): with
+/// authentication on, no gateway key listed, and a gateway key whose
+/// variable `env` does not have, named by its variable, because the server
+/// could not start. A problem without a place in the file prints as `file:
+/// message`, before the others. A credential whose variable is not set is
 /// not a problem: the check may run on another machine than the gateway,
 /// and a chain can still use its other keys.
 pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<String, Vec<String>> {
@@ -89,18 +91,37 @@ fn check_with(
             .map(|error| error.to_string())
             .collect::<Vec<_>>()
     })?;
-    let mut problems = provider_problems(&config, text);
-    problems.extend(side_problems(&config, text, sides));
-    problems.extend(key_problems(&config, env));
+    let mut problems = file_problems(&config, text, sides);
+    let serving = config.serving_problems(text, file, env).into_iter();
+    problems.extend(serving.map(|error| (error.position, error.message)));
     if problems.is_empty() {
         return Ok(report(&config, env));
     }
+    Err(printed(problems, file))
+}
+
+/// What the provider registry refuses of `config`, loaded from `text`: its
+/// provider entries, then the targets its chains cannot use, given the
+/// sides of each kind by `sides`.
+fn file_problems(
+    config: &Config,
+    text: &str,
+    sides: &dyn Fn(&str) -> Option<Sides>,
+) -> Vec<Problem> {
+    let mut problems = provider_problems(config, text);
+    problems.extend(side_problems(config, text, sides));
+    problems
+}
+
+/// `problems` in file order, each printed as `file:line:column: message`,
+/// or `file: message` when its place is not known; those come first.
+fn printed(mut problems: Vec<Problem>, file: &str) -> Vec<String> {
     problems.sort_by_key(|(position, _)| *position);
     let line = |(position, message): Problem| match position {
         Some(at) => format!("{file}:{}:{}: {message}", at.line, at.column),
         None => format!("{file}: {message}"),
     };
-    Err(problems.into_iter().map(line).collect())
+    problems.into_iter().map(line).collect()
 }
 
 /// What the provider registry refuses of the provider entries, which
@@ -164,29 +185,6 @@ fn wrong_side(
         )
     };
     (!served.serves(kind)).then(message)
-}
-
-/// The gateway keys whose variable `env` does not have, while
-/// authentication is on: without any one of them the server refuses to
-/// start. The problem names the variable, never a value.
-fn key_problems(config: &Config, env: &dyn SecretSource) -> Vec<Problem> {
-    let auth = &config.server.auth;
-    if !auth.enabled {
-        return Vec::new();
-    }
-    let problem = |key: &SecretRef| {
-        let message = format!(
-            "gateway key `{key}` in `[server.auth]`: environment variable `{}` is not set or is \
-             empty; authentication is on, so the server could not start",
-            key.name()
-        );
-        (None, message)
-    };
-    auth.keys
-        .iter()
-        .filter(|key| !key.is_set(env))
-        .map(problem)
-        .collect()
 }
 
 /// The problem of a file that could not be read. The message of the

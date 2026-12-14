@@ -2,10 +2,6 @@
 //! target, with one switch per group of errors.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-mod config_common;
-
-use config_common::open;
-
 mod routing_kinds;
 
 use std::time::Duration;
@@ -280,7 +276,7 @@ fn an_invalid_request_moves_on_only_with_status_404_and_on_unsupported() {
 fn the_switch_a_group_names_is_the_one_the_file_sets() {
     for (off, _) in GROUPS {
         let text = format!("[fallback]\n{} = false\n", off.field());
-        let config = load(&open(&text), "config.toml").unwrap();
+        let config = load(&text, "config.toml").unwrap();
         let rule = FallbackRule::new(&config.fallback);
 
         assert_eq!(config.fallback, without(off), "{off:?}");

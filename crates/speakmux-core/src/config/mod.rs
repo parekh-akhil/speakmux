@@ -7,6 +7,8 @@
 //! apply to one chain. A credential or a gateway key is a [`SecretRef`], a
 //! reference to an environment variable; the secret itself is read only by
 //! [`SecretRef::resolve`] and is never part of a configuration value.
+//! [`Config::serving_problems`] says what a file that loads still needs
+//! before a server can serve it, such as a gateway key.
 
 #[macro_use]
 mod section;
@@ -22,6 +24,7 @@ mod routing;
 mod secret;
 mod sections;
 mod server;
+mod serving;
 mod types;
 mod values;
 

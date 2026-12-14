@@ -93,12 +93,15 @@ impl ServerConfig {
 /// `[server.auth]`: the keys a client sends as `Authorization: Bearer <key>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthConfig {
-    /// Whether a request needs a key. Default `true`. With `true`, `keys`
-    /// holds at least one reference; `false` is allowed only while `listen`
-    /// is a loopback address (see [`Listen::is_loopback`]).
+    /// Whether a request needs a key. Default `true`. With `true`, a server
+    /// needs at least one key in `keys` (see
+    /// [`Config::serving_problems`](super::Config::serving_problems)), though
+    /// a file without one loads; `false` is allowed only while `listen` is a
+    /// loopback address (see [`Listen::is_loopback`]).
     pub enabled: bool,
     /// The keys, each a reference to an environment variable, none twice.
-    /// Default none. Each variable must be set when the server starts.
+    /// Default none. While authentication is on, each variable must be set
+    /// when the server starts.
     pub keys: Vec<SecretRef>,
 }
 

@@ -6,7 +6,7 @@ mod config_common;
 
 use std::collections::BTreeMap;
 
-use config_common::{CHAIN_BODY, STEP, chain, errors, open, single};
+use config_common::{CHAIN_BODY, STEP, chain, errors, single};
 use speakmux_core::config::{
     ConfigErrorKind, MAX_SHOWN_NAME_LENGTH, SecretRef, SecretSource, TargetRef, is_entry_name,
     is_shown_name, load,
@@ -24,7 +24,7 @@ fn provider_with_base_url(base_url: &str) -> String {
 
 /// Every way an error can be printed.
 fn printed(text: &str) -> String {
-    let all = load(&open(text), "config.toml").unwrap_err();
+    let all = load(text, "config.toml").unwrap_err();
     format!("{all}\n{all:?}")
 }
 
@@ -90,7 +90,7 @@ fn a_base_url_with_a_port_and_a_path_loads() {
         "http://[::1]:9000",
         "https://example.com",
     ] {
-        let config = load(&open(&provider_with_base_url(good)), "config.toml").unwrap();
+        let config = load(&provider_with_base_url(good), "config.toml").unwrap();
         let url = config.providers["host"].base_url.as_ref().unwrap();
 
         assert!(url.as_str().starts_with(good), "{good}: {url}");
@@ -345,7 +345,7 @@ deadline_ms = 1000
 [[chains.zq-chain.steps]]
 targets = [\"zq-entry/zq-vendor/zq-model\"]
 ";
-    let config = load(&open(text), "config.toml").unwrap();
+    let config = load(text, "config.toml").unwrap();
     let env: BTreeMap<String, String> =
         BTreeMap::from([("ZQ_VARIABLE".to_owned(), "zq-secret-value".to_owned())]);
     let reference = &config.providers["zq-entry"].credentials[0];

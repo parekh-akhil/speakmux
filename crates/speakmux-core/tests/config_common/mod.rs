@@ -13,27 +13,9 @@ pub const CHAIN_BODY: &str = "kind = \"stt\"\ndeadline_ms = 1000\n";
 /// A step with one target of the provider `groq`.
 pub const STEP: &str = "targets = [\"groq/whisper\"]\n";
 
-/// The table that turns authentication off, which the default `listen`
-/// allows. A file that does not write it needs a gateway key.
-pub const OPEN: &str = "[server.auth]\nenabled = false\n";
-
-/// `text` with authentication off: `OPEN` after it, unless it writes a
-/// `[server…]` table itself. What comes before keeps its lines and columns.
-pub fn open(text: &str) -> String {
-    if text.contains("[server") {
-        text.to_owned()
-    } else {
-        format!("{text}\n{OPEN}")
-    }
-}
-
-/// Every error of `text`, which must not load, with authentication off
-/// unless `text` writes a `[server…]` table (see [`open`]).
+/// Every error of `text`, which must not load.
 pub fn errors(text: &str) -> Vec<ConfigError> {
-    load(&open(text), "config.toml")
-        .unwrap_err()
-        .into_iter()
-        .collect()
+    load(text, "config.toml").unwrap_err().into_iter().collect()
 }
 
 /// Loads `text`, expects exactly one error of `kind` on `line`, and returns it.

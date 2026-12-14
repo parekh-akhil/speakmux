@@ -5,15 +5,9 @@ use std::collections::BTreeMap;
 
 use speakmux_providers::registry::{self, Sides};
 
-use super::{check, check_with};
+use speakmux_core::config::load;
 
-/// Authentication off, which the default `listen` allows.
-const OPEN: &str = "[server.auth]\nenabled = false\n";
-
-/// `text` with authentication off after it.
-fn open(text: &str) -> String {
-    format!("{text}\n{OPEN}")
-}
+use super::{check, check_with, file_problems, printed};
 
 const VALID: &str = include_str!("../tests/fixtures/check_config/valid.toml");
 const WRONG_SIDE: &str = include_str!("../tests/fixtures/check_config/wrong_side.toml");
@@ -32,6 +26,13 @@ fn groq_listens_only(kind: &str) -> Option<Sides> {
 
 fn nothing_set() -> BTreeMap<String, String> {
     BTreeMap::new()
+}
+
+/// What the check refuses of `text`, which loads, apart from what serving
+/// it needs: the problems the provider registry finds, as printed.
+fn refused(text: &str, file: &str) -> Vec<String> {
+    let config = load(text, file).unwrap();
+    printed(file_problems(&config, text, &registry::sides), file)
 }
 
 fn set(names: &[&str]) -> BTreeMap<String, String> {
@@ -77,13 +78,13 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             .collect();
         assert!(examples.len() >= 2, "{guide} shows configuration files");
         for example in examples {
-            let (text, env) = if example.contains("[server") {
-                (example.to_owned(), set(&["SPEAKMUX_GATEWAY_KEY"]))
+            if example.contains("[server") {
+                let checked = check(example, guide, &set(&["SPEAKMUX_GATEWAY_KEY"]));
+                assert!(checked.is_ok(), "{guide}:\n{example}\n{checked:?}");
             } else {
-                (open(example), nothing_set())
-            };
-            let checked = check(&text, guide, &env);
-            assert!(checked.is_ok(), "{guide}:\n{text}\n{checked:?}");
+                let problems = refused(example, guide);
+                assert!(problems.is_empty(), "{guide}:\n{example}\n{problems:?}");
+            }
         }
     }
 }
@@ -94,7 +95,7 @@ fn what_load_refuses_comes_first_and_alone() {
     // only once the file loads.
     let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[retry]\nmax_attempts = 0\n";
 
-    let problems = check(&open(text), "c.toml", &nothing_set()).unwrap_err();
+    let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
 
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].starts_with("c.toml:5:16: "), "{problems:?}");
@@ -107,7 +108,7 @@ fn provider_problems_are_in_file_order_with_the_file_name_as_given() {
                 [providers.alpha]\nkind = \"openai_compatible\"\ncredentials = [\"env:C\"]\n";
 
     let file = r"dir\my config.toml";
-    let problems = check(&open(text), file, &nothing_set()).unwrap_err();
+    let problems = refused(text, file);
 
     assert_eq!(
         problems,
@@ -130,7 +131,7 @@ fn a_base_url_is_never_repeated_in_a_problem() {
     let text = "[providers.groq]\nbase_url = \"https://secret-host.example.test/v1\"\n\
                 credentials = [\"env:B\"]\n";
 
-    let problems = check(&open(text), "c.toml", &nothing_set()).unwrap_err();
+    let problems = refused(text, "c.toml");
 
     assert_eq!(problems.len(), 1);
     assert!(!problems[0].contains("secret-host"), "{problems:?}");
@@ -191,8 +192,8 @@ fn a_chain_is_checked_only_for_a_provider_whose_kind_is_known() {
                 credentials = [\"env:B\"]\n\n[chains.c]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
                 [[chains.c.steps]]\ntargets = [\"mystery/m\", \"groq/v\"]\n";
 
-    let problems =
-        check_with(&open(text), "c.toml", &nothing_set(), &groq_listens_only).unwrap_err();
+    let config = load(text, "c.toml").unwrap();
+    let problems = printed(file_problems(&config, text, &groq_listens_only), "c.toml");
 
     assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`: no adapter has the kind"));
@@ -208,9 +209,9 @@ fn a_gateway_key_that_is_not_set_is_a_problem_while_authentication_is_on() {
     assert_eq!(
         problems,
         [
-            "c.toml: gateway key `env:GATE_A` in `[server.auth]`: environment variable `GATE_A` \
+            "c.toml:2:9: gateway key `env:GATE_A` in `[server.auth]`: environment variable `GATE_A` \
              is not set or is empty; authentication is on, so the server could not start",
-            "c.toml: gateway key `env:GATE_C` in `[server.auth]`: environment variable `GATE_C` \
+            "c.toml:2:37: gateway key `env:GATE_C` in `[server.auth]`: environment variable `GATE_C` \
              is not set or is empty; authentication is on, so the server could not start",
         ]
     );
@@ -230,7 +231,7 @@ fn a_gateway_key_is_not_needed_while_authentication_is_off() {
 }
 
 /// A gateway key that is not set comes with the other problems of a file
-/// that loads, before those that have a place in the file.
+/// that loads, in file order.
 #[test]
 fn a_gateway_key_that_is_not_set_comes_with_the_other_problems() {
     let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[server.auth]\n\
@@ -239,6 +240,25 @@ fn a_gateway_key_that_is_not_set_comes_with_the_other_problems() {
     let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
 
     assert_eq!(problems.len(), 2, "{problems:?}");
-    assert!(problems[0].starts_with("c.toml: gateway key `env:GATE_A`"));
-    assert!(problems[1].starts_with("c.toml:1:12: provider `mystery`"));
+    assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`"));
+    assert!(problems[1].starts_with("c.toml:5:9: gateway key `env:GATE_A`"));
+}
+
+/// A file without a gateway key loads, but with authentication on the
+/// server could not start, so the check refuses it; turning authentication
+/// off on a loopback address is the other way.
+#[test]
+fn authentication_on_without_a_key_is_a_problem() {
+    let routing = "[providers.groq]\ncredentials = [\"env:A\"]\n";
+
+    let problems = check(routing, "c.toml", &nothing_set()).unwrap_err();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("c.toml: authentication is on"),
+        "{problems:?}"
+    );
+    assert!(problems[0].contains("no gateway key is listed"));
+    let open = format!("{routing}\n[server.auth]\nenabled = false\n");
+    assert!(check(&open, "c.toml", &nothing_set()).is_ok());
 }

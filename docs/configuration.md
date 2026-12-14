@@ -21,11 +21,12 @@ rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
   (see [Secrets](#secrets)).
 - A name of a provider entry or of a chain is 1 to 64 characters: lowercase letters, digits, `-`
   and `_`.
-- Authentication is on unless the file turns it off, so every file says how a client proves it
-  may use the gateway: `[server.auth]` lists at least one key, or sets `enabled = false` while the
-  gateway listens on a loopback address (see [`[server.auth]`](#serverauth)). The smallest valid
-  file is that table alone; it defines no provider and no chain, and every other section has its
+- An empty file is valid: it defines no provider and no chain, and every section has its
   defaults.
+- Authentication is on unless the file turns it off. A file without a gateway key still loads, but
+  the gateway cannot serve it: to be served, `[server.auth]` lists at least one key whose variable
+  is set, or sets `enabled = false` while the gateway listens on a loopback address (see
+  [`[server.auth]`](#serverauth)). `speakmux check-config` reports a file that could not be served.
 
 ## Provider entries: `[providers.<name>]`
 
@@ -259,7 +260,7 @@ The keys a client sends as `Authorization: Bearer <key>`.
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`. `0.0.0.0` and `::` are not |
-| `keys` | `[]` | A list of `env:NAME`, none twice; at least one while `enabled` is `true` | The gateway's keys, each the value of an environment variable |
+| `keys` | `[]` | A list of `env:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
 
 ```toml
 [server]
@@ -364,12 +365,13 @@ What the report shows:
 - The last line lists the variables that are not set.
 
 A credential whose variable is not set is reported and is not an error: the file may be checked on
-another machine than the one that will run the gateway. A gateway key whose variable is not set is
-an error while authentication is on, because the server could not start without it. The error
-names the variable:
+another machine than the one that will run the gateway. While authentication is on, a file that
+lists no gateway key, and a gateway key whose variable is not set, are errors, because the server
+could not start without them. The error names the variable; for the example of
+[`[server.auth]`](#serverauth):
 
 ```text
-config.toml: gateway key `env:SPEAKMUX_GATEWAY_KEY` in `[server.auth]`: environment variable `SPEAKMUX_GATEWAY_KEY` is not set or is empty; authentication is on, so the server could not start
+config.toml:5:9: gateway key `env:SPEAKMUX_GATEWAY_KEY` in `[server.auth]`: environment variable `SPEAKMUX_GATEWAY_KEY` is not set or is empty; authentication is on, so the server could not start
 ```
 
 A file with problems prints no report. Every problem goes to standard error, one per line, as
@@ -394,7 +396,7 @@ a provider that serves the chain's kind.
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The file is valid and the report was printed |
-| 1 | The file has a problem, does not exist, is a directory or cannot be read, or a gateway key's variable is not set while authentication is on |
+| 1 | The file has a problem, does not exist, is a directory or cannot be read, or, while authentication is on, it lists no gateway key or a gateway key's variable is not set |
 | 2 | The command line is wrong |
 
 The command's own help lists the same:

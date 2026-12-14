@@ -14,16 +14,13 @@ use speakmux_core::config::{
 };
 use speakmux_core::speech::AudioFormat;
 
-/// Authentication off, which the default `listen` allows.
-const OPEN: &str = "[server.auth]\nenabled = false\n";
-
 fn loaded(text: &str) -> Config {
     load(text, "config.toml").unwrap()
 }
 
-/// `[server]` holding `body`, then `OPEN`. `body` starts on line 2.
+/// `[server]` holding `body`, which starts on line 2.
 fn server(body: &str) -> String {
-    format!("[server]\n{body}\n{OPEN}")
+    format!("[server]\n{body}\n")
 }
 
 #[test]
@@ -52,16 +49,9 @@ fn the_defaults_are_those_of_the_record() {
 
 #[test]
 fn absent_sections_have_their_defaults() {
-    let config = loaded(OPEN);
+    let config = loaded("");
 
-    let expected = ServerConfig {
-        auth: AuthConfig {
-            enabled: false,
-            keys: Vec::new(),
-        },
-        ..ServerConfig::default()
-    };
-    assert_eq!(config.server, expected);
+    assert_eq!(config.server, ServerConfig::default());
     assert_eq!(config.chunking, ChunkingConfig::default());
 }
 
@@ -234,11 +224,11 @@ fn a_misspelt_key_of_a_gateway_table_is_refused() {
 fn a_chain_has_no_server_or_chunking_table() {
     for table in ["server", "chunking", "auth"] {
         let text = format!(
-            "{OPEN}[providers.groq]\ncredentials = [\"env:K\"]\n[chains.c]\nkind = \"stt\"\n\
+            "[providers.groq]\ncredentials = [\"env:K\"]\n[chains.c]\nkind = \"stt\"\n\
              deadline_ms = 1000\n[[chains.c.steps]]\ntargets = [\"groq/m\"]\n\
              [chains.c.{table}]\nenabled = false\n"
         );
-        let error = single(&text, ConfigErrorKind::UnknownKey, 10);
+        let error = single(&text, ConfigErrorKind::UnknownKey, 8);
         assert!(error.message.contains(&format!("`{table}`")), "{error}");
     }
 }

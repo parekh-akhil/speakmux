@@ -2,10 +2,6 @@
 //! step's targets expand, and what cannot be built.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-mod config_common;
-
-use config_common::open;
-
 mod routing_fake;
 
 use std::sync::Arc;
@@ -204,7 +200,7 @@ targets = ["groq/whisper-large-v3-turbo"]
 [chains.default-stt.fallback]
 enabled = false
 "#;
-    let config = load(&open(text), "config.toml").unwrap();
+    let config = load(text, "config.toml").unwrap();
     let keys = [Fake::new("key 1", [ok()]), Fake::new("key 2", [ok()])];
     let providers = Providers::new().with(
         "groq",
@@ -256,7 +252,7 @@ enabled = true
 /// gateway's, and its own table where it sets a field.
 #[tokio::test(start_paused = true)]
 async fn a_chain_built_by_name_has_its_own_table_and_its_effective_sections() {
-    let config = load(&open(TWO_CHAINS), "config.toml").unwrap();
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
     let rejected = || fail_with(error(ErrorKind::Auth));
     let rejecting = Fake::new("f", [rejected(), rejected()]);
     let providers = providers(&[("groq", &[&rejecting])]);
@@ -287,7 +283,7 @@ async fn a_chain_built_by_name_has_its_own_table_and_its_effective_sections() {
 
 #[test]
 fn a_chain_the_configuration_does_not_name_cannot_be_built() {
-    let config = load(&open(TWO_CHAINS), "config.toml").unwrap();
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
     let providers = providers(&[("groq", &[&Fake::new("f", [])])]);
 
     let error = Chain::from_config(&config, "missing", &providers).unwrap_err();
@@ -306,7 +302,7 @@ fn a_chain_the_configuration_does_not_name_cannot_be_built() {
 
 #[test]
 fn every_chain_of_a_configuration_is_built_under_its_name() {
-    let config = load(&open(TWO_CHAINS), "config.toml").unwrap();
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
     let providers = providers(&[("groq", &[&Fake::new("f", [])])]);
 
     let chains = build_all(&config, &providers).unwrap();
@@ -317,13 +313,13 @@ fn every_chain_of_a_configuration_is_built_under_its_name() {
         assert_eq!(chain.name(), name);
     }
     assert_eq!(chains["watched"].kind(), ChainKind::Tts);
-    let nothing = load(&open(""), "config.toml").unwrap();
+    let nothing = load("", "config.toml").unwrap();
     assert!(build_all(&nothing, &providers).unwrap().is_empty());
 }
 
 #[test]
 fn every_chain_that_cannot_be_built_is_reported() {
-    let config = load(&open(TWO_CHAINS), "config.toml").unwrap();
+    let config = load(TWO_CHAINS, "config.toml").unwrap();
     let stt_only = Provider {
         stt: Some(Fake::new("f", []) as Arc<dyn SttProvider>),
         tts: None,

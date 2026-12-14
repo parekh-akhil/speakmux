@@ -76,8 +76,9 @@ fn speech_format(raw: &Spanned<String>, out: &mut Findings) -> Option<AudioForma
     found
 }
 
-/// `[server.auth]`: the switch and the keys, each a reference, none twice,
-/// and at least one while authentication is on.
+/// `[server.auth]`: the switch and the keys, each a reference, none twice.
+/// Whether a key is listed while authentication is on is a question of
+/// serving the file, not of reading it: see `Config::serving_problems`.
 fn auth(raw: Option<&Spanned<RawAuth>>, out: &mut Findings) -> AuthConfig {
     let table = raw.map(Spanned::get_ref);
     let switch = table.and_then(|table| table.enabled.as_ref());
@@ -90,23 +91,6 @@ fn auth(raw: Option<&Spanned<RawAuth>>, out: &mut Findings) -> AuthConfig {
         .filter_map(|raw| Some((raw.span().start, reference(raw, "`keys`", out)?)))
         .collect();
     no_duplicates(&found, "`keys`", "each gateway key is listed once", out);
-    if enabled && written.is_none_or(|keys| keys.get_ref().is_empty()) {
-        // The place that says most about it: the empty list, the switch, the
-        // table, or the start of a file that writes none of them.
-        let at = written
-            .map(|keys| keys.span().start)
-            .or(switch.map(|switch| switch.span().start))
-            .or(raw.map(|table| table.span().start))
-            .unwrap_or(0);
-        out.push(
-            at,
-            ConfigErrorKind::NoKeys,
-            "authentication is on (`enabled` in `[server.auth]`, `true` by default) and no \
-             gateway key is listed: write `keys = [\"env:NAME\"]` in `[server.auth]`, or \
-             `enabled = false` there while `listen` is a loopback address"
-                .to_owned(),
-        );
-    }
     AuthConfig {
         enabled,
         keys: found.into_iter().map(|(_, key)| key).collect(),

@@ -40,9 +40,9 @@ enum Command {
     /// key written `env:NAME` the report says whether the environment
     /// variable NAME is set here. A credential whose variable is not set is
     /// reported and is not an error, because the check may run on another
-    /// machine than the gateway. A gateway key whose variable is not set is
-    /// an error while authentication is on, because the server could not
-    /// start without it.
+    /// machine than the gateway. While authentication is on, a file that
+    /// lists no gateway key, and a gateway key whose variable is not set,
+    /// are errors, because the server could not start without them.
     CheckConfig {
         /// The configuration file. A relative path starts at the current
         /// directory

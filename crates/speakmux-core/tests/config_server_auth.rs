@@ -1,44 +1,119 @@
-//! Gateway keys, the loopback rule, and the models a provider entry lists.
+//! Gateway keys, what a file needs before it can be served, the loopback
+//! rule, and the models a provider entry lists.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod config_common;
 
+use std::collections::BTreeMap;
+
 use config_common::single;
-use speakmux_core::config::{ConfigErrorKind, MAX_MODEL_LENGTH, Position, load};
+use speakmux_core::config::{ConfigErrorKind, MAX_MODEL_LENGTH, load};
 
 const SECRET: &str = "sk-gateway-secret-0123456789";
 
-/// The kinds of the errors of `text` and the line of each.
-fn found(text: &str) -> Vec<(ConfigErrorKind, usize)> {
-    load(text, "config.toml")
-        .unwrap_err()
-        .into_iter()
-        .map(|error| (error.kind, error.position.unwrap().line))
+/// Every reason `text`, which loads, could not be served, as `(kind, line)`
+/// with the variables of `set` set.
+fn serving(text: &str, set: &[&str]) -> Vec<(ConfigErrorKind, Option<usize>)> {
+    let config = load(text, "config.toml").unwrap();
+    let env: BTreeMap<String, String> = set
+        .iter()
+        .map(|name| ((*name).to_owned(), SECRET.to_owned()))
+        .collect();
+    let problems = config.serving_problems(text, "config.toml", &env);
+    for problem in &problems {
+        assert_eq!(problem.file.as_deref(), Some("config.toml"));
+        assert!(!problem.to_string().contains(SECRET), "{problem}");
+    }
+    problems
+        .iter()
+        .map(|problem| (problem.kind, problem.position.map(|at| at.line)))
         .collect()
 }
 
+/// Whether a key is required is a question of serving, not of the file: a
+/// file without gateway keys loads, so a file that shows only routing does.
 #[test]
-fn authentication_is_on_by_default_and_needs_a_key() {
-    // Nothing written: the error is at the start of the file.
-    let all = load("[retry]\nenabled = true\n", "config.toml").unwrap_err();
-    let error = &all.errors()[0];
-    assert_eq!(all.errors().len(), 1, "{all}");
-    assert_eq!(error.kind, ConfigErrorKind::NoKeys);
-    assert_eq!(error.position, Some(Position { line: 1, column: 1 }));
-    assert!(error.message.contains("keys = [\"env:NAME\"]"), "{error}");
-    assert!(error.message.contains("enabled = false"), "{error}");
+fn a_file_without_gateway_keys_loads() {
+    for text in [
+        "",
+        "[retry]\nenabled = true\n",
+        "[server.auth]\nenabled = true\n",
+    ] {
+        let config = load(text, "config.toml").unwrap();
+        assert!(config.server.auth.enabled, "{text}");
+        assert!(config.server.auth.keys.is_empty(), "{text}");
+    }
+}
 
-    // An empty file is no exception.
-    assert_eq!(found(""), [(ConfigErrorKind::NoKeys, 1)]);
+#[test]
+fn authentication_on_without_a_key_cannot_be_served() {
+    // Nothing written: no place in the file to point at.
+    assert_eq!(serving("", &[]), [(ConfigErrorKind::NoKeys, None)]);
+    assert_eq!(
+        serving("[retry]\nenabled = true\n", &[]),
+        [(ConfigErrorKind::NoKeys, None)]
+    );
+    // The table only: at the table.
+    assert_eq!(
+        serving("[retry]\n\n[server.auth]\n", &[]),
+        [(ConfigErrorKind::NoKeys, Some(3))]
+    );
     // Written `enabled = true` without keys: at `enabled`.
     assert_eq!(
-        found("[retry]\n\n[server.auth]\nenabled = true\n"),
-        [(ConfigErrorKind::NoKeys, 4)]
+        serving("[retry]\n\n[server.auth]\nenabled = true\n", &[]),
+        [(ConfigErrorKind::NoKeys, Some(4))]
     );
     // An empty list: at the list.
     assert_eq!(
-        found("[server.auth]\nenabled = true\nkeys = []\n"),
-        [(ConfigErrorKind::NoKeys, 3)]
+        serving("[server.auth]\nenabled = true\nkeys = []\n", &[]),
+        [(ConfigErrorKind::NoKeys, Some(3))]
+    );
+    let config = load("", "config.toml").unwrap();
+    let problems = config.serving_problems("", "config.toml", &BTreeMap::<String, String>::new());
+    assert!(
+        problems[0].message.contains("keys = [\"env:NAME\"]"),
+        "{}",
+        problems[0]
+    );
+    assert!(
+        problems[0].message.contains("enabled = false"),
+        "{}",
+        problems[0]
+    );
+}
+
+#[test]
+fn a_gateway_key_whose_variable_is_not_set_cannot_be_served() {
+    let text =
+        "[server.auth]\nkeys = [\n  \"env:GATE_A\",\n  \"env:GATE_B\",\n  \"env:GATE_C\",\n]\n";
+
+    assert_eq!(
+        serving(text, &["GATE_B"]),
+        [
+            (ConfigErrorKind::SecretNotSet, Some(3)),
+            (ConfigErrorKind::SecretNotSet, Some(5)),
+        ]
+    );
+    let config = load(text, "config.toml").unwrap();
+    let env = BTreeMap::from([("GATE_A".to_owned(), "   ".to_owned())]);
+    let problems = config.serving_problems(text, "config.toml", &env);
+    assert!(problems[0].message.contains("`GATE_A`"), "{}", problems[0]);
+    assert!(
+        problems[0].message.contains("env:GATE_A"),
+        "{}",
+        problems[0]
+    );
+}
+
+#[test]
+fn a_file_that_can_be_served_has_no_serving_problem() {
+    let keyed = "[server]\nlisten = \"0.0.0.0:8080\"\n\n[server.auth]\nkeys = [\"env:K\"]\n";
+    assert_eq!(serving(keyed, &["K"]), []);
+    // With authentication off, no key is needed, listed or not.
+    assert_eq!(serving("[server.auth]\nenabled = false\n", &[]), []);
+    assert_eq!(
+        serving("[server.auth]\nenabled = false\nkeys = [\"env:K\"]\n", &[]),
+        []
     );
 }
 
@@ -105,11 +180,11 @@ fn keys_may_be_listed_while_authentication_is_off() {
     assert_eq!(config.server.auth.keys.len(), 1);
 }
 
-/// A provider entry with `models`, then the default `[server.auth]` off.
+/// A provider entry with `models`.
 fn provider_with_models(models: &str) -> String {
     format!(
         "[providers.local]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:1/v1\"\n\
-         credentials = [\"env:K\"]\nmodels = [{models}]\n\n[server.auth]\nenabled = false\n"
+         credentials = [\"env:K\"]\nmodels = [{models}]\n"
     )
 }
 
@@ -126,7 +201,7 @@ fn a_provider_entry_may_list_its_models() {
         ["whisper-small", "org/tts-1"]
     );
     let none = load(
-        "[providers.groq]\ncredentials = [\"env:K\"]\n[server.auth]\nenabled = false\n",
+        "[providers.groq]\ncredentials = [\"env:K\"]\n",
         "config.toml",
     )
     .unwrap();

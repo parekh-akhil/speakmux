@@ -105,25 +105,62 @@ fn the_report_the_configuration_page_shows_is_the_start_of_the_golden_report() {
 }
 
 /// The example of decision record 0005, which a test of the configuration
-/// holds to the text of the record, passes the whole check: its kinds exist
-/// and serve its chain. The record shows the routing part of a file, so the
-/// file checked is the example with authentication turned off.
+/// holds to the text of the record, is checked as written: its kinds exist
+/// and serve its chain, and the one thing it lacks to be served is a gateway
+/// key, because the record shows the routing part of a file.
 #[test]
-fn the_example_of_the_routing_record_is_a_valid_file() {
+fn the_example_of_the_routing_record_lacks_only_a_gateway_key() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../speakmux-core/tests/fixtures/config/record_example.toml");
-    let text = std::fs::read_to_string(example).unwrap();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("check_config_record");
+
+    let ran = check(example.to_str().unwrap(), &[]);
+
+    assert_eq!(ran.code, Some(1));
+    assert_eq!(ran.stdout, "");
+    let errors = ran.errors();
+    assert_eq!(errors.len(), 1, "{}", ran.stderr);
+    assert!(
+        errors[0].contains(": authentication is on"),
+        "{}",
+        errors[0]
+    );
+}
+
+/// Writes `text` as `name` in a directory of its own and checks it there.
+fn check_text(name: &str, text: &str) -> Ran {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("check_config_text");
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("record_example.toml");
-    std::fs::write(&file, format!("{text}\n[server.auth]\nenabled = false\n")).unwrap();
+    std::fs::write(dir.join(name), text).unwrap();
+    check_in(&dir, &["--config", name], &[])
+}
 
-    let ran = check(file.to_str().unwrap(), &[]);
+/// With authentication on, a file that lists no gateway key could not be
+/// served: the check fails and says how to fix it. The same file with
+/// authentication off on a loopback address passes.
+#[test]
+fn authentication_on_without_a_gateway_key_is_an_error() {
+    let routing = "[providers.groq]\ncredentials = [\"env:SPEAKMUX_CHECK_FIXTURE_KEY_1\"]\n";
 
-    assert_eq!(ran.stderr, "");
-    assert_eq!(ran.code, Some(0));
-    assert!(ran.stdout.starts_with("Providers (3)\n"), "{}", ran.stdout);
-    assert!(ran.stdout.contains("\nChains (1)\n"), "{}", ran.stdout);
+    let refused = check_text("no_keys.toml", routing);
+
+    assert_eq!(refused.code, Some(1));
+    assert_eq!(refused.stdout, "");
+    assert_eq!(
+        refused.errors(),
+        [
+            "no_keys.toml: authentication is on (`enabled` in `[server.auth]`, `true` by \
+             default) and no gateway key is listed, so the server could not start: write `keys \
+             = [\"env:NAME\"]` in `[server.auth]`, or `enabled = false` there while `listen` is \
+             a loopback address"
+        ]
+    );
+
+    let open = format!(
+        "{routing}\n[server]\nlisten = \"127.0.0.1:8080\"\n\n[server.auth]\nenabled = false\n"
+    );
+    let served = check_text("open.toml", &open);
+    assert_eq!(served.stderr, "");
+    assert_eq!(served.code, Some(0));
 }
 
 #[test]
@@ -183,7 +220,7 @@ fn a_credential_that_is_not_set_is_reported_and_is_not_an_error() {
 #[test]
 fn a_gateway_key_that_is_not_set_is_an_error_that_names_its_variable() {
     let expected = [format!(
-        "valid.toml: gateway key `env:{GATEWAY_KEY}` in `[server.auth]`: environment variable \
+        "valid.toml:57:9: gateway key `env:{GATEWAY_KEY}` in `[server.auth]`: environment variable \
          `{GATEWAY_KEY}` is not set or is empty; authentication is on, so the server could not \
          start"
     )];
