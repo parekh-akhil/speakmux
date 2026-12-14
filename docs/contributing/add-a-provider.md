@@ -18,12 +18,14 @@ says what each capability status requires.
   format.
 - One provider, Groq, built on that adapter. Its speech to text and its text
   to speech are checked against recorded and live answers.
+- The configuration file, the registry that builds providers from it, and the
+  chains that route a request. See
+  [docs/configuration.md](../configuration.md) and
+  [docs/routing.md](../routing.md).
 
 These do not exist yet. They come in later milestones:
 
 - the gateway server and its public API;
-- the configuration file;
-- fallback chains;
 - the dashboard (`web/` holds only the toolchain and a minimal shell).
 
 So a provider cannot be run through the gateway yet, and no capability can be
@@ -218,6 +220,12 @@ pub mod my_provider;
 
 A folder that is not declared there is not compiled, and its tests are no
 evidence.
+
+Then add the provider to the registry, so that a configuration file can name
+it: one entry in `TABLE` in `crates/speakmux-providers/src/registry.rs`, with
+the provider's id as the kind, the sides it serves and the function that
+builds it. A test fails for a provider folder without a kind.
+[CONTRIBUTING.md](../../CONTRIBUTING.md#routing-code) says more.
 
 ### 4. Choose the test audio
 

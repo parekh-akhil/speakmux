@@ -1,0 +1,143 @@
+//! The chain engine: one request through the steps and targets of a
+//! [`Chain`].
+//!
+//! The engine composes the four parts. It asks them and does what they say:
+//!
+//! - the selectors give the order of the targets of a step, and hear of
+//!   every outcome;
+//! - the health tracker says which target to skip and which is worth a try
+//!   when all are skipped, and hears of every outcome with the time its
+//!   call began;
+//! - the retry policy says whether the target that failed is called again,
+//!   and after what wait;
+//! - the fallback rule says whether the chain moves on or stops.
+//!
+//! What the engine adds is time: each call is bounded by the deadline of its
+//! step and of the chain, and no call starts once either has passed. Beyond
+//! that it does two things of its own. It turns a call that a deadline cut
+//! into a failure of kind `Timeout` for the retry policy, the fallback rule
+//! and the trace. And when every target is cooling down it makes one try
+//! after all, on the target whose cooldown ends soonest among those the
+//! health tracker names as worth a try. A part that is switched off answers
+//! as if it were not there, so the engine has no case for it.
+//!
+//! # One request
+//!
+//! For each step in order, the written targets of the step are ordered (see
+//! [`Chain`]) and tried one after the other. The credentials of a written
+//! target are ordered when the request gets to that written target, and not
+//! before: a round robin among the keys of a provider moves only for a
+//! request that reaches the provider. For each target:
+//!
+//! 1. A target that is cooling down is skipped. That is no call, takes no
+//!    time and leaves nothing in the trace.
+//! 2. The target is called. The call is cut when the step's time is over.
+//!    A call that was cut is in the trace as a failure of kind `Timeout`,
+//!    and goes to the retry policy and the fallback rule as one. Health and
+//!    the selectors are told that it was cut, the time it was given and the
+//!    whole time of its step: what a cut says about a target is theirs to
+//!    judge. Whether a failure is the provider's fault is not the engine's
+//!    to judge either: the error says so itself
+//!    ([`ProviderError::is_providers_fault`](crate::speech::ProviderError::is_providers_fault)).
+//! 3. On an answer, the request is done.
+//! 4. On a failure the retry policy is asked. If it gives a wait, the engine
+//!    waits and calls the same target again, whether or not the failure
+//!    started a cooldown for it. A wait that is over only when the step's
+//!    time is (a timer may end a little late) is followed by no call: the
+//!    failure stands as if no wait had been given.
+//! 5. Otherwise the fallback rule is asked. `Stop` ends the request with
+//!    [`ChainError::Stopped`]; `MoveOn` goes to the next target, and after
+//!    the last target of a step to the next step.
+//!
+//! A step's time starts when the step starts, and is the step's deadline or
+//! what is left of the chain's, whichever is shorter. That is the whole time
+//! of the step: the first call of a step has all of it, and a later call
+//! has what the calls and waits before it left over. When it is over the
+//! chain goes to the next step. When the chain's deadline has passed the
+//! request ends with [`ChainError::Deadline`]; when the targets are used up
+//! before that, with [`ChainError::Exhausted`].
+//!
+//! # When every target is cooling down
+//!
+//! If every target of every step was skipped and no call was made, the chain
+//! does not fail at once. It calls one target after all: the one whose
+//! cooldown ends soonest among those the health tracker holds to be worth a
+//! try, within the time of that target's step, with the usual retries and
+//! the usual end. If that call answers, the health tracker ends the
+//! target's cooldown. If no target is worth a try, the request ends with
+//! [`ChainError::Exhausted`] and no attempt.
+
+mod run;
+
+use self::run::Run;
+use super::call::{Synthesize, Transcribe};
+use super::chain::{Chain, Steps};
+use super::time::Jitter;
+use super::trace::{ChainError, Routed};
+use crate::config::ChainKind;
+use crate::speech::{Speech, SttRequest, Transcript, TtsRequest};
+
+impl Chain {
+    /// Transcribes one clip with the first target of the chain that
+    /// answers. The `model` of `request` is replaced by the model of each
+    /// target that is called. `jitter` gives the random part of retry waits
+    /// and of the `latency` strategy.
+    ///
+    /// The time is read from the tokio clock, and waits are tokio sleeps, so
+    /// the call must run inside a tokio runtime with time enabled.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChainError::Stopped`] when a target failed and the fallback
+    /// rule did not allow another to be tried, [`ChainError::Exhausted`]
+    /// when every target that could be tried failed,
+    /// [`ChainError::Deadline`] when the chain's deadline passed first, and
+    /// [`ChainError::WrongKind`] when the chain is a text-to-speech chain.
+    pub async fn transcribe(
+        &self,
+        request: SttRequest,
+        jitter: &dyn Jitter,
+    ) -> Result<Routed<Transcript>, ChainError> {
+        let Steps::Stt(steps) = &self.steps else {
+            return Err(self.wrong_kind(ChainKind::Stt));
+        };
+        Run::new(self, jitter, &Transcribe(request))
+            .through(steps)
+            .await
+    }
+
+    /// Synthesizes speech with the first target of the chain that answers.
+    /// The `model` of `request` is replaced by the model of each target
+    /// that is called. `jitter` gives the random part of retry waits and of
+    /// the `latency` strategy.
+    ///
+    /// The time is read from the tokio clock, and waits are tokio sleeps, so
+    /// the call must run inside a tokio runtime with time enabled.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChainError::Stopped`] when a target failed and the fallback
+    /// rule did not allow another to be tried, [`ChainError::Exhausted`]
+    /// when every target that could be tried failed,
+    /// [`ChainError::Deadline`] when the chain's deadline passed first, and
+    /// [`ChainError::WrongKind`] when the chain is a speech-to-text chain.
+    pub async fn synthesize(
+        &self,
+        request: TtsRequest,
+        jitter: &dyn Jitter,
+    ) -> Result<Routed<Speech>, ChainError> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Err(self.wrong_kind(ChainKind::Tts));
+        };
+        Run::new(self, jitter, &Synthesize(request))
+            .through(steps)
+            .await
+    }
+
+    fn wrong_kind(&self, asked: ChainKind) -> ChainError {
+        ChainError::WrongKind {
+            chain: self.kind(),
+            asked,
+        }
+    }
+}

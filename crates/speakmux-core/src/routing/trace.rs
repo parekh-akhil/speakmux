@@ -1,0 +1,154 @@
+//! What a chain reports about one request: the calls it made, the answer and
+//! the target that gave it, or why there is no answer.
+
+use std::fmt;
+use std::time::Duration;
+
+use super::target::TargetId;
+use crate::config::ChainKind;
+use crate::speech::ProviderError;
+
+/// One call to one target.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attempt {
+    /// The target that was called.
+    pub target: TargetId,
+    /// `Ok` when the target answered, otherwise the stable code of its error
+    /// ([`ProviderError::code`]). The provider's own message is not kept.
+    pub outcome: Result<(), &'static str>,
+    /// How long the call took. For a call that a deadline cut, the time
+    /// until it was cut.
+    pub latency: Duration,
+}
+
+/// The answer of a chain.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Routed<T> {
+    /// What the target answered.
+    pub value: T,
+    /// The target that answered.
+    pub target: TargetId,
+    /// Every call made for the request, in order. The last one is the call
+    /// that answered.
+    pub attempts: Vec<Attempt>,
+}
+
+/// Why a chain has no answer.
+///
+/// It prints without anything a provider said, except
+/// [`Stopped`](Self::Stopped), which prints the provider's own message; an
+/// adapter keeps credentials and request URLs out of that message. The other
+/// messages name targets and stable codes and nothing else.
+#[derive(Debug, Clone)]
+pub enum ChainError {
+    /// A target failed and the fallback rule of the chain did not allow
+    /// another one to be tried.
+    Stopped {
+        /// The error of the last call.
+        error: ProviderError,
+        /// Every call made for the request, in order.
+        attempts: Vec<Attempt>,
+    },
+    /// Every target that could be tried was tried and failed. When
+    /// `attempts` is empty no call was made at all: every target is set
+    /// aside because its provider rejected its key.
+    Exhausted {
+        /// Every call made for the request, in order.
+        attempts: Vec<Attempt>,
+    },
+    /// The deadline of the chain passed before a target answered.
+    Deadline {
+        /// Every call made for the request, in order.
+        attempts: Vec<Attempt>,
+    },
+    /// The request is not of the kind the chain serves: speech to text was
+    /// asked of a text-to-speech chain, or the other way round. No call was
+    /// made.
+    WrongKind {
+        /// The kind the chain serves.
+        chain: ChainKind,
+        /// The kind of the request.
+        asked: ChainKind,
+    },
+}
+
+impl ChainError {
+    /// The stable gateway error code: the provider's own code for
+    /// [`Stopped`](Self::Stopped), `chain_exhausted` for
+    /// [`Exhausted`](Self::Exhausted), `provider_timeout` for
+    /// [`Deadline`](Self::Deadline) and `chain_kind_mismatch` for
+    /// [`WrongKind`](Self::WrongKind).
+    #[must_use]
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Stopped { error, .. } => error.code(),
+            Self::Exhausted { .. } => "chain_exhausted",
+            Self::Deadline { .. } => "provider_timeout",
+            Self::WrongKind { .. } => "chain_kind_mismatch",
+        }
+    }
+
+    /// Every call made for the request, in order. Empty when none was made.
+    #[must_use]
+    pub fn attempts(&self) -> &[Attempt] {
+        match self {
+            Self::Stopped { attempts, .. }
+            | Self::Exhausted { attempts }
+            | Self::Deadline { attempts } => attempts,
+            Self::WrongKind { .. } => &[],
+        }
+    }
+}
+
+impl fmt::Display for ChainError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Stopped { error, .. } => write!(f, "{error}"),
+            Self::Exhausted { attempts } if attempts.is_empty() => f.write_str(
+                "no target of the chain could be tried: every key was rejected by its provider \
+                 and is set aside",
+            ),
+            Self::Exhausted { attempts } => {
+                f.write_str("every target of the chain failed: ")?;
+                list(attempts, f)
+            }
+            Self::Deadline { attempts } if attempts.is_empty() => {
+                f.write_str("the deadline of the chain passed before any call was made")
+            }
+            Self::Deadline { attempts } => {
+                f.write_str("the deadline of the chain passed: ")?;
+                list(attempts, f)
+            }
+            Self::WrongKind { chain, asked } => {
+                write!(f, "a {asked} request was sent to a {chain} chain")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ChainError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Stopped { error, .. } => Some(error),
+            Self::Exhausted { .. } | Self::Deadline { .. } | Self::WrongKind { .. } => None,
+        }
+    }
+}
+
+/// Writes each attempt as `<target>: <code>`, with `, ` between two. A
+/// target prints as [`TargetId`] documents; the code of a call that answered
+/// is `ok`.
+fn list(attempts: &[Attempt], f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    for (place, attempt) in attempts.iter().enumerate() {
+        if place > 0 {
+            f.write_str(", ")?;
+        }
+        write!(
+            f,
+            "{}: {}",
+            attempt.target,
+            attempt.outcome.err().unwrap_or("ok")
+        )?;
+    }
+    Ok(())
+}

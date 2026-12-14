@@ -1,0 +1,333 @@
+# Configuration
+
+speakmux reads one file, `config.toml`. It names the providers, the chains that route requests
+through them, and the switches of the routing behaviours.
+
+What exists today: the file format, its loader, and the command `speakmux check-config`, which
+checks a file and prints what it will do. There is no gateway server yet, so nothing serves
+requests from this file. Proxies and server settings are not part of the file yet.
+
+How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
+rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
+
+## Rules for the whole file
+
+- The file is [TOML](https://toml.io).
+- Nothing is ignored. An unknown key, a missing key, a value of the wrong type or out of range, or
+  an entry written twice stops loading. The error gives the file, the line, the column and what
+  is allowed.
+- A secret is never written in the file. A credential is a reference to an environment variable
+  (see [Secrets](#secrets)).
+- A name of a provider entry or of a chain is 1 to 64 characters: lowercase letters, digits, `-`
+  and `_`.
+- An empty file is valid. It defines no provider and no chain, and every routing section has its
+  defaults.
+
+## Provider entries: `[providers.<name>]`
+
+One table per provider entry. A chain refers to an entry by its name.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `kind` | The entry's name | `groq` or `openai_compatible` | Which adapter serves the entry. Follows the rule for names |
+| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
+| `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
+| `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
+strategy = "round_robin"
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:LOCAL_KEY"]
+```
+
+The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
+give each a name of its own and set `kind`.
+
+Both kinds serve speech to text and text to speech. A server of the kind `openai_compatible` may
+offer only one of them; that shows as an error when a request is sent, not when the file is
+checked.
+
+A provider entry needs at least one credential. A provider without a key, such as a local engine,
+cannot be configured yet.
+
+## Secrets
+
+A credential is written `env:NAME`. `NAME` is the name of an environment variable: letters, digits
+and `_`, not starting with a digit. The key is the value of that variable in the environment of
+the process that builds the providers.
+
+- A key written in the file in place of a reference is refused, and the error does not repeat it.
+- A `base_url` with a user name, a password, a query or a fragment is refused, because any of them
+  can carry a key. The error does not repeat the URL.
+- The path of a `base_url` is not treated as a secret. `speakmux check-config` prints the URL with
+  its path, and it may be written to a log. Do not put a key in the path either.
+- Loading a file does not look at the variables. `speakmux check-config` says whether each one is
+  set, and never prints a value.
+- A variable that is empty or holds only spaces counts as not set.
+
+## Chains: `[chains.<name>]`
+
+One table per chain, with one `[[chains.<name>.steps]]` table for each step, in the order the
+steps run. A chain needs at least one step.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `kind` | None; required | `"stt"` or `"tts"` | Whether the chain serves speech to text or text to speech |
+| `deadline_ms` | None; required | 1 to 86400000 (24 hours) | The time one request may take over all steps, in milliseconds |
+
+Each step:
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `targets` | None; required | A list of at least one `provider/model`, none twice in one step | The targets that can do the step's job |
+| `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the step's targets are tried |
+| `deadline_ms` | The chain's `deadline_ms` | 1 to 86400000, not above the chain's | The time the step may take, in milliseconds |
+
+A target is written `provider/model`. The part before the first `/` is the name of a provider
+entry of this file. The rest is the model as the provider names it: 1 to 200 characters, without
+spaces, control characters or invisible characters. A model may contain a `/` itself, as in
+`groq/canopylabs/orpheus-v1-english`.
+
+A target stands for one target per credential of its provider entry. The same target may appear in
+two steps.
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[chains.default-tts]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.default-tts.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english"]
+deadline_ms = 10000
+
+[[chains.default-tts.steps]]
+targets = ["groq/canopylabs/orpheus-arabic-saudi"]
+```
+
+The second step sets no deadline, so it may take what is left of the chain's 30 seconds.
+
+## Routing sections
+
+Four sections hold the switches of routing: `[retry]`, `[fallback]`, `[health]` and `[latency]`.
+Each can be written once for the whole gateway, and again for one chain as
+`[chains.<name>.retry]` and so on. A chain's table replaces only the fields it writes; the others
+keep the gateway's value, or the default.
+
+The first two columns of the four tables below are checked by a test against the defaults in the
+code, so they cannot go out of date.
+
+### `[retry]`
+
+Calling the same target again after a failure that may not happen twice.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a failed target is called again for the same request |
+| `max_attempts` | `2` | 1 to 1000 | The most calls one target gets in one step for one request. 2 means one retry |
+| `base_delay_ms` | `250` | 1 to 86400000, not above `max_delay_ms` | The longest wait before the first retry. It doubles for each further retry |
+| `max_delay_ms` | `5000` | 1 to 86400000 | The longest wait before any retry. A wait the provider asks for above this is not waited for |
+| `honor_retry_after` | `true` | `true`, `false` | Whether a wait the provider asked for replaces the computed one |
+
+```toml
+[retry]
+max_attempts = 3
+base_delay_ms = 500
+```
+
+### `[fallback]`
+
+Moving on to the next target after a failure. Each kind of error belongs to one group, and each
+group has its switch.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a chain tries another target after a failure at all |
+| `on_auth` | `true` | `true`, `false` | Move on after a rejected key |
+| `on_quota` | `true` | `true`, `false` | Move on after a quota or rate-limit error |
+| `on_too_large` | `true` | `true`, `false` | Move on after the provider found the input too large |
+| `on_unsupported` | `true` | `true`, `false` | Move on after the provider lacked a capability, a language or a format, or did not know the model or the path (status 404) |
+| `on_provider_error` | `true` | `true`, `false` | Move on after a timeout, a connection failure, an error status or an answer that could not be read |
+
+A request that the provider calls invalid (status 400 or 422) always stops the chain. It has no
+switch. Status 404 is not such a request: it says that one target does not know its model or its
+path, which another target may, so it belongs to `on_unsupported`.
+
+```toml
+[fallback]
+on_auth = false
+```
+
+### `[health]`
+
+Remembering recent failures and skipping what is cooling down.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a target that is cooling down is skipped |
+| `quota_cooldown_ms` | `60000` | 1 to 86400000 | The cooldown of a key after a quota error for which the provider gave no wait |
+| `auth_cooldown_ms` | `600000` | 1 to 86400000 | The cooldown of a key after the provider rejected it |
+| `failure_threshold` | `3` | 1 to 1000 | How many failures in a row start a cooldown of a target |
+| `failure_cooldown_ms` | `30000` | 1 to 86400000, not above `max_cooldown_ms` | The first cooldown after that many failures. It doubles on each repeat |
+| `max_cooldown_ms` | `300000` | 1 to 86400000 | The longest cooldown the doubling reaches, and the longest wait taken from a provider with a quota error. It does not limit `quota_cooldown_ms` or `auth_cooldown_ms` |
+
+```toml
+[health]
+failure_threshold = 5
+failure_cooldown_ms = 10000
+```
+
+### `[latency]`
+
+The numbers of the `latency` strategy. The section has no switch: it is used only where a
+`strategy` is `"latency"`.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `weight` | `0.2` | Above 0, at most 1 | The weight of the newest call in the moving average of a target's time |
+| `explore_one_in` | `10` | 2 to 1000 | One request in this many tries first a target other than the fastest |
+
+```toml
+[latency]
+weight = 0.3
+explore_one_in = 20
+```
+
+### Overriding a section on one chain
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
+
+[retry]
+max_attempts = 3
+
+[chains.default-stt]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.default-stt.steps]]
+targets = ["groq/whisper-large-v3-turbo"]
+
+[chains.default-stt.retry]
+max_delay_ms = 2000
+
+[chains.default-stt.fallback]
+on_auth = false
+```
+
+The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
+`max_delay_ms = 2000` from its own table, and the defaults for the rest of `[retry]`.
+
+## Checking a file
+
+`speakmux check-config` reads a file, checks it and prints what it will do. Without `--config` it
+reads `config.toml` in the current directory. From a checkout of the repository:
+
+```sh
+cargo run -p speakmux -- check-config --config crates/speakmux/tests/fixtures/check_config/valid.toml
+```
+
+The report starts like this. It was printed with the first of the three variables set.
+
+```text
+Providers (2)
+
+  groq
+    kind = "groq"
+    strategy = "round_robin"
+    credentials (2):
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_2 is not set
+
+  local
+    kind = "openai_compatible"
+    base_url = "http://127.0.0.1:8000/v1"
+    strategy = "ordered"
+    credentials (1):
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
+
+Chains (2)
+
+  Marks on a value:
+    no mark              the value is the default
+    (default N)          the value is not the default, which is N; alone, it is set in the gateway's section
+    (set on this chain)  the chain's own table sets the value
+    (gateway N)          the gateway's section says N and the chain sets another value
+
+  default-stt
+    kind = "stt"
+    deadline_ms = 20000
+    step 1
+      strategy = "latency"
+      deadline_ms = 8000
+      targets (2):
+        groq/whisper-large-v3-turbo: 2 keys (env:SPEAKMUX_CHECK_FIXTURE_KEY_1, env:SPEAKMUX_CHECK_FIXTURE_KEY_2)
+        local/whisper-small: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_3)
+    step 2
+      strategy = "ordered"
+      deadline_ms = 20000  (the chain's deadline; the step sets none)
+      targets (1):
+        local/whisper-small: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_3)
+    [retry]
+      enabled = true
+      max_attempts = 3  (default 2)
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+```
+
+What the report shows:
+
+- Provider entries and chains are listed by name, in sorted order, not in the order of the file.
+  The steps of a chain keep the order of the file.
+- For each provider entry: its kind, base URL and strategy, and each credential by the name of
+  its variable, with whether the variable is set where the command runs.
+- For each chain: its kind and deadline, each step with its strategy, its time and the keys each
+  target is tried with, and then the value every field of the four routing sections has for this
+  chain.
+- A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
+- A section that is switched off is marked `(disabled: its other fields are not used)`, and
+  `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
+- The last line lists the variables that are not set.
+
+A variable that is not set is reported and is not an error: the file may be checked on another
+machine than the one that will run the gateway.
+
+A file with problems prints no report. Every problem goes to standard error, one per line, as
+`file:line:column: message`:
+
+```sh
+cargo run -p speakmux -- check-config --config crates/speakmux/tests/fixtures/check_config/two_errors.toml
+```
+
+```text
+crates/speakmux/tests/fixtures/check_config/two_errors.toml:5:16: `max_attempts` must be a whole number from 1 to 1000
+crates/speakmux/tests/fixtures/check_config/two_errors.toml:9:15: `deadline_ms` must be a whole number of milliseconds from 1 to 86400000 (24 hours)
+```
+
+Problems of values are all reported in one run. Text that is not valid TOML, an unknown key and a
+value of the wrong type each end the reading where they are found, so one of those comes alone.
+
+The command also checks what loading alone cannot: that a provider's `kind` is one the registry
+has, that `base_url` is there or absent as the kind needs, and that every target of a chain names
+a provider that serves the chain's kind.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The file is valid and the report was printed |
+| 1 | The file has a problem, does not exist, is a directory or cannot be read |
+| 2 | The command line is wrong |
+
+The command's own help lists the same:
+
+```sh
+cargo run -p speakmux -- check-config --help
+```

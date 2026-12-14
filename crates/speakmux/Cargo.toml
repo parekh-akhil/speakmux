@@ -1,6 +1,6 @@
 [package]
 name = "speakmux"
-description = "Command line for speakmux, a self-hosted speech-to-text and text-to-speech gateway. The gateway itself is not built yet; this release prints its version."
+description = "Command line for speakmux, a self-hosted speech-to-text and text-to-speech gateway. The gateway itself is not built yet; this release checks a configuration file."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,3 +12,5 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
+speakmux-core = { path = "../speakmux-core" }
+speakmux-providers = { path = "../speakmux-providers" }

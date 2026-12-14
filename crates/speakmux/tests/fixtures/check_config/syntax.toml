@@ -1,0 +1,2 @@
+[providers.groq
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1"]

@@ -35,7 +35,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
+      - run: cargo test --workspace --locked
+      # The core crate on its own, with no feature that another crate turns on.
+      - run: cargo check -p speakmux-core --locked
       - run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: -D warnings

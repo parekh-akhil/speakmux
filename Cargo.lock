@@ -1193,6 +1193,8 @@ name = "speakmux"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "speakmux-core",
+ "speakmux-providers",
 ]
 
 [[package]]

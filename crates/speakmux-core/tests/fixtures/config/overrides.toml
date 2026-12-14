@@ -1,0 +1,43 @@
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[retry]
+max_attempts = 4
+base_delay_ms = 100
+
+[fallback]
+on_quota = false
+
+[health]
+enabled = false
+failure_threshold = 5
+
+[latency]
+weight = 0.5
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak.steps]]
+targets = ["groq/playai-tts"]
+
+[chains.speak.retry]
+base_delay_ms = 400
+
+[chains.speak.fallback]
+on_auth = false
+
+[chains.speak.health]
+enabled = true
+quota_cooldown_ms = 1000
+
+[chains.speak.latency]
+explore_one_in = 3
+
+[chains.plain]
+kind = "stt"
+deadline_ms = 10000
+
+[[chains.plain.steps]]
+targets = ["groq/whisper-large-v3"]

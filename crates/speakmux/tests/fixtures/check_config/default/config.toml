@@ -1,0 +1,9 @@
+[providers.groq]
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1"]
+
+[chains.default-stt]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.default-stt.steps]]
+targets = ["groq/whisper-large-v3-turbo"]

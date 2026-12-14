@@ -6,7 +6,7 @@
 
 **Tech Stack:** Rust (stable, MSVC toolchain on Windows), serde + toml, clap, thiserror, cargo-deny; React, Vite, TypeScript strict, ESLint, Prettier, Vitest; GitHub Actions.
 
-**Spec:** `docs/design.md` in this repository (copied in by Task 1 from the owner's private draft). Sections 5 (workspace), 7 (manifests) and 8 (standards) are the ones this milestone implements.
+**Spec:** `docs/design.md` in this repository (added by Task 1 from the approved draft). Sections 5 (workspace), 7 (manifests) and 8 (standards) are the ones this milestone implements.
 
 ## Global Constraints
 
@@ -56,7 +56,7 @@ Install the Rust toolchain on a development machine. On Windows, the MSVC toolch
 **Interfaces:**
 - Produces: workspace lint table `[workspace.lints]` that every crate inherits with `lints.workspace = true`; `cargo xtask <subcommand>` entry point (clap, subcommands added by Tasks 4 and 5); binary `speakmux --version`.
 
-- [ ] **Step 1: Copy the design and research documents** from the owner's private drafts (locations given to the implementer separately) into `docs/design.md` and `docs/research/providers-2026-12.md`. Reword every mention of the owner's earlier private speech service so that no private project, device or path is named; fix the link from the design to the research file. Change the status line to "approved 2026-12-10".
+- [ ] **Step 1: Add the design and research documents** as `docs/design.md` and `docs/research/providers-2026-12.md`, from the approved drafts. Name no private project, device or path in them; fix the link from the design to the research file. Change the status line to "approved 2026-12-10".
 - [ ] **Step 2: Write the failing test** in `crates/speakmux/tests/cli.rs`:
 
 ```rust
