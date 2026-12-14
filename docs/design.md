@@ -426,7 +426,10 @@ The implementation plan should be written per milestone; each ends with CI green
      retry, fallback, health, selection, the chain engine and `speakmux check-config`.
      [Plan](plans/2026-12-12-m2b-config-and-routing.md).
    - 2c (next): limits and chunking, the HTTP server, the public API, and the end-to-end run that
-     lets a capability reach `done`.
+     lets a capability reach `done`. See
+     [decision record 0006](adr/0006-http-server-and-public-api.md) (proposed).
+   - 2d: voice aliases, per-language chain variants and language detection from the script of
+     the text (section 5.1).
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built
    on them.
