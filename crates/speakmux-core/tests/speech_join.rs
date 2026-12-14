@@ -1,96 +1,15 @@
 //! Joining the audio of several pieces into one, and reading a WAV clip's length.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod speech_wav_common;
+
 use std::time::Duration;
 
-use bytes::Bytes;
-use speakmux_core::speech::{AudioFormat, ErrorKind, Speech, can_join, join, wav_duration};
-
-/// Groq's answer to a text-to-speech request for WAV: 24000 Hz, mono, 16-bit,
-/// with `0xFFFFFFFF` as the length of the file and of its samples.
-const GROQ_WAV: &[u8] =
-    include_bytes!("../../speakmux-providers/src/groq/recordings/tts_format_wav.body");
-
-/// Where the samples of [`GROQ_WAV`] start.
-const GROQ_DATA_START: usize = 78;
-
-struct Spec {
-    tag: u16,
-    channels: u16,
-    rate: u32,
-    bits: u16,
-}
-
-const MONO_16: Spec = Spec {
-    tag: 1,
-    channels: 1,
-    rate: 24_000,
-    bits: 16,
+use speakmux_core::speech::{AudioFormat, ErrorKind, can_join, join, wav_duration};
+use speech_wav_common::{
+    GROQ_DATA_START, GROQ_WAV, MONO_16, Spec, canonical_samples, fmt_chunk, speech, u32_at, wav,
+    wav_speech,
 };
-
-fn fmt_chunk(spec: &Spec) -> Vec<u8> {
-    let align = spec.channels * spec.bits / 8;
-    [
-        b"fmt ".as_slice(),
-        &16u32.to_le_bytes(),
-        &spec.tag.to_le_bytes(),
-        &spec.channels.to_le_bytes(),
-        &spec.rate.to_le_bytes(),
-        &(spec.rate * u32::from(align)).to_le_bytes(),
-        &align.to_le_bytes(),
-        &spec.bits.to_le_bytes(),
-    ]
-    .concat()
-}
-
-/// A WAV file with a note chunk before its samples. With `streamed` the file
-/// and its samples give `0xFFFFFFFF` as their length.
-fn wav(spec: &Spec, samples: &[u8], streamed: bool) -> Vec<u8> {
-    let note = b"LIST\x04\x00\x00\x00INFO".as_slice();
-    let data_len = if streamed {
-        u32::MAX
-    } else {
-        u32::try_from(samples.len()).unwrap()
-    };
-    let mut rest = [b"WAVE".as_slice(), &fmt_chunk(spec), note, b"data"].concat();
-    rest.extend_from_slice(&data_len.to_le_bytes());
-    rest.extend_from_slice(samples);
-    let riff_len = if streamed {
-        u32::MAX
-    } else {
-        u32::try_from(rest.len()).unwrap()
-    };
-    [b"RIFF".as_slice(), &riff_len.to_le_bytes(), &rest].concat()
-}
-
-fn speech(audio: Vec<u8>, format: AudioFormat) -> Speech {
-    Speech {
-        audio: Bytes::from(audio),
-        format,
-    }
-}
-
-fn wav_speech(spec: &Spec, samples: &[u8], streamed: bool) -> Speech {
-    speech(wav(spec, samples, streamed), AudioFormat::Wav)
-}
-
-fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
-}
-
-/// Checks `audio` is a canonical 44-byte-header WAV with real lengths and
-/// returns its samples.
-fn canonical_samples(audio: &[u8]) -> &[u8] {
-    assert_eq!(&audio[..4], b"RIFF");
-    assert_eq!(&audio[8..16], b"WAVEfmt ");
-    assert_eq!(u32_at(audio, 16), 16);
-    assert_eq!(&audio[36..40], b"data");
-    let data_len = usize::try_from(u32_at(audio, 40)).unwrap();
-    let padded = data_len + data_len % 2;
-    assert_eq!(audio.len(), 44 + padded);
-    assert_eq!(usize::try_from(u32_at(audio, 4)).unwrap(), 36 + padded);
-    &audio[44..44 + data_len]
-}
 
 #[test]
 fn two_wav_pieces_give_one_wav_with_the_samples_in_order() {
@@ -282,9 +201,6 @@ fn the_error_message_holds_no_audio() {
 #[test]
 fn truncated_or_lying_wav_headers_are_refused_without_a_panic() {
     let whole = wav(&MONO_16, &[1, 0, 2, 0], false);
-    let mut lying_data = whole.clone();
-    let data_len_at = whole.len() - 4 - 4;
-    lying_data[data_len_at..data_len_at + 4].copy_from_slice(&1_000u32.to_le_bytes());
     let mut lying_note = whole.clone();
     lying_note[40..44].copy_from_slice(&(u32::MAX - 1).to_le_bytes());
     let mut zero_channels = whole.clone();
@@ -295,7 +211,6 @@ fn truncated_or_lying_wav_headers_are_refused_without_a_panic() {
         assert_eq!(wav_duration(&whole[..cut]), None, "cut at {cut}");
     }
     for (what, file) in [
-        ("samples longer than the file", &lying_data),
         ("a note longer than the file", &lying_note),
         ("no channels", &zero_channels),
     ] {

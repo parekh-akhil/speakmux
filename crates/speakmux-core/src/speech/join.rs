@@ -24,7 +24,9 @@ const NOT_JOINABLE: &str = "audio in this format cannot be joined";
 const UNREADABLE: &str = "a piece of WAV audio has a header that cannot be read";
 const NOT_PCM: &str = "a piece of WAV audio is not integer PCM";
 const DIFFERENT_LAYOUT: &str = "the pieces of audio differ in sample rate, channels or sample size";
+const NO_FRAMES: &str = "a piece of WAV audio holds no whole frame of samples";
 const TOO_LONG: &str = "the joined audio is too long for a WAV file";
+const TOO_WIDE: &str = "the audio layout is too wide to write as WAV";
 
 /// Whether [`join`] can join audio in `format`: WAV and 16-bit PCM can be
 /// joined, compressed formats cannot.
@@ -35,13 +37,20 @@ pub fn can_join(format: AudioFormat) -> bool {
 /// Joins the audio of `pieces`, in order, into one [`Speech`].
 ///
 /// WAV pieces must all be integer PCM of one sample rate, channel count and
-/// sample size. Each header is read as [`wav_duration`](super::wav_duration)
-/// reads it, so a `data` length of `0xFFFFFFFF` (a streamed answer) runs to the end
-/// of the piece. The result is one WAV file with a 44-byte header that gives
-/// the real lengths, followed by the samples of every piece; a last frame a
-/// piece cut short is dropped, and an odd number of sample bytes is padded
-/// with one zero byte, as RIFF requires. Notes such as `LIST` chunks are not
-/// kept.
+/// sample size, and each must hold at least one whole frame. The length a
+/// piece's `data` chunk gives is not trusted, so no audio a decoder would
+/// play is left out: the samples run from the start of the first `data`
+/// chunk's content to the end of the piece, as
+/// [`wav_duration`](super::wav_duration) measures them, except that when the
+/// length is known (neither `0` nor `0xFFFFFFFF`) and every byte after it
+/// reads as a row of whole chunks that fits the piece exactly, those chunks
+/// are left out, all but the content of any further `data` chunk. Each run of
+/// samples is cut to whole frames.
+///
+/// The result is one WAV file with a 44-byte header that gives the real
+/// lengths, followed by the samples of every piece in order; an odd number of
+/// sample bytes is padded with one zero byte, as RIFF requires. Notes such as
+/// `LIST` chunks are not kept.
 ///
 /// [`AudioFormat::Pcm16`] pieces must all have one sample rate; their bytes
 /// are concatenated, each without a trailing odd byte (half a sample).
@@ -55,9 +64,10 @@ pub fn can_join(format: AudioFormat) -> bool {
 ///   [`can_join`] refuses;
 /// - of kind [`ErrorKind::InvalidResponse`] when there are no pieces, the
 ///   pieces differ in format (for PCM, in sample rate), a WAV header cannot
-///   be read, a WAV piece is not integer PCM, WAV pieces differ in sample
-///   rate, channels or sample size, or the joined samples do not fit the
-///   32-bit lengths of a WAV file.
+///   be read, a WAV piece is not integer PCM or holds no whole frame, WAV
+///   pieces differ in sample rate, channels or sample size, the joined
+///   samples do not fit the 32-bit lengths of a WAV file, or a frame or the
+///   byte rate does not fit its field in a WAV header.
 pub fn join(pieces: &[Speech]) -> Result<Speech, ProviderError> {
     let first = pieces.first().ok_or_else(|| invalid(NO_PIECES))?.format;
     if pieces.iter().any(|piece| piece.format != first) {
@@ -96,24 +106,31 @@ fn join_wav(pieces: &[Speech]) -> Result<Speech, ProviderError> {
         if wav.layout.tag != PCM {
             return Err(invalid(NOT_PCM));
         }
-        read.push((piece, wav));
+        let runs = wav.sample_runs(&piece.audio);
+        if runs.iter().all(|run| run.is_empty()) {
+            return Err(invalid(NO_FRAMES));
+        }
+        read.push((piece, wav.layout, runs));
     }
     let layout = read
         .first()
-        .map(|(_, wav)| wav.layout)
+        .map(|(_, layout, _)| *layout)
         .ok_or_else(|| invalid(NO_PIECES))?;
-    if read.iter().any(|(_, wav)| wav.layout != layout) {
+    if read.iter().any(|(_, other, _)| *other != layout) {
         return Err(invalid(DIFFERENT_LAYOUT));
     }
     let data_len = read
         .iter()
-        .try_fold(0usize, |sum, (_, wav)| sum.checked_add(wav.samples.len()))
+        .flat_map(|(_, _, runs)| runs)
+        .try_fold(0usize, |sum, run| sum.checked_add(run.len()))
         .ok_or_else(|| invalid(TOO_LONG))?;
-    let header = header(layout, data_len).ok_or_else(|| invalid(TOO_LONG))?;
+    let header = header(layout, data_len).map_err(invalid)?;
     let mut audio = BytesMut::with_capacity(WAV_HEADER + data_len + data_len % 2);
     audio.put_slice(&header);
-    for (piece, wav) in &read {
-        audio.put_slice(&piece.audio[wav.samples.clone()]);
+    for (piece, _, runs) in &read {
+        for run in runs {
+            audio.put_slice(&piece.audio[run.clone()]);
+        }
     }
     if data_len % 2 == 1 {
         audio.put_u8(0);
@@ -125,13 +142,20 @@ fn join_wav(pieces: &[Speech]) -> Result<Speech, ProviderError> {
 }
 
 /// The 44-byte header of a WAV file of integer PCM in `layout` with
-/// `data_len` bytes of samples, or `None` when a length or the byte rate does
-/// not fit its 32-bit field.
-fn header(layout: Layout, data_len: usize) -> Option<Vec<u8>> {
-    let data = u32::try_from(data_len).ok()?;
-    let riff = data.checked_add(data % 2)?.checked_add(RIFF_OVERHEAD)?;
-    let frame = u16::try_from(layout.frame_bytes()).ok()?;
-    let byte_rate = layout.sample_rate.checked_mul(u32::from(frame))?;
+/// `data_len` bytes of samples, or the message to refuse it with: [`TOO_LONG`]
+/// when a length does not fit its 32-bit field, [`TOO_WIDE`] when a frame
+/// does not fit its 16-bit field or the byte rate its 32-bit field.
+fn header(layout: Layout, data_len: usize) -> Result<Vec<u8>, &'static str> {
+    let data = u32::try_from(data_len).map_err(|_| TOO_LONG)?;
+    let riff = data
+        .checked_add(data % 2)
+        .and_then(|padded| padded.checked_add(RIFF_OVERHEAD))
+        .ok_or(TOO_LONG)?;
+    let frame = u16::try_from(layout.frame_bytes()).map_err(|_| TOO_WIDE)?;
+    let byte_rate = layout
+        .sample_rate
+        .checked_mul(u32::from(frame))
+        .ok_or(TOO_WIDE)?;
     let mut header = Vec::with_capacity(WAV_HEADER);
     header.extend_from_slice(b"RIFF");
     header.extend_from_slice(&riff.to_le_bytes());
@@ -145,7 +169,7 @@ fn header(layout: Layout, data_len: usize) -> Option<Vec<u8>> {
     header.extend_from_slice(&layout.bits_per_sample.to_le_bytes());
     header.extend_from_slice(b"data");
     header.extend_from_slice(&data.to_le_bytes());
-    Some(header)
+    Ok(header)
 }
 
 #[cfg(test)]
@@ -153,7 +177,7 @@ mod tests {
     //! The size limits of the header [`join`] writes, which a test of `join`
     //! itself could reach only with gigabytes of audio.
 
-    use super::{Layout, PCM, WAV_HEADER, header};
+    use super::{Layout, PCM, TOO_LONG, TOO_WIDE, WAV_HEADER, header};
 
     const MONO_16: Layout = Layout {
         tag: PCM,
@@ -164,10 +188,9 @@ mod tests {
 
     #[test]
     fn the_header_is_44_bytes_with_real_lengths() {
-        let written = header(MONO_16, 10);
+        let written = header(MONO_16, 10).unwrap_or_default();
 
-        assert_eq!(written.as_ref().map(Vec::len), Some(WAV_HEADER));
-        let written = written.unwrap_or_default();
+        assert_eq!(written.len(), WAV_HEADER);
         assert_eq!(&written[4..8], &46u32.to_le_bytes());
         assert_eq!(&written[40..44], &10u32.to_le_bytes());
     }
@@ -176,9 +199,9 @@ mod tests {
     fn samples_that_do_not_fit_a_wav_length_are_refused() {
         let largest = usize::try_from(u32::MAX - 37).unwrap_or(0);
 
-        assert!(header(MONO_16, largest).is_some());
+        assert!(header(MONO_16, largest).is_ok());
         for over in [largest + 1, largest + 2, largest + 37, largest + 38] {
-            assert!(header(MONO_16, over).is_none(), "{over}");
+            assert_eq!(header(MONO_16, over), Err(TOO_LONG), "{over}");
         }
     }
 
@@ -190,6 +213,18 @@ mod tests {
             ..MONO_16
         };
 
-        assert!(header(fast, 4).is_none());
+        assert_eq!(header(fast, 4), Err(TOO_WIDE));
+    }
+
+    #[test]
+    fn a_frame_too_wide_for_its_field_is_refused_as_too_wide_not_too_long() {
+        let wide = Layout {
+            channels: u16::MAX,
+            sample_rate: 1,
+            ..MONO_16
+        };
+
+        assert_eq!(header(wide, 4), Err(TOO_WIDE));
+        assert!(TOO_WIDE.contains("layout"));
     }
 }
