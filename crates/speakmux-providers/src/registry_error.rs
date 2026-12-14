@@ -18,6 +18,11 @@ pub enum RegistryErrorKind {
     HttpClient,
     /// The adapter itself could not be built.
     Adapter,
+    /// The manifest the kind embeds could not be read.
+    Manifest,
+    /// A model in the `models` of an entry that its kind's manifest does
+    /// not list. [`RegistryError::model`] gives its place in the list.
+    UnknownModel,
 }
 
 /// One problem found while a provider was built.
@@ -29,6 +34,7 @@ pub enum RegistryErrorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistryError {
     entry: Option<String>,
+    model: Option<usize>,
     kind: RegistryErrorKind,
     message: String,
 }
@@ -37,8 +43,18 @@ impl RegistryError {
     pub(super) fn new(kind: RegistryErrorKind, message: String) -> Self {
         Self {
             entry: None,
+            model: None,
             kind,
             message,
+        }
+    }
+
+    /// This error as one about the model at place `model` of the `models`
+    /// of an entry.
+    pub(super) fn at_model(self, model: usize) -> Self {
+        Self {
+            model: Some(model),
+            ..self
         }
     }
 
@@ -56,6 +72,13 @@ impl RegistryError {
     #[must_use]
     pub fn entry(&self) -> Option<&str> {
         self.entry.as_deref()
+    }
+
+    /// The place, counted from 0, in the `models` of the entry, of the model
+    /// the error is about. `None` for an error that is not about one model.
+    #[must_use]
+    pub fn model(&self) -> Option<usize> {
+        self.model
     }
 
     /// The kind of problem.

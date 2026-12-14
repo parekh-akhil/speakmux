@@ -262,3 +262,26 @@ fn authentication_on_without_a_key_is_a_problem() {
     let open = format!("{routing}\n[server.auth]\nenabled = false\n");
     assert!(check(&open, "c.toml", &nothing_set()).is_ok());
 }
+
+/// A model of `models` that the manifest of the entry's kind does not list
+/// is refused where it is written.
+#[test]
+fn a_model_the_manifest_does_not_list_is_a_problem_where_it_is_written() {
+    let text = "[providers.groq]\ncredentials = [\"env:A\"]\n\
+                models = [\"whisper-large-v3\", \"nope\"]\n";
+
+    assert_eq!(
+        refused(text, "c.toml"),
+        [
+            "c.toml:3:31: provider `groq`: model `nope` in `models` is not one the manifest of \
+             kind `groq` lists; it lists `whisper-large-v3`, `whisper-large-v3-turbo`, \
+             `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`"
+        ]
+    );
+    // The kind is unknown: that is the problem, and its models are not
+    // checked.
+    let mystery = "[providers.mystery]\ncredentials = [\"env:A\"]\nmodels = [\"m\"]\n";
+    let problems = refused(mystery, "c.toml");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("no adapter has the kind"));
+}

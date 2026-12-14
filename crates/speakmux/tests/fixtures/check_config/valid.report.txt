@@ -6,6 +6,11 @@ Providers (2)
     credentials (2):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
       env:SPEAKMUX_CHECK_FIXTURE_KEY_2 is not set
+    direct models (4):
+      groq/whisper-large-v3 (stt)
+      groq/whisper-large-v3-turbo (stt)
+      groq/canopylabs/orpheus-v1-english (tts)
+      groq/canopylabs/orpheus-arabic-saudi (tts)
 
   local
     kind = "openai_compatible"
@@ -16,6 +21,9 @@ Providers (2)
     models (2):
       whisper-small
       piper-en
+    direct models (2):
+      local/whisper-small (stt, tts)
+      local/piper-en (stt, tts)
 
 Chains (2)
 

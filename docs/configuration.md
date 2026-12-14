@@ -38,7 +38,7 @@ One table per provider entry. A chain refers to an entry by its name.
 | `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
 | `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
-| `models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | Models a request may name as `<entry>/<model>` besides those the kind's manifest lists. The kind `openai_compatible` lists none of its own |
+| `models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, they choose among those, and a model the manifest does not list is an error; without `models` the entry serves every model of the manifest. For `openai_compatible`, which lists none of its own, they are the models of the server, each served for speech to text and text to speech, and without `models` the entry serves none directly |
 
 ```toml
 [providers.groq]
@@ -54,6 +54,14 @@ models = ["whisper-small", "piper-en"]
 
 The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
 give each a name of its own and set `kind`.
+
+A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
+models the entry serves are those of its kind's manifest, or those of `models` (see the table
+above). Each is served by a chain of its own with one step: the target `<entry>/<model>` with every
+key of the entry, in the order of the entry's strategy, the gateway's routing sections, and
+`direct_deadline_ms` of `[server]` as its deadline. Its health and latencies are its own: a key
+that a chain of the file has set aside is still tried there until it fails there too. The set of
+such models is fixed when the gateway starts; any other `<entry>/<model>` is not served.
 
 Both kinds serve speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
@@ -306,6 +314,11 @@ Providers (2)
     credentials (2):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
       env:SPEAKMUX_CHECK_FIXTURE_KEY_2 is not set
+    direct models (4):
+      groq/whisper-large-v3 (stt)
+      groq/whisper-large-v3-turbo (stt)
+      groq/canopylabs/orpheus-v1-english (tts)
+      groq/canopylabs/orpheus-arabic-saudi (tts)
 
   local
     kind = "openai_compatible"
@@ -316,6 +329,9 @@ Providers (2)
     models (2):
       whisper-small
       piper-en
+    direct models (2):
+      local/whisper-small (stt, tts)
+      local/piper-en (stt, tts)
 
 Chains (2)
 
@@ -352,7 +368,9 @@ What the report shows:
 - Provider entries and chains are listed by name, in sorted order, not in the order of the file.
   The steps of a chain keep the order of the file.
 - For each provider entry: its kind, base URL and strategy, each credential by the name of its
-  variable, with whether the variable is set where the command runs, and the models it lists.
+  variable, with whether the variable is set where the command runs, the models it lists, and
+  under "direct models" each `entry/model` a request may name instead of a chain, with the sides
+  it serves.
 - For each chain: its kind and deadline, each step with its strategy, its time and the keys each
   target is tried with, and then the value every field of the four routing sections has for this
   chain.
@@ -390,7 +408,8 @@ Problems of values are all reported in one run. Text that is not valid TOML, an 
 value of the wrong type each end the reading where they are found, so one of those comes alone.
 
 The command also checks what loading alone cannot: that a provider's `kind` is one the registry
-has, that `base_url` is there or absent as the kind needs, and that every target of a chain names
+has, that `base_url` is there or absent as the kind needs, that each model in `models` is one the
+kind's manifest lists (for a kind that lists its models), and that every target of a chain names
 a provider that serves the chain's kind.
 
 | Exit code | Meaning |

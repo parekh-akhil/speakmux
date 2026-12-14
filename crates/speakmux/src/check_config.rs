@@ -7,9 +7,9 @@ use std::process::ExitCode;
 
 use speakmux_core::config::{
     ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretSource, TargetRef, load,
-    provider_positions, target_positions,
+    model_positions, provider_positions, target_positions,
 };
-use speakmux_providers::registry::{self, Sides};
+use speakmux_providers::registry::{self, RegistryErrorKind, Sides};
 
 use crate::report::report;
 
@@ -61,8 +61,9 @@ fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
 /// Returns every problem, in file order, each as `file:line:column:
 /// message`: what [`load`] refuses, and after that what the provider
 /// registry refuses of a file that loads: a provider entry whose `kind` no
-/// adapter has or whose `base_url` does not fit its kind, and a target of a
-/// chain whose provider cannot serve the kind of the chain. Then what
+/// adapter has or whose `base_url` does not fit its kind, a model in the
+/// `models` of an entry that the manifest of its kind does not list, and a
+/// target of a chain whose provider cannot serve the kind of the chain. Then what
 /// serving the file needs ([`Config::serving_problems`]): with
 /// authentication on, no gateway key listed, and a gateway key whose
 /// variable `env` does not have, named by its variable, because the server
@@ -101,14 +102,15 @@ fn check_with(
 }
 
 /// What the provider registry refuses of `config`, loaded from `text`: its
-/// provider entries, then the targets its chains cannot use, given the
-/// sides of each kind by `sides`.
+/// provider entries and their models, then the targets its chains cannot
+/// use, given the sides of each kind by `sides`.
 fn file_problems(
     config: &Config,
     text: &str,
     sides: &dyn Fn(&str) -> Option<Sides>,
 ) -> Vec<Problem> {
     let mut problems = provider_problems(config, text);
+    problems.extend(model_problems(config, text));
     problems.extend(side_problems(config, text, sides));
     problems
 }
@@ -135,6 +137,32 @@ fn provider_problems(config: &Config, text: &str) -> Vec<Problem> {
         Some((positions.get(name).copied(), message))
     };
     config.providers.iter().filter_map(problem).collect()
+}
+
+/// The models of the provider entries that the registry refuses, each at
+/// the place where it is written. An entry whose kind no adapter has is
+/// left out: that is a problem of the entry, reported for the entry.
+fn model_problems(config: &Config, text: &str) -> Vec<Problem> {
+    let models = model_positions(text);
+    let entries = provider_positions(text);
+    let mut problems = Vec::new();
+    for (name, entry) in &config.providers {
+        let Err(errors) = registry::models(entry) else {
+            continue;
+        };
+        for error in errors {
+            if error.kind() == RegistryErrorKind::UnknownKind {
+                continue;
+            }
+            let at = match error.model() {
+                Some(place) => models.get(name).and_then(|models| models.get(place)),
+                None => entries.get(name),
+            };
+            let message = format!("provider `{name}`: {}", error.message());
+            problems.push((at.copied(), message));
+        }
+    }
+    problems
 }
 
 /// The targets a chain cannot use: each target whose provider entry is of a

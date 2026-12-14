@@ -199,11 +199,17 @@ fn a_file_without_a_chain_says_that_nothing_can_be_routed() {
         "Providers (0)\n\nChains (0)\n\nNote: the file defines no provider and no chain, so no \
          request can be routed.\n\nGateway settings\n"
     ));
-    let only_a_provider = "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n";
+    let local = "[providers.local]\nkind = \"openai_compatible\"\n\
+                 base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:KEY_A\"]\n";
     assert!(
-        report_of(only_a_provider)
+        report_of(local)
             .contains("\nNote: the file defines no chain, so no request can be routed.\n")
     );
+    let only_a_provider = "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n";
+    assert!(report_of(only_a_provider).contains(
+        "\nNote: the file defines no chain, so a request can name only a direct model, \
+         `provider/model`.\n"
+    ));
     assert!(!report_of(&small("")).contains("Note:"));
 }
 
@@ -261,7 +267,7 @@ fn a_written_target_shows_the_keys_it_is_tried_with_by_their_variables() {
         "no place number without its variable"
     );
     assert_eq!(
-        block(&report, "groq")[3..],
+        block(&report, "groq")[3..7],
         [
             "credentials (3):",
             "env:A is not set",
@@ -361,19 +367,54 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
 
 #[test]
 fn the_models_of_a_provider_entry_are_listed_under_it() {
-    let text = "[providers.groq]\ncredentials = [\"env:A\"]\nmodels = [\"m-1\", \"org/m-2\"]\n";
+    let text = "[providers.local]\nkind = \"openai_compatible\"\n\
+                base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n\
+                models = [\"m-1\", \"org/m-2\"]\n";
 
     let listed = report(&config(text), &set(&[]));
 
     assert_eq!(
-        block(&listed, "groq")[3..],
+        block(&listed, "local")[4..],
         [
             "credentials (1):",
             "env:A is not set",
             "models (2):",
             "m-1",
-            "org/m-2"
+            "org/m-2",
+            "direct models (2):",
+            "local/m-1 (stt, tts)",
+            "local/org/m-2 (stt, tts)",
         ]
     );
-    assert!(!report(&config(&small("")), &set(&[])).contains("models"));
+    assert!(!report(&config(&small("")), &set(&[])).contains("\n    models"));
+}
+
+/// The models a request may name directly: those of the kind's manifest,
+/// or of `models`, each with the sides it serves.
+#[test]
+fn the_direct_models_of_an_entry_are_listed_under_it() {
+    let groq = "[providers.groq]\ncredentials = [\"env:A\"]\n";
+    let all = report(&config(groq), &set(&[]));
+    assert_eq!(
+        block(&all, "groq")[5..],
+        [
+            "direct models (4):",
+            "groq/whisper-large-v3 (stt)",
+            "groq/whisper-large-v3-turbo (stt)",
+            "groq/canopylabs/orpheus-v1-english (tts)",
+            "groq/canopylabs/orpheus-arabic-saudi (tts)",
+        ]
+    );
+
+    let chosen = format!("{groq}models = [\"whisper-large-v3\"]\n");
+    let one = report(&config(&chosen), &set(&[]));
+    assert_eq!(
+        block(&one, "groq")[7..],
+        ["direct models (1):", "groq/whisper-large-v3 (stt)"]
+    );
+
+    let local = "[providers.local]\nkind = \"openai_compatible\"\n\
+                 base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n";
+    let none = report(&config(local), &set(&[]));
+    assert_eq!(block(&none, "local").last(), Some(&"direct models (0)"));
 }

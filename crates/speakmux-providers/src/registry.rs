@@ -7,13 +7,17 @@
 //! reference is resolved to its secret.
 //!
 //! Adding a provider is one entry in the table of kinds in this file: its
-//! kind, the sides it serves (speech to text, text to speech), and the
-//! function that builds it, which also says whether the kind takes a base
-//! URL. [`sides`] gives the sides of a kind without building anything, so
+//! kind, the sides it serves (speech to text, text to speech), its manifest
+//! and the function that builds it, which also says whether the kind takes a
+//! base URL. [`sides`] gives the sides of a kind without building anything, so
 //! that a configuration can be checked where its secrets are not set.
+//! [`manifest`] gives the manifest of a kind, and [`models`] the models a
+//! provider entry may serve directly, with their limits.
 
 #[path = "registry_error.rs"]
 mod error;
+#[path = "registry_models.rs"]
+mod models;
 #[path = "registry_targets.rs"]
 mod targets;
 #[cfg(test)]
@@ -31,6 +35,7 @@ use crate::groq;
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
+pub use models::{manifest, models};
 pub use targets::{Targets, targets};
 
 /// How the adapter of a kind is built, which is also what the kind makes of
@@ -77,6 +82,9 @@ struct Kind {
     /// The sides the adapter of the kind serves. A test builds every kind
     /// and holds this to what was built.
     sides: Sides,
+    /// The text of the kind's `provider.toml`, the file the manifest checker
+    /// reads. A test holds the two to each other.
+    manifest: &'static str,
     builder: Builder,
 }
 
@@ -85,6 +93,7 @@ const TABLE: &[Kind] = &[
     Kind {
         name: "groq",
         sides: Sides::BOTH,
+        manifest: include_str!("groq/provider.toml"),
         builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?))),
     },
     // A server that speaks the OpenAI API may offer either side or both,
@@ -94,6 +103,7 @@ const TABLE: &[Kind] = &[
     Kind {
         name: "openai_compatible",
         sides: Sides::BOTH,
+        manifest: include_str!("openai_compatible/provider.toml"),
         builder: Builder::AtBaseUrl(|base_url, context| {
             let options = VendorOptions::default();
             Ok(Built::both(OpenAiCompatible::new(

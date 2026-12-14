@@ -2,10 +2,13 @@
 //! providers that serve them, and the four routing parts built from the
 //! chain's switches.
 //!
-//! This module builds a [`Chain`]; the [`engine`](super::engine) runs a
-//! request through one.
+//! This module builds a [`Chain`], from a chain of the configuration
+//! ([`build_all`]) or for a model a provider entry serves directly
+//! ([`build_direct`]); the [`engine`](super::engine) runs a request through
+//! one.
 
 mod build;
+mod direct;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -15,6 +18,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use self::build::Build;
+pub use self::direct::{Direct, ModelInfo, build_direct};
 use super::fallback::FallbackRule;
 use super::health::{HealthTracker, State};
 use super::retry::RetryPolicy;
@@ -298,6 +302,12 @@ impl Chain {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The time one request may take over all steps.
+    #[must_use]
+    pub fn deadline(&self) -> Duration {
+        self.deadline
     }
 
     /// Whether the chain serves speech to text or text to speech.

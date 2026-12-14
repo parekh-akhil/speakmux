@@ -87,6 +87,31 @@ pub fn provider_positions(text: &str) -> BTreeMap<String, Position> {
         .collect()
 }
 
+/// Where each model of the `models` of each provider entry is written in
+/// the text of a configuration file: by the name of the entry, at the place
+/// of the model in [`ProviderEntry::models`](super::ProviderEntry::models).
+/// A position is that of the quote that opens the model. A check that
+/// [`load`] does not make, such as whether the manifest of the entry's kind
+/// lists a model, uses it to say where the model is.
+///
+/// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
+/// read at all gives no position.
+#[must_use]
+pub fn model_positions(text: &str) -> BTreeMap<String, Vec<Position>> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
+    let place = |model: &Spanned<String>| Position::at(text, model.span().start);
+    providers
+        .iter()
+        .map(|(name, raw)| {
+            (
+                name.get_ref().clone(),
+                raw.models.iter().map(place).collect(),
+            )
+        })
+        .collect()
+}
+
 /// Where each target of each chain is written in the text of a
 /// configuration file: by the name of the chain, then the place of the step
 /// among the chain's steps, then the place of the target in the step's

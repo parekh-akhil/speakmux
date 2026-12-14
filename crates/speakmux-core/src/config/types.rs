@@ -81,10 +81,12 @@ pub struct ProviderEntry {
     /// credentials uses the `[latency]` values of the chain being served,
     /// because a provider entry has no `[latency]` table of its own.
     pub strategy: Strategy,
-    /// The models the entry may serve besides those its kind's manifest
-    /// lists, as `models` writes them: each follows the rule for the model
-    /// of a target (see [`TargetRef::model`]), none twice. Empty when the
-    /// file writes none.
+    /// The models the entry may serve directly, as `models` writes them:
+    /// each follows the rule for the model of a target (see
+    /// [`TargetRef::model`]), none twice. Empty when the file writes none.
+    /// For a kind whose manifest lists its models, they choose among those;
+    /// for a kind that lists none (`openai_compatible`), they are the models
+    /// of the server. The provider registry applies the rule.
     pub models: Vec<String>,
 }
 

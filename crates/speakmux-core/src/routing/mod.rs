@@ -10,6 +10,8 @@
 //!   down.
 //! - [`select`]: the order in which the targets of a step are tried.
 //!
+//! [`limits`] holds what one model accepts, from its manifest.
+//!
 //! The parts do not use each other. Two modules hold what several of them
 //! share: [`time`], the source of the random part of a wait or a choice, and
 //! [`target`], the name of a target.
@@ -24,6 +26,7 @@ pub mod chain;
 pub mod engine;
 pub mod fallback;
 pub mod health;
+pub mod limits;
 mod pick;
 pub mod retry;
 pub mod select;

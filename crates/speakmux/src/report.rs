@@ -19,6 +19,7 @@ use speakmux_core::config::{
     Strategy, TargetRef,
 };
 use speakmux_core::routing::target::expand;
+use speakmux_providers::registry;
 
 use self::section::{Lines, Section, section};
 
@@ -41,7 +42,8 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 ///
 /// For each provider entry: its kind, base URL, strategy, credentials and
 /// models, each credential by the name of its variable and whether `env` has
-/// it set. For each chain: its kind and deadline, its steps with the keys
+/// it set, and the models a request may name directly, `entry/model`, with
+/// the sides each serves ([`registry::models`]). For each chain: its kind and deadline, its steps with the keys
 /// each target is tried with, and the effective value of every field of
 /// `[retry]`, `[fallback]`, `[health]` and `[latency]`, by the names the
 /// file uses. Then every field of `[server]`, `[server.auth]` and
@@ -84,16 +86,27 @@ pub fn report(config: &Config, env: &dyn SecretSource) -> String {
     lines.finish()
 }
 
-/// The note of a file that defines no chain: such a file is valid and does
-/// nothing.
+/// The note of a file that defines no chain: such a file is valid, and
+/// serves at most the models its provider entries serve directly.
 fn nothing_to_route(config: &Config) -> Option<&'static str> {
-    match (config.providers.is_empty(), config.chains.is_empty()) {
-        (_, false) => None,
-        (true, true) => {
-            Some("Note: the file defines no provider and no chain, so no request can be routed.")
-        }
-        (false, true) => Some("Note: the file defines no chain, so no request can be routed."),
+    if !config.chains.is_empty() {
+        return None;
     }
+    if config.providers.is_empty() {
+        return Some(
+            "Note: the file defines no provider and no chain, so no request can be routed.",
+        );
+    }
+    let direct = config
+        .providers
+        .values()
+        .any(|entry| registry::models(entry).is_ok_and(|models| !models.is_empty()));
+    Some(if direct {
+        "Note: the file defines no chain, so a request can name only a direct model, \
+         `provider/model`."
+    } else {
+        "Note: the file defines no chain, so no request can be routed."
+    })
 }
 
 fn provider(name: &str, entry: &ProviderEntry, env: &dyn SecretSource, lines: &mut Lines) {
@@ -119,6 +132,31 @@ fn provider(name: &str, entry: &ProviderEntry, env: &dyn SecretSource, lines: &m
         for model in models {
             lines.add(3, model);
         }
+    }
+    direct_models(name, entry, lines);
+}
+
+/// The models a request may name directly as `name/model`, each once with
+/// the sides it serves, in the order the registry gives them. Nothing for
+/// an entry the registry refuses: the check reports that instead.
+fn direct_models(name: &str, entry: &ProviderEntry, lines: &mut Lines) {
+    let Ok(models) = registry::models(entry) else {
+        return;
+    };
+    let mut served: Vec<(&str, Vec<&str>)> = Vec::new();
+    for model in &models {
+        match served.iter_mut().find(|(id, _)| *id == model.id) {
+            Some((_, sides)) => sides.push(model.kind.name()),
+            None => served.push((&model.id, vec![model.kind.name()])),
+        }
+    }
+    if served.is_empty() {
+        lines.add(2, "direct models (0)");
+        return;
+    }
+    lines.add(2, &format!("direct models ({}):", served.len()));
+    for (id, sides) in served {
+        lines.add(3, &format!("{name}/{id} ({})", sides.join(", ")));
     }
 }
 
