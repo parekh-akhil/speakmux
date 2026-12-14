@@ -13,8 +13,17 @@ const GOLDEN: &str = include_str!("../tests/fixtures/check_config/valid.report.t
 
 const SECRET: &str = "sk-report-secret-0123456789";
 
+/// Authentication off, which the default `listen` allows.
+const OPEN: &str = "[server.auth]\nenabled = false\n";
+
+/// `text` with authentication off after it, unless it writes `[server…]`.
 fn config(text: &str) -> Config {
-    load(text, "config.toml").unwrap()
+    let text = if text.contains("[server") {
+        text.to_owned()
+    } else {
+        format!("{text}\n{OPEN}")
+    };
+    load(&text, "config.toml").unwrap()
 }
 
 fn set(names: &[&str]) -> BTreeMap<String, String> {
@@ -45,7 +54,12 @@ fn small(more: &str) -> String {
 
 #[test]
 fn the_report_of_the_fixture_is_the_golden_file() {
-    let report = report(&config(VALID), &set(&["SPEAKMUX_CHECK_FIXTURE_KEY_1"]));
+    let set = set(&[
+        "SPEAKMUX_CHECK_FIXTURE_KEY_1",
+        "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY",
+    ]);
+
+    let report = report(&config(VALID), &set);
 
     assert_eq!(report, GOLDEN.replace("\r\n", "\n"));
 }
@@ -56,6 +70,7 @@ fn the_report_holds_names_and_never_a_secret() {
         "SPEAKMUX_CHECK_FIXTURE_KEY_1",
         "SPEAKMUX_CHECK_FIXTURE_KEY_2",
         "SPEAKMUX_CHECK_FIXTURE_KEY_3",
+        "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY",
     ];
 
     let report = report(&config(VALID), &set(&names));
@@ -180,9 +195,9 @@ fn the_other_fields_of_a_disabled_section_are_marked_as_not_used() {
 fn a_file_without_a_chain_says_that_nothing_can_be_routed() {
     let report_of = |text: &str| report(&config(text), &set(&[]));
 
-    assert!(report_of("").ends_with(
+    assert!(report_of("").starts_with(
         "Providers (0)\n\nChains (0)\n\nNote: the file defines no provider and no chain, so no \
-         request can be routed.\n\nEnvironment variables: none referenced\n"
+         request can be routed.\n\nGateway settings\n"
     ));
     let only_a_provider = "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n";
     assert!(
@@ -275,15 +290,90 @@ fn latency_is_in_use_when_a_step_or_a_provider_of_the_chain_has_the_strategy() {
 fn the_last_line_counts_each_variable_once() {
     let text = "[providers.a]\nkind = \"groq\"\ncredentials = [\"env:SHARED\", \"env:ONLY_A\"]\n\n\
                 [providers.b]\nkind = \"groq\"\ncredentials = [\"env:SHARED\"]\n";
-    let config = config(text);
+    let shared = config(text);
 
-    assert!(report(&config, &set(&[])).ends_with("not set (2 of 2): ONLY_A, SHARED\n"));
+    assert!(report(&shared, &set(&[])).ends_with("not set (2 of 2): ONLY_A, SHARED\n"));
     assert!(
-        report(&config, &set(&["SHARED", "ONLY_A"]))
+        report(&shared, &set(&["SHARED", "ONLY_A"]))
             .ends_with("Environment variables: all 2 are set\n")
     );
     assert!(
-        report(&load("", "config.toml").unwrap(), &set(&[]))
-            .ends_with("\n\nEnvironment variables: none referenced\n")
+        report(&config(""), &set(&[])).ends_with("\n\nEnvironment variables: none referenced\n")
     );
+}
+
+#[test]
+fn the_gateway_settings_follow_the_chains_with_their_defaults_unmarked() {
+    let report = report(&config(&small("")), &set(&[]));
+
+    assert_eq!(
+        block(&report, "Gateway settings"),
+        ["Gateway settings"],
+        "a blank line follows the heading"
+    );
+    assert_eq!(
+        block(&report, "[server]"),
+        [
+            "[server]",
+            "listen = \"127.0.0.1:8080\"",
+            "max_request_bytes = 26214400",
+            "default_speech_format = \"wav\"",
+            "direct_deadline_ms = 30000",
+            "log_provider_messages = false",
+            "[server.auth]  (disabled: its other fields are not used)",
+            "enabled = false  (default true)",
+            "keys = []",
+            "[chunking]",
+            "enabled = true",
+        ]
+    );
+}
+
+#[test]
+fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_set() {
+    let more = "[server]\nlisten = \"[::1]:9000\"\ndefault_speech_format = \"pcm\"\n\
+                log_provider_messages = true\n\n[server.auth]\n\
+                keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n";
+
+    let report = report(&config(&small(more)), &set(&["GATEWAY_B"]));
+
+    assert_eq!(
+        block(&report, "[server]"),
+        [
+            "[server]",
+            "listen = \"[::1]:9000\"  (default \"127.0.0.1:8080\")",
+            "max_request_bytes = 26214400",
+            "default_speech_format = \"pcm\"  (default \"wav\")",
+            "direct_deadline_ms = 30000",
+            "log_provider_messages = true  (default false)",
+            "[server.auth]",
+            "enabled = true",
+            "keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]  (default [])",
+            "env:GATEWAY_A is not set",
+            "env:GATEWAY_B is set",
+            "[chunking]",
+            "enabled = false  (default true)",
+        ]
+    );
+    assert!(report.ends_with("Environment variables not set (2 of 3): GATEWAY_A, KEY_A\n"));
+    assert!(!report.contains(SECRET));
+}
+
+#[test]
+fn the_models_of_a_provider_entry_are_listed_under_it() {
+    let text = "[providers.groq]\ncredentials = [\"env:A\"]\nmodels = [\"m-1\", \"org/m-2\"]\n";
+
+    let listed = report(&config(text), &set(&[]));
+
+    assert_eq!(
+        block(&listed, "groq")[3..],
+        [
+            "credentials (1):",
+            "env:A is not set",
+            "models (2):",
+            "m-1",
+            "org/m-2"
+        ]
+    );
+    assert!(!report(&config(&small("")), &set(&[])).contains("models"));
 }

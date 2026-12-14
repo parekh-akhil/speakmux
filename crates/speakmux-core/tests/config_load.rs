@@ -1,6 +1,10 @@
 //! Loading a configuration file: values, defaults, overrides and secrets.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod config_common;
+
+use config_common::open;
+
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -14,11 +18,11 @@ const RECORD_EXAMPLE: &str = include_str!("fixtures/config/record_example.toml")
 const OVERRIDES: &str = include_str!("fixtures/config/overrides.toml");
 
 fn record_example() -> Config {
-    load(RECORD_EXAMPLE, "config.toml").unwrap()
+    load(&open(RECORD_EXAMPLE), "config.toml").unwrap()
 }
 
 fn overrides() -> Config {
-    load(OVERRIDES, "config.toml").unwrap()
+    load(&open(OVERRIDES), "config.toml").unwrap()
 }
 
 fn target(provider: &str, model: &str) -> TargetRef {
@@ -176,7 +180,7 @@ fn defaults_are_the_numbers_of_the_record() {
 #[test]
 fn empty_file_gives_every_default() {
     for text in ["", "\n  \n", "# only a comment\n"] {
-        let config = load(text, "config.toml").unwrap();
+        let config = load(&open(text), "config.toml").unwrap();
 
         assert!(config.providers.is_empty());
         assert!(config.chains.is_empty());
@@ -301,7 +305,7 @@ fn effective_of_an_unknown_chain_is_none() {
 
 #[test]
 fn a_whole_number_is_accepted_as_weight() {
-    let config = load("[latency]\nweight = 1\n", "config.toml").unwrap();
+    let config = load(&open("[latency]\nweight = 1\n"), "config.toml").unwrap();
 
     assert_eq!(config.latency.weight, 1.0);
 }
@@ -311,7 +315,7 @@ fn a_model_name_may_contain_a_slash() {
     let text = "[providers.host]\ncredentials = [\"env:HOST_KEY\"]\n\
                 [chains.c]\nkind = \"stt\"\ndeadline_ms = 1000\n\
                 [[chains.c.steps]]\ntargets = [\"host/openai/whisper-large-v3\"]\n";
-    let config = load(text, "config.toml").unwrap();
+    let config = load(&open(text), "config.toml").unwrap();
 
     let found = &config.chains["c"].steps[0].targets[0];
     assert_eq!(*found, target("host", "openai/whisper-large-v3"));

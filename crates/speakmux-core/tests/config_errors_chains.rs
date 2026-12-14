@@ -4,12 +4,12 @@
 
 mod config_common;
 
-use config_common::{CHAIN_BODY, PROVIDER, STEP, chain, single};
+use config_common::{CHAIN_BODY, PROVIDER, STEP, chain, open, single};
 use speakmux_core::config::{ConfigErrorKind, load};
 
 #[test]
 fn the_helpers_build_a_file_that_loads() {
-    load(&chain(CHAIN_BODY, STEP), "config.toml").unwrap();
+    load(&open(&chain(CHAIN_BODY, STEP)), "config.toml").unwrap();
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn an_override_is_checked_against_the_effective_value() {
         "{}[chains.c.retry]\nbase_delay_ms = 7000\nmax_delay_ms = 9000\n",
         chain(CHAIN_BODY, STEP)
     );
-    load(&text, "config.toml").unwrap();
+    load(&open(&text), "config.toml").unwrap();
 
     let text = format!(
         "{}[chains.c.health]\nmax_cooldown_ms = 1000\n",
@@ -127,7 +127,7 @@ fn explore_one_in_starts_at_two_for_the_gateway_and_for_a_chain() {
     let error = single(&text, ConfigErrorKind::OutOfRange, 9);
     assert!(error.message.contains("from 2 to 1000"), "{error}");
 
-    let config = load("[latency]\nexplore_one_in = 2\n", "config.toml").unwrap();
+    let config = load(&open("[latency]\nexplore_one_in = 2\n"), "config.toml").unwrap();
     assert_eq!(config.latency.explore_one_in, 2);
 }
 
@@ -193,10 +193,10 @@ fn step_deadline_above_the_chain_deadline() {
     assert!(error.message.contains("1000"), "{error}");
 
     load(
-        &chain(
+        &open(&chain(
             CHAIN_BODY,
             "targets = [\"groq/whisper\"]\ndeadline_ms = 1000\n",
-        ),
+        )),
         "config.toml",
     )
     .unwrap();

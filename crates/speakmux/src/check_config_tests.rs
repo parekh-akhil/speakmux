@@ -7,6 +7,14 @@ use speakmux_providers::registry::{self, Sides};
 
 use super::{check, check_with};
 
+/// Authentication off, which the default `listen` allows.
+const OPEN: &str = "[server.auth]\nenabled = false\n";
+
+/// `text` with authentication off after it.
+fn open(text: &str) -> String {
+    format!("{text}\n{OPEN}")
+}
+
 const VALID: &str = include_str!("../tests/fixtures/check_config/valid.toml");
 const WRONG_SIDE: &str = include_str!("../tests/fixtures/check_config/wrong_side.toml");
 
@@ -26,9 +34,18 @@ fn nothing_set() -> BTreeMap<String, String> {
     BTreeMap::new()
 }
 
+fn set(names: &[&str]) -> BTreeMap<String, String> {
+    names
+        .iter()
+        .map(|name| ((*name).to_owned(), "sk-check-secret-0123456789".to_owned()))
+        .collect()
+}
+
 #[test]
 fn a_valid_text_gives_the_report() {
-    let report = check(VALID, "any name.toml", &nothing_set()).unwrap();
+    let gateway = set(&["SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY"]);
+
+    let report = check(VALID, "any name.toml", &gateway).unwrap();
 
     assert!(report.starts_with("Providers (2)\n"), "{report}");
     assert!(
@@ -38,7 +55,10 @@ fn a_valid_text_gives_the_report() {
 }
 
 /// Every example file shown in the guides passes the whole check, so a
-/// guide cannot show a file that would be refused.
+/// guide cannot show a file that would be refused. An example that does not
+/// write `[server…]` shows another part of a file, and is checked with
+/// authentication turned off after it; one that does is checked as it is,
+/// with the variables of its gateway keys set.
 #[test]
 fn every_configuration_shown_in_the_guides_is_valid() {
     let guides = [
@@ -57,8 +77,13 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             .collect();
         assert!(examples.len() >= 2, "{guide} shows configuration files");
         for example in examples {
-            let checked = check(example, guide, &nothing_set());
-            assert!(checked.is_ok(), "{guide}:\n{example}\n{checked:?}");
+            let (text, env) = if example.contains("[server") {
+                (example.to_owned(), set(&["SPEAKMUX_GATEWAY_KEY"]))
+            } else {
+                (open(example), nothing_set())
+            };
+            let checked = check(&text, guide, &env);
+            assert!(checked.is_ok(), "{guide}:\n{text}\n{checked:?}");
         }
     }
 }
@@ -69,7 +94,7 @@ fn what_load_refuses_comes_first_and_alone() {
     // only once the file loads.
     let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[retry]\nmax_attempts = 0\n";
 
-    let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
+    let problems = check(&open(text), "c.toml", &nothing_set()).unwrap_err();
 
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].starts_with("c.toml:5:16: "), "{problems:?}");
@@ -82,7 +107,7 @@ fn provider_problems_are_in_file_order_with_the_file_name_as_given() {
                 [providers.alpha]\nkind = \"openai_compatible\"\ncredentials = [\"env:C\"]\n";
 
     let file = r"dir\my config.toml";
-    let problems = check(text, file, &nothing_set()).unwrap_err();
+    let problems = check(&open(text), file, &nothing_set()).unwrap_err();
 
     assert_eq!(
         problems,
@@ -105,7 +130,7 @@ fn a_base_url_is_never_repeated_in_a_problem() {
     let text = "[providers.groq]\nbase_url = \"https://secret-host.example.test/v1\"\n\
                 credentials = [\"env:B\"]\n";
 
-    let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
+    let problems = check(&open(text), "c.toml", &nothing_set()).unwrap_err();
 
     assert_eq!(problems.len(), 1);
     assert!(!problems[0].contains("secret-host"), "{problems:?}");
@@ -166,9 +191,54 @@ fn a_chain_is_checked_only_for_a_provider_whose_kind_is_known() {
                 credentials = [\"env:B\"]\n\n[chains.c]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
                 [[chains.c.steps]]\ntargets = [\"mystery/m\", \"groq/v\"]\n";
 
-    let problems = check_with(text, "c.toml", &nothing_set(), &groq_listens_only).unwrap_err();
+    let problems =
+        check_with(&open(text), "c.toml", &nothing_set(), &groq_listens_only).unwrap_err();
 
     assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`: no adapter has the kind"));
     assert!(problems[1].starts_with("c.toml:12:25: chain `c` is of kind `tts`"));
+}
+
+#[test]
+fn a_gateway_key_that_is_not_set_is_a_problem_while_authentication_is_on() {
+    let text = "[server.auth]\nkeys = [\"env:GATE_A\", \"env:GATE_B\", \"env:GATE_C\"]\n";
+
+    let problems = check(text, "c.toml", &set(&["GATE_B"])).unwrap_err();
+
+    assert_eq!(
+        problems,
+        [
+            "c.toml: gateway key `env:GATE_A` in `[server.auth]`: environment variable `GATE_A` \
+             is not set or is empty; authentication is on, so the server could not start",
+            "c.toml: gateway key `env:GATE_C` in `[server.auth]`: environment variable `GATE_C` \
+             is not set or is empty; authentication is on, so the server could not start",
+        ]
+    );
+    assert!(!problems.concat().contains("sk-check-secret"));
+    let all = set(&["GATE_A", "GATE_B", "GATE_C"]);
+    assert!(check(text, "c.toml", &all).is_ok());
+}
+
+/// Keys that are not used need no variable.
+#[test]
+fn a_gateway_key_is_not_needed_while_authentication_is_off() {
+    let text = "[server.auth]\nenabled = false\nkeys = [\"env:GATE_A\"]\n";
+
+    let report = check(text, "c.toml", &nothing_set()).unwrap();
+
+    assert!(report.contains("env:GATE_A is not set"), "{report}");
+}
+
+/// A gateway key that is not set comes with the other problems of a file
+/// that loads, before those that have a place in the file.
+#[test]
+fn a_gateway_key_that_is_not_set_comes_with_the_other_problems() {
+    let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[server.auth]\n\
+                keys = [\"env:GATE_A\"]\n";
+
+    let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
+
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].starts_with("c.toml: gateway key `env:GATE_A`"));
+    assert!(problems[1].starts_with("c.toml:1:12: provider `mystery`"));
 }

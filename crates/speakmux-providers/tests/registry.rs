@@ -23,6 +23,12 @@ const WAV: &[u8] = b"RIFF\x24\x00\x00\x00WAVEfmt ";
 /// A kind shaped like a key: mixed case, so not an ordinary name.
 const KEY_SHAPED: &str = "gsk_Live0123456789abcdefABCDEF";
 
+/// `text` with authentication off, which the default `listen` allows: the
+/// gateway's own keys play no part here.
+fn open(text: &str) -> String {
+    format!("{text}\n[server.auth]\nenabled = false\n")
+}
+
 fn context() -> ProviderContext {
     ProviderContext::new(
         http_client().unwrap(),
@@ -31,7 +37,7 @@ fn context() -> ProviderContext {
 }
 
 fn config(text: &str) -> Config {
-    load(text, "config.toml").unwrap()
+    load(&open(text), "config.toml").unwrap()
 }
 
 fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {

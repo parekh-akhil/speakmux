@@ -56,6 +56,8 @@ pub(super) struct RawConfig {
     pub fallback: RawFallback,
     pub health: RawHealth,
     pub latency: RawLatency,
+    pub server: RawServer,
+    pub chunking: RawChunking,
 }
 
 /// `[providers.<name>]`.
@@ -66,6 +68,7 @@ pub(super) struct RawProvider {
     pub base_url: Option<Spanned<String>>,
     pub credentials: Option<Spanned<Vec<Spanned<String>>>>,
     pub strategy: Option<Spanned<String>>,
+    pub models: Vec<Spanned<String>>,
 }
 
 /// `[chains.<name>]`.
@@ -131,4 +134,31 @@ pub(super) struct RawHealth {
 pub(super) struct RawLatency {
     pub weight: Option<Spanned<f64>>,
     pub explore_one_in: Option<Spanned<Whole>>,
+}
+
+/// `[server]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawServer {
+    pub listen: Option<Spanned<String>>,
+    pub max_request_bytes: Option<Spanned<Whole>>,
+    pub default_speech_format: Option<Spanned<String>>,
+    pub direct_deadline_ms: Option<Spanned<Whole>>,
+    pub log_provider_messages: Option<bool>,
+    pub auth: Option<Spanned<RawAuth>>,
+}
+
+/// `[server.auth]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawAuth {
+    pub enabled: Option<Spanned<bool>>,
+    pub keys: Option<Spanned<Vec<Spanned<String>>>>,
+}
+
+/// `[chunking]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawChunking {
+    pub enabled: Option<bool>,
 }

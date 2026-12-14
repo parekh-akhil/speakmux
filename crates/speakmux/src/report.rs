@@ -6,17 +6,24 @@
 //! lines end with `\n` on every platform, and it holds no colour, no time
 //! and no path, so the same file gives the same text everywhere.
 //!
-//! A provider entry, a chain, a step and the effective sections are each
-//! taken apart field by field, with no field left out, so a field that is
-//! added does not compile here until the report shows it.
+//! A provider entry, a chain, a step, the effective sections and the
+//! gateway's own settings are each taken apart field by field, with no field
+//! left out, so a field that is added does not compile here until the report
+//! shows it.
 
 use std::collections::BTreeSet;
 
 use speakmux_core::config::{
-    ChainConfig, Config, Effective, FallbackConfig, HealthConfig, LatencyConfig, ProviderEntry,
-    RetryConfig, SecretSource, StepConfig, Strategy, TargetRef,
+    AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig, HealthConfig,
+    LatencyConfig, ProviderEntry, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig,
+    Strategy, TargetRef,
 };
 use speakmux_core::routing::target::expand;
+
+use self::section::{Lines, Section, section};
+
+#[path = "report_section.rs"]
+mod section;
 
 /// What the marks on a value mean. Printed once, above the chains.
 const MARKS: [&str; 4] = [
@@ -27,43 +34,20 @@ const MARKS: [&str; 4] = [
     "(gateway N)          the gateway's section says N and the chain sets another value",
 ];
 
-/// The mark of a value that the chain's own table sets.
-const ON_CHAIN: &str = "set on this chain";
-
-/// The note on a section whose `enabled` is `false`.
-const DISABLED: &str = "disabled: its other fields are not used";
-
 /// The note on `[latency]` where nothing is ordered by latency.
 const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 
-/// The lines of a report, each indented by its depth.
-#[derive(Default)]
-struct Lines(Vec<String>);
-
-impl Lines {
-    fn add(&mut self, depth: usize, text: &str) {
-        self.0.push(format!("{}{text}", "  ".repeat(depth)));
-    }
-
-    fn blank(&mut self) {
-        self.0.push(String::new());
-    }
-
-    /// The text: every line ended by `\n`.
-    fn finish(self) -> String {
-        self.0.into_iter().map(|line| line + "\n").collect()
-    }
-}
-
 /// The report on `config`.
 ///
-/// For each provider entry: its kind, base URL, strategy and credentials,
-/// each credential by the name of its variable and whether `env` has it set.
-/// For each chain: its kind and deadline, its steps with the keys each
-/// target is tried with, and the effective value of every field of
+/// For each provider entry: its kind, base URL, strategy, credentials and
+/// models, each credential by the name of its variable and whether `env` has
+/// it set. For each chain: its kind and deadline, its steps with the keys
+/// each target is tried with, and the effective value of every field of
 /// `[retry]`, `[fallback]`, `[health]` and `[latency]`, by the names the
-/// file uses. A mark on a value says where it comes from: the default, the
-/// gateway's section or the chain's own table.
+/// file uses. Then every field of `[server]`, `[server.auth]` and
+/// `[chunking]`, each gateway key by the name of its variable and whether
+/// `env` has it set. A mark on a value says where it comes from: the
+/// default, the gateway's section or the chain's own table.
 ///
 /// No secret is resolved or printed: `env` is asked only whether a variable
 /// is set.
@@ -94,6 +78,8 @@ pub fn report(config: &Config, env: &dyn SecretSource) -> String {
         lines.add(0, note);
     }
     lines.blank();
+    gateway(config, env, &mut lines);
+    lines.blank();
     lines.add(0, &variables(config, env));
     lines.finish()
 }
@@ -116,6 +102,7 @@ fn provider(name: &str, entry: &ProviderEntry, env: &dyn SecretSource, lines: &m
         base_url,
         credentials,
         strategy,
+        models,
     } = entry;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
@@ -125,13 +112,56 @@ fn provider(name: &str, entry: &ProviderEntry, env: &dyn SecretSource, lines: &m
     lines.add(2, &format!("strategy = \"{strategy}\""));
     lines.add(2, &format!("credentials ({}):", credentials.len()));
     for credential in credentials {
-        let set = if credential.is_set(env) {
-            "is set"
-        } else {
-            "is not set"
-        };
-        lines.add(3, &format!("{credential} {set}"));
+        lines.add(3, &is_set(credential, env));
     }
+    if !models.is_empty() {
+        lines.add(2, &format!("models ({}):", models.len()));
+        for model in models {
+            lines.add(3, model);
+        }
+    }
+}
+
+/// A reference and whether `env` has its variable set: `env:NAME is set`.
+fn is_set(reference: &SecretRef, env: &dyn SecretSource) -> String {
+    let set = if reference.is_set(env) {
+        "is set"
+    } else {
+        "is not set"
+    };
+    format!("{reference} {set}")
+}
+
+/// The gateway's own settings: `[server]`, `[server.auth]` with each key
+/// and whether its variable is set, and `[chunking]`.
+fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
+    let ServerConfig {
+        listen: _,
+        max_request_bytes: _,
+        default_speech_format: _,
+        direct_deadline_ms: _,
+        log_provider_messages: _,
+        auth,
+    } = &config.server;
+    let AuthConfig { enabled: _, keys } = auth;
+    lines.add(0, "Gateway settings");
+    lines.blank();
+    gateway_section("[server]", &config.server, ServerConfig::fields).print(1, lines);
+    gateway_section("[server.auth]", auth, AuthConfig::fields).print(1, lines);
+    for key in keys {
+        lines.add(3, &is_set(key, env));
+    }
+    gateway_section("[chunking]", &config.chunking, ChunkingConfig::fields).print(1, lines);
+}
+
+/// A section of the gateway's own settings. It has no chain table, so its
+/// only mark is the default.
+fn gateway_section<C: Default>(
+    title: &'static str,
+    value: &C,
+    fields: fn(&C) -> Vec<(&'static str, String)>,
+) -> Section {
+    section(title, [value, value], fields)
 }
 
 fn chain(
@@ -157,7 +187,7 @@ fn chain(
         self::step(index + 1, step, chain, config, lines);
     }
     for section in &sections(chain, effective, config) {
-        section.print(lines);
+        section.print(2, lines);
     }
 }
 
@@ -199,36 +229,14 @@ fn sections(chain: &ChainConfig, effective: &Effective, config: &Config) -> [Sec
             HealthConfig::fields,
         )
         .on(health.set()),
-        Section {
-            note: unused,
-            ..section(
-                "[latency]",
-                [latency_in_effect, &config.latency],
-                LatencyConfig::fields,
-            )
-            .on(latency.set())
-        },
+        section(
+            "[latency]",
+            [latency_in_effect, &config.latency],
+            LatencyConfig::fields,
+        )
+        .on(latency.set())
+        .noted(unused),
     ]
-}
-
-/// The section `title` of one chain, with no field set by the chain's own
-/// table: `values` holds the section the chain runs with and the gateway's,
-/// and `fields` lists the fields of either. The defaults are those of the
-/// section's type.
-fn section<C: Default>(
-    title: &'static str,
-    values: [&C; 2],
-    fields: fn(&C) -> Vec<(&'static str, String)>,
-) -> Section {
-    let [effective, gateway] = values;
-    Section {
-        title,
-        effective: fields(effective),
-        default: fields(&C::default()),
-        gateway: fields(gateway),
-        on_chain: Vec::new(),
-        note: None,
-    }
 }
 
 /// One step: its number counted from 1, its strategy, the time it may take
@@ -275,72 +283,6 @@ fn keys(written: &TargetRef, config: &Config) -> String {
     format!("{count} ({})", names.join(", "))
 }
 
-/// One routing section of a chain. Each list holds every field of the
-/// section in the same order, by the name the file uses.
-struct Section {
-    title: &'static str,
-    /// The values the chain runs with.
-    effective: Vec<(&'static str, String)>,
-    /// The defaults.
-    default: Vec<(&'static str, String)>,
-    /// The values of the gateway's section.
-    gateway: Vec<(&'static str, String)>,
-    /// The fields the chain's own table sets.
-    on_chain: Vec<&'static str>,
-    /// Why the section is not used, when it is not.
-    note: Option<&'static str>,
-}
-
-impl Section {
-    /// This section with `on_chain` as the fields the chain's own table
-    /// sets.
-    fn on(self, on_chain: Vec<&'static str>) -> Self {
-        Self { on_chain, ..self }
-    }
-
-    /// Prints the title, with a note when the section is disabled or not
-    /// used, and every field with its effective value and its marks.
-    fn print(&self, lines: &mut Lines) {
-        let disabled = self
-            .effective
-            .iter()
-            .any(|(field, value)| *field == "enabled" && value == "false");
-        let note = if disabled { Some(DISABLED) } else { self.note };
-        match note {
-            Some(note) => lines.add(2, &format!("{}  ({note})", self.title)),
-            None => lines.add(2, self.title),
-        }
-        let fields = self.effective.iter().zip(&self.default).zip(&self.gateway);
-        for (((field, value), (_, default)), (_, gateway)) in fields {
-            let marks = marks(value, default, gateway, self.on_chain.contains(field));
-            if marks.is_empty() {
-                lines.add(3, &format!("{field} = {value}"));
-            } else {
-                lines.add(3, &format!("{field} = {value}  ({})", marks.join("; ")));
-            }
-        }
-    }
-}
-
-/// The marks of a field whose effective value is `value`: the default when
-/// the value differs from it; and for a field the chain's own table sets,
-/// the gateway's value when it is neither the default nor the value, and
-/// that the chain sets it. A value without a mark is the default; one
-/// marked with the default alone comes from the gateway's section.
-fn marks(value: &str, default: &str, gateway: &str, on_chain: bool) -> Vec<String> {
-    let mut marks = Vec::new();
-    if value != default {
-        marks.push(format!("default {default}"));
-    }
-    if on_chain {
-        if gateway != value && gateway != default {
-            marks.push(format!("gateway {gateway}"));
-        }
-        marks.push(ON_CHAIN.to_owned());
-    }
-    marks
-}
-
 /// Whether anything of `chain` is ordered by latency: one of its steps, or
 /// the credentials of a provider entry one of its targets names.
 fn uses_latency(chain: &ChainConfig, config: &Config) -> bool {
@@ -354,12 +296,16 @@ fn uses_latency(chain: &ChainConfig, config: &Config) -> bool {
     })
 }
 
-/// The last line: which of the variables the file refers to are not set.
+/// The last line: which of the variables the file refers to, for a
+/// credential or a gateway key, are not set.
 fn variables(config: &Config, env: &dyn SecretSource) -> String {
-    let all: BTreeSet<&str> = config
+    let credentials = config
         .providers
         .values()
-        .flat_map(|entry| entry.credentials.iter().map(|credential| credential.name()))
+        .flat_map(|entry| entry.credentials.iter());
+    let all: BTreeSet<&str> = credentials
+        .chain(&config.server.auth.keys)
+        .map(SecretRef::name)
         .collect();
     let missing: Vec<&str> = all
         .iter()

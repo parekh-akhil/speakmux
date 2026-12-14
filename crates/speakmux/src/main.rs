@@ -27,19 +27,22 @@ enum Command {
     ///
     /// When the file is valid, the provider entries, the chains and, for
     /// every chain, the effective value of every routing switch are printed
-    /// to standard output, and the exit code is 0. A value that differs
-    /// from its default is marked "(default N)", and one that the chain's
-    /// own table sets is marked "set on this chain".
+    /// to standard output, then the gateway's own settings, and the exit
+    /// code is 0. A value that differs from its default is marked "(default
+    /// N)", and one that the chain's own table sets is marked "set on this
+    /// chain".
     ///
     /// Otherwise every problem is printed to standard error, one per line,
     /// as `file:line:column: message`, and the exit code is 1. A file that
     /// does not exist, is a directory or cannot be read is such a problem.
     ///
-    /// No secret is resolved or printed. For every credential written
-    /// `env:NAME` the report says whether the environment variable NAME is
-    /// set here. A variable that is not set is reported and is not an
-    /// error, because the check may run on another machine than the
-    /// gateway.
+    /// No secret is resolved or printed. For every credential and gateway
+    /// key written `env:NAME` the report says whether the environment
+    /// variable NAME is set here. A credential whose variable is not set is
+    /// reported and is not an error, because the check may run on another
+    /// machine than the gateway. A gateway key whose variable is not set is
+    /// an error while authentication is on, because the server could not
+    /// start without it.
     CheckConfig {
         /// The configuration file. A relative path starts at the current
         /// directory

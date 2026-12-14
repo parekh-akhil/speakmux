@@ -220,10 +220,11 @@ never compared across providers.
   gives the same result as using the dashboard.
 - Built so far: the provider entries, the chains and the routing sections (`[retry]`,
   `[fallback]`, `[health]`, `[latency]`), each of which can be set for the whole gateway and
-  overridden on one chain. Anything the loader does not understand is an error with its file,
-  line and column; nothing is ignored. `speakmux check-config` checks a file and prints what it
-  will do. [configuration.md](configuration.md) lists every field. Proxies, server settings and
-  the dashboard are not built.
+  overridden on one chain, and the gateway's own settings (`[server]`, `[server.auth]`,
+  `[chunking]`). Anything the loader does not understand is an error with its file, line and
+  column; nothing is ignored. `speakmux check-config` checks a file and prints what it will do.
+  [configuration.md](configuration.md) lists every field. Proxies, the server itself and the
+  dashboard are not built.
 - A secret is referenced as `env:NAME` and is never written in `config.toml`. A provider entry
   needs at least one such reference today, so a provider without a key (a local engine) cannot be
   configured until the local-engine milestone. A `secrets.toml` with owner-only permissions is

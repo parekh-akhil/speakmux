@@ -5,7 +5,7 @@
 
 mod config_common;
 
-use config_common::{CHAIN_BODY, STEP, chain, errors, single};
+use config_common::{CHAIN_BODY, OPEN, STEP, chain, errors, open, single};
 use speakmux_core::config::{ConfigErrorKind, Position, load};
 
 #[test]
@@ -162,7 +162,7 @@ fn base_delay_above_max_delay() {
         3,
     );
     load(
-        "[retry]\nmax_delay_ms = 300\nbase_delay_ms = 300\n",
+        &open("[retry]\nmax_delay_ms = 300\nbase_delay_ms = 300\n"),
         "config.toml",
     )
     .unwrap();
@@ -197,7 +197,7 @@ fn entry_name_with_a_forbidden_character() {
     }
     for good in ["groq", "groq-2", "my_groq", "2nd-host"] {
         let text = format!("[providers.{good}]\ncredentials = [\"env:K\"]\n");
-        load(&text, "config.toml").unwrap();
+        load(&open(&text), "config.toml").unwrap();
     }
 }
 
@@ -222,7 +222,7 @@ fn a_secret_written_in_plain_text_is_rejected_without_repeating_it() {
     let secret = "gsk_live_0123456789abcdefABCDEF";
     let text = format!("[providers.groq]\ncredentials = [\"env:GROQ_KEY\", \"{secret}\"]\n");
 
-    let all = load(&text, "config.toml").unwrap_err();
+    let all = load(&open(&text), "config.toml").unwrap_err();
     let error = single(&text, ConfigErrorKind::InvalidSecretRef, 2);
 
     assert_eq!(error.position.map(|at| at.column), Some(32));
@@ -242,22 +242,24 @@ fn a_secret_written_in_plain_text_is_rejected_without_repeating_it() {
 #[test]
 fn a_secret_where_a_list_belongs_is_rejected_without_repeating_it() {
     let secret = "gsk_live_0123456789abcdefABCDEF";
+    // Authentication is turned off first, so that nothing follows the
+    // broken line and the parser stops on it.
     let cases = [
         (
-            format!("[providers.groq]\ncredentials = \"{secret}\"\n"),
+            format!("{OPEN}[providers.groq]\ncredentials = \"{secret}\"\n"),
             ConfigErrorKind::WrongType,
         ),
         (
-            format!("[providers.groq]\ncredentials = [\"{secret}]\n"),
+            format!("{OPEN}[providers.groq]\ncredentials = [\"{secret}]\n"),
             ConfigErrorKind::Syntax,
         ),
         (
-            format!("[providers.groq]\ncredentials = {secret}\n"),
+            format!("{OPEN}[providers.groq]\ncredentials = {secret}\n"),
             ConfigErrorKind::Syntax,
         ),
     ];
     for (text, kind) in cases {
-        let error = single(&text, kind, 2);
+        let error = single(&text, kind, 4);
         assert!(!error.to_string().contains("gsk_"), "{error}");
         assert!(!format!("{error:?}").contains("gsk_"), "{error:?}");
     }
@@ -344,7 +346,7 @@ weight = 7.0
 
 #[test]
 fn an_error_prints_as_file_line_column_message() {
-    let all = load("[retry]\nmax_attempts = 0\n", "etc/config.toml").unwrap_err();
+    let all = load(&open("[retry]\nmax_attempts = 0\n"), "etc/config.toml").unwrap_err();
     let error = &all.errors()[0];
 
     assert_eq!(all.errors().len(), 1);
@@ -359,7 +361,7 @@ fn an_error_prints_as_file_line_column_message() {
 #[test]
 fn several_errors_print_one_per_line() {
     let all = load(
-        "[retry]\nmax_attempts = 0\nbase_delay_ms = 0\n",
+        &open("[retry]\nmax_attempts = 0\nbase_delay_ms = 0\n"),
         "config.toml",
     )
     .unwrap_err();

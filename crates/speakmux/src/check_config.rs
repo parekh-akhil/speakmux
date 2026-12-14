@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use speakmux_core::config::{
-    ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretSource, TargetRef, load,
-    provider_positions, target_positions,
+    ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretRef, SecretSource, TargetRef,
+    load, provider_positions, target_positions,
 };
 use speakmux_providers::registry::{self, Sides};
 
@@ -62,7 +62,12 @@ fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
 /// message`: what [`load`] refuses, and after that what the provider
 /// registry refuses of a file that loads: a provider entry whose `kind` no
 /// adapter has or whose `base_url` does not fit its kind, and a target of a
-/// chain whose provider cannot serve the kind of the chain.
+/// chain whose provider cannot serve the kind of the chain. With
+/// authentication on, a gateway key whose variable `env` does not have is a
+/// problem too, as `file: message` naming the variable, because the server
+/// could not start without it. A credential whose variable is not set is
+/// not a problem: the check may run on another machine than the gateway,
+/// and a chain can still use its other keys.
 pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<String, Vec<String>> {
     check_with(text, file, env, &registry::sides)
 }
@@ -86,6 +91,7 @@ fn check_with(
     })?;
     let mut problems = provider_problems(&config, text);
     problems.extend(side_problems(&config, text, sides));
+    problems.extend(key_problems(&config, env));
     if problems.is_empty() {
         return Ok(report(&config, env));
     }
@@ -158,6 +164,29 @@ fn wrong_side(
         )
     };
     (!served.serves(kind)).then(message)
+}
+
+/// The gateway keys whose variable `env` does not have, while
+/// authentication is on: without any one of them the server refuses to
+/// start. The problem names the variable, never a value.
+fn key_problems(config: &Config, env: &dyn SecretSource) -> Vec<Problem> {
+    let auth = &config.server.auth;
+    if !auth.enabled {
+        return Vec::new();
+    }
+    let problem = |key: &SecretRef| {
+        let message = format!(
+            "gateway key `{key}` in `[server.auth]`: environment variable `{}` is not set or is \
+             empty; authentication is on, so the server could not start",
+            key.name()
+        );
+        (None, message)
+    };
+    auth.keys
+        .iter()
+        .filter(|key| !key.is_set(env))
+        .map(problem)
+        .collect()
 }
 
 /// The problem of a file that could not be read. The message of the

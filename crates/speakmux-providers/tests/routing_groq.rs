@@ -35,6 +35,12 @@ const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
 const SPEECH: &str = "/v1/audio/speech";
 
 /// One of Groq's committed recordings.
+/// `text` with authentication off, which the default `listen` allows: the
+/// gateway's own keys play no part here.
+fn open(text: &str) -> String {
+    format!("{text}\n[server.auth]\nenabled = false\n")
+}
+
 fn recording(name: &str) -> Recording {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/groq/recordings");
     testkit::load(&dir, name).unwrap()
@@ -174,7 +180,7 @@ async fn a_rejected_key_falls_back_and_is_skipped_by_the_next_request() {
         rejecting.uri(),
         working.uri()
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     let secrets = env(&[
         ("KEY_FIRST", "zq-key-rejected"),
         ("KEY_SECOND", "zq-key-working"),
@@ -251,7 +257,7 @@ async fn a_text_to_speech_chain_returns_the_recorded_audio() {
          [[chains.speak.steps]]\ntargets = [\"speaker/canopylabs/orpheus-v1-english\"]\n",
         server.uri()
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     let chain = chain(&config, "speak", &env(&[("KEY_SPEAKER", "zq-key-speaker")]));
     let request = TtsRequest {
         model: "the-model-of-the-request".to_owned(),
@@ -315,7 +321,7 @@ async fn round_robin_over_two_keys_of_one_entry_sends_both_keys() {
          strategy = \"round_robin\"\n",
         server.uri()
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     let secrets = env(&[("KEY_ONE", "zq-key-one"), ("KEY_TWO", "zq-key-two")]);
     let chain = chain(&config, "listen", &secrets);
 
@@ -362,7 +368,7 @@ async fn a_model_the_first_provider_does_not_know_falls_back_to_the_second() {
         unknowing.uri(),
         working.uri()
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     let secrets = env(&[
         ("KEY_FIRST", "zq-key-first"),
         ("KEY_BACKUP", "zq-key-backup"),

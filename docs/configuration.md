@@ -1,11 +1,12 @@
 # Configuration
 
 speakmux reads one file, `config.toml`. It names the providers, the chains that route requests
-through them, and the switches of the routing behaviours.
+through them, the switches of the routing behaviours, and the settings of the gateway itself:
+where it listens, the keys a client must send, and whether long text is split.
 
 What exists today: the file format, its loader, and the command `speakmux check-config`, which
 checks a file and prints what it will do. There is no gateway server yet, so nothing serves
-requests from this file. Proxies and server settings are not part of the file yet.
+requests from this file. Proxies are not part of the file yet.
 
 How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
 rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
@@ -20,7 +21,10 @@ rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
   (see [Secrets](#secrets)).
 - A name of a provider entry or of a chain is 1 to 64 characters: lowercase letters, digits, `-`
   and `_`.
-- An empty file is valid. It defines no provider and no chain, and every routing section has its
+- Authentication is on unless the file turns it off, so every file says how a client proves it
+  may use the gateway: `[server.auth]` lists at least one key, or sets `enabled = false` while the
+  gateway listens on a loopback address (see [`[server.auth]`](#serverauth)). The smallest valid
+  file is that table alone; it defines no provider and no chain, and every other section has its
   defaults.
 
 ## Provider entries: `[providers.<name>]`
@@ -33,6 +37,7 @@ One table per provider entry. A chain refers to an entry by its name.
 | `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
 | `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
+| `models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | Models a request may name as `<entry>/<model>` besides those the kind's manifest lists. The kind `openai_compatible` lists none of its own |
 
 ```toml
 [providers.groq]
@@ -43,6 +48,7 @@ strategy = "round_robin"
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
 credentials = ["env:LOCAL_KEY"]
+models = ["whisper-small", "piper-en"]
 ```
 
 The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
@@ -68,6 +74,7 @@ the process that builds the providers.
   its path, and it may be written to a log. Do not put a key in the path either.
 - Loading a file does not look at the variables. `speakmux check-config` says whether each one is
   set, and never prints a value.
+- The gateway's own keys (`[server.auth]`) are references of the same form.
 - A variable that is empty or holds only spaces counts as not set.
 
 ## Chains: `[chains.<name>]`
@@ -226,6 +233,57 @@ on_auth = false
 The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 `max_delay_ms = 2000` from its own table, and the defaults for the rest of `[retry]`.
 
+## The gateway's own settings
+
+Three sections hold for the whole gateway. A chain has no table of them.
+
+The first two columns of the three tables below are checked by a test against the defaults in the
+code, as those of the routing sections are.
+
+### `[server]`
+
+How the gateway listens and answers.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `listen` | `"127.0.0.1:8080"` | An IP address and a port (`"0.0.0.0:8080"`, `"[::1]:8080"`), or `localhost` and a port. Port 0 lets the system choose | The address and port to listen on. `localhost` means `127.0.0.1` |
+| `max_request_bytes` | `26214400` | 1024 (1 KiB) to 1073741824 (1 GiB) | The largest request body accepted, in bytes. The default is 25 MiB |
+| `default_speech_format` | `"wav"` | `"wav"`, `"mp3"`, `"flac"`, `"ogg"`, `"opus"`, `"webm"`, `"m4a"`, `"pcm"` | The audio format of speech when a request names none |
+| `direct_deadline_ms` | `30000` | 1 to 86400000 | The deadline of a request that names `provider/model` directly, not a chain |
+| `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer |
+
+### `[server.auth]`
+
+The keys a client sends as `Authorization: Bearer <key>`.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`. `0.0.0.0` and `::` are not |
+| `keys` | `[]` | A list of `env:NAME`, none twice; at least one while `enabled` is `true` | The gateway's keys, each the value of an environment variable |
+
+```toml
+[server]
+listen = "0.0.0.0:8080"
+
+[server.auth]
+keys = ["env:SPEAKMUX_GATEWAY_KEY"]
+```
+
+A gateway reachable from a network always needs a key. For one that only this machine can reach:
+
+```toml
+[server.auth]
+enabled = false
+```
+
+### `[chunking]`
+
+Splitting text longer than a target accepts.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether text over a target's limit is split into pieces spoken one after another by the same target. With `false`, such text is refused for that target and the chain moves on |
+
 ## Checking a file
 
 `speakmux check-config` reads a file, checks it and prints what it will do. Without `--config` it
@@ -235,7 +293,8 @@ reads `config.toml` in the current directory. From a checkout of the repository:
 cargo run -p speakmux -- check-config --config crates/speakmux/tests/fixtures/check_config/valid.toml
 ```
 
-The report starts like this. It was printed with the first of the three variables set.
+The report starts like this. It was printed with `SPEAKMUX_CHECK_FIXTURE_KEY_1` and the gateway
+key's variable, `SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY`, set.
 
 ```text
 Providers (2)
@@ -253,6 +312,9 @@ Providers (2)
     strategy = "ordered"
     credentials (1):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
+    models (2):
+      whisper-small
+      piper-en
 
 Chains (2)
 
@@ -288,18 +350,27 @@ What the report shows:
 
 - Provider entries and chains are listed by name, in sorted order, not in the order of the file.
   The steps of a chain keep the order of the file.
-- For each provider entry: its kind, base URL and strategy, and each credential by the name of
-  its variable, with whether the variable is set where the command runs.
+- For each provider entry: its kind, base URL and strategy, each credential by the name of its
+  variable, with whether the variable is set where the command runs, and the models it lists.
 - For each chain: its kind and deadline, each step with its strategy, its time and the keys each
   target is tried with, and then the value every field of the four routing sections has for this
   chain.
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
+- Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
+  `(default N)` where it is not the default, and each gateway key by the name of its variable,
+  with whether the variable is set.
 - The last line lists the variables that are not set.
 
-A variable that is not set is reported and is not an error: the file may be checked on another
-machine than the one that will run the gateway.
+A credential whose variable is not set is reported and is not an error: the file may be checked on
+another machine than the one that will run the gateway. A gateway key whose variable is not set is
+an error while authentication is on, because the server could not start without it. The error
+names the variable:
+
+```text
+config.toml: gateway key `env:SPEAKMUX_GATEWAY_KEY` in `[server.auth]`: environment variable `SPEAKMUX_GATEWAY_KEY` is not set or is empty; authentication is on, so the server could not start
+```
 
 A file with problems prints no report. Every problem goes to standard error, one per line, as
 `file:line:column: message`:
@@ -323,7 +394,7 @@ a provider that serves the chain's kind.
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The file is valid and the report was printed |
-| 1 | The file has a problem, does not exist, is a directory or cannot be read |
+| 1 | The file has a problem, does not exist, is a directory or cannot be read, or a gateway key's variable is not set while authentication is on |
 | 2 | The command line is wrong |
 
 The command's own help lists the same:

@@ -30,6 +30,21 @@ impl AudioFormat {
     /// The sample rate [`AudioFormat::from_name`] assigns to `pcm`.
     const DEFAULT_PCM_SAMPLE_RATE: u32 = 24_000;
 
+    /// Every format that has a name, in the order of the declaration; `pcm`
+    /// at the sample rate [`AudioFormat::from_name`] gives it.
+    pub const ALL: [Self; 8] = [
+        Self::Wav,
+        Self::Mp3,
+        Self::Flac,
+        Self::Ogg,
+        Self::Opus,
+        Self::Webm,
+        Self::M4a,
+        Self::Pcm16 {
+            sample_rate: Self::DEFAULT_PCM_SAMPLE_RATE,
+        },
+    ];
+
     /// The MIME type sent with, or expected from, audio in this format.
     pub fn mime(&self) -> &'static str {
         match self {
@@ -63,19 +78,9 @@ impl AudioFormat {
     /// PCM at 24000 Hz. Any other name, including a differently cased one,
     /// returns `None`.
     pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "wav" => Some(Self::Wav),
-            "mp3" => Some(Self::Mp3),
-            "flac" => Some(Self::Flac),
-            "ogg" => Some(Self::Ogg),
-            "opus" => Some(Self::Opus),
-            "webm" => Some(Self::Webm),
-            "m4a" => Some(Self::M4a),
-            "pcm" => Some(Self::Pcm16 {
-                sample_rate: Self::DEFAULT_PCM_SAMPLE_RATE,
-            }),
-            _ => None,
-        }
+        Self::ALL
+            .into_iter()
+            .find(|format| format.extension() == name)
     }
 }
 

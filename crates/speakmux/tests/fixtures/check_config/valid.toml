@@ -1,5 +1,5 @@
 # A configuration that uses every part: two provider entries, two chains,
-# gateway sections and overrides on one chain.
+# gateway sections, overrides on one chain and the gateway's own settings.
 
 [providers.groq]
 credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1", "env:SPEAKMUX_CHECK_FIXTURE_KEY_2"]
@@ -9,6 +9,7 @@ strategy = "round_robin"
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
 credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_3"]
+models = ["whisper-small", "piper-en"]
 
 [retry]
 max_attempts = 3
@@ -47,3 +48,13 @@ targets = ["groq/canopylabs/orpheus-v1-english"]
 
 [chains.default-tts.latency]
 weight = 1.0
+
+[server]
+listen = "0.0.0.0:8080"
+max_request_bytes = 10485760
+
+[server.auth]
+keys = ["env:SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY"]
+
+[chunking]
+enabled = false

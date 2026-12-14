@@ -1,14 +1,19 @@
 //! The gateway's configuration file, `config.toml`: the provider entries, the
-//! chains and the routing sections.
+//! chains, the routing sections and the gateway's own settings (`[server]`,
+//! `[server.auth]` and `[chunking]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
-//! apply to one chain. A credential is a [`SecretRef`], a reference to an
-//! environment variable; the secret itself is read only by
+//! apply to one chain. A credential or a gateway key is a [`SecretRef`], a
+//! reference to an environment variable; the secret itself is read only by
 //! [`SecretRef::resolve`] and is never part of a configuration value.
+
+#[macro_use]
+mod section;
 
 mod chains;
 mod error;
+mod gateway;
 mod load;
 mod names;
 mod providers;
@@ -16,6 +21,7 @@ mod raw;
 mod routing;
 mod secret;
 mod sections;
+mod server;
 mod types;
 mod values;
 
@@ -29,7 +35,8 @@ pub use routing::{
     RetryConfig, RetryOverride,
 };
 pub use secret::{ProcessEnv, SecretRef, SecretSource};
+pub use server::{AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig};
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
 };
-pub use values::{MAX_COUNT, MAX_MILLIS, MIN_EXPLORE_ONE_IN};
+pub use values::{MAX_COUNT, MAX_MILLIS, MAX_REQUEST_BYTES, MIN_EXPLORE_ONE_IN, MIN_REQUEST_BYTES};

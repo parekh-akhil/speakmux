@@ -28,3 +28,6 @@ deadline_ms = 20000
 
 [[chains.listen.steps]]
 targets = ["listener/whisper", "local/whisper-small"]
+
+[server.auth]
+enabled = false

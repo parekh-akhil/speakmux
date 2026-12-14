@@ -15,6 +15,12 @@ use speakmux_providers::registry::targets;
 use wiremock::matchers::{body_string_contains, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+/// `text` with authentication off, which the default `listen` allows: the
+/// gateway's own keys play no part here.
+fn open(text: &str) -> String {
+    format!("{text}\n[server.auth]\nenabled = false\n")
+}
+
 fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs
         .iter()
@@ -56,13 +62,13 @@ async fn a_chain_over_the_registrys_targets_calls_each_key_in_the_entrys_order()
             .await;
     }
     let config = load(
-        &format!(
+        &open(&format!(
             "[providers.local]\nkind = \"openai_compatible\"\nbase_url = \"{}/v1\"\n\
              credentials = [\"env:KEY_ONE\", \"env:KEY_TWO\"]\nstrategy = \"round_robin\"\n\
              [chains.listen]\nkind = \"stt\"\ndeadline_ms = 20000\n\
              [[chains.listen.steps]]\ntargets = [\"local/whisper-of-the-step\"]\n",
             server.uri()
-        ),
+        )),
         "config.toml",
     )
     .unwrap();
@@ -102,9 +108,11 @@ async fn a_chain_over_the_registrys_targets_calls_each_key_in_the_entrys_order()
 #[test]
 fn the_providers_hold_every_entry_and_nothing_else() {
     let config = load(
-        "[providers.groq]\ncredentials = [\"env:GROQ_KEY\"]\n\
+        &open(
+            "[providers.groq]\ncredentials = [\"env:GROQ_KEY\"]\n\
          [chains.speak]\nkind = \"tts\"\ndeadline_ms = 1000\n\
          [[chains.speak.steps]]\ntargets = [\"groq/a-voice-model\"]\n",
+        ),
         "config.toml",
     )
     .unwrap();

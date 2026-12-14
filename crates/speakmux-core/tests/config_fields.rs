@@ -3,6 +3,10 @@
 //! provider entry is written.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod config_common;
+
+use config_common::open;
+
 use speakmux_core::config::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
     Position, RetryConfig, RetryOverride, load, provider_positions, target_positions,
@@ -58,7 +62,7 @@ fn the_fields_of_each_section_have_the_names_and_the_defaults_of_the_file() {
 #[test]
 fn the_fields_show_the_values_a_file_set() {
     let text = "[retry]\nenabled = false\nmax_attempts = 7\n\n[latency]\nweight = 1.0\n";
-    let config = load(text, "config.toml").unwrap();
+    let config = load(&open(text), "config.toml").unwrap();
 
     let retry = config.retry.fields();
     assert_eq!(retry[0], ("enabled", "false".to_owned()));
@@ -72,12 +76,12 @@ fn the_fields_show_the_values_a_file_set() {
     assert_eq!(latency.fields()[0], ("weight", "0.25".to_owned()));
     for (name, value) in latency.fields() {
         let written = format!("[latency]\n{name} = {value}\n");
-        assert!(load(&written, "config.toml").is_ok(), "{written}");
+        assert!(load(&open(&written), "config.toml").is_ok(), "{written}");
     }
     // Every name of a section is a key the file accepts.
     for (name, value) in retry {
         let written = format!("[retry]\n{name} = {value}\n");
-        assert!(load(&written, "config.toml").is_ok(), "{written}");
+        assert!(load(&open(&written), "config.toml").is_ok(), "{written}");
     }
 }
 
@@ -99,7 +103,7 @@ fn an_override_names_the_fields_it_sets() {
                 deadline_ms = 10\n\n[[chains.c.steps]]\ntargets = [\"p/m\"]\n\n\
                 [chains.c.fallback]\non_auth = false\n\n[chains.c.health]\n\
                 failure_threshold = 3\nenabled = true\n";
-    let config = load(text, "config.toml").unwrap();
+    let config = load(&open(text), "config.toml").unwrap();
     let chain = &config.chains["c"];
     assert_eq!(chain.fallback.set(), ["on_auth"]);
     assert_eq!(chain.health.set(), ["enabled", "failure_threshold"]);
@@ -154,7 +158,7 @@ fn a_target_is_found_where_it_is_written() {
     );
     assert_eq!(positions["a"], [vec![at(19, 23)]]);
     // The places are those of the loaded configuration.
-    let config = load(text, "config.toml").unwrap();
+    let config = load(&open(text), "config.toml").unwrap();
     for (name, chain) in &config.chains {
         let counts: Vec<usize> = chain.steps.iter().map(|step| step.targets.len()).collect();
         let found: Vec<usize> = positions[name].iter().map(Vec::len).collect();

@@ -9,6 +9,7 @@ use toml::de::{DeTable, Deserializer};
 
 use super::chains::{self, Context};
 use super::error::Findings;
+use super::gateway;
 use super::names::is_shown_name;
 use super::providers::provider;
 use super::raw::{RawConfig, RawStep};
@@ -38,7 +39,11 @@ const OVERFLOWED: &str = "integer number overflowed";
 /// column and a message that says what is allowed. Nothing is ignored: a key
 /// the configuration does not have, a value of the wrong type or out of
 /// range, a missing key, a target that names a provider the file does not
-/// configure and a credential that is not written `env:NAME` are all errors.
+/// configure, a credential or a gateway key that is not written `env:NAME`,
+/// authentication on without a gateway key (it is on unless the file turns
+/// it off, so a file needs `[server.auth]` with `keys` or with `enabled =
+/// false`), and authentication off while `listen` is not a loopback address
+/// are all errors.
 /// A message does not repeat a value or a name that may be a secret.
 ///
 /// Three kinds of problem end the reading where they are found, so they come
@@ -225,5 +230,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         fallback: gateway.fallback,
         health: gateway.health,
         latency: gateway.latency,
+        server: gateway::server(&raw.server, out),
+        chunking: gateway::chunking(&raw.chunking),
     }
 }

@@ -7,7 +7,7 @@ mod config_common;
 
 use std::time::Duration;
 
-use config_common::{CHAIN_BODY, PROVIDER, STEP, chain, errors, single};
+use config_common::{CHAIN_BODY, PROVIDER, STEP, chain, errors, open, single};
 use speakmux_core::config::{
     ConfigErrorKind, MAX_COUNT, MAX_MILLIS, MAX_MODEL_LENGTH, MAX_NAME_LENGTH, Position, TargetRef,
     load,
@@ -103,7 +103,7 @@ max_cooldown_ms = 86400000
 [latency]
 explore_one_in = 1000
 ";
-    let config = load(text, "config.toml").unwrap();
+    let config = load(&open(text), "config.toml").unwrap();
 
     assert_eq!(config.retry.max_attempts, 1000);
     assert_eq!(config.retry.max_delay(), Duration::from_hours(24));
@@ -114,7 +114,7 @@ explore_one_in = 1000
         "kind = \"stt\"\ndeadline_ms = 86400000\n",
         "targets = [\"groq/whisper\"]\ndeadline_ms = 86400000\n",
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     assert_eq!(config.chains["c"].deadline(), Duration::from_hours(24));
 }
 
@@ -153,7 +153,7 @@ fn a_provider_or_chain_name_is_at_most_64_characters() {
         "[providers.{longest}]\ncredentials = [\"env:K\"]\n[chains.{longest}]\n{CHAIN_BODY}\
          [[chains.{longest}.steps]]\ntargets = [\"{longest}/m\"]\n"
     );
-    load(&text, "config.toml").unwrap();
+    load(&open(&text), "config.toml").unwrap();
 
     let error = single(
         &format!("[providers.{too_long}]\ncredentials = [\"env:K\"]\n"),
@@ -181,7 +181,7 @@ fn a_provider_kind_follows_the_rule_for_names() {
     }
 
     let text = "[providers.groq-work]\nkind = \"groq\"\ncredentials = [\"env:K\"]\n";
-    let config = load(text, "config.toml").unwrap();
+    let config = load(&open(text), "config.toml").unwrap();
     assert_eq!(config.providers["groq-work"].kind, "groq");
 }
 
@@ -215,7 +215,7 @@ fn a_model_must_be_short_and_without_spaces_or_empty_parts() {
         &format!("groq/{longest}"),
     ] {
         let text = chain(CHAIN_BODY, &format!("targets = [\"{good}\"]\n"));
-        load(&text, "config.toml").unwrap();
+        load(&open(&text), "config.toml").unwrap();
     }
 }
 
@@ -277,7 +277,7 @@ fn the_same_target_twice_in_a_step() {
 fn the_same_target_in_two_steps_is_allowed() {
     let text = format!("{}[[chains.c.steps]]\n{STEP}", chain(CHAIN_BODY, STEP));
 
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
 
     assert_eq!(config.chains["c"].steps.len(), 2);
 }
@@ -307,8 +307,8 @@ fn a_byte_order_mark_does_not_shift_the_first_line() {
     let error = single("\u{feff}[retry]\nenabled = \n", ConfigErrorKind::Syntax, 2);
     assert_eq!(error.position.map(|at| at.column), Some(11));
 
-    load("\u{feff}", "config.toml").unwrap();
-    load("\u{feff}[retry]\nenabled = false\n", "config.toml").unwrap();
+    load(&open("\u{feff}"), "config.toml").unwrap();
+    load(&open("\u{feff}[retry]\nenabled = false\n"), "config.toml").unwrap();
 }
 
 #[test]
@@ -351,7 +351,7 @@ fn a_step_without_a_deadline_has_the_chain_deadline() {
         "{}[[chains.c.steps]]\ntargets = [\"groq/other\"]\ndeadline_ms = 400\n",
         chain(CHAIN_BODY, STEP)
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     let chain = &config.chains["c"];
 
     assert_eq!(chain.steps[0].deadline(), None);
@@ -371,7 +371,7 @@ fn a_step_deadline_is_never_above_the_chain_deadline() {
         "{}[[chains.c.steps]]\ntargets = [\"groq/other\"]\ndeadline_ms = 400\n",
         chain(CHAIN_BODY, STEP)
     );
-    let config = load(&text, "config.toml").unwrap();
+    let config = load(&open(&text), "config.toml").unwrap();
     let chain = &config.chains["c"];
     let mut step = chain.steps[1].clone();
 
@@ -422,6 +422,11 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::NoSteps => 15,
         ConfigErrorKind::Duplicate => 16,
         ConfigErrorKind::SecretNotSet => 17,
+        ConfigErrorKind::InvalidModel => 18,
+        ConfigErrorKind::InvalidAddress => 19,
+        ConfigErrorKind::UnknownFormat => 20,
+        ConfigErrorKind::NoKeys => 21,
+        ConfigErrorKind::AuthRequired => 22,
     }
 }
 
@@ -429,5 +434,5 @@ fn place(kind: ConfigErrorKind) -> usize {
 fn all_lists_every_kind_once() {
     let places: Vec<_> = ConfigErrorKind::ALL.into_iter().map(place).collect();
 
-    assert_eq!(places, (0..18).collect::<Vec<_>>());
+    assert_eq!(places, (0..23).collect::<Vec<_>>());
 }

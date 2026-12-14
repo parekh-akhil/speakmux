@@ -4,9 +4,9 @@ use toml::Spanned;
 use url::Url;
 
 use super::error::Findings;
-use super::names::entry_name;
+use super::names::{MAX_MODEL_LENGTH, entry_name, is_model};
 use super::raw::RawProvider;
-use super::values::{no_duplicates, strategy};
+use super::values::{DOUBLE_SHARE, no_duplicates, strategy};
 use super::{ConfigErrorKind, ProviderEntry, SecretRef};
 
 /// Checks one provider entry.
@@ -27,7 +27,35 @@ pub(super) fn provider(
         base_url: raw.base_url.as_ref().and_then(|raw| base_url(raw, out)),
         credentials: credentials(name, raw, out),
         strategy: strategy(raw.strategy.as_ref(), out),
+        models: models(raw, out),
     }
+}
+
+/// The models an entry lists: each follows the rule for models, none twice.
+/// No finding repeats what is written, because it may be a secret.
+fn models(raw: &RawProvider, out: &mut Findings) -> Vec<String> {
+    let found: Vec<(usize, String)> = raw
+        .models
+        .iter()
+        .filter_map(|raw| {
+            if is_model(raw.get_ref()) {
+                return Some((raw.span().start, raw.get_ref().clone()));
+            }
+            out.push(
+                raw.span().start,
+                ConfigErrorKind::InvalidModel,
+                format!(
+                    "each entry of `models` must be a model of 1 to {MAX_MODEL_LENGTH} \
+                     characters without whitespace, control characters, invisible format \
+                     characters or an empty part between two `/`; what is written here is not \
+                     shown"
+                ),
+            );
+            None
+        })
+        .collect();
+    no_duplicates(&found, "`models`", "each model is listed once", out);
+    found.into_iter().map(|(_, model)| model).collect()
 }
 
 /// The credentials of a provider: at least one, each a reference, none twice.
@@ -44,24 +72,30 @@ fn credentials(name: &Spanned<String>, raw: &RawProvider, out: &mut Findings) ->
         .map(|credentials| credentials.get_ref().as_slice())
         .unwrap_or_default()
         .iter()
-        .filter_map(|raw| Some((raw.span().start, credential(raw, out)?)))
+        .filter_map(|raw| Some((raw.span().start, reference(raw, "`credentials`", out)?)))
         .collect();
-    no_duplicates(&found, "`credentials`", out);
+    no_duplicates(&found, "`credentials`", DOUBLE_SHARE, out);
     found.into_iter().map(|(_, reference)| reference).collect()
 }
 
-/// A credential reference. The finding does not repeat what is written,
-/// because text that is not a reference may be a key.
-fn credential(raw: &Spanned<String>, out: &mut Findings) -> Option<SecretRef> {
+/// A reference to a secret, an entry of the list `list`, for example
+/// `` `credentials` ``. The finding does not repeat what is written, because
+/// text that is not a reference may be a key.
+pub(super) fn reference(
+    raw: &Spanned<String>,
+    list: &str,
+    out: &mut Findings,
+) -> Option<SecretRef> {
     let reference = SecretRef::parse(raw.get_ref());
     if reference.is_none() {
         out.push(
             raw.span().start,
             ConfigErrorKind::InvalidSecretRef,
-            "each entry of `credentials` must be written `env:NAME`, where NAME is an \
-             environment variable (letters, digits and `_`, not starting with a digit); what \
-             is written here is not shown because it may be a secret"
-                .to_owned(),
+            format!(
+                "each entry of {list} must be written `env:NAME`, where NAME is an environment \
+                 variable (letters, digits and `_`, not starting with a digit); what is written \
+                 here is not shown because it may be a secret"
+            ),
         );
     }
     reference

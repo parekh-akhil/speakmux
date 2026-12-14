@@ -8,8 +8,8 @@ use url::Url;
 
 use super::names::is_model;
 use super::{
-    FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
-    RetryConfig, RetryOverride, SecretRef,
+    ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig,
+    LatencyOverride, RetryConfig, RetryOverride, SecretRef, ServerConfig,
 };
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
@@ -28,6 +28,10 @@ pub struct Config {
     pub health: HealthConfig,
     /// `[latency]` for the whole gateway.
     pub latency: LatencyConfig,
+    /// `[server]` and `[server.auth]`.
+    pub server: ServerConfig,
+    /// `[chunking]`.
+    pub chunking: ChunkingConfig,
 }
 
 impl Config {
@@ -77,6 +81,11 @@ pub struct ProviderEntry {
     /// credentials uses the `[latency]` values of the chain being served,
     /// because a provider entry has no `[latency]` table of its own.
     pub strategy: Strategy,
+    /// The models the entry may serve besides those its kind's manifest
+    /// lists, as `models` writes them: each follows the rule for the model
+    /// of a target (see [`TargetRef::model`]), none twice. Empty when the
+    /// file writes none.
+    pub models: Vec<String>,
 }
 
 /// One `[chains.<name>]` table.
