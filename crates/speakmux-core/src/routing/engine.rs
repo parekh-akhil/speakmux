@@ -1,10 +1,12 @@
 //! The chain engine: one request through the steps and targets of a
 //! [`Chain`].
 //!
-//! The engine composes the four parts. It asks them and does what they say:
+//! The engine composes the five parts. It asks them and does what they say:
 //!
+//! - the limits of a target say whether the request may be sent to it at
+//!   all;
 //! - the selectors give the order of the targets of a step, and hear of
-//!   every outcome;
+//!   every outcome of a call;
 //! - the health tracker says which target to skip and which is worth a try
 //!   when all are skipped, and hears of every outcome with the time its
 //!   call began;
@@ -31,7 +33,14 @@
 //!
 //! 1. A target that is cooling down is skipped. That is no call, takes no
 //!    time and leaves nothing in the trace.
-//! 2. The target is called. The call is cut when the step's time is over.
+//! 2. The request is checked against the target's limits and voices
+//!    ([`limits`](super::limits)), with the chain's `[chunking]` switch. A
+//!    request over one is refused for the target without a call: the
+//!    refusal is in the trace as an attempt that took no time, and goes to
+//!    the fallback rule as in point 6. Health and the selectors do not hear
+//!    of it, because the target did nothing, and the retry policy is not
+//!    asked, because the same request would be refused again.
+//! 3. The target is called. The call is cut when the step's time is over.
 //!    A call that was cut is in the trace as a failure of kind `Timeout`,
 //!    and goes to the retry policy and the fallback rule as one. Health and
 //!    the selectors are told that it was cut, the time it was given and the
@@ -39,13 +48,13 @@
 //!    judge. Whether a failure is the provider's fault is not the engine's
 //!    to judge either: the error says so itself
 //!    ([`ProviderError::is_providers_fault`](crate::speech::ProviderError::is_providers_fault)).
-//! 3. On an answer, the request is done.
-//! 4. On a failure the retry policy is asked. If it gives a wait, the engine
+//! 4. On an answer, the request is done.
+//! 5. On a failure the retry policy is asked. If it gives a wait, the engine
 //!    waits and calls the same target again, whether or not the failure
 //!    started a cooldown for it. A wait that is over only when the step's
 //!    time is (a timer may end a little late) is followed by no call: the
 //!    failure stands as if no wait had been given.
-//! 5. Otherwise the fallback rule is asked. `Stop` ends the request with
+//! 6. Otherwise the fallback rule is asked. `Stop` ends the request with
 //!    [`ChainError::Stopped`]; `MoveOn` goes to the next target, and after
 //!    the last target of a step to the next step.
 //!
@@ -62,8 +71,10 @@
 //! If every target of every step was skipped and no call was made, the chain
 //! does not fail at once. It calls one target after all: the one whose
 //! cooldown ends soonest among those the health tracker holds to be worth a
-//! try, within the time of that target's step, with the usual retries and
-//! the usual end. If that call answers, the health tracker ends the
+//! try, within the time of that target's step, with the usual check of its
+//! limits, the usual retries and the usual end. A target refused by its
+//! limits was not skipped, so a request that one was refused for makes no
+//! such call. If that call answers, the health tracker ends the
 //! target's cooldown. If no target is worth a try, the request ends with
 //! [`ChainError::Exhausted`] and no attempt.
 

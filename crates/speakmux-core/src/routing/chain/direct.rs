@@ -73,7 +73,10 @@ impl Direct {
 /// the name of one. Each direct chain has one step with one written target,
 /// `entry/model`, which stands for one target per key of the entry, ordered
 /// by the entry's strategy; its deadline is `direct_deadline_ms` of
-/// `[server]`, and its routing sections are the gateway's.
+/// `[server]`, and its routing sections and `[chunking]` switch are the
+/// gateway's. Its target has the limits of its [`ModelInfo`], whatever
+/// `providers` knows of the same model and side, and the voices `providers`
+/// knows for the model ([`Providers::load_voices`]).
 ///
 /// A direct chain keeps the health and the latencies of its targets for
 /// itself, as any chain does: a key that a configured chain has set aside is
@@ -98,6 +101,7 @@ pub fn build_direct(
         health: config.health,
         latency: config.latency,
     };
+    let known = knowing(providers, models);
     let mut chains: BTreeMap<String, Direct> = BTreeMap::new();
     let mut errors = Vec::new();
     for (entry, listed) in models {
@@ -108,8 +112,11 @@ pub fn build_direct(
             };
             let name = target.to_string();
             let table = table(model.kind, config.server.direct_deadline_ms, target);
-            match Chain::new(&name, &table, &effective, providers) {
-                Ok(chain) => *chains.entry(name).or_default().slot(model.kind) = Some(chain),
+            match Chain::new(&name, &table, &effective, &known) {
+                Ok(chain) => {
+                    let chain = chain.with_chunking(config.chunking.enabled);
+                    *chains.entry(name).or_default().slot(model.kind) = Some(chain);
+                }
                 Err(error) => errors.push(error),
             }
         }
@@ -119,6 +126,17 @@ pub fn build_direct(
     } else {
         Err(errors)
     }
+}
+
+/// `providers` with the limits of every model of `models` known.
+fn knowing(providers: &Providers, models: &BTreeMap<String, Vec<ModelInfo>>) -> Providers {
+    models
+        .iter()
+        .fold(providers.clone(), |known, (entry, listed)| {
+            listed
+                .iter()
+                .fold(known, |known, model| known.with_model(entry, model.clone()))
+        })
 }
 
 /// The table of a direct chain: one step over `target`.

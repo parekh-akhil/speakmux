@@ -141,15 +141,20 @@ impl<'a, P, T> Run<'a, P, T> {
         }
     }
 
-    /// Runs one target with its retries. `Ok(Some(_))` is the answer,
-    /// `Ok(None)` means the chain moves on, and the error is the end of the
-    /// request because the fallback rule said to stop.
+    /// Runs one target with its retries, unless its limits refuse the
+    /// request. `Ok(Some(_))` is the answer, `Ok(None)` means the chain
+    /// moves on, and the error is the end of the request because the
+    /// fallback rule said to stop.
     async fn attempt(
         &mut self,
         pick: Pick<'a, P>,
         window: Window,
     ) -> Result<Option<Routed<T>>, ChainError> {
-        match self.call_with_retries(pick, window).await {
+        let result = match self.refusal(pick) {
+            Some(refused) => Err(refused),
+            None => self.call_with_retries(pick, window).await,
+        };
+        match result {
             Ok(value) => Ok(Some(Routed {
                 value,
                 target: pick.id.clone(),
@@ -163,6 +168,24 @@ impl<'a, P, T> Run<'a, P, T> {
                 }),
             },
         }
+    }
+
+    /// The refusal of `pick` by its limits, if the request is over one. A
+    /// refusal is in the trace as an attempt that took no time. It is not a
+    /// call: health and the selectors do not hear of it, and the retry
+    /// policy is not asked.
+    fn refusal(&mut self, pick: Pick<'a, P>) -> Option<ProviderError> {
+        let written = pick.written;
+        let refused = self
+            .call
+            .check(&written.limits, &written.voices, self.chain.chunking)
+            .err()?;
+        self.attempts.push(Attempt {
+            target: pick.id.clone(),
+            outcome: Err(refused.code()),
+            latency: Duration::ZERO,
+        });
+        Some(refused)
     }
 
     /// Calls one target until it answers or no further call can be made.

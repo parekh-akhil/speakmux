@@ -73,6 +73,21 @@ pub fn models(entry: &ProviderEntry) -> Result<Vec<ModelInfo>, RegistryErrors> {
     }
 }
 
+/// Every model the manifest of `kind` lists by its own id, with its side
+/// and limits: the models whose limits are known for an entry of the kind,
+/// whatever its `models` chooses. Empty for an unknown kind and for a kind
+/// that lists none of its own (`openai_compatible`).
+pub(super) fn known(kind: &str) -> Vec<ModelInfo> {
+    manifest(kind).map_or_else(Vec::new, |listed| {
+        listed
+            .models
+            .iter()
+            .filter(|model| model.id != CONFIGURED_BY_USER)
+            .map(ModelInfo::from)
+            .collect()
+    })
+}
+
 /// Whether `manifest` lists no models of its own.
 fn lists_no_models(manifest: &Manifest) -> bool {
     manifest

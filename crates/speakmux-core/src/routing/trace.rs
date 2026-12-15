@@ -1,5 +1,6 @@
-//! What a chain reports about one request: the calls it made, the answer and
-//! the target that gave it, or why there is no answer.
+//! What a chain reports about one request: the calls it made and the
+//! targets it refused, the answer and the target that gave it, or why there
+//! is no answer.
 
 use std::fmt;
 use std::time::Duration;
@@ -8,16 +9,19 @@ use super::target::TargetId;
 use crate::config::ChainKind;
 use crate::speech::ProviderError;
 
-/// One call to one target.
+/// One call to one target, or one target refused without a call because
+/// the request is over one of its limits
+/// ([`limits`](super::limits)).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attempt {
-    /// The target that was called.
+    /// The target that was called or refused.
     pub target: TargetId,
     /// `Ok` when the target answered, otherwise the stable code of its error
-    /// ([`ProviderError::code`]). The provider's own message is not kept.
+    /// ([`ProviderError::code`]) or of the refusal. The provider's own
+    /// message is not kept.
     pub outcome: Result<(), &'static str>,
     /// How long the call took. For a call that a deadline cut, the time
-    /// until it was cut.
+    /// until it was cut; for a refusal, zero.
     pub latency: Duration,
 }
 
@@ -28,8 +32,8 @@ pub struct Routed<T> {
     pub value: T,
     /// The target that answered.
     pub target: TargetId,
-    /// Every call made for the request, in order. The last one is the call
-    /// that answered.
+    /// Every call made and every target refused for the request, in order.
+    /// The last one is the call that answered.
     pub attempts: Vec<Attempt>,
 }
 
@@ -44,21 +48,21 @@ pub enum ChainError {
     /// A target failed and the fallback rule of the chain did not allow
     /// another one to be tried.
     Stopped {
-        /// The error of the last call.
+        /// The error of the last call, or the refusal of the last target.
         error: ProviderError,
-        /// Every call made for the request, in order.
+        /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,
     },
-    /// Every target that could be tried was tried and failed. When
-    /// `attempts` is empty no call was made at all: every target is set
-    /// aside because its provider rejected its key.
+    /// Every target that could be tried was tried and failed or was
+    /// refused. When `attempts` is empty no call was made at all: every
+    /// target is set aside because its provider rejected its key.
     Exhausted {
-        /// Every call made for the request, in order.
+        /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,
     },
     /// The deadline of the chain passed before a target answered.
     Deadline {
-        /// Every call made for the request, in order.
+        /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,
     },
     /// The request is not of the kind the chain serves: speech to text was
@@ -88,7 +92,8 @@ impl ChainError {
         }
     }
 
-    /// Every call made for the request, in order. Empty when none was made.
+    /// Every call made and every target refused for the request, in order.
+    /// Empty when there was neither.
     #[must_use]
     pub fn attempts(&self) -> &[Attempt] {
         match self {

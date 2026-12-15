@@ -6,6 +6,7 @@ use speakmux_core::config::{Config, ProviderEntry, SecretSource, Strategy};
 use speakmux_core::routing::chain::{Provider, Providers};
 use speakmux_core::speech::{ProviderContext, http_client};
 
+use super::models::known;
 use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
 
 /// The built providers of a configuration: for each provider entry, one
@@ -20,9 +21,11 @@ pub struct Targets {
     entries: BTreeMap<String, Entry>,
 }
 
-/// The providers of one entry, and the order the entry wants among them.
+/// The providers of one entry, the order the entry wants among them and
+/// the entry's kind.
 #[derive(Debug, Clone)]
 struct Entry {
+    kind: String,
     strategy: Strategy,
     built: Vec<Built>,
 }
@@ -46,6 +49,14 @@ impl Targets {
     /// ([`Chain::from_config`](speakmux_core::routing::chain::Chain::from_config)): every
     /// entry under its name, with the entry's `strategy` and one provider
     /// per credential, in the order of the entry's credentials.
+    ///
+    /// Each entry carries the limits of every model its kind's manifest
+    /// lists ([`Providers::with_model`]), so that a chain checks a request
+    /// against them before it calls a target, whether the entry's `models`
+    /// names the model or not. A model the manifest does not list, and every
+    /// model of a kind that lists none (`openai_compatible`), has no limits.
+    /// Voices are not asked for here: that takes a call to each provider
+    /// ([`Providers::load_voices`]).
     #[must_use]
     pub fn providers(&self) -> Providers {
         self.entries
@@ -59,7 +70,12 @@ impl Targets {
                         tts: built.tts.clone(),
                     })
                     .collect();
-                providers.with(name, entry.strategy, credentials)
+                let with_entry = providers.with(name, entry.strategy, credentials);
+                known(&entry.kind)
+                    .into_iter()
+                    .fold(with_entry, |providers, model| {
+                        providers.with_model(name, model)
+                    })
             })
     }
 }
@@ -94,6 +110,7 @@ pub fn targets(config: &Config, env: &dyn SecretSource) -> Result<Targets, Regis
                 errors.push(error.about(name));
             });
             let entry = Entry {
+                kind: entry.kind.clone(),
                 strategy: entry.strategy,
                 built,
             };
