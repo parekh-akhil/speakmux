@@ -25,7 +25,11 @@
 //! - `POST /v1/audio/speech` speaks text through a chain or a
 //!   `provider/model`, as the OpenAI API does ([`tts`]), with the same
 //!   headers.
-//! - Every other request needs a gateway key while authentication is on
+//! - `GET /v1/models` lists the chains and every `provider/model`, and
+//!   `GET /v1/models/{model}` gives one of them ([`models`]).
+//! - `GET /v1/audio/voices?model=` lists the voices of a text-to-speech
+//!   model ([`voices`]).
+//! - Every request but `/health` needs a gateway key while authentication is on
 //!   ([`auth`]).
 //! - A body over `max_request_bytes`, a path no endpoint has and a method
 //!   the endpoint of a path does not answer get error answers in the OpenAI
@@ -57,10 +61,12 @@ pub mod headers;
 mod listen;
 pub mod log;
 mod model;
+pub mod models;
 mod routed;
 mod start;
 pub mod stt;
 pub mod tts;
+pub mod voices;
 
 use std::fmt;
 use std::future::Future;

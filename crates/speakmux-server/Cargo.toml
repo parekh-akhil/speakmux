@@ -21,6 +21,7 @@ speakmux-providers = { path = "../speakmux-providers" }
 subtle.workspace = true
 tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true

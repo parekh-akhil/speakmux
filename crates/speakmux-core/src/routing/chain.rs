@@ -11,7 +11,7 @@ mod build;
 mod direct;
 mod providers;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -301,6 +301,25 @@ impl Chain {
             Steps::Stt(steps) => of(steps),
             Steps::Tts(steps) => of(steps),
         }
+    }
+
+    /// The voices of each written target of a text-to-speech chain, in the
+    /// order of the configuration, each target once, under its first
+    /// credential: the lists a request's voice is checked against. A list is
+    /// empty when none is known, and then the voice is not checked. A
+    /// speech-to-text chain gives nothing.
+    #[must_use]
+    pub fn voices(&self) -> Vec<(&TargetId, &[Voice])> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Vec::new();
+        };
+        let mut seen = BTreeSet::new();
+        steps
+            .iter()
+            .flat_map(|step| step.keys.iter().zip(&step.written))
+            .filter(|(key, _)| seen.insert((&key.provider, &key.model)))
+            .map(|(key, written)| (key, written.voices.as_slice()))
+            .collect()
     }
 
     /// Whether the chain would call `target` at `now` or skip it because it

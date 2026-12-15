@@ -125,8 +125,9 @@ Cargo workspace **(call)**:
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
 Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
-keys, `/health`, `POST /v1/audio/transcriptions`, `POST /v1/audio/speech` and graceful shutdown, and the `speakmux` binary
-with `check-config` and `serve`. `speakmux-local` does not exist yet, and the helpers that decode
+keys, `/health`, `POST /v1/audio/transcriptions`, `POST /v1/audio/speech`, `GET /v1/models`,
+`GET /v1/audio/voices` and graceful shutdown, and the `speakmux` binary with `check-config` and
+`serve`. `speakmux-local` does not exist yet, and the helpers that decode
 and resample audio are not written.
 
 ### 5.1 Public API

@@ -225,6 +225,12 @@ async fn a_path_no_route_has_is_not_written() {
     }
     let without_key = client().get(gateway.url("/zq-path-marker")).send().await;
     answers.push(seen(without_key.unwrap()).await);
+    for path in ["/v1/models/zq-path-marker", "/v1/audio/voices?model=listen"] {
+        let request = client()
+            .get(gateway.url(path))
+            .header("authorization", format!("Bearer {KEY}"));
+        request.send().await.unwrap();
+    }
     let wrong_method = client()
         .get(gateway.url("/v1/audio/speech"))
         .header("authorization", format!("Bearer {KEY}"));
@@ -248,6 +254,8 @@ async fn a_path_no_route_has_is_not_written() {
             "(other)",
             "(other)",
             "(other)",
+            "/v1/models/{model}",
+            "/v1/audio/voices",
             "/v1/audio/speech"
         ]
     );

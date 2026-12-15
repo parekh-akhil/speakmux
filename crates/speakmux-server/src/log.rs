@@ -43,12 +43,17 @@ use axum::response::Response;
 use speakmux_core::routing::trace::Attempt;
 
 use crate::headers::shown_model;
+use crate::models::ONE_MODEL;
 
 /// The target of the request lines, by which a subscriber can choose them.
 pub const TARGET: &str = "speakmux::request";
 
 /// The target of the attempt lines.
 pub const ATTEMPT_TARGET: &str = "speakmux::attempt";
+
+/// What a request line writes for `GET /v1/models/{model}`: the model is
+/// its own field of the line.
+const ONE_MODEL_LOGGED: &str = "/v1/models/{model}";
 
 /// What a request line writes for a path no route of the server has.
 pub const OTHER_PATH: &str = "(other)";
@@ -86,7 +91,10 @@ pub(crate) async fn log_request(
 ) -> Response {
     let method = request.method().clone();
     let route = request.extensions().get::<MatchedPath>().cloned();
-    let path = route.as_ref().map_or(OTHER_PATH, MatchedPath::as_str);
+    let path = match route.as_ref().map_or(OTHER_PATH, MatchedPath::as_str) {
+        ONE_MODEL => ONE_MODEL_LOGGED,
+        path => path,
+    };
     let began = Instant::now();
     let mut response = next.run(request).await;
     let latency_ms = millis(began.elapsed());

@@ -17,8 +17,10 @@ use crate::body::{limit_length, read_whole};
 use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::log::{Logging, log_request};
+use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
+use crate::voices::{VOICES, voices};
 
 /// The path of the health check, which needs no key.
 pub const HEALTH: &str = "/health";
@@ -35,6 +37,8 @@ struct Shared {
     keys: Option<Arc<GatewayKeys>>,
     server: ServerConfig,
     max_body: usize,
+    /// When the state was made, in seconds since 1970.
+    started: u64,
 }
 
 impl AppState {
@@ -55,6 +59,7 @@ impl AppState {
             keys: keys.map(Arc::new),
             server,
             max_body,
+            started: unix_now(),
         }))
     }
 
@@ -68,6 +73,23 @@ impl AppState {
     #[must_use]
     pub fn direct(&self, name: &str) -> Option<&Direct> {
         self.0.direct.get(name)
+    }
+
+    /// Every configured chain with its name, in the order of the names.
+    pub(crate) fn chains(&self) -> impl Iterator<Item = (&str, &Chain)> {
+        let chains = self.0.chains.iter();
+        chains.map(|(name, chain)| (name.as_str(), chain))
+    }
+
+    /// Every `provider/model` served directly, in the order of the names.
+    pub(crate) fn directs(&self) -> impl Iterator<Item = (&str, &Direct)> {
+        let direct = self.0.direct.iter();
+        direct.map(|(name, direct)| (name.as_str(), direct))
+    }
+
+    /// When the server started, in seconds since 1970.
+    pub(crate) fn started(&self) -> u64 {
+        self.0.started
     }
 
     /// The settings of `[server]`.
@@ -108,7 +130,10 @@ impl std::fmt::Debug for AppState {
 /// answer 405, both in the OpenAI error shape.
 ///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
-/// ([`stt`](crate::stt)) and `POST /v1/audio/speech` ([`tts`](crate::tts)).
+/// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),
+/// `GET /v1/models` and `GET /v1/models/{model}`
+/// ([`models`](crate::models)), and `GET /v1/audio/voices`
+/// ([`voices`](crate::voices)).
 pub fn app(state: AppState) -> Router {
     let logging = Logging {
         provider_messages: state.server().log_provider_messages,
@@ -117,6 +142,9 @@ pub fn app(state: AppState) -> Router {
         .route(HEALTH, get(health))
         .route(TRANSCRIPTIONS, post(transcriptions))
         .route(SPEECH, post(speech))
+        .route(MODELS, get(models::list))
+        .route(ONE_MODEL, get(models::one))
+        .route(VOICES, get(voices))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(DefaultBodyLimit::max(state.0.max_body))
