@@ -22,6 +22,9 @@
 //! - `POST /v1/audio/transcriptions` transcribes a clip through a chain or
 //!   a `provider/model`, as the OpenAI API does ([`stt`]), with headers
 //!   that say how the request was routed ([`headers`]).
+//! - `POST /v1/audio/speech` speaks text through a chain or a
+//!   `provider/model`, as the OpenAI API does ([`tts`]), with the same
+//!   headers.
 //! - Every other request needs a gateway key while authentication is on
 //!   ([`auth`]).
 //! - A body over `max_request_bytes`, a path no endpoint has and a method
@@ -51,6 +54,7 @@ pub mod log;
 mod model;
 mod start;
 pub mod stt;
+pub mod tts;
 
 use std::fmt;
 use std::future::Future;

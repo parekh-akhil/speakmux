@@ -18,6 +18,7 @@ use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::log::log_request;
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
+use crate::tts::{SPEECH, speech};
 
 /// The path of the health check, which needs no key.
 pub const HEALTH: &str = "/health";
@@ -104,12 +105,13 @@ impl std::fmt::Debug for AppState {
 /// otherwise). A path no route has gets 404 and a method its route does not
 /// answer 405, both in the OpenAI error shape.
 ///
-/// The endpoints: `GET /health` and `POST /v1/audio/transcriptions`
-/// ([`stt`](crate::stt)).
+/// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
+/// ([`stt`](crate::stt)) and `POST /v1/audio/speech` ([`tts`](crate::tts)).
 pub fn app(state: AppState) -> Router {
     let mut router = Router::new()
         .route(HEALTH, get(health))
         .route(TRANSCRIPTIONS, post(transcriptions))
+        .route(SPEECH, post(speech))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(DefaultBodyLimit::max(state.0.max_body))
