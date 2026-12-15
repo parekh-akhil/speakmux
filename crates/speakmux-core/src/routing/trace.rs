@@ -41,8 +41,9 @@ pub struct Routed<T> {
 ///
 /// It prints without anything a provider said, except
 /// [`Stopped`](Self::Stopped), which prints the provider's own message; an
-/// adapter keeps credentials and request URLs out of that message. The other
-/// messages name targets and stable codes and nothing else.
+/// adapter keeps credentials and request URLs out of that message.
+/// [`Refused`](Self::Refused) prints the fixed message of the refusal. The
+/// other messages name targets and stable codes and nothing else.
 #[derive(Debug, Clone)]
 pub enum ChainError {
     /// A target failed and the fallback rule of the chain did not allow
@@ -53,8 +54,18 @@ pub enum ChainError {
         /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,
     },
+    /// No call was made, and every target the request reached was refused by
+    /// its limits ([`limits`](super::limits)): no retry can help, so the
+    /// request ends with the refusal. When the refusals differ, `error` is
+    /// the first of them.
+    Refused {
+        /// The first refusal, whose fixed message names the limit.
+        error: ProviderError,
+        /// Every target refused, in order: one attempt for each.
+        attempts: Vec<Attempt>,
+    },
     /// Every target that could be tried was tried and failed or was
-    /// refused. When `attempts` is empty no call was made at all: every
+    /// refused, and at least one call was made, or none at all. When `attempts` is empty no call was made at all: every
     /// target is set aside because its provider rejected its key.
     Exhausted {
         /// Every call made and every target refused, in order.
@@ -78,14 +89,15 @@ pub enum ChainError {
 
 impl ChainError {
     /// The stable gateway error code: the provider's own code for
-    /// [`Stopped`](Self::Stopped), `chain_exhausted` for
+    /// [`Stopped`](Self::Stopped), the refusal's code for
+    /// [`Refused`](Self::Refused), `chain_exhausted` for
     /// [`Exhausted`](Self::Exhausted), `provider_timeout` for
     /// [`Deadline`](Self::Deadline) and `chain_kind_mismatch` for
     /// [`WrongKind`](Self::WrongKind).
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Stopped { error, .. } => error.code(),
+            Self::Stopped { error, .. } | Self::Refused { error, .. } => error.code(),
             Self::Exhausted { .. } => "chain_exhausted",
             Self::Deadline { .. } => "provider_timeout",
             Self::WrongKind { .. } => "chain_kind_mismatch",
@@ -98,6 +110,7 @@ impl ChainError {
     pub fn attempts(&self) -> &[Attempt] {
         match self {
             Self::Stopped { attempts, .. }
+            | Self::Refused { attempts, .. }
             | Self::Exhausted { attempts }
             | Self::Deadline { attempts } => attempts,
             Self::WrongKind { .. } => &[],
@@ -108,7 +121,7 @@ impl ChainError {
 impl fmt::Display for ChainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Stopped { error, .. } => write!(f, "{error}"),
+            Self::Stopped { error, .. } | Self::Refused { error, .. } => write!(f, "{error}"),
             Self::Exhausted { attempts } if attempts.is_empty() => f.write_str(
                 "no target of the chain could be tried: every key was rejected by its provider \
                  and is set aside",
@@ -134,7 +147,7 @@ impl fmt::Display for ChainError {
 impl std::error::Error for ChainError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Stopped { error, .. } => Some(error),
+            Self::Stopped { error, .. } | Self::Refused { error, .. } => Some(error),
             Self::Exhausted { .. } | Self::Deadline { .. } | Self::WrongKind { .. } => None,
         }
     }

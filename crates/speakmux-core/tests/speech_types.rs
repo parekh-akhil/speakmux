@@ -50,6 +50,49 @@ fn from_name_rejects_unknown_and_wrongly_cased_names() {
 }
 
 #[test]
+fn manifest_names_are_the_one_table_of_format_names() {
+    let table = [
+        ("wav", AudioFormat::Wav),
+        ("mp3", AudioFormat::Mp3),
+        ("mpeg", AudioFormat::Mp3),
+        ("mpga", AudioFormat::Mp3),
+        ("m4a", AudioFormat::M4a),
+        ("mp4", AudioFormat::M4a),
+        ("flac", AudioFormat::Flac),
+        ("ogg", AudioFormat::Ogg),
+        ("opus", AudioFormat::Opus),
+        ("webm", AudioFormat::Webm),
+        ("pcm", AudioFormat::Pcm16 { sample_rate: 24000 }),
+    ];
+    for (name, format) in table {
+        assert_eq!(
+            AudioFormat::from_manifest_name(name),
+            Some(format),
+            "{name}"
+        );
+        assert!(format.manifest_names().contains(&name), "{name}");
+    }
+    let every: usize = AudioFormat::ALL
+        .iter()
+        .map(|format| format.manifest_names().len())
+        .sum();
+    assert_eq!(every, table.len());
+    // A format's extension is always one of its manifest names.
+    for (name, format, _) in NAMED {
+        assert!(format.manifest_names().contains(&name), "{name}");
+    }
+    let pcm = AudioFormat::Pcm16 { sample_rate: 16000 };
+    assert_eq!(pcm.manifest_names(), ["pcm"]);
+}
+
+#[test]
+fn from_manifest_name_rejects_unknown_and_wrongly_cased_names() {
+    for name in ["aac", "MP3", "Mpga", "", ".wav", "wave", "pcm16"] {
+        assert_eq!(AudioFormat::from_manifest_name(name), None, "{name}");
+    }
+}
+
+#[test]
 fn pcm_keeps_its_own_sample_rate_in_the_extension() {
     let pcm = AudioFormat::Pcm16 { sample_rate: 16000 };
     assert_eq!(pcm.extension(), "pcm");

@@ -21,7 +21,7 @@ async fn a_request_for_the_other_kind_of_chain_is_an_error_and_calls_nothing() {
     let providers = providers(&[("one", &[&a])]);
     let stt = stt_chain(vec![ordered(&["one/m"])], &effective(), &providers);
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["one/voice-model"])]);
-    let tts = Chain::new("speak", &config, &effective(), &providers).unwrap();
+    let tts = Chain::new("speak", &config, &effective(), &providers, true).unwrap();
 
     let wrong = stt.synthesize(tts_request(), &FULL).await.unwrap_err();
     assert!(
@@ -68,7 +68,7 @@ async fn text_to_speech_goes_through_the_same_loop() {
     let b = Fake::new("b", [ok_after(5)]);
     let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["one/v", "two/w"])]);
-    let chain = Chain::new("speak", &config, &effective(), &providers).unwrap();
+    let chain = Chain::new("speak", &config, &effective(), &providers, true).unwrap();
     let start = Instant::now();
 
     let routed = chain.synthesize(tts_request(), &FULL).await.unwrap();

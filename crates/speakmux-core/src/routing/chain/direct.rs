@@ -112,9 +112,9 @@ pub fn build_direct(
             };
             let name = target.to_string();
             let table = table(model.kind, config.server.direct_deadline_ms, target);
-            match Chain::new(&name, &table, &effective, &known) {
+            let chunking = config.chunking.enabled;
+            match Chain::new(&name, &table, &effective, &known, chunking) {
                 Ok(chain) => {
-                    let chain = chain.with_chunking(config.chunking.enabled);
                     *chains.entry(name).or_default().slot(model.kind) = Some(chain);
                 }
                 Err(error) => errors.push(error),

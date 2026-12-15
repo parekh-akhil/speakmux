@@ -13,21 +13,9 @@
 //! # Format names
 //!
 //! A manifest names formats by file extension. An [`AudioFormat`] matches a
-//! list that holds any of its names:
-//!
-//! | Format | Names |
-//! | --- | --- |
-//! | `Wav` | `wav` |
-//! | `Mp3` | `mp3`, `mpeg`, `mpga` |
-//! | `M4a` | `m4a`, `mp4` |
-//! | `Flac` | `flac` |
-//! | `Ogg` | `ogg` |
-//! | `Opus` | `opus` |
-//! | `Webm` | `webm` |
-//! | `Pcm16` | `pcm` |
-//!
-//! Names are compared exactly, as the manifest checker writes them: in
-//! lower case.
+//! list that holds any of its names, by the one table of
+//! [`AudioFormat::manifest_names`]; the manifest checker refuses a name
+//! outside it.
 
 use std::time::Duration;
 
@@ -168,23 +156,10 @@ pub fn check_tts(
 /// Whether `format` is in `names`; an empty list holds every format.
 fn listed(names: &[String], format: AudioFormat) -> bool {
     names.is_empty()
-        || format_names(format)
+        || format
+            .manifest_names()
             .iter()
             .any(|name| names.iter().any(|listed| listed == name))
-}
-
-/// The names a manifest may give `format`: the table of the module.
-fn format_names(format: AudioFormat) -> &'static [&'static str] {
-    match format {
-        AudioFormat::Wav => &["wav"],
-        AudioFormat::Mp3 => &["mp3", "mpeg", "mpga"],
-        AudioFormat::M4a => &["m4a", "mp4"],
-        AudioFormat::Flac => &["flac"],
-        AudioFormat::Ogg => &["ogg"],
-        AudioFormat::Opus => &["opus"],
-        AudioFormat::Webm => &["webm"],
-        AudioFormat::Pcm16 { .. } => &["pcm"],
-    }
 }
 
 fn refusal(kind: ErrorKind, message: &'static str) -> ProviderError {

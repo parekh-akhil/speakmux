@@ -2,18 +2,22 @@
 //! kind's manifest, and their voice lists, so a chain refuses a request a
 //! target cannot take before anything is sent.
 //!
-//! Every request here is refused, so no test reaches the network.
+//! No test reaches the network: a request is refused, or goes to a server
+//! on the loopback address.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::BTreeMap;
 
 use bytes::Bytes;
-use speakmux_core::config::load;
+use serde_json::json;
+use speakmux_core::config::{ChainKind, load};
 use speakmux_core::routing::chain::{Chain, build_direct};
 use speakmux_core::routing::time::FixedJitter;
 use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::{AudioFormat, AudioInput, SttDetail, SttRequest, TtsRequest};
 use speakmux_providers::registry::{direct_models, targets};
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const FULL: FixedJitter = FixedJitter(1.0);
 
@@ -84,7 +88,9 @@ fn speech(voice: &str, format: AudioFormat) -> TtsRequest {
 }
 
 /// A configured chain gets the manifest's limits for each model it names,
-/// also for one the entry's `stt_models` leaves out.
+/// also for one the entry's `stt_models` leaves out. A clip over Groq's
+/// upload limit ends with `input_too_large`: no call was made, and no retry
+/// could help.
 #[tokio::test]
 async fn a_configured_chain_has_the_manifests_limits() {
     let config = load(TEXT, "config.toml").unwrap();
@@ -93,7 +99,7 @@ async fn a_configured_chain_has_the_manifests_limits() {
 
     let error = chain.transcribe(oversized(), &FULL).await.unwrap_err();
 
-    assert_eq!(error.code(), "chain_exhausted");
+    assert_eq!(error.code(), "input_too_large");
     assert_eq!(
         outcomes(error.attempts()),
         [
@@ -118,7 +124,7 @@ async fn groqs_voices_and_formats_are_checked() {
     let configured = Chain::from_config(&config, "speak", &providers).unwrap();
     let direct = build_direct(&config, &providers, &listed).unwrap();
     let english = direct[&format!("groq/{ENGLISH}")]
-        .get(speakmux_core::config::ChainKind::Tts)
+        .get(ChainKind::Tts)
         .unwrap();
 
     for chain in [&configured, english] {
@@ -139,4 +145,53 @@ async fn groqs_voices_and_formats_are_checked() {
             [(format!("groq/{ENGLISH}"), "unsupported_format")]
         );
     }
+}
+
+/// An `openai_compatible` model has no limits: neither a clip over Groq's
+/// upload limit in a format Groq refuses, nor long text, is refused before
+/// the call, and the text is sent whole.
+#[tokio::test]
+async fn an_openai_compatible_target_is_never_refused_by_the_limits() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/audio/transcriptions"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "text": "heard" })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/audio/speech"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"ID3-audio".to_vec()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let text = format!(
+        "[providers.local]\nkind = \"openai_compatible\"\nbase_url = \"{}/v1\"\n\
+         credentials = [\"env:K1\"]\nstt_models = [\"m\"]\ntts_models = [\"v\"]\n\
+         [server.auth]\nenabled = false\n",
+        server.uri()
+    );
+    let config = load(&text, "config.toml").unwrap();
+    let listed = direct_models(&config).unwrap();
+    let providers = targets(&config, &env()).unwrap().providers();
+    let direct = build_direct(&config, &providers, &listed).unwrap();
+    let listen = direct["local/m"].get(ChainKind::Stt).unwrap();
+    let speak = direct["local/v"].get(ChainKind::Tts).unwrap();
+
+    let clip = SttRequest {
+        audio: AudioInput {
+            format: AudioFormat::Opus,
+            ..oversized().audio
+        },
+        ..oversized()
+    };
+    let heard = listen.transcribe(clip, &FULL).await.unwrap();
+    let long = TtsRequest {
+        input: "Speak this sentence. ".repeat(2_000),
+        ..speech("any-voice", AudioFormat::Mp3)
+    };
+    let spoken = speak.synthesize(long, &FULL).await.unwrap();
+
+    assert_eq!(outcomes(&heard.attempts), [("local/m".to_owned(), "ok")]);
+    assert_eq!(outcomes(&spoken.attempts), [("local/v".to_owned(), "ok")]);
 }

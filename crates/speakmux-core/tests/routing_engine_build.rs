@@ -22,7 +22,7 @@ fn build(
     providers: &Providers,
 ) -> Result<Chain, ChainBuildError> {
     let config = chain_config(kind, 1_000, vec![ordered(targets)]);
-    Chain::new("c", &config, &effective(), providers)
+    Chain::new("c", &config, &effective(), providers, true)
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_chain_without_a_target_cannot_be_built() {
     );
 
     for config in [no_steps, empty_step] {
-        let error = Chain::new("c", &config, &effective(), &providers).unwrap_err();
+        let error = Chain::new("c", &config, &effective(), &providers, true).unwrap_err();
         assert_eq!(
             error,
             ChainBuildError::NoTargets {

@@ -27,7 +27,7 @@ use super::limits::Limits;
 use super::retry::RetryPolicy;
 use super::select::Selector;
 use super::target::TargetId;
-use crate::config::{ChainConfig, ChainKind, ChunkingConfig, Config, Effective, MAX_MILLIS};
+use crate::config::{ChainConfig, ChainKind, Config, Effective, MAX_MILLIS};
 use crate::speech::{SttProvider, TtsProvider, Voice};
 
 /// The longest deadline a configuration file may hold. A longer one, built
@@ -205,12 +205,13 @@ impl Chain {
         };
         let table = config.chains.get(name).ok_or_else(unknown)?;
         let effective = config.effective(name).ok_or_else(unknown)?;
-        let chain = Self::new(name, table, &effective, providers)?;
-        Ok(chain.with_chunking(config.chunking.enabled))
+        Self::new(name, table, &effective, providers, config.chunking.enabled)
     }
 
     /// Builds the chain named `name` from its table `config`, the routing
-    /// sections `effective` that apply to it and the built `providers`. A
+    /// sections `effective` that apply to it, the built `providers` and the
+    /// `[chunking]` switch `chunking`: whether text over a target's
+    /// `max_chars` may be spoken in pieces, or is refused for that target. A
     /// caller that has a whole configuration uses
     /// [`from_config`](Self::from_config), which cannot pair a table with
     /// the sections of another chain.
@@ -221,8 +222,7 @@ impl Chain {
     /// gives, and a written target stands for the targets
     /// [`expand`](super::target::expand) gives: the same two rules a report on the
     /// configuration uses. The limits and voices of each target are those
-    /// `providers` knows; `[chunking]` is on, its default, until
-    /// [`with_chunking`](Self::with_chunking) says otherwise.
+    /// `providers` knows.
     ///
     /// # Errors
     ///
@@ -236,6 +236,7 @@ impl Chain {
         config: &ChainConfig,
         effective: &Effective,
         providers: &Providers,
+        chunking: bool,
     ) -> Result<Self, ChainBuildError> {
         let deadline = config.deadline().min(LONGEST_DEADLINE);
         let build = Build {
@@ -256,17 +257,8 @@ impl Chain {
             retry: RetryPolicy::new(&effective.retry),
             fallback: FallbackRule::new(&effective.fallback),
             health: HealthTracker::new(&effective.health),
-            chunking: ChunkingConfig::default().enabled,
+            chunking,
         })
-    }
-
-    /// The chain with `[chunking]` switched on or off: whether text over a
-    /// target's `max_chars` may be spoken in pieces, or is refused for that
-    /// target.
-    #[must_use]
-    pub fn with_chunking(mut self, enabled: bool) -> Self {
-        self.chunking = enabled;
-        self
     }
 
     /// The name of the chain in the configuration.

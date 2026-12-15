@@ -10,7 +10,7 @@ use crate::routing::call::Call;
 use crate::routing::chain::{Chain, Step};
 use crate::routing::fallback::Outcome;
 use crate::routing::health::State;
-use crate::routing::pick::{Pick, written};
+use crate::routing::pick::{Pick, Unit, written};
 use crate::routing::time::Jitter;
 use crate::routing::trace::{Attempt, ChainError, Routed};
 use crate::speech::{ErrorKind, ProviderError};
@@ -60,6 +60,9 @@ pub(super) struct Run<'a, P, T> {
     /// Whether a target was called: a refusal by the limits is in
     /// `attempts` and is no call.
     called: bool,
+    /// The first refusal by the limits, which ends a request in which no
+    /// call was made.
+    refused: Option<ProviderError>,
     skipped: Vec<Skipped<'a, P>>,
 }
 
@@ -74,6 +77,7 @@ impl<'a, P, T> Run<'a, P, T> {
             end: now + chain.deadline,
             attempts: Vec::new(),
             called: false,
+            refused: None,
             skipped: Vec::new(),
         }
     }
@@ -116,6 +120,18 @@ impl<'a, P, T> Run<'a, P, T> {
             if self.now >= window.end {
                 break;
             }
+            // A written target its limits refuse is not reached either.
+            if let Some(refused) = self.refusal(&unit) {
+                match self.chain.fallback.after(&refused) {
+                    Outcome::MoveOn => continue,
+                    Outcome::Stop => {
+                        return Err(ChainError::Stopped {
+                            error: refused,
+                            attempts: std::mem::take(&mut self.attempts),
+                        });
+                    }
+                }
+            }
             for pick in unit.credentials(self.jitter) {
                 match self.next(pick, window) {
                     Next::Call => {}
@@ -147,22 +163,18 @@ impl<'a, P, T> Run<'a, P, T> {
         }
     }
 
-    /// Runs one target with its retries, unless its limits refuse the
-    /// request. `Ok(Some(_))` is the answer, `Ok(None)` means the chain
-    /// moves on, and the error is the end of the request because the
-    /// fallback rule said to stop.
+    /// Runs one target with its retries, or in pieces. `Ok(Some(_))` is the
+    /// answer, `Ok(None)` means the chain moves on, and the error is the end
+    /// of the request because the fallback rule said to stop.
     async fn attempt(
         &mut self,
         pick: Pick<'a, P>,
         window: Window,
     ) -> Result<Option<Routed<T>>, ChainError> {
         let call = self.call;
-        let result = match self.refusal(pick) {
-            Some(refused) => Err(refused),
-            None => match call.pieces(&pick.written.limits, self.chain.chunking) {
-                Some(pieces) => self.in_pieces(pick, window, pieces).await,
-                None => self.call_with_retries(pick, window, call).await,
-            },
+        let result = match call.pieces(&pick.written.limits, self.chain.chunking) {
+            Some(pieces) => self.in_pieces(pick, window, pieces).await,
+            None => self.call_with_retries(pick, window, call).await,
         };
         match result {
             Ok(value) => Ok(Some(Routed {
@@ -180,21 +192,27 @@ impl<'a, P, T> Run<'a, P, T> {
         }
     }
 
-    /// The refusal of `pick` by its limits, if the request is over one. A
-    /// refusal is in the trace as an attempt that took no time. It is not a
-    /// call: health and the selectors do not hear of it, and the retry
-    /// policy is not asked.
-    fn refusal(&mut self, pick: Pick<'a, P>) -> Option<ProviderError> {
-        let written = pick.written;
+    /// The refusal of the written target of `unit` by its limits, if the
+    /// request is over one. Limits and voices belong to the written target,
+    /// not to a key, so it is checked once, before its keys are ordered. A
+    /// refusal is in the trace as one attempt that took no time, under the
+    /// written target with its first credential. It is not a call: health
+    /// and the selectors do not hear of it, and the retry policy is not
+    /// asked.
+    fn refusal(&mut self, unit: &Unit<'a, P>) -> Option<ProviderError> {
+        let written = unit.written;
         let refused = self
             .call
             .check(&written.limits, &written.voices, self.chain.chunking)
             .err()?;
         self.attempts.push(Attempt {
-            target: pick.id.clone(),
+            target: unit.key.clone(),
             outcome: Err(refused.code()),
             latency: Duration::ZERO,
         });
+        if self.refused.is_none() {
+            self.refused = Some(refused.clone());
+        }
         Some(refused)
     }
 
@@ -257,10 +275,7 @@ impl<'a, P, T> Run<'a, P, T> {
                 Ok(value)
             }
             Ok(Err(error)) => {
-                health.record_failure(pick.id, &error, began, self.now);
-                let fault = error.is_providers_fault();
-                of_step.record_failure(pick.key, window.whole, fault);
-                of_key.record_failure(pick.id, window.whole, fault);
+                self.failed(pick, window, &error, began);
                 Err(error)
             }
             Err(_) => {
@@ -276,6 +291,22 @@ impl<'a, P, T> Run<'a, P, T> {
             latency,
         });
         result
+    }
+
+    /// Tells health and the selectors that the target of `pick` failed with
+    /// `error`, in a call that began at `began`: the error, the whole time
+    /// of the step and whether the error says it is the provider's fault.
+    fn failed(&self, pick: Pick<'a, P>, window: Window, error: &ProviderError, began: Instant) {
+        self.chain
+            .health
+            .record_failure(pick.id, error, began, self.now);
+        let fault = error.is_providers_fault();
+        pick.step
+            .selector
+            .record_failure(pick.key, window.whole, fault);
+        pick.written
+            .selector
+            .record_failure(pick.id, window.whole, fault);
     }
 
     /// After the last step: if no call was made because every target that
@@ -305,8 +336,18 @@ impl<'a, P, T> Run<'a, P, T> {
             .map(|skipped| skipped.pick)
     }
 
-    /// The error of a request that got no answer and was not stopped.
+    /// The error of a request that got no answer and was not stopped. When
+    /// no call was made, every attempt is a refusal by the limits, and the
+    /// first refusal is the end of the request.
     fn out(self) -> ChainError {
+        if !self.called
+            && let Some(error) = self.refused
+        {
+            return ChainError::Refused {
+                error,
+                attempts: self.attempts,
+            };
+        }
         if self.now >= self.end {
             ChainError::Deadline {
                 attempts: self.attempts,

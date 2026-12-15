@@ -82,6 +82,53 @@ impl AudioFormat {
             .into_iter()
             .find(|format| format.extension() == name)
     }
+
+    /// Every name a provider manifest may give this format in its
+    /// `input_formats` and `output_formats` lists: the file extensions a
+    /// file in this format is commonly given, in lower case.
+    ///
+    /// | Format | Names |
+    /// | --- | --- |
+    /// | `Wav` | `wav` |
+    /// | `Mp3` | `mp3`, `mpeg`, `mpga` |
+    /// | `M4a` | `m4a`, `mp4` |
+    /// | `Flac` | `flac` |
+    /// | `Ogg` | `ogg` |
+    /// | `Opus` | `opus` |
+    /// | `Webm` | `webm` |
+    /// | `Pcm16` | `pcm` |
+    ///
+    /// This table is the one vocabulary of format names: the manifest
+    /// checker refuses any other name, and the limits check compares a
+    /// request's format with a manifest's list through it.
+    #[must_use]
+    pub fn manifest_names(self) -> &'static [&'static str] {
+        match self {
+            Self::Wav => &["wav"],
+            Self::Mp3 => &["mp3", "mpeg", "mpga"],
+            Self::M4a => &["m4a", "mp4"],
+            Self::Flac => &["flac"],
+            Self::Ogg => &["ogg"],
+            Self::Opus => &["opus"],
+            Self::Webm => &["webm"],
+            Self::Pcm16 { .. } => &["pcm"],
+        }
+    }
+
+    /// The format a manifest name or file extension stands for, by the table
+    /// of [`AudioFormat::manifest_names`]: `mpga` and `mpeg` are MP3, `mp4`
+    /// is MPEG-4 audio, `pcm` is 16-bit PCM at 24000 Hz. The name is
+    /// compared exactly, so it must be in lower case.
+    ///
+    /// The same table names an uploaded file by its extension, so a clip
+    /// sent as `.mpga`, `.mpeg` or `.mp4` gets the format a manifest means
+    /// by those names. Any other name returns `None`.
+    #[must_use]
+    pub fn from_manifest_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|format| format.manifest_names().contains(&name))
+    }
 }
 
 /// Audio handed to a speech-to-text provider. Its `Debug` output gives the

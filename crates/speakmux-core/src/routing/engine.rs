@@ -26,21 +26,27 @@
 //! # One request
 //!
 //! For each step in order, the written targets of the step are ordered (see
-//! [`Chain`]) and tried one after the other. The credentials of a written
-//! target are ordered when the request gets to that written target, and not
-//! before: a round robin among the keys of a provider moves only for a
-//! request that reaches the provider. For each target:
+//! [`Chain`]) and tried one after the other. Each written target is first
+//! checked against its limits and voices ([`limits`](super::limits)), with
+//! the chain's `[chunking]` switch. Limits and voices belong to the model,
+//! not to a key, so this is done once per written target. A request over
+//! one is refused for the written target without a call: the refusal is in
+//! the trace as one attempt that took no time, under the written target
+//! with its first credential (`provider/model`), and goes to the fallback
+//! rule as in point 5 below. The keys of a refused written target are not
+//! ordered, so a round robin among them does not move. Health and the
+//! selectors do not hear of a refusal, because the target did nothing, and
+//! the retry policy is not asked, because the same request would be refused
+//! again.
+//!
+//! The credentials of a written target that was not refused are ordered
+//! when the request gets to that written target, and not before: a round
+//! robin among the keys of a provider moves only for a request that reaches
+//! the provider. For each target:
 //!
 //! 1. A target that is cooling down is skipped. That is no call, takes no
 //!    time and leaves nothing in the trace.
-//! 2. The request is checked against the target's limits and voices
-//!    ([`limits`](super::limits)), with the chain's `[chunking]` switch. A
-//!    request over one is refused for the target without a call: the
-//!    refusal is in the trace as an attempt that took no time, and goes to
-//!    the fallback rule as in point 6. Health and the selectors do not hear
-//!    of it, because the target did nothing, and the retry policy is not
-//!    asked, because the same request would be refused again.
-//! 3. The target is called. The call is cut when the step's time is over.
+//! 2. The target is called. The call is cut when the step's time is over.
 //!    A call that was cut is in the trace as a failure of kind `Timeout`,
 //!    and goes to the retry policy and the fallback rule as one. Health and
 //!    the selectors are told that it was cut, the time it was given and the
@@ -48,34 +54,37 @@
 //!    judge. Whether a failure is the provider's fault is not the engine's
 //!    to judge either: the error says so itself
 //!    ([`ProviderError::is_providers_fault`](crate::speech::ProviderError::is_providers_fault)).
-//! 4. On an answer, the request is done.
-//! 5. On a failure the retry policy is asked. If it gives a wait, the engine
+//! 3. On an answer, the request is done.
+//! 4. On a failure the retry policy is asked. If it gives a wait, the engine
 //!    waits and calls the same target again, whether or not the failure
 //!    started a cooldown for it. A wait that is over only when the step's
 //!    time is (a timer may end a little late) is followed by no call: the
 //!    failure stands as if no wait had been given.
-//! 6. Otherwise the fallback rule is asked. `Stop` ends the request with
+//! 5. Otherwise the fallback rule is asked. `Stop` ends the request with
 //!    [`ChainError::Stopped`]; `MoveOn` goes to the next target, and after
 //!    the last target of a step to the next step.
 //!
 //! # Text in pieces
 //!
-//! Text longer than a target's `max_chars` passes the check of point 2 only
-//! while `[chunking]` is on and the speech format can be joined. Such text
-//! is split for that target at its own limit
+//! Text longer than a target's `max_chars` passes the check of its limits
+//! only while `[chunking]` is on and the speech format can be joined. Such
+//! text is split for that target at its own limit
 //! ([`split`](crate::speech::split)) and each piece is sent to it in order,
 //! with the same voice and the rest of the request unchanged; the answers
-//! are joined ([`join`](crate::speech::join)). For points 3 to 5 each piece
+//! are joined ([`join`](crate::speech::join)). For points 2 to 4 each piece
 //! is a call of its own: it has its own count of `max_attempts`, health and
 //! the selectors hear of it with the time that piece took, and the trace
-//! has an attempt for each call. When the target gives up on a piece, or
-//! the pieces cannot be joined (an `InvalidResponse` error), the target has
-//! failed and the fallback rule of point 6 decides; the next target is
-//! sent the whole text again, split at its own limit if it has one. The
-//! pieces share the time of the step: no piece starts once it is over, and
-//! a request cut that way fails the target as a call cut by the deadline
-//! does. Text that is empty or only whitespace is refused by the check of
-//! point 2 as an invalid request, so no call is made and the chain stops.
+//! has an attempt for each call. When the target gives up on a piece, the
+//! target has failed. When the pieces cannot be joined, that is an answer
+//! of the target that cannot be used: one more attempt in the trace, of
+//! kind `InvalidResponse` with no time of its own, of which health and the
+//! selectors hear as of a failed call. Either way the fallback rule of
+//! point 5 decides; the next target is sent the whole text again, split at
+//! its own limit if it has one. The pieces share the time of the step: no
+//! piece starts once it is over, and a request cut that way fails the
+//! target as a call cut by the deadline does. Text that is empty or only
+//! whitespace is refused by the check of the limits as an invalid request,
+//! so no call is made and the chain stops.
 //!
 //! A step's time starts when the step starts, and is the step's deadline or
 //! what is left of the chain's, whichever is shorter. That is the whole time
@@ -85,17 +94,28 @@
 //! request ends with [`ChainError::Deadline`]; when the targets are used up
 //! before that, with [`ChainError::Exhausted`].
 //!
+//! # When only refusals ended the request
+//!
+//! When no call was made and every attempt is a refusal by the limits, no
+//! retry can help: a clip over every target's `max_bytes` is as large the
+//! next time. The request then ends with [`ChainError::Refused`], whose
+//! code is the refusal's (`input_too_large`, `unsupported_format` and so
+//! on), not `chain_exhausted`. When the refusals differ in kind, the first
+//! refusal of the request gives the code. A request in which no call was
+//! made took no time, so this comes before the deadline.
+//!
 //! # When every target is cooling down
 //!
 //! If no call was made because every target of every step was skipped or
 //! refused by its limits, the chain does not fail at once. A refusal is not
 //! a call. The chain calls one target after all: the one whose cooldown
 //! ends soonest among those skipped that the health tracker holds to be
-//! worth a try, within the time of that target's step, with the usual check
-//! of its limits, the usual retries and the usual end. If that call
-//! answers, the health tracker ends the target's cooldown. If no target is
-//! worth a try, the request ends with [`ChainError::Exhausted`], with the
-//! refusals, if any, as its attempts.
+//! worth a try, within the time of that target's step, with the usual
+//! retries and the usual end. A skipped target has passed the check of its
+//! limits already. If that call answers, the health tracker ends the
+//! target's cooldown. If no target is worth a try, the request ends with
+//! [`ChainError::Refused`] when a target was refused, and otherwise with
+//! [`ChainError::Exhausted`] and no attempt.
 
 mod run;
 
@@ -119,10 +139,12 @@ impl Chain {
     /// # Errors
     ///
     /// Returns [`ChainError::Stopped`] when a target failed and the fallback
-    /// rule did not allow another to be tried, [`ChainError::Exhausted`]
-    /// when every target that could be tried failed,
-    /// [`ChainError::Deadline`] when the chain's deadline passed first, and
-    /// [`ChainError::WrongKind`] when the chain is a text-to-speech chain.
+    /// rule did not allow another to be tried, [`ChainError::Refused`] when
+    /// no call was made and every target reached was refused by its limits,
+    /// [`ChainError::Exhausted`] when every target that could be tried
+    /// failed, [`ChainError::Deadline`] when the chain's deadline passed
+    /// first, and [`ChainError::WrongKind`] when the chain is a text-to-speech
+    /// chain.
     pub async fn transcribe(
         &self,
         request: SttRequest,
@@ -147,10 +169,12 @@ impl Chain {
     /// # Errors
     ///
     /// Returns [`ChainError::Stopped`] when a target failed and the fallback
-    /// rule did not allow another to be tried, [`ChainError::Exhausted`]
-    /// when every target that could be tried failed,
-    /// [`ChainError::Deadline`] when the chain's deadline passed first, and
-    /// [`ChainError::WrongKind`] when the chain is a speech-to-text chain.
+    /// rule did not allow another to be tried, [`ChainError::Refused`] when
+    /// no call was made and every target reached was refused by its limits,
+    /// [`ChainError::Exhausted`] when every target that could be tried
+    /// failed, [`ChainError::Deadline`] when the chain's deadline passed
+    /// first, and [`ChainError::WrongKind`] when the chain is a speech-to-text
+    /// chain.
     pub async fn synthesize(
         &self,
         request: TtsRequest,

@@ -126,10 +126,11 @@ async fn a_wav_clip_whose_length_cannot_be_read_is_refused() {
 }
 
 /// When every target is refused nothing is called, and the request ends
-/// with `chain_exhausted` and the refusals as its only attempts; each key
-/// of an entry is refused on its own.
+/// with the refusal's own code and the refusals as its only attempts: one
+/// for each written target, under its first key, however many keys its
+/// entry has.
 #[tokio::test(start_paused = true)]
-async fn every_target_refused_exhausts_the_chain() {
+async fn every_target_refused_ends_with_the_refusal() {
     let fakes: Vec<_> = (0..3).map(|_| Fake::new("f", [])).collect();
     let built = providers(&[("a", &[&fakes[0], &fakes[1]]), ("b", &[&fakes[2]])])
         .with_model("a", model("m", ChainKind::Stt, at_most_bytes(1)))
@@ -142,13 +143,15 @@ async fn every_target_refused_exhausts_the_chain() {
 
     let error = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
 
-    assert!(matches!(error, ChainError::Exhausted { .. }), "{error:?}");
-    assert_eq!(error.code(), "chain_exhausted");
+    let ChainError::Refused { error: cause, .. } = &error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(cause.kind(), ErrorKind::InputTooLarge);
+    assert_eq!(error.code(), "input_too_large");
     assert_eq!(
         outcomes(error.attempts()),
         [
             ("a/m".to_owned(), "input_too_large"),
-            ("a/m#2".to_owned(), "input_too_large"),
             ("b/m".to_owned(), "input_too_large"),
         ]
     );
@@ -246,8 +249,8 @@ async fn chunking_comes_from_the_configuration() {
         max_chars: Some(6),
         ..Limits::default()
     };
-    // The fake's answers are not WAV, so the two pieces cannot be joined:
-    // only the calls count here.
+    // The fake's answers are not WAV, so the two pieces cannot be joined
+    // (the last attempt): only the calls count here.
     let speaker = Fake::new("speaker", [ok(), ok()]);
     let built = providers(&[("speaker", &[&speaker])])
         .with_model("speaker", model("v", ChainKind::Tts, short));
@@ -260,7 +263,8 @@ async fn chunking_comes_from_the_configuration() {
         outcomes(error.attempts()),
         [
             ("speaker/v".to_owned(), "ok"),
-            ("speaker/v".to_owned(), "ok")
+            ("speaker/v".to_owned(), "ok"),
+            ("speaker/v".to_owned(), "provider_error")
         ]
     );
 
@@ -277,13 +281,11 @@ async fn chunking_comes_from_the_configuration() {
     );
     assert_eq!(speaker.calls(), 2);
 
-    // A chain built from its table alone has the default, on; it can be
-    // switched.
+    // A chain built from its table alone is given the switch.
     let table = &on.chains["speak"];
     let effective = on.effective("speak").unwrap();
-    let alone = Chain::new("speak", table, &effective, &built).unwrap();
-    let switched = alone.with_chunking(false);
-    let error = switched.synthesize(tts_request(), &FULL).await.unwrap_err();
+    let alone = Chain::new("speak", table, &effective, &built, false).unwrap();
+    let error = alone.synthesize(tts_request(), &FULL).await.unwrap_err();
     assert_eq!(error.attempts()[0].outcome, Err("input_too_large"));
 }
 

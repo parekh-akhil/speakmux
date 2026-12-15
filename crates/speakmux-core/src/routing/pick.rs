@@ -7,9 +7,10 @@ use super::time::Jitter;
 /// One written target of a step, at its place in the order of a request.
 pub(super) struct Unit<'a, P> {
     step: &'a Step<P>,
-    /// The name of the written target for the step's selector.
-    key: &'a TargetId,
-    written: &'a Written<P>,
+    /// The name of the written target for the step's selector: the written
+    /// target with its first credential.
+    pub(super) key: &'a TargetId,
+    pub(super) written: &'a Written<P>,
 }
 
 /// One target of a step, with what the engine needs to call it and to

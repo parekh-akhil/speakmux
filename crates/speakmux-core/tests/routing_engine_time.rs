@@ -194,7 +194,7 @@ async fn the_overall_deadline_ends_the_chain_and_no_call_starts_after_it() {
     let providers = providers(&[("one", &[&a]), ("two", &[&slow]), ("three", &[&never])]);
     let steps = vec![ordered(&["one/m", "two/m"]), ordered(&["three/m"])];
     let config = chain_config(ChainKind::Stt, 1_000, steps);
-    let chain = Chain::new("test", &config, &effective(), &providers).unwrap();
+    let chain = Chain::new("test", &config, &effective(), &providers, true).unwrap();
     let start = Instant::now();
 
     let late = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
@@ -236,7 +236,7 @@ async fn a_step_that_is_not_reached_before_the_deadline_is_not_ordered() {
         step(&["two/m", "three/m"], Strategy::RoundRobin, None),
     ];
     let config = chain_config(ChainKind::Stt, 1_000, steps);
-    let chain = Chain::new("test", &config, &effective(), &providers).unwrap();
+    let chain = Chain::new("test", &config, &effective(), &providers, true).unwrap();
 
     let late = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
     assert!(matches!(late, ChainError::Deadline { .. }), "{late:?}");
@@ -258,7 +258,7 @@ async fn a_step_deadline_never_reaches_past_the_overall_deadline() {
         step(&["two/m"], Strategy::Ordered, Some(900)),
     ];
     let config = chain_config(ChainKind::Stt, 1_000, steps);
-    let chain = Chain::new("test", &config, &effective(), &providers).unwrap();
+    let chain = Chain::new("test", &config, &effective(), &providers, true).unwrap();
     let start = Instant::now();
 
     let late = chain.transcribe(stt_request(), &FULL).await.unwrap_err();

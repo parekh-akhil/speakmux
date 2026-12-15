@@ -27,7 +27,7 @@ fn voice(id: &str) -> Voice {
 
 fn tts_chain(targets: &[&str], providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(targets)]);
-    Chain::new("test", &config, &effective(), providers).unwrap()
+    Chain::new("test", &config, &effective(), providers, true).unwrap()
 }
 
 fn model(id: &str) -> ModelInfo {

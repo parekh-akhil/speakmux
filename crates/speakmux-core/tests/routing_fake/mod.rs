@@ -302,7 +302,7 @@ pub fn all_off() -> Effective {
 /// A speech-to-text chain named `test` with a deadline of 60 s.
 pub fn stt_chain(steps: Vec<StepConfig>, effective: &Effective, providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Stt, 60_000, steps);
-    Chain::new("test", &config, effective, providers).unwrap()
+    Chain::new("test", &config, effective, providers, true).unwrap()
 }
 
 pub fn stt_request() -> SttRequest {

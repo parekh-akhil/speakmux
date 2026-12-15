@@ -14,6 +14,7 @@ use routing_fake::{
 };
 use speakmux_core::config::{ChainKind, Effective, Strategy};
 use speakmux_core::routing::chain::{Chain, ModelInfo, Provider, Providers};
+use speakmux_core::routing::health::State;
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{
@@ -120,7 +121,7 @@ fn built(entries: &[(&str, &Arc<Speaker>)], max_chars: u32) -> Providers {
 
 fn chain(targets: &[&str], effective: &Effective, providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(targets)]);
-    Chain::new("speak", &config, effective, providers).unwrap()
+    Chain::new("speak", &config, effective, providers, true).unwrap()
 }
 
 fn request(text: &str) -> TtsRequest {
@@ -234,7 +235,7 @@ async fn the_deadline_covers_all_pieces_together() {
         ordered(&["b/v"]),
     ];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    let chain = Chain::new("speak", &config, &effective(), &providers).unwrap();
+    let chain = Chain::new("speak", &config, &effective(), &providers, true).unwrap();
     let start = tokio::time::Instant::now();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
@@ -267,7 +268,7 @@ async fn no_piece_starts_once_the_step_is_over() {
         ordered(&["b/v"]),
     ];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    let chain = Chain::new("speak", &config, &effective(), &providers).unwrap();
+    let chain = Chain::new("speak", &config, &effective(), &providers, true).unwrap();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
 
@@ -299,7 +300,8 @@ async fn with_chunking_off_text_over_the_limit_is_refused() {
     let limited = Speaker::new([]);
     let other = Speaker::new([ok()]);
     let providers = built(&[("a", &limited), ("b", &other)], 10);
-    let chain = chain(&["a/v", "b/v"], &effective(), &providers).with_chunking(false);
+    let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["a/v", "b/v"])]);
+    let chain = Chain::new("speak", &config, &effective(), &providers, false).unwrap();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
 
@@ -357,7 +359,9 @@ async fn text_without_anything_to_speak_is_refused_without_a_call() {
 }
 
 /// Pieces whose audio cannot be joined are an answer the target got wrong:
-/// it fails with `provider_error`, and the chain moves on.
+/// one attempt of its own, `provider_error` with no time, and the chain
+/// moves on. An answer that cannot be used is not the provider's fault, so
+/// the target is not set aside for it.
 #[tokio::test(start_paused = true)]
 async fn pieces_that_cannot_be_joined_fail_the_target() {
     // The target's calls go in turn to a speaker at 8 kHz and one at
@@ -380,16 +384,19 @@ async fn pieces_that_cannot_be_joined_fail_the_target() {
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
 
     assert_eq!(routed.target.to_string(), "b/v");
-    assert_eq!(
-        outcomes(&routed.attempts),
-        [
-            ("a/v".to_owned(), "ok"),
-            ("a/v".to_owned(), "ok"),
-            ("a/v".to_owned(), "ok"),
-            ("b/v".to_owned(), "ok"),
-        ]
-    );
+    let mut expected = ok_trace("a/v", 3);
+    expected.push(("a/v".to_owned(), "provider_error"));
+    expected.push(("b/v".to_owned(), "ok"));
+    assert_eq!(outcomes(&routed.attempts), expected);
+    assert!(routed.attempts[3].latency.is_zero());
     assert_eq!(other.heard(), [THREE]);
+    let a = speakmux_core::routing::target::TargetId {
+        provider: "a".to_owned(),
+        credential: 0,
+        model: "v".to_owned(),
+    };
+    let state = chain.state(&a, tokio::time::Instant::now());
+    assert_eq!(state, State::Available);
 }
 
 /// A provider that passes each call to the next of its speakers in turn.
