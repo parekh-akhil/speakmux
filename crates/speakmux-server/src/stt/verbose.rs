@@ -57,14 +57,21 @@ fn segment(id: usize, segment: &Segment) -> Value {
 
 /// The language as OpenAI writes it. A provider that names the language in
 /// full (`English`, `Haitian Creole`) is lower-cased (`english`), as OpenAI
-/// writes names. A code is passed on as given (`en`, `pt-BR`): a code is at
-/// most three characters, or holds a `-` or `_`; a name is longer and is
-/// letters and spaces only.
+/// writes names. A code is passed on as given (`en`, `EN`, `yue`, `pt-BR`).
+/// A name is letters and spaces only, and either longer than a code's three
+/// letters or three letters of which only the first is a capital (`Lao`).
 fn language(given: &str) -> String {
-    let is_name = given.chars().count() > 3
-        && given
-            .chars()
-            .all(|character| character.is_alphabetic() || character == ' ');
+    let letters: Vec<char> = given.chars().collect();
+    let long_enough = match letters.as_slice() {
+        [first, rest @ ..] if rest.len() == 2 => {
+            first.is_uppercase() && rest.iter().all(|letter| letter.is_lowercase())
+        }
+        _ => letters.len() > 3,
+    };
+    let is_name = long_enough
+        && letters
+            .iter()
+            .all(|letter| letter.is_alphabetic() || *letter == ' ');
     if is_name {
         given.to_lowercase()
     } else {
@@ -87,7 +94,11 @@ mod tests {
             ("en", "en"),
             ("yue", "yue"),
             ("EN", "EN"),
+            ("Lao", "lao"),
+            ("LAO", "LAO"),
             ("pt-BR", "pt-BR"),
+            ("pt-br", "pt-br"),
+            ("zh-hant", "zh-hant"),
             ("zh_Hant", "zh_Hant"),
         ];
         for (given, written) in cases {

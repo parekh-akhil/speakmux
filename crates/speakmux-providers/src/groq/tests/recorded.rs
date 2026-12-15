@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use speakmux_core::speech::{
     AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, Transcript,
-    TtsProvider, TtsRequest,
+    TtsField, TtsProvider, TtsRequest,
 };
 use speakmux_core::testkit::{Recording, load, replay_from, silent, test_context};
 use url::Url;
@@ -359,6 +359,29 @@ async fn a_speaking_speed_of_1_is_synthesized_and_no_speed_is_sent_to_groq() {
     assert!(!speech.audio.is_empty());
     let sent = server.last_request().unwrap().fields();
     assert!(sent.iter().all(|(name, _)| name != "speed"), "{sent:?}");
+}
+
+#[tokio::test]
+async fn instructions_are_not_sent_to_groq_and_are_listed_as_ignored() {
+    let server = replay_from(&recordings(), "tts_synthesis").await;
+    let request = TtsRequest {
+        instructions: Some("Speak softly.".into()),
+        ..speech_case().request()
+    };
+
+    let speech = server
+        .provider(provider_at)
+        .synthesize(request)
+        .await
+        .unwrap();
+
+    assert!(!speech.audio.is_empty());
+    assert_eq!(speech.ignored, [TtsField::Instructions]);
+    let sent = server.last_request().unwrap().fields();
+    assert!(
+        sent.iter().all(|(name, _)| name != "instructions"),
+        "{sent:?}"
+    );
 }
 
 /// A key, an organisation id and an address are looked for in the file that

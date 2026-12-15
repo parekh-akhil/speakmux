@@ -87,6 +87,7 @@ pub fn speech(audio: Vec<u8>, format: AudioFormat) -> Speech {
     Speech {
         audio: Bytes::from(audio),
         format,
+        ignored: Vec::new(),
     }
 }
 

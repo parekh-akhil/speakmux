@@ -132,6 +132,11 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> OpenAiCompatible 
 /// other than 1.0 is therefore refused, for either model, and nothing is
 /// sent, so that a caller is not handed speech at a pace it did not ask for.
 /// A speed of 1.0 asks for nothing and is sent without the field.
+///
+/// Instructions on how to speak are not sent: Groq's Orpheus page documents
+/// no such field (its models take directions written in the text instead).
+/// A request that sets them is still spoken, and the speech lists them as
+/// ignored.
 fn options() -> VendorOptions {
     let voices = |listed: [(&str, &str); 6], language: &str| {
         listed
@@ -150,7 +155,7 @@ fn options() -> VendorOptions {
         unsupported: OUTPUT_FORMATS
             .into_iter()
             .filter_map(lacking)
-            .chain([Capability::Speed])
+            .chain([Capability::Speed, Capability::Instructions])
             .collect(),
         ..VendorOptions::default()
     }

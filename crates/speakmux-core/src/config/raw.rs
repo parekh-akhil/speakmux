@@ -160,6 +160,7 @@ pub(super) struct RawServer {
     pub header_read_timeout_ms: Option<Spanned<Whole>>,
     pub body_read_timeout_ms: Option<Spanned<Whole>>,
     pub shutdown_grace_ms: Option<Spanned<Whole>>,
+    pub max_connections: Option<Spanned<Whole>>,
     pub log_provider_messages: Option<bool>,
     pub auth: Option<Spanned<RawAuth>>,
 }

@@ -136,6 +136,7 @@ impl TtsCase {
             language: None,
             format: self.format,
             speed: None,
+            instructions: None,
         }
     }
 

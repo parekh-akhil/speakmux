@@ -1,9 +1,11 @@
-//! The listener's loop: one task per connection, each served by hyper over
-//! HTTP/1.1 with a time limit on its request headers, and a shutdown that
-//! waits for the requests in progress no longer than `shutdown_grace_ms`.
+//! The listener's loop: one task per connection, at most `max_connections`
+//! at once, each served by hyper over HTTP/1.1 with a time limit on its
+//! request headers, and a shutdown that waits for the requests in progress
+//! no longer than `shutdown_grace_ms`.
 
 use std::future::Future;
 use std::io;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
@@ -12,8 +14,9 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
 use speakmux_core::config::ServerConfig;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::watch;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
+use tokio::time::Instant;
 
 /// How long the loop waits before it accepts again after an error that is
 /// not about one connection, such as too many open files.
@@ -23,17 +26,23 @@ const AFTER_ACCEPT_ERROR: Duration = Duration::from_secs(1);
 /// `shutdown` completes.
 ///
 /// Each connection is served over HTTP/1.1; one whose request headers have
-/// not all arrived within `header_read_timeout_ms` is closed. When
+/// not all arrived within `header_read_timeout_ms` is closed, and so is one
+/// that sends nothing for that long, before its first request or between
+/// two (the idle time of keep-alive). When
 /// `shutdown` completes the listener is closed, so no new connection is
 /// taken, and every connection is told to close once its request in
 /// progress is answered. Requests in progress get `shutdown_grace_ms` to
 /// finish; the connections still open then are closed, dropping whatever
 /// they were doing, and this returns.
 ///
+/// At most `max_connections` connections are served at once. While that
+/// many are open no other is accepted: a client that connects waits in the
+/// operating system's listen backlog until one closes.
+///
 /// An error of the listener does not stop the server: an error about one
 /// connection is skipped, and after any other (too many open files, for
-/// example) the loop waits a second before it accepts again. Both are
-/// logged.
+/// example) the loop waits a second before it accepts again; a shutdown
+/// during that second is seen at once. Both are logged.
 pub async fn run(
     listener: TcpListener,
     router: Router,
@@ -44,38 +53,67 @@ pub async fn run(
         tracing::info!(%address, "speakmux is listening");
     }
     let header_timeout = server.header_read_timeout();
+    let slots = Arc::new(Semaphore::new(slot_count(server)));
     let (stop, stopping) = watch::channel(false);
     let mut connections = JoinSet::new();
     let mut shutdown = std::pin::pin!(shutdown);
+    let mut pause = std::pin::pin!(tokio::time::sleep(Duration::ZERO));
+    let mut paused = false;
+    let mut slot: Option<OwnedSemaphorePermit> = None;
     loop {
         tokio::select! {
             () = &mut shutdown => break,
-            accepted = listener.accept() => match accepted {
+            Some(_) = connections.join_next(), if !connections.is_empty() => {}
+            () = &mut pause, if paused => paused = false,
+            acquired = Arc::clone(&slots).acquire_owned(), if slot.is_none() && !paused => {
+                // The semaphore is never closed, so this always holds a slot.
+                let Ok(acquired) = acquired else { break };
+                slot = Some(acquired);
+            }
+            accepted = listener.accept(), if slot.is_some() && !paused => match accepted {
                 Ok((stream, _)) => {
                     let served = connection(stream, router.clone(), header_timeout, stopping.clone());
-                    connections.spawn(served);
+                    let held = slot.take();
+                    connections.spawn(async move {
+                        served.await;
+                        drop(held);
+                    });
                 }
-                Err(error) => after_accept_error(&error).await,
+                Err(error) => {
+                    if let Some(wait) = after_accept_error(&error) {
+                        pause.as_mut().reset(Instant::now() + wait);
+                        paused = true;
+                    }
+                }
             },
-            Some(_) = connections.join_next(), if !connections.is_empty() => {}
         }
     }
     drop(listener);
+    close(connections, &stop, server.shutdown_grace()).await;
+    tracing::info!("speakmux has stopped");
+}
+
+/// `max_connections` of `server` as a count of semaphore permits.
+fn slot_count(server: &ServerConfig) -> usize {
+    // At most 65535, which fits the `usize` of every platform.
+    usize::try_from(server.max_connections).unwrap_or(usize::MAX)
+}
+
+/// Tells every connection to close once its request in progress is
+/// answered, and waits for them no longer than `grace`; then closes those
+/// left.
+async fn close(mut connections: JoinSet<()>, stop: &watch::Sender<bool>, grace: Duration) {
     // The receivers live in the connections, so sending only fails when no
     // connection is left, which needs no telling.
     let _ = stop.send(true);
     let drained = async { while connections.join_next().await.is_some() {} };
-    if tokio::time::timeout(server.shutdown_grace(), drained)
-        .await
-        .is_err()
-    {
+    if tokio::time::timeout(grace, drained).await.is_err() {
         tracing::warn!(
             left = connections.len(),
             "the shutdown grace is over: the connections left are closed"
         );
         connections.shutdown().await;
     }
-    tracing::info!("speakmux has stopped");
 }
 
 /// Serves the connection `stream` until it closes, or until `stopping`
@@ -114,9 +152,10 @@ fn log_connection_end(result: Result<(), hyper::Error>) {
     }
 }
 
-/// Logs an error of the listener and, unless it is about one connection
-/// only, waits before the next accept.
-async fn after_accept_error(error: &io::Error) {
+/// Logs an error of the listener, and says how long to wait before the
+/// next accept: not at all after an error about one connection, and
+/// [`AFTER_ACCEPT_ERROR`] after any other.
+fn after_accept_error(error: &io::Error) -> Option<Duration> {
     let one_connection = matches!(
         error.kind(),
         io::ErrorKind::ConnectionRefused
@@ -124,7 +163,5 @@ async fn after_accept_error(error: &io::Error) {
             | io::ErrorKind::ConnectionReset
     );
     tracing::warn!(%error, "a connection could not be accepted");
-    if !one_connection {
-        tokio::time::sleep(AFTER_ACCEPT_ERROR).await;
-    }
+    (!one_connection).then_some(AFTER_ACCEPT_ERROR)
 }

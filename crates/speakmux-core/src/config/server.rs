@@ -29,6 +29,9 @@ const DEFAULT_BODY_READ_TIMEOUT_MS: u64 = 60_000;
 /// The default `shutdown_grace_ms`.
 const DEFAULT_SHUTDOWN_GRACE_MS: u64 = 10_000;
 
+/// The default `max_connections`.
+const DEFAULT_MAX_CONNECTIONS: u32 = 1024;
+
 /// The host name `listen` may write in place of an address.
 const LOCALHOST: &str = "localhost";
 
@@ -49,7 +52,9 @@ pub struct ServerConfig {
     /// How long a client has to send the headers of a request, in
     /// milliseconds, from 1 to 86400000 (24 hours): a connection whose
     /// request headers have not all arrived by then is closed without an
-    /// answer. Default 10000.
+    /// answer. The same limit holds for a connection kept open between two
+    /// requests (the idle time of keep-alive) and for a connection that
+    /// sends nothing at all. Default 10000.
     pub header_read_timeout_ms: u64,
     /// How long reading the body of one request may take, in milliseconds,
     /// from 1 to 86400000 (24 hours), counted from when the server starts
@@ -60,6 +65,11 @@ pub struct ServerConfig {
     /// to stop, in milliseconds, from 1 to 86400000 (24 hours): after that
     /// the connections left are closed and the server stops. Default 10000.
     pub shutdown_grace_ms: u64,
+    /// The most connections served at once, from 1 to 65535. While that
+    /// many are open the server accepts no other; a client that connects
+    /// then waits in the operating system's listen backlog until one
+    /// closes. Default 1024.
+    pub max_connections: u32,
     /// Whether a provider's own error text is written to the log. It never
     /// goes into an answer. Default `false`.
     pub log_provider_messages: bool,
@@ -77,6 +87,7 @@ impl Default for ServerConfig {
             header_read_timeout_ms: DEFAULT_HEADER_READ_TIMEOUT_MS,
             body_read_timeout_ms: DEFAULT_BODY_READ_TIMEOUT_MS,
             shutdown_grace_ms: DEFAULT_SHUTDOWN_GRACE_MS,
+            max_connections: DEFAULT_MAX_CONNECTIONS,
             log_provider_messages: false,
             auth: AuthConfig::default(),
         }
@@ -123,6 +134,7 @@ impl ServerConfig {
             header_read_timeout_ms,
             body_read_timeout_ms,
             shutdown_grace_ms,
+            max_connections,
             log_provider_messages,
             auth: _,
         } = self;
@@ -137,6 +149,7 @@ impl ServerConfig {
             ("header_read_timeout_ms", header_read_timeout_ms.to_string()),
             ("body_read_timeout_ms", body_read_timeout_ms.to_string()),
             ("shutdown_grace_ms", shutdown_grace_ms.to_string()),
+            ("max_connections", max_connections.to_string()),
             ("log_provider_messages", log_provider_messages.to_string()),
         ]
     }

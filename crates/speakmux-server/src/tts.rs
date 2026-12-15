@@ -8,27 +8,33 @@
 //! | --- | --- | --- |
 //! | `model` | yes | A text-to-speech chain, or `provider/model` served on the text-to-speech side |
 //! | `input` | yes, not only whitespace | The text to speak |
-//! | `voice` | yes, not only whitespace | The provider's own voice, passed on as written |
+//! | `voice` | yes, not only whitespace | The provider's own voice, passed on as written; a string, or an object `{"id": "<voice>"}` as the OpenAI API writes a custom voice, whose id is passed on |
 //! | `response_format` | no | `wav`, `mp3`, `opus`, `flac` or `pcm`, as with OpenAI, and also `ogg`, `webm` and `m4a`; `[server] default_speech_format` when absent |
 //! | `speed` | no | A number from 0.25 to 4.0, passed on to the provider |
 //! | `language` | no | A language code, passed on to the provider: a field of the gateway, not of OpenAI |
-//! | `instructions` | no | Accepted and not used: no provider adapter has a field for it |
+//! | `instructions` | no | How to speak the text, passed on to a target that takes instructions; a target that does not is not sent them, and the answer says so in `X-Speakmux-Ignored` |
 //! | `stream_format` | no | Only `audio`, which is what the answer is; `sse` is refused |
 //!
 //! `pcm` is 16-bit mono PCM at 24000 Hz, as with OpenAI. OpenAI's `aac` is
 //! refused with `unsupported_format`: the gateway has no AAC format. When
 //! `response_format` is absent the format is `default_speech_format` (WAV
 //! by default), not OpenAI's MP3, which many providers cannot give. A field
-//! that is `null` counts as absent, an empty `language` counts as not sent,
+//! that is `null` counts as absent, an empty `language` or `instructions`
+//! counts as not sent,
 //! and any other field is skipped, as OpenAI skips fields it does not know.
 //!
 //! # The answer
 //!
 //! The audio itself, with the media type of its format as `Content-Type`
 //! ([`AudioFormat::mime`](speakmux_core::speech::AudioFormat::mime)) and the
-//! routing headers ([`headers`](crate::headers)). Text longer than a target takes is
+//! routing headers ([`headers`]). Text longer than a target takes is
 //! spoken by that target in pieces and the audio joined, by the engine;
 //! `X-Speakmux-Latency-Ms` is then the time of the pieces added up.
+//!
+//! A request is not refused for `instructions` the answering target cannot
+//! use, so that a client written for OpenAI still gets speech: the target
+//! is not sent them, and the answer carries `X-Speakmux-Ignored:
+//! instructions` ([`headers::IGNORED`]).
 //!
 //! Every error answer is in the OpenAI shape, with a fixed message
 //! ([`error`](crate::error)), and a request whose body or model is wrong
@@ -53,7 +59,7 @@ use speakmux_core::speech::{Speech, TtsRequest};
 
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::{model, routed};
+use crate::{headers, model, routed};
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
@@ -79,9 +85,13 @@ pub(crate) async fn speech(
         language: spoken.language,
         format: spoken.format,
         speed: spoken.speed,
+        instructions: spoken.instructions,
     };
     match chain.synthesize(request, &RandomJitter).await {
-        Ok(routed) => routed::answered(audio(&routed.value), &model, &routed),
+        Ok(routed) => {
+            let answer = headers::ignored(audio(&routed.value), &routed.value.ignored);
+            routed::answered(answer, &model, &routed)
+        }
         Err(error) => routed::failed(chain, &model, &error, failed(&error)),
     }
 }

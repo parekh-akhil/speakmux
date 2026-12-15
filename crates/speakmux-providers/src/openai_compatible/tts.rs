@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use serde::Serialize;
-use speakmux_core::speech::{ProviderError, Speech, TtsProvider, TtsRequest, Voice};
+use speakmux_core::speech::{ProviderError, Speech, TtsField, TtsProvider, TtsRequest, Voice};
 
 use super::error::invalid_response;
 use super::{Capability, OpenAiCompatible};
@@ -16,6 +16,8 @@ struct SpeechBody<'a> {
     response_format: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     speed: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instructions: Option<&'a str>,
 }
 
 #[async_trait]
@@ -23,7 +25,11 @@ impl TtsProvider for OpenAiCompatible {
     /// Synthesizes speech for one request.
     ///
     /// The body is JSON with `model`, `input`, `voice`, `response_format`
-    /// (the format's name, `pcm` for 16-bit PCM) and `speed` when it is set.
+    /// (the format's name, `pcm` for 16-bit PCM), `speed` when it is set and
+    /// `instructions` when they are set. For a vendor whose options list
+    /// [`Capability::Instructions`] as unsupported, instructions are not
+    /// sent and the speech lists them as ignored ([`Speech::ignored`]); the
+    /// request is not refused for them.
     /// For a vendor whose options list a speed as unsupported, a speed of
     /// exactly 1.0 is left out and the request is sent without the field.
     /// The format has no language field, so the request's `language` is not
@@ -46,12 +52,20 @@ impl TtsProvider for OpenAiCompatible {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
         let format = self.options.output(request.format)?;
         let speed = self.options.speed(request.speed)?;
+        let heeded = self.options.supports(Capability::Instructions);
+        let instructions = request.instructions.as_deref();
         let body = SpeechBody {
             model: &request.model,
             input: &request.input,
             voice: &request.voice,
             response_format: format.extension(),
             speed,
+            instructions: instructions.filter(|_| heeded),
+        };
+        let ignored = if instructions.is_some() && !heeded {
+            vec![TtsField::Instructions]
+        } else {
+            Vec::new()
         };
         let post = self.context.http.post(self.speech.clone());
         let answer = self.send(post.json(&body)).await?;
@@ -70,6 +84,7 @@ impl TtsProvider for OpenAiCompatible {
         Ok(Speech {
             audio: answer.body,
             format,
+            ignored,
         })
     }
 

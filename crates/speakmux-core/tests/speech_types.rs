@@ -188,10 +188,11 @@ fn speech_debug_shows_length_and_format_not_bytes() {
     let speech = Speech {
         audio: Bytes::from_static(b"spoken-words"),
         format: AudioFormat::Pcm16 { sample_rate: 24000 },
+        ignored: Vec::new(),
     };
     assert_eq!(
         format!("{speech:?}"),
-        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 } }"
+        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 }, ignored: [] }"
     );
 }
 
@@ -235,6 +236,7 @@ impl TtsProvider for Fake {
         Ok(Speech {
             audio: Bytes::new(),
             format: AudioFormat::Wav,
+            ignored: Vec::new(),
         })
     }
 

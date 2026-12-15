@@ -2,7 +2,6 @@
 
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
-use axum::http::StatusCode;
 use serde_json::{Map, Value};
 use speakmux_core::speech::AudioFormat;
 
@@ -23,12 +22,14 @@ const MAX_SPEED: f64 = 4.0;
 
 const NOT_JSON: &str = "the request body is not valid JSON";
 const NOT_JSON_TYPE: &str = "the request must have `Content-Type: application/json`";
-const TOO_LARGE: &str = "the request body is larger than `max_request_bytes`";
 const NOT_AN_OBJECT: &str = "the request body must be a JSON object";
 const NOT_TEXT: &str = "this field must be a string";
 const MISSING: &str = "this field is required";
 const NOTHING_TO_SAY: &str = "`input` must hold text to speak, not only whitespace";
 const NO_VOICE: &str = "`voice` must name a voice";
+const VOICE_SHAPE: &str = "`voice` must be a string or an object `{\"id\": <string>}`";
+/// The one member of a voice written as an object.
+const VOICE_ID: &str = "id";
 const UNKNOWN_FORMAT: &str =
     "`response_format` must be `wav`, `mp3`, `opus`, `flac`, `pcm`, `ogg`, `webm` or `m4a`";
 const AAC: &str = "`response_format` `aac` is not supported by the gateway";
@@ -46,6 +47,7 @@ pub(super) struct Spoken {
     pub(super) format: AudioFormat,
     pub(super) speed: Option<f32>,
     pub(super) language: Option<String>,
+    pub(super) instructions: Option<String>,
 }
 
 /// Reads and checks the body of a speech request, with `default` as the
@@ -53,10 +55,11 @@ pub(super) struct Spoken {
 ///
 /// # Errors
 ///
-/// Returns `input_too_large` for a body over `max_request_bytes`;
-/// `invalid_request` for a body that is not a JSON object sent as
+/// Returns `invalid_request` for a body that is not a JSON object sent as
 /// `application/json`, a field of the wrong type, a missing `model`,
-/// `input` or `voice`, an `input` or `voice` of whitespace only, a `speed`
+/// `input` or `voice`, a `voice` that is neither a string nor an object
+/// holding only a string `id`, an `input` or voice of whitespace only, a
+/// `speed`
 /// out of range, a `stream_format` other than `audio` and a
 /// `response_format` the gateway does not know; and `unsupported_format`
 /// for `aac`. Each names its field when there is one.
@@ -73,12 +76,10 @@ pub(super) fn read(
     if input.trim().is_empty() {
         return Err(invalid(NOTHING_TO_SAY, INPUT));
     }
-    let voice = required(&body, VOICE)?;
+    let voice = voice(&body)?;
     if voice.trim().is_empty() {
         return Err(invalid(NO_VOICE, VOICE));
     }
-    // Accepted and not used: no adapter has a field for it.
-    text(&body, INSTRUCTIONS)?;
     if text(&body, STREAM_FORMAT)?.is_some_and(|stream| stream != "audio") {
         return Err(invalid(STREAM_FORMATS, STREAM_FORMAT));
     }
@@ -88,23 +89,38 @@ pub(super) fn read(
         voice: voice.to_owned(),
         format: format(text(&body, RESPONSE_FORMAT)?, default)?,
         speed: speed(&body)?,
-        language: text(&body, LANGUAGE)?
-            .filter(|language| !language.is_empty())
-            .map(str::to_owned),
+        language: not_empty(text(&body, LANGUAGE)?),
+        instructions: not_empty(text(&body, INSTRUCTIONS)?),
     })
 }
 
-/// The error of a body the JSON extractor refused: 413 for one over the
-/// limit, 400 otherwise.
+/// The error of a body the JSON extractor refused. A body over the limit
+/// never reaches it: the body is read whole, within the limit, first.
 fn rejected(rejection: &JsonRejection) -> ApiError {
     match rejection {
         JsonRejection::MissingJsonContentType(_) => {
             ApiError::new(Code::InvalidRequest, NOT_JSON_TYPE)
         }
-        _ if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-            ApiError::new(Code::InputTooLarge, TOO_LARGE)
-        }
         _ => ApiError::new(Code::InvalidRequest, NOT_JSON),
+    }
+}
+
+/// `text` as an owned string, unless it is absent or empty.
+fn not_empty(text: Option<&str>) -> Option<String> {
+    text.filter(|text| !text.is_empty()).map(str::to_owned)
+}
+
+/// The voice: a string, or the `id` of an object that holds only that, as
+/// the OpenAI API writes a custom voice.
+fn voice(body: &Map<String, Value>) -> Result<&str, ApiError> {
+    match body.get(VOICE) {
+        None | Some(Value::Null) => Err(invalid(MISSING, VOICE)),
+        Some(Value::String(voice)) => Ok(voice),
+        Some(Value::Object(object)) if object.len() == 1 => match object.get(VOICE_ID) {
+            Some(Value::String(id)) => Ok(id),
+            _ => Err(invalid(VOICE_SHAPE, VOICE)),
+        },
+        Some(_) => Err(invalid(VOICE_SHAPE, VOICE)),
     }
 }
 

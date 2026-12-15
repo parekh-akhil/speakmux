@@ -20,6 +20,29 @@ pub struct TtsRequest {
     pub format: AudioFormat,
     /// Speaking rate where 1.0 is normal, for providers that support it.
     pub speed: Option<f32>,
+    /// How to speak the text (tone, pace, accent), in words, for providers
+    /// that take such instructions. A provider that cannot use them is not
+    /// sent them and says so in [`Speech::ignored`]; the request is not
+    /// refused.
+    pub instructions: Option<String>,
+}
+
+/// A field of a [`TtsRequest`] that a provider may be unable to use without
+/// refusing the request for it: the speech then does not follow the field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TtsField {
+    /// [`TtsRequest::instructions`].
+    Instructions,
+}
+
+impl TtsField {
+    /// The field's name, as the OpenAI speech request writes it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Instructions => "instructions",
+        }
+    }
 }
 
 /// Synthesized audio. Its `Debug` output gives the length of the audio, not
@@ -30,6 +53,10 @@ pub struct Speech {
     pub audio: Bytes,
     /// How `audio` is encoded.
     pub format: AudioFormat,
+    /// The fields of the request the provider was not sent because it
+    /// cannot use them, each once: the speech does not follow them. Empty
+    /// when every field that was set was sent.
+    pub ignored: Vec<TtsField>,
 }
 
 impl fmt::Debug for Speech {
@@ -37,6 +64,7 @@ impl fmt::Debug for Speech {
         f.debug_struct("Speech")
             .field("audio", &format_args!("{} bytes", self.audio.len()))
             .field("format", &self.format)
+            .field("ignored", &self.ignored)
             .finish()
     }
 }

@@ -146,6 +146,7 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
         header_read_timeout_ms: _,
         body_read_timeout_ms: _,
         shutdown_grace_ms: _,
+        max_connections: _,
         log_provider_messages: _,
         auth,
     } = &config.server;

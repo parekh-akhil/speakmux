@@ -195,7 +195,11 @@ impl TtsProvider for Fake {
             .find(|format| format.mime() == mime)
             .ok_or_else(unreadable)?;
         let audio = response.bytes().await.map_err(|_| unreadable())?;
-        Ok(Speech { audio, format })
+        Ok(Speech {
+            audio,
+            format,
+            ignored: Vec::new(),
+        })
     }
 
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {

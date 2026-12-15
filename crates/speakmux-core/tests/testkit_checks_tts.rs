@@ -30,6 +30,7 @@ impl Fixed {
             speech: Ok(Speech {
                 audio: Bytes::from_static(audio),
                 format,
+                ignored: Vec::new(),
             }),
             voices: Vec::new(),
             asked: Mutex::new(None),
@@ -93,6 +94,7 @@ fn a_case_builds_the_plain_request() {
             language: None,
             format: AudioFormat::Flac,
             speed: None,
+            instructions: None,
         }
     );
 }

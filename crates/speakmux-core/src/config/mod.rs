@@ -43,4 +43,7 @@ pub use server::{AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerCon
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
 };
-pub use values::{MAX_COUNT, MAX_MILLIS, MAX_REQUEST_BYTES, MIN_EXPLORE_ONE_IN, MIN_REQUEST_BYTES};
+pub use values::{
+    MAX_CONNECTIONS, MAX_COUNT, MAX_MILLIS, MAX_REQUEST_BYTES, MIN_EXPLORE_ONE_IN,
+    MIN_REQUEST_BYTES,
+};

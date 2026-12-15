@@ -36,6 +36,12 @@ pub enum Capability {
     Speed,
     /// A voice list (`tts.voices`).
     Voices,
+    /// Instructions on how to speak (`instructions` of a speech request).
+    /// Unlike the others, a vendor that lists it does not refuse a request
+    /// that sets instructions: they are not sent, and the speech says so
+    /// ([`Speech::ignored`](speakmux_core::speech::Speech::ignored)), so
+    /// that a client written for OpenAI still gets speech.
+    Instructions,
     /// Synthesis to WAV (`tts.format_wav`).
     FormatWav,
     /// Synthesis to MP3 (`tts.format_mp3`).
@@ -79,6 +85,7 @@ impl Capability {
             Self::WordTimestamps => "word timings",
             Self::Speed => "a speaking speed other than 1.0",
             Self::Voices => "a voice list",
+            Self::Instructions => "instructions on how to speak",
             Self::FormatWav => "WAV output",
             Self::FormatMp3 => "MP3 output",
             Self::FormatFlac => "FLAC output",
@@ -106,7 +113,8 @@ pub struct VendorOptions {
     /// fixed here.
     pub voices: BTreeMap<String, Vec<Voice>>,
     /// What the vendor does not offer, or accepts and ignores. A request
-    /// that needs one of these is refused without being sent.
+    /// that needs one of these is refused without being sent, except for
+    /// [`Capability::Instructions`], which is left out of the request.
     pub unsupported: BTreeSet<Capability>,
     /// The sample rate, in samples per second, of the PCM audio the vendor
     /// returns. The OpenAI format has no field that asks for a rate, so a
@@ -186,6 +194,11 @@ impl VendorOptions {
         }
     }
 
+    /// Whether the vendor offers `capability`.
+    pub(super) fn supports(&self, capability: Capability) -> bool {
+        !self.unsupported.contains(&capability)
+    }
+
     /// Checks that the vendor offers `capability`.
     ///
     /// # Errors
@@ -193,7 +206,7 @@ impl VendorOptions {
     /// Returns an [`ErrorKind::UnsupportedCapability`] error that names the
     /// capability when the vendor lists it as unsupported.
     pub(super) fn require(&self, capability: Capability) -> Result<(), ProviderError> {
-        if self.unsupported.contains(&capability) {
+        if !self.supports(capability) {
             return Err(ProviderError::new(
                 ErrorKind::UnsupportedCapability,
                 format!("this provider does not support {}", capability.described()),

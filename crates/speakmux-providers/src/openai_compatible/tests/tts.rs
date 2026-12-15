@@ -1,13 +1,13 @@
 //! Synthesis and the voice list: the request the adapter sends and the answer
 //! it reads.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::json;
-use speakmux_core::speech::{AudioFormat, ErrorKind, TtsProvider, TtsRequest, Voice};
+use speakmux_core::speech::{AudioFormat, ErrorKind, TtsField, TtsProvider, TtsRequest, Voice};
 use speakmux_core::testkit::{TtsCase, checks, replay, silent, test_context};
 
-use super::super::{OpenAiCompatible, VendorOptions};
+use super::super::{Capability, OpenAiCompatible, VendorOptions};
 use super::{WAV, answer, json_answer, pairs, provider, provider_with, tts_request};
 
 fn wav_answer() -> speakmux_core::testkit::Recording {
@@ -52,6 +52,50 @@ async fn the_speed_is_sent_when_set() {
 
     let fields = server.last_request().unwrap().fields();
     assert!(fields.contains(&("speed".to_owned(), "1.25".to_owned())));
+}
+
+#[tokio::test]
+async fn instructions_are_sent_when_set() {
+    let server = replay(&wav_answer()).await;
+    let request = TtsRequest {
+        instructions: Some("Speak softly.".into()),
+        ..tts_request()
+    };
+
+    let speech = provider(&server).synthesize(request).await.unwrap();
+
+    let fields = server.last_request().unwrap().fields();
+    assert!(
+        fields.contains(&("instructions".to_owned(), "Speak softly.".to_owned())),
+        "{fields:?}"
+    );
+    assert!(speech.ignored.is_empty());
+}
+
+#[tokio::test]
+async fn instructions_a_vendor_cannot_use_are_not_sent_and_are_listed_as_ignored() {
+    let server = replay(&wav_answer()).await;
+    let options = VendorOptions {
+        unsupported: BTreeSet::from([Capability::Instructions]),
+        ..VendorOptions::default()
+    };
+    let provider = provider_with(&server, options);
+    let request = TtsRequest {
+        instructions: Some("Speak softly.".into()),
+        ..tts_request()
+    };
+
+    let speech = provider.synthesize(request).await.unwrap();
+    let fields = server.last_request().unwrap().fields();
+    let plain = provider.synthesize(tts_request()).await.unwrap();
+
+    assert_eq!(speech.audio.as_ref(), WAV);
+    assert_eq!(speech.ignored, [TtsField::Instructions]);
+    assert!(
+        fields.iter().all(|(name, _)| name != "instructions"),
+        "{fields:?}"
+    );
+    assert!(plain.ignored.is_empty());
 }
 
 #[tokio::test]

@@ -1,9 +1,11 @@
 //! Joins the audio of the pieces a long text was spoken in.
 
+use std::collections::BTreeSet;
+
 use bytes::{BufMut, Bytes, BytesMut};
 
 use super::wav::{self, Layout, PCM};
-use super::{AudioFormat, ErrorKind, ProviderError, Speech};
+use super::{AudioFormat, ErrorKind, ProviderError, Speech, TtsField};
 
 /// The length of the header [`join`] writes before the samples of a WAV file.
 const WAV_HEADER: usize = 44;
@@ -52,6 +54,9 @@ pub fn can_join(format: AudioFormat) -> bool {
 /// sample bytes is padded with one zero byte, as RIFF requires. Notes such as
 /// `LIST` chunks are not kept.
 ///
+/// The joined speech ignored every field one of the pieces ignored
+/// ([`Speech::ignored`]), each once.
+///
 /// [`AudioFormat::Pcm16`] pieces must all have one sample rate; their bytes
 /// are concatenated, each without a trailing odd byte (half a sample).
 ///
@@ -87,6 +92,15 @@ fn invalid(message: &'static str) -> ProviderError {
     ProviderError::new(ErrorKind::InvalidResponse, message)
 }
 
+/// The fields any of `pieces` ignored, each once, in order.
+fn ignored(pieces: &[Speech]) -> Vec<TtsField> {
+    let fields: BTreeSet<TtsField> = pieces
+        .iter()
+        .flat_map(|piece| piece.ignored.iter().copied())
+        .collect();
+    fields.into_iter().collect()
+}
+
 fn join_pcm(pieces: &[Speech], format: AudioFormat) -> Speech {
     let whole = |piece: &Speech| piece.audio.len() - piece.audio.len() % PCM16_FRAME;
     let mut audio = BytesMut::with_capacity(pieces.iter().map(whole).sum());
@@ -96,6 +110,7 @@ fn join_pcm(pieces: &[Speech], format: AudioFormat) -> Speech {
     Speech {
         audio: audio.freeze(),
         format,
+        ignored: ignored(pieces),
     }
 }
 
@@ -138,6 +153,7 @@ fn join_wav(pieces: &[Speech]) -> Result<Speech, ProviderError> {
     Ok(Speech {
         audio: Bytes::from(audio),
         format: AudioFormat::Wav,
+        ignored: ignored(pieces),
     })
 }
 

@@ -89,6 +89,7 @@ impl TtsProvider for Wire {
         Ok(Speech {
             audio: Bytes::from_static(b"RIFF"),
             format: request.format,
+            ignored: Vec::new(),
         })
     }
 

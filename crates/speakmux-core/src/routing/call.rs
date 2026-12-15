@@ -137,6 +137,7 @@ fn with_text(request: &TtsRequest, model: &str, text: &str) -> TtsRequest {
         language,
         format,
         speed,
+        instructions,
     } = request;
     TtsRequest {
         model: model.to_owned(),
@@ -145,6 +146,7 @@ fn with_text(request: &TtsRequest, model: &str, text: &str) -> TtsRequest {
         language: language.clone(),
         format: *format,
         speed: *speed,
+        instructions: instructions.clone(),
     }
 }
 

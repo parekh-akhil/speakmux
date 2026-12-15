@@ -35,7 +35,7 @@
 //!   "segments", "words"}`. `language` and `duration` are what the provider
 //!   gave, `null` when it gave none. A language the provider wrote as a
 //!   full name is lower-cased as OpenAI writes it (`English` becomes
-//!   `english`); a code (`en`) is passed on as given. `segments` is there
+//!   `english`, `Lao` becomes `lao`); a code (`en`) is passed on as given. `segments` is there
 //!   when `segment` was asked for or no granularity was, each with every
 //!   field of OpenAI's shape: `{"id", "seek", "start", "end", "text",
 //!   "tokens", "temperature", "avg_logprob", "compression_ratio",

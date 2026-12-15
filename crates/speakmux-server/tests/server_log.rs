@@ -23,6 +23,7 @@ const AUDIO: &str = "zq-audio-marker";
 const SPOKEN: &str = "zq-text-marker";
 const PROMPT: &str = "zq-prompt-marker";
 const VOICE: &str = "zq-voice-marker";
+const INSTRUCTIONS: &str = "zq-instructions-marker";
 const HEADER: &str = "zq-header-marker";
 const QUERY: &str = "zq-query-marker";
 const SECRET_MODEL: &str = "sk-ZQ.model-marker";
@@ -120,7 +121,8 @@ async fn requests(gateway: &Running) -> Vec<String> {
         http.post(gateway.url(&format!("/v1/audio/speech?zq={QUERY}")))
             .header("authorization", format!("Bearer {KEY}"))
             .header("x-zq", HEADER)
-            .json(&json!({ "model": model, "input": SPOKEN, "voice": VOICE }))
+            .json(&json!({ "model": model, "input": SPOKEN, "voice": VOICE,
+                             "instructions": INSTRUCTIONS }))
     };
     let mut answers = Vec::new();
     for request in [transcription, speech("speak"), speech(SECRET_MODEL)] {
@@ -139,6 +141,7 @@ fn secrets(provider: &MockServer) -> Vec<String> {
         SPOKEN,
         PROMPT,
         VOICE,
+        INSTRUCTIONS,
         HEADER,
         QUERY,
         SECRET_MODEL,
@@ -199,6 +202,55 @@ async fn with_the_switch_on_the_providers_text_is_only_on_the_attempt_line() {
             assert!(!line.contains(secret.as_str()), "{secret} in {line}");
         }
     }
+}
+
+/// The path is written only for a route the server has: an unknown path may
+/// hold anything a client put there, and is `(other)`.
+#[tokio::test]
+async fn a_path_no_route_has_is_not_written() {
+    let provider = failing().await;
+    let gateway = gateway(&provider.uri(), "").await;
+    let (captured, _guard) = capture();
+
+    let mut answers = Vec::new();
+    for path in [
+        "/health",
+        "/v1/zq-path-marker",
+        "/v1/audio/speech/zq-path-marker",
+    ] {
+        let request = client()
+            .get(gateway.url(path))
+            .header("authorization", format!("Bearer {KEY}"));
+        answers.push(seen(request.send().await.unwrap()).await);
+    }
+    let without_key = client().get(gateway.url("/zq-path-marker")).send().await;
+    answers.push(seen(without_key.unwrap()).await);
+    let wrong_method = client()
+        .get(gateway.url("/v1/audio/speech"))
+        .header("authorization", format!("Bearer {KEY}"));
+    answers.push(seen(wrong_method.send().await.unwrap()).await);
+    gateway.stop().await.unwrap();
+
+    let lines = captured.lines();
+    for text in answers.iter().chain(&lines) {
+        assert!(!text.contains("marker"), "{text}");
+    }
+    let paths: Vec<&str> = lines
+        .iter()
+        .filter(|line| line.contains("speakmux::request:"))
+        .map(|line| line.split_once("path=").unwrap().1)
+        .map(|rest| rest.split_once(" status=").unwrap().0)
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "/health",
+            "(other)",
+            "(other)",
+            "(other)",
+            "/v1/audio/speech"
+        ]
+    );
 }
 
 /// One line per request, with its method, path, status, latency, model and

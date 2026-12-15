@@ -1,6 +1,6 @@
 //! The headers that say how a request was routed. Every answer of the
-//! server carries the first, success or error, and an answer that comes
-//! from a provider the other three:
+//! server carries the first, success or error; an answer that comes from a
+//! provider carries the last three, and speech the second when it applies:
 //!
 //! - `X-Speakmux-Attempts`: every target tried, in order, each as
 //!   `provider/model` and the code of its outcome (`ok` for an answer), with
@@ -13,6 +13,9 @@
 //!   bytes, all included: when the whole list is longer, the entries that
 //!   do not fit beside the count are left out, and the value ends with
 //!   `, +N more`, where `N` is the number of attempts left out.
+//! - `X-Speakmux-Ignored`, on speech only: the fields of the request the
+//!   target that answered could not use and was not sent, such as
+//!   `instructions`; absent when there are none.
 //! - `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`,
 //!   only when a provider answered: the provider entry and the model of the
 //!   target that answered, and how long it took, in whole milliseconds: the
@@ -31,6 +34,7 @@ use axum::response::Response;
 use speakmux_core::config::is_shown_model;
 use speakmux_core::routing::target::TargetId;
 use speakmux_core::routing::trace::{Attempt, Routed};
+use speakmux_core::speech::TtsField;
 
 /// The attempts of the request.
 pub const ATTEMPTS: HeaderName = HeaderName::from_static("x-speakmux-attempts");
@@ -40,6 +44,9 @@ pub const PROVIDER: HeaderName = HeaderName::from_static("x-speakmux-provider");
 pub const MODEL: HeaderName = HeaderName::from_static("x-speakmux-model");
 /// How long the answering call took, in milliseconds.
 pub const LATENCY_MS: HeaderName = HeaderName::from_static("x-speakmux-latency-ms");
+
+/// The fields of a speech request the answering target did not use.
+pub const IGNORED: HeaderName = HeaderName::from_static("x-speakmux-ignored");
 
 /// The longest `X-Speakmux-Attempts` value, in bytes, the count of the
 /// attempts left out included.
@@ -66,6 +73,17 @@ pub(crate) fn answered<T>(response: Response, routed: &Routed<T>) -> Response {
 /// calls and refusals are `attempts`.
 pub(crate) fn tried(mut response: Response, attempts: &[Attempt]) -> Response {
     insert(response.headers_mut(), ATTEMPTS, &attempts_value(attempts));
+    response
+}
+
+/// `response` with `X-Speakmux-Ignored` naming `fields`, the fields of a
+/// speech request the answering target did not use, with `, ` between two;
+/// unchanged when there are none.
+pub(crate) fn ignored(mut response: Response, fields: &[TtsField]) -> Response {
+    if !fields.is_empty() {
+        let names: Vec<&str> = fields.iter().map(|field| field.name()).collect();
+        insert(response.headers_mut(), IGNORED, &names.join(", "));
+    }
     response
 }
 

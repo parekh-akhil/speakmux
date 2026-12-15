@@ -5,7 +5,9 @@ mod speech_wav_common;
 
 use std::time::Duration;
 
-use speakmux_core::speech::{AudioFormat, ErrorKind, can_join, join, wav_duration};
+use speakmux_core::speech::{
+    AudioFormat, ErrorKind, Speech, TtsField, can_join, join, wav_duration,
+};
 use speech_wav_common::{
     GROQ_DATA_START, GROQ_WAV, MONO_16, Spec, canonical_samples, fmt_chunk, speech, u32_at, wav,
     wav_speech,
@@ -126,6 +128,36 @@ fn pcm_pieces_of_one_rate_are_concatenated() {
 
     assert_eq!(joined.format, format);
     assert_eq!(joined.audio.as_ref(), [1, 0, 2, 0, 3, 0]);
+}
+
+#[test]
+fn the_joined_speech_ignored_what_any_piece_ignored() {
+    let format = AudioFormat::Pcm16 {
+        sample_rate: 24_000,
+    };
+    let ignoring = Speech {
+        ignored: vec![TtsField::Instructions],
+        ..speech(vec![3, 0], format)
+    };
+
+    let pcm = join(&[speech(vec![1, 0], format), ignoring.clone()]).unwrap();
+    let both = join(&[ignoring.clone(), ignoring]).unwrap();
+    let wavs = [GROQ_WAV.to_vec(), GROQ_WAV.to_vec()].map(|audio| Speech {
+        ignored: vec![TtsField::Instructions],
+        ..speech(audio, AudioFormat::Wav)
+    });
+    let wav = join(&wavs).unwrap();
+
+    assert_eq!(pcm.ignored, [TtsField::Instructions]);
+    assert_eq!(both.ignored, [TtsField::Instructions]);
+    assert_eq!(wav.ignored, [TtsField::Instructions]);
+    assert!(
+        join(&[speech(vec![1, 0], format)])
+            .unwrap()
+            .ignored
+            .is_empty()
+    );
+    assert_eq!(TtsField::Instructions.name(), "instructions");
 }
 
 #[test]

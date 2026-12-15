@@ -55,6 +55,7 @@ fn tts(input: &str, voice: &str, format: AudioFormat) -> TtsRequest {
         language: None,
         format,
         speed: None,
+        instructions: None,
     }
 }
 

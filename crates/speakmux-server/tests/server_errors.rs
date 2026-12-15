@@ -96,6 +96,23 @@ async fn every_key_rejected_is_502_provider_auth() {
     assert_eq!((status, code.as_str()), (502, "provider_auth"));
 }
 
+/// The OpenAI SDKs repeat a 502 unless the answer says not to: a rejected
+/// key stays rejected, while any other failure may pass.
+#[tokio::test]
+async fn only_a_rejected_key_tells_the_client_not_to_retry() {
+    let failures = [("error_auth", Some("false")), ("error_quota", None)];
+    for (recording, expected) in failures {
+        let (a, b) = (replayed(recording).await, replayed(recording).await);
+        let gateway = gateway(&a, &b, 5_000).await;
+
+        let response = post(&gateway, form(&[("model", "listen")])).await;
+
+        let said = header(&response, "x-should-retry");
+        assert_eq!(said.as_deref(), expected, "{recording}");
+        gateway.stop().await.unwrap();
+    }
+}
+
 #[tokio::test]
 async fn every_target_failing_is_502_provider_error() {
     let (a, b) = (

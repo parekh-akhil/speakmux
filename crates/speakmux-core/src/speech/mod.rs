@@ -21,5 +21,5 @@ pub use http::{http_client, http_client_from};
 pub use join::{can_join, join};
 pub use split::split;
 pub use stt::{Segment, SttDetail, SttProvider, SttRequest, Transcript, Word};
-pub use tts::{Speech, TtsProvider, TtsRequest, Voice};
+pub use tts::{Speech, TtsField, TtsProvider, TtsRequest, Voice};
 pub use wav::wav_duration;

@@ -56,6 +56,7 @@ impl TtsProvider for Speaker {
         Ok(Speech {
             audio: Bytes::from(wav(self.rate, &samples(&request.input))),
             format: request.format,
+            ignored: Vec::new(),
         })
     }
 
@@ -123,5 +124,6 @@ pub fn request(text: &str) -> TtsRequest {
         language: None,
         format: AudioFormat::Wav,
         speed: None,
+        instructions: None,
     }
 }

@@ -39,9 +39,12 @@
 //! # Time limits
 //!
 //! No client can hold a connection for ever: a connection whose request
-//! headers have not all arrived within `header_read_timeout_ms` is closed,
-//! and a request whose body has not all arrived within
-//! `body_read_timeout_ms` gets 408 `request_timeout`. Once told to stop,
+//! headers have not all arrived within `header_read_timeout_ms` is closed
+//! (a connection idle between two requests, or one that sends nothing, as
+//! well), and a request whose body has not all arrived within
+//! `body_read_timeout_ms` gets 408 `request_timeout`. At most
+//! `max_connections` connections are served at once; a client that
+//! connects while that many are open waits until one closes. Once told to stop,
 //! the server takes no new connection and gives the requests in progress
 //! `shutdown_grace_ms`; then it closes the connections left and [`run`]
 //! returns.

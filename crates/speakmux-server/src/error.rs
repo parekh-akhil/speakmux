@@ -12,7 +12,7 @@
 //! request, a key, or what a provider said.
 
 use axum::Json;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 use speakmux_core::routing::trace::ChainError;
@@ -59,6 +59,10 @@ pub enum Code {
     /// The request body did not all arrive in time.
     RequestTimeout,
 }
+
+/// Whether a client should repeat the request: a header the OpenAI SDKs
+/// follow before their own rule for the status.
+const SHOULD_RETRY: HeaderName = HeaderName::from_static("x-should-retry");
 
 const INVALID: &str = "invalid_request_error";
 const API: &str = "api_error";
@@ -310,7 +314,9 @@ impl ApiError {
 impl IntoResponse for ApiError {
     /// The status of the code and the body in the OpenAI shape. An answer
     /// with `invalid_api_key` also carries `WWW-Authenticate: Bearer`, the
-    /// scheme the server takes.
+    /// scheme the server takes. One with `provider_auth` carries
+    /// `x-should-retry: false`, which the OpenAI SDKs heed: they would
+    /// otherwise repeat a 502, and a rejected provider key stays rejected.
     fn into_response(self) -> Response {
         let body = json!({
             "error": {
@@ -321,10 +327,15 @@ impl IntoResponse for ApiError {
             }
         });
         let mut response = (self.code.status(), Json(body)).into_response();
-        if self.code == Code::InvalidApiKey {
+        let extra = match self.code {
+            Code::InvalidApiKey => Some((header::WWW_AUTHENTICATE, "Bearer")),
+            Code::ProviderAuth => Some((SHOULD_RETRY, "false")),
+            _ => None,
+        };
+        if let Some((name, value)) = extra {
             response
                 .headers_mut()
-                .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+                .insert(name, HeaderValue::from_static(value));
         }
         response
     }

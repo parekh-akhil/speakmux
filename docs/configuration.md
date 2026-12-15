@@ -264,14 +264,23 @@ How the gateway listens and answers.
 | `max_request_bytes` | `26214400` | 1024 (1 KiB) to 1073741824 (1 GiB) | The largest request body accepted, in bytes. The default is 25 MiB |
 | `default_speech_format` | `"wav"` | `"wav"`, `"mp3"`, `"flac"`, `"ogg"`, `"opus"`, `"webm"`, `"m4a"`, `"pcm"` | The audio format of speech when a request names none |
 | `direct_deadline_ms` | `30000` | 1 to 86400000 | The deadline of a request that names `provider/model` directly, not a chain |
-| `header_read_timeout_ms` | `10000` | 1 to 86400000 | How long a client has to send the headers of a request. A connection whose request headers have not all arrived by then is closed without an answer, while the gateway runs and while it stops |
+| `header_read_timeout_ms` | `10000` | 1 to 86400000 | How long a client has to send the headers of a request. A connection whose request headers have not all arrived by then is closed without an answer, while the gateway runs and while it stops. The same limit is the idle timeout of a kept-alive connection between two requests, and the limit for a connection that sends nothing at all |
 | `body_read_timeout_ms` | `60000` | 1 to 86400000 | How long reading the body of one request may take, from the moment the gateway starts reading it. A request whose body has not all arrived by then gets 408 `request_timeout` and its connection is closed. Raise it when large clips come over slow links |
 | `shutdown_grace_ms` | `10000` | 1 to 86400000 | How long requests in progress may still take once the gateway is told to stop (Ctrl+C). After that the connections left are closed and the gateway stops |
+| `max_connections` | `1024` | 1 to 65535 | The most connections served at once. While that many are open the gateway accepts no other: a client that connects then waits in the operating system's listen backlog until a connection closes, and the system refuses connections once that backlog is full |
 | `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer |
 
 The gateway binds `listen` before it asks any provider for its voices, so an address it cannot
-listen on (a port another program holds, for example) stops it at once; it takes no connection
-until every chain is built. On Ctrl+C it takes no new connection and gives the requests in progress
+listen on (a port another program holds, for example) stops it at once. From then on the port
+accepts connections, but the gateway serves none until every chain is built: a client that
+connects while it starts waits until it is ready.
+
+A request refused before its body is read whole (413 `input_too_large`, 408 `request_timeout`)
+is answered with `Connection: close`. The gateway then reads and throws away what is left of
+the body, at most `max_request_bytes` more bytes, and closes the connection when the body ends
+or after one second (`body_read_timeout_ms` when that is shorter), so that a client still
+sending its body can read the answer. A client that keeps sending past that may see the connection
+reset instead of the answer. On Ctrl+C it takes no new connection and gives the requests in progress
 `shutdown_grace_ms`; a second Ctrl+C stops it at once.
 
 ### `[server.auth]`

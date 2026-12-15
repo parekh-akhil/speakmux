@@ -21,8 +21,10 @@ use speakmux_core::config::{ChainKind, Strategy};
 use speakmux_core::routing::chain::{ModelInfo, Provider, Providers};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::speech::{
-    AudioFormat, ProviderError, Speech, TtsProvider, TtsRequest, Voice, join,
+    AudioFormat, Credential, ProviderContext, ProviderError, Speech, TtsProvider, TtsRequest,
+    Voice, http_client, join,
 };
+use speakmux_providers::groq;
 use speakmux_server::{ConfigFile, app, check};
 use wiremock::MockServer;
 
@@ -140,6 +142,85 @@ async fn voice_speed_and_format_are_passed_on() {
     gateway.stop().await.unwrap();
 }
 
+/// A custom voice as the OpenAI API writes it, `{"id": ...}`, is passed on
+/// as its id.
+#[tokio::test]
+async fn a_voice_object_is_passed_on_as_its_id() {
+    let provider = speaking(Duration::ZERO).await;
+    let gateway = start(&provider).await;
+
+    let response = say(
+        &gateway,
+        &json!({ "model": "speak", "input": "Hi.", "voice": { "id": "voice_1234" } }),
+    )
+    .await;
+
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(spoken(&provider).await[0]["voice"], "voice_1234");
+    gateway.stop().await.unwrap();
+}
+
+/// `instructions` go to an `openai_compatible` target as sent, and the
+/// answer names nothing ignored.
+#[tokio::test]
+async fn instructions_are_passed_on_to_a_target_that_takes_them() {
+    let provider = speaking(Duration::ZERO).await;
+    let gateway = start(&provider).await;
+
+    let response = say(
+        &gateway,
+        &json!({ "model": "speak", "input": "Hi.", "voice": "troy",
+                 "instructions": "Speak softly." }),
+    )
+    .await;
+
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(header(&response, "x-speakmux-ignored"), None);
+    assert_eq!(spoken(&provider).await[0]["instructions"], "Speak softly.");
+    gateway.stop().await.unwrap();
+}
+
+/// A target that cannot use instructions, here Groq's adapter, is not sent
+/// them; the request is still answered, and the answer says they were
+/// ignored. Without instructions nothing is said.
+#[tokio::test]
+async fn instructions_a_target_cannot_use_are_ignored_and_the_answer_says_so() {
+    let provider = speaking(Duration::ZERO).await;
+    let base_url = reqwest::Url::parse(&format!("{}/v1", provider.uri())).unwrap();
+    let context = ProviderContext::new(http_client().unwrap(), Credential::new("zq-key".into()));
+    let adapter = Arc::new(groq::provider_at(base_url, context));
+    let groq = Provider {
+        stt: Some(adapter.clone()),
+        tts: Some(adapter),
+    };
+    let gateway = start_with(&provider, |providers| {
+        providers.with("local", Strategy::Ordered, vec![groq])
+    })
+    .await;
+    let body = json!({ "model": "speak", "input": "Hi.", "voice": "troy",
+                       "instructions": "Speak softly." });
+
+    let ignoring = say(&gateway, &body).await;
+    let plain = say(
+        &gateway,
+        &json!({ "model": "speak", "input": "Hi.", "voice": "troy" }),
+    )
+    .await;
+
+    assert_eq!(ignoring.status().as_u16(), 200);
+    assert_eq!(
+        header(&ignoring, "x-speakmux-ignored").as_deref(),
+        Some("instructions")
+    );
+    assert_eq!(ignoring.bytes().await.unwrap().to_vec(), recorded_audio());
+    assert_eq!(plain.status().as_u16(), 200);
+    assert_eq!(header(&plain, "x-speakmux-ignored"), None);
+    let sent = spoken(&provider).await;
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].get("instructions").is_none(), "{}", sent[0]);
+    gateway.stop().await.unwrap();
+}
+
 /// A text-to-speech provider that keeps every request it is sent.
 #[derive(Clone, Default)]
 struct Heard(Arc<Mutex<Vec<TtsRequest>>>);
@@ -152,6 +233,7 @@ impl TtsProvider for Heard {
         Ok(Speech {
             audio: recorded_audio().into(),
             format,
+            ignored: Vec::new(),
         })
     }
 
@@ -160,8 +242,8 @@ impl TtsProvider for Heard {
     }
 }
 
-/// `language`, a field of the gateway, reaches the provider with the
-/// others; `instructions` and unknown fields are accepted and not used.
+/// `language`, a field of the gateway, and `instructions` reach the
+/// provider with the others; unknown fields are skipped.
 #[tokio::test]
 async fn the_gateway_field_language_is_passed_on() {
     let provider = MockServer::start().await;
@@ -197,6 +279,7 @@ async fn the_gateway_field_language_is_passed_on() {
     assert_eq!(heard[0].speed, Some(0.5));
     assert_eq!(heard[0].input, "Namaste.");
     assert_eq!(heard[0].format, AudioFormat::Wav);
+    assert_eq!(heard[0].instructions.as_deref(), Some("Speak softly."));
     gateway.stop().await.unwrap();
 }
 
@@ -240,6 +323,7 @@ async fn long_text_is_spoken_in_pieces_and_joined() {
     let piece = Speech {
         audio: recorded_audio().into(),
         format: AudioFormat::Wav,
+        ignored: Vec::new(),
     };
     let joined = join(&[piece.clone(), piece.clone(), piece]).unwrap();
     assert_eq!(response.bytes().await.unwrap(), joined.audio);

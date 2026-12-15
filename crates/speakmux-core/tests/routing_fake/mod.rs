@@ -147,6 +147,7 @@ impl TtsProvider for Fake {
         Ok(Speech {
             audio: Bytes::from(self.label.clone()),
             format: request.format,
+            ignored: Vec::new(),
         })
     }
 
@@ -333,6 +334,7 @@ pub fn tts_request() -> TtsRequest {
         language: None,
         format: AudioFormat::Wav,
         speed: None,
+        instructions: None,
     }
 }
 

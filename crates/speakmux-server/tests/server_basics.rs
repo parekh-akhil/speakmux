@@ -213,6 +213,7 @@ impl TtsProvider for Silent {
         Ok(Speech {
             audio: Bytes::from_static(b"spoken"),
             format: request.format,
+            ignored: Vec::new(),
         })
     }
 

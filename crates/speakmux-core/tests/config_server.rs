@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use config_common::single;
 use speakmux_core::config::{
-    AuthConfig, ChunkingConfig, Config, ConfigErrorKind, Listen, MAX_MILLIS, MAX_REQUEST_BYTES,
-    MIN_REQUEST_BYTES, ServerConfig, load,
+    AuthConfig, ChunkingConfig, Config, ConfigErrorKind, Listen, MAX_CONNECTIONS, MAX_MILLIS,
+    MAX_REQUEST_BYTES, MIN_REQUEST_BYTES, ServerConfig, load,
 };
 use speakmux_core::speech::AudioFormat;
 
@@ -42,6 +42,7 @@ fn the_defaults_are_those_of_the_record() {
     assert_eq!(server.body_read_timeout(), Duration::from_secs(60));
     assert_eq!(server.shutdown_grace_ms, 10_000);
     assert_eq!(server.shutdown_grace(), Duration::from_secs(10));
+    assert_eq!(server.max_connections, 1024);
     assert!(!server.log_provider_messages);
     assert_eq!(
         server.auth,
@@ -67,7 +68,7 @@ fn every_field_can_be_written() {
     let text = "[server]\nlisten = \"0.0.0.0:9000\"\nmax_request_bytes = 1024\n\
                 default_speech_format = \"pcm\"\ndirect_deadline_ms = 5000\n\
                 header_read_timeout_ms = 2000\nbody_read_timeout_ms = 3000\n\
-                shutdown_grace_ms = 4000\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
+                shutdown_grace_ms = 4000\nmax_connections = 9\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
                 keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n\
                 max_pieces = 7\n";
 
@@ -84,6 +85,7 @@ fn every_field_can_be_written() {
     assert_eq!(server.header_read_timeout_ms, 2000);
     assert_eq!(server.body_read_timeout_ms, 3000);
     assert_eq!(server.shutdown_grace_ms, 4000);
+    assert_eq!(server.max_connections, 9);
     assert!(server.log_provider_messages);
     assert!(server.auth.enabled);
     let names: Vec<&str> = server.auth.keys.iter().map(|key| key.name()).collect();
@@ -106,6 +108,7 @@ fn the_fields_are_listed_as_the_file_writes_them() {
             ("header_read_timeout_ms", "10000".to_owned()),
             ("body_read_timeout_ms", "60000".to_owned()),
             ("shutdown_grace_ms", "10000".to_owned()),
+            ("max_connections", "1024".to_owned()),
             ("log_provider_messages", "false".to_owned()),
         ]
     );
@@ -185,6 +188,21 @@ fn every_time_of_the_server_has_the_range_of_every_time() {
             let error = single(&text, ConfigErrorKind::OutOfRange, 2);
             assert!(error.message.contains(&format!("`{name}`")), "{error}");
         }
+    }
+}
+
+#[test]
+fn max_connections_is_a_count_from_1_to_65535() {
+    for allowed in [1, MAX_CONNECTIONS] {
+        let config = loaded(&server(&format!("max_connections = {allowed}")));
+        assert_eq!(config.server.max_connections, allowed);
+    }
+    assert_eq!(MAX_CONNECTIONS, 65_535);
+    for refused in ["0", "65536", "-1"] {
+        let text = server(&format!("max_connections = {refused}"));
+        let error = single(&text, ConfigErrorKind::OutOfRange, 2);
+        assert!(error.message.contains("`max_connections`"), "{error}");
+        assert!(error.message.contains("65535"), "{error}");
     }
 }
 

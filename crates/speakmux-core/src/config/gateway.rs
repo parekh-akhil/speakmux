@@ -7,7 +7,7 @@ use super::error::Findings;
 use super::names::quoted;
 use super::providers::reference;
 use super::raw::{RawAuth, RawChunking, RawServer, Whole};
-use super::values::{count, millis, no_duplicates, request_bytes};
+use super::values::{connections, count, millis, no_duplicates, request_bytes};
 use super::{
     AuthConfig, ChunkingConfig, ChunkingOverride, ConfigErrorKind, Listen, SecretRef, ServerConfig,
 };
@@ -29,6 +29,7 @@ pub(super) fn server(raw: &RawServer, out: &mut Findings) -> ServerConfig {
     let header_read_timeout_ms = time(&raw.header_read_timeout_ms, "header_read_timeout_ms", out);
     let body_read_timeout_ms = time(&raw.body_read_timeout_ms, "body_read_timeout_ms", out);
     let shutdown_grace_ms = time(&raw.shutdown_grace_ms, "shutdown_grace_ms", out);
+    let max_connections = connections(raw.max_connections.as_ref(), "max_connections", out);
     let server = ServerConfig {
         listen: listen.unwrap_or(default.listen),
         max_request_bytes: max_request_bytes.unwrap_or(default.max_request_bytes),
@@ -37,6 +38,7 @@ pub(super) fn server(raw: &RawServer, out: &mut Findings) -> ServerConfig {
         header_read_timeout_ms: header_read_timeout_ms.unwrap_or(default.header_read_timeout_ms),
         body_read_timeout_ms: body_read_timeout_ms.unwrap_or(default.body_read_timeout_ms),
         shutdown_grace_ms: shutdown_grace_ms.unwrap_or(default.shutdown_grace_ms),
+        max_connections: max_connections.unwrap_or(default.max_connections),
         log_provider_messages: raw
             .log_provider_messages
             .unwrap_or(default.log_provider_messages),

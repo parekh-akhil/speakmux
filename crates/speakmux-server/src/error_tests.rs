@@ -174,3 +174,17 @@ fn end(ended: &ChainError) -> &'static str {
         ChainError::WrongKind { .. } => "wrong kind",
     }
 }
+
+#[test]
+fn only_provider_auth_says_not_to_retry() {
+    for code in Code::ALL {
+        let response = ApiError::of(code).into_response();
+        let said = response.headers().get("x-should-retry");
+        let expected = (code == Code::ProviderAuth).then_some("false");
+        assert_eq!(
+            said.map(|value| value.to_str().unwrap()),
+            expected,
+            "{code:?}"
+        );
+    }
+}

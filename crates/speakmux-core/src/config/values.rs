@@ -21,6 +21,9 @@ pub const MAX_COUNT: u32 = 1_000;
 /// tried first.
 pub const MIN_EXPLORE_ONE_IN: u32 = 2;
 
+/// The largest value of `max_connections`.
+pub const MAX_CONNECTIONS: u32 = 65_535;
+
 /// The smallest value of `max_request_bytes`: 1 KiB.
 pub const MIN_REQUEST_BYTES: u64 = 1024;
 
@@ -48,6 +51,28 @@ pub(super) fn request_bytes(
                 "`{name}` must be a whole number of bytes from {MIN_REQUEST_BYTES} (1 KiB) to \
                  {MAX_REQUEST_BYTES} (1 GiB)"
             ),
+        );
+    }
+    value
+}
+
+/// A number of connections, from 1 to [`MAX_CONNECTIONS`].
+pub(super) fn connections(
+    raw: Option<&Spanned<Whole>>,
+    name: &str,
+    out: &mut Findings,
+) -> Option<u32> {
+    let raw = raw?;
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u32::try_from(value).ok())
+        .filter(|value| (1..=MAX_CONNECTIONS).contains(value));
+    if value.is_none() {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::OutOfRange,
+            format!("`{name}` must be a whole number of connections from 1 to {MAX_CONNECTIONS}"),
         );
     }
     value

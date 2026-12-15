@@ -3,7 +3,9 @@
 //! of a routed request, with the target [`ATTEMPT_TARGET`] (decision record
 //! 0006, point 5). The subscriber the binary installs adds the time.
 //!
-//! A request line holds the method, the path, the status of the answer, the
+//! A request line holds the method, the path of the route that answered
+//! ([`OTHER_PATH`] for a path no route has, since a client can write
+//! anything there, a key included), the status of the answer, the
 //! time the answer took in milliseconds (`latency_ms`), the `model` the
 //! request named and the number of `attempts`:
 //!
@@ -35,7 +37,7 @@
 
 use std::time::{Duration, Instant};
 
-use axum::extract::{Request, State};
+use axum::extract::{MatchedPath, Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
 use speakmux_core::routing::trace::Attempt;
@@ -47,6 +49,9 @@ pub const TARGET: &str = "speakmux::request";
 
 /// The target of the attempt lines.
 pub const ATTEMPT_TARGET: &str = "speakmux::attempt";
+
+/// What a request line writes for a path no route of the server has.
+pub const OTHER_PATH: &str = "(other)";
 
 /// What a request was routed to, kept with its answer for the log: the
 /// model the request named and the attempts.
@@ -80,7 +85,8 @@ pub(crate) async fn log_request(
     next: Next,
 ) -> Response {
     let method = request.method().clone();
-    let path = request.uri().path().to_owned();
+    let route = request.extensions().get::<MatchedPath>().cloned();
+    let path = route.as_ref().map_or(OTHER_PATH, MatchedPath::as_str);
     let began = Instant::now();
     let mut response = next.run(request).await;
     let latency_ms = millis(began.elapsed());
