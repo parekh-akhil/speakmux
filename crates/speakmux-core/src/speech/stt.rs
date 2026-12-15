@@ -1,6 +1,8 @@
+use std::fmt;
+
 use async_trait::async_trait;
 
-use super::{AudioInput, ProviderError};
+use super::{AudioInput, LengthOnly, ProviderError};
 
 /// How much timing detail a transcription should carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,8 +15,9 @@ pub enum SttDetail {
     Words,
 }
 
-/// A request to transcribe one clip.
-#[derive(Debug, Clone, PartialEq)]
+/// A request to transcribe one clip. Its `Debug` output gives the lengths of
+/// the audio and of the prompt, not what they hold.
+#[derive(Clone, PartialEq)]
 pub struct SttRequest {
     /// The provider's own model identifier.
     pub model: String,
@@ -26,6 +29,18 @@ pub struct SttRequest {
     pub prompt: Option<String>,
     /// How much timing detail to return.
     pub detail: SttDetail,
+}
+
+impl fmt::Debug for SttRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SttRequest")
+            .field("model", &self.model)
+            .field("audio", &self.audio)
+            .field("language", &self.language)
+            .field("prompt", &self.prompt.as_deref().map(LengthOnly))
+            .field("detail", &self.detail)
+            .finish()
+    }
 }
 
 /// A span of a transcript.

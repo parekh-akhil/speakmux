@@ -245,6 +245,38 @@ impl TtsProvider for Fake {
     }
 }
 
+/// What a user wrote is in no `Debug` output of a request, only its length.
+#[test]
+fn debug_of_a_request_gives_the_length_of_the_users_text() {
+    let spoken = TtsRequest {
+        model: "m".to_owned(),
+        input: "zq-text".to_owned(),
+        voice: "troy".to_owned(),
+        language: None,
+        format: AudioFormat::Wav,
+        speed: None,
+        instructions: Some("zq-manner".to_owned()),
+    };
+    let heard = SttRequest {
+        model: "m".to_owned(),
+        audio: AudioInput {
+            bytes: Bytes::from_static(b"zq-audio"),
+            format: AudioFormat::Wav,
+        },
+        language: None,
+        prompt: Some("zq-prompt".to_owned()),
+        detail: SttDetail::Text,
+    };
+
+    let (spoken, heard) = (format!("{spoken:?}"), format!("{heard:?}"));
+
+    assert!(!spoken.contains("zq") && !heard.contains("zq"));
+    assert!(spoken.contains("input: 7 bytes"), "{spoken}");
+    assert!(spoken.contains("instructions: Some(9 bytes)"), "{spoken}");
+    assert!(spoken.contains("voice: \"troy\""), "{spoken}");
+    assert!(heard.contains("prompt: Some(9 bytes)"), "{heard}");
+}
+
 #[test]
 fn both_traits_are_object_safe_and_shareable() {
     let stt: Arc<dyn SttProvider> = Arc::new(Fake);

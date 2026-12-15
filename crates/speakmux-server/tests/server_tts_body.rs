@@ -48,7 +48,11 @@ async fn a_field_missing_of_the_wrong_type_or_out_of_range_names_itself() {
         ("voice", json!({ "name": "troy" }), "invalid_request"),
         ("voice", json!({ "id": 7 }), "invalid_request"),
         ("voice", json!({ "id": " " }), "invalid_request"),
-        ("voice", json!({ "id": "troy", "zq": 1 }), "invalid_request"),
+        (
+            "voice",
+            json!({ "id": ["troy"], "name": "troy" }),
+            "invalid_request",
+        ),
         ("voice", json!({}), "invalid_request"),
         ("voice", json!(["troy"]), "invalid_request"),
         ("voice", json!(7), "invalid_request"),

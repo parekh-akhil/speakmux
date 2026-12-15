@@ -3,10 +3,11 @@ use std::fmt;
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, ProviderError};
+use super::{AudioFormat, LengthOnly, ProviderError};
 
-/// A request to synthesize speech.
-#[derive(Debug, Clone, PartialEq)]
+/// A request to synthesize speech. Its `Debug` output gives the lengths of
+/// the text and of the instructions, not what they say.
+#[derive(Clone, PartialEq)]
 pub struct TtsRequest {
     /// The provider's own model identifier.
     pub model: String,
@@ -25,6 +26,21 @@ pub struct TtsRequest {
     /// sent them and says so in [`Speech::ignored`]; the request is not
     /// refused.
     pub instructions: Option<String>,
+}
+
+impl fmt::Debug for TtsRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let instructions = self.instructions.as_deref().map(LengthOnly);
+        f.debug_struct("TtsRequest")
+            .field("model", &self.model)
+            .field("input", &LengthOnly(&self.input))
+            .field("voice", &self.voice)
+            .field("language", &self.language)
+            .field("format", &self.format)
+            .field("speed", &self.speed)
+            .field("instructions", &instructions)
+            .finish()
+    }
 }
 
 /// A field of a [`TtsRequest`] that a provider may be unable to use without

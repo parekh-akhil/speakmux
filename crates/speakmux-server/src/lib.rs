@@ -45,8 +45,10 @@
 //! No client can hold a connection for ever: a connection whose request
 //! headers have not all arrived within `header_read_timeout_ms` is closed
 //! (a connection idle between two requests, or one that sends nothing, as
-//! well), and a request whose body has not all arrived within
-//! `body_read_timeout_ms` gets 408 `request_timeout`. At most
+//! well), a request whose body has not all arrived within
+//! `body_read_timeout_ms` gets 408 `request_timeout`, and a connection
+//! whose client takes nothing of its answers for `write_timeout_ms` is
+//! closed. At most
 //! `max_connections` connections are served at once; a client that
 //! connects while that many are open waits until one closes. Once told to stop,
 //! the server takes no new connection and gives the requests in progress
@@ -67,6 +69,7 @@ mod start;
 pub mod stt;
 pub mod tts;
 pub mod voices;
+mod write_timeout;
 
 use std::fmt;
 use std::future::Future;

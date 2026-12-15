@@ -266,6 +266,7 @@ How the gateway listens and answers.
 | `direct_deadline_ms` | `30000` | 1 to 86400000 | The deadline of a request that names `provider/model` directly, not a chain |
 | `header_read_timeout_ms` | `10000` | 1 to 86400000 | How long a client has to send the headers of a request. A connection whose request headers have not all arrived by then is closed without an answer, while the gateway runs and while it stops. The same limit is the idle timeout of a kept-alive connection between two requests, and the limit for a connection that sends nothing at all |
 | `body_read_timeout_ms` | `60000` | 1 to 86400000 | How long reading the body of one request may take, from the moment the gateway starts reading it. A request whose body has not all arrived by then gets 408 `request_timeout` and its connection is closed. Raise it when large clips come over slow links |
+| `write_timeout_ms` | `10000` | 1 to 86400000 | How long a write to a client may make no progress. When the operating system takes nothing more of an answer for that long, because the client does not read, the connection is closed. The time starts again whenever some of the answer is taken, so it does not limit how long a whole answer may take |
 | `shutdown_grace_ms` | `10000` | 1 to 86400000 | How long requests in progress may still take once the gateway is told to stop (Ctrl+C). After that the connections left are closed and the gateway stops |
 | `max_connections` | `1024` | 1 to 65535 | The most connections served at once. While that many are open the gateway accepts no other: a client that connects then waits in the operating system's listen backlog until a connection closes, and the system refuses connections once that backlog is full |
 | `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer |
@@ -275,12 +276,22 @@ listen on (a port another program holds, for example) stops it at once. From the
 accepts connections, but the gateway serves none until every chain is built: a client that
 connects while it starts waits until it is ready.
 
-A request refused before its body is read whole (413 `input_too_large`, 408 `request_timeout`)
-is answered with `Connection: close`. The gateway then reads and throws away what is left of
-the body, at most `max_request_bytes` more bytes, and closes the connection when the body ends
-or after one second (`body_read_timeout_ms` when that is shorter), so that a client still
-sending its body can read the answer. A client that keeps sending past that may see the connection
-reset instead of the answer. On Ctrl+C it takes no new connection and gives the requests in progress
+An answer is taken in steps: the operating system holds part of it, and takes more only once the
+client has read a good part of that, which can be several hundred kilobytes. A client that plays
+long audio while it downloads it may need longer than `write_timeout_ms` for one step. Raise the
+setting if such clients are cut off.
+
+Only the two `POST` endpoints read a request body. Any other request, `GET /health` for one, is
+answered without it, and none of it is kept in memory.
+
+A request answered before its body is read whole (401 `invalid_api_key`, 413 `input_too_large`,
+408 `request_timeout`, or a body sent to an endpoint that takes none) gets `Connection: close`.
+The gateway then reads and throws away what still comes of the body, and closes the connection
+when the body ends or after one second (`body_read_timeout_ms` when that is shorter), so that a
+client still sending its body can read the answer. A client that keeps sending past that may see
+the connection reset instead of the answer.
+
+On Ctrl+C the gateway takes no new connection and gives the requests in progress
 `shutdown_grace_ms`; a second Ctrl+C stops it at once.
 
 ### `[server.auth]`

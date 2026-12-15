@@ -3,9 +3,10 @@
 //! of a routed request, with the target [`ATTEMPT_TARGET`] (decision record
 //! 0006, point 5). The subscriber the binary installs adds the time.
 //!
-//! A request line holds the method, the path of the route that answered
-//! ([`OTHER_PATH`] for a path no route has, since a client can write
-//! anything there, a key included), the status of the answer, the
+//! A request line holds the method ([`OTHER`] for one that is not GET, POST,
+//! PUT, DELETE, PATCH, HEAD or OPTIONS), the path of the route that answered
+//! ([`OTHER`] for a path no route has; a client can write anything in
+//! either place, a key included), the status of the answer, the
 //! time the answer took in milliseconds (`latency_ms`), the `model` the
 //! request named and the number of `attempts`:
 //!
@@ -30,7 +31,7 @@
 //!
 //! A model that may not be shown, because it could be a key sent where a
 //! model belongs, is written as
-//! [`HIDDEN_MODEL`](crate::headers::HIDDEN_MODEL), and `model` is `"-"` for a
+//! [`HIDDEN_MODEL`], and `model` is `"-"` for a
 //! request that named none. No line holds the query of the URL, a header,
 //! a key, the body of a request or of an answer, audio, a prompt, a voice
 //! or the text to speak.
@@ -38,11 +39,13 @@
 use std::time::{Duration, Instant};
 
 use axum::extract::{MatchedPath, Request, State};
+use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
 use speakmux_core::routing::trace::Attempt;
 
-use crate::headers::shown_model;
+use crate::app::AppState;
+use crate::headers::{HIDDEN_MODEL, shown_model};
 use crate::models::ONE_MODEL;
 
 /// The target of the request lines, by which a subscriber can choose them.
@@ -55,8 +58,9 @@ pub const ATTEMPT_TARGET: &str = "speakmux::attempt";
 /// its own field of the line.
 const ONE_MODEL_LOGGED: &str = "/v1/models/{model}";
 
-/// What a request line writes for a path no route of the server has.
-pub const OTHER_PATH: &str = "(other)";
+/// What a request line writes for a method it does not name, and for a path
+/// no route of the server has.
+pub const OTHER: &str = "(other)";
 
 /// What a request was routed to, kept with its answer for the log: the
 /// model the request named and the attempts.
@@ -75,23 +79,17 @@ pub(crate) fn keep(response: &mut Response, model: &str, attempts: &[Attempt]) {
     });
 }
 
-/// What the log writes: whether a provider's own error text goes into the
-/// attempt lines (`log_provider_messages`).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Logging {
-    pub(crate) provider_messages: bool,
-}
-
 /// Runs `request` and writes its line and those of its attempts once the
-/// answer is ready.
+/// answer is ready. With `log_provider_messages` of the server on, the
+/// attempt lines hold the provider's own error text.
 pub(crate) async fn log_request(
-    State(logging): State<Logging>,
+    State(state): State<AppState>,
     request: Request,
     next: Next,
 ) -> Response {
-    let method = request.method().clone();
+    let method = shown_method(request.method());
     let route = request.extensions().get::<MatchedPath>().cloned();
-    let path = match route.as_ref().map_or(OTHER_PATH, MatchedPath::as_str) {
+    let path = match route.as_ref().map_or(OTHER, MatchedPath::as_str) {
         ONE_MODEL => ONE_MODEL_LOGGED,
         path => path,
     };
@@ -100,7 +98,10 @@ pub(crate) async fn log_request(
     let latency_ms = millis(began.elapsed());
     let routing = response.extensions_mut().remove::<Routing>();
     let (model, attempts) = match &routing {
-        Some(routing) => (shown_model(&routing.model), routing.attempts.as_slice()),
+        Some(routing) if state.shows(&routing.model) => {
+            (routing.model.as_str(), routing.attempts.as_slice())
+        }
+        Some(routing) => (HIDDEN_MODEL, routing.attempts.as_slice()),
         None => ("-", [].as_slice()),
     };
     tracing::info!(
@@ -114,19 +115,35 @@ pub(crate) async fn log_request(
         "request"
     );
     for attempt in attempts {
-        attempt_line(attempt, logging);
+        attempt_line(attempt, state.server().log_provider_messages);
     }
     response
 }
 
-/// Writes the line of one attempt.
-fn attempt_line(attempt: &Attempt, logging: Logging) {
+/// The name of `method` when it is one a request line names, and [`OTHER`]
+/// otherwise.
+fn shown_method(method: &Method) -> &'static str {
+    match method.as_str() {
+        "GET" => "GET",
+        "POST" => "POST",
+        "PUT" => "PUT",
+        "DELETE" => "DELETE",
+        "PATCH" => "PATCH",
+        "HEAD" => "HEAD",
+        "OPTIONS" => "OPTIONS",
+        _ => OTHER,
+    }
+}
+
+/// Writes the line of one attempt, with the provider's own error text when
+/// `provider_messages` is on.
+fn attempt_line(attempt: &Attempt, provider_messages: bool) {
     let tried = format!(
         "{}/{}",
         attempt.target.provider,
         shown_model(&attempt.target.model)
     );
-    let provider_message = if logging.provider_messages {
+    let provider_message = if provider_messages {
         attempt.provider_message()
     } else {
         None

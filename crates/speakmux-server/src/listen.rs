@@ -1,7 +1,7 @@
 //! The listener's loop: one task per connection, at most `max_connections`
 //! at once, each served by hyper over HTTP/1.1 with a time limit on its
-//! request headers, and a shutdown that waits for the requests in progress
-//! no longer than `shutdown_grace_ms`.
+//! request headers and on writes that make no progress, and a shutdown that
+//! waits for the requests in progress no longer than `shutdown_grace_ms`.
 
 use std::future::Future;
 use std::io;
@@ -18,6 +18,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 
+use crate::write_timeout::WriteTimeout;
+
 /// How long the loop waits before it accepts again after an error that is
 /// not about one connection, such as too many open files.
 const AFTER_ACCEPT_ERROR: Duration = Duration::from_secs(1);
@@ -28,8 +30,11 @@ const AFTER_ACCEPT_ERROR: Duration = Duration::from_secs(1);
 /// Each connection is served over HTTP/1.1; one whose request headers have
 /// not all arrived within `header_read_timeout_ms` is closed, and so is one
 /// that sends nothing for that long, before its first request or between
-/// two (the idle time of keep-alive). When
-/// `shutdown` completes the listener is closed, so no new connection is
+/// two (the idle time of keep-alive). One whose client does not read its
+/// answers is closed once a write has made no progress for
+/// `write_timeout_ms`.
+///
+/// When `shutdown` completes the listener is closed, so no new connection is
 /// taken, and every connection is told to close once its request in
 /// progress is answered. Requests in progress get `shutdown_grace_ms` to
 /// finish; the connections still open then are closed, dropping whatever
@@ -52,7 +57,10 @@ pub async fn run(
     if let Ok(address) = listener.local_addr() {
         tracing::info!(%address, "speakmux is listening");
     }
-    let header_timeout = server.header_read_timeout();
+    let limits = Limits {
+        header_read: server.header_read_timeout(),
+        write: server.write_timeout(),
+    };
     let slots = Arc::new(Semaphore::new(slot_count(server)));
     let (stop, stopping) = watch::channel(false);
     let mut connections = JoinSet::new();
@@ -72,7 +80,7 @@ pub async fn run(
             }
             accepted = listener.accept(), if slot.is_some() && !paused => match accepted {
                 Ok((stream, _)) => {
-                    let served = connection(stream, router.clone(), header_timeout, stopping.clone());
+                    let served = connection(stream, router.clone(), limits, stopping.clone());
                     let held = slot.take();
                     connections.spawn(async move {
                         served.await;
@@ -116,21 +124,31 @@ async fn close(mut connections: JoinSet<()>, stop: &watch::Sender<bool>, grace: 
     }
 }
 
+/// The time limits of one connection.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// `header_read_timeout_ms`.
+    header_read: Duration,
+    /// `write_timeout_ms`.
+    write: Duration,
+}
+
 /// Serves the connection `stream` until it closes, or until `stopping`
 /// turns true: then the request in progress is answered and the connection
 /// closed.
 async fn connection(
     stream: TcpStream,
     router: Router,
-    header_timeout: Duration,
+    limits: Limits,
     mut stopping: watch::Receiver<bool>,
 ) {
     let mut builder = http1::Builder::new();
     builder
         .timer(TokioTimer::new())
-        .header_read_timeout(header_timeout);
+        .header_read_timeout(limits.header_read);
     let service = TowerToHyperService::new(router);
-    let served = builder.serve_connection(TokioIo::new(stream), service);
+    let stream = TokioIo::new(WriteTimeout::new(stream, limits.write));
+    let served = builder.serve_connection(stream, service);
     let mut served = std::pin::pin!(served);
     tokio::select! {
         result = served.as_mut() => {
@@ -145,7 +163,7 @@ async fn connection(
 }
 
 /// Logs a connection that ended with an error, such as headers that took
-/// too long, at the level of a detail.
+/// too long or a client that did not read, at the level of a detail.
 fn log_connection_end(result: Result<(), hyper::Error>) {
     if let Err(error) = result {
         tracing::debug!(%error, "a connection ended with an error");

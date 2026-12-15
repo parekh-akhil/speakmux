@@ -28,6 +28,7 @@ pub(super) fn server(raw: &RawServer, out: &mut Findings) -> ServerConfig {
     let direct_deadline_ms = time(&raw.direct_deadline_ms, "direct_deadline_ms", out);
     let header_read_timeout_ms = time(&raw.header_read_timeout_ms, "header_read_timeout_ms", out);
     let body_read_timeout_ms = time(&raw.body_read_timeout_ms, "body_read_timeout_ms", out);
+    let write_timeout_ms = time(&raw.write_timeout_ms, "write_timeout_ms", out);
     let shutdown_grace_ms = time(&raw.shutdown_grace_ms, "shutdown_grace_ms", out);
     let max_connections = connections(raw.max_connections.as_ref(), "max_connections", out);
     let server = ServerConfig {
@@ -37,6 +38,7 @@ pub(super) fn server(raw: &RawServer, out: &mut Findings) -> ServerConfig {
         direct_deadline_ms: direct_deadline_ms.unwrap_or(default.direct_deadline_ms),
         header_read_timeout_ms: header_read_timeout_ms.unwrap_or(default.header_read_timeout_ms),
         body_read_timeout_ms: body_read_timeout_ms.unwrap_or(default.body_read_timeout_ms),
+        write_timeout_ms: write_timeout_ms.unwrap_or(default.write_timeout_ms),
         shutdown_grace_ms: shutdown_grace_ms.unwrap_or(default.shutdown_grace_ms),
         max_connections: max_connections.unwrap_or(default.max_connections),
         log_provider_messages: raw

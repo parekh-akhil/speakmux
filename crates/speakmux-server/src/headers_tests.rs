@@ -53,10 +53,10 @@ fn no_attempt_gives_an_empty_value() {
     assert_eq!(attempts_value(&[]), "");
 }
 
-/// A model of `parts` parts of 32 characters, each an ordinary name, so it
+/// A model of `parts` parts of 32 characters, each of two short words, so it
 /// is shown.
 fn long_model(parts: usize) -> String {
-    vec!["abcdefghijklmnopqrstuvwxyz012345"; parts].join("/")
+    vec!["abcdefghijklmnop-rstuvwxyz012345"; parts].join("/")
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn the_value_with_its_count_never_passes_the_cap() {
 /// wrong place, is named by a fixed placeholder in every header.
 #[test]
 fn a_model_that_may_not_be_shown_is_replaced_in_every_header() {
-    let secret = "sk-ZQ_SECRET.0123456789";
+    let secret = "sk-proj-ZQSECRETabcdef0123456789";
     let attempts = vec![
         attempt("a", 0, secret, "provider_auth"),
         attempt("b", 0, secret, "ok"),

@@ -143,20 +143,24 @@ async fn voice_speed_and_format_are_passed_on() {
 }
 
 /// A custom voice as the OpenAI API writes it, `{"id": ...}`, is passed on
-/// as its id.
+/// as its id, whatever else the object holds.
 #[tokio::test]
 async fn a_voice_object_is_passed_on_as_its_id() {
     let provider = speaking(Duration::ZERO).await;
     let gateway = start(&provider).await;
 
-    let response = say(
-        &gateway,
-        &json!({ "model": "speak", "input": "Hi.", "voice": { "id": "voice_1234" } }),
-    )
-    .await;
+    for voice in [
+        json!({ "id": "voice_1234" }),
+        json!({ "id": "voice_1234", "name": "troy", "more": { "id": 7 } }),
+    ] {
+        let body = json!({ "model": "speak", "input": "Hi.", "voice": voice });
+        let response = say(&gateway, &body).await;
+        assert_eq!(response.status().as_u16(), 200, "{body}");
+    }
 
-    assert_eq!(response.status().as_u16(), 200);
-    assert_eq!(spoken(&provider).await[0]["voice"], "voice_1234");
+    let sent = spoken(&provider).await;
+    let voices: Vec<&serde_json::Value> = sent.iter().map(|body| &body["voice"]).collect();
+    assert_eq!(voices, ["voice_1234", "voice_1234"]);
     gateway.stop().await.unwrap();
 }
 

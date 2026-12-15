@@ -7,6 +7,7 @@
 mod audio;
 mod context;
 mod error;
+mod hidden;
 mod http;
 mod join;
 mod split;
@@ -17,6 +18,7 @@ mod wav;
 pub use audio::{AudioFormat, AudioInput};
 pub use context::{Credential, ProviderContext};
 pub use error::{ErrorKind, ProviderError};
+pub use hidden::LengthOnly;
 pub use http::{http_client, http_client_from};
 pub use join::{can_join, join};
 pub use split::split;

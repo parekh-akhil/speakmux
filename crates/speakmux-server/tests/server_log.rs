@@ -26,7 +26,7 @@ const VOICE: &str = "zq-voice-marker";
 const INSTRUCTIONS: &str = "zq-instructions-marker";
 const HEADER: &str = "zq-header-marker";
 const QUERY: &str = "zq-query-marker";
-const SECRET_MODEL: &str = "sk-ZQ.model-marker";
+const SECRET_MODEL: &str = "sk-proj-ZQ7kLmarkerNoPqRsTuVwXyZ0123456789";
 
 /// What a subscriber wrote, shared with the test.
 #[derive(Clone, Default)]
@@ -202,6 +202,37 @@ async fn with_the_switch_on_the_providers_text_is_only_on_the_attempt_line() {
             assert!(!line.contains(secret.as_str()), "{secret} in {line}");
         }
     }
+}
+
+/// A method HTTP knows is written as it is; any other token may hold
+/// anything a client put there, and is `(other)`.
+#[tokio::test]
+async fn a_method_http_does_not_know_is_not_written() {
+    let provider = failing().await;
+    let gateway = gateway(&provider.uri(), "").await;
+    let (captured, _guard) = capture();
+    let known = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
+
+    for method in known.iter().chain(&["ZQ-METHOD-MARKER", "get", "TRACE"]) {
+        let method = reqwest::Method::from_bytes(method.as_bytes()).unwrap();
+        let request = client().request(method, gateway.url("/health"));
+        request.send().await.unwrap();
+    }
+    gateway.stop().await.unwrap();
+
+    let lines = captured.lines();
+    let methods: Vec<&str> = lines
+        .iter()
+        .filter(|line| line.contains("speakmux::request:"))
+        .map(|line| line.split_once("method=").unwrap().1)
+        .map(|rest| rest.split_once(" path=").unwrap().0)
+        .collect();
+    assert_eq!(methods[..7], known);
+    assert_eq!(methods[7..], ["(other)"; 3]);
+    assert!(
+        lines.iter().all(|line| !line.contains("MARKER")),
+        "{lines:#?}"
+    );
 }
 
 /// The path is written only for a route the server has: an unknown path may

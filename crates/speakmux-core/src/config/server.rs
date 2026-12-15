@@ -26,6 +26,9 @@ const DEFAULT_HEADER_READ_TIMEOUT_MS: u64 = 10_000;
 /// The default `body_read_timeout_ms`.
 const DEFAULT_BODY_READ_TIMEOUT_MS: u64 = 60_000;
 
+/// The default `write_timeout_ms`.
+const DEFAULT_WRITE_TIMEOUT_MS: u64 = 10_000;
+
 /// The default `shutdown_grace_ms`.
 const DEFAULT_SHUTDOWN_GRACE_MS: u64 = 10_000;
 
@@ -61,6 +64,13 @@ pub struct ServerConfig {
     /// reading it: a request whose body has not all arrived by then gets
     /// 408 `request_timeout`. Default 60000.
     pub body_read_timeout_ms: u64,
+    /// How long a write to a client may go without progress, in
+    /// milliseconds, from 1 to 86400000 (24 hours): when the operating
+    /// system takes nothing more for that long, because the client does not
+    /// read its answers, the connection is closed. The time starts again
+    /// whenever some of an answer is taken, so it does not limit how long a
+    /// whole answer may take. Default 10000.
+    pub write_timeout_ms: u64,
     /// How long requests in progress may still take once the server is told
     /// to stop, in milliseconds, from 1 to 86400000 (24 hours): after that
     /// the connections left are closed and the server stops. Default 10000.
@@ -86,6 +96,7 @@ impl Default for ServerConfig {
             direct_deadline_ms: DEFAULT_DIRECT_DEADLINE_MS,
             header_read_timeout_ms: DEFAULT_HEADER_READ_TIMEOUT_MS,
             body_read_timeout_ms: DEFAULT_BODY_READ_TIMEOUT_MS,
+            write_timeout_ms: DEFAULT_WRITE_TIMEOUT_MS,
             shutdown_grace_ms: DEFAULT_SHUTDOWN_GRACE_MS,
             max_connections: DEFAULT_MAX_CONNECTIONS,
             log_provider_messages: false,
@@ -115,6 +126,12 @@ impl ServerConfig {
         Duration::from_millis(self.body_read_timeout_ms)
     }
 
+    /// [`write_timeout_ms`](Self::write_timeout_ms) as a [`Duration`].
+    #[must_use]
+    pub fn write_timeout(&self) -> Duration {
+        Duration::from_millis(self.write_timeout_ms)
+    }
+
     /// [`shutdown_grace_ms`](Self::shutdown_grace_ms) as a [`Duration`].
     #[must_use]
     pub fn shutdown_grace(&self) -> Duration {
@@ -133,6 +150,7 @@ impl ServerConfig {
             direct_deadline_ms,
             header_read_timeout_ms,
             body_read_timeout_ms,
+            write_timeout_ms,
             shutdown_grace_ms,
             max_connections,
             log_provider_messages,
@@ -148,6 +166,7 @@ impl ServerConfig {
             ("direct_deadline_ms", direct_deadline_ms.to_string()),
             ("header_read_timeout_ms", header_read_timeout_ms.to_string()),
             ("body_read_timeout_ms", body_read_timeout_ms.to_string()),
+            ("write_timeout_ms", write_timeout_ms.to_string()),
             ("shutdown_grace_ms", shutdown_grace_ms.to_string()),
             ("max_connections", max_connections.to_string()),
             ("log_provider_messages", log_provider_messages.to_string()),

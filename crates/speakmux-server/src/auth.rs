@@ -29,6 +29,7 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Request, State};
 use axum::http::header;
@@ -39,6 +40,7 @@ use speakmux_core::speech::Credential;
 use subtle::{Choice, ConstantTimeEq};
 
 use crate::app::HEALTH;
+use crate::body::unread;
 use crate::error::{ApiError, Code};
 
 /// The message of a request without a valid key.
@@ -131,11 +133,21 @@ fn bearer(value: &[u8]) -> Option<&[u8]> {
     (scheme.eq_ignore_ascii_case(SCHEME) && starts_well).then_some(key)
 }
 
-/// The middleware that lets a request through only with one of `keys`, or
+/// What [`require_key`] needs: the keys, and how long the body of a refused
+/// request is read for before its connection is closed.
+#[derive(Clone)]
+pub(crate) struct Door {
+    pub(crate) keys: Arc<GatewayKeys>,
+    pub(crate) drain_time: Duration,
+}
+
+/// The middleware that lets a request through only with one of the keys, or
 /// when it asks for `/health`. With authentication off the application
-/// does not have it.
+/// does not have it. The body of a refused request is not read; what comes
+/// of it is thrown away as [`unread`] says, so that a client that sends its
+/// body first still sees the 401.
 pub(crate) async fn require_key(
-    State(keys): State<Arc<GatewayKeys>>,
+    State(door): State<Door>,
     request: Request,
     next: Next,
 ) -> Response {
@@ -147,10 +159,11 @@ pub(crate) async fn require_key(
         (Some(value), None) => bearer(value.as_bytes()),
         _ => None,
     };
-    if sent.is_some_and(|sent| keys.admits(sent)) {
+    if sent.is_some_and(|sent| door.keys.admits(sent)) {
         next.run(request).await
     } else {
-        ApiError::new(Code::InvalidApiKey, NO_VALID_KEY).into_response()
+        let answer = ApiError::new(Code::InvalidApiKey, NO_VALID_KEY).into_response();
+        unread(answer, request.into_body(), door.drain_time)
     }
 }
 

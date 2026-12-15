@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use server_common::{KEY, KEY_VARIABLE, Running, client, env, error_answer};
 
 /// A model that may be a key written where a model belongs.
-const KEY_LIKE: &str = "sk-ZQ.model-marker";
+const KEY_LIKE: &str = "sk-proj-ZQ7kLmarkerNoPqRsTuVwXyZ0123456789";
 
 const ENGLISH: &str = "groq/canopylabs/orpheus-v1-english";
 const ENGLISH_VOICES: [&str; 6] = ["autumn", "diana", "hannah", "austin", "daniel", "troy"];
@@ -126,6 +126,34 @@ async fn an_entry_without_lists_of_its_own_shows_its_kinds_models() {
             ENGLISH,
             "groq/whisper-large-v3",
             "groq/whisper-large-v3-turbo",
+        ]
+    );
+    gateway.stop().await.unwrap();
+}
+
+/// The models of public model hubs and vendors are listed under the names
+/// they have, and a chain by the rule for names, however long its words.
+#[tokio::test]
+async fn models_with_capitals_and_dots_are_listed() {
+    let chain = "transcriptionwithoutseparators";
+    let text = format!(
+        "[server]\nlisten = \"127.0.0.1:0\"\n\n[server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
+         [providers.local]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:9/v1\"\n\
+         credentials = [\"env:ZQ_A\"]\nstt_models = [\"Systran/faster-whisper-large-v3\"]\n\
+         tts_models = [\"gemini-2.5-flash-preview-tts\"]\n\n\
+         [chains.{chain}]\nkind = \"stt\"\ndeadline_ms = 20000\n\n\
+         [[chains.{chain}.steps]]\ntargets = [\"local/Systran/faster-whisper-large-v3\"]\n"
+    );
+    let gateway = Running::start_with(&text, &secrets()).await;
+
+    let list = body(&gateway, "/v1/models").await;
+
+    assert_eq!(
+        ids(&list["data"]),
+        [
+            chain,
+            "local/Systran/faster-whisper-large-v3",
+            "local/gemini-2.5-flash-preview-tts",
         ]
     );
     gateway.stop().await.unwrap();

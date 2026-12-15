@@ -13,6 +13,18 @@ pub const MAX_NAME_LENGTH: usize = 64;
 /// name can still be a valid one; it is only not shown.
 pub const MAX_SHOWN_NAME_LENGTH: usize = 32;
 
+/// The most characters one part of a model between `/` may have for the
+/// model to be repeated in a message.
+const MAX_SHOWN_PART_LENGTH: usize = 64;
+
+/// The most letters and digits a part of a model may have in a row for the
+/// model to be repeated in a message. The words of real names are shorter,
+/// and the random part of a key is longer.
+const MAX_SHOWN_RUN_LENGTH: usize = 20;
+
+/// The lengths of the groups of a UUID, which `-` separates.
+const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
+
 /// The most characters the model part of a target may have.
 pub const MAX_MODEL_LENGTH: usize = 200;
 
@@ -41,15 +53,39 @@ pub fn is_shown_name(text: &str) -> bool {
     is_entry_name(text) && text.len() <= MAX_SHOWN_NAME_LENGTH
 }
 
-/// Whether a model may be repeated in a message: each of its parts between
-/// `/` is an ordinary name that may be shown (see [`is_shown_name`]), such
-/// as `whisper-large-v3` or `canopylabs/orpheus-v1-english`.
+/// Whether a model may be repeated in a message, such as
+/// `Systran/faster-whisper-large-v3` or `gemini-2.5-flash-preview-tts`.
 ///
-/// Anything else may be a key pasted where a model belongs, so an error
-/// describes such a model and does not show it.
+/// Each of its parts between `/` must have 1 to 64 characters, each an ASCII
+/// letter, a digit, `-`, `_` or `.`, with no more than 20 letters and digits
+/// in a row, and must not be a UUID. Anything else may be a key pasted where
+/// a model belongs, so an error describes such a model and does not show
+/// it. The rule for the names of providers and chains is
+/// [`is_shown_name`].
 #[must_use]
 pub fn is_shown_model(text: &str) -> bool {
-    text.split('/').all(is_shown_name)
+    text.split('/').all(is_shown_part)
+}
+
+/// Whether `part`, the text of a model between two `/`, may be shown.
+fn is_shown_part(part: &str) -> bool {
+    let separator = |character: char| matches!(character, '-' | '_' | '.');
+    !part.is_empty()
+        && part.len() <= MAX_SHOWN_PART_LENGTH
+        && part
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || separator(character))
+        && part
+            .split(separator)
+            .all(|run| run.len() <= MAX_SHOWN_RUN_LENGTH)
+        && !is_uuid(part)
+}
+
+/// Whether `text` has the shape of a UUID: groups of 8, 4, 4, 4 and 12
+/// hexadecimal digits, with `-` between them.
+fn is_uuid(text: &str) -> bool {
+    let is_hex = |group: &str| group.bytes().all(|byte| byte.is_ascii_hexdigit());
+    text.split('-').map(str::len).eq(UUID_GROUPS) && text.split('-').all(is_hex)
 }
 
 /// Whether `text` can be the model part of a target: 1 to

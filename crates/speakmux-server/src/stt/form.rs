@@ -1,10 +1,12 @@
 //! The multipart form of a transcription request, read into an [`Upload`].
 
+use std::fmt;
+
 use axum::extract::Multipart;
 use axum::extract::multipart::{Field, MultipartError, MultipartRejection};
 use axum::http::StatusCode;
 use bytes::Bytes;
-use speakmux_core::speech::{AudioFormat, AudioInput, SttDetail};
+use speakmux_core::speech::{AudioFormat, AudioInput, LengthOnly, SttDetail};
 
 use crate::error::{ApiError, Code};
 use crate::model::MODEL;
@@ -45,8 +47,8 @@ pub(super) enum ResponseFormat {
     VerboseJson,
 }
 
-/// A transcription request as the form gives it, checked.
-#[derive(Debug)]
+/// A transcription request as the form gives it, checked. Its `Debug` output
+/// gives the lengths of the audio and of the prompt, not what they hold.
 pub(super) struct Upload {
     pub(super) model: String,
     pub(super) audio: AudioInput,
@@ -58,6 +60,20 @@ pub(super) struct Upload {
     pub(super) segments: bool,
     /// Whether the answer lists words: `word` was asked for.
     pub(super) words: bool,
+}
+
+impl fmt::Debug for Upload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Upload")
+            .field("model", &self.model)
+            .field("audio", &self.audio)
+            .field("language", &self.language)
+            .field("prompt", &self.prompt.as_deref().map(LengthOnly))
+            .field("format", &self.format)
+            .field("segments", &self.segments)
+            .field("words", &self.words)
+            .finish()
+    }
 }
 
 impl Upload {
@@ -241,4 +257,30 @@ fn audio_format(file: &File) -> Option<AudioFormat> {
         let content_type = file.content_type.as_deref()?;
         AudioFormat::from_media_type(content_type.split(';').next()?.trim())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_gives_the_length_of_the_users_content() {
+        let upload = Upload {
+            model: "listen".to_owned(),
+            audio: AudioInput {
+                bytes: Bytes::from_static(b"zq-audio"),
+                format: AudioFormat::Wav,
+            },
+            language: None,
+            prompt: Some("zq-prompt".to_owned()),
+            format: ResponseFormat::Json,
+            segments: false,
+            words: false,
+        };
+
+        let debug = format!("{upload:?}");
+
+        assert!(!debug.contains("zq"), "{debug}");
+        assert!(debug.contains("prompt: Some(9 bytes)"), "{debug}");
+    }
 }

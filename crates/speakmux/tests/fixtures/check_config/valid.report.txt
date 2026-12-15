@@ -113,6 +113,7 @@ Gateway settings
     direct_deadline_ms = 30000
     header_read_timeout_ms = 10000
     body_read_timeout_ms = 60000
+    write_timeout_ms = 10000
     shutdown_grace_ms = 10000
     max_connections = 1024
     log_provider_messages = false

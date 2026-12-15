@@ -1,9 +1,11 @@
 //! The JSON body of a speech request, read into a [`Spoken`].
 
+use std::fmt;
+
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use serde_json::{Map, Value};
-use speakmux_core::speech::AudioFormat;
+use speakmux_core::speech::{AudioFormat, LengthOnly};
 
 use crate::error::{ApiError, Code};
 use crate::model::MODEL;
@@ -28,7 +30,7 @@ const MISSING: &str = "this field is required";
 const NOTHING_TO_SAY: &str = "`input` must hold text to speak, not only whitespace";
 const NO_VOICE: &str = "`voice` must name a voice";
 const VOICE_SHAPE: &str = "`voice` must be a string or an object `{\"id\": <string>}`";
-/// The one member of a voice written as an object.
+/// The member that names a voice written as an object.
 const VOICE_ID: &str = "id";
 const UNKNOWN_FORMAT: &str =
     "`response_format` must be `wav`, `mp3`, `opus`, `flac`, `pcm`, `ogg`, `webm` or `m4a`";
@@ -37,8 +39,8 @@ const SPEED_RANGE: &str = "`speed` must be a number from 0.25 to 4.0";
 const STREAM_FORMATS: &str =
     "`stream_format` must be `audio`: the answer is the audio, not server-sent events";
 
-/// A speech request as its body gives it, checked.
-#[derive(Debug)]
+/// A speech request as its body gives it, checked. Its `Debug` output gives
+/// the lengths of the text and of the instructions, not what they say.
 pub(super) struct Spoken {
     pub(super) model: String,
     pub(super) input: String,
@@ -50,6 +52,21 @@ pub(super) struct Spoken {
     pub(super) instructions: Option<String>,
 }
 
+impl fmt::Debug for Spoken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let instructions = self.instructions.as_deref().map(LengthOnly);
+        f.debug_struct("Spoken")
+            .field("model", &self.model)
+            .field("input", &LengthOnly(&self.input))
+            .field("voice", &self.voice)
+            .field("format", &self.format)
+            .field("speed", &self.speed)
+            .field("language", &self.language)
+            .field("instructions", &instructions)
+            .finish()
+    }
+}
+
 /// Reads and checks the body of a speech request, with `default` as the
 /// format when it names none.
 ///
@@ -58,8 +75,7 @@ pub(super) struct Spoken {
 /// Returns `invalid_request` for a body that is not a JSON object sent as
 /// `application/json`, a field of the wrong type, a missing `model`,
 /// `input` or `voice`, a `voice` that is neither a string nor an object
-/// holding only a string `id`, an `input` or voice of whitespace only, a
-/// `speed`
+/// with a string `id`, an `input` or voice of whitespace only, a `speed`
 /// out of range, a `stream_format` other than `audio` and a
 /// `response_format` the gateway does not know; and `unsupported_format`
 /// for `aac`. Each names its field when there is one.
@@ -110,13 +126,14 @@ fn not_empty(text: Option<&str>) -> Option<String> {
     text.filter(|text| !text.is_empty()).map(str::to_owned)
 }
 
-/// The voice: a string, or the `id` of an object that holds only that, as
-/// the OpenAI API writes a custom voice.
+/// The voice: a string, or the `id` of an object, as the OpenAI API writes
+/// a custom voice. Any other member of the object is skipped, as an unknown
+/// field of the body is.
 fn voice(body: &Map<String, Value>) -> Result<&str, ApiError> {
     match body.get(VOICE) {
         None | Some(Value::Null) => Err(invalid(MISSING, VOICE)),
         Some(Value::String(voice)) => Ok(voice),
-        Some(Value::Object(object)) if object.len() == 1 => match object.get(VOICE_ID) {
+        Some(Value::Object(object)) => match object.get(VOICE_ID) {
             Some(Value::String(id)) => Ok(id),
             _ => Err(invalid(VOICE_SHAPE, VOICE)),
         },
@@ -166,4 +183,28 @@ fn speed(body: &Map<String, Value>) -> Result<Option<f32>, ApiError> {
     speed
         .map(|speed| Some(speed as f32))
         .ok_or_else(|| invalid(SPEED_RANGE, SPEED))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_gives_the_length_of_the_users_text() {
+        let spoken = Spoken {
+            model: "speak".to_owned(),
+            input: "zq-text".to_owned(),
+            voice: "troy".to_owned(),
+            format: AudioFormat::Wav,
+            speed: None,
+            language: None,
+            instructions: Some("zq-manner".to_owned()),
+        };
+
+        let debug = format!("{spoken:?}");
+
+        assert!(!debug.contains("zq"), "{debug}");
+        assert!(debug.contains("input: 7 bytes"), "{debug}");
+        assert!(debug.contains("instructions: Some(9 bytes)"), "{debug}");
+    }
 }

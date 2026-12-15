@@ -40,6 +40,8 @@ fn the_defaults_are_those_of_the_record() {
     assert_eq!(server.header_read_timeout(), Duration::from_secs(10));
     assert_eq!(server.body_read_timeout_ms, 60_000);
     assert_eq!(server.body_read_timeout(), Duration::from_secs(60));
+    assert_eq!(server.write_timeout_ms, 10_000);
+    assert_eq!(server.write_timeout(), Duration::from_secs(10));
     assert_eq!(server.shutdown_grace_ms, 10_000);
     assert_eq!(server.shutdown_grace(), Duration::from_secs(10));
     assert_eq!(server.max_connections, 1024);
@@ -68,7 +70,7 @@ fn every_field_can_be_written() {
     let text = "[server]\nlisten = \"0.0.0.0:9000\"\nmax_request_bytes = 1024\n\
                 default_speech_format = \"pcm\"\ndirect_deadline_ms = 5000\n\
                 header_read_timeout_ms = 2000\nbody_read_timeout_ms = 3000\n\
-                shutdown_grace_ms = 4000\nmax_connections = 9\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
+                write_timeout_ms = 3500\nshutdown_grace_ms = 4000\nmax_connections = 9\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
                 keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n\
                 max_pieces = 7\n";
 
@@ -84,6 +86,7 @@ fn every_field_can_be_written() {
     assert_eq!(server.direct_deadline_ms, 5000);
     assert_eq!(server.header_read_timeout_ms, 2000);
     assert_eq!(server.body_read_timeout_ms, 3000);
+    assert_eq!(server.write_timeout_ms, 3500);
     assert_eq!(server.shutdown_grace_ms, 4000);
     assert_eq!(server.max_connections, 9);
     assert!(server.log_provider_messages);
@@ -107,6 +110,7 @@ fn the_fields_are_listed_as_the_file_writes_them() {
             ("direct_deadline_ms", "30000".to_owned()),
             ("header_read_timeout_ms", "10000".to_owned()),
             ("body_read_timeout_ms", "60000".to_owned()),
+            ("write_timeout_ms", "10000".to_owned()),
             ("shutdown_grace_ms", "10000".to_owned()),
             ("max_connections", "1024".to_owned()),
             ("log_provider_messages", "false".to_owned()),
@@ -170,12 +174,13 @@ type Millis = fn(&ServerConfig) -> u64;
 
 #[test]
 fn every_time_of_the_server_has_the_range_of_every_time() {
-    let times: [(&str, Millis); 4] = [
+    let times: [(&str, Millis); 5] = [
         ("direct_deadline_ms", |server| server.direct_deadline_ms),
         ("header_read_timeout_ms", |server| {
             server.header_read_timeout_ms
         }),
         ("body_read_timeout_ms", |server| server.body_read_timeout_ms),
+        ("write_timeout_ms", |server| server.write_timeout_ms),
         ("shutdown_grace_ms", |server| server.shutdown_grace_ms),
     ];
     for (name, value) in times {

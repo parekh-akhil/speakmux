@@ -169,8 +169,7 @@ fn runs(attempts: &[Attempt]) -> Vec<(String, usize)> {
 }
 
 /// `model` when it may be shown ([`is_shown_model`]), and otherwise
-/// [`HIDDEN_MODEL`]: a model that is not an ordinary name may be a key
-/// written in the wrong place.
+/// [`HIDDEN_MODEL`]: it may be a key written in the wrong place.
 pub(crate) fn shown_model(model: &str) -> &str {
     if is_shown_model(model) {
         model

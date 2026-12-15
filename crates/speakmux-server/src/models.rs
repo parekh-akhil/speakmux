@@ -20,7 +20,7 @@
 //!   the model serves, `stt` (speech to text), `tts` (text to speech) or
 //!   both. OpenAI's clients pass over fields they do not know.
 //!
-//! A name that may not be shown ([`is_shown_model`]), because it could be a
+//! A name that may not be shown, because it could be a
 //! key written where a model belongs, is left out of the list and not found
 //! by the second endpoint. A request may still name it as its model.
 //!
@@ -35,7 +35,7 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
-use speakmux_core::config::{ChainKind, is_shown_model};
+use speakmux_core::config::ChainKind;
 
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
@@ -87,9 +87,7 @@ fn entries(state: &AppState) -> impl Iterator<Item = Entry<'_>> {
             .filter(|kind| direct.get(*kind).is_some())
             .collect(),
     });
-    chains
-        .chain(direct)
-        .filter(|entry| is_shown_model(entry.id))
+    chains.chain(direct).filter(|entry| state.shows(entry.id))
 }
 
 /// Answers `GET /v1/models`.

@@ -1,12 +1,13 @@
 //! What a connection sees at the edges: at most `max_connections` are
-//! served at once, and an answer refusing a body before it is read whole
-//! reaches a client that is still sending it.
+//! served at once, an answer given before a body is read whole reaches a
+//! client that is still sending it, and a route that takes no body answers
+//! without one.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod server_common;
 
 use std::net::SocketAddr;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use server_common::{KEY, KEY_VARIABLE, Running};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -92,16 +93,26 @@ async fn send_body(mut writer: OwnedWriteHalf, total: usize, chunked: bool) {
     std::future::pending::<()>().await;
 }
 
-/// Sends a speech request with `framing` as its body header and a body of
-/// `total` bytes, written while the answer is read. Returns what was read
-/// before the connection ended, in lower case.
+/// [`upload_to`] for a speech request with the gateway key.
 async fn upload(addr: SocketAddr, framing: &str, total: usize, chunked: bool) -> String {
+    let request = format!("POST /v1/audio/speech HTTP/1.1\r\nauthorization: Bearer {KEY}\r\n");
+    upload_to(addr, &request, framing, total, chunked).await
+}
+
+/// Sends a request whose first lines are `request`, with `framing` as its
+/// body header and a body of `total` bytes, written while the answer is
+/// read. Returns what was read before the connection ended, in lower case.
+async fn upload_to(
+    addr: SocketAddr,
+    request: &str,
+    framing: &str,
+    total: usize,
+    chunked: bool,
+) -> String {
     let stream = TcpStream::connect(addr).await.unwrap();
     let (mut reader, mut writer) = stream.into_split();
-    let head = format!(
-        "POST /v1/audio/speech HTTP/1.1\r\nhost: gateway\r\nauthorization: Bearer {KEY}\r\n\
-         content-type: application/json\r\n{framing}\r\n\r\n"
-    );
+    let head =
+        format!("{request}host: gateway\r\ncontent-type: application/json\r\n{framing}\r\n\r\n");
     writer.write_all(head.as_bytes()).await.unwrap();
     let writing = tokio::spawn(send_body(writer, total, chunked));
     let mut answer = Vec::new();
@@ -154,5 +165,118 @@ async fn a_408_closes_the_connection() {
     assert!(answer.starts_with("http/1.1 408"), "{answer}");
     assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
     assert!(answer.contains("\"code\":\"request_timeout\""), "{answer}");
+    server.stop().await.unwrap();
+}
+
+/// A request without a valid key is refused before its body is read, and a
+/// client that writes its whole body first still sees why.
+#[tokio::test]
+async fn a_401_reaches_a_client_still_sending_a_large_body() {
+    let server = Running::start(&gateway("")).await;
+    let total = 8 * 1024 * 1024;
+    let length = format!("content-length: {total}");
+
+    for key in ["", "authorization: Bearer zq-someone-else\r\n"] {
+        let request = format!("POST /v1/audio/speech HTTP/1.1\r\n{key}");
+        let declared = upload_to(server.addr, &request, &length, total, false).await;
+        let chunked = "transfer-encoding: chunked";
+        let chunked = upload_to(server.addr, &request, chunked, total, true).await;
+        for answer in [declared, chunked] {
+            assert!(answer.starts_with("http/1.1 401"), "{answer}");
+            assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
+            assert!(answer.contains("\"code\":\"invalid_api_key\""), "{answer}");
+        }
+    }
+    server.stop().await.unwrap();
+}
+
+/// Without a body there is nothing left to read: the connection stays open
+/// for the next request.
+#[tokio::test]
+async fn a_401_for_a_request_without_a_body_keeps_the_connection() {
+    let server = Running::start(&gateway("")).await;
+    let mut stream = TcpStream::connect(server.addr).await.unwrap();
+
+    stream
+        .write_all(b"GET /v1/models HTTP/1.1\r\nhost: gateway\r\n\r\n")
+        .await
+        .unwrap();
+    stream.write_all(HEALTH).await.unwrap();
+    let answers = read_health(&mut stream).await;
+
+    assert!(answers.starts_with("HTTP/1.1 401"), "{answers}");
+    assert!(answers.contains("HTTP/1.1 200"), "{answers}");
+    assert!(!answers.contains("connection: close"), "{answers}");
+    server.stop().await.unwrap();
+}
+
+/// The rest of a refused body is read for a bounded time, however long the
+/// client goes on sending: `body_read_timeout_ms` when that is under a
+/// second.
+#[tokio::test]
+async fn a_client_that_never_stops_sending_is_cut_off_after_the_drain_time() {
+    let server = Running::start(&gateway("body_read_timeout_ms = 300\n")).await;
+    let endless = usize::MAX / 2;
+    let began = Instant::now();
+
+    let answer = upload(
+        server.addr,
+        &format!("content-length: {endless}"),
+        endless,
+        false,
+    )
+    .await;
+
+    let took = began.elapsed();
+    assert!(answer.starts_with("http/1.1 413"), "{answer}");
+    assert!(took >= Duration::from_millis(300), "{took:?}");
+    assert!(took < Duration::from_secs(3), "{took:?}");
+    server.stop().await.unwrap();
+}
+
+/// A route that takes no body answers before any of it has come, so it
+/// cannot have waited for it or kept it. The body is declared and never
+/// sent: a server that read it first would answer 408 once
+/// `body_read_timeout_ms` is over.
+#[tokio::test]
+async fn a_route_that_takes_no_body_answers_without_reading_one() {
+    let server = Running::start(&gateway("body_read_timeout_ms = 300\n")).await;
+    let with_key = format!("authorization: Bearer {KEY}\r\n");
+    let cases = [
+        ("GET /health", "", "200"),
+        ("HEAD /health", "", "200"),
+        ("POST /health", "", "405"),
+        ("GET /v1/models", with_key.as_str(), "200"),
+        ("GET /v1/models/zq-nothing", with_key.as_str(), "404"),
+        ("GET /v1/audio/voices?model=zq", with_key.as_str(), "404"),
+        ("GET /v1/audio/speech", with_key.as_str(), "405"),
+        ("POST /v1/zq-nothing", with_key.as_str(), "404"),
+    ];
+
+    for (line, key, status) in cases {
+        for framing in ["content-length: 1000000", "transfer-encoding: chunked"] {
+            let request = format!("{line} HTTP/1.1\r\n{key}");
+            let answer = upload_to(server.addr, &request, framing, 0, false).await;
+            let expected = format!("http/1.1 {status}");
+            assert!(answer.starts_with(&expected), "{line} {framing}: {answer}");
+            assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
+        }
+    }
+    server.stop().await.unwrap();
+}
+
+/// A body far over `max_request_bytes`, sent in chunks to `/health`, is not
+/// held to the limit, since none of it is kept: the answer is the health.
+#[tokio::test]
+async fn a_large_body_sent_to_health_is_thrown_away() {
+    let server = Running::start(&gateway("")).await;
+    let request = "GET /health HTTP/1.1\r\n";
+    let total = 8 * 1024 * 1024;
+
+    let chunked = "transfer-encoding: chunked";
+    let answer = upload_to(server.addr, request, chunked, total, true).await;
+
+    assert!(answer.starts_with("http/1.1 200"), "{answer}");
+    assert!(answer.contains("{\"status\":\"ok\"}"), "{answer}");
     server.stop().await.unwrap();
 }

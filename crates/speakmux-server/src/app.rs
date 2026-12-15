@@ -3,20 +3,22 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::middleware;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
-use speakmux_core::config::ServerConfig;
+use speakmux_core::config::{ServerConfig, is_shown_model, is_shown_name};
 use speakmux_core::routing::chain::{Chain, Direct};
 
-use crate::auth::{GatewayKeys, require_key};
-use crate::body::{limit_length, read_whole};
+use crate::auth::{Door, GatewayKeys, require_key};
+use crate::body::{MAX_DRAIN_TIME, limit_length, read_whole, set_aside, unread};
 use crate::error::{ApiError, Code};
 use crate::headers;
-use crate::log::{Logging, log_request};
+use crate::log::log_request;
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
@@ -98,6 +100,31 @@ impl AppState {
         &self.0.server
     }
 
+    /// How long the rest of a body nobody wants is read for, before its
+    /// connection is closed: a second, or `body_read_timeout_ms` when that is
+    /// shorter.
+    pub(crate) fn drain_time(&self) -> Duration {
+        self.server().body_read_timeout().min(MAX_DRAIN_TIME)
+    }
+
+    /// Whether `model`, what a request named as its model or what it may
+    /// name, may be written in a list or a log line. A chain and the provider
+    /// of a direct `provider/model` follow the rule for names
+    /// ([`is_shown_name`]), and a model the rule for models
+    /// ([`is_shown_model`]), as does anything the configuration does not
+    /// have, which may be a key sent where a model belongs.
+    pub(crate) fn shows(&self, model: &str) -> bool {
+        if self.chain(model).is_some() {
+            return is_shown_name(model);
+        }
+        match model.split_once('/') {
+            Some((provider, rest)) if self.direct(model).is_some() => {
+                is_shown_name(provider) && is_shown_model(rest)
+            }
+            _ => is_shown_model(model),
+        }
+    }
+
     /// `max_request_bytes` as a size this platform can hold.
     pub(crate) fn max_body(&self) -> usize {
         self.0.max_body
@@ -122,12 +149,14 @@ impl std::fmt::Debug for AppState {
 /// the attempt lines only while `log_provider_messages` is on,
 /// the routing headers every answer carries ([`headers`](crate::headers)),
 /// the gateway key check while authentication is on ([`auth`](crate::auth)),
-/// the body limit, the reading of the body, then its route. A body whose
-/// `Content-Length` is over `max_request_bytes` is refused with 413 before
-/// it is read; a body sent without a length is held to the same limit as it
-/// arrives, and every body must arrive within `body_read_timeout_ms` (408
-/// otherwise). A path no route has gets 404 and a method its route does not
-/// answer 405, both in the OpenAI error shape.
+/// the body limit, then its route. A body whose `Content-Length` is over
+/// `max_request_bytes` is refused with 413 before it is read. The two `POST`
+/// endpoints get their body read whole: one sent without a length is held to
+/// the same limit as it arrives, and it must arrive within
+/// `body_read_timeout_ms` (408 otherwise). No other request has its body
+/// read into memory: a `GET` is answered without it, a path no route has
+/// gets 404 and a method its route does not answer 405, both in the OpenAI
+/// error shape, and what comes of the body is thrown away.
 ///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),
@@ -135,30 +164,32 @@ impl std::fmt::Debug for AppState {
 /// ([`models`](crate::models)), and `GET /v1/audio/voices`
 /// ([`voices`](crate::voices)).
 pub fn app(state: AppState) -> Router {
-    let logging = Logging {
-        provider_messages: state.server().log_provider_messages,
-    };
-    let mut router = Router::new()
-        .route(HEALTH, get(health))
+    let with_body = Router::new()
         .route(TRANSCRIPTIONS, post(transcriptions))
         .route(SPEECH, post(speech))
+        .route_layer(DefaultBodyLimit::max(state.max_body()))
+        .route_layer(middleware::from_fn_with_state(state.clone(), read_whole));
+    let without_body = Router::new()
+        .route(HEALTH, get(health))
         .route(MODELS, get(models::list))
         .route(ONE_MODEL, get(models::one))
         .route(VOICES, get(voices))
+        .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
+    let mut router = with_body
+        .merge(without_body)
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
-        .layer(DefaultBodyLimit::max(state.0.max_body))
-        .layer(middleware::from_fn_with_state(state.clone(), read_whole))
         .layer(middleware::from_fn_with_state(state.clone(), limit_length));
     if let Some(keys) = &state.0.keys {
-        router = router.layer(middleware::from_fn_with_state(
-            Arc::clone(keys),
-            require_key,
-        ));
+        let door = Door {
+            keys: Arc::clone(keys),
+            drain_time: state.drain_time(),
+        };
+        router = router.layer(middleware::from_fn_with_state(door, require_key));
     }
     router
         .layer(middleware::map_response(headers::always))
-        .layer(middleware::from_fn_with_state(logging, log_request))
+        .layer(middleware::from_fn_with_state(state.clone(), log_request))
         .with_state(state)
 }
 
@@ -166,10 +197,12 @@ async fn health() -> Json<Value> {
     Json(json!({ "status": "ok" }))
 }
 
-async fn not_found() -> ApiError {
-    ApiError::of(Code::NotFound)
+async fn not_found(State(state): State<AppState>, request: Request) -> Response {
+    let answer = ApiError::of(Code::NotFound).into_response();
+    unread(answer, request.into_body(), state.drain_time())
 }
 
-async fn method_not_allowed() -> ApiError {
-    ApiError::of(Code::MethodNotAllowed)
+async fn method_not_allowed(State(state): State<AppState>, request: Request) -> Response {
+    let answer = ApiError::of(Code::MethodNotAllowed).into_response();
+    unread(answer, request.into_body(), state.drain_time())
 }
