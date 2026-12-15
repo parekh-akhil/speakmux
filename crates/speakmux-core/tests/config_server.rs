@@ -45,6 +45,7 @@ fn the_defaults_are_those_of_the_record() {
         }
     );
     assert!(ChunkingConfig::default().enabled);
+    assert_eq!(ChunkingConfig::default().max_pieces, 32);
 }
 
 #[test]
@@ -60,7 +61,8 @@ fn every_field_can_be_written() {
     let text = "[server]\nlisten = \"0.0.0.0:9000\"\nmax_request_bytes = 1024\n\
                 default_speech_format = \"pcm\"\ndirect_deadline_ms = 5000\n\
                 log_provider_messages = true\n\n[server.auth]\nenabled = true\n\
-                keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n";
+                keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n\
+                max_pieces = 7\n";
 
     let config = loaded(text);
 
@@ -77,6 +79,7 @@ fn every_field_can_be_written() {
     let names: Vec<&str> = server.auth.keys.iter().map(|key| key.name()).collect();
     assert_eq!(names, ["GATEWAY_A", "GATEWAY_B"]);
     assert!(!config.chunking.enabled);
+    assert_eq!(config.chunking.max_pieces, 7);
 }
 
 #[test]
@@ -104,8 +107,25 @@ fn the_fields_are_listed_as_the_file_writes_them() {
     );
     assert_eq!(
         ChunkingConfig::default().fields(),
-        [("enabled", "true".to_owned())]
+        [
+            ("enabled", "true".to_owned()),
+            ("max_pieces", "32".to_owned())
+        ]
     );
+}
+
+#[test]
+fn max_pieces_is_from_one_to_one_thousand() {
+    for allowed in [1, 1_000] {
+        let config = loaded(&format!("[chunking]\nmax_pieces = {allowed}\n"));
+        assert_eq!(config.chunking.max_pieces, allowed);
+    }
+    for refused in ["0", "-1", "1001"] {
+        let text = format!("[chunking]\nmax_pieces = {refused}\n");
+        let error = single(&text, ConfigErrorKind::OutOfRange, 2);
+        assert!(error.message.contains("`max_pieces`"), "{error}");
+        assert!(error.message.contains("1000"), "{error}");
+    }
 }
 
 #[test]

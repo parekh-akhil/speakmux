@@ -174,4 +174,5 @@ pub(super) struct RawAuth {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawChunking {
     pub enabled: Option<bool>,
+    pub max_pieces: Option<Spanned<Whole>>,
 }

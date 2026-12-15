@@ -8,14 +8,14 @@
 //! own, and the answers are joined.
 
 use std::future::Future;
-use std::num::NonZeroUsize;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use super::limits::{Limits, check_stt, check_tts};
+use super::limits::{Limits, Spoken, check_stt, check_tts, spoken};
+use crate::config::ChunkingConfig;
 use crate::speech::{
     ErrorKind, ProviderError, Speech, SttProvider, SttRequest, Transcript, TtsProvider, TtsRequest,
-    Voice, can_join, join, split,
+    Voice, join,
 };
 
 /// A call to a provider that is under way.
@@ -25,17 +25,21 @@ pub(super) type Calling<'a, T> =
 /// One request, as something that can be sent to any target of its kind.
 pub(super) trait Call<P, T>: Send + Sync {
     /// Checks the request against what a target accepts: its `limits`, the
-    /// `voices` it offers (empty when not checked) and whether `[chunking]`
-    /// is on. The error is the refusal.
-    fn check(&self, limits: &Limits, voices: &[Voice], chunking: bool)
-    -> Result<(), ProviderError>;
+    /// `voices` it offers (empty when not checked) and the settings of
+    /// `[chunking]`. The error is the refusal.
+    fn check(
+        &self,
+        limits: &Limits,
+        voices: &[Voice],
+        chunking: &ChunkingConfig,
+    ) -> Result<(), ProviderError>;
 
     /// Sends the request to `provider`, asking for `model`.
     fn call<'a>(&self, provider: &'a P, model: &str) -> Calling<'a, T>;
 
-    /// The pieces the request is sent in to a target with `limits`, when it
-    /// is over them and `chunking` is on; `None` when it is sent whole.
-    fn pieces(&self, _limits: &Limits, _chunking: bool) -> Option<Pieces<'_, P, T>> {
+    /// The pieces the request is sent in to a target with `limits`, when
+    /// [`spoken`] says so; `None` when it is sent whole.
+    fn pieces(&self, _limits: &Limits, _chunking: &ChunkingConfig) -> Option<Pieces<'_, P, T>> {
         None
     }
 }
@@ -51,7 +55,7 @@ pub(super) struct Pieces<'a, P, T> {
 pub(super) struct Transcribe(pub(super) SttRequest);
 
 impl Call<Arc<dyn SttProvider>, Transcript> for Transcribe {
-    fn check(&self, limits: &Limits, _: &[Voice], _: bool) -> Result<(), ProviderError> {
+    fn check(&self, limits: &Limits, _: &[Voice], _: &ChunkingConfig) -> Result<(), ProviderError> {
         check_stt(limits, &self.0)
     }
 
@@ -72,46 +76,75 @@ impl Call<Arc<dyn TtsProvider>, Speech> for Synthesize {
         &self,
         limits: &Limits,
         voices: &[Voice],
-        chunking: bool,
+        chunking: &ChunkingConfig,
     ) -> Result<(), ProviderError> {
         check_tts(limits, &self.0, Some(voices), chunking)
     }
 
     fn call<'a>(&self, provider: &'a Arc<dyn TtsProvider>, model: &str) -> Calling<'a, Speech> {
-        provider.synthesize(TtsRequest {
-            model: model.to_owned(),
-            ..self.0.clone()
-        })
+        provider.synthesize(with_text(&self.0, model, &self.0.input))
     }
 
-    /// The text split at `max_chars` ([`split`]) when it is longer, chunking
-    /// is on and speech in the requested format can be joined ([`can_join`]):
-    /// each piece the same request with that piece as its text.
+    /// The pieces [`spoken`] gives: each piece a request that borrows the
+    /// whole request and its own slice of the text, so building them copies
+    /// no text at all.
     fn pieces(
         &self,
         limits: &Limits,
-        chunking: bool,
+        chunking: &ChunkingConfig,
     ) -> Option<Pieces<'_, Arc<dyn TtsProvider>, Speech>> {
-        let max = usize::try_from(limits.max_chars?).ok()?;
-        let max = NonZeroUsize::new(max)?;
-        let text = &self.0.input;
-        if !chunking || !can_join(self.0.format) || text.chars().nth(max.get()).is_none() {
+        let Ok(Spoken::InPieces(texts)) = spoken(limits, &self.0, chunking) else {
             return None;
-        }
-        let calls = split(text, max)
+        };
+        let whole = &self.0;
+        let calls = texts
             .into_iter()
-            .map(|piece| {
-                let request = TtsRequest {
-                    input: piece.to_owned(),
-                    ..self.0.clone()
-                };
-                Box::new(Synthesize(request)) as Box<dyn Call<_, _>>
-            })
+            .map(|text| Box::new(Piece { whole, text }) as Box<dyn Call<_, _>>)
             .collect();
         Some(Pieces {
             calls,
             join: joined,
         })
+    }
+}
+
+/// One piece of the text of a text-to-speech request: the request `whole`
+/// with `text` in place of its text.
+struct Piece<'r> {
+    whole: &'r TtsRequest,
+    text: &'r str,
+}
+
+impl Call<Arc<dyn TtsProvider>, Speech> for Piece<'_> {
+    /// A piece was cut from a request that passed the check: it is not
+    /// checked again.
+    fn check(&self, _: &Limits, _: &[Voice], _: &ChunkingConfig) -> Result<(), ProviderError> {
+        Ok(())
+    }
+
+    fn call<'a>(&self, provider: &'a Arc<dyn TtsProvider>, model: &str) -> Calling<'a, Speech> {
+        provider.synthesize(with_text(self.whole, model, self.text))
+    }
+}
+
+/// `request` asking for `model` and speaking `text`. Only `text` is copied
+/// of the text: the request's own is never cloned.
+fn with_text(request: &TtsRequest, model: &str, text: &str) -> TtsRequest {
+    let TtsRequest {
+        model: _,
+        input: _,
+        voice,
+        language,
+        format,
+        speed,
+    } = request;
+    TtsRequest {
+        model: model.to_owned(),
+        input: text.to_owned(),
+        voice: voice.clone(),
+        language: language.clone(),
+        format: *format,
+        speed: *speed,
     }
 }
 

@@ -15,9 +15,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use bytes::Bytes;
 use speakmux_core::config::{
-    ChainConfig, ChainKind, Effective, FallbackConfig, FallbackOverride, HealthConfig,
-    HealthOverride, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride, StepConfig,
-    Strategy, TargetRef,
+    ChainConfig, ChainKind, ChunkingConfig, Effective, FallbackConfig, FallbackOverride,
+    HealthConfig, HealthOverride, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
+    StepConfig, Strategy, TargetRef,
 };
 use speakmux_core::routing::chain::{Chain, Provider, Providers};
 use speakmux_core::routing::target::TargetId;
@@ -302,7 +302,14 @@ pub fn all_off() -> Effective {
 /// A speech-to-text chain named `test` with a deadline of 60 s.
 pub fn stt_chain(steps: Vec<StepConfig>, effective: &Effective, providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Stt, 60_000, steps);
-    Chain::new("test", &config, effective, providers, true).unwrap()
+    Chain::new(
+        "test",
+        &config,
+        effective,
+        providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap()
 }
 
 pub fn stt_request() -> SttRequest {

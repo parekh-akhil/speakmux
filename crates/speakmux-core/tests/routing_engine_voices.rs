@@ -12,7 +12,7 @@ use bytes::Bytes;
 use routing_fake::{
     FULL, Fake, chain_config, effective, ok, ordered, outcomes, providers, tts_request,
 };
-use speakmux_core::config::{ChainKind, load};
+use speakmux_core::config::{ChainKind, ChunkingConfig, load};
 use speakmux_core::routing::chain::{Chain, ModelInfo, Provider, Providers, build_direct};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::speech::{ErrorKind, ProviderError, Speech, TtsProvider, TtsRequest, Voice};
@@ -27,7 +27,14 @@ fn voice(id: &str) -> Voice {
 
 fn tts_chain(targets: &[&str], providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(targets)]);
-    Chain::new("test", &config, &effective(), providers, true).unwrap()
+    Chain::new(
+        "test",
+        &config,
+        &effective(),
+        providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap()
 }
 
 fn model(id: &str) -> ModelInfo {
@@ -186,7 +193,8 @@ impl TtsProvider for Silent {
 }
 
 /// A lookup that does not answer is given up after `direct_deadline_ms`,
-/// and the voice of that target is not checked.
+/// and the voice of that target is not checked. The lookups run at the
+/// same time, so three that never answer take one deadline in all.
 #[tokio::test(start_paused = true)]
 async fn a_voice_lookup_that_does_not_answer_is_given_up_after_the_direct_deadline() {
     let text = format!("{VOICES}\n[server]\ndirect_deadline_ms = 1500\n");
@@ -202,8 +210,8 @@ async fn a_voice_lookup_that_does_not_answer_is_given_up_after_the_direct_deadli
         .load_voices(&config, &BTreeMap::new())
         .await;
 
-    // One wait for each of the three speaking targets of the chain.
-    assert_eq!(start.elapsed(), std::time::Duration::from_millis(3 * 1500));
+    // The three speaking targets of the chain wait together.
+    assert_eq!(start.elapsed(), std::time::Duration::from_millis(1500));
     let speak = Chain::from_config(&config, "speak", &built).unwrap();
     let routed = speak.synthesize(tts_request(), &FULL).await.unwrap();
     assert_eq!(

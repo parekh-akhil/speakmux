@@ -10,6 +10,9 @@
 //! provider. A refusal message is fixed text that names the limit and
 //! repeats nothing of the request.
 //!
+//! [`spoken`] is the one rule of whether a target speaks a text whole or in
+//! pieces: the check of the limits and the engine both ask it.
+//!
 //! # Format names
 //!
 //! A manifest names formats by file extension. An [`AudioFormat`] matches a
@@ -17,11 +20,14 @@
 //! [`AudioFormat::manifest_names`]; the manifest checker refuses a name
 //! outside it.
 
+use std::num::NonZeroUsize;
 use std::time::Duration;
 
+use crate::config::ChunkingConfig;
 use crate::manifest::Model;
 use crate::speech::{
-    AudioFormat, ErrorKind, ProviderError, SttRequest, TtsRequest, Voice, can_join, wav_duration,
+    AudioFormat, ErrorKind, ProviderError, SttRequest, TtsRequest, Voice, can_join, split,
+    wav_duration,
 };
 
 /// The limits of one model, as its manifest writes them.
@@ -67,6 +73,8 @@ const TOO_LONG_TEXT: &str = "the text is longer than this target's `max_chars` a
 const NO_TEXT: &str = "the text to speak is empty";
 const NOT_JOINABLE: &str = "the text is longer than this target's `max_chars`, and speech in \
                             this format cannot be joined from pieces";
+const TOO_MANY_PIECES: &str = "the text would need more pieces at this target's `max_chars` than \
+                               `max_pieces` of `[chunking]` allows";
 
 /// Checks a speech-to-text request against `limits`, in this order: the
 /// audio format against `input_formats`, the length of the audio in bytes
@@ -106,31 +114,27 @@ pub fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderEr
 
 /// Checks a text-to-speech request against `limits` and the target's
 /// `voices`, in this order: that there is text to speak at all, the speech
-/// format against `output_formats`,
-/// the voice against `voices`, and the length of the text in characters
-/// against `max_chars`.
+/// format against `output_formats`, the voice against `voices`, and the
+/// length of the text in characters against `max_chars`, as [`spoken`]
+/// judges it with `chunking`, the settings of `[chunking]`.
 ///
 /// `voices` is the list of voices the target offers; `None` or an empty
-/// list means the target lists none and the voice is not checked.
-/// `chunking` is the switch of `[chunking]`: with it on, text over
-/// `max_chars` is passed on to be spoken in pieces when speech in the
-/// requested format can be joined ([`can_join`]). Text exactly at the limit
-/// is accepted.
+/// list means the target lists none and the voice is not checked. Text
+/// exactly at the limit is accepted.
 ///
 /// # Errors
 ///
 /// Returns an `InvalidRequest` error when the text is empty or only
 /// whitespace, which no target can speak, so the chain stops there; an
-/// `UnsupportedFormat` error when the format is not in a
-/// non-empty `output_formats`, an `UnsupportedCapability` error when the
-/// voice is not in a non-empty `voices`, and an `InputTooLarge` error when
-/// the text is over `max_chars` and chunking is off or the format cannot be
-/// joined.
+/// `UnsupportedFormat` error when the format is not in a non-empty
+/// `output_formats`, an `UnsupportedCapability` error when the voice is not
+/// in a non-empty `voices`, and the error of [`spoken`] when the text is
+/// over `max_chars` and cannot be spoken in pieces.
 pub fn check_tts(
     limits: &Limits,
     request: &TtsRequest,
     voices: Option<&[Voice]>,
-    chunking: bool,
+    chunking: &ChunkingConfig,
 ) -> Result<(), ProviderError> {
     if request.input.trim().is_empty() {
         return Err(refusal(ErrorKind::InvalidRequest, NO_TEXT));
@@ -142,15 +146,75 @@ pub fn check_tts(
     if !offered.is_empty() && !offered.iter().any(|voice| voice.id == request.voice) {
         return Err(refusal(ErrorKind::UnsupportedCapability, UNKNOWN_VOICE));
     }
-    let over = limits.max_chars.is_some_and(|max| {
-        let max = usize::try_from(max).unwrap_or(usize::MAX);
-        request.input.chars().nth(max).is_some()
-    });
-    match (over, chunking, can_join(request.format)) {
-        (false, _, _) | (true, true, true) => Ok(()),
-        (true, false, _) => Err(refusal(ErrorKind::InputTooLarge, TOO_LONG_TEXT)),
-        (true, true, false) => Err(refusal(ErrorKind::InputTooLarge, NOT_JOINABLE)),
+    spoken(limits, request, chunking).map(drop)
+}
+
+/// How a target with `limits` speaks the text of `request`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Spoken<'t> {
+    /// In one call: the text is within `max_chars`, or the target has none.
+    Whole,
+    /// In one call per piece, in this order: the text split at `max_chars`
+    /// ([`split`]), each piece borrowed from the request's text.
+    InPieces(Vec<&'t str>),
+}
+
+/// Whether a target with `limits` speaks the text of `request` whole or in
+/// pieces, under `chunking`, the settings of `[chunking]`.
+///
+/// Text within `max_chars`, counted in characters, is spoken whole. Longer
+/// text is spoken in pieces when chunking is on, speech in the requested
+/// format can be joined ([`can_join`]) and [`split`] gives at most
+/// `max_pieces` pieces. Text that needs more pieces than that at its
+/// fewest is refused without being split, so the work for a text far too
+/// long for a target does not grow with the text: a piece drops only the
+/// whitespace it is cut at, so `max_pieces` pieces hold at most
+/// `max_pieces × max_chars` characters other than whitespace.
+///
+/// # Errors
+///
+/// Returns an `InputTooLarge` error when the text is over `max_chars` and
+/// chunking is off, the format cannot be joined, or the text needs more
+/// than `max_pieces` pieces; also when `max_chars` is 0, which leaves no
+/// room for any piece.
+pub fn spoken<'t>(
+    limits: &Limits,
+    request: &'t TtsRequest,
+    chunking: &ChunkingConfig,
+) -> Result<Spoken<'t>, ProviderError> {
+    let Some(max) = limits.max_chars else {
+        return Ok(Spoken::Whole);
+    };
+    let max = usize::try_from(max).unwrap_or(usize::MAX);
+    let text = request.input.as_str();
+    if text.chars().nth(max).is_none() {
+        return Ok(Spoken::Whole);
     }
+    if !chunking.enabled {
+        return Err(refusal(ErrorKind::InputTooLarge, TOO_LONG_TEXT));
+    }
+    if !can_join(request.format) {
+        return Err(refusal(ErrorKind::InputTooLarge, NOT_JOINABLE));
+    }
+    let most = usize::try_from(chunking.max_pieces).unwrap_or(usize::MAX);
+    let too_many = || refusal(ErrorKind::InputTooLarge, TOO_MANY_PIECES);
+    let Some(max) = NonZeroUsize::new(max) else {
+        return Err(too_many());
+    };
+    let held = most.saturating_mul(max.get());
+    if text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .nth(held)
+        .is_some()
+    {
+        return Err(too_many());
+    }
+    let pieces = split(text, max);
+    if pieces.len() > most {
+        return Err(too_many());
+    }
+    Ok(Spoken::InPieces(pieces))
 }
 
 /// Whether `format` is in `names`; an empty list holds every format.

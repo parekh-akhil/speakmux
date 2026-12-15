@@ -52,6 +52,7 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "keys = []",
             "[chunking]",
             "enabled = true",
+            "max_pieces = 32",
         ]
     );
 }
@@ -75,7 +76,7 @@ fn authentication_off_marks_the_keys_as_not_used() {
 fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_set() {
     let more = "[server]\nlisten = \"[::1]:9000\"\ndefault_speech_format = \"pcm\"\n\
                 log_provider_messages = true\n\n[server.auth]\n\
-                keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n";
+                keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\nmax_pieces = 4\n";
 
     let report = report_of(&small(more), &set(&["GATEWAY_B"]));
 
@@ -93,8 +94,9 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
             "keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]  (default [])",
             "env:GATEWAY_A is not set",
             "env:GATEWAY_B is set",
-            "[chunking]",
+            "[chunking]  (disabled: its other fields are not used)",
             "enabled = false  (default true)",
+            "max_pieces = 4  (default 32)",
         ]
     );
     assert!(report.ends_with(

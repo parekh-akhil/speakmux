@@ -13,7 +13,7 @@ use routing_fake::{
     FULL, Fake, effective, fail, id, ok, ordered, outcomes, providers, stt_chain, stt_request,
     tts_request,
 };
-use speakmux_core::config::{ChainKind, FallbackConfig, load};
+use speakmux_core::config::{ChainKind, ChunkingConfig, FallbackConfig, load};
 use speakmux_core::routing::chain::{Chain, ModelInfo, build_direct};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::limits::Limits;
@@ -284,7 +284,17 @@ async fn chunking_comes_from_the_configuration() {
     // A chain built from its table alone is given the switch.
     let table = &on.chains["speak"];
     let effective = on.effective("speak").unwrap();
-    let alone = Chain::new("speak", table, &effective, &built, false).unwrap();
+    let alone = Chain::new(
+        "speak",
+        table,
+        &effective,
+        &built,
+        ChunkingConfig {
+            enabled: false,
+            ..ChunkingConfig::default()
+        },
+    )
+    .unwrap();
     let error = alone.synthesize(tts_request(), &FULL).await.unwrap_err();
     assert_eq!(error.attempts()[0].outcome, Err("input_too_large"));
 }

@@ -7,7 +7,7 @@ use super::error::Findings;
 use super::names::quoted;
 use super::providers::reference;
 use super::raw::{RawAuth, RawChunking, RawServer};
-use super::values::{millis, no_duplicates, request_bytes};
+use super::values::{count, millis, no_duplicates, request_bytes};
 use super::{
     AuthConfig, ChunkingConfig, ChunkingOverride, ConfigErrorKind, Listen, SecretRef, ServerConfig,
 };
@@ -38,10 +38,12 @@ pub(super) fn server(raw: &RawServer, out: &mut Findings) -> ServerConfig {
     server
 }
 
-/// What `[chunking]` sets.
-pub(super) fn chunking(raw: &RawChunking) -> ChunkingConfig {
+/// What `[chunking]` sets. A `max_pieces` that is refused leaves its
+/// default in place, and a finding says why.
+pub(super) fn chunking(raw: &RawChunking, out: &mut Findings) -> ChunkingConfig {
     ChunkingConfig::default().with(&ChunkingOverride {
         enabled: raw.enabled,
+        max_pieces: count(raw.max_pieces.as_ref(), "max_pieces", out),
     })
 }
 

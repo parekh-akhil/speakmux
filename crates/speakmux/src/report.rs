@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig, HealthConfig,
-    LatencyConfig, ProviderEntry, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig,
-    Strategy, TargetRef,
+    LatencyConfig, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig, Strategy,
+    TargetRef,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -26,6 +26,9 @@ use self::section::{Lines, Section, section};
 
 #[path = "report_section.rs"]
 mod section;
+
+#[path = "report_provider.rs"]
+mod entry;
 
 /// What the marks on a value mean. Printed once, above the chains.
 const MARKS: [&str; 4] = [
@@ -68,7 +71,7 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
     lines.add(0, &format!("Providers ({})", config.providers.len()));
     for (name, entry) in &config.providers {
         lines.blank();
-        provider(name, entry, env, direct.get(name), &mut lines);
+        entry::provider(name, entry, env, direct.get(name), &mut lines);
     }
     lines.blank();
     lines.add(0, &format!("Chains ({})", config.chains.len()));
@@ -120,74 +123,6 @@ fn nothing_to_route(
     } else {
         "Note: the file defines no chain, so no request can be routed."
     })
-}
-
-fn provider(
-    name: &str,
-    entry: &ProviderEntry,
-    env: &dyn SecretSource,
-    direct: Option<&Vec<ModelInfo>>,
-    lines: &mut Lines,
-) {
-    let ProviderEntry {
-        kind,
-        base_url,
-        credentials,
-        strategy,
-        stt_models,
-        tts_models,
-    } = entry;
-    lines.add(1, name);
-    lines.add(2, &format!("kind = \"{kind}\""));
-    if let Some(base_url) = base_url {
-        lines.add(2, &format!("base_url = \"{base_url}\""));
-    }
-    lines.add(2, &format!("strategy = \"{strategy}\""));
-    lines.add(2, &format!("credentials ({}):", credentials.len()));
-    for credential in credentials {
-        lines.add(3, &is_set(credential, env));
-    }
-    for (list, models) in [("stt_models", stt_models), ("tts_models", tts_models)] {
-        if let Some(models) = models {
-            listed(&format!("{list} ({})", models.len()), models, lines);
-        }
-    }
-    if let Some(models) = direct {
-        direct_models(name, models, lines);
-    }
-}
-
-/// A heading and the names under it; the heading alone, without a colon,
-/// when there is no name.
-fn listed(heading: &str, names: &[String], lines: &mut Lines) {
-    if names.is_empty() {
-        lines.add(2, heading);
-        return;
-    }
-    lines.add(2, &format!("{heading}:"));
-    for name in names {
-        lines.add(3, name);
-    }
-}
-
-/// The models a request may name directly as `name/model`, each once with
-/// the sides it serves, in the order the registry gives them.
-fn direct_models(name: &str, models: &[ModelInfo], lines: &mut Lines) {
-    let mut served: Vec<(&str, Vec<&str>)> = Vec::new();
-    for model in models {
-        match served.iter_mut().find(|(id, _)| *id == model.id) {
-            Some((_, sides)) => sides.push(model.kind.name()),
-            None => served.push((&model.id, vec![model.kind.name()])),
-        }
-    }
-    if served.is_empty() {
-        lines.add(2, "direct models (0)");
-        return;
-    }
-    lines.add(2, &format!("direct models ({}):", served.len()));
-    for (id, sides) in served {
-        lines.add(3, &format!("{name}/{id} ({})", sides.join(", ")));
-    }
 }
 
 /// A reference and whether `env` has its variable set: `env:NAME is set`.

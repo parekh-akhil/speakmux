@@ -7,12 +7,25 @@ mod speech_wav_common;
 use std::time::Duration;
 
 use bytes::Bytes;
-use speakmux_core::routing::limits::{Limits, check_stt, check_tts};
+use speakmux_core::config::ChunkingConfig;
+use speakmux_core::routing::limits::{Limits, Spoken, check_stt, check_tts, spoken};
 use speakmux_core::speech::{
     AudioFormat, AudioInput, ErrorKind, ProviderError, SttDetail, SttRequest, TtsRequest, Voice,
     wav_duration,
 };
 use speech_wav_common::{GROQ_WAV, MONO_16, seconds, wav};
+
+/// `[chunking]` as by default: on, at most 32 pieces.
+const ON: ChunkingConfig = ChunkingConfig {
+    enabled: true,
+    max_pieces: 32,
+};
+
+/// `[chunking]` off.
+const OFF: ChunkingConfig = ChunkingConfig {
+    enabled: false,
+    max_pieces: 32,
+};
 
 /// Text a request may hold. No refusal may repeat it.
 const MARKER: &str = "zq-secret-marker";
@@ -73,7 +86,7 @@ fn no_limits_accept_anything() {
     assert!(check_stt(&none, &stt(vec![7; 10_000], AudioFormat::Opus)).is_ok());
     let long = "word ".repeat(1_000);
     let request = tts(&long, MARKER, AudioFormat::Mp3);
-    assert!(check_tts(&none, &request, None, false).is_ok());
+    assert!(check_tts(&none, &request, None, &OFF).is_ok());
 }
 
 #[test]
@@ -245,9 +258,9 @@ fn output_formats_by_their_manifest_names() {
         output_formats: names(&["wav"]),
         ..Limits::default()
     };
-    assert!(check_tts(&only_wav, &tts("Hi.", MARKER, AudioFormat::Wav), None, true).is_ok());
+    assert!(check_tts(&only_wav, &tts("Hi.", MARKER, AudioFormat::Wav), None, &ON).is_ok());
     refused(
-        check_tts(&only_wav, &tts("Hi.", MARKER, AudioFormat::Mp3), None, true),
+        check_tts(&only_wav, &tts("Hi.", MARKER, AudioFormat::Mp3), None, &ON),
         ErrorKind::UnsupportedFormat,
         "`output_formats`",
     );
@@ -258,7 +271,7 @@ fn output_formats_by_their_manifest_names() {
     let raw = AudioFormat::Pcm16 {
         sample_rate: 16_000,
     };
-    assert!(check_tts(&pcm, &tts("Hi.", MARKER, raw), None, true).is_ok());
+    assert!(check_tts(&pcm, &tts("Hi.", MARKER, raw), None, &ON).is_ok());
 }
 
 #[test]
@@ -267,15 +280,15 @@ fn a_voice_the_target_does_not_list_is_refused() {
     let listed = [voice("troy"), voice("autumn")];
     let request = |voice: &str| tts("Hi.", voice, AudioFormat::Wav);
 
-    assert!(check_tts(&none, &request("troy"), Some(&listed), true).is_ok());
+    assert!(check_tts(&none, &request("troy"), Some(&listed), &ON).is_ok());
     refused(
-        check_tts(&none, &request(MARKER), Some(&listed), true),
+        check_tts(&none, &request(MARKER), Some(&listed), &ON),
         ErrorKind::UnsupportedCapability,
         "voice",
     );
     // No list, or an empty one, is not checked.
-    assert!(check_tts(&none, &request(MARKER), None, true).is_ok());
-    assert!(check_tts(&none, &request(MARKER), Some(&[]), true).is_ok());
+    assert!(check_tts(&none, &request(MARKER), None, &ON).is_ok());
+    assert!(check_tts(&none, &request(MARKER), Some(&[]), &ON).is_ok());
 }
 
 /// `max_chars` counts characters, not bytes.
@@ -289,13 +302,13 @@ fn max_chars_counts_characters() {
     assert_eq!(five.chars().count(), 5);
     assert!(five.len() > 5);
 
-    assert!(check_tts(&limits, &tts(&five, MARKER, AudioFormat::Mp3), None, false).is_ok());
+    assert!(check_tts(&limits, &tts(&five, MARKER, AudioFormat::Mp3), None, &OFF).is_ok());
     let message = refused(
         check_tts(
             &limits,
             &tts("abcdef", MARKER, AudioFormat::Mp3),
             None,
-            false,
+            &OFF,
         ),
         ErrorKind::InputTooLarge,
         "`max_chars`",
@@ -319,21 +332,77 @@ fn max_chars_with_chunking_on() {
     for joinable in [AudioFormat::Wav, raw] {
         let request = tts(&text, MARKER, joinable);
         assert!(
-            check_tts(&limits, &request, None, true).is_ok(),
+            check_tts(&limits, &request, None, &ON).is_ok(),
             "{joinable:?}"
         );
         refused(
-            check_tts(&limits, &request, None, false),
+            check_tts(&limits, &request, None, &OFF),
             ErrorKind::InputTooLarge,
             "`max_chars`",
         );
     }
     for format in [AudioFormat::Mp3, AudioFormat::Opus, AudioFormat::Flac] {
         let message = refused(
-            check_tts(&limits, &tts(&text, MARKER, format), None, true),
+            check_tts(&limits, &tts(&text, MARKER, format), None, &ON),
             ErrorKind::InputTooLarge,
             "`max_chars`",
         );
         assert!(message.contains("joined"), "{message}");
     }
+}
+
+/// One rule says whether a target speaks a text whole or in pieces: within
+/// the limit whole, over it in the pieces `split` gives, and refused when
+/// it would need more than `max_pieces`, at its fewest or as split.
+#[test]
+fn spoken_says_whole_or_in_pieces_and_counts_the_pieces() {
+    let limits = Limits {
+        max_chars: Some(10),
+        ..Limits::default()
+    };
+    let three = tts("Aaaa bbbb. Cccc dddd. Eeee ffff.", MARKER, AudioFormat::Wav);
+    let at = |max_pieces| ChunkingConfig {
+        enabled: true,
+        max_pieces,
+    };
+
+    assert_eq!(
+        spoken(&limits, &tts("Aaaa bbbb.", MARKER, AudioFormat::Wav), &ON).unwrap(),
+        Spoken::Whole
+    );
+    assert_eq!(
+        spoken(&Limits::default(), &three, &ON).unwrap(),
+        Spoken::Whole
+    );
+    assert_eq!(
+        spoken(&limits, &three, &at(3)).unwrap(),
+        Spoken::InPieces(vec!["Aaaa bbbb.", "Cccc dddd.", "Eeee ffff."])
+    );
+    // One or two pieces of 10 cannot hold the 27 characters that are not
+    // spaces, so the text is refused without a split.
+    for max_pieces in [1, 2] {
+        let message = refused(
+            spoken(&limits, &three, &at(max_pieces)).map(drop),
+            ErrorKind::InputTooLarge,
+            "`max_pieces`",
+        );
+        assert!(message.contains("[chunking]"), "{message}");
+        refused(
+            check_tts(&limits, &three, None, &at(max_pieces)),
+            ErrorKind::InputTooLarge,
+            "`max_pieces`",
+        );
+    }
+    // Two pieces of 10 could hold the 12 characters that are not spaces,
+    // but `split` keeps each sentence whole and needs three.
+    let short = tts("Aa b. Cc d. Ee f.", MARKER, AudioFormat::Wav);
+    refused(
+        spoken(&limits, &short, &at(2)).map(drop),
+        ErrorKind::InputTooLarge,
+        "`max_pieces`",
+    );
+    assert_eq!(
+        spoken(&limits, &short, &at(3)).unwrap(),
+        Spoken::InPieces(vec!["Aa b.", "Cc d.", "Ee f."])
+    );
 }

@@ -3,136 +3,33 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod routing_fake;
+mod routing_speaker;
 
-use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use bytes::Bytes;
 use routing_fake::{
-    Answer, FULL, chain_config, effective, fail, ms, ok, ok_after, ordered, outcomes, step,
+    FULL, chain_config, effective, fail, ms, ok, ok_after, ordered, outcomes, step,
 };
-use speakmux_core::config::{ChainKind, Effective, Strategy};
-use speakmux_core::routing::chain::{Chain, ModelInfo, Provider, Providers};
+use routing_speaker::{Speaker, built, request, samples, wav};
+use speakmux_core::config::{ChainKind, ChunkingConfig, Effective, Strategy};
+use speakmux_core::routing::chain::{Chain, Provider, Providers};
 use speakmux_core::routing::health::State;
-use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{
     AudioFormat, ErrorKind, ProviderError, Speech, TtsProvider, TtsRequest, Voice,
 };
 
-/// A speaker that answers each call with the next item of its script and
-/// speaks the text it was sent as WAV: each byte of the text twice, as one
-/// 16-bit sample, at `rate`.
-struct Speaker {
-    rate: u32,
-    script: Mutex<VecDeque<Answer>>,
-    heard: Mutex<Vec<String>>,
-}
-
-impl Speaker {
-    fn new(script: impl IntoIterator<Item = Answer>) -> Arc<Self> {
-        Self::at(8_000, script)
-    }
-
-    fn at(rate: u32, script: impl IntoIterator<Item = Answer>) -> Arc<Self> {
-        Arc::new(Self {
-            rate,
-            script: Mutex::new(script.into_iter().collect()),
-            heard: Mutex::new(Vec::new()),
-        })
-    }
-
-    /// The text of every call, in order.
-    fn heard(&self) -> Vec<String> {
-        self.heard.lock().unwrap().clone()
-    }
-}
-
-#[async_trait]
-impl TtsProvider for Speaker {
-    async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
-        self.heard.lock().unwrap().push(request.input.clone());
-        let next = self.script.lock().unwrap().pop_front();
-        let (delay, result) = next.expect("the script has an answer left");
-        tokio::time::sleep(delay).await;
-        result?;
-        Ok(Speech {
-            audio: Bytes::from(wav(self.rate, &samples(&request.input))),
-            format: request.format,
-        })
-    }
-
-    async fn voices(&self, _model: &str) -> Result<Vec<Voice>, ProviderError> {
-        Ok(Vec::new())
-    }
-}
-
-/// The samples a speaker gives for `text`.
-fn samples(text: &str) -> Vec<u8> {
-    text.bytes().flat_map(|byte| [byte, byte]).collect()
-}
-
-/// Mono 16-bit WAV with the canonical 44-byte header.
-fn wav(rate: u32, samples: &[u8]) -> Vec<u8> {
-    let length = u32::try_from(samples.len()).unwrap();
-    let mut out = Vec::new();
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + length).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16_u32.to_le_bytes());
-    out.extend_from_slice(&1_u16.to_le_bytes());
-    out.extend_from_slice(&1_u16.to_le_bytes());
-    out.extend_from_slice(&rate.to_le_bytes());
-    out.extend_from_slice(&(rate * 2).to_le_bytes());
-    out.extend_from_slice(&2_u16.to_le_bytes());
-    out.extend_from_slice(&16_u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&length.to_le_bytes());
-    out.extend_from_slice(samples);
-    out
-}
-
-fn speaking(speaker: &Arc<Speaker>) -> Provider {
-    Provider {
-        stt: None,
-        tts: Some(Arc::clone(speaker) as Arc<dyn TtsProvider>),
-    }
-}
-
-/// Entries named as given, each with one speaker, the first with
-/// `max_chars` on its model `v`.
-fn built(entries: &[(&str, &Arc<Speaker>)], max_chars: u32) -> Providers {
-    let limited = ModelInfo {
-        id: "v".to_owned(),
-        kind: ChainKind::Tts,
-        limits: Limits {
-            max_chars: Some(max_chars),
-            ..Limits::default()
-        },
-    };
-    let providers = entries
-        .iter()
-        .fold(Providers::new(), |providers, (name, speaker)| {
-            providers.with(name, Strategy::Ordered, vec![speaking(speaker)])
-        });
-    providers.with_model(entries[0].0, limited)
-}
-
 fn chain(targets: &[&str], effective: &Effective, providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(targets)]);
-    Chain::new("speak", &config, effective, providers, true).unwrap()
-}
-
-fn request(text: &str) -> TtsRequest {
-    TtsRequest {
-        model: "the-model-of-the-request".to_owned(),
-        input: text.to_owned(),
-        voice: "a-voice".to_owned(),
-        language: None,
-        format: AudioFormat::Wav,
-        speed: None,
-    }
+    Chain::new(
+        "speak",
+        &config,
+        effective,
+        providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap()
 }
 
 /// Three sentences of ten characters each.
@@ -235,7 +132,14 @@ async fn the_deadline_covers_all_pieces_together() {
         ordered(&["b/v"]),
     ];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    let chain = Chain::new("speak", &config, &effective(), &providers, true).unwrap();
+    let chain = Chain::new(
+        "speak",
+        &config,
+        &effective(),
+        &providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap();
     let start = tokio::time::Instant::now();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
@@ -257,7 +161,8 @@ async fn the_deadline_covers_all_pieces_together() {
 
 /// A piece is never started once the step's time is over, even when the
 /// piece before ended in time: the first piece answers just as the step
-/// ends, so the second is not sent and the target fails.
+/// ends, so the second is not sent and the target fails as if cut, with an
+/// attempt of its own that took no time.
 #[tokio::test(start_paused = true)]
 async fn no_piece_starts_once_the_step_is_over() {
     let slow = Speaker::new([ok_after(1_000)]);
@@ -268,7 +173,14 @@ async fn no_piece_starts_once_the_step_is_over() {
         ordered(&["b/v"]),
     ];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    let chain = Chain::new("speak", &config, &effective(), &providers, true).unwrap();
+    let chain = Chain::new(
+        "speak",
+        &config,
+        &effective(),
+        &providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
 
@@ -276,8 +188,13 @@ async fn no_piece_starts_once_the_step_is_over() {
     assert_eq!(other.heard(), [THREE]);
     assert_eq!(
         outcomes(&routed.attempts),
-        [("a/v".to_owned(), "ok"), ("b/v".to_owned(), "ok")]
+        [
+            ("a/v".to_owned(), "ok"),
+            ("a/v".to_owned(), "provider_timeout"),
+            ("b/v".to_owned(), "ok")
+        ]
     );
+    assert!(routed.attempts[1].latency.is_zero());
 }
 
 /// Hindi text breaks after a danda.
@@ -301,7 +218,17 @@ async fn with_chunking_off_text_over_the_limit_is_refused() {
     let other = Speaker::new([ok()]);
     let providers = built(&[("a", &limited), ("b", &other)], 10);
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["a/v", "b/v"])]);
-    let chain = Chain::new("speak", &config, &effective(), &providers, false).unwrap();
+    let chain = Chain::new(
+        "speak",
+        &config,
+        &effective(),
+        &providers,
+        ChunkingConfig {
+            enabled: false,
+            ..ChunkingConfig::default()
+        },
+    )
+    .unwrap();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
 

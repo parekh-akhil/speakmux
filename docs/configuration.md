@@ -297,13 +297,19 @@ Splitting text longer than a target accepts.
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether text over a target's limit is split into pieces spoken one after another by the same target. With `false`, such text is refused for that target and the chain moves on |
+| `max_pieces` | `32` | 1 to 1000 | The most pieces, a count of pieces, one target is sent for one text. Text that would need more at that target's `max_chars` is refused for that target with `input_too_large`, before any call, and the chain moves on |
 
-The text is split at sentence ends (`.`, `!`, `?` and the dandas `।` and `॥`), else at
-whitespace, within the target's `max_chars`, and the speech of the pieces is joined. Only WAV and
-PCM speech can be joined; text over the limit in another format is refused for that target. Each
-piece is a call of its own: it is retried on its own, with its own `max_attempts`, and counts for
-health and latency like any call. All pieces share the time of their step. If the target gives up
-on a piece, the next target is sent the whole text.
+The text is split at sentence ends (`.`, `!`, `?`, the dandas `।` and `॥`, and a line break),
+else at whitespace, within the target's `max_chars`, and the speech of the pieces is joined. Only
+WAV and PCM speech can be joined; text over the limit in another format is refused for that target.
+Each piece is a call of its own: it is retried on its own, with its own `max_attempts`, and a piece
+that fails counts for health and latency like any failed call. The target's answer counts once, for
+the whole text: for `latency`, its time is the time of all its pieces added up, so it compares with
+a target that speaks the text in one call. All pieces share the time of their step. A piece cut by
+the deadline, or a piece that cannot start because the step's time is over, counts as a cut of the
+whole text, with the time the target had when its first piece started, so a target too slow for
+long text is set aside like one too slow for a single call. If the target gives up on a piece, the
+next target is sent the whole text.
 
 ## Checking a file
 

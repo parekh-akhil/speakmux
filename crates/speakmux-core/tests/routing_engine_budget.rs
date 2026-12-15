@@ -13,7 +13,7 @@ use routing_fake::{
     FULL, Fake, chain_config, effective, error, fail_after, fail_with, id, ms, ok_after, ordered,
     outcomes, providers, step, stt_chain, stt_request,
 };
-use speakmux_core::config::{ChainKind, Strategy};
+use speakmux_core::config::{ChainKind, ChunkingConfig, Strategy};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State};
 use speakmux_core::routing::time::FixedJitter;
@@ -76,7 +76,14 @@ async fn a_retry_whose_wait_ends_with_the_chain_is_not_made() {
     let b = Fake::new("b", []);
     let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
     let config = chain_config(ChainKind::Stt, 800, vec![ordered(&["one/m", "two/m"])]);
-    let chain = Chain::new("test", &config, &effective(), &providers, true).unwrap();
+    let chain = Chain::new(
+        "test",
+        &config,
+        &effective(),
+        &providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap();
     let start = Instant::now();
 
     let late = chain
@@ -211,7 +218,14 @@ async fn a_hang_in_a_later_step_that_has_the_rest_of_the_chain_is_counted() {
         ordered(&["two/m"]),
     ];
     let config = chain_config(ChainKind::Stt, 1_000, steps);
-    let chain = Chain::new("test", &config, &effective(), &providers, true).unwrap();
+    let chain = Chain::new(
+        "test",
+        &config,
+        &effective(),
+        &providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap();
     let two = id("two", 0, "m");
 
     for _ in 0..2 {

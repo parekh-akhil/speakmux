@@ -116,8 +116,9 @@ Gateway settings
     enabled = true
     keys = ["env:SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY"]  (default [])
       env:SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY is set
-  [chunking]
+  [chunking]  (disabled: its other fields are not used)
     enabled = false  (default true)
+    max_pieces = 32
 
 Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
 `serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.

@@ -73,7 +73,7 @@ impl Direct {
 /// the name of one. Each direct chain has one step with one written target,
 /// `entry/model`, which stands for one target per key of the entry, ordered
 /// by the entry's strategy; its deadline is `direct_deadline_ms` of
-/// `[server]`, and its routing sections and `[chunking]` switch are the
+/// `[server]`, and its routing sections and `[chunking]` settings are the
 /// gateway's. Its target has the limits of its [`ModelInfo`], whatever
 /// `providers` knows of the same model and side, and the voices `providers`
 /// knows for the model ([`Providers::load_voices`]).
@@ -112,8 +112,7 @@ pub fn build_direct(
             };
             let name = target.to_string();
             let table = table(model.kind, config.server.direct_deadline_ms, target);
-            let chunking = config.chunking.enabled;
-            match Chain::new(&name, &table, &effective, &known, chunking) {
+            match Chain::new(&name, &table, &effective, &known, config.chunking) {
                 Ok(chain) => {
                     *chains.entry(name).or_default().slot(model.kind) = Some(chain);
                 }

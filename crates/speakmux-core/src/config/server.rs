@@ -138,6 +138,11 @@ section! {
         /// Whether text over a target's `max_chars` is split. With `false`
         /// such text is refused for that target. Default `true`.
         enabled: bool = true,
+        /// The most pieces one target may be sent for one text, a count of
+        /// pieces from 1 to 1000. Text that would need more pieces for a
+        /// target, at that target's `max_chars`, is refused for that target
+        /// with `input_too_large` before any call. Default 32.
+        max_pieces: u32 = 32,
     }
 }
 

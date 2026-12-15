@@ -358,3 +358,31 @@ fn the_direct_models_of_an_entry_are_listed_under_it() {
     let none = report_of(local, &set(&[]));
     assert_eq!(block(&none, "local").last(), Some(&"direct models (0)"));
 }
+
+/// A model that may be a secret pasted in the wrong place, such as one
+/// with upper-case letters like a key, is never printed: neither in its
+/// list nor among the direct models.
+#[test]
+fn a_model_that_may_be_a_secret_is_not_printed() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!(
+        "[providers.local]\nkind = \"openai_compatible\"\n\
+         base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n\
+         stt_models = [\"m-1\", \"{key}\"]\n"
+    );
+
+    let listed = report_of(&text, &set(&[]));
+
+    assert!(!listed.contains("gsk_"), "{listed}");
+    assert_eq!(
+        block(&listed, "local")[6..],
+        [
+            "stt_models (2):",
+            "m-1",
+            "(a model not shown because it may be a secret)",
+            "direct models (2):",
+            "local/m-1 (stt)",
+            "local/(a model not shown because it may be a secret) (stt)",
+        ]
+    );
+}

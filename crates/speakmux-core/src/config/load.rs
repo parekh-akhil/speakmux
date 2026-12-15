@@ -313,6 +313,6 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         health: gateway.health,
         latency: gateway.latency,
         server: gateway::server(&raw.server, out),
-        chunking: gateway::chunking(&raw.chunking),
+        chunking: gateway::chunking(&raw.chunking, out),
     }
 }

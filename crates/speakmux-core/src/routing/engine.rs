@@ -67,24 +67,38 @@
 //! # Text in pieces
 //!
 //! Text longer than a target's `max_chars` passes the check of its limits
-//! only while `[chunking]` is on and the speech format can be joined. Such
-//! text is split for that target at its own limit
+//! only while `[chunking]` is on, the speech format can be joined and the
+//! text needs no more than `max_pieces` pieces at that limit; one rule,
+//! [`spoken`](super::limits::spoken), decides it for the check and for the
+//! engine. Such text is split for that target at its own limit
 //! ([`split`](crate::speech::split)) and each piece is sent to it in order,
 //! with the same voice and the rest of the request unchanged; the answers
 //! are joined ([`join`](crate::speech::join)). For points 2 to 4 each piece
-//! is a call of its own: it has its own count of `max_attempts`, health and
-//! the selectors hear of it with the time that piece took, and the trace
-//! has an attempt for each call. When the target gives up on a piece, the
-//! target has failed. When the pieces cannot be joined, that is an answer
-//! of the target that cannot be used: one more attempt in the trace, of
-//! kind `InvalidResponse` with no time of its own, of which health and the
-//! selectors hear as of a failed call. Either way the fallback rule of
-//! point 5 decides; the next target is sent the whole text again, split at
-//! its own limit if it has one. The pieces share the time of the step: no
-//! piece starts once it is over, and a request cut that way fails the
-//! target as a call cut by the deadline does. Text that is empty or only
-//! whitespace is refused by the check of the limits as an invalid request,
-//! so no call is made and the chain stops.
+//! is a call of its own: it has its own count of `max_attempts`, the trace
+//! has an attempt for each call, and a piece that fails is told to health
+//! and the selectors as a failed call is. An answer is told to them once,
+//! for the whole text, when every piece has answered: to health as an
+//! answer to a call that began with the first piece, and to the selectors
+//! with the time of the pieces added up, so that a target that speaks the
+//! text in pieces compares fairly with one that speaks it in one call. When
+//! the target gives up on a piece, the target has failed.
+//! When the pieces cannot be joined, that is an answer of the target that
+//! cannot be used: one more attempt in the trace, of kind `InvalidResponse`
+//! with no time of its own, of which health and the selectors hear as of a
+//! failed call. Either way the fallback rule of point 5 decides; the next
+//! target is sent the whole text again, split at its own limit if it has
+//! one.
+//!
+//! The pieces share the time of the step. A piece cut by the deadline counts
+//! for health and the selectors as a cut of the whole text, with the time
+//! the target had when its first piece started, not what its own earlier
+//! pieces left over: a target too
+//! slow for the whole text is set aside as one too slow for a single call
+//! is. No piece starts once the step's time is over; the target then fails
+//! as if cut: one more attempt in the trace, of kind `Timeout` with no time
+//! of its own, and a cut told to health and the selectors in the same way.
+//! Text that is empty or only whitespace is refused by the check of the
+//! limits as an invalid request, so no call is made and the chain stops.
 //!
 //! A step's time starts when the step starts, and is the step's deadline or
 //! what is left of the chain's, whichever is shorter. That is the whole time
