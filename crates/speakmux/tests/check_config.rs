@@ -151,7 +151,7 @@ fn authentication_on_without_a_gateway_key_is_an_error() {
             "no_keys.toml: authentication is on (`enabled` in `[server.auth]`, `true` by \
              default) and no gateway key is listed, so the server could not start: write `keys \
              = [\"env:NAME\"]` in `[server.auth]`, or `enabled = false` there while `listen` is \
-             a loopback address"
+             a loopback address (127.0.0.0/8, ::1 or localhost)"
         ]
     );
 
@@ -183,6 +183,15 @@ fn no_secret_is_printed() {
     assert!(!refused.stdout.contains(SECRET) && !refused.stderr.contains(SECRET));
 }
 
+/// The last line of the report when `serve` would miss the variables of
+/// `count` gateway keys and credentials.
+fn refusing(count: usize) -> String {
+    format!(
+        "`serve` will refuse to start while the variables of {count} gateway keys and \
+         credentials are not set.\n"
+    )
+}
+
 #[test]
 fn a_credential_that_is_not_set_is_reported_and_is_not_an_error() {
     let ran = check("valid.toml", &[GATEWAY_KEY]);
@@ -195,10 +204,11 @@ fn a_credential_that_is_not_set_is_reported_and_is_not_an_error() {
             "{variable}"
         );
     }
-    assert!(ran.stdout.contains(
+    assert!(ran.stdout.ends_with(&format!(
         "Environment variables not set (3 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_1, \
-         SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3"
-    ));
+         SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3\n{}",
+        refusing(3)
+    )));
     // A variable set to nothing but spaces is not set either.
     let mut command = Command::new(env!("CARGO_BIN_EXE_speakmux"));
     command
@@ -214,23 +224,24 @@ fn a_credential_that_is_not_set_is_reported_and_is_not_an_error() {
     );
 }
 
-/// With authentication on, the server could not start without a gateway
-/// key, so a key whose variable is not set fails the check. The error names
-/// the variable and never a value.
+/// A gateway key whose variable is not set is treated as a credential is:
+/// reported as not set, counted in the last line, and not an error. The
+/// report names the variable and never a value.
 #[test]
-fn a_gateway_key_that_is_not_set_is_an_error_that_names_its_variable() {
-    let expected = [format!(
-        "valid.toml:57:9: gateway key `env:{GATEWAY_KEY}` in `[server.auth]`: environment variable \
-         `{GATEWAY_KEY}` is not set or is empty; authentication is on, so the server could not \
-         start"
-    )];
-
+fn a_gateway_key_that_is_not_set_is_reported_and_is_not_an_error() {
     let ran = check("valid.toml", &VARIABLES[..3]);
 
-    assert_eq!(ran.code, Some(1));
-    assert_eq!(ran.stdout, "", "no report for a file that is refused");
-    assert_eq!(ran.errors(), expected);
-    assert!(!ran.stderr.contains(SECRET));
+    assert_eq!(ran.code, Some(0));
+    assert_eq!(ran.stderr, "");
+    assert!(
+        ran.stdout
+            .contains(&format!("      env:{GATEWAY_KEY} is not set\n"))
+    );
+    assert!(ran.stdout.ends_with(&format!(
+        "Environment variables not set (1 of 4): {GATEWAY_KEY}\n`serve` will refuse to start \
+         while the variable of 1 gateway key or credential is not set.\n"
+    )));
+    assert!(!ran.stdout.contains(SECRET));
 
     // A variable set to nothing but spaces is not set either.
     let mut command = Command::new(env!("CARGO_BIN_EXE_speakmux"));
@@ -239,8 +250,8 @@ fn a_gateway_key_that_is_not_set_is_an_error_that_names_its_variable() {
         .args(["check-config", "--config", "valid.toml"])
         .env(GATEWAY_KEY, "  ");
     let blank = Ran::of(command.output().unwrap());
-    assert_eq!(blank.code, Some(1));
-    assert_eq!(blank.errors(), expected);
+    assert_eq!(blank.code, Some(0));
+    assert!(blank.stdout.ends_with(&refusing(4)), "{}", blank.stdout);
 }
 
 #[test]

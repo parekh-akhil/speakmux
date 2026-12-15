@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use speakmux_core::config::ChainKind;
+
 /// The kind of a [`RegistryError`]. Code and tests match on it; the text of a
 /// message may change, a kind does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -20,8 +22,9 @@ pub enum RegistryErrorKind {
     Adapter,
     /// The manifest the kind embeds could not be read.
     Manifest,
-    /// A model in the `models` of an entry that its kind's manifest does
-    /// not list. [`RegistryError::model`] gives its place in the list.
+    /// A model in the `stt_models` or `tts_models` of an entry that its
+    /// kind's manifest does not list for that side. [`RegistryError::model`]
+    /// gives the list and the place in it.
     UnknownModel,
 }
 
@@ -34,7 +37,7 @@ pub enum RegistryErrorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistryError {
     entry: Option<String>,
-    model: Option<usize>,
+    model: Option<(ChainKind, usize)>,
     kind: RegistryErrorKind,
     message: String,
 }
@@ -49,11 +52,11 @@ impl RegistryError {
         }
     }
 
-    /// This error as one about the model at place `model` of the `models`
-    /// of an entry.
-    pub(super) fn at_model(self, model: usize) -> Self {
+    /// This error as one about the model at place `place` of the list of
+    /// models of side `side` of an entry.
+    pub(super) fn at_model(self, side: ChainKind, place: usize) -> Self {
         Self {
-            model: Some(model),
+            model: Some((side, place)),
             ..self
         }
     }
@@ -74,10 +77,11 @@ impl RegistryError {
         self.entry.as_deref()
     }
 
-    /// The place, counted from 0, in the `models` of the entry, of the model
-    /// the error is about. `None` for an error that is not about one model.
+    /// The model the error is about: the side of its list (`stt_models` or
+    /// `tts_models` of the entry) and its place in that list, counted from
+    /// 0. `None` for an error that is not about one model.
     #[must_use]
-    pub fn model(&self) -> Option<usize> {
+    pub fn model(&self) -> Option<(ChainKind, usize)> {
         self.model
     }
 

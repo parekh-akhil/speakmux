@@ -183,11 +183,13 @@ impl Listen {
     }
 
     /// Whether only this machine can reach the address: any address of
-    /// `127.0.0.0/8`, `::1`, or `localhost`. `0.0.0.0` and `::` listen on
-    /// every interface and are not loopback addresses.
+    /// `127.0.0.0/8`, `::1`, or `localhost`. An IPv6 address that maps an
+    /// IPv4 one, such as `[::ffff:127.0.0.1]`, is judged as that IPv4
+    /// address. `0.0.0.0` and `::` listen on every interface and are not
+    /// loopback addresses.
     #[must_use]
     pub fn is_loopback(&self) -> bool {
-        self.addr.ip().is_loopback()
+        self.addr.ip().to_canonical().is_loopback()
     }
 }
 

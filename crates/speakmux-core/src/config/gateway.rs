@@ -110,8 +110,8 @@ fn open_to_a_network(raw: &RawServer, server: &ServerConfig, out: &mut Findings)
             ConfigErrorKind::AuthRequired,
             "`listen` is not a loopback address and authentication is off (`enabled = false` \
              in `[server.auth]`); a gateway reachable from a network needs a key, so \
-             authentication may be off only while `listen` is `127.0.0.1`, `::1` or \
-             `localhost` with a port"
+             authentication may be off only while `listen` is a loopback address (127.0.0.0/8, \
+             ::1 or localhost) with a port"
                 .to_owned(),
         );
     }

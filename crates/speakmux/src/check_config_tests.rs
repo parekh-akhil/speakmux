@@ -200,24 +200,35 @@ fn a_chain_is_checked_only_for_a_provider_whose_kind_is_known() {
     assert!(problems[1].starts_with("c.toml:12:25: chain `c` is of kind `tts`"));
 }
 
+/// An unset variable is not a problem of the file, whether a gateway key or
+/// a credential refers to it: the check may run on another machine than the
+/// gateway. The report says it is not set, and that `serve` would refuse to
+/// start.
 #[test]
-fn a_gateway_key_that_is_not_set_is_a_problem_while_authentication_is_on() {
-    let text = "[server.auth]\nkeys = [\"env:GATE_A\", \"env:GATE_B\", \"env:GATE_C\"]\n";
+fn a_gateway_key_or_credential_that_is_not_set_is_reported_and_is_not_a_problem() {
+    let text = "[providers.groq]\ncredentials = [\"env:CRED_A\"]\n\n[server.auth]\n\
+                keys = [\"env:GATE_A\", \"env:GATE_B\", \"env:GATE_C\"]\n";
 
-    let problems = check(text, "c.toml", &set(&["GATE_B"])).unwrap_err();
+    let report = check(text, "c.toml", &set(&["GATE_B"])).unwrap();
 
-    assert_eq!(
-        problems,
-        [
-            "c.toml:2:9: gateway key `env:GATE_A` in `[server.auth]`: environment variable `GATE_A` \
-             is not set or is empty; authentication is on, so the server could not start",
-            "c.toml:2:37: gateway key `env:GATE_C` in `[server.auth]`: environment variable `GATE_C` \
-             is not set or is empty; authentication is on, so the server could not start",
-        ]
-    );
-    assert!(!problems.concat().contains("sk-check-secret"));
-    let all = set(&["GATE_A", "GATE_B", "GATE_C"]);
-    assert!(check(text, "c.toml", &all).is_ok());
+    for name in ["GATE_A", "GATE_C", "CRED_A"] {
+        assert!(
+            report.contains(&format!("env:{name} is not set")),
+            "{report}"
+        );
+    }
+    assert!(report.ends_with(
+        "Environment variables not set (3 of 4): CRED_A, GATE_A, GATE_C\n`serve` will refuse to \
+         start while the variables of 3 gateway keys and credentials are not set.\n"
+    ));
+    assert!(!report.contains("sk-check-secret"));
+    let all = check(
+        text,
+        "c.toml",
+        &set(&["GATE_A", "GATE_B", "GATE_C", "CRED_A"]),
+    )
+    .unwrap();
+    assert!(!all.contains("refuse"), "{all}");
 }
 
 /// Keys that are not used need no variable.
@@ -228,20 +239,19 @@ fn a_gateway_key_is_not_needed_while_authentication_is_off() {
     let report = check(text, "c.toml", &nothing_set()).unwrap();
 
     assert!(report.contains("env:GATE_A is not set"), "{report}");
+    assert!(!report.contains("refuse"), "{report}");
 }
 
-/// A gateway key that is not set comes with the other problems of a file
-/// that loads, in file order.
+/// A gateway key that is not set adds nothing to the problems of a file.
 #[test]
-fn a_gateway_key_that_is_not_set_comes_with_the_other_problems() {
+fn a_gateway_key_that_is_not_set_adds_no_problem_to_the_others() {
     let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[server.auth]\n\
                 keys = [\"env:GATE_A\"]\n";
 
     let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
 
-    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`"));
-    assert!(problems[1].starts_with("c.toml:5:9: gateway key `env:GATE_A`"));
 }
 
 /// A file without a gateway key loads, but with authentication on the
@@ -263,25 +273,49 @@ fn authentication_on_without_a_key_is_a_problem() {
     assert!(check(&open, "c.toml", &nothing_set()).is_ok());
 }
 
-/// A model of `models` that the manifest of the entry's kind does not list
-/// is refused where it is written.
+/// A model of a side's list that the manifest of the entry's kind does not
+/// list for that side is refused where it is written.
 #[test]
 fn a_model_the_manifest_does_not_list_is_a_problem_where_it_is_written() {
     let text = "[providers.groq]\ncredentials = [\"env:A\"]\n\
-                models = [\"whisper-large-v3\", \"nope\"]\n";
+                stt_models = [\"whisper-large-v3\", \"nope\"]\n\
+                tts_models = [\"whisper-large-v3\"]\n";
 
     assert_eq!(
         refused(text, "c.toml"),
         [
-            "c.toml:3:31: provider `groq`: model `nope` in `models` is not one the manifest of \
-             kind `groq` lists; it lists `whisper-large-v3`, `whisper-large-v3-turbo`, \
-             `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`"
+            "c.toml:3:35: provider `groq`: model `nope` in `stt_models` is not a speech-to-text \
+             model the manifest of kind `groq` lists; its speech-to-text models are \
+             `whisper-large-v3`, `whisper-large-v3-turbo`",
+            "c.toml:4:15: provider `groq`: model `whisper-large-v3` in `tts_models` is not a \
+             text-to-speech model the manifest of kind `groq` lists; its text-to-speech models \
+             are `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`",
         ]
     );
     // The kind is unknown: that is the problem, and its models are not
     // checked.
-    let mystery = "[providers.mystery]\ncredentials = [\"env:A\"]\nmodels = [\"m\"]\n";
+    let mystery = "[providers.mystery]\ncredentials = [\"env:A\"]\nstt_models = [\"m\"]\n";
     let problems = refused(mystery, "c.toml");
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].contains("no adapter has the kind"));
+}
+
+/// A model that may be a key pasted in the wrong place is not repeated;
+/// its position says which it is.
+#[test]
+fn a_model_that_may_be_a_secret_is_not_shown() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!("[providers.groq]\ncredentials = [\"env:A\"]\ntts_models = [\"{key}\"]\n");
+
+    let problems = refused(&text, "c.toml");
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with(
+            "c.toml:3:15: provider `groq`: a model in `tts_models`, which is not shown because \
+             it may be a secret, is not a text-to-speech model"
+        ),
+        "{problems:?}"
+    );
+    assert!(!problems[0].contains("gsk_"), "{problems:?}");
 }

@@ -85,10 +85,12 @@ The `model` field is one of:
 
 - the name of a chain of the matching kind;
 - `provider/model`, where `provider` is a configured provider entry and
-  `model` is a model the entry may serve: one listed in its kind's manifest,
-  or one listed in the entry's optional `models` field in `config.toml`. The
-  `openai_compatible` kind lists no models of its own, so its entries name
-  theirs in `models`.
+  `model` is a model the entry may serve on the request's side: one listed
+  in its kind's manifest for that side, or one listed in the entry's
+  optional `stt_models` or `tts_models` field in `config.toml`, which also
+  narrow the manifest's list. The `openai_compatible` kind lists no models
+  of its own, so its entries name theirs in those fields, and a model is
+  served only on the side whose field lists it.
 
 A `provider/model` is served by a one-step chain the server builds at start
 for every such pair: one target per key of the entry, ordered by the entry's

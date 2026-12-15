@@ -94,15 +94,15 @@ kinds! {
     /// The same credential twice in one provider, or the same target twice in
     /// one step: with `round_robin` it would get a double share unnoticed.
     /// Also the same gateway key twice, or the same model twice in the
-    /// `models` of a provider.
+    /// `stt_models` or `tts_models` of a provider.
     Duplicate => "duplicate",
     /// A referenced environment variable is unset or empty. This kind comes
     /// from resolving a secret or from
     /// [`Config::serving_problems`](super::Config::serving_problems), never
     /// from loading a file.
     SecretNotSet => "secret_not_set",
-    /// An entry of the `models` of a provider that breaks the rule for
-    /// models.
+    /// An entry of the `stt_models` or `tts_models` of a provider that
+    /// breaks the rule for models.
     InvalidModel => "invalid_model",
     /// A `listen` that is not an IP address and a port, or `localhost` and a
     /// port.

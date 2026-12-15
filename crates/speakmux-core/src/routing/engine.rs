@@ -68,15 +68,15 @@
 //!
 //! # When every target is cooling down
 //!
-//! If every target of every step was skipped and no call was made, the chain
-//! does not fail at once. It calls one target after all: the one whose
-//! cooldown ends soonest among those the health tracker holds to be worth a
-//! try, within the time of that target's step, with the usual check of its
-//! limits, the usual retries and the usual end. A target refused by its
-//! limits was not skipped, so a request that one was refused for makes no
-//! such call. If that call answers, the health tracker ends the
-//! target's cooldown. If no target is worth a try, the request ends with
-//! [`ChainError::Exhausted`] and no attempt.
+//! If no call was made because every target of every step was skipped or
+//! refused by its limits, the chain does not fail at once. A refusal is not
+//! a call. The chain calls one target after all: the one whose cooldown
+//! ends soonest among those skipped that the health tracker holds to be
+//! worth a try, within the time of that target's step, with the usual check
+//! of its limits, the usual retries and the usual end. If that call
+//! answers, the health tracker ends the target's cooldown. If no target is
+//! worth a try, the request ends with [`ChainError::Exhausted`], with the
+//! refusals, if any, as its attempts.
 
 mod run;
 

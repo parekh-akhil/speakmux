@@ -207,6 +207,17 @@ fn a_listen_address_can_be_built_in_code() {
     assert!(!Listen::from(SocketAddr::from((Ipv4Addr::UNSPECIFIED, 80))).is_loopback());
 }
 
+/// An IPv6 address that maps an IPv4 one is judged as the IPv4 address.
+#[test]
+fn a_mapped_ipv4_address_is_loopback_when_the_ipv4_address_is() {
+    let mapped = |text: &str| Listen::parse(text).unwrap().is_loopback();
+
+    assert!(mapped("[::ffff:127.0.0.1]:8080"));
+    assert!(mapped("[::ffff:127.1.2.3]:8080"));
+    assert!(!mapped("[::ffff:192.0.2.1]:8080"));
+    assert!(!mapped("[::ffff:0.0.0.0]:8080"));
+}
+
 #[test]
 fn a_misspelt_key_of_a_gateway_table_is_refused() {
     for (text, line) in [

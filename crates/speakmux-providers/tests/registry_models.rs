@@ -8,7 +8,7 @@ use speakmux_core::config::{ChainKind, Config, ProviderEntry, load};
 use speakmux_core::routing::chain::{ModelInfo, build_direct};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::target::TargetId;
-use speakmux_providers::registry::{RegistryErrorKind, manifest, models, targets};
+use speakmux_providers::registry::{RegistryErrorKind, direct_models, manifest, models, targets};
 
 fn config(text: &str) -> Config {
     load(text, "config.toml").unwrap()
@@ -61,30 +61,47 @@ fn groqs_models_come_from_its_manifest_with_their_limits() {
     assert_eq!(orpheus.output_formats, ["wav"]);
 }
 
-/// `models` on an entry of a kind that lists its models keeps only those,
-/// in the order `models` writes them.
+/// The list of a side keeps only the models it names on that side, in its
+/// order; a side without a list serves every model of that side, and an
+/// empty list none.
 #[test]
-fn models_restrict_the_manifests_list() {
-    let text =
-        format!("{GROQ}models = [\"canopylabs/orpheus-v1-english\", \"whisper-large-v3-turbo\"]\n");
+fn each_sides_list_restricts_that_side_only() {
+    let text = format!("{GROQ}stt_models = [\"whisper-large-v3-turbo\"]\n");
 
     let served = models(&entry(&text, "groq")).unwrap();
 
     assert_eq!(
         ids(&served),
         [
-            ("canopylabs/orpheus-v1-english", ChainKind::Tts),
             ("whisper-large-v3-turbo", ChainKind::Stt),
+            ("canopylabs/orpheus-v1-english", ChainKind::Tts),
+            ("canopylabs/orpheus-arabic-saudi", ChainKind::Tts),
         ]
     );
-    assert_eq!(served[0].limits.max_chars, Some(200));
+    let text = format!(
+        "{GROQ}stt_models = []\ntts_models = [\"canopylabs/orpheus-arabic-saudi\", \
+         \"canopylabs/orpheus-v1-english\"]\n"
+    );
+    let served = models(&entry(&text, "groq")).unwrap();
+    assert_eq!(
+        ids(&served),
+        [
+            ("canopylabs/orpheus-arabic-saudi", ChainKind::Tts),
+            ("canopylabs/orpheus-v1-english", ChainKind::Tts),
+        ]
+    );
+    assert_eq!(served[1].limits.max_chars, Some(200));
 }
 
-/// A model listed in neither the manifest nor `models` is not served; one
-/// in `models` and not in the manifest is an error at its place in the list.
+/// A name the manifest does not list for the side of its list is an error
+/// at its place in that list, also when the manifest lists it for the
+/// other side.
 #[test]
-fn a_model_the_manifest_does_not_list_is_an_error() {
-    let text = format!("{GROQ}models = [\"not-groqs\", \"whisper-large-v3\", \"nor-this\"]\n");
+fn a_model_the_manifest_does_not_list_for_its_side_is_an_error() {
+    let text = format!(
+        "{GROQ}stt_models = [\"not-groqs\", \"whisper-large-v3\", \
+         \"canopylabs/orpheus-v1-english\"]\ntts_models = [\"whisper-large-v3\"]\n"
+    );
 
     let errors = models(&entry(&text, "groq")).unwrap_err();
 
@@ -96,23 +113,51 @@ fn a_model_the_manifest_does_not_list_is_an_error() {
     assert_eq!(
         found,
         [
-            (RegistryErrorKind::UnknownModel, Some(0)),
-            (RegistryErrorKind::UnknownModel, Some(2)),
+            (RegistryErrorKind::UnknownModel, Some((ChainKind::Stt, 0))),
+            (RegistryErrorKind::UnknownModel, Some((ChainKind::Stt, 2))),
+            (RegistryErrorKind::UnknownModel, Some((ChainKind::Tts, 0))),
         ]
     );
     let message = errors.errors()[0].message();
-    assert!(message.contains("`not-groqs`"), "{message}");
+    assert!(message.contains("`not-groqs` in `stt_models`"), "{message}");
     assert!(message.contains("`groq`"), "{message}");
-    let all = models(&entry(GROQ, "groq")).unwrap();
-    assert!(all.iter().all(|model| model.id != "not-groqs"));
+    assert!(message.contains("`whisper-large-v3-turbo`"), "{message}");
+    assert!(!message.contains("orpheus"), "{message}");
+    let message = errors.errors()[2].message();
+    assert!(
+        message.contains("is not a text-to-speech model"),
+        "{message}"
+    );
+}
+
+/// A model that is not an ordinary name in each part may be a key pasted
+/// into the list: it is not repeated.
+#[test]
+fn a_model_that_may_be_a_secret_is_not_repeated() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!("{GROQ}stt_models = [\"{key}\"]\n");
+
+    let errors = models(&entry(&text, "groq")).unwrap_err();
+
+    let message = errors.errors()[0].message();
+    assert!(
+        !message.contains(key) && !message.contains("gsk_"),
+        "{message}"
+    );
+    assert!(
+        message.contains("not shown because it may be a secret"),
+        "{message}"
+    );
 }
 
 /// The `openai_compatible` manifest lists no models of its own: an entry
-/// serves what its `models` names, on every side the kind serves, with no
-/// limits, and nothing without `models`.
+/// serves on each side what the list of that side names, with no limits,
+/// and nothing on a side without a list.
 #[test]
-fn an_openai_compatible_entrys_models_come_from_its_models() {
-    let text = format!("{LOCAL}models = [\"whisper-small\", \"org/piper\"]\n");
+fn an_openai_compatible_entry_serves_each_side_its_list() {
+    let text = format!(
+        "{LOCAL}stt_models = [\"whisper-small\"]\ntts_models = [\"org/piper\", \"whisper-small\"]\n"
+    );
 
     let served = models(&entry(&text, "local")).unwrap();
 
@@ -120,13 +165,17 @@ fn an_openai_compatible_entrys_models_come_from_its_models() {
         ids(&served),
         [
             ("whisper-small", ChainKind::Stt),
-            ("whisper-small", ChainKind::Tts),
-            ("org/piper", ChainKind::Stt),
             ("org/piper", ChainKind::Tts),
+            ("whisper-small", ChainKind::Tts),
         ]
     );
     assert!(served.iter().all(|model| model.limits == Limits::default()));
     assert!(models(&entry(LOCAL, "local")).unwrap().is_empty());
+    let listening = format!("{LOCAL}stt_models = [\"whisper-small\"]\n");
+    assert_eq!(
+        ids(&models(&entry(&listening, "local")).unwrap()),
+        [("whisper-small", ChainKind::Stt)]
+    );
 }
 
 #[test]
@@ -140,23 +189,56 @@ fn an_unknown_kind_has_no_models() {
     assert_eq!(errors.errors()[0].model(), None);
 }
 
+/// The models of every entry of a configuration, by entry name; or every
+/// error of every entry, each naming its entry.
+#[test]
+fn the_direct_models_of_a_configuration_are_those_of_each_entry() {
+    let text = format!("{GROQ}tts_models = []\n{LOCAL}tts_models = [\"m\"]\n");
+
+    let listed = direct_models(&config(&text)).unwrap();
+
+    let names: Vec<_> = listed.keys().map(String::as_str).collect();
+    assert_eq!(names, ["groq", "local"]);
+    assert_eq!(listed["groq"], models(&entry(&text, "groq")).unwrap());
+    assert_eq!(ids(&listed["local"]), [("m", ChainKind::Tts)]);
+
+    let refused = format!(
+        "{GROQ}stt_models = [\"nope\"]\n{LOCAL}\n[providers.mystery]\ncredentials = [\"env:K\"]\n"
+    );
+    let errors = direct_models(&config(&refused)).unwrap_err();
+    let found: Vec<_> = errors
+        .errors()
+        .iter()
+        .map(|error| (error.entry(), error.kind()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (Some("groq"), RegistryErrorKind::UnknownModel),
+            (Some("mystery"), RegistryErrorKind::UnknownKind),
+        ]
+    );
+    assert!(
+        errors
+            .to_string()
+            .starts_with("provider `groq`: model `nope`")
+    );
+}
+
 /// From a configuration to its direct chains: one per entry, model and
 /// side, each over every key of the entry.
 #[test]
 fn the_direct_chains_of_a_configuration() {
     let config = config(&format!(
-        "{GROQ}models = [\"whisper-large-v3\"]\n{LOCAL}models = [\"m\"]\n"
+        "{GROQ}stt_models = [\"whisper-large-v3\"]\ntts_models = []\n\
+         {LOCAL}stt_models = [\"m\"]\ntts_models = [\"m\"]\n"
     ));
     let env: BTreeMap<String, String> = ["K1", "K2", "K3"]
         .into_iter()
         .map(|name| (name.to_owned(), "zq-key".to_owned()))
         .collect();
     let built = targets(&config, &env).unwrap().providers();
-    let listed: BTreeMap<String, Vec<ModelInfo>> = config
-        .providers
-        .iter()
-        .map(|(name, entry)| (name.clone(), models(entry).unwrap()))
-        .collect();
+    let listed = direct_models(&config).unwrap();
 
     let direct = build_direct(&config, &built, &listed).unwrap();
 

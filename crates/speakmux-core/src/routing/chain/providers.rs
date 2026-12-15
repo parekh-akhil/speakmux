@@ -120,19 +120,25 @@ impl Providers {
     /// credential: every credential of an entry is served by the same
     /// adapter, so the list does not depend on the key. A target whose entry
     /// has no provider here, or whose provider has no text-to-speech side,
-    /// is left out. A lookup that fails leaves the target without a list,
-    /// so its voice is not checked: the provider itself is then the judge
-    /// of the voice, as it is for a provider that lists no voices.
+    /// is left out. Each lookup may take as long as a request that names a
+    /// model directly (`direct_deadline_ms` of `[server]`). A lookup that
+    /// fails or takes longer leaves the target without a list, so its voice
+    /// is not checked: the provider itself is then the judge of the voice,
+    /// as it is for a provider that lists no voices.
+    ///
+    /// The time is read from the tokio clock, so the call must run inside a
+    /// tokio runtime with time enabled.
     pub async fn load_voices(
         mut self,
         config: &Config,
         models: &BTreeMap<String, Vec<ModelInfo>>,
     ) -> Self {
+        let bound = config.server.direct_deadline();
         for (entry, model) in speaking(config, models) {
             let Some(provider) = self.first_tts(&entry) else {
                 continue;
             };
-            if let Ok(voices) = provider.voices(&model).await {
+            if let Ok(Ok(voices)) = tokio::time::timeout(bound, provider.voices(&model)).await {
                 self.voices.insert((entry, model), voices);
             }
         }

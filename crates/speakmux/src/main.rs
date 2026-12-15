@@ -38,11 +38,12 @@ enum Command {
     ///
     /// No secret is resolved or printed. For every credential and gateway
     /// key written `env:NAME` the report says whether the environment
-    /// variable NAME is set here. A credential whose variable is not set is
-    /// reported and is not an error, because the check may run on another
-    /// machine than the gateway. While authentication is on, a file that
-    /// lists no gateway key, and a gateway key whose variable is not set,
-    /// are errors, because the server could not start without them.
+    /// variable NAME is set here. A credential or a gateway key whose
+    /// variable is not set is reported and is not an error, because the
+    /// check may run on another machine than the gateway; the last line
+    /// says that `serve` will refuse to start while such variables are not
+    /// set. While authentication is on, a file that lists no gateway key is
+    /// an error, because the server could not start without one.
     CheckConfig {
         /// The configuration file. A relative path starts at the current
         /// directory

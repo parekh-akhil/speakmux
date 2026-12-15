@@ -31,7 +31,8 @@ mod values;
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use load::{load, model_positions, provider_positions, target_positions};
 pub use names::{
-    MAX_MODEL_LENGTH, MAX_NAME_LENGTH, MAX_SHOWN_NAME_LENGTH, is_entry_name, is_shown_name,
+    MAX_MODEL_LENGTH, MAX_NAME_LENGTH, MAX_SHOWN_NAME_LENGTH, is_entry_name, is_shown_model,
+    is_shown_name,
 };
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,

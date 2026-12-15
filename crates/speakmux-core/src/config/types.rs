@@ -81,13 +81,33 @@ pub struct ProviderEntry {
     /// credentials uses the `[latency]` values of the chain being served,
     /// because a provider entry has no `[latency]` table of its own.
     pub strategy: Strategy,
-    /// The models the entry may serve directly, as `models` writes them:
-    /// each follows the rule for the model of a target (see
-    /// [`TargetRef::model`]), none twice. Empty when the file writes none.
-    /// For a kind whose manifest lists its models, they choose among those;
-    /// for a kind that lists none (`openai_compatible`), they are the models
-    /// of the server. The provider registry applies the rule.
-    pub models: Vec<String>,
+    /// The speech-to-text models the entry may serve directly, as
+    /// `stt_models` writes them, or `None` when the file does not write the
+    /// list. Each follows the rule for the model of a target (see
+    /// [`TargetRef::model`]), none twice. For a kind whose manifest lists
+    /// its models, the list chooses among the manifest's speech-to-text
+    /// models, and without it the entry serves all of them; for a kind that
+    /// lists none (`openai_compatible`), the list says which models of the
+    /// server transcribe, and without it none does. The provider registry
+    /// applies the rule.
+    pub stt_models: Option<Vec<String>>,
+    /// The text-to-speech models the entry may serve directly, as
+    /// `tts_models` writes them, with the same rule as
+    /// [`stt_models`](Self::stt_models) for the other side.
+    pub tts_models: Option<Vec<String>>,
+}
+
+impl ProviderEntry {
+    /// The list of models the entry writes for the side `kind`:
+    /// [`stt_models`](Self::stt_models) or
+    /// [`tts_models`](Self::tts_models).
+    #[must_use]
+    pub fn models(&self, kind: ChainKind) -> Option<&[String]> {
+        match kind {
+            ChainKind::Stt => self.stt_models.as_deref(),
+            ChainKind::Tts => self.tts_models.as_deref(),
+        }
+    }
 }
 
 /// One `[chains.<name>]` table.

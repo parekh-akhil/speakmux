@@ -11,13 +11,14 @@
 //! left out, so a field that is added does not compile here until the report
 //! shows it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig, HealthConfig,
     LatencyConfig, ProviderEntry, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig,
     Strategy, TargetRef,
 };
+use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
 use speakmux_providers::registry;
 
@@ -41,24 +42,33 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 /// The report on `config`.
 ///
 /// For each provider entry: its kind, base URL, strategy, credentials and
-/// models, each credential by the name of its variable and whether `env` has
-/// it set, and the models a request may name directly, `entry/model`, with
-/// the sides each serves ([`registry::models`]). For each chain: its kind and deadline, its steps with the keys
-/// each target is tried with, and the effective value of every field of
-/// `[retry]`, `[fallback]`, `[health]` and `[latency]`, by the names the
-/// file uses. Then every field of `[server]`, `[server.auth]` and
-/// `[chunking]`, each gateway key by the name of its variable and whether
-/// `env` has it set. A mark on a value says where it comes from: the
-/// default, the gateway's section or the chain's own table.
+/// the lists `stt_models` and `tts_models` it writes, each credential by
+/// the name of its variable and whether `env` has it set, and the models a
+/// request may name directly, `entry/model`, with the sides each serves
+/// ([`registry::direct_models`]). For each chain: its kind and deadline,
+/// its steps with the keys each target is tried with, and the effective
+/// value of every field of `[retry]`, `[fallback]`, `[health]` and
+/// `[latency]`, by the names the file uses. Then every field of `[server]`,
+/// `[server.auth]` and `[chunking]`, each gateway key by the name of its
+/// variable and whether `env` has it set. A mark on a value says where it
+/// comes from: the default, the gateway's section or the chain's own table.
+///
+/// The report ends with the variables that are not set and, when
+/// `refusing` is more than 0, a line that says that `serve` will refuse to
+/// start while the variables of `refusing` gateway keys and credentials are
+/// not set: the count of
+/// [`Config::serving_problems`](speakmux_core::config::Config::serving_problems)
+/// of that kind.
 ///
 /// No secret is resolved or printed: `env` is asked only whether a variable
 /// is set.
-pub fn report(config: &Config, env: &dyn SecretSource) -> String {
+pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> String {
+    let direct = registry::direct_models(config).unwrap_or_default();
     let mut lines = Lines::default();
     lines.add(0, &format!("Providers ({})", config.providers.len()));
     for (name, entry) in &config.providers {
         lines.blank();
-        provider(name, entry, env, &mut lines);
+        provider(name, entry, env, direct.get(name), &mut lines);
     }
     lines.blank();
     lines.add(0, &format!("Chains ({})", config.chains.len()));
@@ -75,7 +85,7 @@ pub fn report(config: &Config, env: &dyn SecretSource) -> String {
             self::chain(name, chain, &effective, config, &mut lines);
         }
     }
-    if let Some(note) = nothing_to_route(config) {
+    if let Some(note) = nothing_to_route(config, &direct) {
         lines.blank();
         lines.add(0, note);
     }
@@ -83,12 +93,18 @@ pub fn report(config: &Config, env: &dyn SecretSource) -> String {
     gateway(config, env, &mut lines);
     lines.blank();
     lines.add(0, &variables(config, env));
+    if refusing > 0 {
+        lines.add(0, &refused_start(refusing));
+    }
     lines.finish()
 }
 
 /// The note of a file that defines no chain: such a file is valid, and
 /// serves at most the models its provider entries serve directly.
-fn nothing_to_route(config: &Config) -> Option<&'static str> {
+fn nothing_to_route(
+    config: &Config,
+    direct: &BTreeMap<String, Vec<ModelInfo>>,
+) -> Option<&'static str> {
     if !config.chains.is_empty() {
         return None;
     }
@@ -97,11 +113,8 @@ fn nothing_to_route(config: &Config) -> Option<&'static str> {
             "Note: the file defines no provider and no chain, so no request can be routed.",
         );
     }
-    let direct = config
-        .providers
-        .values()
-        .any(|entry| registry::models(entry).is_ok_and(|models| !models.is_empty()));
-    Some(if direct {
+    let served = direct.values().any(|models| !models.is_empty());
+    Some(if served {
         "Note: the file defines no chain, so a request can name only a direct model, \
          `provider/model`."
     } else {
@@ -109,13 +122,20 @@ fn nothing_to_route(config: &Config) -> Option<&'static str> {
     })
 }
 
-fn provider(name: &str, entry: &ProviderEntry, env: &dyn SecretSource, lines: &mut Lines) {
+fn provider(
+    name: &str,
+    entry: &ProviderEntry,
+    env: &dyn SecretSource,
+    direct: Option<&Vec<ModelInfo>>,
+    lines: &mut Lines,
+) {
     let ProviderEntry {
         kind,
         base_url,
         credentials,
         strategy,
-        models,
+        stt_models,
+        tts_models,
     } = entry;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
@@ -127,24 +147,34 @@ fn provider(name: &str, entry: &ProviderEntry, env: &dyn SecretSource, lines: &m
     for credential in credentials {
         lines.add(3, &is_set(credential, env));
     }
-    if !models.is_empty() {
-        lines.add(2, &format!("models ({}):", models.len()));
-        for model in models {
-            lines.add(3, model);
+    for (list, models) in [("stt_models", stt_models), ("tts_models", tts_models)] {
+        if let Some(models) = models {
+            listed(&format!("{list} ({})", models.len()), models, lines);
         }
     }
-    direct_models(name, entry, lines);
+    if let Some(models) = direct {
+        direct_models(name, models, lines);
+    }
+}
+
+/// A heading and the names under it; the heading alone, without a colon,
+/// when there is no name.
+fn listed(heading: &str, names: &[String], lines: &mut Lines) {
+    if names.is_empty() {
+        lines.add(2, heading);
+        return;
+    }
+    lines.add(2, &format!("{heading}:"));
+    for name in names {
+        lines.add(3, name);
+    }
 }
 
 /// The models a request may name directly as `name/model`, each once with
-/// the sides it serves, in the order the registry gives them. Nothing for
-/// an entry the registry refuses: the check reports that instead.
-fn direct_models(name: &str, entry: &ProviderEntry, lines: &mut Lines) {
-    let Ok(models) = registry::models(entry) else {
-        return;
-    };
+/// the sides it serves, in the order the registry gives them.
+fn direct_models(name: &str, models: &[ModelInfo], lines: &mut Lines) {
     let mut served: Vec<(&str, Vec<&str>)> = Vec::new();
-    for model in &models {
+    for model in models {
         match served.iter_mut().find(|(id, _)| *id == model.id) {
             Some((_, sides)) => sides.push(model.kind.name()),
             None => served.push((&model.id, vec![model.kind.name()])),
@@ -334,7 +364,18 @@ fn uses_latency(chain: &ChainConfig, config: &Config) -> bool {
     })
 }
 
-/// The last line: which of the variables the file refers to, for a
+/// The line on the start of `serve` while the variables of `refusing`
+/// gateway keys and credentials are not set.
+fn refused_start(refusing: usize) -> String {
+    let which = if refusing == 1 {
+        "the variable of 1 gateway key or credential is".to_owned()
+    } else {
+        format!("the variables of {refusing} gateway keys and credentials are")
+    };
+    format!("`serve` will refuse to start while {which} not set.")
+}
+
+/// The line on the variables: which of the variables the file refers to, for a
 /// credential or a gateway key, are not set.
 fn variables(config: &Config, env: &dyn SecretSource) -> String {
     let credentials = config
@@ -367,3 +408,7 @@ fn variables(config: &Config, env: &dyn SecretSource) -> String {
 #[cfg(test)]
 #[path = "report_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "report_gateway_tests.rs"]
+mod gateway_tests;

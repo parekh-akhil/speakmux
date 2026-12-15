@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use speakmux_core::config::{
-    ChainKind, Config, Position, ProcessEnv, ProviderEntry, SecretSource, TargetRef, load,
-    model_positions, provider_positions, target_positions,
+    ChainKind, Config, ConfigErrorKind, Position, ProcessEnv, ProviderEntry, SecretSource,
+    TargetRef, load, model_positions, provider_positions, target_positions,
 };
 use speakmux_providers::registry::{self, RegistryErrorKind, Sides};
 
@@ -62,15 +62,17 @@ fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
 /// message`: what [`load`] refuses, and after that what the provider
 /// registry refuses of a file that loads: a provider entry whose `kind` no
 /// adapter has or whose `base_url` does not fit its kind, a model in the
-/// `models` of an entry that the manifest of its kind does not list, and a
-/// target of a chain whose provider cannot serve the kind of the chain. Then what
-/// serving the file needs ([`Config::serving_problems`]): with
-/// authentication on, no gateway key listed, and a gateway key whose
-/// variable `env` does not have, named by its variable, because the server
-/// could not start. A problem without a place in the file prints as `file:
-/// message`, before the others. A credential whose variable is not set is
-/// not a problem: the check may run on another machine than the gateway,
-/// and a chain can still use its other keys.
+/// `stt_models` or `tts_models` of an entry that the manifest of its kind
+/// does not list for that side, and a target of a chain whose provider
+/// cannot serve the kind of the chain. Then authentication on with no
+/// gateway key listed, a problem of the file that
+/// [`Config::serving_problems`] finds. A problem without a place in the file
+/// prints as `file: message`, before the others.
+///
+/// A gateway key or a credential whose variable `env` does not have is not
+/// a problem, because the check may run on another machine than the
+/// gateway: the report lists it as not set, and its last line says how many
+/// of them `serve` would refuse to start on.
 pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<String, Vec<String>> {
     check_with(text, file, env, &registry::sides)
 }
@@ -93,10 +95,17 @@ fn check_with(
             .collect::<Vec<_>>()
     })?;
     let mut problems = file_problems(&config, text, sides);
-    let serving = config.serving_problems(text, file, env).into_iter();
-    problems.extend(serving.map(|error| (error.position, error.message)));
+    let (unset, serving): (Vec<_>, Vec<_>) = config
+        .serving_problems(text, file, env)
+        .into_iter()
+        .partition(|error| error.kind == ConfigErrorKind::SecretNotSet);
+    problems.extend(
+        serving
+            .into_iter()
+            .map(|error| (error.position, error.message)),
+    );
     if problems.is_empty() {
-        return Ok(report(&config, env));
+        return Ok(report(&config, env, unset.len()));
     }
     Err(printed(problems, file))
 }
@@ -143,24 +152,24 @@ fn provider_problems(config: &Config, text: &str) -> Vec<Problem> {
 /// the place where it is written. An entry whose kind no adapter has is
 /// left out: that is a problem of the entry, reported for the entry.
 fn model_problems(config: &Config, text: &str) -> Vec<Problem> {
-    let models = model_positions(text);
+    let Err(errors) = registry::direct_models(config) else {
+        return Vec::new();
+    };
+    let models = |side| model_positions(text, side);
+    let (stt, tts) = (models(ChainKind::Stt), models(ChainKind::Tts));
     let entries = provider_positions(text);
     let mut problems = Vec::new();
-    for (name, entry) in &config.providers {
-        let Err(errors) = registry::models(entry) else {
+    for error in errors {
+        let Some(name) = error.entry() else { continue };
+        if error.kind() == RegistryErrorKind::UnknownKind {
             continue;
-        };
-        for error in errors {
-            if error.kind() == RegistryErrorKind::UnknownKind {
-                continue;
-            }
-            let at = match error.model() {
-                Some(place) => models.get(name).and_then(|models| models.get(place)),
-                None => entries.get(name),
-            };
-            let message = format!("provider `{name}`: {}", error.message());
-            problems.push((at.copied(), message));
         }
+        let at = match error.model() {
+            Some((ChainKind::Stt, place)) => stt.get(name).and_then(|models| models.get(place)),
+            Some((ChainKind::Tts, place)) => tts.get(name).and_then(|models| models.get(place)),
+            None => entries.get(name),
+        };
+        problems.push((at.copied(), error.to_string()));
     }
     problems
 }

@@ -1,6 +1,6 @@
 //! What a configuration that loads still needs before a server can serve it.
 
-use super::load::auth_places;
+use super::load::{auth_places, credential_places};
 use super::{Config, ConfigError, ConfigErrorKind, Position, SecretRef, SecretSource};
 
 impl Config {
@@ -8,22 +8,28 @@ impl Config {
     /// is, given the environment `env`. An empty list means it can.
     ///
     /// [`load`](super::load) checks what a file says; this checks what
-    /// serving it needs. While authentication is on (`enabled` in
-    /// `[server.auth]`, `true` by default):
+    /// serving it needs:
     ///
-    /// - no gateway key listed is an error of kind [`ConfigErrorKind::NoKeys`],
-    ///   at the `keys` list, else at `enabled`, else at the `[server.auth]`
-    ///   table, else without a position;
-    /// - each gateway key whose environment variable `env` does not have, or
-    ///   has only whitespace in, is an error of kind
-    ///   [`ConfigErrorKind::SecretNotSet`] at the place of the key. The
-    ///   message names the variable, never a value.
+    /// - while authentication is on (`enabled` in `[server.auth]`, `true` by
+    ///   default), no gateway key listed is an error of kind
+    ///   [`ConfigErrorKind::NoKeys`], at the `keys` list, else at `enabled`,
+    ///   else at the `[server.auth]` table, else without a position;
+    /// - while authentication is on, each gateway key whose environment
+    ///   variable `env` does not have, or has only whitespace in, is an error
+    ///   of kind [`ConfigErrorKind::SecretNotSet`] at the place of the key;
+    /// - each credential of a provider entry whose variable is not set in the
+    ///   same sense is an error of kind [`ConfigErrorKind::SecretNotSet`] at
+    ///   the place of the credential, naming the entry.
     ///
-    /// With authentication off nothing is required, whether keys are listed
-    /// or not. `text` and `file_name` are the text this configuration was
-    /// loaded from and the name given to `load`; they serve only to say
-    /// where each problem is. The `serve` command refuses to start on any of
-    /// these errors, and `check-config` reports them.
+    /// A message names the variable, never a value. With authentication off
+    /// no gateway key is required, whether keys are listed or not. The
+    /// errors come in this order: the gateway's, then those of each entry by
+    /// its name, each in the order of its list.
+    ///
+    /// `text` and `file_name` are the text this configuration was loaded
+    /// from and the name given to `load`; they serve only to say where each
+    /// problem is. The `serve` command refuses to start on any of these
+    /// errors, and `check-config` reports them.
     #[must_use]
     pub fn serving_problems(
         &self,
@@ -31,17 +37,40 @@ impl Config {
         file_name: &str,
         env: &dyn SecretSource,
     ) -> Vec<ConfigError> {
-        let auth = &self.server.auth;
-        if !auth.enabled {
-            return Vec::new();
-        }
-        let places = auth_places(text);
         let error = |position: Option<Position>, kind, message| ConfigError {
             file: Some(file_name.to_owned()),
             position,
             kind,
             message,
         };
+        let mut problems = self.gateway_problems(text, env, &error);
+        let places = credential_places(text);
+        for (name, entry) in &self.providers {
+            let at = places.get(name);
+            let unset = entry.credentials.iter().enumerate();
+            problems.extend(unset.filter(|(_, credential)| !credential.is_set(env)).map(
+                |(place, credential)| {
+                    let position = at.and_then(|at| at.get(place)).copied();
+                    let message = credential_not_set(name, credential);
+                    error(position, ConfigErrorKind::SecretNotSet, message)
+                },
+            ));
+        }
+        problems
+    }
+
+    /// What serving needs of `[server.auth]`.
+    fn gateway_problems(
+        &self,
+        text: &str,
+        env: &dyn SecretSource,
+        error: &dyn Fn(Option<Position>, ConfigErrorKind, String) -> ConfigError,
+    ) -> Vec<ConfigError> {
+        let auth = &self.server.auth;
+        if !auth.enabled {
+            return Vec::new();
+        }
+        let places = auth_places(text);
         if auth.keys.is_empty() {
             return vec![error(places.missing, ConfigErrorKind::NoKeys, no_keys())];
         }
@@ -51,7 +80,7 @@ impl Config {
             .filter(|(_, key)| !key.is_set(env))
             .map(|(place, key)| {
                 let at = places.keys.get(place).copied();
-                error(at, ConfigErrorKind::SecretNotSet, not_set(key))
+                error(at, ConfigErrorKind::SecretNotSet, key_not_set(key))
             })
             .collect()
     }
@@ -61,15 +90,26 @@ impl Config {
 fn no_keys() -> String {
     "authentication is on (`enabled` in `[server.auth]`, `true` by default) and no gateway \
      key is listed, so the server could not start: write `keys = [\"env:NAME\"]` in \
-     `[server.auth]`, or `enabled = false` there while `listen` is a loopback address"
+     `[server.auth]`, or `enabled = false` there while `listen` is a loopback address \
+     (127.0.0.0/8, ::1 or localhost)"
         .to_owned()
 }
 
 /// The message for a gateway key whose variable is not set.
-fn not_set(key: &SecretRef) -> String {
+fn key_not_set(key: &SecretRef) -> String {
     format!(
         "gateway key `{key}` in `[server.auth]`: environment variable `{}` is not set or is \
          empty; authentication is on, so the server could not start",
         key.name()
+    )
+}
+
+/// The message for a credential of the entry `entry` whose variable is not
+/// set.
+fn credential_not_set(entry: &str, credential: &SecretRef) -> String {
+    format!(
+        "provider `{entry}`: credential `{credential}`: environment variable `{}` is not set or \
+         is empty, so the server could not start",
+        credential.name()
     )
 }

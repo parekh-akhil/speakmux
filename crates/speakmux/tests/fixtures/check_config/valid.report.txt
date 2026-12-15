@@ -18,12 +18,13 @@ Providers (2)
     strategy = "ordered"
     credentials (1):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
-    models (2):
+    stt_models (1):
       whisper-small
+    tts_models (1):
       piper-en
     direct models (2):
-      local/whisper-small (stt, tts)
-      local/piper-en (stt, tts)
+      local/whisper-small (stt)
+      local/piper-en (tts)
 
 Chains (2)
 
@@ -119,3 +120,4 @@ Gateway settings
     enabled = false  (default true)
 
 Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
+`serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.

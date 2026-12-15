@@ -41,6 +41,17 @@ pub fn is_shown_name(text: &str) -> bool {
     is_entry_name(text) && text.len() <= MAX_SHOWN_NAME_LENGTH
 }
 
+/// Whether a model may be repeated in a message: each of its parts between
+/// `/` is an ordinary name that may be shown (see [`is_shown_name`]), such
+/// as `whisper-large-v3` or `canopylabs/orpheus-v1-english`.
+///
+/// Anything else may be a key pasted where a model belongs, so an error
+/// describes such a model and does not show it.
+#[must_use]
+pub fn is_shown_model(text: &str) -> bool {
+    text.split('/').all(is_shown_name)
+}
+
 /// Whether `text` can be the model part of a target: 1 to
 /// [`MAX_MODEL_LENGTH`] characters, none of them whitespace, a control
 /// character or an invisible format character (see [`is_format`]), and

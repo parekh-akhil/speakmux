@@ -55,6 +55,9 @@ pub(super) struct Run<'a, P, T> {
     /// The chain's deadline for this request.
     end: Instant,
     attempts: Vec<Attempt>,
+    /// Whether a target was called: a refusal by the limits is in
+    /// `attempts` and is no call.
+    called: bool,
     skipped: Vec<Skipped<'a, P>>,
 }
 
@@ -68,6 +71,7 @@ impl<'a, P, T> Run<'a, P, T> {
             now,
             end: now + chain.deadline,
             attempts: Vec::new(),
+            called: false,
             skipped: Vec::new(),
         }
     }
@@ -225,6 +229,7 @@ impl<'a, P, T> Run<'a, P, T> {
     /// whole time of the step.
     async fn call_once(&mut self, pick: Pick<'a, P>, window: Window) -> Result<T, ProviderError> {
         let began = self.now;
+        self.called = true;
         let had = window.end.saturating_duration_since(began);
         let calling = self.call.call(pick.provider, &pick.id.model);
         let ended = tokio::time::timeout_at(window.end, calling).await;
@@ -261,11 +266,11 @@ impl<'a, P, T> Run<'a, P, T> {
         result
     }
 
-    /// After the last step: if no call was made because every target is
-    /// cooling down, one of them is tried after all, within the time of its
-    /// step; then the request is over.
+    /// After the last step: if no call was made because every target that
+    /// was not refused is cooling down, one of them is tried after all,
+    /// within the time of its step; then the request is over.
     async fn after_the_last_step(mut self) -> Result<Routed<T>, ChainError> {
-        if self.attempts.is_empty()
+        if !self.called
             && self.now < self.end
             && let Some(pick) = self.soonest()
         {

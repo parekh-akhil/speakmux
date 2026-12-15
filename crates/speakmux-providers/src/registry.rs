@@ -11,8 +11,9 @@
 //! and the function that builds it, which also says whether the kind takes a
 //! base URL. [`sides`] gives the sides of a kind without building anything, so
 //! that a configuration can be checked where its secrets are not set.
-//! [`manifest`] gives the manifest of a kind, and [`models`] the models a
-//! provider entry may serve directly, with their limits.
+//! [`manifest`] gives the manifest of a kind, [`models`] the models a
+//! provider entry may serve directly, with their limits, and
+//! [`direct_models`] those of every entry of a configuration.
 
 #[path = "registry_error.rs"]
 mod error;
@@ -35,7 +36,7 @@ use crate::groq;
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
-pub use models::{manifest, models};
+pub use models::{direct_models, manifest, models};
 pub use targets::{Targets, targets};
 
 /// How the adapter of a kind is built, which is also what the kind makes of

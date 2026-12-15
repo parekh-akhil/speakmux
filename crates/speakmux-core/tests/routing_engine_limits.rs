@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use routing_fake::{
-    FULL, Fake, effective, id, ok, ordered, outcomes, providers, stt_chain, stt_request,
+    FULL, Fake, effective, fail, id, ok, ordered, outcomes, providers, stt_chain, stt_request,
     tts_request,
 };
 use speakmux_core::config::{ChainKind, FallbackConfig, load};
@@ -189,6 +189,36 @@ async fn a_refusal_stops_the_chain_when_fallback_is_off() {
         [("a/m".to_owned(), "input_too_large")]
     );
     assert_eq!((refused.calls(), other.calls()), (0, 0));
+}
+
+/// A refusal is not a call: when one target is refused and every other is
+/// cooling down, no call was made, so the target whose cooldown ends
+/// soonest is tried after all.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_does_not_prevent_the_try_when_every_other_target_cools_down() {
+    let refused = Fake::new("refused", []);
+    let cooling = Fake::new("cooling", [fail(ErrorKind::Quota), ok()]);
+    let built = providers(&[("a", &[&refused]), ("b", &[&cooling])])
+        .with_model("a", model("m", ChainKind::Stt, at_most_bytes(1)));
+    let chain = stt_chain(vec![ordered(&["a/m", "b/m"])], &effective(), &built);
+    let first = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    assert_eq!(first.code(), "chain_exhausted");
+    assert!(matches!(
+        chain.state(&id("b", 0, "m"), Instant::now()),
+        State::CoolingDown { .. }
+    ));
+
+    let routed = chain.transcribe(stt_request(), &FULL).await.unwrap();
+
+    assert_eq!(routed.value.text, "cooling");
+    assert_eq!(
+        outcomes(&routed.attempts),
+        [
+            ("a/m".to_owned(), "input_too_large"),
+            ("b/m".to_owned(), "ok")
+        ]
+    );
+    assert_eq!((refused.calls(), cooling.calls()), (0, 2));
 }
 
 const CHUNKING: &str = r#"

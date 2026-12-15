@@ -8,6 +8,8 @@ use serde::de::{Deserializer, Visitor};
 use serde::{Deserialize, de};
 use toml::Spanned;
 
+use super::ChainKind;
+
 /// A whole number as written. It holds `None` when the number does not fit in
 /// 64 bits; the check of its field then reports it as out of range, as it
 /// does any other number the field does not allow.
@@ -68,7 +70,18 @@ pub(super) struct RawProvider {
     pub base_url: Option<Spanned<String>>,
     pub credentials: Option<Spanned<Vec<Spanned<String>>>>,
     pub strategy: Option<Spanned<String>>,
-    pub models: Vec<Spanned<String>>,
+    pub stt_models: Option<Vec<Spanned<String>>>,
+    pub tts_models: Option<Vec<Spanned<String>>>,
+}
+
+impl RawProvider {
+    /// The list of models the entry writes for the side `kind`.
+    pub(super) fn models(&self, kind: ChainKind) -> Option<&[Spanned<String>]> {
+        match kind {
+            ChainKind::Stt => self.stt_models.as_deref(),
+            ChainKind::Tts => self.tts_models.as_deref(),
+        }
+    }
 }
 
 /// `[chains.<name>]`.

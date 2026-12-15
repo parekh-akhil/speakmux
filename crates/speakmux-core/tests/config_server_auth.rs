@@ -1,5 +1,5 @@
 //! Gateway keys, what a file needs before it can be served, the loopback
-//! rule, and the models a provider entry lists.
+//! rule, and the models a provider entry lists for each side.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod config_common;
@@ -7,7 +7,7 @@ mod config_common;
 use std::collections::BTreeMap;
 
 use config_common::single;
-use speakmux_core::config::{ConfigErrorKind, MAX_MODEL_LENGTH, load};
+use speakmux_core::config::{ChainKind, ConfigErrorKind, MAX_MODEL_LENGTH, load};
 
 const SECRET: &str = "sk-gateway-secret-0123456789";
 
@@ -149,11 +149,17 @@ fn authentication_off_is_allowed_on_a_loopback_address_only() {
         "127.0.0.2:8080",
         "[::1]:8080",
         "localhost:8080",
+        "[::ffff:127.0.0.1]:8080",
     ] {
         let text = format!("[server]\nlisten = \"{allowed}\"\n\n[server.auth]\nenabled = false\n");
         assert!(load(&text, "config.toml").is_ok(), "{allowed}");
     }
-    for refused in ["0.0.0.0:8080", "[::]:8080", "192.0.2.1:8080"] {
+    for refused in [
+        "0.0.0.0:8080",
+        "[::]:8080",
+        "192.0.2.1:8080",
+        "[::ffff:192.0.2.1]:8080",
+    ] {
         let text = format!("[server]\nlisten = \"{refused}\"\n\n[server.auth]\nenabled = false\n");
         let error = single(&text, ConfigErrorKind::AuthRequired, 2);
         assert_eq!(
@@ -161,7 +167,12 @@ fn authentication_off_is_allowed_on_a_loopback_address_only() {
             10,
             "at the value of `listen`"
         );
-        assert!(error.message.contains("loopback"), "{error}");
+        assert!(
+            error
+                .message
+                .contains("a loopback address (127.0.0.0/8, ::1 or localhost)"),
+            "{error}"
+        );
         assert!(error.message.contains("`listen`"), "{error}");
     }
     // With a key, any address will do.
@@ -180,45 +191,80 @@ fn keys_may_be_listed_while_authentication_is_off() {
     assert_eq!(config.server.auth.keys.len(), 1);
 }
 
-/// A provider entry with `models`.
-fn provider_with_models(models: &str) -> String {
+/// Every credential of a provider entry is needed to serve, whether
+/// authentication is on or off: each one whose variable is not set is a
+/// problem at its place, naming the entry and the variable.
+#[test]
+fn a_credential_whose_variable_is_not_set_cannot_be_served() {
+    let text = "[providers.b]\ncredentials = [\"env:B_1\", \"env:B_2\"]\n\n[providers.a]\n\
+                credentials = [\n  \"env:A_1\",\n]\n\n[server.auth]\nkeys = [\"env:GATE\"]\n";
+
+    assert_eq!(
+        serving(text, &["B_2"]),
+        [
+            (ConfigErrorKind::SecretNotSet, Some(10)),
+            (ConfigErrorKind::SecretNotSet, Some(6)),
+            (ConfigErrorKind::SecretNotSet, Some(2)),
+        ]
+    );
+    let config = load(text, "config.toml").unwrap();
+    let problems = config.serving_problems(text, "config.toml", &BTreeMap::<String, String>::new());
+    let message = &problems[1].message;
+    assert!(
+        message.starts_with("provider `a`: credential `env:A_1`"),
+        "{message}"
+    );
+    assert!(message.contains("`A_1` is not set"), "{message}");
+    assert_eq!(problems[3].position.unwrap().column, 27);
+    let open = text.replace("keys = [\"env:GATE\"]", "enabled = false");
+    assert_eq!(
+        serving(&open, &["B_1", "B_2"]),
+        [(ConfigErrorKind::SecretNotSet, Some(6))]
+    );
+    assert_eq!(serving(&open, &["A_1", "B_1", "B_2"]), []);
+}
+
+/// A provider entry with the lists of models `lists`.
+fn provider_with(lists: &str) -> String {
     format!(
         "[providers.local]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:1/v1\"\n\
-         credentials = [\"env:K\"]\nmodels = [{models}]\n"
+         credentials = [\"env:K\"]\n{lists}"
     )
 }
 
+/// Each side's list is kept as written; a side whose list is absent has
+/// none, which is not the same as an empty list.
 #[test]
-fn a_provider_entry_may_list_its_models() {
-    let config = load(
-        &provider_with_models("\"whisper-small\", \"org/tts-1\""),
-        "config.toml",
-    )
-    .unwrap();
+fn a_provider_entry_may_list_its_models_for_each_side() {
+    let text = provider_with("stt_models = [\"whisper-small\", \"org/stt-1\"]\ntts_models = []\n");
+    let config = load(&text, "config.toml").unwrap();
 
+    let entry = &config.providers["local"];
     assert_eq!(
-        config.providers["local"].models,
-        ["whisper-small", "org/tts-1"]
+        entry.stt_models.as_deref(),
+        Some(&["whisper-small".to_owned(), "org/stt-1".to_owned()][..])
     );
+    assert_eq!(entry.models(ChainKind::Tts), Some(&[][..]));
     let none = load(
         "[providers.groq]\ncredentials = [\"env:K\"]\n",
         "config.toml",
     )
     .unwrap();
-    assert!(none.providers["groq"].models.is_empty());
+    assert_eq!(none.providers["groq"].stt_models, None);
+    assert_eq!(none.providers["groq"].models(ChainKind::Tts), None);
+    let old = provider_with("models = [\"m\"]\n");
+    assert_eq!(
+        load(&old, "config.toml").unwrap_err().errors()[0].kind,
+        ConfigErrorKind::UnknownKey
+    );
 }
 
 #[test]
 fn a_model_follows_the_rule_for_the_model_of_a_target() {
     let long = "m".repeat(MAX_MODEL_LENGTH + 1);
     let at_limit = "m".repeat(MAX_MODEL_LENGTH);
-    assert!(
-        load(
-            &provider_with_models(&format!("\"{at_limit}\"")),
-            "config.toml"
-        )
-        .is_ok()
-    );
+    let listed = |list: &str, model: &str| provider_with(&format!("{list} = [\"{model}\"]\n"));
+    assert!(load(&listed("tts_models", &at_limit), "config.toml").is_ok());
     for refused in [
         "",
         "has space",
@@ -231,18 +277,23 @@ fn a_model_follows_the_rule_for_the_model_of_a_target() {
         long.as_str(),
         "sk-secret with a space",
     ] {
-        let text = provider_with_models(&format!("\"{refused}\""));
-        let error = single(&text, ConfigErrorKind::InvalidModel, 5);
-        assert!(error.message.contains("`models`"), "{error}");
-        assert!(!error.message.contains("sk-secret"), "{error}");
+        for list in ["stt_models", "tts_models"] {
+            let error = single(&listed(list, refused), ConfigErrorKind::InvalidModel, 5);
+            assert!(error.message.contains(&format!("`{list}`")), "{error}");
+            assert!(!error.message.contains("sk-secret"), "{error}");
+        }
     }
 }
 
+/// A model twice in one list is an error; the same model in both lists is
+/// not.
 #[test]
-fn a_model_listed_twice_is_an_error() {
-    let text = provider_with_models("\"a\", \"b\", \"a\"");
-
-    let error = single(&text, ConfigErrorKind::Duplicate, 5);
-
-    assert!(error.message.contains("`models`"), "{error}");
+fn a_model_listed_twice_in_one_list_is_an_error() {
+    for list in ["stt_models", "tts_models"] {
+        let text = provider_with(&format!("{list} = [\"a\", \"b\", \"a\"]\n"));
+        let error = single(&text, ConfigErrorKind::Duplicate, 5);
+        assert!(error.message.contains(&format!("`{list}`")), "{error}");
+    }
+    let both = provider_with("stt_models = [\"a\"]\ntts_models = [\"a\"]\n");
+    assert!(load(&both, "config.toml").is_ok());
 }

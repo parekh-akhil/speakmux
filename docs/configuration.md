@@ -27,6 +27,8 @@ rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
   the gateway cannot serve it: to be served, `[server.auth]` lists at least one key whose variable
   is set, or sets `enabled = false` while the gateway listens on a loopback address (see
   [`[server.auth]`](#serverauth)). `speakmux check-config` reports a file that could not be served.
+- The gateway starts only when the variable of every credential and, while authentication is on,
+  of every gateway key is set.
 
 ## Provider entries: `[providers.<name>]`
 
@@ -38,7 +40,8 @@ One table per provider entry. A chain refers to an entry by its name.
 | `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
 | `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
-| `models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, they choose among those, and a model the manifest does not list is an error; without `models` the entry serves every model of the manifest. For `openai_compatible`, which lists none of its own, they are the models of the server, each served for speech to text and text to speech, and without `models` the entry serves none directly |
+| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
+| `tts_models` | None | As `stt_models` | The same for text to speech |
 
 ```toml
 [providers.groq]
@@ -49,15 +52,17 @@ strategy = "round_robin"
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
 credentials = ["env:LOCAL_KEY"]
-models = ["whisper-small", "piper-en"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
 ```
 
 The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
 give each a name of its own and set `kind`.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
-models the entry serves are those of its kind's manifest, or those of `models` (see the table
-above). Each is served by a chain of its own with one step: the target `<entry>/<model>` with every
+models the entry serves on each side are those of its kind's manifest for that side, or those of
+the side's list (see the table above). A model is served on a side only when the manifest or the
+list says so: an empty list, `tts_models = []`, serves nothing on that side. Each is served by a chain of its own with one step: the target `<entry>/<model>` with every
 key of the entry, in the order of the entry's strategy, the gateway's routing sections, and
 `direct_deadline_ms` of `[server]` as its deadline. Its health and latencies are its own: a key
 that a chain of the file has set aside is still tried there until it fails there too. The set of
@@ -267,7 +272,7 @@ The keys a client sends as `Authorization: Bearer <key>`.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`. `0.0.0.0` and `::` are not |
+| `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`; an IPv4 address written as IPv6, such as `[::ffff:127.0.0.1]`, counts as that IPv4 address. `0.0.0.0` and `::` are not |
 | `keys` | `[]` | A list of `env:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
 
 ```toml
@@ -326,12 +331,13 @@ Providers (2)
     strategy = "ordered"
     credentials (1):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
-    models (2):
+    stt_models (1):
       whisper-small
+    tts_models (1):
       piper-en
     direct models (2):
-      local/whisper-small (stt, tts)
-      local/piper-en (stt, tts)
+      local/whisper-small (stt)
+      local/piper-en (tts)
 
 Chains (2)
 
@@ -368,8 +374,8 @@ What the report shows:
 - Provider entries and chains are listed by name, in sorted order, not in the order of the file.
   The steps of a chain keep the order of the file.
 - For each provider entry: its kind, base URL and strategy, each credential by the name of its
-  variable, with whether the variable is set where the command runs, the models it lists, and
-  under "direct models" each `entry/model` a request may name instead of a chain, with the sides
+  variable, with whether the variable is set where the command runs, the lists `stt_models` and
+  `tts_models` as written, and under "direct models" each `entry/model` a request may name instead of a chain, with the sides
   it serves.
 - For each chain: its kind and deadline, each step with its strategy, its time and the keys each
   target is tried with, and then the value every field of the four routing sections has for this
@@ -380,17 +386,20 @@ What the report shows:
 - Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
-- The last line lists the variables that are not set.
+- The line after them lists the variables that are not set. When `serve` would need any of them,
+  a last line says it will refuse to start, and for how many gateway keys and credentials.
 
-A credential whose variable is not set is reported and is not an error: the file may be checked on
-another machine than the one that will run the gateway. While authentication is on, a file that
-lists no gateway key, and a gateway key whose variable is not set, are errors, because the server
-could not start without them. The error names the variable; for the example of
-[`[server.auth]`](#serverauth):
+A credential or a gateway key whose variable is not set is reported and is not an error: the file
+may be checked on another machine than the one that will run the gateway. The report of the file
+above, with only `SPEAKMUX_CHECK_FIXTURE_KEY_1` and the gateway key's variable set, ends:
 
 ```text
-config.toml:5:9: gateway key `env:SPEAKMUX_GATEWAY_KEY` in `[server.auth]`: environment variable `SPEAKMUX_GATEWAY_KEY` is not set or is empty; authentication is on, so the server could not start
+Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
+`serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.
 ```
+
+While authentication is on, a file that lists no gateway key is an error, because the server could
+not start without one.
 
 A file with problems prints no report. Every problem goes to standard error, one per line, as
 `file:line:column: message`:
@@ -408,14 +417,16 @@ Problems of values are all reported in one run. Text that is not valid TOML, an 
 value of the wrong type each end the reading where they are found, so one of those comes alone.
 
 The command also checks what loading alone cannot: that a provider's `kind` is one the registry
-has, that `base_url` is there or absent as the kind needs, that each model in `models` is one the
-kind's manifest lists (for a kind that lists its models), and that every target of a chain names
-a provider that serves the chain's kind.
+has, that `base_url` is there or absent as the kind needs, that each model in `stt_models` and
+`tts_models` is one the kind's manifest lists for that side (for a kind that lists its models), and
+that every target of a chain names a provider that serves the chain's kind. A model is repeated in
+a message only when each of its parts is an ordinary short name, because anything else may be a
+key written in the wrong place.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The file is valid and the report was printed |
-| 1 | The file has a problem, does not exist, is a directory or cannot be read, or, while authentication is on, it lists no gateway key or a gateway key's variable is not set |
+| 1 | The file has a problem, does not exist, is a directory or cannot be read, or, while authentication is on, it lists no gateway key |
 | 2 | The command line is wrong |
 
 The command's own help lists the same:

@@ -52,8 +52,8 @@ impl Targets {
     ///
     /// Each entry carries the limits of every model its kind's manifest
     /// lists ([`Providers::with_model`]), so that a chain checks a request
-    /// against them before it calls a target, whether the entry's `models`
-    /// names the model or not. A model the manifest does not list, and every
+    /// against them before it calls a target, whether the entry's lists
+    /// name the model or not. A model the manifest does not list, and every
     /// model of a kind that lists none (`openai_compatible`), has no limits.
     /// Voices are not asked for here: that takes a call to each provider
     /// ([`Providers::load_voices`]).

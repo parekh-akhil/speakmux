@@ -14,8 +14,8 @@ use super::names::is_shown_name;
 use super::providers::provider;
 use super::raw::{RawConfig, RawStep};
 use super::{
-    Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig, HealthConfig,
-    LatencyConfig, Position, RetryConfig, sections,
+    ChainKind, Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig,
+    HealthConfig, LatencyConfig, Position, RetryConfig, sections,
 };
 
 /// The mark a file may start with to say it is UTF-8.
@@ -87,27 +87,47 @@ pub fn provider_positions(text: &str) -> BTreeMap<String, Position> {
         .collect()
 }
 
-/// Where each model of the `models` of each provider entry is written in
-/// the text of a configuration file: by the name of the entry, at the place
-/// of the model in [`ProviderEntry::models`](super::ProviderEntry::models).
-/// A position is that of the quote that opens the model. A check that
-/// [`load`] does not make, such as whether the manifest of the entry's kind
-/// lists a model, uses it to say where the model is.
+/// Where each model of the list of side `kind` (`stt_models` or
+/// `tts_models`) of each provider entry is written in the text of a
+/// configuration file: by the name of the entry, at the place of the model
+/// in [`ProviderEntry::models`](super::ProviderEntry::models). An entry
+/// that writes no such list has an empty one. A position is that of the
+/// quote that opens the model. A check that [`load`] does not make, such as
+/// whether the manifest of the entry's kind lists a model, uses it to say
+/// where the model is.
 ///
 /// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
 /// read at all gives no position.
 #[must_use]
-pub fn model_positions(text: &str) -> BTreeMap<String, Vec<Position>> {
+pub fn model_positions(text: &str, kind: ChainKind) -> BTreeMap<String, Vec<Position>> {
     let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
     let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
     let place = |model: &Spanned<String>| Position::at(text, model.span().start);
     providers
         .iter()
         .map(|(name, raw)| {
-            (
-                name.get_ref().clone(),
-                raw.models.iter().map(place).collect(),
-            )
+            let listed = raw.models(kind).unwrap_or_default();
+            (name.get_ref().clone(), listed.iter().map(place).collect())
+        })
+        .collect()
+}
+
+/// Where each credential of each provider entry is written in `text`: by
+/// the name of the entry, at the place of the credential in its list.
+/// Text that [`load`] cannot read at all gives no position.
+pub(super) fn credential_places(text: &str) -> BTreeMap<String, Vec<Position>> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
+    let place = |credential: &Spanned<String>| Position::at(text, credential.span().start);
+    providers
+        .iter()
+        .map(|(name, raw)| {
+            let written = raw
+                .credentials
+                .as_ref()
+                .map(|list| list.get_ref().as_slice());
+            let places = written.unwrap_or_default().iter().map(place).collect();
+            (name.get_ref().clone(), places)
         })
         .collect()
 }

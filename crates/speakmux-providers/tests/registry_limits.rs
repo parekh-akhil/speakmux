@@ -8,12 +8,12 @@
 use std::collections::BTreeMap;
 
 use bytes::Bytes;
-use speakmux_core::config::{Config, load};
-use speakmux_core::routing::chain::{Chain, ModelInfo, build_direct};
+use speakmux_core::config::load;
+use speakmux_core::routing::chain::{Chain, build_direct};
 use speakmux_core::routing::time::FixedJitter;
 use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::{AudioFormat, AudioInput, SttDetail, SttRequest, TtsRequest};
-use speakmux_providers::registry::{models, targets};
+use speakmux_providers::registry::{direct_models, targets};
 
 const FULL: FixedJitter = FixedJitter(1.0);
 
@@ -24,7 +24,8 @@ const ENGLISH: &str = "canopylabs/orpheus-v1-english";
 const TEXT: &str = r#"
 [providers.groq]
 credentials = ["env:K1"]
-models = ["whisper-large-v3", "canopylabs/orpheus-v1-english"]
+stt_models = ["whisper-large-v3"]
+tts_models = ["canopylabs/orpheus-v1-english"]
 
 [server.auth]
 enabled = false
@@ -56,14 +57,6 @@ fn outcomes(attempts: &[Attempt]) -> Vec<(String, &'static str)> {
     attempts.iter().map(outcome).collect()
 }
 
-fn direct_models(config: &Config) -> BTreeMap<String, Vec<ModelInfo>> {
-    config
-        .providers
-        .iter()
-        .map(|(name, entry)| (name.clone(), models(entry).unwrap()))
-        .collect()
-}
-
 /// A clip one byte over Groq's 25 MB upload limit. MP3 is not decoded, so
 /// only its size counts.
 fn oversized() -> SttRequest {
@@ -91,7 +84,7 @@ fn speech(voice: &str, format: AudioFormat) -> TtsRequest {
 }
 
 /// A configured chain gets the manifest's limits for each model it names,
-/// also for one the entry's `models` leaves out.
+/// also for one the entry's `stt_models` leaves out.
 #[tokio::test]
 async fn a_configured_chain_has_the_manifests_limits() {
     let config = load(TEXT, "config.toml").unwrap();
@@ -116,7 +109,7 @@ async fn a_configured_chain_has_the_manifests_limits() {
 #[tokio::test]
 async fn groqs_voices_and_formats_are_checked() {
     let config = load(TEXT, "config.toml").unwrap();
-    let listed = direct_models(&config);
+    let listed = direct_models(&config).unwrap();
     let providers = targets(&config, &env())
         .unwrap()
         .providers()

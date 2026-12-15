@@ -7,7 +7,7 @@ use super::error::Findings;
 use super::names::{MAX_MODEL_LENGTH, entry_name, is_model};
 use super::raw::RawProvider;
 use super::values::{DOUBLE_SHARE, no_duplicates, strategy};
-use super::{ConfigErrorKind, ProviderEntry, SecretRef};
+use super::{ChainKind, ConfigErrorKind, ProviderEntry, SecretRef};
 
 /// Checks one provider entry.
 pub(super) fn provider(
@@ -27,15 +27,18 @@ pub(super) fn provider(
         base_url: raw.base_url.as_ref().and_then(|raw| base_url(raw, out)),
         credentials: credentials(name, raw, out),
         strategy: strategy(raw.strategy.as_ref(), out),
-        models: models(raw, out),
+        stt_models: models(raw, ChainKind::Stt, out),
+        tts_models: models(raw, ChainKind::Tts, out),
     }
 }
 
-/// The models an entry lists: each follows the rule for models, none twice.
-/// No finding repeats what is written, because it may be a secret.
-fn models(raw: &RawProvider, out: &mut Findings) -> Vec<String> {
+/// The models an entry lists for the side `kind`, when it writes the list:
+/// each follows the rule for models, none twice. No finding repeats what is
+/// written, because it may be a secret.
+fn models(raw: &RawProvider, kind: ChainKind, out: &mut Findings) -> Option<Vec<String>> {
+    let list = format!("`{kind}_models`");
     let found: Vec<(usize, String)> = raw
-        .models
+        .models(kind)?
         .iter()
         .filter_map(|raw| {
             if is_model(raw.get_ref()) {
@@ -45,7 +48,7 @@ fn models(raw: &RawProvider, out: &mut Findings) -> Vec<String> {
                 raw.span().start,
                 ConfigErrorKind::InvalidModel,
                 format!(
-                    "each entry of `models` must be a model of 1 to {MAX_MODEL_LENGTH} \
+                    "each entry of {list} must be a model of 1 to {MAX_MODEL_LENGTH} \
                      characters without whitespace, control characters, invisible format \
                      characters or an empty part between two `/`; what is written here is not \
                      shown"
@@ -54,8 +57,8 @@ fn models(raw: &RawProvider, out: &mut Findings) -> Vec<String> {
             None
         })
         .collect();
-    no_duplicates(&found, "`models`", "each model is listed once", out);
-    found.into_iter().map(|(_, model)| model).collect()
+    no_duplicates(&found, &list, "each model is listed once", out);
+    Some(found.into_iter().map(|(_, model)| model).collect())
 }
 
 /// The credentials of a provider: at least one, each a reference, none twice.

@@ -9,7 +9,8 @@ strategy = "round_robin"
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
 credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_3"]
-models = ["whisper-small", "piper-en"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
 
 [retry]
 max_attempts = 3
