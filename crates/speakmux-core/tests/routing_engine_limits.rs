@@ -238,23 +238,31 @@ deadline_ms = 1000
 targets = ["speaker/v"]
 "#;
 
-/// Over `max_chars`, text is passed on when `[chunking]` is on, as it is by
-/// default, and refused when it is off.
+/// Over `max_chars`, text is spoken in pieces when `[chunking]` is on, as
+/// it is by default, and refused when it is off.
 #[tokio::test(start_paused = true)]
 async fn chunking_comes_from_the_configuration() {
     let short = Limits {
-        max_chars: Some(3),
+        max_chars: Some(6),
         ..Limits::default()
     };
-    let speaker = Fake::new("speaker", [ok()]);
+    // The fake's answers are not WAV, so the two pieces cannot be joined:
+    // only the calls count here.
+    let speaker = Fake::new("speaker", [ok(), ok()]);
     let built = providers(&[("speaker", &[&speaker])])
         .with_model("speaker", model("v", ChainKind::Tts, short));
 
     let on = load(CHUNKING, "config.toml").unwrap();
     assert!(on.chunking.enabled);
     let chain = Chain::from_config(&on, "speak", &built).unwrap();
-    let routed = chain.synthesize(tts_request(), &FULL).await.unwrap();
-    assert_eq!(outcomes(&routed.attempts), [("speaker/v".to_owned(), "ok")]);
+    let error = chain.synthesize(tts_request(), &FULL).await.unwrap_err();
+    assert_eq!(
+        outcomes(error.attempts()),
+        [
+            ("speaker/v".to_owned(), "ok"),
+            ("speaker/v".to_owned(), "ok")
+        ]
+    );
 
     let off = load(
         &format!("{CHUNKING}\n[chunking]\nenabled = false\n"),
@@ -267,7 +275,7 @@ async fn chunking_comes_from_the_configuration() {
         outcomes(error.attempts()),
         [("speaker/v".to_owned(), "input_too_large")]
     );
-    assert_eq!(speaker.calls(), 1);
+    assert_eq!(speaker.calls(), 2);
 
     // A chain built from its table alone has the default, on; it can be
     // switched.

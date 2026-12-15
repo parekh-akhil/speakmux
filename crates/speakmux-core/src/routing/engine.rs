@@ -58,6 +58,25 @@
 //!    [`ChainError::Stopped`]; `MoveOn` goes to the next target, and after
 //!    the last target of a step to the next step.
 //!
+//! # Text in pieces
+//!
+//! Text longer than a target's `max_chars` passes the check of point 2 only
+//! while `[chunking]` is on and the speech format can be joined. Such text
+//! is split for that target at its own limit
+//! ([`split`](crate::speech::split)) and each piece is sent to it in order,
+//! with the same voice and the rest of the request unchanged; the answers
+//! are joined ([`join`](crate::speech::join)). For points 3 to 5 each piece
+//! is a call of its own: it has its own count of `max_attempts`, health and
+//! the selectors hear of it with the time that piece took, and the trace
+//! has an attempt for each call. When the target gives up on a piece, or
+//! the pieces cannot be joined (an `InvalidResponse` error), the target has
+//! failed and the fallback rule of point 6 decides; the next target is
+//! sent the whole text again, split at its own limit if it has one. The
+//! pieces share the time of the step: no piece starts once it is over, and
+//! a request cut that way fails the target as a call cut by the deadline
+//! does. Text that is empty or only whitespace is refused by the check of
+//! point 2 as an invalid request, so no call is made and the chain stops.
+//!
 //! A step's time starts when the step starts, and is the step's deadline or
 //! what is left of the chain's, whichever is shorter. That is the whole time
 //! of the step: the first call of a step has all of it, and a later call

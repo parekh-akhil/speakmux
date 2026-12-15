@@ -4,7 +4,8 @@
 //! The manifest is the one place a limit is written; [`Limits`] carries the
 //! fields of one manifest model. [`check_stt`] and [`check_tts`] refuse a
 //! request that is over one of them with a [`ProviderError`] of kind
-//! `InputTooLarge`, `UnsupportedFormat` or `UnsupportedCapability`, so the
+//! `InputTooLarge`, `UnsupportedFormat` or `UnsupportedCapability`, and a
+//! text-to-speech request without text with `InvalidRequest`, so the
 //! fallback rule treats the refusal as it treats the same error from the
 //! provider. A refusal message is fixed text that names the limit and
 //! repeats nothing of the request.
@@ -75,6 +76,7 @@ const UNREADABLE_CLIP: &str = "the clip length could not be read from its WAV he
 const OUTPUT_FORMAT: &str = "the speech format is not one of this target's `output_formats`";
 const UNKNOWN_VOICE: &str = "the voice is not one this target offers";
 const TOO_LONG_TEXT: &str = "the text is longer than this target's `max_chars` and chunking is off";
+const NO_TEXT: &str = "the text to speak is empty";
 const NOT_JOINABLE: &str = "the text is longer than this target's `max_chars`, and speech in \
                             this format cannot be joined from pieces";
 
@@ -115,7 +117,8 @@ pub fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderEr
 }
 
 /// Checks a text-to-speech request against `limits` and the target's
-/// `voices`, in this order: the speech format against `output_formats`,
+/// `voices`, in this order: that there is text to speak at all, the speech
+/// format against `output_formats`,
 /// the voice against `voices`, and the length of the text in characters
 /// against `max_chars`.
 ///
@@ -128,7 +131,9 @@ pub fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderEr
 ///
 /// # Errors
 ///
-/// Returns an `UnsupportedFormat` error when the format is not in a
+/// Returns an `InvalidRequest` error when the text is empty or only
+/// whitespace, which no target can speak, so the chain stops there; an
+/// `UnsupportedFormat` error when the format is not in a
 /// non-empty `output_formats`, an `UnsupportedCapability` error when the
 /// voice is not in a non-empty `voices`, and an `InputTooLarge` error when
 /// the text is over `max_chars` and chunking is off or the format cannot be
@@ -139,6 +144,9 @@ pub fn check_tts(
     voices: Option<&[Voice]>,
     chunking: bool,
 ) -> Result<(), ProviderError> {
+    if request.input.trim().is_empty() {
+        return Err(refusal(ErrorKind::InvalidRequest, NO_TEXT));
+    }
     if !listed(&limits.output_formats, request.format) {
         return Err(refusal(ErrorKind::UnsupportedFormat, OUTPUT_FORMAT));
     }

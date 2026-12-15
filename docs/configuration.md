@@ -298,6 +298,13 @@ Splitting text longer than a target accepts.
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether text over a target's limit is split into pieces spoken one after another by the same target. With `false`, such text is refused for that target and the chain moves on |
 
+The text is split at sentence ends (`.`, `!`, `?` and the dandas `।` and `॥`), else at
+whitespace, within the target's `max_chars`, and the speech of the pieces is joined. Only WAV and
+PCM speech can be joined; text over the limit in another format is refused for that target. Each
+piece is a call of its own: it is retried on its own, with its own `max_attempts`, and counts for
+health and latency like any call. All pieces share the time of their step. If the target gives up
+on a piece, the next target is sent the whole text.
+
 ## Checking a file
 
 `speakmux check-config` reads a file, checks it and prints what it will do. Without `--config` it

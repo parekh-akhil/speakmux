@@ -1,5 +1,7 @@
 //! One request on its way through a chain: the loop of the engine.
 
+mod pieces;
+
 use std::time::Duration;
 
 use tokio::time::Instant;
@@ -154,9 +156,13 @@ impl<'a, P, T> Run<'a, P, T> {
         pick: Pick<'a, P>,
         window: Window,
     ) -> Result<Option<Routed<T>>, ChainError> {
+        let call = self.call;
         let result = match self.refusal(pick) {
             Some(refused) => Err(refused),
-            None => self.call_with_retries(pick, window).await,
+            None => match call.pieces(&pick.written.limits, self.chain.chunking) {
+                Some(pieces) => self.in_pieces(pick, window, pieces).await,
+                None => self.call_with_retries(pick, window, call).await,
+            },
         };
         match result {
             Ok(value) => Ok(Some(Routed {
@@ -192,16 +198,17 @@ impl<'a, P, T> Run<'a, P, T> {
         Some(refused)
     }
 
-    /// Calls one target until it answers or no further call can be made.
-    /// The error is the one of the last call.
+    /// Sends `call` to one target until it answers or no further call can
+    /// be made. The error is the one of the last call.
     async fn call_with_retries(
         &mut self,
         pick: Pick<'a, P>,
         window: Window,
+        call: &dyn Call<P, T>,
     ) -> Result<T, ProviderError> {
         let mut made = 0_u32;
         loop {
-            let error = match self.call_once(pick, window).await {
+            let error = match self.call_once(pick, window, call).await {
                 Ok(value) => return Ok(value),
                 Err(error) => error,
             };
@@ -227,11 +234,16 @@ impl<'a, P, T> Run<'a, P, T> {
     /// time of the step and whether the error says it is the provider's
     /// fault; and of a call that was cut the time it was given and the
     /// whole time of the step.
-    async fn call_once(&mut self, pick: Pick<'a, P>, window: Window) -> Result<T, ProviderError> {
+    async fn call_once(
+        &mut self,
+        pick: Pick<'a, P>,
+        window: Window,
+        call: &dyn Call<P, T>,
+    ) -> Result<T, ProviderError> {
         let began = self.now;
         self.called = true;
         let had = window.end.saturating_duration_since(began);
-        let calling = self.call.call(pick.provider, &pick.id.model);
+        let calling = call.call(pick.provider, &pick.id.model);
         let ended = tokio::time::timeout_at(window.end, calling).await;
         self.now = Instant::now();
         let latency = self.now.saturating_duration_since(began);
