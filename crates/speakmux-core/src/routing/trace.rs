@@ -12,17 +12,90 @@ use crate::speech::ProviderError;
 /// One call to one target, or one target refused without a call because
 /// the request is over one of its limits
 /// ([`limits`](super::limits)).
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// A failed attempt keeps its error, for a log: its HTTP status
+/// ([`status`](Self::status)) and its message
+/// ([`provider_message`](Self::provider_message)). `Debug` shows the status
+/// and never the message, and two attempts are equal when their target,
+/// outcome, latency and status are.
+#[derive(Clone)]
 pub struct Attempt {
     /// The target that was called or refused.
     pub target: TargetId,
     /// `Ok` when the target answered, otherwise the stable code of its error
-    /// ([`ProviderError::code`]) or of the refusal. The provider's own
-    /// message is not kept.
+    /// ([`ProviderError::code`]) or of the refusal.
     pub outcome: Result<(), &'static str>,
     /// How long the call took. For a call that a deadline cut, the time
     /// until it was cut; for a refusal, zero.
     pub latency: Duration,
+    error: Option<ProviderError>,
+}
+
+impl Attempt {
+    /// A call to `target` that answered in `latency`.
+    #[must_use]
+    pub fn answered(target: TargetId, latency: Duration) -> Self {
+        Self {
+            target,
+            outcome: Ok(()),
+            latency,
+            error: None,
+        }
+    }
+
+    /// A call to `target` that failed with `error` after `latency`, or a
+    /// refusal of `target` (with a latency of zero). The outcome is the
+    /// error's code.
+    #[must_use]
+    pub fn failed(target: TargetId, error: ProviderError, latency: Duration) -> Self {
+        Self {
+            target,
+            outcome: Err(error.code()),
+            latency,
+            error: Some(error),
+        }
+    }
+
+    /// The HTTP status the provider answered a failed call with, if it
+    /// answered one.
+    #[must_use]
+    pub fn status(&self) -> Option<u16> {
+        self.error.as_ref().and_then(ProviderError::status)
+    }
+
+    /// The message of a failed attempt's error: the provider's own text when
+    /// the provider answered with an error, the gateway's fixed text for a
+    /// cut, a refusal or an answer that could not be used. `None` for an
+    /// answer.
+    ///
+    /// A provider's text may name accounts, hosts or other users: it is for
+    /// a log whose operator asked for it, and for nothing else.
+    #[must_use]
+    pub fn provider_message(&self) -> Option<&str> {
+        self.error.as_ref().map(ProviderError::message)
+    }
+}
+
+impl PartialEq for Attempt {
+    fn eq(&self, other: &Self) -> bool {
+        self.target == other.target
+            && self.outcome == other.outcome
+            && self.latency == other.latency
+            && self.status() == other.status()
+    }
+}
+
+impl Eq for Attempt {}
+
+impl fmt::Debug for Attempt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Attempt")
+            .field("target", &self.target)
+            .field("outcome", &self.outcome)
+            .field("latency", &self.latency)
+            .field("status", &self.status())
+            .finish()
+    }
 }
 
 /// The answer of a chain.

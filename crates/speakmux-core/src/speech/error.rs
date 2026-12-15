@@ -69,6 +69,14 @@ impl ProviderError {
         self.kind
     }
 
+    /// The message: the provider's own text for an error the provider
+    /// answered with, which an adapter has kept free of credentials and
+    /// request URLs but which may still name accounts or hosts; fixed text
+    /// otherwise. It is what `Display` prints.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     /// The HTTP status the provider answered with, if any.
     pub fn status(&self) -> Option<u16> {
         self.status

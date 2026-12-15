@@ -87,14 +87,15 @@ impl<'a, P, T> Run<'a, P, T> {
                 Err(cut_by_the_deadline())
             }
         };
-        self.attempts.push(Attempt {
-            target: pick.id.clone(),
-            outcome: result.as_ref().map(|_| ()).map_err(ProviderError::code),
-            latency,
-        });
-        if let Err(error) = &result {
-            self.failures.add(error);
-        }
+        let target = pick.id.clone();
+        let attempt = match &result {
+            Ok(_) => Attempt::answered(target, latency),
+            Err(error) => {
+                self.failures.add(error);
+                Attempt::failed(target, error.clone(), latency)
+            }
+        };
+        self.attempts.push(attempt);
         result
     }
 

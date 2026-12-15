@@ -1,35 +1,134 @@
-//! The log of the server: one line per request, written through `tracing`
-//! at level `INFO` with the target `speakmux::request`.
+//! The log of the server, written through `tracing` at level `INFO`: one
+//! line per request, with the target [`TARGET`], and one line per attempt
+//! of a routed request, with the target [`ATTEMPT_TARGET`] (decision record
+//! 0006, point 5). The subscriber the binary installs adds the time.
 //!
-//! A line holds the method, the path, the status of the answer and the time
-//! the answer took in milliseconds; the subscriber the binary installs adds
-//! the time of day. It never holds the query of the URL, a header, the body
-//! of the request or of the answer: a key, audio or text to speak never
-//! reaches the log this way.
+//! A request line holds the method, the path, the status of the answer, the
+//! time the answer took in milliseconds (`latency_ms`), the `model` the
+//! request named and the number of `attempts`:
+//!
+//! ```text
+//! INFO speakmux::request: request method=POST path=/v1/audio/transcriptions status=429 latency_ms=12 model="listen" attempts=2
+//! ```
+//!
+//! An attempt line follows for each attempt, in order: the target `tried`
+//! as `provider/model` (never with a key's number), the `code` of its
+//! outcome (`ok` for an answer), its `latency_ms`, and the HTTP status the
+//! provider answered a failure with (`provider_status`), when it answered
+//! one:
+//!
+//! ```text
+//! INFO speakmux::attempt: attempt tried="groq/whisper-large-v3" code="provider_quota" latency_ms=7 provider_status=429
+//! ```
+//!
+//! With `[server] log_provider_messages = true`, the attempt line of a
+//! failure also holds `provider_message`, the error's own text, which may
+//! name the provider's accounts or hosts; it is never in an answer, and with
+//! the switch off it is in no line at all.
+//!
+//! A model that may not be shown, because it could be a key sent where a
+//! model belongs, is written as
+//! [`HIDDEN_MODEL`](crate::headers::HIDDEN_MODEL), and `model` is `"-"` for a
+//! request that named none. No line holds the query of the URL, a header,
+//! a key, the body of a request or of an answer, audio, a prompt, a voice
+//! or the text to speak.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
+use speakmux_core::routing::trace::Attempt;
+
+use crate::headers::shown_model;
 
 /// The target of the request lines, by which a subscriber can choose them.
 pub const TARGET: &str = "speakmux::request";
 
-/// Runs `request` and writes its line once the answer is ready.
-pub(crate) async fn log_request(request: Request, next: Next) -> Response {
+/// The target of the attempt lines.
+pub const ATTEMPT_TARGET: &str = "speakmux::attempt";
+
+/// What a request was routed to, kept with its answer for the log: the
+/// model the request named and the attempts.
+#[derive(Clone)]
+pub(crate) struct Routing {
+    model: String,
+    attempts: Vec<Attempt>,
+}
+
+/// Keeps with `response`, for the log, the `model` the request named and
+/// the `attempts` made for it.
+pub(crate) fn keep(response: &mut Response, model: &str, attempts: &[Attempt]) {
+    response.extensions_mut().insert(Routing {
+        model: model.to_owned(),
+        attempts: attempts.to_vec(),
+    });
+}
+
+/// What the log writes: whether a provider's own error text goes into the
+/// attempt lines (`log_provider_messages`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Logging {
+    pub(crate) provider_messages: bool,
+}
+
+/// Runs `request` and writes its line and those of its attempts once the
+/// answer is ready.
+pub(crate) async fn log_request(
+    State(logging): State<Logging>,
+    request: Request,
+    next: Next,
+) -> Response {
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
     let began = Instant::now();
-    let response = next.run(request).await;
-    let latency_ms = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let mut response = next.run(request).await;
+    let latency_ms = millis(began.elapsed());
+    let routing = response.extensions_mut().remove::<Routing>();
+    let (model, attempts) = match &routing {
+        Some(routing) => (shown_model(&routing.model), routing.attempts.as_slice()),
+        None => ("-", [].as_slice()),
+    };
     tracing::info!(
         target: TARGET,
         method = %method,
         path = %path,
         status = response.status().as_u16(),
         latency_ms,
+        model,
+        attempts = attempts.len(),
         "request"
     );
+    for attempt in attempts {
+        attempt_line(attempt, logging);
+    }
     response
+}
+
+/// Writes the line of one attempt.
+fn attempt_line(attempt: &Attempt, logging: Logging) {
+    let tried = format!(
+        "{}/{}",
+        attempt.target.provider,
+        shown_model(&attempt.target.model)
+    );
+    let provider_message = if logging.provider_messages {
+        attempt.provider_message()
+    } else {
+        None
+    };
+    tracing::info!(
+        target: ATTEMPT_TARGET,
+        tried,
+        code = attempt.outcome.err().unwrap_or("ok"),
+        latency_ms = millis(attempt.latency),
+        provider_status = attempt.status(),
+        provider_message,
+        "attempt"
+    );
+}
+
+/// `time` in whole milliseconds.
+fn millis(time: Duration) -> u64 {
+    u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
 }

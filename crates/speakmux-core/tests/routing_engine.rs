@@ -35,11 +35,7 @@ async fn the_first_target_answers() {
     assert_eq!(routed.target, id("one", 0, "m1"));
     assert_eq!(
         routed.attempts,
-        [Attempt {
-            target: id("one", 0, "m1"),
-            outcome: Ok(()),
-            latency: ms(30),
-        }]
+        [Attempt::answered(id("one", 0, "m1"), ms(30))]
     );
     assert_eq!(
         a.seen()[0].model,

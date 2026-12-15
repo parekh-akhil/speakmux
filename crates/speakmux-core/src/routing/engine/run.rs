@@ -217,11 +217,11 @@ impl<'a, P, T> Run<'a, P, T> {
             .call
             .check(&written.limits, &written.voices, &self.chain.chunking)
             .err()?;
-        self.attempts.push(Attempt {
-            target: unit.key.clone(),
-            outcome: Err(refused.code()),
-            latency: Duration::ZERO,
-        });
+        self.attempts.push(Attempt::failed(
+            unit.key.clone(),
+            refused.clone(),
+            Duration::ZERO,
+        ));
         if self.refused.is_none() {
             self.refused = Some(refused.clone());
         }

@@ -29,10 +29,12 @@
 //!   ([`auth`]).
 //! - A body over `max_request_bytes`, a path no endpoint has and a method
 //!   the endpoint of a path does not answer get error answers in the OpenAI
-//!   shape ([`error`]).
+//!   shape ([`error`]). A 429 or 503 carries `Retry-After` when a target of
+//!   its chain is cooling down for quota and the end of that cooldown is
+//!   known.
 //!
-//! One line is logged for each request through `tracing` ([`log`]); the
-//! binary chooses where it goes.
+//! One line is logged for each request and one for each of its attempts
+//! through `tracing` ([`log`]); the binary chooses where they go.
 //!
 //! # Time limits
 //!
@@ -52,6 +54,7 @@ pub mod headers;
 mod listen;
 pub mod log;
 mod model;
+mod routed;
 mod start;
 pub mod stt;
 pub mod tts;

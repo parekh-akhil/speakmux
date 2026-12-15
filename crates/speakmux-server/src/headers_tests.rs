@@ -5,23 +5,29 @@
 use std::time::Duration;
 
 use axum::response::IntoResponse;
+use speakmux_core::speech::{ErrorKind, ProviderError};
 
 use super::*;
 
 fn attempt(provider: &str, credential: usize, model: &str, outcome: &'static str) -> Attempt {
-    Attempt {
-        target: TargetId {
-            provider: provider.to_owned(),
-            credential,
-            model: model.to_owned(),
-        },
-        outcome: if outcome == "ok" {
-            Ok(())
-        } else {
-            Err(outcome)
-        },
-        latency: Duration::from_millis(1234),
-    }
+    let target = TargetId {
+        provider: provider.to_owned(),
+        credential,
+        model: model.to_owned(),
+    };
+    let latency = Duration::from_millis(1234);
+    let kind = match outcome {
+        "ok" => return Attempt::answered(target, latency),
+        "provider_auth" => ErrorKind::Auth,
+        "provider_quota" => ErrorKind::Quota,
+        "provider_error" => ErrorKind::Upstream,
+        other => panic!("no kind for {other}"),
+    };
+    Attempt::failed(
+        target,
+        ProviderError::new(kind, "zq-provider-text"),
+        latency,
+    )
 }
 
 #[test]

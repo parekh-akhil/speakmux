@@ -16,7 +16,7 @@ use crate::auth::{GatewayKeys, require_key};
 use crate::body::{limit_length, read_whole};
 use crate::error::{ApiError, Code};
 use crate::headers;
-use crate::log::log_request;
+use crate::log::{Logging, log_request};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
 
@@ -95,7 +95,9 @@ impl std::fmt::Debug for AppState {
 
 /// The application of `state`.
 ///
-/// A request goes through, in order: the request log line ([`log`](crate::log)),
+/// A request goes through, in order: the log lines of the request and its
+/// attempts ([`log`](crate::log)), with the provider's own error text on
+/// the attempt lines only while `log_provider_messages` is on,
 /// the routing headers every answer carries ([`headers`](crate::headers)),
 /// the gateway key check while authentication is on ([`auth`](crate::auth)),
 /// the body limit, the reading of the body, then its route. A body whose
@@ -108,6 +110,9 @@ impl std::fmt::Debug for AppState {
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)) and `POST /v1/audio/speech` ([`tts`](crate::tts)).
 pub fn app(state: AppState) -> Router {
+    let logging = Logging {
+        provider_messages: state.server().log_provider_messages,
+    };
     let mut router = Router::new()
         .route(HEALTH, get(health))
         .route(TRANSCRIPTIONS, post(transcriptions))
@@ -125,7 +130,7 @@ pub fn app(state: AppState) -> Router {
     }
     router
         .layer(middleware::map_response(headers::always))
-        .layer(middleware::from_fn(log_request))
+        .layer(middleware::from_fn_with_state(logging, log_request))
         .with_state(state)
 }
 

@@ -7,11 +7,12 @@
 mod routing_fake;
 
 use routing_fake::{
-    FULL, Fake, RAW, effective, error, fail, fail_after, fail_with, ordered, outcomes, providers,
-    stt_chain, stt_request,
+    FULL, Fake, RAW, effective, error, fail, fail_after, fail_with, ms, ordered, outcomes,
+    providers, stt_chain, stt_request,
 };
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::ErrorKind;
+use tokio::time::Instant;
 
 /// Two targets, the first failing with `first` and the second with
 /// `second`, on every call the retry policy makes.
@@ -133,4 +134,68 @@ async fn the_message_names_the_code_and_the_attempts_and_nothing_a_provider_said
             ("two/m".to_owned(), "provider_quota")
         ]
     );
+}
+
+/// An attempt keeps its provider's error for a log that asks for it: its
+/// status and its message are there through their own methods, and its
+/// `Debug` shows neither the message nor anything else a provider said.
+#[tokio::test(start_paused = true)]
+async fn an_attempt_keeps_the_providers_message_only_for_who_asks() {
+    let failing = || fail_with(error(ErrorKind::Upstream).with_status(500));
+    let a = Fake::new("a", [failing(), failing()]);
+    let providers = providers(&[("one", &[&a])]);
+    let chain = stt_chain(vec![ordered(&["one/m"])], &effective(), &providers);
+
+    let ended = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    let attempt = &ended.attempts()[0];
+    assert_eq!(attempt.status(), Some(500));
+    assert_eq!(attempt.provider_message(), Some(RAW));
+    assert!(!format!("{attempt:?}").contains(RAW), "{attempt:?}");
+    assert!(format!("{attempt:?}").contains("500"), "{attempt:?}");
+}
+
+/// A cut or a refusal carries the gateway's own text and no status.
+#[tokio::test(start_paused = true)]
+async fn a_cut_call_has_no_status() {
+    let a = Fake::new("a", [fail_after(61_000, ErrorKind::Quota)]);
+    let providers = providers(&[("one", &[&a])]);
+    let chain = stt_chain(vec![ordered(&["one/m"])], &effective(), &providers);
+
+    let ended = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    let attempt = &ended.attempts()[0];
+    assert_eq!(attempt.outcome, Err("provider_timeout"));
+    assert_eq!(attempt.status(), None);
+    assert_ne!(attempt.provider_message(), Some(RAW));
+}
+
+/// The chain says when the soonest quota cooldown among its targets ends,
+/// so that an answer can tell the caller when to come back; a cooldown of
+/// another cause does not count.
+#[tokio::test(start_paused = true)]
+async fn the_soonest_end_of_a_quota_cooldown_is_known() {
+    let quota_in =
+        |seconds: u64| fail_with(error(ErrorKind::Quota).with_retry_after(ms(seconds * 1000)));
+    let a = Fake::new("a", [quota_in(7), quota_in(7)]);
+    let b = Fake::new("b", [quota_in(20), quota_in(20)]);
+    let c = Fake::new("c", [fail(ErrorKind::Auth)]);
+    let providers = providers(&[("one", &[&a]), ("two", &[&b]), ("three", &[&c])]);
+    let chain = stt_chain(
+        vec![ordered(&["three/m", "two/m", "one/m"])],
+        &effective(),
+        &providers,
+    );
+    let start = Instant::now();
+    assert_eq!(chain.quota_cooldown_end(start), None);
+
+    chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    let now = Instant::now();
+    assert_eq!(chain.quota_cooldown_end(now), Some(now + ms(7_000)));
+    assert_eq!(
+        chain.quota_cooldown_end(now + ms(7_000)),
+        Some(now + ms(20_000))
+    );
+    assert_eq!(chain.quota_cooldown_end(now + ms(20_000)), None);
 }

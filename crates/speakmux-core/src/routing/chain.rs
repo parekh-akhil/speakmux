@@ -22,7 +22,7 @@ use self::build::Build;
 pub use self::direct::{Direct, ModelInfo, build_direct};
 pub use self::providers::{Provider, Providers};
 use super::fallback::FallbackRule;
-use super::health::{HealthTracker, State};
+use super::health::{Cause, HealthTracker, State};
 use super::limits::Limits;
 use super::retry::RetryPolicy;
 use super::select::Selector;
@@ -309,6 +309,27 @@ impl Chain {
     #[must_use]
     pub fn state(&self, target: &TargetId, now: Instant) -> State {
         self.health.state(target, now)
+    }
+
+    /// When the soonest quota cooldown among the chain's targets ends, as
+    /// seen at `now`: the earliest `until` of a target that is
+    /// [`State::CoolingDown`] with [`Cause::Quota`], when one target is
+    /// cooling down for quota and will be called again at that time. `None`
+    /// when no target is, and always when `[health]` is off. Nothing is
+    /// changed by asking.
+    #[must_use]
+    pub fn quota_cooldown_end(&self, now: Instant) -> Option<Instant> {
+        self.targets()
+            .iter()
+            .flatten()
+            .filter_map(|target| match self.health.state(target, now) {
+                State::CoolingDown {
+                    until,
+                    cause: Cause::Quota,
+                } => Some(until),
+                State::CoolingDown { .. } | State::Available => None,
+            })
+            .min()
     }
 }
 

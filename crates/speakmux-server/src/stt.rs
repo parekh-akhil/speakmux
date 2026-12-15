@@ -44,7 +44,7 @@
 //!   "end"}`. Nothing is made up: a value is the provider's or `null`.
 //!
 //! Every answer, success or error, carries the routing headers
-//! ([`headers`]). Every error answer is in the OpenAI
+//! ([`headers`](crate::headers)). Every error answer is in the OpenAI
 //! shape, with a fixed message ([`error`](crate::error)). A request whose
 //! form or model is wrong gets its error before any provider is called.
 
@@ -65,7 +65,7 @@ use speakmux_core::speech::{SttRequest, Transcript};
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::{headers, model};
+use crate::{model, routed};
 
 /// The path of the endpoint.
 pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
@@ -81,7 +81,7 @@ pub(crate) async fn transcriptions(
     };
     let chain = match model::chain(&state, &upload.model, ChainKind::Stt) {
         Ok(chain) => chain,
-        Err(error) => return error.into_response(),
+        Err(error) => return routed::unrouted(&upload.model, error),
     };
     let request = SttRequest {
         model: upload.model.clone(),
@@ -91,8 +91,8 @@ pub(crate) async fn transcriptions(
         detail: upload.detail(),
     };
     match chain.transcribe(request, &RandomJitter).await {
-        Ok(routed) => headers::answered(answer(&upload, &routed.value), &routed),
-        Err(error) => headers::tried(failed(&error).into_response(), error.attempts()),
+        Ok(routed) => routed::answered(answer(&upload, &routed.value), &upload.model, &routed),
+        Err(error) => routed::failed(chain, &upload.model, &error, failed(&error)),
     }
 }
 

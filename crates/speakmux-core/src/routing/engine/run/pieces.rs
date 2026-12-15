@@ -115,11 +115,11 @@ impl<'a, P, T> Run<'a, P, T> {
     /// `error` and took no time of its own; it counts among the failed
     /// calls of the request.
     fn no_time(&mut self, pick: Pick<'a, P>, error: &ProviderError) {
-        self.attempts.push(Attempt {
-            target: pick.id.clone(),
-            outcome: Err(error.code()),
-            latency: Duration::ZERO,
-        });
+        self.attempts.push(Attempt::failed(
+            pick.id.clone(),
+            error.clone(),
+            Duration::ZERO,
+        ));
         self.failures.add(error);
     }
 }

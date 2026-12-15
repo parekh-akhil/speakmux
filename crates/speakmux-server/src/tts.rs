@@ -26,7 +26,7 @@
 //!
 //! The audio itself, with the media type of its format as `Content-Type`
 //! ([`AudioFormat::mime`](speakmux_core::speech::AudioFormat::mime)) and the
-//! routing headers ([`headers`]). Text longer than a target takes is
+//! routing headers ([`headers`](crate::headers)). Text longer than a target takes is
 //! spoken by that target in pieces and the audio joined, by the engine;
 //! `X-Speakmux-Latency-Ms` is then the time of the pieces added up.
 //!
@@ -53,7 +53,7 @@ use speakmux_core::speech::{Speech, TtsRequest};
 
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::{headers, model};
+use crate::{model, routed};
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
@@ -69,8 +69,9 @@ pub(crate) async fn speech(
     };
     let chain = match model::chain(&state, &spoken.model, ChainKind::Tts) {
         Ok(chain) => chain,
-        Err(error) => return error.into_response(),
+        Err(error) => return routed::unrouted(&spoken.model, error),
     };
+    let model = spoken.model.clone();
     let request = TtsRequest {
         model: spoken.model,
         input: spoken.input,
@@ -80,8 +81,8 @@ pub(crate) async fn speech(
         speed: spoken.speed,
     };
     match chain.synthesize(request, &RandomJitter).await {
-        Ok(routed) => headers::answered(audio(&routed.value), &routed),
-        Err(error) => headers::tried(failed(&error).into_response(), error.attempts()),
+        Ok(routed) => routed::answered(audio(&routed.value), &model, &routed),
+        Err(error) => routed::failed(chain, &model, &error, failed(&error)),
     }
 }
 
