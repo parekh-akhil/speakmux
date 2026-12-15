@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use reqwest::multipart::{Form, Part};
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 use speakmux_core::speech::{
     ErrorKind, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Transcript, Word,
@@ -40,11 +40,53 @@ impl TryFrom<NumberOrText> for Seconds {
     }
 }
 
+/// A segment of a `verbose_json` answer. The start, the end and the text
+/// must be there; each other field is kept when the provider sent it in the
+/// shape the OpenAI API gives it, and left out otherwise, so that a provider
+/// that fills one of them its own way does not cost the segment.
 #[derive(Deserialize)]
 struct TimedText {
     start: f64,
     end: f64,
     text: String,
+    #[serde(default, deserialize_with = "if_readable")]
+    seek: Option<u64>,
+    #[serde(default, deserialize_with = "if_readable")]
+    tokens: Option<Vec<u64>>,
+    #[serde(default, deserialize_with = "if_readable")]
+    temperature: Option<f64>,
+    #[serde(default, deserialize_with = "if_readable")]
+    avg_logprob: Option<f64>,
+    #[serde(default, deserialize_with = "if_readable")]
+    compression_ratio: Option<f64>,
+    #[serde(default, deserialize_with = "if_readable")]
+    no_speech_prob: Option<f64>,
+}
+
+impl From<TimedText> for Segment {
+    fn from(timed: TimedText) -> Self {
+        Self {
+            start: timed.start,
+            end: timed.end,
+            text: timed.text,
+            seek: timed.seek,
+            tokens: timed.tokens,
+            temperature: timed.temperature,
+            avg_logprob: timed.avg_logprob,
+            compression_ratio: timed.compression_ratio,
+            no_speech_prob: timed.no_speech_prob,
+        }
+    }
+}
+
+/// Reads a field as `T`, or as `None` when it is `null` or in another shape.
+fn if_readable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let value = Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 #[derive(Deserialize)]
@@ -63,7 +105,10 @@ impl SttProvider for OpenAiCompatible {
     /// when set. `SttDetail::Text` asks for the `json` response format and
     /// the other two for `verbose_json`; `SttDetail::Words` also asks for the
     /// `word` and `segment` timestamp granularities. The format has no
-    /// confidence score, so `confidence` is always `None`.
+    /// confidence score, so `confidence` is always `None`. A segment keeps
+    /// the Whisper fields the provider sent (`seek`, `tokens`, `temperature`,
+    /// `avg_logprob`, `compression_ratio`, `no_speech_prob`); one that is
+    /// missing, `null` or in another shape is `None`.
     ///
     /// The answer's `duration` may be a number or a string that holds one. A
     /// duration that is negative or not finite counts as unreadable.
@@ -176,11 +221,7 @@ fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, Provider
         segments: segments
             .unwrap_or_default()
             .into_iter()
-            .map(|timed| Segment {
-                start: timed.start,
-                end: timed.end,
-                text: timed.text,
-            })
+            .map(Segment::from)
             .collect(),
         words: words
             .unwrap_or_default()

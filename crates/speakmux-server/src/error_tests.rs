@@ -85,6 +85,10 @@ fn a_chain_error_gets_the_code_the_engine_gives_it() {
                 error: error.clone(),
                 attempts: Vec::new(),
             },
+            ChainError::AllFailed {
+                error: error.clone(),
+                attempts: Vec::new(),
+            },
         ] {
             assert_eq!(Code::of_chain(&ended).as_str(), ended.code(), "{kind:?}");
         }

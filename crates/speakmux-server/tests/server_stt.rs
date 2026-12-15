@@ -13,7 +13,8 @@ use server_replay::{
     PROVIDER_KEY, STT_MODEL, form, gateway, has_field, header, post, recording, replaying,
     replaying_when, secrets, sent, start,
 };
-use wiremock::Request;
+use wiremock::matchers::method;
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 const WEATHER: &str = " What is the weather in Mumbai today?";
 
@@ -88,20 +89,66 @@ async fn verbose_json_has_the_language_duration_and_segments() {
         body,
         json!({
             "task": "transcribe",
-            "language": "English",
+            "language": "english",
             "duration": recorded["duration"],
             "text": recorded["text"],
             "segments": [{
                 "id": 0,
+                "seek": segment["seek"],
                 "start": segment["start"].as_f64(),
                 "end": segment["end"].as_f64(),
                 "text": segment["text"],
+                "tokens": segment["tokens"],
+                "temperature": segment["temperature"].as_f64(),
+                "avg_logprob": segment["avg_logprob"],
+                "compression_ratio": segment["compression_ratio"],
+                "no_speech_prob": segment["no_speech_prob"],
             }],
         })
     );
     let bodies = sent(&provider).await;
     assert!(has_field(&bodies[0], "response_format", "verbose_json"));
     assert!(!bodies[0].contains("timestamp_granularities"));
+    gateway.stop().await.unwrap();
+}
+
+/// What the provider did not send is `null`, never made up, and a
+/// language the provider wrote as a code is passed on as written.
+#[tokio::test]
+async fn verbose_json_writes_null_for_what_the_provider_did_not_send() {
+    let provider = MockServer::start().await;
+    let body = json!({
+        "text": "hello",
+        "language": "en",
+        "segments": [{ "start": 0.0, "end": 1.0, "text": "hello" }],
+    });
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&provider)
+        .await;
+    let gateway = start(&provider).await;
+
+    let response = post(
+        &gateway,
+        form(&[("model", "listen"), ("response_format", "verbose_json")]),
+    )
+    .await;
+
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "task": "transcribe",
+            "language": "en",
+            "duration": null,
+            "text": "hello",
+            "segments": [{
+                "id": 0, "seek": null, "start": 0.0, "end": 1.0, "text": "hello",
+                "tokens": null, "temperature": null, "avg_logprob": null,
+                "compression_ratio": null, "no_speech_prob": null,
+            }],
+        })
+    );
     gateway.stop().await.unwrap();
 }
 
@@ -267,7 +314,7 @@ async fn an_error_answer_carries_the_attempts_and_nothing_of_the_provider() {
         assert!(header(&response, name).is_none(), "{name}");
     }
     let headers = format!("{:?}", response.headers());
-    let body = error_answer(response, 503, "chain_exhausted").await;
+    let body = error_answer(response, 502, "provider_auth").await;
     assert_eq!(body["error"]["type"], "api_error");
     let all = format!("{headers}{body}");
     for secret in ["Invalid API Key", PROVIDER_KEY, "127.0.0.1"] {

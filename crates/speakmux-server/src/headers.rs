@@ -10,8 +10,9 @@
 //!   when no target was tried: for every answer not routed through a chain,
 //!   such as an error found in the request before routing, `/health` or an
 //!   unknown path. It holds at most [`MAX_ATTEMPTS_LENGTH`]
-//!   bytes: entries that would go past that are left out, and the value
-//!   ends with `, +N more`, where `N` is the number of attempts left out.
+//!   bytes, all included: when the whole list is longer, the entries that
+//!   do not fit beside the count are left out, and the value ends with
+//!   `, +N more`, where `N` is the number of attempts left out.
 //! - `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`,
 //!   only when a provider answered: the provider entry and the model of the
 //!   target that answered, and how long it took, in whole milliseconds: the
@@ -19,11 +20,15 @@
 //!   times of its pieces added up.
 //!
 //! A key's number (`#2`) is never in a header: a target is named by its
-//! provider entry and model only, both of which the configuration has
-//! checked to hold no control character.
+//! provider entry and model only. A model is written only when it is an
+//! ordinary name that may be shown
+//! ([`is_shown_model`]); any other is
+//! written as [`HIDDEN_MODEL`], since it may be a key written where a model
+//! belongs.
 
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::Response;
+use speakmux_core::config::is_shown_model;
 use speakmux_core::routing::target::TargetId;
 use speakmux_core::routing::trace::{Attempt, Routed};
 
@@ -36,9 +41,12 @@ pub const MODEL: HeaderName = HeaderName::from_static("x-speakmux-model");
 /// How long the answering call took, in milliseconds.
 pub const LATENCY_MS: HeaderName = HeaderName::from_static("x-speakmux-latency-ms");
 
-/// The longest `X-Speakmux-Attempts` value, in bytes, before the count of
-/// the attempts left out.
+/// The longest `X-Speakmux-Attempts` value, in bytes, the count of the
+/// attempts left out included.
 pub const MAX_ATTEMPTS_LENGTH: usize = 1024;
+
+/// What a header writes for a model that may not be shown.
+pub const HIDDEN_MODEL: &str = "(model not shown)";
 
 /// `response` with the headers of a request a target answered: its
 /// attempts, and the target that answered with the time it took.
@@ -49,7 +57,7 @@ pub(crate) fn answered<T>(response: Response, routed: &Routed<T>) -> Response {
         provider, model, ..
     } = &routed.target;
     insert(headers, PROVIDER, provider);
-    insert(headers, MODEL, model);
+    insert(headers, MODEL, shown_model(model));
     insert(headers, LATENCY_MS, &routed.latency.as_millis().to_string());
     response
 }
@@ -80,35 +88,52 @@ fn insert(headers: &mut HeaderMap, name: HeaderName, value: &str) {
     }
 }
 
-/// The value of `X-Speakmux-Attempts` for `attempts`.
+/// The value of `X-Speakmux-Attempts` for `attempts`: every run of
+/// [`runs`] while the whole value fits in [`MAX_ATTEMPTS_LENGTH`] bytes;
+/// otherwise as many runs as fit with room kept for `, +N more`, then that.
 pub(crate) fn attempts_value(attempts: &[Attempt]) -> String {
     let runs = runs(attempts);
+    let entries: Vec<String> = runs
+        .iter()
+        .map(|(entry, count)| {
+            if *count > 1 {
+                format!("{entry} x{count}")
+            } else {
+                entry.clone()
+            }
+        })
+        .collect();
+    let whole = entries.join(", ");
+    if whole.len() <= MAX_ATTEMPTS_LENGTH {
+        return whole;
+    }
+    // The count left out is at most the number of attempts, so its suffix
+    // is never longer than this one.
+    let room = MAX_ATTEMPTS_LENGTH.saturating_sub(more(true, attempts.len()).len());
     let mut value = String::new();
     let mut shown = 0;
-    for (entry, count) in &runs {
-        let entry = if *count > 1 {
-            format!("{entry} x{count}")
-        } else {
-            entry.clone()
-        };
+    for (entry, (_, count)) in entries.iter().zip(&runs) {
         let separator = if value.is_empty() { "" } else { ", " };
-        if value.len() + separator.len() + entry.len() > MAX_ATTEMPTS_LENGTH {
+        if value.len() + separator.len() + entry.len() > room {
             break;
         }
         value.push_str(separator);
-        value.push_str(&entry);
+        value.push_str(entry);
         shown += count;
     }
-    let left = attempts.len() - shown;
-    if left > 0 {
-        let separator = if value.is_empty() { "" } else { ", " };
-        value.push_str(&format!("{separator}+{left} more"));
-    }
+    let suffix = more(!value.is_empty(), attempts.len() - shown);
+    value.push_str(&suffix);
     value
 }
 
+/// `+N more`, after `, ` when it follows an entry.
+fn more(after_an_entry: bool, left: usize) -> String {
+    let separator = if after_an_entry { ", " } else { "" };
+    format!("{separator}+{left} more")
+}
+
 /// The attempts as `provider/model outcome`, with each run of equal ones
-/// counted once.
+/// counted once. A model that may not be shown is [`HIDDEN_MODEL`].
 fn runs(attempts: &[Attempt]) -> Vec<(String, usize)> {
     let mut runs: Vec<(String, usize)> = Vec::new();
     for attempt in attempts {
@@ -116,13 +141,24 @@ fn runs(attempts: &[Attempt]) -> Vec<(String, usize)> {
             provider, model, ..
         } = &attempt.target;
         let outcome = attempt.outcome.err().unwrap_or("ok");
-        let entry = format!("{provider}/{model} {outcome}");
+        let entry = format!("{provider}/{} {outcome}", shown_model(model));
         match runs.last_mut() {
             Some((last, count)) if *last == entry => *count += 1,
             _ => runs.push((entry, 1)),
         }
     }
     runs
+}
+
+/// `model` when it may be shown ([`is_shown_model`]), and otherwise
+/// [`HIDDEN_MODEL`]: a model that is not an ordinary name may be a key
+/// written in the wrong place.
+pub(crate) fn shown_model(model: &str) -> &str {
+    if is_shown_model(model) {
+        model
+    } else {
+        HIDDEN_MODEL
+    }
 }
 
 #[cfg(test)]

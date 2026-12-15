@@ -104,9 +104,10 @@ async fn refusals_that_differ_end_with_the_first() {
 }
 
 /// Once a call was made, the request is no longer one that only refusals
-/// ended: it ends `chain_exhausted`.
+/// ended. A refusal is no call, so it does not count against the failed
+/// calls sharing one code: the request ends with the code of the call.
 #[tokio::test(start_paused = true)]
-async fn a_refusal_and_a_failed_call_exhaust_the_chain() {
+async fn a_refusal_and_a_failed_call_end_with_the_calls_code() {
     let (a, b) = (Fake::new("a", []), Fake::new("b", [fail(ErrorKind::Auth)]));
     let built = limited(
         "a",
@@ -117,8 +118,8 @@ async fn a_refusal_and_a_failed_call_exhaust_the_chain() {
 
     let error = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
 
-    assert!(matches!(error, ChainError::Exhausted { .. }), "{error:?}");
-    assert_eq!(error.code(), "chain_exhausted");
+    assert!(matches!(error, ChainError::AllFailed { .. }), "{error:?}");
+    assert_eq!(error.code(), "provider_auth");
     assert_eq!(
         outcomes(error.attempts()),
         [

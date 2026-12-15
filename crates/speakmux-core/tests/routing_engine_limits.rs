@@ -205,7 +205,7 @@ async fn a_refusal_does_not_prevent_the_try_when_every_other_target_cools_down()
         .with_model("a", model("m", ChainKind::Stt, at_most_bytes(1)));
     let chain = stt_chain(vec![ordered(&["a/m", "b/m"])], &effective(), &built);
     let first = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
-    assert_eq!(first.code(), "chain_exhausted");
+    assert_eq!(first.code(), "provider_quota");
     assert!(matches!(
         chain.state(&id("b", 0, "m"), Instant::now()),
         State::CoolingDown { .. }

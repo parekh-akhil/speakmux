@@ -29,7 +29,12 @@ pub struct SttRequest {
 }
 
 /// A span of a transcript.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// The start, the end and the text are always there. The other fields are
+/// those of a Whisper segment, as the OpenAI API names them; each is what
+/// the provider sent, and `None` when it sent none: an adapter never makes
+/// one up.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Segment {
     /// Start of the span, in seconds from the start of the clip.
     pub start: f64,
@@ -37,6 +42,18 @@ pub struct Segment {
     pub end: f64,
     /// The transcribed text of the span.
     pub text: String,
+    /// Where the model's window over the clip started for this span.
+    pub seek: Option<u64>,
+    /// The ids of the model's tokens for the text of the span.
+    pub tokens: Option<Vec<u64>>,
+    /// The sampling temperature the span was decoded with.
+    pub temperature: Option<f64>,
+    /// The average log probability of the span's tokens.
+    pub avg_logprob: Option<f64>,
+    /// How much the span's text compresses, a sign of repetition.
+    pub compression_ratio: Option<f64>,
+    /// How likely the model held the span to hold no speech.
+    pub no_speech_prob: Option<f64>,
 }
 
 /// A single word of a transcript.

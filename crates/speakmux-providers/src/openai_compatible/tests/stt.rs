@@ -114,16 +114,75 @@ async fn segments_detail_asks_for_verbose_json_and_reads_the_segments() {
             Segment {
                 start: 0.0,
                 end: 0.7,
-                text: "hello".into()
+                text: "hello".into(),
+                avg_logprob: Some(-0.2),
+                ..Segment::default()
             },
             Segment {
                 start: 0.7,
                 end: 1.5,
-                text: " there".into()
+                text: " there".into(),
+                avg_logprob: Some(-0.3),
+                ..Segment::default()
             },
         ]
     );
     assert!(transcript.words.is_empty());
+}
+
+/// The optional fields of a segment are kept as the provider sent them, are
+/// absent when it sent none, and one in an unexpected shape is left out
+/// without costing the segment.
+#[tokio::test]
+async fn the_optional_fields_of_a_segment_are_kept_or_left_out() {
+    let body = json!({
+        "text": "hello there",
+        "segments": [
+            {
+                "start": 0.0, "end": 0.7, "text": "hello", "seek": 3, "tokens": [1, 2],
+                "temperature": 0.2, "avg_logprob": -0.5, "compression_ratio": 1.25,
+                "no_speech_prob": 0.01,
+            },
+            { "start": 0.7, "end": 1.5, "text": " there" },
+            {
+                "start": 1.5, "end": 2.0, "text": "!", "seek": "zero", "tokens": "none",
+                "temperature": null, "avg_logprob": [], "compression_ratio": {},
+                "no_speech_prob": "low",
+            },
+        ],
+    });
+    let server = replay(&json_answer(200, &body)).await;
+    let request = SttRequest {
+        detail: SttDetail::Segments,
+        ..stt_request()
+    };
+
+    let transcript = provider(&server).transcribe(request).await.unwrap();
+
+    let segments = &transcript.segments;
+    assert_eq!(
+        segments[0],
+        Segment {
+            start: 0.0,
+            end: 0.7,
+            text: "hello".into(),
+            seek: Some(3),
+            tokens: Some(vec![1, 2]),
+            temperature: Some(0.2),
+            avg_logprob: Some(-0.5),
+            compression_ratio: Some(1.25),
+            no_speech_prob: Some(0.01),
+        }
+    );
+    for (place, text) in [(1, " there"), (2, "!")] {
+        let expected = Segment {
+            start: segments[place].start,
+            end: segments[place].end,
+            text: text.into(),
+            ..Segment::default()
+        };
+        assert_eq!(segments[place], expected);
+    }
 }
 
 #[tokio::test]

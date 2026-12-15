@@ -21,6 +21,9 @@ pub(super) struct Split {
     pub(super) had: Duration,
     /// The time of the calls that answered so far, added up.
     pub(super) spent: Duration,
+    /// When the latest call that answered started: the start of the
+    /// target's answer, once its last piece has answered.
+    pub(super) last: Instant,
 }
 
 impl<'a, P, T> Run<'a, P, T> {
@@ -32,9 +35,11 @@ impl<'a, P, T> Run<'a, P, T> {
     /// piece took, and a piece that fails is told to health and the
     /// selectors as any failed call is. An answer is told to them once, for
     /// the whole text, when every piece has answered: to health as an
-    /// answer to a call that began with the first piece, and to the
-    /// selectors with the time of the calls that answered added up, so that
-    /// the target compares with one that spoke the text in one call. The
+    /// answer to a call that began when the call that answered the last
+    /// piece did, so that a cooldown that began while the target spoke its
+    /// earlier pieces is ended by that later answer; and to the selectors
+    /// with the time of the calls that answered added up, so that the
+    /// target compares with one that spoke the text in one call. The
     /// first piece the target gives up on fails the whole target with that
     /// piece's error.
     ///
@@ -60,6 +65,7 @@ impl<'a, P, T> Run<'a, P, T> {
             began: self.now,
             had: window.end.saturating_duration_since(self.now),
             spent: Duration::ZERO,
+            last: self.now,
         });
         let answers = self.each_piece(pick, window, &pieces).await;
         let split = self.split.take();
@@ -68,7 +74,7 @@ impl<'a, P, T> Run<'a, P, T> {
             Ok(value) => {
                 if let Some(split) = split {
                     let health = &self.chain.health;
-                    health.record_success(pick.id, split.began, self.now);
+                    health.record_success(pick.id, split.last, self.now);
                     answered(pick, split.spent);
                 }
                 Ok(value)
@@ -106,12 +112,14 @@ impl<'a, P, T> Run<'a, P, T> {
     }
 
     /// An attempt of the target of `pick` in the trace that failed with
-    /// `error` and took no time of its own.
+    /// `error` and took no time of its own; it counts among the failed
+    /// calls of the request.
     fn no_time(&mut self, pick: Pick<'a, P>, error: &ProviderError) {
         self.attempts.push(Attempt {
             target: pick.id.clone(),
             outcome: Err(error.code()),
             latency: Duration::ZERO,
         });
+        self.failures.add(error);
     }
 }

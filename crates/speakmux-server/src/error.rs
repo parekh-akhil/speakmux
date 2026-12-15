@@ -137,14 +137,18 @@ impl Code {
 
     /// The code of a request a chain did not answer: the code of the
     /// provider's error or of the refusal for a request that was stopped or
-    /// refused, `chain_exhausted`, `provider_timeout`, or
-    /// `chain_kind_mismatch`.
+    /// refused; the code every failed call shared, when the engine says they
+    /// shared one ([`ChainError::AllFailed`]), such as `provider_quota` (429),
+    /// `provider_auth` (502), `provider_timeout` (504) or `provider_error`
+    /// (502); `chain_exhausted` for failures that differ; `provider_timeout`
+    /// for the deadline; or `chain_kind_mismatch`. Which failures count as
+    /// shared is the engine's rule, not the server's.
     #[must_use]
     pub fn of_chain(error: &ChainError) -> Self {
         match error {
-            ChainError::Stopped { error, .. } | ChainError::Refused { error, .. } => {
-                Self::of_kind(error.kind())
-            }
+            ChainError::Stopped { error, .. }
+            | ChainError::Refused { error, .. }
+            | ChainError::AllFailed { error, .. } => Self::of_kind(error.kind()),
             ChainError::Exhausted { .. } => Self::ChainExhausted,
             ChainError::Deadline { .. } => Self::ProviderTimeout,
             ChainError::WrongKind { .. } => Self::ChainKindMismatch,

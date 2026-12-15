@@ -33,14 +33,15 @@
 //! - `text`: the text alone, `text/plain; charset=utf-8`.
 //! - `verbose_json`: `{"task": "transcribe", "language", "duration", "text",
 //!   "segments", "words"}`. `language` and `duration` are what the provider
-//!   gave, `null` when it gave none; the language is passed on as the
-//!   provider wrote it, which may be a code (`en`) or a name (`English`).
-//!   `segments` is there when `segment` was asked for or no granularity
-//!   was, each as `{"id", "start", "end", "text"}`; `words` is there when
-//!   `word` was asked for, each as `{"word", "start", "end"}`. OpenAI's
-//!   other segment fields (`seek`, `tokens`, `temperature`, `avg_logprob`,
-//!   `compression_ratio`, `no_speech_prob`) are not given, because a
-//!   provider's adapter does not keep them.
+//!   gave, `null` when it gave none. A language the provider wrote as a
+//!   full name is lower-cased as OpenAI writes it (`English` becomes
+//!   `english`); a code (`en`) is passed on as given. `segments` is there
+//!   when `segment` was asked for or no granularity was, each with every
+//!   field of OpenAI's shape: `{"id", "seek", "start", "end", "text",
+//!   "tokens", "temperature", "avg_logprob", "compression_ratio",
+//!   "no_speech_prob"}`, each field the provider did not give being `null`.
+//!   `words` is there when `word` was asked for, each as `{"word", "start",
+//!   "end"}`. Nothing is made up: a value is the provider's or `null`.
 //!
 //! Every answer, success or error, carries the routing headers
 //! ([`headers`]). Every error answer is in the OpenAI
@@ -48,13 +49,14 @@
 //! form or model is wrong gets its error before any provider is called.
 
 mod form;
+mod verbose;
 
 use axum::Json;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::{Multipart, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use serde_json::{Value, json};
+use serde_json::json;
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
@@ -103,43 +105,10 @@ fn answer(upload: &Upload, transcript: &Transcript) -> Response {
             transcript.text.clone(),
         )
             .into_response(),
-        ResponseFormat::VerboseJson => Json(verbose(upload, transcript)).into_response(),
+        ResponseFormat::VerboseJson => {
+            Json(verbose::body(transcript, upload.segments, upload.words)).into_response()
+        }
     }
-}
-
-/// The `verbose_json` body of `transcript`.
-fn verbose(upload: &Upload, transcript: &Transcript) -> Value {
-    let mut body = json!({
-        "task": "transcribe",
-        "language": transcript.language,
-        "duration": transcript.duration_seconds,
-        "text": transcript.text,
-    });
-    if upload.segments {
-        let segments: Vec<Value> = transcript
-            .segments
-            .iter()
-            .enumerate()
-            .map(|(id, segment)| {
-                json!({
-                    "id": id,
-                    "start": segment.start,
-                    "end": segment.end,
-                    "text": segment.text,
-                })
-            })
-            .collect();
-        body["segments"] = Value::from(segments);
-    }
-    if upload.words {
-        let words: Vec<Value> = transcript
-            .words
-            .iter()
-            .map(|word| json!({ "word": word.word, "start": word.start, "end": word.end }))
-            .collect();
-        body["words"] = Value::from(words);
-    }
-    body
 }
 
 /// The error answer of a request the chain did not answer, naming the

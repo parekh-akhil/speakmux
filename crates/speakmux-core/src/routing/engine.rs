@@ -78,7 +78,10 @@
 //! has an attempt for each call, and a piece that fails is told to health
 //! and the selectors as a failed call is. An answer is told to them once,
 //! for the whole text, when every piece has answered: to health as an
-//! answer to a call that began with the first piece, and to the selectors
+//! answer to a call that began when the call that answered the last piece
+//! did, so that a cooldown that began while the target spoke its earlier
+//! pieces is ended by that answer (decision record 0005, point 5), and to
+//! the selectors
 //! with the time of the pieces added up, so that a target that speaks the
 //! text in pieces compares fairly with one that speaks it in one call. When
 //! the target gives up on a piece, the target has failed.
@@ -106,7 +109,22 @@
 //! has what the calls and waits before it left over. When it is over the
 //! chain goes to the next step. When the chain's deadline has passed the
 //! request ends with [`ChainError::Deadline`]; when the targets are used up
-//! before that, with [`ChainError::Exhausted`].
+//! before that, as the next section says.
+//!
+//! # When the targets are used up
+//!
+//! When every call that failed failed with the same code, the request ends
+//! with [`ChainError::AllFailed`] and that code: every target was out of
+//! quota, say, and the caller is told so (`provider_quota`), or every key
+//! was rejected (`provider_auth`). A call cut by a deadline
+//! counts as `provider_timeout`, and a target that failed between its
+//! pieces or whose pieces could not be joined counts as a failed call too.
+//! A refusal by the limits is no call: refusals beside failed calls that
+//! share a code leave the code standing. Any other mix ends the request
+//! with [`ChainError::Exhausted`]: the targets ran out. So does an
+//! `invalid_request` shared by every call: a provider's `invalid_request`
+//! lets the chain move on only when the target does not know its model,
+//! which is no fault of the request.
 //!
 //! # When only refusals ended the request
 //!
@@ -155,10 +173,11 @@ impl Chain {
     /// Returns [`ChainError::Stopped`] when a target failed and the fallback
     /// rule did not allow another to be tried, [`ChainError::Refused`] when
     /// no call was made and every target reached was refused by its limits,
-    /// [`ChainError::Exhausted`] when every target that could be tried
-    /// failed, [`ChainError::Deadline`] when the chain's deadline passed
-    /// first, and [`ChainError::WrongKind`] when the chain is a text-to-speech
-    /// chain.
+    /// [`ChainError::AllFailed`] when every target that could be tried
+    /// failed and the failed calls shared one code,
+    /// [`ChainError::Exhausted`] when they failed otherwise,
+    /// [`ChainError::Deadline`] when the chain's deadline passed first, and
+    /// [`ChainError::WrongKind`] when the chain is a text-to-speech chain.
     pub async fn transcribe(
         &self,
         request: SttRequest,
@@ -185,10 +204,11 @@ impl Chain {
     /// Returns [`ChainError::Stopped`] when a target failed and the fallback
     /// rule did not allow another to be tried, [`ChainError::Refused`] when
     /// no call was made and every target reached was refused by its limits,
-    /// [`ChainError::Exhausted`] when every target that could be tried
-    /// failed, [`ChainError::Deadline`] when the chain's deadline passed
-    /// first, and [`ChainError::WrongKind`] when the chain is a speech-to-text
-    /// chain.
+    /// [`ChainError::AllFailed`] when every target that could be tried
+    /// failed and the failed calls shared one code,
+    /// [`ChainError::Exhausted`] when they failed otherwise,
+    /// [`ChainError::Deadline`] when the chain's deadline passed first, and
+    /// [`ChainError::WrongKind`] when the chain is a speech-to-text chain.
     pub async fn synthesize(
         &self,
         request: TtsRequest,

@@ -1,9 +1,12 @@
 //! One request on its way through a chain: the loop of the engine.
 
+mod call;
+mod end;
 mod pieces;
 
 use std::time::Duration;
 
+use self::end::Failures;
 use self::pieces::Split;
 use tokio::time::Instant;
 
@@ -64,6 +67,8 @@ pub(super) struct Run<'a, P, T> {
     /// The first refusal by the limits, which ends a request in which no
     /// call was made.
     refused: Option<ProviderError>,
+    /// What the failed calls of the request have in common.
+    failures: Failures,
     skipped: Vec<Skipped<'a, P>>,
     /// The target being sent text in pieces, while it is.
     split: Option<Split>,
@@ -81,6 +86,7 @@ impl<'a, P, T> Run<'a, P, T> {
             attempts: Vec::new(),
             called: false,
             refused: None,
+            failures: Failures::None,
             skipped: Vec::new(),
             split: None,
         }
@@ -220,167 +226,6 @@ impl<'a, P, T> Run<'a, P, T> {
             self.refused = Some(refused.clone());
         }
         Some(refused)
-    }
-
-    /// Sends `call` to one target until it answers or no further call can
-    /// be made. The error is the one of the last call.
-    async fn call_with_retries(
-        &mut self,
-        pick: Pick<'a, P>,
-        window: Window,
-        call: &dyn Call<P, T>,
-    ) -> Result<T, ProviderError> {
-        let mut made = 0_u32;
-        loop {
-            let error = match self.call_once(pick, window, call).await {
-                Ok(value) => return Ok(value),
-                Err(error) => error,
-            };
-            made = made.saturating_add(1);
-            let left = window.end.saturating_duration_since(self.now);
-            let Some(wait) = self.chain.retry.next_wait(made, &error, left, self.jitter) else {
-                return Err(error);
-            };
-            tokio::time::sleep(wait).await;
-            self.now = Instant::now();
-            // The policy gives only a wait shorter than `left`, but a timer
-            // ends on a whole millisecond and may end late. No call starts
-            // when the step's time is over.
-            if self.now >= window.end {
-                return Err(error);
-            }
-        }
-    }
-
-    /// Makes one call, cut when the time of `window` is over, and records
-    /// how it went: in the trace, and with health and the selectors. They
-    /// get the latency of an answer; of a failure the error, or the whole
-    /// time of the step and whether the error says it is the provider's
-    /// fault; and of a call that was cut the time it was given and the
-    /// whole time of the step.
-    ///
-    /// A call for one piece of text in pieces differs in two ways. Its
-    /// answer is not told to health or the selectors: its latency is added
-    /// to the time of the target's pieces, which they hear of once the whole
-    /// text is spoken. And a cut counts as a cut of the whole text: with the
-    /// time the target had, and the moment, when its first piece started.
-    async fn call_once(
-        &mut self,
-        pick: Pick<'a, P>,
-        window: Window,
-        call: &dyn Call<P, T>,
-    ) -> Result<T, ProviderError> {
-        let began = self.now;
-        self.called = true;
-        let had = window.end.saturating_duration_since(began);
-        let calling = call.call(pick.provider, &pick.id.model);
-        let ended = tokio::time::timeout_at(window.end, calling).await;
-        self.now = Instant::now();
-        let latency = self.now.saturating_duration_since(began);
-        let result = match ended {
-            Ok(Ok(value)) => {
-                match &mut self.split {
-                    Some(split) => split.spent = split.spent.saturating_add(latency),
-                    None => {
-                        self.chain.health.record_success(pick.id, began, self.now);
-                        answered(pick, latency);
-                    }
-                }
-                Ok(value)
-            }
-            Ok(Err(error)) => {
-                self.failed(pick, window, &error, began);
-                Err(error)
-            }
-            Err(_) => {
-                let (had, began) = self
-                    .split
-                    .map_or((had, began), |split| (split.had, split.began));
-                self.cut(pick, window, had, began);
-                Err(cut_by_the_deadline())
-            }
-        };
-        self.attempts.push(Attempt {
-            target: pick.id.clone(),
-            outcome: result.as_ref().map(|_| ()).map_err(ProviderError::code),
-            latency,
-        });
-        result
-    }
-
-    /// Tells health and the selectors that a call to the target of `pick`,
-    /// which began at `began` and was given `had`, was cut.
-    fn cut(&self, pick: Pick<'a, P>, window: Window, had: Duration, began: Instant) {
-        let health = &self.chain.health;
-        health.record_cut(pick.id, had, window.whole, began, self.now);
-        pick.step.selector.record_cut(pick.key, had, window.whole);
-        pick.written.selector.record_cut(pick.id, had, window.whole);
-    }
-
-    /// Tells health and the selectors that the target of `pick` failed with
-    /// `error`, in a call that began at `began`: the error, the whole time
-    /// of the step and whether the error says it is the provider's fault.
-    fn failed(&self, pick: Pick<'a, P>, window: Window, error: &ProviderError, began: Instant) {
-        self.chain
-            .health
-            .record_failure(pick.id, error, began, self.now);
-        let fault = error.is_providers_fault();
-        pick.step
-            .selector
-            .record_failure(pick.key, window.whole, fault);
-        pick.written
-            .selector
-            .record_failure(pick.id, window.whole, fault);
-    }
-
-    /// After the last step: if no call was made because every target that
-    /// was not refused is cooling down, one of them is tried after all,
-    /// within the time of its step; then the request is over.
-    async fn after_the_last_step(mut self) -> Result<Routed<T>, ChainError> {
-        if !self.called
-            && self.now < self.end
-            && let Some(pick) = self.soonest()
-        {
-            let window = self.window(pick.step);
-            if let Some(routed) = self.attempt(pick, window).await? {
-                return Ok(routed);
-            }
-        }
-        Err(self.out())
-    }
-
-    /// Among the skipped targets that the health tracker holds to be worth
-    /// a try, the one whose cooldown ends soonest; the earliest in the
-    /// chain when two end together.
-    fn soonest(&self) -> Option<Pick<'a, P>> {
-        self.skipped
-            .iter()
-            .filter(|skipped| skipped.state.worth_a_try())
-            .min_by_key(|skipped| skipped.until)
-            .map(|skipped| skipped.pick)
-    }
-
-    /// The error of a request that got no answer and was not stopped. When
-    /// no call was made, every attempt is a refusal by the limits, and the
-    /// first refusal is the end of the request.
-    fn out(self) -> ChainError {
-        if !self.called
-            && let Some(error) = self.refused
-        {
-            return ChainError::Refused {
-                error,
-                attempts: self.attempts,
-            };
-        }
-        if self.now >= self.end {
-            ChainError::Deadline {
-                attempts: self.attempts,
-            }
-        } else {
-            ChainError::Exhausted {
-                attempts: self.attempts,
-            }
-        }
     }
 }
 

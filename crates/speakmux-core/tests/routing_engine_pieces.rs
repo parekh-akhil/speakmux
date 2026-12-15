@@ -89,7 +89,8 @@ async fn a_target_too_slow_for_the_whole_text_is_set_aside() {
     for request_number in 1..=3 {
         assert!(!cooling(&chain), "before request {request_number}");
         let error = chain.synthesize(request(&ten()), &FULL).await.unwrap_err();
-        assert!(matches!(error, ChainError::Exhausted { .. }), "{error:?}");
+        assert!(matches!(error, ChainError::AllFailed { .. }), "{error:?}");
+        assert_eq!(error.code(), "provider_timeout");
         assert_eq!(
             error.attempts().last().unwrap().outcome,
             Err("provider_timeout")
@@ -120,6 +121,44 @@ async fn a_target_stopped_between_pieces_is_judged_as_cut() {
 
     assert_eq!(slow.heard().len(), 12);
     assert!(cooling(&chain));
+}
+
+/// A target that speaks text in pieces is told to health as an answer once,
+/// dated to the start of the call that answered its last piece. So a
+/// failure cooldown that began while it spoke is ended by a later piece
+/// that answered: pieces 2, 4 and 6 each fail once and answer when sent
+/// again, and the third failure (`failure_threshold`) starts a cooldown
+/// that the answer to piece 6 ends.
+#[tokio::test(start_paused = true)]
+async fn a_cooldown_that_began_during_the_pieces_is_ended_by_a_later_piece() {
+    let transport = || fail(ErrorKind::Transport);
+    let script = [
+        ok(),
+        transport(),
+        ok(),
+        ok(),
+        transport(),
+        ok(),
+        ok(),
+        transport(),
+        ok(),
+    ];
+    let speaker = Speaker::new(script);
+    let chain = one_step(
+        &["a/v"],
+        Strategy::Ordered,
+        None,
+        &built(&[("a", &speaker)], 10),
+    );
+
+    let routed = chain
+        .synthesize(request(&["Aaaa bbbb."; 6].join(" ")), &FULL)
+        .await
+        .unwrap();
+
+    assert_eq!(routed.attempts.len(), 9);
+    assert_eq!(speaker.heard().len(), 9);
+    assert!(!cooling(&chain));
 }
 
 /// The `latency` strategy gets one time per target per request: for text in

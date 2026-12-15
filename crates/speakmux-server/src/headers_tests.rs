@@ -47,9 +47,15 @@ fn no_attempt_gives_an_empty_value() {
     assert_eq!(attempts_value(&[]), "");
 }
 
+/// A model of `parts` parts of 32 characters, each an ordinary name, so it
+/// is shown.
+fn long_model(parts: usize) -> String {
+    vec!["abcdefghijklmnopqrstuvwxyz012345"; parts].join("/")
+}
+
 #[test]
 fn a_long_value_is_cut_with_the_count_of_the_attempts_left_out() {
-    let model = "m".repeat(90);
+    let model = long_model(3);
     let attempts: Vec<Attempt> = (0..40)
         .map(|place| {
             let provider = if place % 2 == 0 { "a" } else { "b" };
@@ -60,10 +66,62 @@ fn a_long_value_is_cut_with_the_count_of_the_attempts_left_out() {
     let value = attempts_value(&attempts);
 
     let (shown, more) = value.rsplit_once(", +").unwrap();
-    assert!(shown.len() <= MAX_ATTEMPTS_LENGTH, "{}", shown.len());
     let written = shown.split(", ").count();
     assert_eq!(more, format!("{} more", 40 - written));
+    assert!(shown.split(", ").all(|entry| entry.contains(&model)));
     assert!(HeaderValue::from_str(&value).is_ok());
+}
+
+/// Whatever the number of attempts and the length of their names, the
+/// value with its count of what was left out holds at most
+/// `MAX_ATTEMPTS_LENGTH` bytes.
+#[test]
+fn the_value_with_its_count_never_passes_the_cap() {
+    for parts in 1..=6 {
+        let model = long_model(parts);
+        for count in [1, 5, 9, 10, 11, 12, 13, 50, 99, 100, 101, 999, 1000, 1001] {
+            let attempts: Vec<Attempt> = (0..count)
+                .map(|place| attempt(&format!("p{}", place % 7), 0, &model, "provider_error"))
+                .collect();
+
+            let value = attempts_value(&attempts);
+
+            assert!(
+                value.len() <= MAX_ATTEMPTS_LENGTH,
+                "{parts} {count}: {}",
+                value.len()
+            );
+            let fits = attempts.len() * (model.len() + 20) < MAX_ATTEMPTS_LENGTH / 2;
+            assert!(!fits || !value.contains(" more"), "{value}");
+        }
+    }
+}
+
+/// A model that may not be shown, because it could be a key written in the
+/// wrong place, is named by a fixed placeholder in every header.
+#[test]
+fn a_model_that_may_not_be_shown_is_replaced_in_every_header() {
+    let secret = "sk-ZQ_SECRET.0123456789";
+    let attempts = vec![
+        attempt("a", 0, secret, "provider_auth"),
+        attempt("b", 0, secret, "ok"),
+    ];
+    let routed = Routed {
+        value: (),
+        target: attempts[1].target.clone(),
+        attempts,
+        latency: Duration::from_millis(5),
+    };
+
+    let response = answered("done".into_response(), &routed);
+
+    let header = |name: HeaderName| response.headers()[name].to_str().unwrap().to_owned();
+    assert_eq!(
+        header(ATTEMPTS),
+        format!("a/{HIDDEN_MODEL} provider_auth, b/{HIDDEN_MODEL} ok")
+    );
+    assert_eq!(header(MODEL), HIDDEN_MODEL);
+    assert!(HeaderValue::from_str(HIDDEN_MODEL).is_ok());
 }
 
 #[test]

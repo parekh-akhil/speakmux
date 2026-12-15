@@ -181,6 +181,14 @@ async fn the_recorded_verbose_answer_has_a_language_a_duration_and_a_segment() {
     assert_eq!(transcript.segments[0].start, 0.0);
     assert_eq!(transcript.segments[0].end, 12.62);
     assert!(transcript.text.contains("speech recognition"));
+    let segment = &transcript.segments[0];
+    assert_eq!(segment.seek, Some(0));
+    let tokens = segment.tokens.as_deref().unwrap();
+    assert_eq!((tokens.len(), tokens[0], tokens[26]), (27, 50365, 50996));
+    assert_eq!(segment.temperature, Some(0.0));
+    assert_eq!(segment.avg_logprob, Some(-0.102_424_376));
+    assert_eq!(segment.compression_ratio, Some(1.383_928_5));
+    assert_eq!(segment.no_speech_prob, Some(0.000_021_636_486));
 }
 
 #[tokio::test]
@@ -198,6 +206,11 @@ async fn the_recorded_word_timings_cover_every_word_in_order() {
     assert_eq!(transcript.words[0].start, 0.48);
     assert_eq!(transcript.words[24].end, 12.2);
     assert_eq!(transcript.segments.len(), 1);
+    assert_eq!(transcript.segments[0].seek, Some(0));
+    assert_eq!(
+        transcript.segments[0].no_speech_prob,
+        Some(0.000_021_636_486)
+    );
 }
 
 #[tokio::test]

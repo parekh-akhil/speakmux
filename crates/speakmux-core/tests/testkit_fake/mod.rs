@@ -144,6 +144,7 @@ impl SttProvider for Fake {
                     start: seconds(item, "start"),
                     end: seconds(item, "end"),
                     text: text(item, "text"),
+                    ..Segment::default()
                 })
                 .collect(),
             words: items(&answer, "words")
