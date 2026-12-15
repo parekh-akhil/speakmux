@@ -70,7 +70,12 @@ impl Running {
 
     /// The server of `text`, with the environment of the tests.
     pub async fn start(text: &str) -> Self {
-        let state = state(text, &env(&[])).await;
+        Self::start_with(text, &env(&[])).await
+    }
+
+    /// The server of `text`, with the environment `env`.
+    pub async fn start_with(text: &str, env: &BTreeMap<String, String>) -> Self {
+        let state = state(text, env).await;
         Self::serve(&state, app(state.clone())).await
     }
 

@@ -8,7 +8,7 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::header;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use speakmux_core::config::ServerConfig;
@@ -16,13 +16,13 @@ use speakmux_core::routing::chain::{Chain, Direct};
 
 use crate::auth::{GatewayKeys, require_key};
 use crate::error::{ApiError, Code};
+use crate::headers;
 use crate::log::log_request;
+use crate::stt::{TRANSCRIPTIONS, transcriptions};
 
 /// The path of the health check, which needs no key.
 pub const HEALTH: &str = "/health";
 
-const NOT_FOUND: &str = "no endpoint of the gateway has this path";
-const METHOD_NOT_ALLOWED: &str = "the endpoint of this path does not answer this method";
 const TOO_LARGE: &str = "the request body is larger than `max_request_bytes`";
 
 /// What every request of a running server shares: the chains built at
@@ -93,15 +93,20 @@ impl std::fmt::Debug for AppState {
 /// The application of `state`.
 ///
 /// A request goes through, in order: the request log line ([`log`](crate::log)),
+/// the routing headers every answer carries ([`headers`](crate::headers)),
 /// the gateway key check while authentication is on ([`auth`](crate::auth)),
 /// the body limit, then its route. A body whose `Content-Length` is over
 /// `max_request_bytes` is refused with 413 before it is read; a body sent
 /// without a length is held to the same limit by every extractor that reads
 /// it. A path no route has gets 404 and a method its route does not answer
 /// 405, both in the OpenAI error shape.
+///
+/// The endpoints: `GET /health` and `POST /v1/audio/transcriptions`
+/// ([`stt`](crate::stt)).
 pub fn app(state: AppState) -> Router {
     let mut router = Router::new()
         .route(HEALTH, get(health))
+        .route(TRANSCRIPTIONS, post(transcriptions))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(DefaultBodyLimit::max(state.0.max_body))
@@ -113,6 +118,7 @@ pub fn app(state: AppState) -> Router {
         ));
     }
     router
+        .layer(middleware::map_response(headers::always))
         .layer(middleware::from_fn(log_request))
         .with_state(state)
 }
@@ -122,11 +128,11 @@ async fn health() -> Json<Value> {
 }
 
 async fn not_found() -> ApiError {
-    ApiError::new(Code::NotFound, NOT_FOUND)
+    ApiError::of(Code::NotFound)
 }
 
 async fn method_not_allowed() -> ApiError {
-    ApiError::new(Code::MethodNotAllowed, METHOD_NOT_ALLOWED)
+    ApiError::of(Code::MethodNotAllowed)
 }
 
 /// Refuses a request whose `Content-Length` is over `max_request_bytes`

@@ -37,7 +37,7 @@ async fn a_body_over_the_limit_is_refused_before_it_is_read() {
     let server = Running::start(&config("")).await;
     let post = |length: usize| {
         client()
-            .post(server.url("/v1/audio/transcriptions"))
+            .post(server.url("/v1/zq-nothing"))
             .header("authorization", bearer())
             .body(vec![b'x'; length])
             .send()

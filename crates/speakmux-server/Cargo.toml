@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 axum.workspace = true
+bytes.workspace = true
 serde_json.workspace = true
 speakmux-core = { path = "../speakmux-core" }
 speakmux-providers = { path = "../speakmux-providers" }
@@ -21,4 +22,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 reqwest.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+# The recordings of the providers and the server that replays them.
+speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
+wiremock.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread", "sync", "time"] }

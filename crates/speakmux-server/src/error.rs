@@ -5,7 +5,8 @@
 //! ```
 //!
 //! Each [`Code`] has its HTTP status and its `type` in one table
-//! ([`Code::status`] and [`Code::kind`]), and every error answer of the
+//! ([`Code::status`] and [`Code::kind`]) and a fixed message for an answer
+//! that has none of its own case ([`ApiError::of`]), and every error answer of the
 //! server is an [`ApiError`] of one of them. The `message` is fixed text
 //! chosen by the server for the case: it never repeats anything of the
 //! request, a key, or what a provider said.
@@ -14,30 +15,108 @@ use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
+use speakmux_core::routing::trace::ChainError;
+use speakmux_core::speech::ErrorKind;
 
 /// The stable code of an error answer, the `code` field of its body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Code {
     /// The request carries no gateway key, or one that is not valid.
     InvalidApiKey,
-    /// The request body is larger than `max_request_bytes`.
+    /// The `model` names neither a chain nor a `provider/model` the gateway
+    /// serves on the request's side.
+    ModelNotFound,
+    /// The request cannot be read, lacks a field or has a field with a
+    /// value the endpoint does not take; or a provider refused it as
+    /// malformed.
+    InvalidRequest,
+    /// The audio format is not one the gateway or the model takes.
+    UnsupportedFormat,
+    /// The model does not support the language of the request.
+    UnsupportedLanguage,
+    /// The model does not offer what the request asks for.
+    UnsupportedCapability,
+    /// The `model` names a chain of the other kind.
+    ChainKindMismatch,
+    /// The request body is larger than `max_request_bytes`, or the input is
+    /// over a limit of every target that was tried.
     InputTooLarge,
+    /// A provider's quota or rate limit was reached.
+    ProviderQuota,
+    /// A provider refused the gateway's key for it.
+    ProviderAuth,
+    /// A provider failed, could not be reached or gave an answer that
+    /// cannot be used.
+    ProviderError,
+    /// Every target of the chain failed or was set aside.
+    ChainExhausted,
+    /// No target answered before the deadline.
+    ProviderTimeout,
     /// No endpoint has the path of the request.
     NotFound,
     /// The endpoint of the path does not answer the method of the request.
     MethodNotAllowed,
 }
 
+const INVALID: &str = "invalid_request_error";
+const API: &str = "api_error";
+
+/// The status, the `type` and the code as written of each code: the one
+/// table of the server.
+fn table(code: Code) -> (StatusCode, &'static str, &'static str) {
+    use StatusCode as S;
+    match code {
+        Code::InvalidApiKey => (S::UNAUTHORIZED, "authentication_error", "invalid_api_key"),
+        Code::ModelNotFound => (S::NOT_FOUND, INVALID, "model_not_found"),
+        Code::InvalidRequest => (S::BAD_REQUEST, INVALID, "invalid_request"),
+        Code::UnsupportedFormat => (S::BAD_REQUEST, INVALID, "unsupported_format"),
+        Code::UnsupportedLanguage => (S::BAD_REQUEST, INVALID, "unsupported_language"),
+        Code::UnsupportedCapability => (S::BAD_REQUEST, INVALID, "unsupported_capability"),
+        Code::ChainKindMismatch => (S::BAD_REQUEST, INVALID, "chain_kind_mismatch"),
+        Code::InputTooLarge => (S::PAYLOAD_TOO_LARGE, INVALID, "input_too_large"),
+        Code::ProviderQuota => (S::TOO_MANY_REQUESTS, "rate_limit_error", "provider_quota"),
+        Code::ProviderAuth => (S::BAD_GATEWAY, API, "provider_auth"),
+        Code::ProviderError => (S::BAD_GATEWAY, API, "provider_error"),
+        Code::ChainExhausted => (S::SERVICE_UNAVAILABLE, API, "chain_exhausted"),
+        Code::ProviderTimeout => (S::GATEWAY_TIMEOUT, API, "provider_timeout"),
+        Code::NotFound => (S::NOT_FOUND, INVALID, "not_found"),
+        Code::MethodNotAllowed => (S::METHOD_NOT_ALLOWED, INVALID, "method_not_allowed"),
+    }
+}
+
+/// The fixed message of each code, for an answer that has no message of
+/// its own case: the answer to a request a chain did not answer.
+fn message(code: Code) -> &'static str {
+    match code {
+        Code::InvalidApiKey => "the request carries no valid gateway key",
+        Code::ModelNotFound => {
+            "`model` is neither a chain nor a `provider/model` this gateway serves for this \
+             endpoint"
+        }
+        Code::InvalidRequest => "the provider refused the request as invalid",
+        Code::UnsupportedFormat => "the audio format is not supported by the model",
+        Code::UnsupportedLanguage => "the language is not supported by the model",
+        Code::UnsupportedCapability => "the model does not offer what the request asks for",
+        Code::ChainKindMismatch => {
+            "`model` names a chain of the other kind: speech to text for text to speech, or the \
+             other way round"
+        }
+        Code::InputTooLarge => "the input is larger than the model accepts",
+        Code::ProviderQuota => "the provider's quota or rate limit was reached",
+        Code::ProviderAuth => "the provider refused the gateway's key for it",
+        Code::ProviderError => "the provider failed to answer the request",
+        Code::ChainExhausted => "every target of the model failed or is set aside for now",
+        Code::ProviderTimeout => "no target of the model answered before the deadline",
+        Code::NotFound => "no endpoint of the gateway has this path",
+        Code::MethodNotAllowed => "the endpoint of this path does not answer this method",
+    }
+}
+
 impl Code {
     /// The code as it is written in the body.
     #[must_use]
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::InvalidApiKey => "invalid_api_key",
-            Self::InputTooLarge => "input_too_large",
-            Self::NotFound => "not_found",
-            Self::MethodNotAllowed => "method_not_allowed",
-        }
+        table(self).2
     }
 
     /// The HTTP status of an answer with this code.
@@ -51,15 +130,39 @@ impl Code {
     pub fn kind(self) -> &'static str {
         table(self).1
     }
-}
 
-/// The status and `type` of each code: the one table of the server.
-fn table(code: Code) -> (StatusCode, &'static str) {
-    match code {
-        Code::InvalidApiKey => (StatusCode::UNAUTHORIZED, "authentication_error"),
-        Code::InputTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "invalid_request_error"),
-        Code::NotFound => (StatusCode::NOT_FOUND, "invalid_request_error"),
-        Code::MethodNotAllowed => (StatusCode::METHOD_NOT_ALLOWED, "invalid_request_error"),
+    /// The code of a request a chain did not answer: the code of the
+    /// provider's error or of the refusal for a request that was stopped or
+    /// refused, `chain_exhausted`, `provider_timeout`, or
+    /// `chain_kind_mismatch`.
+    #[must_use]
+    pub fn of_chain(error: &ChainError) -> Self {
+        match error {
+            ChainError::Stopped { error, .. } | ChainError::Refused { error, .. } => {
+                Self::of_kind(error.kind())
+            }
+            ChainError::Exhausted { .. } => Self::ChainExhausted,
+            ChainError::Deadline { .. } => Self::ProviderTimeout,
+            ChainError::WrongKind { .. } => Self::ChainKindMismatch,
+        }
+    }
+
+    /// The code of a provider error of `kind`: the same as
+    /// [`ProviderError::code`](speakmux_core::speech::ProviderError::code).
+    fn of_kind(kind: ErrorKind) -> Self {
+        match kind {
+            ErrorKind::Auth => Self::ProviderAuth,
+            ErrorKind::Quota => Self::ProviderQuota,
+            ErrorKind::Timeout => Self::ProviderTimeout,
+            ErrorKind::UnsupportedCapability => Self::UnsupportedCapability,
+            ErrorKind::UnsupportedLanguage => Self::UnsupportedLanguage,
+            ErrorKind::UnsupportedFormat => Self::UnsupportedFormat,
+            ErrorKind::InputTooLarge => Self::InputTooLarge,
+            ErrorKind::InvalidRequest => Self::InvalidRequest,
+            ErrorKind::Transport | ErrorKind::InvalidResponse | ErrorKind::Upstream => {
+                Self::ProviderError
+            }
+        }
     }
 }
 
@@ -73,7 +176,8 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    /// An answer with `code` and the fixed `message`, naming no field.
+    /// An answer with `code` and the fixed `message` of the case, naming no
+    /// field.
     #[must_use]
     pub fn new(code: Code, message: &'static str) -> Self {
         Self {
@@ -81,6 +185,13 @@ impl ApiError {
             message,
             param: None,
         }
+    }
+
+    /// An answer with `code` and the code's own fixed message, naming no
+    /// field: the answer to a request a chain did not answer.
+    #[must_use]
+    pub fn of(code: Code) -> Self {
+        Self::new(code, message(code))
     }
 
     /// The same answer naming `param`, the field of the request at fault.
@@ -123,36 +234,5 @@ impl IntoResponse for ApiError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_code_has_its_status_and_type() {
-        let expected = [
-            (
-                Code::InvalidApiKey,
-                401,
-                "authentication_error",
-                "invalid_api_key",
-            ),
-            (
-                Code::InputTooLarge,
-                413,
-                "invalid_request_error",
-                "input_too_large",
-            ),
-            (Code::NotFound, 404, "invalid_request_error", "not_found"),
-            (
-                Code::MethodNotAllowed,
-                405,
-                "invalid_request_error",
-                "method_not_allowed",
-            ),
-        ];
-        for (code, status, kind, name) in expected {
-            assert_eq!(code.status().as_u16(), status, "{code:?}");
-            assert_eq!(code.kind(), kind, "{code:?}");
-            assert_eq!(code.as_str(), name, "{code:?}");
-        }
-    }
-}
+#[path = "error_tests.rs"]
+mod tests;

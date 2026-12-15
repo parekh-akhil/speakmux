@@ -13,6 +13,9 @@
 //!
 //! - `GET /health` answers `{"status":"ok"}`, without a key, so that a
 //!   process supervisor can check the server.
+//! - `POST /v1/audio/transcriptions` transcribes a clip through a chain or
+//!   a `provider/model`, as the OpenAI API does ([`stt`]), with headers
+//!   that say how the request was routed ([`headers`]).
 //! - Every other request needs a gateway key while authentication is on
 //!   ([`auth`]).
 //! - A body over `max_request_bytes`, a path no endpoint has and a method
@@ -25,8 +28,11 @@
 mod app;
 pub mod auth;
 pub mod error;
+pub mod headers;
 pub mod log;
+mod model;
 mod start;
+pub mod stt;
 
 use std::fmt;
 use std::future::Future;
