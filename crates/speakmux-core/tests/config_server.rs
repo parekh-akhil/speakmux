@@ -36,6 +36,12 @@ fn the_defaults_are_those_of_the_record() {
     assert_eq!(server.default_speech_format, AudioFormat::Wav);
     assert_eq!(server.direct_deadline_ms, 30_000);
     assert_eq!(server.direct_deadline(), Duration::from_secs(30));
+    assert_eq!(server.header_read_timeout_ms, 10_000);
+    assert_eq!(server.header_read_timeout(), Duration::from_secs(10));
+    assert_eq!(server.body_read_timeout_ms, 60_000);
+    assert_eq!(server.body_read_timeout(), Duration::from_secs(60));
+    assert_eq!(server.shutdown_grace_ms, 10_000);
+    assert_eq!(server.shutdown_grace(), Duration::from_secs(10));
     assert!(!server.log_provider_messages);
     assert_eq!(
         server.auth,
@@ -60,7 +66,8 @@ fn absent_sections_have_their_defaults() {
 fn every_field_can_be_written() {
     let text = "[server]\nlisten = \"0.0.0.0:9000\"\nmax_request_bytes = 1024\n\
                 default_speech_format = \"pcm\"\ndirect_deadline_ms = 5000\n\
-                log_provider_messages = true\n\n[server.auth]\nenabled = true\n\
+                header_read_timeout_ms = 2000\nbody_read_timeout_ms = 3000\n\
+                shutdown_grace_ms = 4000\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
                 keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n\
                 max_pieces = 7\n";
 
@@ -74,6 +81,9 @@ fn every_field_can_be_written() {
         AudioFormat::from_name("pcm").unwrap()
     );
     assert_eq!(server.direct_deadline_ms, 5000);
+    assert_eq!(server.header_read_timeout_ms, 2000);
+    assert_eq!(server.body_read_timeout_ms, 3000);
+    assert_eq!(server.shutdown_grace_ms, 4000);
     assert!(server.log_provider_messages);
     assert!(server.auth.enabled);
     let names: Vec<&str> = server.auth.keys.iter().map(|key| key.name()).collect();
@@ -93,6 +103,9 @@ fn the_fields_are_listed_as_the_file_writes_them() {
             ("max_request_bytes", "26214400".to_owned()),
             ("default_speech_format", "\"wav\"".to_owned()),
             ("direct_deadline_ms", "30000".to_owned()),
+            ("header_read_timeout_ms", "10000".to_owned()),
+            ("body_read_timeout_ms", "60000".to_owned()),
+            ("shutdown_grace_ms", "10000".to_owned()),
             ("log_provider_messages", "false".to_owned()),
         ]
     );
@@ -149,14 +162,29 @@ fn max_request_bytes_is_from_one_kib_to_one_gib() {
     }
 }
 
+/// A field of `[server]` that holds milliseconds.
+type Millis = fn(&ServerConfig) -> u64;
+
 #[test]
-fn direct_deadline_ms_has_the_range_of_every_time() {
-    let config = loaded(&server(&format!("direct_deadline_ms = {MAX_MILLIS}")));
-    assert_eq!(config.server.direct_deadline_ms, MAX_MILLIS);
-    for refused in ["0".to_owned(), (MAX_MILLIS + 1).to_string()] {
-        let text = server(&format!("direct_deadline_ms = {refused}"));
-        let error = single(&text, ConfigErrorKind::OutOfRange, 2);
-        assert!(error.message.contains("`direct_deadline_ms`"), "{error}");
+fn every_time_of_the_server_has_the_range_of_every_time() {
+    let times: [(&str, Millis); 4] = [
+        ("direct_deadline_ms", |server| server.direct_deadline_ms),
+        ("header_read_timeout_ms", |server| {
+            server.header_read_timeout_ms
+        }),
+        ("body_read_timeout_ms", |server| server.body_read_timeout_ms),
+        ("shutdown_grace_ms", |server| server.shutdown_grace_ms),
+    ];
+    for (name, value) in times {
+        for allowed in [1, MAX_MILLIS] {
+            let config = loaded(&server(&format!("{name} = {allowed}")));
+            assert_eq!(value(&config.server), allowed, "{name}");
+        }
+        for refused in ["0".to_owned(), (MAX_MILLIS + 1).to_string()] {
+            let text = server(&format!("{name} = {refused}"));
+            let error = single(&text, ConfigErrorKind::OutOfRange, 2);
+            assert!(error.message.contains(&format!("`{name}`")), "{error}");
+        }
     }
 }
 

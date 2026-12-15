@@ -68,28 +68,35 @@ fn a_long_value_is_cut_with_the_count_of_the_attempts_left_out() {
 
 #[test]
 fn the_answering_target_is_named_without_its_key_number() {
-    let attempts = [
+    let attempts = vec![
         attempt("a", 0, "m", "provider_auth"),
         attempt("groq", 1, "whisper-large-v3", "ok"),
+        attempt("groq", 1, "whisper-large-v3", "ok"),
     ];
+    let routed = Routed {
+        value: (),
+        target: attempts[2].target.clone(),
+        attempts,
+        latency: Duration::from_millis(2468),
+    };
 
-    let response = routed("done".into_response(), &attempts);
+    let response = answered("done".into_response(), &routed);
 
     let header = |name: HeaderName| response.headers()[name].to_str().unwrap().to_owned();
     assert_eq!(
         header(ATTEMPTS),
-        "a/m provider_auth, groq/whisper-large-v3 ok"
+        "a/m provider_auth, groq/whisper-large-v3 ok x2"
     );
     assert_eq!(header(PROVIDER), "groq");
     assert_eq!(header(MODEL), "whisper-large-v3");
-    assert_eq!(header(LATENCY_MS), "1234");
+    assert_eq!(header(LATENCY_MS), "2468");
 }
 
 #[test]
 fn a_request_without_an_answer_names_no_provider() {
     let attempts = [attempt("a", 0, "m", "provider_auth")];
 
-    let response = routed("failed".into_response(), &attempts);
+    let response = tried("failed".into_response(), &attempts);
 
     assert_eq!(response.headers()[ATTEMPTS], "a/m provider_auth");
     for name in [PROVIDER, MODEL, LATENCY_MS] {

@@ -19,6 +19,13 @@
 //! whether the two lengths are equal is a constant-time comparison of its
 //! own, combined with the other. What the time can tell is the length of
 //! the key sent, which the sender knows.
+//!
+//! The time may also reveal the length of a gateway key, never its
+//! content: the comparison runs over a buffer of the gateway key's length,
+//! so a sender who measures answers closely enough could learn how long
+//! each key is. That is accepted because a gateway key is meant to be long
+//! and random: knowing its length leaves every one of its characters to be
+//! guessed, and no answer says how many of them were right.
 
 use std::fmt;
 use std::sync::Arc;

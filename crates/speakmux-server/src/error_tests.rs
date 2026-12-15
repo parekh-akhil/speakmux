@@ -47,6 +47,7 @@ fn every_code_has_its_status_and_type() {
         (Code::ProviderTimeout, 504, "api_error", "provider_timeout"),
         (Code::NotFound, 404, invalid, "not_found"),
         (Code::MethodNotAllowed, 405, invalid, "method_not_allowed"),
+        (Code::RequestTimeout, 408, invalid, "request_timeout"),
     ];
     for (code, status, kind, name) in expected {
         assert_eq!(code.status().as_u16(), status, "{code:?}");

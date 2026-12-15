@@ -176,6 +176,7 @@ impl<'a, P, T> Run<'a, P, T> {
         window: Window,
     ) -> Result<Option<Routed<T>>, ChainError> {
         let call = self.call;
+        let first = self.attempts.len();
         let result = match call.pieces(&pick.written.limits, &self.chain.chunking) {
             Some(pieces) => self.in_pieces(pick, window, pieces).await,
             None => self.call_with_retries(pick, window, call).await,
@@ -184,6 +185,7 @@ impl<'a, P, T> Run<'a, P, T> {
             Ok(value) => Ok(Some(Routed {
                 value,
                 target: pick.id.clone(),
+                latency: answered_time(&self.attempts[first..]),
                 attempts: std::mem::take(&mut self.attempts),
             })),
             Err(error) => match self.chain.fallback.after(&error) {
@@ -380,6 +382,16 @@ impl<'a, P, T> Run<'a, P, T> {
             }
         }
     }
+}
+
+/// The time of the calls among `attempts` that answered, added up: the
+/// attempts of the one target that answered, from its first call on.
+fn answered_time(attempts: &[Attempt]) -> Duration {
+    attempts
+        .iter()
+        .filter(|attempt| attempt.outcome.is_ok())
+        .map(|attempt| attempt.latency)
+        .fold(Duration::ZERO, Duration::saturating_add)
 }
 
 /// Tells the selectors that the target of `pick` answered in `latency`.

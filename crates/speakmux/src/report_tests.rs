@@ -386,3 +386,27 @@ fn a_model_that_may_be_a_secret_is_not_printed() {
         ]
     );
 }
+
+/// A chain step's target prints its model the same way: a model that may
+/// be a secret is replaced in the step too.
+#[test]
+fn a_step_target_whose_model_may_be_a_secret_is_not_printed() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!(
+        "[providers.local]\nkind = \"openai_compatible\"\n\
+         base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n\
+         stt_models = [\"m-1\", \"{key}\"]\n\n\
+         [chains.listen]\nkind = \"stt\"\ndeadline_ms = 1000\n\n\
+         [[chains.listen.steps]]\ntargets = [\"local/{key}\", \"local/m-1\"]\n"
+    );
+
+    let report = report_of(&text, &set(&[]));
+
+    assert!(!report.contains("gsk_"), "{report}");
+    let lines: Vec<&str> = report.lines().map(str::trim).collect();
+    assert!(
+        lines.contains(&"local/(a model not shown because it may be a secret): 1 key (env:A)"),
+        "{report}"
+    );
+    assert!(lines.contains(&"local/m-1: 1 key (env:A)"), "{report}");
+}

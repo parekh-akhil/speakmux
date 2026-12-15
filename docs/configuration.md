@@ -264,7 +264,15 @@ How the gateway listens and answers.
 | `max_request_bytes` | `26214400` | 1024 (1 KiB) to 1073741824 (1 GiB) | The largest request body accepted, in bytes. The default is 25 MiB |
 | `default_speech_format` | `"wav"` | `"wav"`, `"mp3"`, `"flac"`, `"ogg"`, `"opus"`, `"webm"`, `"m4a"`, `"pcm"` | The audio format of speech when a request names none |
 | `direct_deadline_ms` | `30000` | 1 to 86400000 | The deadline of a request that names `provider/model` directly, not a chain |
+| `header_read_timeout_ms` | `10000` | 1 to 86400000 | How long a client has to send the headers of a request. A connection whose request headers have not all arrived by then is closed without an answer, while the gateway runs and while it stops |
+| `body_read_timeout_ms` | `60000` | 1 to 86400000 | How long reading the body of one request may take, from the moment the gateway starts reading it. A request whose body has not all arrived by then gets 408 `request_timeout` and its connection is closed. Raise it when large clips come over slow links |
+| `shutdown_grace_ms` | `10000` | 1 to 86400000 | How long requests in progress may still take once the gateway is told to stop (Ctrl+C). After that the connections left are closed and the gateway stops |
 | `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer |
+
+The gateway binds `listen` before it asks any provider for its voices, so an address it cannot
+listen on (a port another program holds, for example) stops it at once; it takes no connection
+until every chain is built. On Ctrl+C it takes no new connection and gives the requests in progress
+`shutdown_grace_ms`; a second Ctrl+C stops it at once.
 
 ### `[server.auth]`
 
@@ -272,7 +280,7 @@ The keys a client sends as `Authorization: Bearer <key>`.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`; an IPv4 address written as IPv6, such as `[::ffff:127.0.0.1]`, counts as that IPv4 address. `0.0.0.0` and `::` are not |
+| `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`; an IPv4 address written as IPv6, such as `[::ffff:127.0.0.1]`, counts as that IPv4 address (though not every system can listen on such an address: write `127.0.0.1` instead). `0.0.0.0` and `::` are not |
 | `keys` | `[]` | A list of `env:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
 
 ```toml

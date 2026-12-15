@@ -6,7 +6,7 @@ use toml::Spanned;
 use super::error::Findings;
 use super::names::quoted;
 use super::providers::reference;
-use super::raw::{RawAuth, RawChunking, RawServer};
+use super::raw::{RawAuth, RawChunking, RawServer, Whole};
 use super::values::{count, millis, no_duplicates, request_bytes};
 use super::{
     AuthConfig, ChunkingConfig, ChunkingOverride, ConfigErrorKind, Listen, SecretRef, ServerConfig,
@@ -23,12 +23,20 @@ pub(super) fn server(raw: &RawServer, out: &mut Findings) -> ServerConfig {
         .default_speech_format
         .as_ref()
         .and_then(|raw| speech_format(raw, out));
-    let direct_deadline_ms = millis(raw.direct_deadline_ms.as_ref(), "direct_deadline_ms", out);
+    let time =
+        |raw: &Option<Spanned<Whole>>, name, out: &mut Findings| millis(raw.as_ref(), name, out);
+    let direct_deadline_ms = time(&raw.direct_deadline_ms, "direct_deadline_ms", out);
+    let header_read_timeout_ms = time(&raw.header_read_timeout_ms, "header_read_timeout_ms", out);
+    let body_read_timeout_ms = time(&raw.body_read_timeout_ms, "body_read_timeout_ms", out);
+    let shutdown_grace_ms = time(&raw.shutdown_grace_ms, "shutdown_grace_ms", out);
     let server = ServerConfig {
         listen: listen.unwrap_or(default.listen),
         max_request_bytes: max_request_bytes.unwrap_or(default.max_request_bytes),
         default_speech_format: speech_format.unwrap_or(default.default_speech_format),
         direct_deadline_ms: direct_deadline_ms.unwrap_or(default.direct_deadline_ms),
+        header_read_timeout_ms: header_read_timeout_ms.unwrap_or(default.header_read_timeout_ms),
+        body_read_timeout_ms: body_read_timeout_ms.unwrap_or(default.body_read_timeout_ms),
+        shutdown_grace_ms: shutdown_grace_ms.unwrap_or(default.shutdown_grace_ms),
         log_provider_messages: raw
             .log_provider_messages
             .unwrap_or(default.log_provider_messages),

@@ -14,8 +14,9 @@
 //!   ends with `, +N more`, where `N` is the number of attempts left out.
 //! - `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`,
 //!   only when a provider answered: the provider entry and the model of the
-//!   target that answered, and how long its answering call took, in whole
-//!   milliseconds.
+//!   target that answered, and how long it took, in whole milliseconds: the
+//!   time of its call that answered or, for text it spoke in pieces, the
+//!   times of its pieces added up.
 //!
 //! A key's number (`#2`) is never in a header: a target is named by its
 //! provider entry and model only, both of which the configuration has
@@ -24,7 +25,7 @@
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::Response;
 use speakmux_core::routing::target::TargetId;
-use speakmux_core::routing::trace::Attempt;
+use speakmux_core::routing::trace::{Attempt, Routed};
 
 /// The attempts of the request.
 pub const ATTEMPTS: HeaderName = HeaderName::from_static("x-speakmux-attempts");
@@ -39,21 +40,24 @@ pub const LATENCY_MS: HeaderName = HeaderName::from_static("x-speakmux-latency-m
 /// the attempts left out.
 pub const MAX_ATTEMPTS_LENGTH: usize = 1024;
 
-/// `response` with the headers of a request whose calls and refusals are
-/// `attempts`. When the last attempt answered, its target and time are
-/// added too.
-pub(crate) fn routed(mut response: Response, attempts: &[Attempt]) -> Response {
+/// `response` with the headers of a request a target answered: its
+/// attempts, and the target that answered with the time it took.
+pub(crate) fn answered<T>(response: Response, routed: &Routed<T>) -> Response {
+    let mut response = tried(response, &routed.attempts);
     let headers = response.headers_mut();
-    insert(headers, ATTEMPTS, &attempts_value(attempts));
-    if let Some(answered) = attempts.last().filter(|last| last.outcome.is_ok()) {
-        let TargetId {
-            provider, model, ..
-        } = &answered.target;
-        insert(headers, PROVIDER, provider);
-        insert(headers, MODEL, model);
-        let millis = answered.latency.as_millis().to_string();
-        insert(headers, LATENCY_MS, &millis);
-    }
+    let TargetId {
+        provider, model, ..
+    } = &routed.target;
+    insert(headers, PROVIDER, provider);
+    insert(headers, MODEL, model);
+    insert(headers, LATENCY_MS, &routed.latency.as_millis().to_string());
+    response
+}
+
+/// `response` with the headers of a request no target answered, whose
+/// calls and refusals are `attempts`.
+pub(crate) fn tried(mut response: Response, attempts: &[Attempt]) -> Response {
+    insert(response.headers_mut(), ATTEMPTS, &attempts_value(attempts));
     response
 }
 

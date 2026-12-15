@@ -157,6 +157,9 @@ pub(super) struct RawServer {
     pub max_request_bytes: Option<Spanned<Whole>>,
     pub default_speech_format: Option<Spanned<String>>,
     pub direct_deadline_ms: Option<Spanned<Whole>>,
+    pub header_read_timeout_ms: Option<Spanned<Whole>>,
+    pub body_read_timeout_ms: Option<Spanned<Whole>>,
+    pub shutdown_grace_ms: Option<Spanned<Whole>>,
     pub log_provider_messages: Option<bool>,
     pub auth: Option<Spanned<RawAuth>>,
 }

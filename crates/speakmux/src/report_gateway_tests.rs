@@ -46,6 +46,9 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "max_request_bytes = 26214400",
             "default_speech_format = \"wav\"",
             "direct_deadline_ms = 30000",
+            "header_read_timeout_ms = 10000",
+            "body_read_timeout_ms = 60000",
+            "shutdown_grace_ms = 10000",
             "log_provider_messages = false",
             "[server.auth]",
             "enabled = true",
@@ -63,7 +66,7 @@ fn authentication_off_marks_the_keys_as_not_used() {
 
     let auth = block(&report, "[server]");
     assert_eq!(
-        auth[6..9],
+        auth[9..12],
         [
             "[server.auth]  (disabled: its other fields are not used)",
             "enabled = false  (default true)",
@@ -88,6 +91,9 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
             "max_request_bytes = 26214400",
             "default_speech_format = \"pcm\"  (default \"wav\")",
             "direct_deadline_ms = 30000",
+            "header_read_timeout_ms = 10000",
+            "body_read_timeout_ms = 60000",
+            "shutdown_grace_ms = 10000",
             "log_provider_messages = true  (default false)",
             "[server.auth]",
             "enabled = true",

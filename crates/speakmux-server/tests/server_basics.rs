@@ -9,11 +9,15 @@ mod server_common;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::routing::get;
+use bytes::Bytes;
 use serde_json::{Value, json};
 use server_common::{KEY, KEY_VARIABLE, Running, client, config, env, error_answer, state};
-use speakmux_core::config::ChainKind;
-use speakmux_server::{ConfigFile, app, serve};
+use speakmux_core::config::{ChainKind, Strategy};
+use speakmux_core::routing::chain::Provider;
+use speakmux_core::speech::{ProviderError, Speech, TtsProvider, TtsRequest, Voice};
+use speakmux_server::{ConfigFile, app, check, serve, serve_checked};
 use tokio::sync::Notify;
 
 fn bearer() -> String {
@@ -198,4 +202,64 @@ async fn a_configuration_the_server_cannot_serve_refuses_to_start() {
     assert!(message.starts_with("config.toml: "), "{message}");
     assert!(message.contains("far"), "{message}");
     assert!(!message.contains("zq-value"), "{message}");
+}
+
+/// A text-to-speech provider whose voice list never comes.
+struct Silent;
+
+#[async_trait]
+impl TtsProvider for Silent {
+    async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
+        Ok(Speech {
+            audio: Bytes::from_static(b"spoken"),
+            format: request.format,
+        })
+    }
+
+    async fn voices(&self, _model: &str) -> Result<Vec<Voice>, ProviderError> {
+        std::future::pending().await
+    }
+}
+
+/// The address is bound before the voices are asked for: a port that is
+/// taken is reported at once, in the shape of every start-up problem, even
+/// while a voice lookup would wait a minute.
+#[tokio::test]
+async fn a_port_in_use_is_reported_before_any_voice_is_asked_for() {
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let text = format!(
+        "[server]\nlisten = \"127.0.0.1:{port}\"\ndirect_deadline_ms = 60000\n\n\
+         [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
+         [providers.speaker]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:1/v1\"\n\
+         credentials = [\"env:ZQ_PROVIDER_KEY\"]\ntts_models = [\"v\"]\n\n\
+         [chains.speak]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
+         [[chains.speak.steps]]\ntargets = [\"speaker/v\"]\n"
+    );
+    let file = ConfigFile {
+        text: &text,
+        name: "config.toml",
+    };
+    let silent = Provider {
+        stt: None,
+        tts: Some(Arc::new(Silent)),
+    };
+    let checked = check(file, &env(&[("ZQ_PROVIDER_KEY", "zq-provider-secret")]))
+        .unwrap()
+        .with_providers(|providers| providers.with("speaker", Strategy::Ordered, vec![silent]));
+
+    let started = serve_checked(checked, std::future::pending());
+    let error = tokio::time::timeout(Duration::from_secs(5), started)
+        .await
+        .expect("start-up waited for the voices before binding")
+        .unwrap_err();
+
+    let message = error.to_string();
+    assert!(
+        message.starts_with(&format!(
+            "config.toml: the server could not listen on `127.0.0.1:{port}`"
+        )),
+        "{message}"
+    );
+    drop(taken);
 }

@@ -93,6 +93,41 @@ fn from_manifest_name_rejects_unknown_and_wrongly_cased_names() {
 }
 
 #[test]
+fn media_types_and_their_common_aliases_name_a_format() {
+    let wav = AudioFormat::Wav;
+    for (media_type, format) in [
+        ("audio/wav", wav),
+        ("audio/x-wav", wav),
+        ("audio/wave", wav),
+        ("audio/vnd.wave", wav),
+        ("audio/mpeg", AudioFormat::Mp3),
+        ("audio/mp3", AudioFormat::Mp3),
+        ("audio/mp4", AudioFormat::M4a),
+        ("audio/x-m4a", AudioFormat::M4a),
+        ("audio/m4a", AudioFormat::M4a),
+        ("audio/ogg", AudioFormat::Ogg),
+        ("audio/webm", AudioFormat::Webm),
+        ("audio/flac", AudioFormat::Flac),
+        ("audio/x-flac", AudioFormat::Flac),
+        ("audio/opus", AudioFormat::Opus),
+        ("Audio/X-WAV", wav),
+    ] {
+        assert_eq!(
+            AudioFormat::from_media_type(media_type),
+            Some(format),
+            "{media_type}"
+        );
+    }
+    for format in AudioFormat::ALL {
+        assert_eq!(format.media_types()[0], format.mime());
+        assert_eq!(AudioFormat::from_media_type(format.mime()), Some(format));
+    }
+    for unknown in ["audio/aac", "video/mp4", "audio/wav; codecs=1", "", "wav"] {
+        assert_eq!(AudioFormat::from_media_type(unknown), None, "{unknown}");
+    }
+}
+
+#[test]
 fn pcm_keeps_its_own_sample_rate_in_the_extension() {
     let pcm = AudioFormat::Pcm16 { sample_rate: 16000 };
     assert_eq!(pcm.extension(), "pcm");

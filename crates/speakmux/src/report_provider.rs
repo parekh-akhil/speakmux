@@ -49,7 +49,7 @@ const HIDDEN_MODEL: &str = "(a model not shown because it may be a secret)";
 
 /// `model` as the report prints it: as written when it may be shown
 /// ([`is_shown_model`]), else [`HIDDEN_MODEL`].
-fn shown(model: &str) -> &str {
+pub(super) fn shown(model: &str) -> &str {
     if is_shown_model(model) {
         model
     } else {

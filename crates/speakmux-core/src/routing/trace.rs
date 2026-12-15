@@ -35,6 +35,11 @@ pub struct Routed<T> {
     /// Every call made and every target refused for the request, in order.
     /// The last one is the call that answered.
     pub attempts: Vec<Attempt>,
+    /// How long the target that answered took: the time of its call that
+    /// answered or, for text it spoke in pieces, the times of the calls
+    /// that answered for its pieces, added up. A failed call and the calls
+    /// of targets tried before it are not counted.
+    pub latency: Duration,
 }
 
 /// Why a chain has no answer.
@@ -64,9 +69,10 @@ pub enum ChainError {
         /// Every target refused, in order: one attempt for each.
         attempts: Vec<Attempt>,
     },
-    /// Every target that could be tried was tried and failed or was
-    /// refused, and at least one call was made, or none at all. When `attempts` is empty no call was made at all: every
-    /// target is set aside because its provider rejected its key.
+    /// Every target that could be tried was tried, and each failed or was
+    /// refused, with at least one call among them; or no target could be
+    /// tried at all. In the second case `attempts` is empty: every target is
+    /// set aside because its provider rejected its key.
     Exhausted {
         /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,

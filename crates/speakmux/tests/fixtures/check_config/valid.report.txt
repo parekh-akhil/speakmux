@@ -111,6 +111,9 @@ Gateway settings
     max_request_bytes = 10485760  (default 26214400)
     default_speech_format = "wav"
     direct_deadline_ms = 30000
+    header_read_timeout_ms = 10000
+    body_read_timeout_ms = 60000
+    shutdown_grace_ms = 10000
     log_provider_messages = false
   [server.auth]
     enabled = true

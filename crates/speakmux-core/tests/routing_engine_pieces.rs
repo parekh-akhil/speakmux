@@ -5,12 +5,15 @@
 mod routing_fake;
 mod routing_speaker;
 
-use routing_fake::{FULL, chain_config, effective, id, ok, ok_after, ordered, outcomes, step};
+use routing_fake::{
+    FULL, chain_config, effective, fail, id, ms, ok, ok_after, ordered, outcomes, step,
+};
 use routing_speaker::{Speaker, built, request};
 use speakmux_core::config::{ChainKind, ChunkingConfig, Strategy};
 use speakmux_core::routing::chain::{Chain, Providers};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::trace::ChainError;
+use speakmux_core::speech::ErrorKind;
 use tokio::time::Instant;
 
 /// Ten sentences of ten characters each.
@@ -166,4 +169,40 @@ async fn long_text_is_spoken_in_pieces_within_the_limit() {
             .iter()
             .all(|attempt| attempt.outcome.is_ok())
     );
+}
+
+/// The time of an answer is the time of the calls that answered for the
+/// target that answered: one call's for text spoken whole, the pieces'
+/// added up for text spoken in pieces, without a failed call or the calls
+/// of a target that gave up before.
+#[tokio::test(start_paused = true)]
+async fn the_time_of_an_answer_in_pieces_is_its_pieces_added_up() {
+    let three = "Aaaa bbbb. Cccc dddd. Eeee ffff.";
+    let split = Speaker::new([
+        ok_after(100),
+        fail(ErrorKind::Transport),
+        ok_after(200),
+        ok_after(300),
+    ]);
+    let chain = one_step(
+        &["a/v"],
+        Strategy::Ordered,
+        None,
+        &built(&[("a", &split)], 10),
+    );
+    let routed = chain.synthesize(request(three), &FULL).await.unwrap();
+    assert_eq!(routed.attempts.len(), 4);
+    assert_eq!(routed.latency, ms(600));
+
+    let gives_up = Speaker::new([
+        ok_after(100),
+        fail(ErrorKind::Transport),
+        fail(ErrorKind::Transport),
+    ]);
+    let whole = Speaker::new([ok_after(50)]);
+    let providers = built(&[("a", &gives_up), ("b", &whole)], 10);
+    let chain = one_step(&["a/v", "b/v"], Strategy::Ordered, None, &providers);
+    let routed = chain.synthesize(request(three), &FULL).await.unwrap();
+    assert_eq!(routed.target.to_string(), "b/v");
+    assert_eq!(routed.latency, ms(50));
 }

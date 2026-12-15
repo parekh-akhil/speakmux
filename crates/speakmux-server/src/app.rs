@@ -4,10 +4,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use axum::extract::{DefaultBodyLimit, Request, State};
-use axum::http::header;
-use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::extract::DefaultBodyLimit;
+use axum::middleware;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
@@ -15,6 +13,7 @@ use speakmux_core::config::ServerConfig;
 use speakmux_core::routing::chain::{Chain, Direct};
 
 use crate::auth::{GatewayKeys, require_key};
+use crate::body::{limit_length, read_whole};
 use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::log::log_request;
@@ -22,8 +21,6 @@ use crate::stt::{TRANSCRIPTIONS, transcriptions};
 
 /// The path of the health check, which needs no key.
 pub const HEALTH: &str = "/health";
-
-const TOO_LARGE: &str = "the request body is larger than `max_request_bytes`";
 
 /// What every request of a running server shares: the chains built at
 /// start, the gateway keys and the server settings. Cloning it is cheap:
@@ -77,6 +74,11 @@ impl AppState {
     pub fn server(&self) -> &ServerConfig {
         &self.0.server
     }
+
+    /// `max_request_bytes` as a size this platform can hold.
+    pub(crate) fn max_body(&self) -> usize {
+        self.0.max_body
+    }
 }
 
 impl std::fmt::Debug for AppState {
@@ -95,11 +97,12 @@ impl std::fmt::Debug for AppState {
 /// A request goes through, in order: the request log line ([`log`](crate::log)),
 /// the routing headers every answer carries ([`headers`](crate::headers)),
 /// the gateway key check while authentication is on ([`auth`](crate::auth)),
-/// the body limit, then its route. A body whose `Content-Length` is over
-/// `max_request_bytes` is refused with 413 before it is read; a body sent
-/// without a length is held to the same limit by every extractor that reads
-/// it. A path no route has gets 404 and a method its route does not answer
-/// 405, both in the OpenAI error shape.
+/// the body limit, the reading of the body, then its route. A body whose
+/// `Content-Length` is over `max_request_bytes` is refused with 413 before
+/// it is read; a body sent without a length is held to the same limit as it
+/// arrives, and every body must arrive within `body_read_timeout_ms` (408
+/// otherwise). A path no route has gets 404 and a method its route does not
+/// answer 405, both in the OpenAI error shape.
 ///
 /// The endpoints: `GET /health` and `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)).
@@ -110,7 +113,8 @@ pub fn app(state: AppState) -> Router {
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(DefaultBodyLimit::max(state.0.max_body))
-        .layer(middleware::from_fn_with_state(state.clone(), limit_body));
+        .layer(middleware::from_fn_with_state(state.clone(), read_whole))
+        .layer(middleware::from_fn_with_state(state.clone(), limit_length));
     if let Some(keys) = &state.0.keys {
         router = router.layer(middleware::from_fn_with_state(
             Arc::clone(keys),
@@ -133,18 +137,4 @@ async fn not_found() -> ApiError {
 
 async fn method_not_allowed() -> ApiError {
     ApiError::of(Code::MethodNotAllowed)
-}
-
-/// Refuses a request whose `Content-Length` is over `max_request_bytes`
-/// before its body is read.
-async fn limit_body(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    let length = request
-        .headers()
-        .get(header::CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok());
-    if length.is_some_and(|length| length > state.0.server.max_request_bytes) {
-        return ApiError::new(Code::InputTooLarge, TOO_LARGE).into_response();
-    }
-    next.run(request).await
 }

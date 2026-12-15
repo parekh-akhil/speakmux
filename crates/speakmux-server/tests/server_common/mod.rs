@@ -9,7 +9,8 @@ use std::net::SocketAddr;
 
 use axum::Router;
 use serde_json::Value;
-use speakmux_server::{AppState, ConfigFile, ServeError, app, bind, prepare, run};
+use speakmux_server::{AppState, ConfigFile, app, prepare, run};
+use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
@@ -20,8 +21,13 @@ pub const KEY_VARIABLE: &str = "SPEAKMUX_TEST_GATEWAY_KEY";
 /// A configuration with one gateway key, a port the system chooses and a
 /// body limit of 1024 bytes, followed by `extra`.
 pub fn config(extra: &str) -> String {
+    server_config("", extra)
+}
+
+/// [`config`] with `settings` added to `[server]`.
+pub fn server_config(settings: &str, extra: &str) -> String {
     format!(
-        "[server]\nlisten = \"127.0.0.1:0\"\nmax_request_bytes = 1024\n\n\
+        "[server]\nlisten = \"127.0.0.1:0\"\nmax_request_bytes = 1024\n{settings}\n\
          [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n{extra}"
     )
 }
@@ -48,19 +54,25 @@ pub async fn state(text: &str, env: &BTreeMap<String, String>) -> AppState {
 pub struct Running {
     pub addr: SocketAddr,
     stop: Option<oneshot::Sender<()>>,
-    task: JoinHandle<Result<(), ServeError>>,
+    task: JoinHandle<()>,
 }
 
 impl Running {
     /// Serves `router` on the address `state` says, which lets the system
     /// choose the port.
     pub async fn serve(state: &AppState, router: Router) -> Self {
-        let listener = bind(state).await.unwrap();
+        let listener = TcpListener::bind(state.server().listen.addr())
+            .await
+            .unwrap();
         let addr = listener.local_addr().unwrap();
         let (stop, stopped) = oneshot::channel::<()>();
-        let task = tokio::spawn(run(listener, router, async move {
-            let _ = stopped.await;
-        }));
+        let server = state.server().clone();
+        let task = tokio::spawn(async move {
+            run(listener, router, &server, async move {
+                let _ = stopped.await;
+            })
+            .await;
+        });
         Self {
             addr,
             stop: Some(stop),
@@ -91,9 +103,9 @@ impl Running {
     }
 
     /// Stops the server and waits until it has.
-    pub async fn stop(mut self) -> Result<(), ServeError> {
+    pub async fn stop(mut self) -> Result<(), tokio::task::JoinError> {
         self.shut_down();
-        self.task.await.unwrap()
+        self.task.await
     }
 }
 

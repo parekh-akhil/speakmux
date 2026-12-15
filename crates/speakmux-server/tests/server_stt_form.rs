@@ -46,6 +46,11 @@ async fn the_audio_format_comes_from_the_file_name_or_the_content_type() {
             "audio/flac",
         ),
         (None, Some("audio/ogg"), "audio.ogg", "audio/ogg"),
+        (Some("clip"), Some("audio/x-wav"), "audio.wav", "audio/wav"),
+        (None, Some("audio/vnd.wave"), "audio.wav", "audio/wav"),
+        (None, Some("audio/mp3"), "audio.mp3", "audio/mpeg"),
+        (None, Some("Audio/X-M4A"), "audio.m4a", "audio/mp4"),
+        (None, Some("audio/x-flac"), "audio.flac", "audio/flac"),
     ];
 
     for (place, (name, mime, sent_name, sent_type)) in cases.into_iter().enumerate() {

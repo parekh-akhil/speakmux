@@ -56,6 +56,8 @@ pub enum Code {
     NotFound,
     /// The endpoint of the path does not answer the method of the request.
     MethodNotAllowed,
+    /// The request body did not all arrive in time.
+    RequestTimeout,
 }
 
 const INVALID: &str = "invalid_request_error";
@@ -81,6 +83,7 @@ fn table(code: Code) -> (StatusCode, &'static str, &'static str) {
         Code::ProviderTimeout => (S::GATEWAY_TIMEOUT, API, "provider_timeout"),
         Code::NotFound => (S::NOT_FOUND, INVALID, "not_found"),
         Code::MethodNotAllowed => (S::METHOD_NOT_ALLOWED, INVALID, "method_not_allowed"),
+        Code::RequestTimeout => (S::REQUEST_TIMEOUT, INVALID, "request_timeout"),
     }
 }
 
@@ -109,6 +112,7 @@ fn message(code: Code) -> &'static str {
         Code::ProviderTimeout => "no target of the model answered before the deadline",
         Code::NotFound => "no endpoint of the gateway has this path",
         Code::MethodNotAllowed => "the endpoint of this path does not answer this method",
+        Code::RequestTimeout => "the request body did not all arrive in time",
     }
 }
 

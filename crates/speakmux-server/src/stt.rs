@@ -23,8 +23,9 @@
 //! [`AudioFormat::from_manifest_name`](speakmux_core::speech::AudioFormat::from_manifest_name)
 //! (so `.mpga`, `.mpeg`, `.mp4` and `.m4a` are understood); when the name
 //! has no extension the gateway knows, from the part's content type, which
-//! must be the media type of a format
-//! ([`AudioFormat::mime`](speakmux_core::speech::AudioFormat::mime)).
+//! must be the media type of a format or one of its common aliases, such as
+//! `audio/x-wav` or `audio/x-m4a`
+//! ([`AudioFormat::from_media_type`](speakmux_core::speech::AudioFormat::from_media_type)).
 //!
 //! # The answer
 //!
@@ -88,8 +89,8 @@ pub(crate) async fn transcriptions(
         detail: upload.detail(),
     };
     match chain.transcribe(request, &RandomJitter).await {
-        Ok(routed) => headers::routed(answer(&upload, &routed.value), &routed.attempts),
-        Err(error) => headers::routed(failed(&error).into_response(), error.attempts()),
+        Ok(routed) => headers::answered(answer(&upload, &routed.value), &routed),
+        Err(error) => headers::tried(failed(&error).into_response(), error.attempts()),
     }
 }
 

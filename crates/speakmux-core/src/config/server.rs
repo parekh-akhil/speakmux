@@ -20,6 +20,15 @@ const DEFAULT_MAX_REQUEST_BYTES: u64 = 25 * 1024 * 1024;
 /// The default `direct_deadline_ms`.
 const DEFAULT_DIRECT_DEADLINE_MS: u64 = 30_000;
 
+/// The default `header_read_timeout_ms`.
+const DEFAULT_HEADER_READ_TIMEOUT_MS: u64 = 10_000;
+
+/// The default `body_read_timeout_ms`.
+const DEFAULT_BODY_READ_TIMEOUT_MS: u64 = 60_000;
+
+/// The default `shutdown_grace_ms`.
+const DEFAULT_SHUTDOWN_GRACE_MS: u64 = 10_000;
+
 /// The host name `listen` may write in place of an address.
 const LOCALHOST: &str = "localhost";
 
@@ -37,6 +46,20 @@ pub struct ServerConfig {
     /// The deadline of a request that names `provider/model` directly, in
     /// milliseconds, from 1 to 86400000 (24 hours). Default 30000.
     pub direct_deadline_ms: u64,
+    /// How long a client has to send the headers of a request, in
+    /// milliseconds, from 1 to 86400000 (24 hours): a connection whose
+    /// request headers have not all arrived by then is closed without an
+    /// answer. Default 10000.
+    pub header_read_timeout_ms: u64,
+    /// How long reading the body of one request may take, in milliseconds,
+    /// from 1 to 86400000 (24 hours), counted from when the server starts
+    /// reading it: a request whose body has not all arrived by then gets
+    /// 408 `request_timeout`. Default 60000.
+    pub body_read_timeout_ms: u64,
+    /// How long requests in progress may still take once the server is told
+    /// to stop, in milliseconds, from 1 to 86400000 (24 hours): after that
+    /// the connections left are closed and the server stops. Default 10000.
+    pub shutdown_grace_ms: u64,
     /// Whether a provider's own error text is written to the log. It never
     /// goes into an answer. Default `false`.
     pub log_provider_messages: bool,
@@ -51,6 +74,9 @@ impl Default for ServerConfig {
             max_request_bytes: DEFAULT_MAX_REQUEST_BYTES,
             default_speech_format: AudioFormat::Wav,
             direct_deadline_ms: DEFAULT_DIRECT_DEADLINE_MS,
+            header_read_timeout_ms: DEFAULT_HEADER_READ_TIMEOUT_MS,
+            body_read_timeout_ms: DEFAULT_BODY_READ_TIMEOUT_MS,
+            shutdown_grace_ms: DEFAULT_SHUTDOWN_GRACE_MS,
             log_provider_messages: false,
             auth: AuthConfig::default(),
         }
@@ -64,6 +90,26 @@ impl ServerConfig {
         Duration::from_millis(self.direct_deadline_ms)
     }
 
+    /// [`header_read_timeout_ms`](Self::header_read_timeout_ms) as a
+    /// [`Duration`].
+    #[must_use]
+    pub fn header_read_timeout(&self) -> Duration {
+        Duration::from_millis(self.header_read_timeout_ms)
+    }
+
+    /// [`body_read_timeout_ms`](Self::body_read_timeout_ms) as a
+    /// [`Duration`].
+    #[must_use]
+    pub fn body_read_timeout(&self) -> Duration {
+        Duration::from_millis(self.body_read_timeout_ms)
+    }
+
+    /// [`shutdown_grace_ms`](Self::shutdown_grace_ms) as a [`Duration`].
+    #[must_use]
+    pub fn shutdown_grace(&self) -> Duration {
+        Duration::from_millis(self.shutdown_grace_ms)
+    }
+
     /// Every field of `[server]` in the order of the declaration, without
     /// `auth`, which is a table of its own: its name as the file writes it,
     /// and its value as the file would write it.
@@ -74,6 +120,9 @@ impl ServerConfig {
             max_request_bytes,
             default_speech_format,
             direct_deadline_ms,
+            header_read_timeout_ms,
+            body_read_timeout_ms,
+            shutdown_grace_ms,
             log_provider_messages,
             auth: _,
         } = self;
@@ -85,6 +134,9 @@ impl ServerConfig {
                 format!("{:?}", default_speech_format.extension()),
             ),
             ("direct_deadline_ms", direct_deadline_ms.to_string()),
+            ("header_read_timeout_ms", header_read_timeout_ms.to_string()),
+            ("body_read_timeout_ms", body_read_timeout_ms.to_string()),
+            ("shutdown_grace_ms", shutdown_grace_ms.to_string()),
             ("log_provider_messages", log_provider_messages.to_string()),
         ]
     }

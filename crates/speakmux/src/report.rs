@@ -143,6 +143,9 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
         max_request_bytes: _,
         default_speech_format: _,
         direct_deadline_ms: _,
+        header_read_timeout_ms: _,
+        body_read_timeout_ms: _,
+        shutdown_grace_ms: _,
         log_provider_messages: _,
         auth,
     } = &config.server;
@@ -261,7 +264,9 @@ fn step(number: usize, step: &StepConfig, chain: &ChainConfig, config: &Config, 
     lines.add(3, &format!("deadline_ms = {deadline}{mark}"));
     lines.add(3, &format!("targets ({}):", targets.len()));
     for written in targets {
-        lines.add(4, &format!("{written}: {}", keys(written, config)));
+        let TargetRef { provider, model } = written;
+        let target = format!("{provider}/{}", entry::shown(model));
+        lines.add(4, &format!("{target}: {}", keys(written, config)));
     }
 }
 

@@ -61,8 +61,9 @@ enum Command {
     /// per line, as `file:line:column: message`, and the exit code is 1.
     ///
     /// One line per request is logged to standard error. On Ctrl+C no new
-    /// connection is taken; requests in progress are answered, then the
-    /// gateway stops with exit code 0.
+    /// connection is taken; requests in progress are answered within
+    /// `shutdown_grace_ms` of `[server]`, then the gateway stops with exit
+    /// code 0. A second Ctrl+C stops it at once, with exit code 130.
     Serve {
         /// The configuration file. A relative path starts at the current
         /// directory

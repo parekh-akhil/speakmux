@@ -129,6 +129,49 @@ impl AudioFormat {
             .into_iter()
             .find(|format| format.manifest_names().contains(&name))
     }
+
+    /// Every media type audio in this format is commonly sent with: its own
+    /// [`mime`](AudioFormat::mime) first, then the aliases clients and
+    /// libraries use, in lower case.
+    ///
+    /// | Format | Media types |
+    /// | --- | --- |
+    /// | `Wav` | `audio/wav`, `audio/x-wav`, `audio/wave`, `audio/vnd.wave` |
+    /// | `Mp3` | `audio/mpeg`, `audio/mp3` |
+    /// | `M4a` | `audio/mp4`, `audio/x-m4a`, `audio/m4a` |
+    /// | `Flac` | `audio/flac`, `audio/x-flac` |
+    /// | `Ogg` | `audio/ogg` |
+    /// | `Opus` | `audio/opus` |
+    /// | `Webm` | `audio/webm` |
+    /// | `Pcm16` | `audio/pcm` |
+    #[must_use]
+    pub fn media_types(self) -> &'static [&'static str] {
+        match self {
+            Self::Wav => &["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"],
+            Self::Mp3 => &["audio/mpeg", "audio/mp3"],
+            Self::M4a => &["audio/mp4", "audio/x-m4a", "audio/m4a"],
+            Self::Flac => &["audio/flac", "audio/x-flac"],
+            Self::Ogg => &["audio/ogg"],
+            Self::Opus => &["audio/opus"],
+            Self::Webm => &["audio/webm"],
+            Self::Pcm16 { .. } => &["audio/pcm"],
+        }
+    }
+
+    /// The format a media type stands for, by the table of
+    /// [`AudioFormat::media_types`], compared in any case. The media type
+    /// is compared whole, so parameters (`; codecs=1`) must be taken off
+    /// first. `audio/pcm` is 16-bit PCM at 24000 Hz. Any other media type
+    /// returns `None`.
+    #[must_use]
+    pub fn from_media_type(media_type: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|format| {
+            format
+                .media_types()
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(media_type))
+        })
+    }
 }
 
 /// Audio handed to a speech-to-text provider. Its `Debug` output gives the

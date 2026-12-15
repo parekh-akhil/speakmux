@@ -3,11 +3,17 @@
 //!
 //! [`serve`] does everything `speakmux serve` does: it reads a
 //! configuration, refuses to start on any problem, builds every provider,
-//! chain and direct chain, then listens until it is told to stop. Its three
-//! stages are public too, so a caller can see the bound address or add to
-//! the application: [`prepare`] builds the [`AppState`], [`bind`] opens the
-//! listener and [`run`] serves an application on it. [`app`] is the
+//! binds its address, builds every chain, then serves until it is told to
+//! stop. Its stages are public too, so a caller can see the bound address
+//! or add to the application: [`check`] gives a [`Checked`] configuration,
+//! which [`binds`](Checked::bind) the listener and builds the [`AppState`]
+//! ([`Checked::ready`]); [`run`] serves an application on the listener.
+//! [`prepare`] builds a state without a listener, and [`app`] is the
 //! application of a state.
+//!
+//! The address is bound before anything is asked over the network, so that
+//! a port in use is reported at once, and no connection is taken until
+//! everything is built.
 //!
 //! # What the server answers
 //!
@@ -24,11 +30,23 @@
 //!
 //! One line is logged for each request through `tracing` ([`log`]); the
 //! binary chooses where it goes.
+//!
+//! # Time limits
+//!
+//! No client can hold a connection for ever: a connection whose request
+//! headers have not all arrived within `header_read_timeout_ms` is closed,
+//! and a request whose body has not all arrived within
+//! `body_read_timeout_ms` gets 408 `request_timeout`. Once told to stop,
+//! the server takes no new connection and gives the requests in progress
+//! `shutdown_grace_ms`; then it closes the connections left and [`run`]
+//! returns.
 
 mod app;
 pub mod auth;
+mod body;
 pub mod error;
 pub mod headers;
+mod listen;
 pub mod log;
 mod model;
 mod start;
@@ -38,12 +56,11 @@ use std::fmt;
 use std::future::Future;
 use std::io;
 
-use axum::Router;
 use speakmux_core::config::SecretSource;
-use tokio::net::TcpListener;
 
 pub use app::{AppState, HEALTH, app};
-pub use start::prepare;
+pub use listen::run;
+pub use start::{Checked, check, prepare};
 
 /// The text of a configuration file and the name it is shown by in
 /// messages: the path as the user gave it.
@@ -68,23 +85,27 @@ pub enum ServeError {
     },
     /// The address of `listen` could not be bound.
     Bind {
+        /// The name of the configuration file in messages.
+        file: String,
         /// The address as the configuration writes it.
         listen: String,
         /// What the operating system said.
         source: io::Error,
     },
-    /// The server stopped with an error of its listener.
-    Serve(io::Error),
 }
 
 impl fmt::Display for ServeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Refused { problems } => f.write_str(&problems.join("\n")),
-            Self::Bind { listen, source } => {
-                write!(f, "the server could not listen on {listen}: {source}")
-            }
-            Self::Serve(source) => write!(f, "the server stopped with an error: {source}"),
+            Self::Bind {
+                file,
+                listen,
+                source,
+            } => write!(
+                f,
+                "{file}: the server could not listen on `{listen}`: {source}"
+            ),
         }
     }
 }
@@ -93,72 +114,47 @@ impl std::error::Error for ServeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Refused { .. } => None,
-            Self::Bind { source, .. } | Self::Serve(source) => Some(source),
+            Self::Bind { source, .. } => Some(source),
         }
     }
 }
 
 /// Starts the server of `file`, with the secrets of `env`, and serves until
-/// `shutdown` completes: [`prepare`], [`bind`], then [`run`] of [`app`].
-///
-/// Nothing is served before every check has passed and every chain is
-/// built. When `shutdown` completes no new connection is taken, and the
-/// requests in progress are answered before this returns.
+/// `shutdown` completes: [`check`], then [`serve_checked`].
 ///
 /// # Errors
 ///
 /// Returns [`ServeError::Refused`] with every problem when the
-/// configuration cannot be served (see [`prepare`]), [`ServeError::Bind`]
-/// when the address of `listen` cannot be bound, and [`ServeError::Serve`]
-/// when the listener fails.
+/// configuration cannot be served (see [`check`] and [`Checked::ready`]),
+/// and [`ServeError::Bind`] when the address of `listen` cannot be bound.
 pub async fn serve(
     file: ConfigFile<'_>,
     env: &dyn SecretSource,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), ServeError> {
-    let state = prepare(file, env).await?;
-    let listener = bind(&state).await?;
-    run(listener, app(state), shutdown).await
+    serve_checked(check(file, env)?, shutdown).await
 }
 
-/// Opens the listener on the address of `listen` in the configuration of
-/// `state`. A port of 0 lets the system choose one; the listener's
-/// `local_addr` says which.
+/// Serves a checked configuration until `shutdown` completes: its address
+/// is bound ([`Checked::bind`]), then its state is made ready
+/// ([`Checked::ready`]), then [`run`] serves [`app`] of it.
+///
+/// Nothing is served before every chain is built: a client that connects
+/// sooner waits. When `shutdown` completes no new connection is taken, and
+/// the requests in progress get `shutdown_grace_ms` to finish before this
+/// returns.
 ///
 /// # Errors
 ///
-/// Returns [`ServeError::Bind`] when the address cannot be bound, for
-/// example because another program holds the port.
-pub async fn bind(state: &AppState) -> Result<TcpListener, ServeError> {
-    let listen = &state.server().listen;
-    TcpListener::bind(listen.addr())
-        .await
-        .map_err(|source| ServeError::Bind {
-            listen: listen.to_string(),
-            source,
-        })
-}
-
-/// Serves `router` on `listener` until `shutdown` completes. Then no new
-/// connection is taken: the listener is closed, and the requests in
-/// progress are answered, each within the deadline of its chain, before
-/// this returns.
-///
-/// # Errors
-///
-/// Returns [`ServeError::Serve`] when the listener fails.
-pub async fn run(
-    listener: TcpListener,
-    router: Router,
+/// Returns [`ServeError::Bind`] when the address of `listen` cannot be
+/// bound, before anything is asked over the network, and
+/// [`ServeError::Refused`] when a chain cannot be built.
+pub async fn serve_checked(
+    checked: Checked,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), ServeError> {
-    if let Ok(address) = listener.local_addr() {
-        tracing::info!(%address, "speakmux is listening");
-    }
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown)
-        .await
-        .map_err(ServeError::Serve)?;
-    tracing::info!("speakmux has stopped");
+    let listener = checked.bind().await?;
+    let state = checked.ready().await?;
+    run(listener, app(state.clone()), state.server(), shutdown).await;
     Ok(())
 }

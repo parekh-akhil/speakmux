@@ -226,8 +226,8 @@ fn checked(parts: Parts) -> Result<Upload, ApiError> {
 
 /// The format of the file: by the extension of its file name, in any case,
 /// through the names of [`AudioFormat::from_manifest_name`]; failing that,
-/// by its content type, compared with each format's
-/// [`mime`](AudioFormat::mime) without parameters and in any case.
+/// by its content type without parameters, in any case, through the media
+/// types and aliases of [`AudioFormat::from_media_type`].
 fn audio_format(file: &File) -> Option<AudioFormat> {
     let by_name = file
         .name
@@ -239,9 +239,6 @@ fn audio_format(file: &File) -> Option<AudioFormat> {
         });
     by_name.or_else(|| {
         let content_type = file.content_type.as_deref()?;
-        let mime = content_type.split(';').next()?.trim();
-        AudioFormat::ALL
-            .into_iter()
-            .find(|format| format.mime().eq_ignore_ascii_case(mime))
+        AudioFormat::from_media_type(content_type.split(';').next()?.trim())
     })
 }
