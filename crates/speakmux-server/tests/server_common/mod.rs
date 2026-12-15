@@ -1,0 +1,116 @@
+//! A server started on a port the system chooses, and a client for it.
+//! Shared by the server tests.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+// Each test file uses its own part of these helpers.
+#![allow(dead_code)]
+
+use std::collections::BTreeMap;
+use std::net::SocketAddr;
+
+use axum::Router;
+use serde_json::Value;
+use speakmux_server::{AppState, ConfigFile, ServeError, app, bind, prepare, run};
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
+
+/// The gateway key of the tests, and the variable that holds it.
+pub const KEY: &str = "zq-gateway-key-0123456789";
+pub const KEY_VARIABLE: &str = "SPEAKMUX_TEST_GATEWAY_KEY";
+
+/// A configuration with one gateway key, a port the system chooses and a
+/// body limit of 1024 bytes, followed by `extra`.
+pub fn config(extra: &str) -> String {
+    format!(
+        "[server]\nlisten = \"127.0.0.1:0\"\nmax_request_bytes = 1024\n\n\
+         [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n{extra}"
+    )
+}
+
+/// The environment of the tests: the gateway key and `pairs`.
+pub fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+    let mut env = BTreeMap::from([(KEY_VARIABLE.to_owned(), KEY.to_owned())]);
+    for (name, value) in pairs {
+        env.insert((*name).to_owned(), (*value).to_owned());
+    }
+    env
+}
+
+/// The state of a server for `text`, with `env`.
+pub async fn state(text: &str, env: &BTreeMap<String, String>) -> AppState {
+    let file = ConfigFile {
+        text,
+        name: "config.toml",
+    };
+    prepare(file, env).await.unwrap()
+}
+
+/// A server that runs until it is stopped.
+pub struct Running {
+    pub addr: SocketAddr,
+    stop: Option<oneshot::Sender<()>>,
+    task: JoinHandle<Result<(), ServeError>>,
+}
+
+impl Running {
+    /// Serves `router` on the address `state` says, which lets the system
+    /// choose the port.
+    pub async fn serve(state: &AppState, router: Router) -> Self {
+        let listener = bind(state).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let task = tokio::spawn(run(listener, router, async move {
+            let _ = stopped.await;
+        }));
+        Self {
+            addr,
+            stop: Some(stop),
+            task,
+        }
+    }
+
+    /// The server of `text`, with the environment of the tests.
+    pub async fn start(text: &str) -> Self {
+        let state = state(text, &env(&[])).await;
+        Self::serve(&state, app(state.clone())).await
+    }
+
+    pub fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.addr)
+    }
+
+    /// Asks the server to stop, without waiting for it.
+    pub fn shut_down(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+    }
+
+    /// Stops the server and waits until it has.
+    pub async fn stop(mut self) -> Result<(), ServeError> {
+        self.shut_down();
+        self.task.await.unwrap()
+    }
+}
+
+/// A client built the way the gateway builds its own.
+pub fn client() -> reqwest::Client {
+    speakmux_core::speech::http_client().unwrap()
+}
+
+/// Checks that `response` is an error answer with `status` and `code` in
+/// the OpenAI shape, and returns its body.
+pub async fn error_answer(response: reqwest::Response, status: u16, code: &str) -> Value {
+    assert_eq!(response.status().as_u16(), status);
+    let body: Value = response.json().await.unwrap();
+    let error = &body["error"];
+    assert_eq!(error["code"], code, "{body}");
+    assert!(
+        error["message"]
+            .as_str()
+            .is_some_and(|text| !text.is_empty())
+    );
+    assert!(error["type"].as_str().is_some(), "{body}");
+    assert!(error.get("param").is_some(), "{body}");
+    assert_eq!(body.as_object().map(serde_json::Map::len), Some(1));
+    body
+}

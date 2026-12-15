@@ -2,6 +2,7 @@
 
 mod check_config;
 mod report;
+mod serve;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -50,10 +51,29 @@ enum Command {
         #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
         config: PathBuf,
     },
+    /// Run the gateway until Ctrl+C
+    ///
+    /// Reads the configuration file, refuses to start on any problem that
+    /// `check-config` reports or that would stop the gateway from serving
+    /// (a gateway key or a credential whose environment variable is not
+    /// set, for example), builds every provider and chain, then listens on
+    /// `listen` of `[server]`. Problems are printed to standard error, one
+    /// per line, as `file:line:column: message`, and the exit code is 1.
+    ///
+    /// One line per request is logged to standard error. On Ctrl+C no new
+    /// connection is taken; requests in progress are answered, then the
+    /// gateway stops with exit code 0.
+    Serve {
+        /// The configuration file. A relative path starts at the current
+        /// directory
+        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
+        config: PathBuf,
+    },
 }
 
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::CheckConfig { config } => check_config::run(&config),
+        Command::Serve { config } => serve::run(&config),
     }
 }

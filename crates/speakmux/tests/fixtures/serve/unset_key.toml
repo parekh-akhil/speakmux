@@ -1,0 +1,5 @@
+[server]
+listen = "127.0.0.1:0"
+
+[server.auth]
+keys = ["env:SPEAKMUX_SERVE_FIXTURE_GATEWAY_KEY"]

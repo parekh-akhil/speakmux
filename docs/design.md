@@ -124,9 +124,10 @@ Cargo workspace **(call)**:
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
-Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, and the `speakmux` binary with
-`check-config` as its one command. `speakmux-local` and `speakmux-server` do not exist yet, and
-the helpers that decode and resample audio are not written.
+Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
+keys, `/health` and graceful shutdown, and the `speakmux` binary with `check-config` and
+`serve`. `speakmux-local` does not exist yet, and the helpers that decode and resample audio are
+not written.
 
 ### 5.1 Public API
 

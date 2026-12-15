@@ -1,0 +1,24 @@
+[package]
+name = "speakmux-server"
+description = "The HTTP server of speakmux: an OpenAI-compatible gateway in front of speech-to-text and text-to-speech providers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+serde_json.workspace = true
+speakmux-core = { path = "../speakmux-core" }
+speakmux-providers = { path = "../speakmux-providers" }
+subtle.workspace = true
+tokio = { workspace = true, features = ["net"] }
+tracing.workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }

@@ -44,7 +44,7 @@ pub fn run(path: &Path) -> ExitCode {
 /// The text of the file at `path`, or the one problem that it could not be
 /// read, with the path as `shown`. A directory is told apart before it is
 /// read, because reading one fails with another error on each platform.
-fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
+pub(crate) fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
     if path.is_dir() {
         let problem =
             format!("{shown}: this is a directory; `--config <PATH>` names the file to check");
