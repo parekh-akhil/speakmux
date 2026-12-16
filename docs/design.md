@@ -148,8 +148,9 @@ built. [api.md](api.md) describes them as they are, and
 
 `model` is either `provider/model` (for example `deepgram/nova-3`) or the name of a chain (for
 example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
-`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`, and `X-Speakmux-Ignored` when a field of a speech
-request was not used. Errors use the OpenAI error shape with a stable gateway `code`:
+`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`, `X-Speakmux-Language` when the language of the
+request is known, and `X-Speakmux-Ignored` when a field of a speech request was not used. Errors use
+the OpenAI error shape with a stable gateway `code`:
 
 | Group | Codes |
 |---|---|

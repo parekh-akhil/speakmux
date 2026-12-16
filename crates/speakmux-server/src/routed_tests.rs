@@ -1,0 +1,52 @@
+//! A chain that `languages` names and the server does not hold: a fault of
+//! the gateway, which a checked configuration cannot have.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::collections::BTreeMap;
+
+use speakmux_core::config::load;
+use speakmux_core::routing::chain::build_all;
+use speakmux_providers::registry::targets;
+
+use super::*;
+
+const FILE: &str = r#"
+[server.auth]
+enabled = false
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:9/v1"
+credentials = ["env:ZQ_KEY"]
+stt_models = ["m"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 1000
+[[chains.listen.steps]]
+targets = ["local/m"]
+[chains.listen.languages]
+ar = "listen-ar"
+
+[chains.listen-ar]
+kind = "stt"
+deadline_ms = 1000
+[[chains.listen-ar.steps]]
+targets = ["local/m"]
+"#;
+
+#[test]
+fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
+    let config = load(FILE, "config.toml").unwrap();
+    let env = BTreeMap::from([("ZQ_KEY".to_owned(), "zq-key".to_owned())]);
+    let providers = targets(&config, &env).unwrap().providers();
+    let mut chains = build_all(&config, &providers).unwrap();
+    chains.remove("listen-ar").unwrap();
+    let state = AppState::new(chains, BTreeMap::new(), None, config, 1024);
+    let find = |sent| Route::find(&state, "listen", sent, Request::Transcription);
+
+    let error = find(Some("ar")).err().unwrap();
+
+    assert_eq!(error, ApiError::new(Code::ChainExhausted, NO_CHAIN));
+    assert!(find(Some("hi")).is_ok());
+}

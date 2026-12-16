@@ -262,7 +262,8 @@ async fn a_body_that_is_refused_gets_the_same_error_as_ever() {
 /// gets, and the body; `BASE` stands for a valid `model`, `input` and
 /// `voice`. Where several fields are wrong, the first of `model`, `input`,
 /// `voice`, `stream_format`, `response_format`, `speed`, `language` and
-/// `instructions` is the one named.
+/// `instructions` is the one named. A missing `voice` comes after them all:
+/// it is an error of the model too, which may have a default one.
 const REFUSED: &str = r#"
 NOT_TEXT model invalid_request {"model":7,"input":"Hi.","voice":"troy"}
 MISSING model invalid_request {"input":"Hi.","voice":"troy"}

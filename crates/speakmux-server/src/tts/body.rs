@@ -37,7 +37,8 @@ const STREAM_FORMATS: &str =
 pub(super) struct Spoken {
     pub(super) model: String,
     pub(super) input: String,
-    pub(super) voice: String,
+    /// `None` when the request names none.
+    pub(super) voice: Option<String>,
     /// The format asked for, or `default_speech_format` when none was.
     pub(super) format: AudioFormat,
     pub(super) speed: Option<f32>,
@@ -66,15 +67,16 @@ impl fmt::Debug for Spoken {
 /// # Errors
 ///
 /// Returns `invalid_request` for a body that is not a JSON object sent as
-/// `application/json`, a field of the wrong type, a missing `model`,
-/// `input` or `voice`, a `voice` that is neither a string nor an object
-/// with a string `id`, an `input` or voice of whitespace only, a `speed`
+/// `application/json`, a field of the wrong type, a missing `model` or
+/// `input`, a `voice` that is neither a string nor an object with a string
+/// `id`, an `input` or voice of whitespace only, a `speed`
 /// out of range, a `stream_format` other than `audio` and a
 /// `response_format` the gateway does not know; and `unsupported_format`
 /// for `aac`. Each names its field when there is one. When several fields
 /// are wrong, the error is that of the first of `model`, `input`, `voice`,
 /// `stream_format`, `response_format`, `speed`, `language` and
-/// `instructions`.
+/// `instructions`. A missing `voice` is not refused here: only the model
+/// says whether there is a default one ([`no_voice`]).
 pub(super) fn read(
     body: Result<Json<Payload>, JsonRejection>,
     default: AudioFormat,
@@ -98,7 +100,10 @@ pub(super) fn read(
         return Err(invalid(NOTHING_TO_SAY, INPUT));
     }
     let voice = voice_id(voice)?;
-    if voice.trim().is_empty() {
+    if voice
+        .as_deref()
+        .is_some_and(|voice| voice.trim().is_empty())
+    {
         return Err(invalid(NO_VOICE, VOICE));
     }
     if text(stream_format, STREAM_FORMAT)?.is_some_and(|stream| stream != "audio") {
@@ -113,6 +118,12 @@ pub(super) fn read(
         language: not_empty(text(language, LANGUAGE)?),
         instructions: not_empty(text(instructions, INSTRUCTIONS)?),
     })
+}
+
+/// The error of a request without a `voice` to a model without a default
+/// one.
+pub(super) fn no_voice() -> ApiError {
+    invalid(MISSING, VOICE)
 }
 
 /// The error of a body the JSON extractor refused. A body over the limit
@@ -131,15 +142,15 @@ fn not_empty(text: Option<String>) -> Option<String> {
     text.filter(|text| !text.is_empty())
 }
 
-/// The voice: a string, or the `id` of an object, as the OpenAI API writes
-/// a custom voice. Any other member of the object is skipped, as an unknown
-/// field of the body is.
-fn voice_id(voice: Field) -> Result<String, ApiError> {
+/// The voice, when there is one: a string, or the `id` of an object, as the
+/// OpenAI API writes a custom voice. Any other member of the object is
+/// skipped, as an unknown field of the body is.
+fn voice_id(voice: Field) -> Result<Option<String>, ApiError> {
     match voice {
-        Field::Null => Err(invalid(MISSING, VOICE)),
-        Field::Text(voice) => Ok(voice),
+        Field::Null => Ok(None),
+        Field::Text(voice) => Ok(Some(voice)),
         Field::Object { id } => match *id {
-            Field::Text(id) => Ok(id),
+            Field::Text(id) => Ok(Some(id)),
             _ => Err(invalid(VOICE_SHAPE, VOICE)),
         },
         Field::Number(_) | Field::Other => Err(invalid(VOICE_SHAPE, VOICE)),
@@ -199,7 +210,7 @@ mod tests {
         let spoken = Spoken {
             model: "speak".to_owned(),
             input: "zq-text".to_owned(),
-            voice: "troy".to_owned(),
+            voice: Some("troy".to_owned()),
             format: AudioFormat::Wav,
             speed: None,
             language: None,

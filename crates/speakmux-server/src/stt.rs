@@ -9,13 +9,14 @@
 //! | --- | --- | --- |
 //! | `file` | yes, exactly one, not empty | The audio |
 //! | `model` | yes | A speech-to-text chain, or `provider/model` served on the speech-to-text side |
-//! | `language` | no | A language code, passed on to the provider |
+//! | `language` | no | A language code, passed on to the provider. It also chooses the chain that runs the request, when the chain named has one for it in its `languages` |
 //! | `prompt` | no | Text that guides the transcription, passed on to the provider |
 //! | `response_format` | no | `json` (the default), `text` or `verbose_json` |
 //! | `timestamp_granularities[]` | no, any number | `word` and `segment`; only with `verbose_json` |
 //! | `temperature` | no | Accepted and not used: it is not passed on |
 //!
-//! An empty `language` or `prompt` counts as not sent. Any other part is
+//! The language of a request is the one it sends; none is found from the
+//! clip. An empty `language` or `prompt` counts as not sent. Any other part is
 //! skipped, as OpenAI skips parts it does not know.
 //!
 //! The audio format is taken from the extension of the `file` part's file
@@ -57,7 +58,7 @@ use axum::extract::{Multipart, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
-use speakmux_core::config::ChainKind;
+use speakmux_core::routing::language::Request;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{SttRequest, Transcript};
@@ -65,7 +66,7 @@ use speakmux_core::speech::{SttRequest, Transcript};
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::{model, routed};
+use crate::routed::{self, Route};
 
 /// The path of the endpoint.
 pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
@@ -79,20 +80,21 @@ pub(crate) async fn transcriptions(
         Ok(upload) => upload,
         Err(error) => return error.into_response(),
     };
-    let chain = match model::chain(&state, &upload.model, ChainKind::Stt) {
-        Ok(chain) => chain,
+    let sent = upload.language.as_deref();
+    let route = match Route::find(&state, &upload.model, sent, Request::Transcription) {
+        Ok(route) => route,
         Err(error) => return routed::unrouted(&upload.model, error),
     };
     let request = SttRequest {
         model: upload.model.clone(),
         audio: upload.audio.clone(),
-        language: upload.language.clone(),
+        language: route.language().map(|language| language.code.to_owned()),
         prompt: upload.prompt.clone(),
         detail: upload.detail(),
     };
-    match chain.transcribe(request, &RandomJitter).await {
-        Ok(routed) => routed::answered(answer(&upload, &routed.value), &upload.model, &routed),
-        Err(error) => routed::failed(chain, &upload.model, &error, failed(&error)),
+    match route.chain().transcribe(request, &RandomJitter).await {
+        Ok(routed) => route.answered(answer(&upload, &routed.value), &routed),
+        Err(error) => route.failed(&error, failed(&error)),
     }
 }
 

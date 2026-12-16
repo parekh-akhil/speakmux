@@ -136,7 +136,7 @@ impl Checked {
         // fits the `usize` of every platform Rust supports with a network,
         // so the fallback is never taken.
         let max_body = usize::try_from(config.server.max_request_bytes).unwrap_or(usize::MAX);
-        Ok(AppState::new(chains, direct, keys, config.server, max_body))
+        Ok(AppState::new(chains, direct, keys, config, max_body))
     }
 }
 
