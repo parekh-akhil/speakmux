@@ -8,9 +8,11 @@ This record replaces two sentences of [record 0006](0006-http-server-and-public-
 the last paragraph of its Context, and its last point under Consequences. Both
 say that a voice is passed on as written and a language only when the caller
 sends one, until a later plan adds aliases and detection. This is that plan.
-The rest of 0006 stands. Where it speaks of `language` (point 7) this record
-narrows it (see point 3), and it adds a field to the answer of
-`GET /v1/audio/voices` (see point 1).
+The rest of 0006 stands. This record extends point 5 of 0006: the log line of
+a request gains the language and the chain that ran, and an answer may carry a
+new header, `X-Speakmux-Language` (see points 3 and 5). It narrows point 7,
+where `language` is named in `X-Speakmux-Ignored` (see point 3). It adds a
+field to the answer of `GET /v1/audio/voices` (see point 1).
 
 ## Context
 
@@ -53,11 +55,17 @@ enabled = true                # the default
 - A key is a provider entry or a `provider/model`. The more specific one wins.
   Both forms are needed because the voices of Groq differ by model.
 - A value is a voice, or a table with a `default` and voices for languages.
+  A table must have a `default`. `default` is reserved: it is the fallback and
+  never a language code. A plain voice stands for a table with only a
+  `default`.
 - An alias comes before a provider's own voice of the same name. So `alloy`
   can be an alias, and a client written for OpenAI works unchanged.
-- An alias is looked up by its exact name.
-- The voice for a language is looked up by the whole code of the language
-  (`hi-IN`), then by its first part (`hi`), then `default`.
+- An alias is looked up by its exact name. The case of a name counts, unlike
+  the case of a language code (point 3).
+- The voice a table gives is chosen by the language of the request (point 3:
+  sent, found or default). The table is read by the lookup rule of point 3:
+  the key for the whole code (`hi-IN`), else the key for its first part
+  (`hi`). With no match, or with no language, the voice is `default`.
 - A target that the alias has no voice for is refused before a call, as an
   unknown voice is today (`unsupported_capability`, with `param` set to
   `voice`), and the chain moves on. The name of an alias is never sent to a
@@ -65,15 +73,22 @@ enabled = true                # the default
 - The voice an alias gives is checked against the target's own voice list like
   any other voice. If the target lists its voices and the voice is not there,
   the target refuses it.
+- The message of every refusal is fixed text. It repeats no alias, voice,
+  language or text of the request, and no provider message.
 - A name that is no alias is passed on as written, as today. This holds for a
   chain too.
 - With `[voices] enabled = false` no name is an alias, and every voice is
   passed on as written. A `default_voice` (point 2) is then passed on as
   written as well.
 - `GET /v1/audio/voices?model=` gains a field `aliases` beside `data`: the
-  names of the aliases that at least one target of the `model` has a voice
-  for, sorted. `data` stays as record 0006 (point 3) has it. `aliases` is empty
-  when aliases are off or none applies.
+  names of the aliases that have a voice, for any language, on at least one
+  target of the `model`, sorted. For a chain these are its own targets and
+  those of the chains in its `languages`, because a request can reach them.
+  `data` stays as record 0006 (point 3) has it, with the targets of the named
+  chain only. `aliases` is empty when aliases are off or none applies.
+- An alias key must name a provider entry that exists. For a `provider/model`
+  that is the part before the first `/`. A key that names none, and a language
+  key of a table that is not a code (point 3), stop the start.
 
 The design differs here in three ways.
 
@@ -91,12 +106,22 @@ The design differs here in three ways.
 
 ### 2. Default voice
 
-A chain may set `default_voice`, an alias or a provider's voice. It is used
-when the request has no `voice`. Without one, a missing `voice` stays 400
-`invalid_request`.
+A text-to-speech chain may set `default_voice`, an alias or a provider's
+voice. It is used when the request has no `voice`. A `voice` of `null` or none
+counts as not sent. An empty or blank `voice` is not absent: it stays 400
+`invalid_request`, as today. Without a `default_voice`, a missing `voice`
+stays 400 `invalid_request`.
+
+On a speech-to-text chain `default_voice` is an error when the file is loaded,
+as there is no voice to choose.
 
 A request that reaches a chain through `languages` (point 5) uses the
 `default_voice` of that chain, or the first chain's when it has none.
+
+A `provider/model` named directly is no chain and has no `default_voice`. A
+request without `voice` to it is 400 `invalid_request`.
+
+`default_voice` has no switch of its own. Left out, it is off.
 
 The design put the default on each step. With aliases, one value for the chain
 covers every target, so a step does not get one.
@@ -105,10 +130,14 @@ covers every target, so a step does not get one.
 
 The language is the first of these that gives one:
 
-1. the `language` of the request;
+1. the `language` of the request; an empty `language` counts as not sent;
 2. for speech, the script of the text, when detection is on and finds one;
-3. the chain's `default_language`;
+3. for speech, the chain's `default_language`;
 4. none.
+
+A speech-to-text chain has no `default_language`. Writing one is an error when
+the file is loaded. Nothing is detected before a clip is transcribed, so for
+speech to text only the `language` of the request gives a language.
 
 ```toml
 [language]
@@ -121,37 +150,60 @@ devanagari = "hi"
 gujarati = "gu"
 ```
 
-- Detection counts letters only. Of the scripts in `[language.scripts]`, the
-  one with the most letters wins if it reaches `min_share_percent`. With equal
-  counts the first by name, in alphabetical order, wins. A low share keeps a
-  Hindi text with English product names Hindi.
+- A letter is a character with the Unicode property Alphabetic (in Rust,
+  `char::is_alphabetic`), so the vowel signs of Devanagari and Gujarati count.
+  Digits, spaces and punctuation are not letters. A letter belongs to the
+  script that Unicode gives it.
+- The share of a script is its letters against all letters of the text, of any
+  script, Latin included. A script reaches `min_share_percent` when
+  `letters_of_script * 100 >= min_share_percent * all_letters`, in whole
+  numbers with no rounding. `min_share_percent` is a whole number from 1 to
+  100. A text without letters has no script.
+- Of the scripts in `[language.scripts]` that reach the share, the one with the
+  most letters wins. With equal counts the first by name, in alphabetical
+  order, wins. A threshold of 20 percent keeps a Hindi text with English
+  product names Hindi.
 - The known script names are `arabic`, `bengali`, `devanagari`, `gujarati`,
   `gurmukhi`, `kannada`, `malayalam`, `odia`, `tamil`, `telugu`. Only the two
-  above are on by default. Writing the table replaces the default.
+  above are on by default. A `[language.scripts]` written in the file replaces
+  the default, so a file that lists only `tamil` no longer finds Hindi.
+  Written empty, no script is known, and detection never finds a language. A
+  name that is not in the list stops the start.
 - A language code in the configuration is parts joined by a single `-`, at
   most 35 characters in all. The first part is 2 to 8 ASCII letters. Each later
   part is 1 to 8 ASCII letters or digits. So there is no leading, trailing or
-  double hyphen. A configuration with another code does not load.
-- A `language` sent by a client is not checked for form and is not refused for
-  it. One that matches nothing selects nothing: no chain of `languages`
-  (point 5), no voice of an alias. It is refused only by a model that lists
-  its languages (point 4).
-- `X-Speakmux-Language` and the log show a language only when it has the form
-  of a configuration code. Otherwise the header is left out, and the log line
-  has the same stand-in the gateway uses for a model it does not show,
-  `(model not shown)`. A secret pasted into the wrong field must not reach a
-  header or a log. Record 0006 says the same for model names. The rule is a
-  guess from the shape, not a proof: a short secret of 35 characters or fewer,
-  made of parts of at most 8 letters and digits, has the form of a code and
-  would be shown.
-- Codes are compared without regard to case, first whole (`hi-IN`), then by the
-  first part (`hi`). This holds for aliases, for `languages` and for the
-  manifest lists.
+  double hyphen. A code of another form stops the start, wherever the
+  configuration holds one: `default_language`, the values of
+  `[language.scripts]`, the keys of `languages` and the language keys of an
+  alias table.
 - With `detect = false`, the `language` field, `default_language` and
   `languages` still work. Only the finding of a language from the text stops.
+- A `language` sent by a client is not checked for form and is not refused for
+  it. One that matches nothing selects nothing: no chain of `languages`
+  (point 5), and in an alias table the `default` voice. A model that lists its
+  languages may still refuse it (point 4).
+- `X-Speakmux-Language` and the log show a language only when it has the form
+  of a configuration code. Otherwise the header is left out, and the log line
+  has `(language not shown)`. A secret pasted into the wrong field must not
+  reach a header or a log. Record 0006 says the same for model names. The rule
+  is a guess from the shape, not a proof: a short secret of 35 characters or
+  fewer, made of parts of at most 8 letters and digits, has the form of a code
+  and would be shown.
 - A found language is handed to the adapter as a sent one is.
   `X-Speakmux-Ignored` names `language` only when the client sent it. Record
   0006 (point 7) named it whenever the adapter had no place for it.
+
+Codes are matched in two ways, and case never counts in either. The rules
+differ, because choosing a chain or a voice must be exact, and refusing a model
+must not turn away a language it speaks in another variety.
+
+| | Where | Rule | Examples |
+| --- | --- | --- | --- |
+| Lookup | The keys of `languages` and the language keys of an alias table | The key equal to the whole code of the request, else the key equal to its first part. The first part is taken from the request only | `hi-IN` finds `hi-IN`, else `hi`. `hi` does not find `hi-IN`. `hi-IN` does not find `hi-US` |
+| Check | The `languages` of a model's manifest, when `enforce` is on (point 4) | Passes when the first parts are equal. The first part is taken from both sides | `hi` and `hi-IN` pass. `hi-IN` and `hi-US` pass. `hi` and `gu` do not |
+
+Two keys of one table that differ only in case stop the start. An alias name is
+the one thing here whose case counts (point 1).
 
 The design's rule was one sentence: Devanagari is Hindi, Gujarati script is
 Gujarati, otherwise the chain's default. The table keeps those two as the
@@ -161,15 +213,17 @@ one Devanagari word in an English text would make the text Hindi.
 ### 4. Languages a model speaks
 
 With `enforce` on, a target whose manifest lists `languages` is refused with
-`unsupported_language` when the language of the request is known and not
-listed. This holds for both kinds of chain. A model without a list is not
-checked.
+`unsupported_language` when the language of the request is known and the
+check rule of point 3 does not pass it. This holds for both kinds of chain. A
+model without a list is not checked, and an empty list is no list.
 
 The refusal is made before a call, like the limits of record 0006 (point 6).
 It is in the list of attempts with no time, and health and latency do not see
-it. The chain moves on as record 0005 says for this code. When every target
-refuses, the request ends with 400 `unsupported_language`, and `param` is
-`language`.
+it. Whether the chain moves on is the `on_unsupported` switch of record 0005
+(point 8), which also covers a voice that a target refuses (point 1). When
+every target refuses, the request ends with 400 `unsupported_language`, and
+`param` is `language`. When targets refuse for different reasons, the code is
+the one record 0006 gives (point 4): that of the first refusal.
 
 This is on by default and changes today's behaviour. Hindi text sent to Groq's
 English model now gets a clear error, not English-sounding noise with status
@@ -191,20 +245,47 @@ ar = "speak_arabic"
   rule for chains then holds unchanged: deadline, steps, overrides and health.
   The design wrote of per-language variants of a chain, with steps of their
   own. Those would have needed a second copy of each of those rules.
-- The named chain must exist, be of the same kind and have no `languages` of
-  its own, so there is one hop and no loop.
-- The request runs through the named chain alone. If that fails, the first
-  chain is not tried: it is the chain that does not speak the language.
+- `languages` is for both kinds of chain. The named chain must exist, be of
+  the same kind, be another chain than the one that names it, and have no
+  `languages` of its own, so there is one hop and no loop. Any of these
+  failing stops the start.
+- The key is found by the lookup rule of point 3. A language that finds no key,
+  whether sent, found or default, runs the chain that was named in the request.
+  `enforce` then holds for its targets: Hindi text to a chain whose `languages`
+  names only `ar` still reaches the first chain's English model and is refused
+  there.
+- A request that finds a key runs through the named chain alone. If that fails,
+  the first chain is not tried: it is the chain that does not speak the
+  language.
 - The language is settled once, on the first chain, before a chain is chosen.
   So the `default_language` of the first chain is the one that counts, and the
   named chain's own is not looked at.
-- For speech to text, the `language` the client sends chooses. Nothing is
-  detected before the clip is transcribed.
-- A `provider/model` named directly has no variants. Aliases, detection and
-  `enforce` hold for it.
-- The answer has `X-Speakmux-Language` with the language that was used, when
-  there is one and it has the form of a code (point 3). The log line has the
-  language, under the same condition, and the chain that ran.
+- For speech to text, the `language` the client sends chooses (point 3).
+- A `provider/model` named directly has no variants, no `default_voice` and no
+  `default_language`. Aliases, detection and `enforce` hold for it.
+- `languages`, like `default_voice` and `default_language`, has no switch of
+  its own. Left out, it is off.
+- An answer has `X-Speakmux-Language` when the request's chain was chosen and
+  its language is known and may be shown (point 3). That holds for an error
+  answer as for a success, and for speech to text as for speech. The value is
+  written as the client sent it, or as the configuration has it for a language
+  that was found or defaulted. The log line has the language, under the same
+  condition, and the chain that ran.
+
+### Errors when the file is loaded
+
+The start is refused, with every problem of that stage as record 0006 (point 1)
+says, for:
+
+- a `min_share_percent` outside 1 to 100;
+- an unknown script name in `[language.scripts]`;
+- a language code of the wrong form in any setting (point 3), and two keys of
+  one table that differ only in case;
+- an alias table without a `default`;
+- an alias key that names no provider entry;
+- `default_voice` or `default_language` on a speech-to-text chain;
+- a chain in `languages` that does not exist, is of the other kind, is the chain
+  that names it, or has `languages` of its own.
 
 ## Options turned down
 
@@ -250,6 +331,8 @@ ar = "speak_arabic"
   checked.
 - A chain per language reuses every rule of chains. The cost is one more chain
   in the file for each language.
+- `default_voice`, `default_language` and `languages` have no switch. A file
+  that leaves them out has none of their behaviour.
 - Enforcement changes today's behaviour. A request that got 200 and the wrong
   speech now gets 400 `unsupported_language`. A configuration that wants the
   old behaviour sets `enforce = false`.
@@ -263,16 +346,19 @@ ar = "speak_arabic"
 - Hindi written in Latin letters is not found. Letters of the Latin alphabet
   tell nothing about the language, so such a text gets the chain's
   `default_language`, or none.
-- Detection looks at letters of the scripts in the table, and nothing else.
-  A text of digits and punctuation gets no language from it.
+- Detection counts letters, and the scripts in the table are the only ones
+  that can win. A text of digits and punctuation has no letters and gets no
+  language from detection.
 - There is no speech in Hindi or Gujarati from a provider yet. Detection and
   chains for these languages work, and the first real provider for them is
-  later work. The live run uses Arabic, which Groq has.
+  later work. Arabic, which Groq speaks, is the language that can be tried
+  against a real provider today.
 - A `language` that a client sends is not checked for form. A wrong one costs
   the client the chain, the voice and the check it would have had. It is
   passed to the adapter as sent, but a value that is not shaped like a code is
-  never shown in a header or a log line. One that is shaped like a code is
-  shown, so a short secret of that shape pasted there would be.
+  never shown in a header or a log line, which has `(language not shown)`. One
+  that is shaped like a code is shown, so a short secret of that shape pasted
+  there would be.
 - A change to the aliases, the scripts or the chains takes effect when the
   server is started again, as all configuration does (record 0006, point 1).
 
