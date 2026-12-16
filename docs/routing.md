@@ -41,6 +41,32 @@ credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
 attempts inside the gateway uses this form. An answer and the log show only `provider/model`, for
 every key alike. A key itself is never shown.
 
+## Which chain runs a request
+
+Before a request is given to a chain, its language and the chain that runs it are settled, by one
+rule, in this order:
+
+1. The language is the `language` the client sent; an empty one counts as not sent.
+2. For speech, if the client sent none and `detect` of `[language]` is on, it is the language found
+   from the script of the text (see [configuration.md](configuration.md#voices-and-languages)).
+3. Otherwise it is the `default_language` of the chain the request named.
+4. Otherwise it is not known.
+
+The chain that runs is the one the `languages` of the named chain gives for that language: the key
+equal to the whole code (`hi-IN`), else the key equal to its first part (`hi`), case never counting.
+So `hi-IN` finds a key `hi`, but `hi` does not find a key `hi-IN`. A language that is not known, or
+that has no key, runs the chain the request named. This is one hop: the chain found is not asked for
+its own `languages`. It runs alone, with its own steps, deadline and health. If it fails, the chain
+that was named is not tried.
+
+The voice used when the request names none is the `default_voice` of the chain that runs, else that
+of the chain that was named, else there is none and the request is refused as a request with no
+`voice`.
+
+Speech to text has only the language the client sent. A model named as `provider/model` has the
+language sent or found, no chain to choose and no default voice. The language that was used is in the
+answer's `X-Speakmux-Language` header, and the chain that ran in the log line.
+
 ## One request, step by step
 
 1. The request is given to a chain. A speech-to-text request to a text-to-speech chain, or the
