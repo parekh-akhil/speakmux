@@ -62,6 +62,7 @@ fn tts_request(format: AudioFormat) -> TtsRequest {
         language: None,
         format,
         speed: None,
+        instructions: None,
     }
 }
 

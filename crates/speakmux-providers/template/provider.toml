@@ -23,11 +23,12 @@
 #                error is returned; the same macro generates it.
 #   done         Implemented, and proven against the real provider. It needs a
 #                passing live test AND a passing end-to-end run through the
-#                running gateway, and the cap_<section>_<key> test. Record
-#                the date of the last passing live run in live_verified. The
-#                gateway does not exist yet, so nothing but docs_page can be
-#                done today. A maintainer sets done, after running the live
-#                tests again.
+#                running gateway (its public API and a chain), and the
+#                cap_<section>_<key> test. Record the date of the last passing
+#                live run in live_verified. A maintainer sets done, after
+#                running the live tests again and making the end-to-end run;
+#                scripts/e2e is the run for Groq. docs_page is the exception:
+#                it is done when the page exists.
 #
 # Rules the checker enforces (cargo xtask check-manifests):
 #   - Every key listed in a section must be present. Unknown keys are errors.

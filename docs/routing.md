@@ -6,13 +6,14 @@ out for a while.
 
 The rules and the reasons for them are in
 [decision record 0005](adr/0005-routing-retries-and-health.md). Every field named here is listed
-in [configuration.md](configuration.md).
+in [configuration.md](configuration.md), and what a client sends and gets in [api.md](api.md).
 
-## What exists today
+A request that names `provider/model` and not a chain is routed in the same way. The gateway makes a
+chain of one step for each such model: its targets are that model with each key of the entry.
 
-The chain engine is built and tested. There is no gateway server yet, so today the engine is
-reached only from tests, and `speakmux check-config` only checks a configuration file. Nothing on
-this page can be tried against a running gateway yet. See [Limits](#limits).
+Every answer says what happened in its [headers](api.md#response-headers): `X-Speakmux-Attempts` is
+the list of attempts this page speaks of, without the number of a key. The gateway also writes a line
+for each attempt to its log.
 
 ## Words
 
@@ -21,7 +22,8 @@ this page can be tried against a running gateway yet. See [Limits](#limits).
 - A step writes a target as `provider/model`. A provider entry with several credentials gives one
   **target** per credential.
 - A **key** is one provider entry with one of its credentials, whatever the model.
-- An **attempt** is one call to one target.
+- An **attempt** is one call to one target. A target that refused the request by its limits is in the
+  list of attempts too, though nothing was sent to it.
 
 ### The `#2` in a target's name
 
@@ -36,7 +38,8 @@ credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
 
 `groq/whisper-large-v3-turbo` is that model called with the key in `GROQ_KEY_1`, and
 `groq/whisper-large-v3-turbo#2` is the same model called with the key in `GROQ_KEY_2`. The list of
-attempts and the message of an error use this form. A key itself is never shown.
+attempts inside the gateway uses this form. An answer and the log show only `provider/model`, for
+every key alike. A key itself is never shown.
 
 ## One request, step by step
 
@@ -47,7 +50,9 @@ attempts and the message of an error use this form. A key itself is never shown.
    its own `deadline_ms`, or what is left of the chain's when that is less. A step without a
    `deadline_ms` has what is left of the chain's.
 4. The step's `strategy` puts its written targets in an order.
-5. The chain takes the first written target. The `strategy` of its provider entry puts that
+5. The chain takes the first written target. If the request is over a limit of its model, the target
+   refuses it without a call, and the chain goes on at point 9 (see
+   [Limits and refusals](#limits-and-refusals)). Otherwise the `strategy` of its provider entry puts that
    entry's keys in an order. This is done only now, when the request has reached this provider.
 6. For each target in that order:
    1. If the step's time is over, the chain goes to the next step.
@@ -55,7 +60,8 @@ attempts and the message of an error use this form. A key itself is never shown.
       in the list of attempts.
    3. Otherwise the target is called, with the model of the target in place of the model of the
       request. The call is cut when the step's time is over, and a call that was cut is a failure
-      of the kind "timeout".
+      of the kind "timeout". Text that is too long for the target is sent in several calls (see
+      [Long text](#long-text)).
 7. An answer ends the request. The caller gets the answer, the target that gave it and the list of
    every attempt.
 8. After a failure, health and the `latency` strategy are told about it. Then the retry rule is
@@ -261,13 +267,75 @@ A request comes in 10 seconds later.
 3. That target is called, with the time of its step and the usual retries.
 4. If it answers, the request is answered, and the target's cooldown ends: later requests use it
    again.
-5. If it fails, no second target is tried. The request ends with an error, `chain_exhausted`
-   unless the fallback rule stopped the chain on the provider's own error.
+5. If it fails, no second target is tried. The request ends as any other does, here with the
+   code of that failure (see
+   [How a request without an answer ends](#how-a-request-without-an-answer-ends)).
 
 While every target is cooling down, each request makes that one try.
 
-If only rejected keys are left, no call is made at all, and the request ends with
-`chain_exhausted` and an empty list of attempts.
+If only rejected keys are left, no call is made at all, and the request ends with `provider_auth`, like
+the request that found the keys rejected. A target that refuses the request by its
+[limits](#limits-and-refusals) changes nothing about that.
+
+## Limits and refusals
+
+A provider's manifest gives the limits of each of its models: the largest file, the longest clip, the
+longest text, and the audio formats it takes or gives. Before a target is called, the request is
+checked against them. A request over a limit is refused for that target. Nothing is sent, and the
+chain moves on if the fallback rule lets it.
+
+| What is checked | Code of the refusal | Switch of `[fallback]` |
+| --- | --- | --- |
+| The size of the clip in bytes | `input_too_large` | `on_too_large` |
+| The length of the clip in seconds, for WAV only | `input_too_large` | `on_too_large` |
+| The format of the clip, and whether the length of a WAV clip can be read when the model has a longest clip | `unsupported_format` | `on_unsupported` |
+| The format of the speech | `unsupported_format` | `on_unsupported` |
+| The voice, when the target lists its voices | `unsupported_capability` | `on_unsupported` |
+| The length of the text, when it cannot be [spoken in pieces](#long-text) | `input_too_large` | `on_too_large` |
+
+Say a chain has the targets `groq/whisper-large-v3` and `backup/whisper-1`, and a clip has 26,000,000
+bytes. Groq's manifest gives 25,000,000 bytes as the largest file.
+
+1. `groq/whisper-large-v3` refuses the clip. No call is made and no time is used.
+2. `backup/whisper-1` is of the kind `openai_compatible`, which has no limits of its own. It is called,
+   and that server decides.
+
+The body of a request must also be within `max_request_bytes` of `[server]`, 26,214,400 by default. A
+larger body gets 413 before any chain is asked.
+
+- A refusal is made once for a written target, whatever the number of its keys.
+- A refusal says nothing about the provider. It starts no cooldown, does not change a latency, is not
+  retried and does not move a round robin of keys.
+- When no target was called and one refused the request, the answer is the code of the first refusal,
+  for example 413 `input_too_large`. When the others are set aside for a rejected key, it is
+  `provider_auth`.
+- The line of the refusal in the log says which limit it was.
+- The languages a model knows are not checked.
+
+## Long text
+
+Text longer than the longest text of a target is split into pieces, which the same target speaks one
+after the other. The pieces are joined into one answer. This needs `[chunking]` on, which it is by
+default, speech in WAV or PCM, and no more than `max_pieces` (32) pieces. Otherwise the target refuses
+the text with `input_too_large`.
+
+Say a target takes 200 characters, and the text has 240 in two sentences.
+
+1. The text is split after the first sentence.
+2. The first piece is sent, and then the second. Each is an attempt of its own. Each has its own
+   `max_attempts`, so a piece that fails with status 503 is sent again alone.
+3. The answer is one file. Its time is the time of the two calls that answered, added up. The
+   `latency` strategy counts that sum once.
+
+What else follows:
+
+- All pieces share the time of the step. A long text needs a longer `deadline_ms` than a short one.
+- If the target gives up on a piece, its audio is dropped. The chain moves on, and the next target
+  speaks the whole text.
+- Each piece that fails counts for health like any failed call. The success counts once, at the end.
+- A target that runs out of time counts as one that had its whole time, if it had the whole time of
+  the step when its first piece started. So a target too slow for long text is set aside.
+- Every piece is a request to the provider, and counts against its limits and its price.
 
 ## What each switch changes when it is off
 
@@ -275,9 +343,10 @@ If only rejected keys are left, no call is made at all, and the request ends wit
 | --- | --- |
 | `[retry] enabled` | A target that failed is not called again in that step for the same request. Nothing waits |
 | `[retry] honor_retry_after` | A wait the provider asks for is ignored. The computed wait is used, and a quota error is not retried |
-| `[fallback] enabled` | No other target is tried. The failure of the first target that was called is returned, after its retries when `[retry]` is on |
+| `[fallback] enabled` | No other target is tried. The failure of the first target is returned, after its retries when `[retry]` is on. A refusal by its limits is such a failure |
 | `[fallback] on_auth`, `on_quota`, `on_too_large`, `on_unsupported`, `on_provider_error` | An error of that group ends the request, and the provider's error is returned. A status of 404 is in the group of `on_unsupported` |
 | `[health] enabled` | No target is ever skipped and nothing is remembered. Every request tries the targets in the order of the strategy |
+| `[chunking] enabled` | Text over a target's limit is not split. That target refuses it with `input_too_large` |
 | `strategy` left out | It is `ordered`: targets are tried as written, nothing is spread and nothing is measured |
 
 A part that is off does nothing at all: it does not wait, keep anything or skip a call. With
@@ -291,22 +360,26 @@ separately.
 
 | What happened | Code |
 | --- | --- |
-| A target failed and the fallback rule did not let the chain move on | The code of the provider's error, such as `provider_auth` or `invalid_request` |
-| Every target that could be tried failed, or none could be tried | `chain_exhausted` |
-| The chain's deadline passed | `provider_timeout` |
 | The request is not of the chain's kind | `chain_kind_mismatch` |
+| A target failed or refused the request, and the fallback rule did not let the chain move on | The code of that failure, such as `provider_auth` or `invalid_request` |
+| No target was called, because the key of every target that could be sent the request was rejected lately | `provider_auth` |
+| No target was called, and one refused the request by its limits | The code of the first refusal, such as `input_too_large` |
+| The chain's deadline passed | `provider_timeout` |
+| Every call failed with the same code, other than `invalid_request` | That code, such as `provider_quota` |
+| The calls failed with different codes, or all with `invalid_request` | `chain_exhausted` |
 
-The `chain_exhausted` message lists each attempt as a target and a code, for example
-`groq/whisper-large-v3-turbo: provider_quota, groq/whisper-large-v3-turbo#2: provider_error`. It
-holds no key, no address and no text from a provider.
+The first row that fits holds. [api.md](api.md#errors) has the HTTP status of each code and what a
+client should do. The message of an answer is fixed text. It holds no key, no address and no text from
+a provider; `X-Speakmux-Attempts` has the targets and their codes.
+
+An answer with status 429 or 503 has the header `Retry-After` when a key of the chain is set aside for
+its quota: the seconds until the first such key is used again.
 
 ## Limits
 
-- **No server yet.** The engine is reached only from tests, and `speakmux check-config` validates
-  files. The response headers that will name the provider and count the attempts come with the
-  server.
 - **Health is kept per chain.** Two chains that use the same key do not share what they learned.
-  A key that one chain has set aside is still tried by the other until it fails there too.
+  A key that one chain has set aside is still tried by the other until it fails there too. A
+  `provider/model` named directly is a chain of its own here.
 - **Health and latency are kept in memory.** A restart forgets them, and two gateway processes do
   not share them.
 - **Latency is not corrected for the length of the clip or the text.** A provider that happened
@@ -327,5 +400,4 @@ holds no key, no address and no text from a provider.
 - **The defaults are not tuned against real traffic.** They are starting values.
 - **A target that failed and never answered** waits behind the measured ones under the `latency`
   strategy. It is called again when they fail or are skipped, or on an exploring request.
-- **Long text is not split yet.** A retry sends the whole request again.
 - **A provider without a key cannot be configured yet**, so a local engine cannot be a target.

@@ -17,19 +17,24 @@ says what each capability status requires.
 - `openai_compatible`, an adapter for servers that use the OpenAI audio
   format.
 - One provider, Groq, built on that adapter. Its speech to text and its text
-  to speech are checked against recorded and live answers.
+  to speech are checked against recorded and live answers, and end to end
+  through the gateway.
 - The configuration file, the registry that builds providers from it, and the
   chains that route a request. See
   [docs/configuration.md](../configuration.md) and
   [docs/routing.md](../routing.md).
 
-These do not exist yet. They come in later milestones:
+- The gateway, `speakmux serve`, with its public API. See
+  [docs/api.md](../api.md). It checks a request against the limits in a
+  provider's manifest before the provider is called, and it splits text that is
+  longer than a model accepts.
 
-- the gateway server and its public API;
-- the dashboard (`web/` holds only the toolchain and a minimal shell).
+The dashboard, the usage log and the playground do not exist yet. They come in
+later milestones.
 
-So a provider cannot be run through the gateway yet, and no capability can be
-`done`. The best status today is `partial`. See [Statuses](#statuses).
+A provider in the registry can be run through the gateway. The best status you
+set yourself is `partial`; a maintainer sets `done`. See
+[Statuses](#statuses).
 
 ## Before you start
 
@@ -96,7 +101,11 @@ Open `crates/speakmux-providers/src/my_provider/provider.toml`.
    one model of its kind. Leave out a limit you do not know. Do not set it to
    0.
 5. Take prices and limits from the provider's own pages, and set `as_of` to
-   the day you read them.
+   the day you read them. The gateway enforces the limits: it refuses a
+   request over `max_bytes`, `max_clip_seconds`, `input_formats` or
+   `output_formats` before the provider is called, and splits or refuses text
+   over `max_chars`. A limit that is too low refuses requests the provider
+   would serve.
 
 In a note, say where a fact comes from. Write "The provider's documentation
 says ..." for a fact you read, and "Observed on 2026-12-11: ..." for a fact
@@ -501,7 +510,7 @@ or a key that is not in the lists below, is an error.
 
 The last two columns say whether `provider_conformance!` has a check for the
 capability in `cap` and in `unsupported`. A capability without a `cap` check
-stays `planned` today: the feature it needs is built in a later milestone. If
+stays `planned` today: it needs a check, or a feature, that is not built yet. If
 a provider needs an `unsupported` check that does not exist, open an issue.
 
 ### Speech to text (`[stt.capabilities]`)
@@ -610,9 +619,11 @@ provider:
 2. An end-to-end run: the same call through the running gateway, covering the
    public API, the chain, the usage log and the playground.
 
-The gateway does not exist yet, so the end-to-end run cannot be made, and no
-capability of this kind is `done` today. Passing recorded and live tests
-leaves a capability at `partial`.
+The usage log and the playground do not exist yet, so for now the run covers
+the public API and a chain. When they exist, the run is made again with them
+for the capabilities that are already `done`. [scripts/e2e](../../scripts/e2e/README.md) is the
+run for Groq. Passing recorded and live tests alone leaves a capability at
+`partial`.
 
 A contributor does not set `done`. A maintainer runs the live tests again
 with their own account, makes the end-to-end run, and then sets `done` and
@@ -760,7 +771,8 @@ tier for speech to text or has retired a model, that side ships as
 `unsupported` with the reason in the note. Alternatively the adapter moves to
 the next release. Neither blocks v1.
 
-No provider meets the bar today, because the gateway does not exist yet.
+No provider meets the bar today. The outbound proxy and the cost estimate are
+not built, and `max_clip` and `chunking` have no conformance check yet.
 
 ## Check your work
 

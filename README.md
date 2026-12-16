@@ -8,52 +8,155 @@ speakmux is a self-hosted, open-source AI gateway for voice AI: it puts many spe
 text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Switch provider by
 changing configuration, not code.
 
-> **Status: early development.** There is no usable release yet, and the gateway cannot be run.
-> This repository is public from the first commit so the design and the work can be followed and
-> discussed in the open.
+> **Status: early development.** The gateway runs from source and routes requests to
+> [Groq](docs/providers/groq.md). There is no release yet, and the configuration and the API may
+> still change. This repository is public from the first commit so the design and the work can be
+> followed and discussed in the open.
+
+## Quick start
+
+You need [Rust](https://rustup.rs) and a [Groq API key](https://console.groq.com/keys). For speech,
+[accept the terms](docs/providers/groq.md#accept-the-model-terms-first) of the Orpheus model in
+Groq's console first. The commands are for a POSIX shell, such as `bash`, which comes with Git for
+Windows too.
+
+1. Get the source:
+
+   ```sh
+   git clone https://github.com/parekh-akhil/speakmux.git
+   cd speakmux
+   ```
+
+2. Save this as `config.toml` in that folder. It holds no key, only the names of two environment
+   variables:
+
+   ```toml
+   [server.auth]
+   keys = ["env:SPEAKMUX_GATEWAY_KEY"]
+
+   [providers.groq]
+   credentials = ["env:GROQ_API_KEY"]
+   ```
+
+3. Set the two variables. The first is a key you make up: clients send it to the gateway. The second
+   is your Groq key.
+
+   ```sh
+   export SPEAKMUX_GATEWAY_KEY="a-long-random-text"
+   export GROQ_API_KEY="your-groq-key"
+   ```
+
+4. Check the file, then start the gateway:
+
+   ```sh
+   cargo run -p speakmux -- check-config
+   cargo run -p speakmux -- serve
+   ```
+
+   The gateway logs `speakmux is listening` with its address. It listens on `127.0.0.1:8080`, which
+   only your own machine can reach. If another program uses port 8080, the gateway says that it could
+   not listen and stops. Then add this table to `config.toml`, with a free port, and use that port
+   in the next step:
+
+   ```text
+   [server]
+   listen = "127.0.0.1:8090"
+   ```
+
+5. In a second terminal, in the same folder and with `SPEAKMUX_GATEWAY_KEY` set to the same value,
+   turn a clip into text:
+
+   ```sh
+   curl http://127.0.0.1:8080/v1/audio/transcriptions \
+     -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+     -F file=@testdata/audio/en-weather.wav \
+     -F model=groq/whisper-large-v3-turbo
+   ```
+
+   and text into speech, saved as `speech.wav`:
+
+   ```sh
+   curl http://127.0.0.1:8080/v1/audio/speech \
+     -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"model": "groq/canopylabs/orpheus-v1-english", "voice": "troy", "input": "This is a test."}' \
+     --fail-with-body -o speech.wav
+   ```
+
+   If `curl` ends with an error, `speech.wav` holds the error as text, not audio.
+
+Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
+and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.
+
+To try another model or provider when one fails, name the targets in a chain. A request then uses the
+name of the chain, here `default-stt`, as its model:
+
+```toml
+[server.auth]
+keys = ["env:SPEAKMUX_GATEWAY_KEY"]
+
+[providers.groq]
+credentials = ["env:GROQ_API_KEY"]
+
+[chains.default-stt]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.default-stt.steps]]
+targets = ["groq/whisper-large-v3-turbo", "groq/whisper-large-v3"]
+```
+
+Read [before you expose the gateway to a
+network](docs/configuration.md#before-you-expose-the-gateway-to-a-network) before you let other
+machines reach it.
 
 ## Status
 
-What is built:
+What works today:
 
-- The provider manifest format, and a checker that compares each manifest with the provider's
-  compiled tests. [PROVIDERS.md](PROVIDERS.md) is generated from the manifests.
-- The provider interface: the speech-to-text and text-to-speech request and response types, the
-  provider traits and one error type.
-- A conformance kit that replays recorded provider answers, so provider tests need no key.
-- An adapter for servers that use the OpenAI audio format.
-- One provider, [Groq](docs/providers/groq.md). Its speech to text and its text to speech were
-  checked against recorded and live answers on 2026-12-11. The best status of a speech capability
-  is `partial`, because the end-to-end run through the gateway cannot be made yet.
-- The configuration file: provider entries with one or more keys, chains of steps, and a switch
-  for every routing behaviour. A key is a reference to an environment variable and is never
-  written in the file. `speakmux check-config` checks a file and prints what it will do. See
+- **The gateway**, `speakmux serve`: speech to text, text to speech, the lists of models and voices,
+  and a health check, in the format of the OpenAI API. Every request but the health check needs a
+  gateway key, unless you turn that off for a gateway that only its own machine can reach. See
+  [docs/api.md](docs/api.md).
+- **Chains**: retries with backoff, fallback to the next target, round-robin and latency selection
+  among keys and providers, and cooldowns for a key that is rejected or out of quota and for a target
+  that keeps failing. Each has its own switch. See [docs/routing.md](docs/routing.md).
+- **Limits and long text**: a request over a model's limit is refused before it is sent, and text
+  longer than a model accepts is spoken in pieces and joined, for WAV and PCM.
+- **One provider, [Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and
+  word timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
+  2026-12-15, called with the OpenAI Python SDK.
+- **An adapter for servers that use the OpenAI audio format**,
+  [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
+  with it yet.
+- **`speakmux check-config`**, which checks a configuration file and prints what it will do. See
   [docs/configuration.md](docs/configuration.md).
-- The chain engine: retries with backoff, fallback to the next target, round-robin and latency
-  selection among keys and providers, and cooldowns for a key that is rejected or out of quota
-  and for a target that keeps failing. See [docs/routing.md](docs/routing.md). It is tested with
-  recorded provider answers; with no server, nothing else reaches it yet.
 
-What is not built yet:
+[PROVIDERS.md](PROVIDERS.md) has the status of every capability of every provider. It is generated
+from the provider manifests, which are compared with the compiled tests.
 
-- The gateway server and its public API. The `speakmux` binary has one command, `check-config`.
-  It cannot serve a request.
-- Limits on input, and splitting long text.
-- Chains for one language, and a provider without a key.
-- The dashboard. `web/` holds only the toolchain and a minimal shell.
-- Every other provider, and the local engines.
+What does not exist yet:
+
+- The dashboard and the playground. `web/` holds only the toolchain and a minimal shell.
+- The usage log and cost estimates. The gateway writes a line for each request to standard error and
+  keeps nothing.
+- Every other provider, and the local engines. A provider without a key cannot be configured.
+- Release binaries and a Docker image.
+- Voice aliases, chains for one language, and language detection.
+- Streaming, outbound proxies and pass-through of provider-native APIs.
+- Reloading the configuration. A change needs a restart.
 
 What is not verified:
 
-- Text longer than Groq's documented limit of 200 characters for one speech request. speakmux
-  does not split text yet.
+- Long text beyond one short check. On 2026-12-16 an English text of 240 characters was spoken by Groq
+  in two pieces, and the joined audio, transcribed back, matched the text word for word. Longer texts
+  and other languages have not been compared.
 - The routing defaults (waits, cooldowns, the weight of the latency average). They are starting
   values and are not tuned against real traffic.
 
-Groq returns speech as WAV only, and speakmux refuses a request for another format. Groq accepted
-a speaking speed and ignored it when this was checked on 2026-12-11, so speakmux refuses a speed
-other than 1.0 for Groq. A new Groq account must accept the terms of the speech models in Groq's
-console before text to speech works.
+Groq returns speech as WAV only, so a request for another format is refused. Groq accepted a speaking
+speed and ignored it when this was checked on 2026-12-11, so speakmux refuses a speed other than 1.0
+for Groq.
 
 The sections below describe the plan for v1, not what works today.
 
@@ -84,6 +187,7 @@ Streaming, WebSocket and realtime voice are planned after v1.
 - [docs/design.md](docs/design.md): the v1 design.
 - [docs/configuration.md](docs/configuration.md): every section and field of `config.toml`, and
   how to check a file.
+- [docs/api.md](docs/api.md): every endpoint of the gateway, with examples, headers and errors.
 - [docs/routing.md](docs/routing.md): what happens to a request in a chain, with examples.
 - [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
 - [docs/providers/](docs/providers/): one page for each provider.

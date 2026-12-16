@@ -1,0 +1,32 @@
+# Chains that name models the manifest of `groq` does not list: one that does
+# not exist, one that only listens in a chain that speaks, and one that looks
+# like a key. The entry of the kind `openai_compatible` lists none, so any
+# model of it passes.
+
+[providers.groq]
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1"]
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_3"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.listen.steps]]
+targets = ["groq/whisper-large-v3", "groq/whisper-larg-v3", "local/anything"]
+
+[[chains.listen.steps]]
+targets = ["groq/whisper-larg-v3"]
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak.steps]]
+targets = ["groq/whisper-large-v3", "groq/gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef"]
+
+[server.auth]
+enabled = false

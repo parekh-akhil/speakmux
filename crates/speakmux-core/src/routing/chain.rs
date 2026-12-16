@@ -1,13 +1,17 @@
 //! A chain ready to run: its steps, the targets of each step with the
-//! providers that serve them, and the four routing parts built from the
-//! chain's switches.
+//! providers that serve them and the limits and voices of their models, and
+//! the four routing parts built from the chain's switches.
 //!
-//! This module builds a [`Chain`]; the [`engine`](super::engine) runs a
-//! request through one.
+//! This module builds a [`Chain`], from a chain of the configuration
+//! ([`build_all`]) or for a model a provider entry serves directly
+//! ([`build_direct`]); the [`engine`](super::engine) runs a request through
+//! one.
 
 mod build;
+mod direct;
+mod providers;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,80 +19,20 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use self::build::Build;
+pub use self::direct::{Direct, ModelInfo, build_direct};
+pub use self::providers::{Provider, Providers};
 use super::fallback::FallbackRule;
-use super::health::{HealthTracker, State};
+use super::health::{Cause, HealthTracker, State};
+use super::limits::Limits;
 use super::retry::RetryPolicy;
 use super::select::Selector;
 use super::target::TargetId;
-use crate::config::{ChainConfig, ChainKind, Config, Effective, MAX_MILLIS, Strategy};
-use crate::speech::{SttProvider, TtsProvider};
+use crate::config::{ChainConfig, ChainKind, ChunkingConfig, Config, Effective, MAX_MILLIS};
+use crate::speech::{SttProvider, TtsProvider, Voice};
 
 /// The longest deadline a configuration file may hold. A longer one, built
 /// in code, is held to it, so that adding it to the clock cannot overflow.
 const LONGEST_DEADLINE: Duration = Duration::from_millis(MAX_MILLIS);
-
-/// One built provider: the adapter of one provider entry, sending one of the
-/// entry's credentials. A side the adapter does not serve is `None`.
-///
-/// Cloning it is cheap: both sides are shared. Its `Debug` output says only
-/// which sides it has, because an adapter holds a credential.
-#[derive(Clone)]
-pub struct Provider {
-    /// Speech to text, when the adapter serves it.
-    pub stt: Option<Arc<dyn SttProvider>>,
-    /// Text to speech, when the adapter serves it.
-    pub tts: Option<Arc<dyn TtsProvider>>,
-}
-
-impl fmt::Debug for Provider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Provider")
-            .field("stt", &self.stt.is_some())
-            .field("tts", &self.tts.is_some())
-            .finish()
-    }
-}
-
-/// The built providers of a configuration, as a chain needs them: for each
-/// provider entry its `strategy` and one [`Provider`] per credential, in the
-/// order the entry lists its credentials.
-///
-/// The provider registry makes one from a configuration; a test makes one
-/// from fake providers. Its `Debug` output shows entry names, strategies and
-/// which sides each provider has, and no credential.
-#[derive(Debug, Clone, Default)]
-pub struct Providers {
-    entries: BTreeMap<String, Entry>,
-}
-
-/// One provider entry of [`Providers`].
-#[derive(Debug, Clone)]
-struct Entry {
-    strategy: Strategy,
-    credentials: Vec<Provider>,
-}
-
-impl Providers {
-    /// No provider entry at all.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// These providers with the entry named `entry` added, or replaced when
-    /// there is one of that name. `strategy` is the order among the entry's
-    /// credentials, and `credentials` holds the provider built for each
-    /// credential, at the place of that credential in the entry's list.
-    #[must_use]
-    pub fn with(mut self, entry: &str, strategy: Strategy, credentials: Vec<Provider>) -> Self {
-        let built = Entry {
-            strategy,
-            credentials,
-        };
-        self.entries.insert(entry.to_owned(), built);
-        self
-    }
-}
 
 /// Why a chain could not be built.
 ///
@@ -144,6 +88,11 @@ pub(super) struct Written<P> {
     pub(super) ids: Vec<TargetId>,
     /// The provider of each credential, at the same places as `ids`.
     pub(super) providers: Vec<P>,
+    /// What the model accepts, on the side of the chain.
+    pub(super) limits: Limits,
+    /// The voices the model offers; empty when they are not checked, and
+    /// always for a speech-to-text chain.
+    pub(super) voices: Vec<Voice>,
 }
 
 /// One step of a chain.
@@ -214,6 +163,16 @@ pub(super) enum Steps {
 /// one model), wherever the chain writes it. Two chains do not share a
 /// tracker: a key that one chain has set aside is still tried by another
 /// chain that uses it, until it fails there too. This is a known limit.
+///
+/// # Limits
+///
+/// Each written target carries the limits of its model on the chain's side
+/// and, in a text-to-speech chain, the voices the model offers, both as
+/// [`Providers`] knows them when the chain is built. A request is checked
+/// against them before each target is called
+/// ([`limits`](super::limits)). Whether text over a target's `max_chars` may
+/// be spoken in pieces, and in how many at most, is for the settings of
+/// `[chunking]`, which the chain holds too.
 pub struct Chain {
     name: String,
     pub(super) deadline: Duration,
@@ -221,13 +180,16 @@ pub struct Chain {
     pub(super) retry: RetryPolicy,
     pub(super) fallback: FallbackRule,
     pub(super) health: HealthTracker,
+    /// The settings of `[chunking]`.
+    pub(super) chunking: ChunkingConfig,
 }
 
 impl Chain {
     /// Builds the chain named `name` of `config` over the built
     /// `providers`: the chain's table together with the routing sections
-    /// that apply to it ([`Config::effective`]). This is the way to build a
-    /// chain of a configuration; [`new`](Self::new) takes the two apart.
+    /// that apply to it ([`Config::effective`]), and the settings of
+    /// `[chunking]`. This is the way to build a chain of a configuration;
+    /// [`new`](Self::new) takes the parts apart.
     ///
     /// # Errors
     ///
@@ -243,11 +205,14 @@ impl Chain {
         };
         let table = config.chains.get(name).ok_or_else(unknown)?;
         let effective = config.effective(name).ok_or_else(unknown)?;
-        Self::new(name, table, &effective, providers)
+        Self::new(name, table, &effective, providers, config.chunking)
     }
 
     /// Builds the chain named `name` from its table `config`, the routing
-    /// sections `effective` that apply to it and the built `providers`. A
+    /// sections `effective` that apply to it, the built `providers` and the
+    /// settings of `[chunking]`, `chunking`: whether text over a target's
+    /// `max_chars` may be spoken in pieces, and in how many at most, or is
+    /// refused for that target. A
     /// caller that has a whole configuration uses
     /// [`from_config`](Self::from_config), which cannot pair a table with
     /// the sections of another chain.
@@ -257,7 +222,8 @@ impl Chain {
     /// [`StepConfig::deadline_or`](crate::config::StepConfig::deadline_or)
     /// gives, and a written target stands for the targets
     /// [`expand`](super::target::expand) gives: the same two rules a report on the
-    /// configuration uses.
+    /// configuration uses. The limits and voices of each target are those
+    /// `providers` knows.
     ///
     /// # Errors
     ///
@@ -271,6 +237,7 @@ impl Chain {
         config: &ChainConfig,
         effective: &Effective,
         providers: &Providers,
+        chunking: ChunkingConfig,
     ) -> Result<Self, ChainBuildError> {
         let deadline = config.deadline().min(LONGEST_DEADLINE);
         let build = Build {
@@ -291,6 +258,7 @@ impl Chain {
             retry: RetryPolicy::new(&effective.retry),
             fallback: FallbackRule::new(&effective.fallback),
             health: HealthTracker::new(&effective.health),
+            chunking,
         })
     }
 
@@ -298,6 +266,12 @@ impl Chain {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The time one request may take over all steps.
+    #[must_use]
+    pub fn deadline(&self) -> Duration {
+        self.deadline
     }
 
     /// Whether the chain serves speech to text or text to speech.
@@ -329,12 +303,52 @@ impl Chain {
         }
     }
 
+    /// The voices of each written target of a text-to-speech chain, in the
+    /// order of the configuration, each target once, under its first
+    /// credential: the lists a request's voice is checked against. A list is
+    /// empty when none is known, and then the voice is not checked. A
+    /// speech-to-text chain gives nothing.
+    #[must_use]
+    pub fn voices(&self) -> Vec<(&TargetId, &[Voice])> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Vec::new();
+        };
+        let mut seen = BTreeSet::new();
+        steps
+            .iter()
+            .flat_map(|step| step.keys.iter().zip(&step.written))
+            .filter(|(key, _)| seen.insert((&key.provider, &key.model)))
+            .map(|(key, written)| (key, written.voices.as_slice()))
+            .collect()
+    }
+
     /// Whether the chain would call `target` at `now` or skip it because it
     /// is cooling down. Always [`State::Available`] when `[health]` is off
     /// for the chain, and for a target whose key the chain does not have.
     #[must_use]
     pub fn state(&self, target: &TargetId, now: Instant) -> State {
         self.health.state(target, now)
+    }
+
+    /// When the soonest quota cooldown among the chain's targets ends, as
+    /// seen at `now`: the earliest `until` of a target that is
+    /// [`State::CoolingDown`] with [`Cause::Quota`], when one target is
+    /// cooling down for quota and will be called again at that time. `None`
+    /// when no target is, and always when `[health]` is off. Nothing is
+    /// changed by asking.
+    #[must_use]
+    pub fn quota_cooldown_end(&self, now: Instant) -> Option<Instant> {
+        self.targets()
+            .iter()
+            .flatten()
+            .filter_map(|target| match self.health.state(target, now) {
+                State::CoolingDown {
+                    until,
+                    cause: Cause::Quota,
+                } => Some(until),
+                State::CoolingDown { .. } | State::Available => None,
+            })
+            .min()
     }
 }
 
@@ -345,6 +359,7 @@ impl fmt::Debug for Chain {
             .field("kind", &self.kind())
             .field("deadline", &self.deadline)
             .field("targets", &self.targets())
+            .field("chunking", &self.chunking)
             .finish_non_exhaustive()
     }
 }

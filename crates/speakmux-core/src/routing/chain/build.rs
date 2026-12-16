@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use super::{ChainBuildError, Provider, Providers, Step, Written};
-use crate::config::{ChainConfig, LatencyConfig, StepConfig, TargetRef};
+use crate::config::{ChainConfig, ChainKind, LatencyConfig, StepConfig, TargetRef};
 use crate::routing::select::Selector;
 use crate::routing::target::{TargetId, expand};
 
@@ -84,10 +84,17 @@ impl Build<'_> {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let kind = self.config.kind;
+        let voices = match kind {
+            ChainKind::Stt => Vec::new(),
+            ChainKind::Tts => self.providers.voices(&target.provider, &target.model),
+        };
         Ok(Written {
             selector: Selector::new(entry.strategy, self.latency),
             ids: expand(target, providers.len()),
             providers,
+            limits: self.providers.limits(&target.provider, &target.model, kind),
+            voices,
         })
     }
 }

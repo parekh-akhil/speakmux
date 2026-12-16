@@ -50,6 +50,84 @@ fn from_name_rejects_unknown_and_wrongly_cased_names() {
 }
 
 #[test]
+fn manifest_names_are_the_one_table_of_format_names() {
+    let table = [
+        ("wav", AudioFormat::Wav),
+        ("mp3", AudioFormat::Mp3),
+        ("mpeg", AudioFormat::Mp3),
+        ("mpga", AudioFormat::Mp3),
+        ("m4a", AudioFormat::M4a),
+        ("mp4", AudioFormat::M4a),
+        ("flac", AudioFormat::Flac),
+        ("ogg", AudioFormat::Ogg),
+        ("opus", AudioFormat::Opus),
+        ("webm", AudioFormat::Webm),
+        ("pcm", AudioFormat::Pcm16 { sample_rate: 24000 }),
+    ];
+    for (name, format) in table {
+        assert_eq!(
+            AudioFormat::from_manifest_name(name),
+            Some(format),
+            "{name}"
+        );
+        assert!(format.manifest_names().contains(&name), "{name}");
+    }
+    let every: usize = AudioFormat::ALL
+        .iter()
+        .map(|format| format.manifest_names().len())
+        .sum();
+    assert_eq!(every, table.len());
+    // A format's extension is always one of its manifest names.
+    for (name, format, _) in NAMED {
+        assert!(format.manifest_names().contains(&name), "{name}");
+    }
+    let pcm = AudioFormat::Pcm16 { sample_rate: 16000 };
+    assert_eq!(pcm.manifest_names(), ["pcm"]);
+}
+
+#[test]
+fn from_manifest_name_rejects_unknown_and_wrongly_cased_names() {
+    for name in ["aac", "MP3", "Mpga", "", ".wav", "wave", "pcm16"] {
+        assert_eq!(AudioFormat::from_manifest_name(name), None, "{name}");
+    }
+}
+
+#[test]
+fn media_types_and_their_common_aliases_name_a_format() {
+    let wav = AudioFormat::Wav;
+    for (media_type, format) in [
+        ("audio/wav", wav),
+        ("audio/x-wav", wav),
+        ("audio/wave", wav),
+        ("audio/vnd.wave", wav),
+        ("audio/mpeg", AudioFormat::Mp3),
+        ("audio/mp3", AudioFormat::Mp3),
+        ("audio/mp4", AudioFormat::M4a),
+        ("audio/x-m4a", AudioFormat::M4a),
+        ("audio/m4a", AudioFormat::M4a),
+        ("audio/ogg", AudioFormat::Ogg),
+        ("audio/webm", AudioFormat::Webm),
+        ("audio/flac", AudioFormat::Flac),
+        ("audio/x-flac", AudioFormat::Flac),
+        ("audio/opus", AudioFormat::Opus),
+        ("Audio/X-WAV", wav),
+    ] {
+        assert_eq!(
+            AudioFormat::from_media_type(media_type),
+            Some(format),
+            "{media_type}"
+        );
+    }
+    for format in AudioFormat::ALL {
+        assert_eq!(format.media_types()[0], format.mime());
+        assert_eq!(AudioFormat::from_media_type(format.mime()), Some(format));
+    }
+    for unknown in ["audio/aac", "video/mp4", "audio/wav; codecs=1", "", "wav"] {
+        assert_eq!(AudioFormat::from_media_type(unknown), None, "{unknown}");
+    }
+}
+
+#[test]
 fn pcm_keeps_its_own_sample_rate_in_the_extension() {
     let pcm = AudioFormat::Pcm16 { sample_rate: 16000 };
     assert_eq!(pcm.extension(), "pcm");
@@ -110,10 +188,11 @@ fn speech_debug_shows_length_and_format_not_bytes() {
     let speech = Speech {
         audio: Bytes::from_static(b"spoken-words"),
         format: AudioFormat::Pcm16 { sample_rate: 24000 },
+        ignored: Vec::new(),
     };
     assert_eq!(
         format!("{speech:?}"),
-        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 } }"
+        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 }, ignored: [] }"
     );
 }
 
@@ -157,12 +236,45 @@ impl TtsProvider for Fake {
         Ok(Speech {
             audio: Bytes::new(),
             format: AudioFormat::Wav,
+            ignored: Vec::new(),
         })
     }
 
     async fn voices(&self, _model: &str) -> Result<Vec<Voice>, ProviderError> {
         Ok(Vec::new())
     }
+}
+
+/// What a user wrote is in no `Debug` output of a request, only its length.
+#[test]
+fn debug_of_a_request_gives_the_length_of_the_users_text() {
+    let spoken = TtsRequest {
+        model: "m".to_owned(),
+        input: "zq-text".to_owned(),
+        voice: "troy".to_owned(),
+        language: None,
+        format: AudioFormat::Wav,
+        speed: None,
+        instructions: Some("zq-manner".to_owned()),
+    };
+    let heard = SttRequest {
+        model: "m".to_owned(),
+        audio: AudioInput {
+            bytes: Bytes::from_static(b"zq-audio"),
+            format: AudioFormat::Wav,
+        },
+        language: None,
+        prompt: Some("zq-prompt".to_owned()),
+        detail: SttDetail::Text,
+    };
+
+    let (spoken, heard) = (format!("{spoken:?}"), format!("{heard:?}"));
+
+    assert!(!spoken.contains("zq") && !heard.contains("zq"));
+    assert!(spoken.contains("input: 7 bytes"), "{spoken}");
+    assert!(spoken.contains("instructions: Some(9 bytes)"), "{spoken}");
+    assert!(spoken.contains("voice: \"troy\""), "{spoken}");
+    assert!(heard.contains("prompt: Some(9 bytes)"), "{heard}");
 }
 
 #[test]

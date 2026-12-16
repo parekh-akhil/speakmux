@@ -10,17 +10,24 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// The variables the fixtures refer to.
-const VARIABLES: [&str; 3] = [
+/// The variables the fixtures refer to: three credentials and, last, the
+/// gateway key of `valid.toml`.
+const VARIABLES: [&str; 4] = [
     "SPEAKMUX_CHECK_FIXTURE_KEY_1",
     "SPEAKMUX_CHECK_FIXTURE_KEY_2",
     "SPEAKMUX_CHECK_FIXTURE_KEY_3",
+    GATEWAY_KEY,
 ];
+
+/// The variable of the gateway key of `valid.toml`. Authentication is on
+/// there, so the file passes only where it is set.
+const GATEWAY_KEY: &str = "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY";
 
 /// A value no output may ever hold.
 const SECRET: &str = "sk-check-config-secret-0123456789";
 
 const GOLDEN: &str = include_str!("fixtures/check_config/valid.report.txt");
+const UNLISTED: &str = include_str!("fixtures/check_config/unlisted_model.report.txt");
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/check_config")
@@ -74,7 +81,7 @@ fn golden() -> String {
 
 #[test]
 fn a_valid_file_prints_the_report_and_exits_with_zero() {
-    let ran = check("valid.toml", &[VARIABLES[0]]);
+    let ran = check("valid.toml", &[VARIABLES[0], GATEWAY_KEY]);
 
     assert_eq!(ran.stderr, "");
     assert_eq!(ran.stdout, golden());
@@ -84,6 +91,22 @@ fn a_valid_file_prints_the_report_and_exits_with_zero() {
         "line endings are `\\n` everywhere"
     );
     assert!(ran.stdout.ends_with('\n') && !ran.stdout.ends_with("\n\n"));
+}
+
+/// A chain may name a model that the manifest of the provider's kind does
+/// not list: the provider may have it all the same. The report warns of each
+/// once per chain, does not show one that may be a key, and the exit code
+/// stays 0.
+#[test]
+fn a_model_the_manifest_does_not_list_is_a_warning() {
+    let ran = check("unlisted_model.toml", &[VARIABLES[0], VARIABLES[2]]);
+
+    assert_eq!(ran.stderr, "");
+    assert_eq!(ran.stdout, UNLISTED.replace("\r\n", "\n"));
+    assert_eq!(ran.code, Some(0));
+    assert_eq!(ran.stdout.matches("Warning: ").count(), 3);
+    assert!(!ran.stdout.contains("gsk_"), "{}", ran.stdout);
+    assert!(!golden().contains("Warning"));
 }
 
 /// The configuration page shows how the report starts. What it shows is
@@ -99,19 +122,62 @@ fn the_report_the_configuration_page_shows_is_the_start_of_the_golden_report() {
 }
 
 /// The example of decision record 0005, which a test of the configuration
-/// holds to the text of the record, passes the whole check: its kinds exist
-/// and serve its chain.
+/// holds to the text of the record, is checked as written: its kinds exist
+/// and serve its chain, and the one thing it lacks to be served is a gateway
+/// key, because the record shows the routing part of a file.
 #[test]
-fn the_example_of_the_routing_record_is_a_valid_file() {
+fn the_example_of_the_routing_record_lacks_only_a_gateway_key() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../speakmux-core/tests/fixtures/config/record_example.toml");
 
     let ran = check(example.to_str().unwrap(), &[]);
 
-    assert_eq!(ran.stderr, "");
-    assert_eq!(ran.code, Some(0));
-    assert!(ran.stdout.starts_with("Providers (3)\n"), "{}", ran.stdout);
-    assert!(ran.stdout.contains("\nChains (1)\n"), "{}", ran.stdout);
+    assert_eq!(ran.code, Some(1));
+    assert_eq!(ran.stdout, "");
+    let errors = ran.errors();
+    assert_eq!(errors.len(), 1, "{}", ran.stderr);
+    assert!(
+        errors[0].contains(": authentication is on"),
+        "{}",
+        errors[0]
+    );
+}
+
+/// Writes `text` as `name` in a directory of its own and checks it there.
+fn check_text(name: &str, text: &str) -> Ran {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("check_config_text");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(name), text).unwrap();
+    check_in(&dir, &["--config", name], &[])
+}
+
+/// With authentication on, a file that lists no gateway key could not be
+/// served: the check fails and says how to fix it. The same file with
+/// authentication off on a loopback address passes.
+#[test]
+fn authentication_on_without_a_gateway_key_is_an_error() {
+    let routing = "[providers.groq]\ncredentials = [\"env:SPEAKMUX_CHECK_FIXTURE_KEY_1\"]\n";
+
+    let refused = check_text("no_keys.toml", routing);
+
+    assert_eq!(refused.code, Some(1));
+    assert_eq!(refused.stdout, "");
+    assert_eq!(
+        refused.errors(),
+        [
+            "no_keys.toml: authentication is on (`enabled` in `[server.auth]`, `true` by \
+             default) and no gateway key is listed, so the server could not start: write `keys \
+             = [\"env:NAME\"]` in `[server.auth]`, or `enabled = false` there while `listen` is \
+             a loopback address (127.0.0.0/8, ::1 or localhost)"
+        ]
+    );
+
+    let open = format!(
+        "{routing}\n[server]\nlisten = \"127.0.0.1:8080\"\n\n[server.auth]\nenabled = false\n"
+    );
+    let served = check_text("open.toml", &open);
+    assert_eq!(served.stderr, "");
+    assert_eq!(served.code, Some(0));
 }
 
 #[test]
@@ -126,7 +192,7 @@ fn no_secret_is_printed() {
             "{variable}"
         );
     }
-    assert!(ran.stdout.contains("Environment variables: all 3 are set"));
+    assert!(ran.stdout.contains("Environment variables: all 4 are set"));
 
     // Nor when the file is refused.
     let refused = check("two_errors.toml", &VARIABLES);
@@ -134,22 +200,32 @@ fn no_secret_is_printed() {
     assert!(!refused.stdout.contains(SECRET) && !refused.stderr.contains(SECRET));
 }
 
+/// The last line of the report when `serve` would miss the variables of
+/// `count` gateway keys and credentials.
+fn refusing(count: usize) -> String {
+    format!(
+        "`serve` will refuse to start while the variables of {count} gateway keys and \
+         credentials are not set.\n"
+    )
+}
+
 #[test]
-fn a_variable_that_is_not_set_is_reported_and_is_not_an_error() {
-    let ran = check("valid.toml", &[]);
+fn a_credential_that_is_not_set_is_reported_and_is_not_an_error() {
+    let ran = check("valid.toml", &[GATEWAY_KEY]);
 
     assert_eq!(ran.code, Some(0), "the check may run on another machine");
     assert_eq!(ran.stderr, "");
-    for variable in VARIABLES {
+    for variable in &VARIABLES[..3] {
         assert!(
             ran.stdout.contains(&format!("env:{variable} is not set")),
             "{variable}"
         );
     }
-    assert!(ran.stdout.contains(
-        "Environment variables not set (3 of 3): SPEAKMUX_CHECK_FIXTURE_KEY_1, \
-         SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3"
-    ));
+    assert!(ran.stdout.ends_with(&format!(
+        "Environment variables not set (3 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_1, \
+         SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3\n{}",
+        refusing(3)
+    )));
     // A variable set to nothing but spaces is not set either.
     let mut command = Command::new(env!("CARGO_BIN_EXE_speakmux"));
     command
@@ -163,6 +239,36 @@ fn a_variable_that_is_not_set_is_reported_and_is_not_an_error() {
         "{}",
         blank.stdout
     );
+}
+
+/// A gateway key whose variable is not set is treated as a credential is:
+/// reported as not set, counted in the last line, and not an error. The
+/// report names the variable and never a value.
+#[test]
+fn a_gateway_key_that_is_not_set_is_reported_and_is_not_an_error() {
+    let ran = check("valid.toml", &VARIABLES[..3]);
+
+    assert_eq!(ran.code, Some(0));
+    assert_eq!(ran.stderr, "");
+    assert!(
+        ran.stdout
+            .contains(&format!("      env:{GATEWAY_KEY} is not set\n"))
+    );
+    assert!(ran.stdout.ends_with(&format!(
+        "Environment variables not set (1 of 4): {GATEWAY_KEY}\n`serve` will refuse to start \
+         while the variable of 1 gateway key or credential is not set.\n"
+    )));
+    assert!(!ran.stdout.contains(SECRET));
+
+    // A variable set to nothing but spaces is not set either.
+    let mut command = Command::new(env!("CARGO_BIN_EXE_speakmux"));
+    command
+        .current_dir(fixtures())
+        .args(["check-config", "--config", "valid.toml"])
+        .env(GATEWAY_KEY, "  ");
+    let blank = Ran::of(command.output().unwrap());
+    assert_eq!(blank.code, Some(0));
+    assert!(blank.stdout.ends_with(&refusing(4)), "{}", blank.stdout);
 }
 
 #[test]
@@ -265,7 +371,11 @@ fn a_file_with_windows_line_endings_gives_the_same_report() {
     let crlf = text.replace("\r\n", "\n").replace('\n', "\r\n");
     std::fs::write(dir.join("crlf.toml"), format!("\u{feff}{crlf}")).unwrap();
 
-    let ran = check_in(&dir, &["--config", "crlf.toml"], &[VARIABLES[0]]);
+    let ran = check_in(
+        &dir,
+        &["--config", "crlf.toml"],
+        &[VARIABLES[0], GATEWAY_KEY],
+    );
 
     assert_eq!(ran.stderr, "");
     assert_eq!(ran.stdout, golden());
@@ -286,6 +396,7 @@ fn help_says_where_the_file_comes_from_and_what_the_exit_codes_mean() {
         "standard error",
         "No secret is resolved or printed",
         "(default N)",
+        "gateway key",
     ] {
         assert!(help.contains(part), "`{part}` in:\n{}", ran.stdout);
     }

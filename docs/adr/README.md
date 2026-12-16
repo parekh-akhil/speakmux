@@ -44,4 +44,4 @@ the two.
 | [0003](0003-bring-your-own-key.md) | Bring your own key: no hosted service that shares provider keys |
 | [0004](0004-provider-layout-and-capability-evidence.md) | One folder per vendor, per-model status, and evidence from the compiled test list |
 | [0005](0005-routing-retries-and-health.md) | Retries with backoff, fallback rules, round-robin and latency selection, and health cooldowns |
-| [0006](0006-http-server-and-public-api.md) | The HTTP server and public API: gateway keys, error answers, limits and splitting text (proposed) |
+| [0006](0006-http-server-and-public-api.md) | The HTTP server and public API: gateway keys, error answers, limits and splitting text |

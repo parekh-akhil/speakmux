@@ -2,6 +2,7 @@
 
 mod check_config;
 mod report;
+mod serve;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -27,20 +28,45 @@ enum Command {
     ///
     /// When the file is valid, the provider entries, the chains and, for
     /// every chain, the effective value of every routing switch are printed
-    /// to standard output, and the exit code is 0. A value that differs
-    /// from its default is marked "(default N)", and one that the chain's
-    /// own table sets is marked "set on this chain".
+    /// to standard output, then the gateway's own settings, and the exit
+    /// code is 0. A value that differs from its default is marked "(default
+    /// N)", and one that the chain's own table sets is marked "set on this
+    /// chain". A chain that names a model the provider's manifest does not
+    /// list gets a line that starts with "Warning:"; the exit code stays 0.
     ///
     /// Otherwise every problem is printed to standard error, one per line,
     /// as `file:line:column: message`, and the exit code is 1. A file that
     /// does not exist, is a directory or cannot be read is such a problem.
     ///
-    /// No secret is resolved or printed. For every credential written
-    /// `env:NAME` the report says whether the environment variable NAME is
-    /// set here. A variable that is not set is reported and is not an
-    /// error, because the check may run on another machine than the
-    /// gateway.
+    /// No secret is resolved or printed. For every credential and gateway
+    /// key written `env:NAME` the report says whether the environment
+    /// variable NAME is set here. A credential or a gateway key whose
+    /// variable is not set is reported and is not an error, because the
+    /// check may run on another machine than the gateway; the last line
+    /// says that `serve` will refuse to start while such variables are not
+    /// set. While authentication is on, a file that lists no gateway key is
+    /// an error, because the server could not start without one.
     CheckConfig {
+        /// The configuration file. A relative path starts at the current
+        /// directory
+        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
+        config: PathBuf,
+    },
+    /// Run the gateway until Ctrl+C
+    ///
+    /// Reads the configuration file and refuses to start on any problem
+    /// that `check-config` reports or that would stop the gateway from
+    /// serving (a gateway key or a credential whose environment variable is
+    /// not set, for example). Then it binds the address `listen` of
+    /// `[server]`, asks the providers for their voices, builds every chain
+    /// and begins to answer. Problems are printed to standard error, one
+    /// per line, as `file:line:column: message`, and the exit code is 1.
+    ///
+    /// One line per request is logged to standard error. On Ctrl+C no new
+    /// connection is taken; requests in progress are answered within
+    /// `shutdown_grace_ms` of `[server]`, then the gateway stops with exit
+    /// code 0. A second Ctrl+C stops it at once, with exit code 130.
+    Serve {
         /// The configuration file. A relative path starts at the current
         /// directory
         #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
@@ -51,5 +77,6 @@ enum Command {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::CheckConfig { config } => check_config::run(&config),
+        Command::Serve { config } => serve::run(&config),
     }
 }

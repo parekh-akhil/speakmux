@@ -170,3 +170,17 @@ fn every_provider_folder_has_a_kind_and_every_kind_a_folder() {
          table, and the reverse"
     );
 }
+
+/// The manifest each kind embeds is the file the manifest checker reads,
+/// byte for byte, it parses, and its id is the kind.
+#[test]
+fn every_embedded_manifest_is_the_file_the_checker_reads_and_parses() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for kind in TABLE {
+        let on_disk = fs::read_to_string(source.join(kind.name).join("provider.toml")).unwrap();
+        assert_eq!(kind.manifest, on_disk, "{}", kind.name);
+        let parsed = speakmux_core::manifest::parse(kind.manifest).unwrap();
+        assert_eq!(parsed.id, kind.name);
+        assert_eq!(super::manifest(kind.name), Some(&parsed));
+    }
+}

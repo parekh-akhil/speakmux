@@ -136,7 +136,8 @@ async fn with_health_off_no_target_is_skipped_and_nothing_is_kept() {
 }
 
 /// With health off there is no "every target is cooling down" either: a
-/// chain whose targets all fail is exhausted with its attempts, every time.
+/// chain whose targets all fail ends with their code and its attempts,
+/// every time.
 #[tokio::test(start_paused = true)]
 async fn with_health_off_rejected_keys_are_called_on_every_request() {
     let a = Fake::new("a", (0..3).map(|_| fail(ErrorKind::Auth)));
@@ -144,10 +145,11 @@ async fn with_health_off_rejected_keys_are_called_on_every_request() {
     let chain = stt_chain(vec![ordered(&["one/m"])], &without_health(), &providers);
 
     for _ in 0..3 {
-        let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
-        let ChainError::Exhausted { attempts } = &exhausted else {
-            panic!("{exhausted:?}");
+        let failed = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+        let ChainError::AllFailed { attempts, .. } = &failed else {
+            panic!("{failed:?}");
         };
+        assert_eq!(failed.code(), "provider_auth");
         assert_eq!(attempts.len(), 1);
     }
 }

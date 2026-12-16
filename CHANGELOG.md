@@ -7,11 +7,44 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-There is no release yet. The gateway server and the dashboard are not built; the entries below
-are the parts that exist.
+There is no release yet. The gateway runs from source and has one provider, Groq. The dashboard is
+not built.
 
 ### Added
 
+- The gateway server, the crate `speakmux-server`, and the command `speakmux serve` that runs it. It
+  answers `POST /v1/audio/transcriptions`, `POST /v1/audio/speech`, `GET /v1/models`,
+  `GET /v1/models/{model}`, `GET /v1/audio/voices` and `GET /health` in the format of the OpenAI API
+  where that has one. A request names a chain or a `provider/model`. See `docs/api.md`.
+- Gateway keys, in `[server.auth]`, as references to environment variables. Every request but
+  `GET /health` needs one. Authentication can be turned off only while the gateway listens on a
+  loopback address.
+- The settings of the server, in `[server]`: the address, the largest body, the speech format when a
+  request names none, the deadline of a direct request, time limits for the headers, the body and
+  stalled writes, the time requests get when the gateway stops, the most connections, and whether a
+  provider's own error text is logged.
+- `stt_models` and `tts_models` on a provider entry: the models a request may name directly on each
+  side.
+- Limits before a call. A request over a limit of a model's manifest (bytes, clip length, characters,
+  formats), or with a voice the target does not list, is refused for that target without a call, and
+  the chain moves on. The answer to a refused voice names the field `voice` and the endpoint that lists
+  the voices.
+- Long text in pieces. Text over a model's limit is split at sentence ends, spoken by one target piece
+  by piece, and joined, for WAV and PCM. `[chunking]` has the switch and `max_pieces`.
+- Error answers in the OpenAI shape with sixteen stable codes, one HTTP status for each, and fixed
+  messages that hold nothing of a provider. A 429 or 503 has `Retry-After` when the end of a quota
+  cooldown is known, and `provider_auth` has `X-Should-Retry: false`. Requests that make no call because
+  only rejected keys are left get `provider_auth` too.
+- A limit of 64 KiB on the headers of a request, held in memory before the key is checked.
+- The response headers `X-Speakmux-Attempts`, `X-Speakmux-Provider`, `X-Speakmux-Model`,
+  `X-Speakmux-Latency-Ms` and `X-Speakmux-Ignored`, which names `instructions` and `language` of a
+  speech request when the provider's adapter did not use them.
+- A log line for each request and each attempt, on standard error. The line of an attempt has the
+  gateway's own reason when it refused to send the request.
+- An end-to-end script with the OpenAI Python SDK, `scripts/e2e/`.
+- Decision record 0006: the HTTP server and the public API. It is accepted, and states the rules as
+  they are built.
+- `docs/api.md`, and a quick start in `README.md`.
 - The configuration file, read by `speakmux_core::config`: provider entries, chains of steps, and
   the routing sections `[retry]`, `[fallback]`, `[health]` and `[latency]`, each of which can be
   set for the whole gateway and overridden on one chain. An unknown key, a missing key, a value of
@@ -27,15 +60,15 @@ are the parts that exist.
   and `latency`. A chain engine composes them and enforces the deadline of each step and of the
   chain. A request that a provider calls invalid stops the chain, except with status 404: that
   says one target does not know its model or its path, so the chain moves on to the next target.
-  The engine is reached from tests only, because there is no server yet. See `docs/routing.md`.
+  See `docs/routing.md`.
 - `speakmux check-config`, which checks a configuration file and prints the provider entries,
   the chains and the value of every routing switch for every chain, with a mark that says where
   each value comes from. It checks provider kinds and base URLs against the registry, says
-  whether each environment variable is set, and resolves and prints no secret.
+  whether each environment variable is set, and resolves and prints no secret. It warns of a chain
+  that names a model the provider's manifest does not list.
 - `ProviderError::is_providers_fault`, which says whether a failure shows the provider itself to
   be slow, unreachable or broken.
-- The error code `chain_kind_mismatch`, for a request sent to a chain of the other kind. Its HTTP
-  status is not decided yet.
+- The error code `chain_kind_mismatch`, for a request sent to a chain of the other kind.
 - Decision record 0005: retries, fallback, selection and health. It is accepted, and states the
   rules as they are built.
 - The guides `docs/configuration.md` and `docs/routing.md`.
@@ -56,24 +89,25 @@ are the parts that exist.
   without the `speed` field. The voice list is the list of the model asked about, and is empty
   for a model without one.
 - The Groq provider. Speech to text (plain transcription, language hint, prompt, segment timings
-  and word timings) and error mapping are `partial`: they pass against recorded answers and
-  passed live on 2026-12-11, and wait for the end-to-end run through the gateway. Quota detection
-  is `partial` too; its recording is built from Groq's documented answer, because the live tests
+  and word timings) and error mapping are `done`: they pass against recorded answers, passed live
+  on 2026-12-11 and passed end to end through the gateway on 2026-12-15. Quota detection
+  is `partial`; its recording is built from Groq's documented answer, because the live tests
   do not provoke a rate limit.
-- Groq text to speech. Synthesis, WAV output and the voice list are `partial` and wait for the
-  end-to-end run. Synthesis passes against a recorded answer and passed live on 2026-12-11 on
-  both Orpheus models. WAV output passes against a recorded answer and passed live on the
-  English model only. Both recorded answers are from the English model. The voice list has no
-  recorded answer: each model has its own list, fixed in code from Groq's documentation. The
-  live tests synthesize with the voices `troy` and `autumn` on the English model and `abdullah`
-  on the Arabic model, and Groq rejected an Arabic voice for the English model; no test
-  synthesizes with the other nine voices. MP3, Opus and PCM output are `unsupported`: Groq
+- Groq text to speech. Synthesis, WAV output and the voice list are `done`: they passed end to end
+  through the gateway on 2026-12-15, on both Orpheus models. Synthesis also passes against a
+  recorded answer and passed live on 2026-12-11 on both models. WAV output passes against a recorded
+  answer and passed live on the English model only. Both recorded answers are from the English
+  model. The voice list has no recorded answer: each model has its own list, fixed in code from
+  Groq's documentation. The live tests synthesize with the voices `troy` and `autumn` on the English
+  model and `abdullah` on the Arabic model, and Groq rejected an Arabic voice for the English model;
+  no test synthesizes with the other nine voices. MP3, Opus and PCM output are `unsupported`: Groq
   rejected them, and the provider refuses any format but WAV before a request is sent. A speaking
-  speed is `unsupported` as well, though Groq did not reject it: on 2026-12-11 Groq accepted a
-  speed of 1.25 and of 2.0 on the English model, and the speech took as long as without one. The
-  provider refuses a speed other than 1.0 with `unsupported_capability` before a request is
-  sent; a speed of 1.0 is sent without the `speed` field. Splitting long text stays `planned`. A
-  new Groq account must accept the terms of the speech models in Groq's console first.
+  speed is `unsupported` as well, though Groq did not reject it: on 2026-12-11 Groq accepted a speed
+  of 1.25 and of 2.0 on the English model, and the speech took as long as without one. The provider
+  refuses a speed other than 1.0 with `unsupported_capability` before a request is sent; a speed of
+  1.0 is sent without the `speed` field. Splitting long text is built in the gateway and stays
+  `planned` for Groq, because it has no conformance test. A new Groq account must accept the terms
+  of the speech models in Groq's console first.
 - Live tests for Groq. They are ignored by default, read the key from `GROQ_API_KEY`, and save
   recordings only when `SPEAKMUX_RECORD` is `1`. The request id in an answer is replaced with
   zeros before it is saved, and an answer that cannot be cleaned with certainty is not saved. A

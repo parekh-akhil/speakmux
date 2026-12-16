@@ -422,6 +422,11 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::NoSteps => 15,
         ConfigErrorKind::Duplicate => 16,
         ConfigErrorKind::SecretNotSet => 17,
+        ConfigErrorKind::InvalidModel => 18,
+        ConfigErrorKind::InvalidAddress => 19,
+        ConfigErrorKind::UnknownFormat => 20,
+        ConfigErrorKind::NoKeys => 21,
+        ConfigErrorKind::AuthRequired => 22,
     }
 }
 
@@ -429,5 +434,5 @@ fn place(kind: ConfigErrorKind) -> usize {
 fn all_lists_every_kind_once() {
     let places: Vec<_> = ConfigErrorKind::ALL.into_iter().map(place).collect();
 
-    assert_eq!(places, (0..18).collect::<Vec<_>>());
+    assert_eq!(places, (0..23).collect::<Vec<_>>());
 }

@@ -49,6 +49,7 @@ fn span(start: f64, end: f64) -> Segment {
         start,
         end,
         text: "hello".into(),
+        ..Segment::default()
     }
 }
 

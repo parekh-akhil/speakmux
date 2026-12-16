@@ -1,0 +1,201 @@
+//! Everything the server does before it serves: the checks of the
+//! configuration, the building of every provider, the listener, and the
+//! building of every chain.
+
+use std::collections::BTreeMap;
+use std::fmt::{self, Display};
+
+use speakmux_core::config::{Config, ConfigError, Position, SecretSource, ServerConfig, load};
+use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
+use speakmux_providers::registry::{direct_models, targets};
+use tokio::net::TcpListener;
+
+use crate::app::AppState;
+use crate::auth::GatewayKeys;
+use crate::{ConfigFile, ServeError};
+
+/// A configuration that passed every check that needs no network, with a
+/// provider built for every credential: what is left to start a server is
+/// to [`bind`](Checked::bind) its address and make it
+/// [`ready`](Checked::ready).
+pub struct Checked {
+    config: Config,
+    file: String,
+    providers: Providers,
+    direct: BTreeMap<String, Vec<ModelInfo>>,
+    keys: Option<GatewayKeys>,
+}
+
+/// Checks the configuration `file`, with the secrets of `env`, in this
+/// order, without any call over the network: the configuration is loaded
+/// ([`load`]), then checked for what serving needs
+/// ([`Config::serving_problems`]); the registry builds a provider for every
+/// credential ([`targets`]), then lists the models each entry serves
+/// directly ([`direct_models`]); and the gateway keys are read.
+///
+/// It stops at the first stage that finds a problem, with every problem of
+/// that stage, so that nothing is half started.
+///
+/// # Errors
+///
+/// Returns [`ServeError::Refused`] with one line per problem, each printed
+/// as `check-config` prints it: what [`load`] refuses; a gateway key or a
+/// credential whose variable is not set, and authentication on without a
+/// key; a provider entry the registry cannot build or a model it does not
+/// serve. A message names a variable, never its value.
+pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, ServeError> {
+    let ConfigFile { text, name } = file;
+    let config = load(text, name).map_err(|errors| refused_config(errors.into_iter().collect()))?;
+    let serving = config.serving_problems(text, name, env);
+    if !serving.is_empty() {
+        return Err(refused_config(serving));
+    }
+    let providers = targets(&config, env)
+        .map_err(|errors| refused(name, errors))?
+        .providers();
+    let direct = direct_models(&config).map_err(|errors| refused_at(name, errors.placed(text)))?;
+    let keys = gateway_keys(&config, env, name)?;
+    Ok(Checked {
+        config,
+        file: name.to_owned(),
+        providers,
+        direct,
+        keys,
+    })
+}
+
+/// Builds the state of a server for `file`, with the secrets of `env`:
+/// [`check`], then [`Checked::ready`], without a listener.
+///
+/// # Errors
+///
+/// Returns [`ServeError::Refused`] with every problem of the first stage
+/// that finds one, as [`check`] and [`Checked::ready`] say.
+pub async fn prepare(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<AppState, ServeError> {
+    check(file, env)?.ready().await
+}
+
+impl Checked {
+    /// The settings of `[server]`.
+    #[must_use]
+    pub fn server(&self) -> &ServerConfig {
+        &self.config.server
+    }
+
+    /// The same configuration with its providers changed by `change`, before
+    /// their voices are asked for and the chains are built: for a program
+    /// that serves providers of its own next to those of the registry.
+    #[must_use]
+    pub fn with_providers(self, change: impl FnOnce(Providers) -> Providers) -> Self {
+        Self {
+            providers: change(self.providers),
+            ..self
+        }
+    }
+
+    /// Opens the listener on the address of `listen`. A port of 0 lets the
+    /// system choose one; the listener's `local_addr` says which. No
+    /// connection is taken until the listener is [`run`](crate::run).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ServeError::Bind`] when the address cannot be bound, for
+    /// example because another program holds the port.
+    pub async fn bind(&self) -> Result<TcpListener, ServeError> {
+        let listen = &self.config.server.listen;
+        TcpListener::bind(listen.addr())
+            .await
+            .map_err(|source| ServeError::Bind {
+                file: self.file.clone(),
+                listen: listen.to_string(),
+                source,
+            })
+    }
+
+    /// The state of the server: the voices of every text-to-speech model
+    /// are asked for once, over the network, then every chain of the
+    /// configuration and every direct chain is built.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ServeError::Refused`] with one line per chain that cannot
+    /// be built, each after the name of the file.
+    pub async fn ready(self) -> Result<AppState, ServeError> {
+        let Self {
+            config,
+            file,
+            providers,
+            direct,
+            keys,
+        } = self;
+        let providers = providers.load_voices(&config, &direct).await;
+        let chains = build_all(&config, &providers).map_err(|errors| refused(&file, errors))?;
+        let direct =
+            build_direct(&config, &providers, &direct).map_err(|errors| refused(&file, errors))?;
+        // `max_request_bytes` is at most 1 GiB (`MAX_REQUEST_BYTES`), which
+        // fits the `usize` of every platform Rust supports with a network,
+        // so the fallback is never taken.
+        let max_body = usize::try_from(config.server.max_request_bytes).unwrap_or(usize::MAX);
+        Ok(AppState::new(chains, direct, keys, config.server, max_body))
+    }
+}
+
+impl fmt::Debug for Checked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Checked")
+            .field("file", &self.file)
+            .field("server", &self.config.server)
+            .field("keys", &self.keys)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The gateway keys while authentication is on, `None` while it is off.
+/// `file` names the configuration in messages.
+fn gateway_keys(
+    config: &Config,
+    env: &dyn SecretSource,
+    file: &str,
+) -> Result<Option<GatewayKeys>, ServeError> {
+    let auth = &config.server.auth;
+    if !auth.enabled {
+        return Ok(None);
+    }
+    GatewayKeys::resolve(&auth.keys, env)
+        .map(Some)
+        .map_err(|errors| refused(file, errors))
+}
+
+/// The errors of the configuration, printed with their file and place,
+/// those without a place first and the others in file order.
+fn refused_config(mut errors: Vec<ConfigError>) -> ServeError {
+    errors.sort_by_key(|error| error.position);
+    ServeError::Refused {
+        problems: errors.iter().map(ToString::to_string).collect(),
+    }
+}
+
+/// Problems with their place in the file, when that is known, printed as
+/// [`refused_config`] prints those of the configuration and in the same
+/// order.
+fn refused_at<E: Display>(file: &str, mut errors: Vec<(Option<Position>, E)>) -> ServeError {
+    errors.sort_by_key(|(position, _)| *position);
+    let line = |(position, error): (Option<Position>, E)| match position {
+        Some(at) => format!("{file}:{}:{}: {error}", at.line, at.column),
+        None => format!("{file}: {error}"),
+    };
+    ServeError::Refused {
+        problems: errors.into_iter().map(line).collect(),
+    }
+}
+
+/// Problems that have no place in the file, each printed after the name of
+/// the file.
+fn refused<E: Display>(file: &str, errors: impl IntoIterator<Item = E>) -> ServeError {
+    ServeError::Refused {
+        problems: errors
+            .into_iter()
+            .map(|error| format!("{file}: {error}"))
+            .collect(),
+    }
+}

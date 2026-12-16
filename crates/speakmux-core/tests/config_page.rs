@@ -1,8 +1,12 @@
 //! The configuration page, `docs/configuration.md`: its tables of the
-//! routing sections list every field with the default the code has.
+//! routing sections and of the gateway's own sections list every field with
+//! the default the code has.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use speakmux_core::config::{FallbackConfig, HealthConfig, LatencyConfig, RetryConfig};
+use speakmux_core::config::{
+    AuthConfig, ChunkingConfig, FallbackConfig, HealthConfig, LatencyConfig, RetryConfig,
+    ServerConfig,
+};
 
 const PAGE: &str = include_str!("../../../docs/configuration.md");
 
@@ -42,6 +46,18 @@ fn the_page_lists_every_routing_field_with_the_default_of_the_code() {
         ("`[fallback]`", FallbackConfig::default().fields()),
         ("`[health]`", HealthConfig::default().fields()),
         ("`[latency]`", LatencyConfig::default().fields()),
+    ];
+    for (title, fields) in sections {
+        assert_eq!(documented(title), built(fields), "{title}");
+    }
+}
+
+#[test]
+fn the_page_lists_every_gateway_field_with_the_default_of_the_code() {
+    let sections = [
+        ("`[server]`", ServerConfig::default().fields()),
+        ("`[server.auth]`", AuthConfig::default().fields()),
+        ("`[chunking]`", ChunkingConfig::default().fields()),
     ];
     for (title, fields) in sections {
         assert_eq!(documented(title), built(fields), "{title}");

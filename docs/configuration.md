@@ -1,14 +1,18 @@
 # Configuration
 
 speakmux reads one file, `config.toml`. It names the providers, the chains that route requests
-through them, and the switches of the routing behaviours.
+through them, the switches of the routing behaviours, and the settings of the gateway itself:
+where it listens, the keys a client must send, and whether long text is split.
 
-What exists today: the file format, its loader, and the command `speakmux check-config`, which
-checks a file and prints what it will do. There is no gateway server yet, so nothing serves
-requests from this file. Proxies and server settings are not part of the file yet.
+Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux check-config` checks
+it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the current
+directory without it. The file is read once, when the command starts: after a change, start the
+gateway again. Proxies are not part of the file yet.
 
-How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
-rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
+The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
+the gateway is described in [api.md](api.md). How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
+rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (routing) and
+[0006](adr/0006-http-server-and-public-api.md) (the server).
 
 ## Rules for the whole file
 
@@ -20,8 +24,14 @@ rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
   (see [Secrets](#secrets)).
 - A name of a provider entry or of a chain is 1 to 64 characters: lowercase letters, digits, `-`
   and `_`.
-- An empty file is valid. It defines no provider and no chain, and every routing section has its
+- An empty file is valid: it defines no provider and no chain, and every section has its
   defaults.
+- Authentication is on unless the file turns it off. A file without a gateway key still loads, but
+  the gateway cannot serve it: to be served, `[server.auth]` lists at least one key whose variable
+  is set, or sets `enabled = false` while the gateway listens on a loopback address (see
+  [`[server.auth]`](#serverauth)). `speakmux check-config` reports a file that could not be served.
+- The gateway starts only when the variable of every credential and, while authentication is on,
+  of every gateway key is set.
 
 ## Provider entries: `[providers.<name>]`
 
@@ -33,6 +43,8 @@ One table per provider entry. A chain refers to an entry by its name.
 | `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
 | `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
+| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
+| `tts_models` | None | As `stt_models` | The same for text to speech |
 
 ```toml
 [providers.groq]
@@ -43,10 +55,27 @@ strategy = "round_robin"
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
 credentials = ["env:LOCAL_KEY"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
 ```
 
 The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
 give each a name of its own and set `kind`.
+
+A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
+models the entry serves on each side are those of its kind's manifest for that side, or those of
+the side's list (see the table above). A model is served on a side only when the manifest or the
+list says so: an empty list, `tts_models = []`, serves nothing on that side. Each is served by a
+chain of its own with one step: the target `<entry>/<model>` with every key of the entry, in the
+order of the entry's strategy, the gateway's routing sections, and `direct_deadline_ms` of `[server]`
+as its deadline. Its health and latencies are its own: a key
+that a chain of the file has set aside is still tried there until it fails there too. The set of
+such models is fixed when the gateway starts; any other `<entry>/<model>` gets 404
+`model_not_found`.
+
+The limits of a model, such as its longest text, come from the manifest of its kind. An
+`openai_compatible` entry has none, so its server is sent every request and judges it itself. See
+[Limits and refusals](routing.md#limits-and-refusals).
 
 Both kinds serve speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
@@ -59,7 +88,7 @@ cannot be configured yet.
 
 A credential is written `env:NAME`. `NAME` is the name of an environment variable: letters, digits
 and `_`, not starting with a digit. The key is the value of that variable in the environment of
-the process that builds the providers.
+the process that runs the gateway.
 
 - A key written in the file in place of a reference is refused, and the error does not repeat it.
 - A `base_url` with a user name, a password, a query or a fragment is refused, because any of them
@@ -68,6 +97,7 @@ the process that builds the providers.
   its path, and it may be written to a log. Do not put a key in the path either.
 - Loading a file does not look at the variables. `speakmux check-config` says whether each one is
   set, and never prints a value.
+- The gateway's own keys (`[server.auth]`) are references of the same form.
 - A variable that is empty or holds only spaces counts as not set.
 
 ## Chains: `[chains.<name>]`
@@ -152,8 +182,8 @@ group has its switch.
 | `enabled` | `true` | `true`, `false` | Whether a chain tries another target after a failure at all |
 | `on_auth` | `true` | `true`, `false` | Move on after a rejected key |
 | `on_quota` | `true` | `true`, `false` | Move on after a quota or rate-limit error |
-| `on_too_large` | `true` | `true`, `false` | Move on after the provider found the input too large |
-| `on_unsupported` | `true` | `true`, `false` | Move on after the provider lacked a capability, a language or a format, or did not know the model or the path (status 404) |
+| `on_too_large` | `true` | `true`, `false` | Move on after the input was too large for the target: over a limit the gateway knows, or refused by the provider |
+| `on_unsupported` | `true` | `true`, `false` | Move on after the target lacked a capability, a voice, a language or a format, or did not know the model or the path (status 404) |
 | `on_provider_error` | `true` | `true`, `false` | Move on after a timeout, a connection failure, an error status or an answer that could not be read |
 
 A request that the provider calls invalid (status 400 or 422) always stops the chain. It has no
@@ -226,6 +256,149 @@ on_auth = false
 The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 `max_delay_ms = 2000` from its own table, and the defaults for the rest of `[retry]`.
 
+## The gateway's own settings
+
+Three sections hold for the whole gateway. A chain has no table of them.
+
+The first two columns of the three tables below are checked by a test against the defaults in the
+code, as those of the routing sections are.
+
+### `[server]`
+
+How the gateway listens and answers.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `listen` | `"127.0.0.1:8080"` | An IP address and a port (`"0.0.0.0:8080"`, `"[::1]:8080"`), or `localhost` and a port. Port 0 lets the system choose | The address and port to listen on. `localhost` means `127.0.0.1` |
+| `max_request_bytes` | `26214400` | 1024 (1 KiB) to 1073741824 (1 GiB) | The largest request body accepted, in bytes. The default is 25 MiB |
+| `default_speech_format` | `"wav"` | `"wav"`, `"mp3"`, `"flac"`, `"ogg"`, `"opus"`, `"webm"`, `"m4a"`, `"pcm"` | The audio format of speech when a request names none |
+| `direct_deadline_ms` | `30000` | 1 to 86400000 | The deadline of a request that names `provider/model` directly, not a chain |
+| `header_read_timeout_ms` | `10000` | 1 to 86400000 | How long a client has to send the headers of a request. A connection whose request headers have not all arrived by then is closed without an answer, while the gateway runs and while it stops. The same limit is the idle timeout of a kept-alive connection between two requests, and the limit for a connection that sends nothing at all |
+| `body_read_timeout_ms` | `60000` | 1 to 86400000 | How long reading the body of one request may take, from the moment the gateway starts reading it. A request whose body has not all arrived by then gets 408 `request_timeout` and its connection is closed. Raise it when large clips come over slow links |
+| `write_timeout_ms` | `60000` | 1 to 86400000 | How long a write to a client may make no progress. When the operating system takes nothing more of an answer for that long, because the client does not read, the connection is closed. The time starts again whenever some of the answer is taken, so it does not limit how long a whole answer may take |
+| `shutdown_grace_ms` | `10000` | 1 to 86400000 | How long requests in progress may still take once the gateway is told to stop (Ctrl+C). After that the connections left are closed and the gateway stops |
+| `max_connections` | `1024` | 1 to 65535 | The most connections served at once. While that many are open the gateway accepts no other: a client that connects then waits in the operating system's listen backlog until a connection closes, and the system refuses connections once that backlog is full |
+| `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer. The gateway's own reason for not sending a request to a target is in the log whatever this says |
+
+The gateway binds `listen` before it asks any provider for its voices, so an address it cannot
+listen on (a port another program holds, for example) stops it at once. From then on the port
+accepts connections, but the gateway serves none until every chain is built: a client that
+connects while it starts waits until it is ready.
+
+An answer is taken in steps: the operating system holds part of it, and takes more only once the
+client has read a good part of that, measured at about 458 KB on Windows and 0.6 to 1.6 MB on
+Linux. A client that plays speech while it downloads it reads no faster than it plays, 48 KB a
+second for WAV at 24 kHz, so about 35 seconds can pass between two steps. That is why the default
+of `write_timeout_ms` is 60 seconds. A lower value frees the connection of a client that has
+stopped reading sooner, and can cut off one that plays long audio. Raise it for audio that plays at
+fewer bytes a second.
+
+Only the two `POST` endpoints read a request body. Any other request, `GET /health` for one, is
+answered without it, and none of it is kept in memory. Its declared length still counts: once the
+key check is passed, a request to any path whose `Content-Length` is over `max_request_bytes` gets
+413 `input_too_large`. `GET /health`, which needs no key, does too.
+
+A request answered before its body is read whole (401 `invalid_api_key`, 413 `input_too_large`,
+408 `request_timeout`, 400 `invalid_request` for a body whose chunks are broken, or a body sent to
+an endpoint that takes none) gets `Connection: close`. The gateway then reads and throws away what
+still comes of the body, and closes the connection when the body ends or after one second
+(`body_read_timeout_ms` when that is shorter), so that a client still sending its body can read the
+answer. A client that keeps sending past that may see the connection reset instead of the answer.
+
+On Ctrl+C the gateway takes no new connection and gives the requests in progress
+`shutdown_grace_ms`; a second Ctrl+C stops it at once.
+
+### `[server.auth]`
+
+The keys a client sends as `Authorization: Bearer <key>`.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`; an IPv4 address written as IPv6, such as `[::ffff:127.0.0.1]`, counts as that IPv4 address (though not every system can listen on such an address: write `127.0.0.1` instead). `0.0.0.0` and `::` are not |
+| `keys` | `[]` | A list of `env:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
+
+```toml
+[server]
+listen = "0.0.0.0:8080"
+
+[server.auth]
+keys = ["env:SPEAKMUX_GATEWAY_KEY"]
+```
+
+A gateway reachable from a network always needs a key, and more: see
+[Before you expose the gateway to a network](#before-you-expose-the-gateway-to-a-network). For one that only this machine can reach:
+
+```toml
+[server.auth]
+enabled = false
+```
+
+### `[chunking]`
+
+Splitting text longer than a target accepts.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether text over a target's limit is split into pieces spoken one after another by the same target. With `false`, such text is refused for that target and the chain moves on |
+| `max_pieces` | `32` | 1 to 1000 | The most pieces, a count of pieces, one target is sent for one text. Text that would need more at that target's `max_chars` is refused for that target with `input_too_large`, before any call, and the chain moves on |
+
+The text is split at sentence ends (`.`, `!`, `?`, the dandas `।` and `॥`, and a line break),
+else at whitespace, within the target's `max_chars`, and the speech of the pieces is joined. Only
+WAV and PCM speech can be joined; text over the limit in another format is refused for that target.
+Each piece is a call of its own: it is retried on its own, with its own `max_attempts`, and a piece
+that fails counts for health and latency like any failed call. The target's answer counts once, for
+the whole text: for `latency`, its time is the time of all its pieces added up, so it compares with
+a target that speaks the text in one call. All pieces share the time of their step. A piece cut by
+the deadline, or a piece that cannot start because the step's time is over, counts as a cut of the
+whole text, with the time the target had when its first piece started, so a target too slow for
+long text is set aside like one too slow for a single call. If the target gives up on a piece, the
+next target is sent the whole text.
+
+## Before you expose the gateway to a network
+
+By default the gateway listens on `127.0.0.1`, and only programs on the same machine reach it. Before
+you set `listen` to another address:
+
+1. **Put a reverse proxy in front of it**, and let only the proxy reach the gateway: keep `listen` on
+   the loopback address when the proxy runs on the same machine, or use a firewall. The gateway has
+   two gaps that the proxy must close:
+   - It speaks HTTP without TLS. Without the proxy, keys, audio and text cross the network in clear.
+   - It has no limit for one address. A client without a key can hold connections, by connecting
+     again each time it is closed or by sending a small request such as `GET /health` every few
+     seconds. Enough of them use up `max_connections`, and no one else is served. Set a limit on the
+     connections and the requests of each address in the proxy.
+2. **Use long, random gateway keys**, one for each client, so that you can take one away without
+   changing the others. Removing a key takes a restart. Every key may use every model: there are no
+   rights and no quota for a key.
+3. **Set limits with your providers.** Each request spends your quota or your money. The gateway does
+   not count what a client uses.
+4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
+   the bodies of forms can take about `max_connections` times that size, and more while a form is read.
+   The JSON body of a speech request can take far more, because reading it makes a value of each of its
+   parts: a body made for it, such as a long list of small objects, was measured to take about 100 times
+   its size, and a plain list of numbers 30 to 50 times. With the default of 25 MiB one such request needs
+   about 2.5 GB. Clients without a key cannot use this: their bodies are not kept.
+5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
+   name your accounts.
+
+6. **Allow enough open files.** Each connection is an open file, and so is each call to a provider. A
+   system that allows a process fewer than `max_connections`, such as macOS with its default of 256, runs
+   out of files before the gateway reaches its own limit. The gateway then logs that a connection could
+   not be accepted, waits a second and tries again, and calls to providers can fail. Raise the limit of
+   the process (`ulimit -n`), or lower `max_connections`.
+7. **Stop it with an interrupt on Linux.** Only Ctrl+C, the signal `SIGINT`, starts the orderly stop that
+   waits for `shutdown_grace_ms`. The signal `SIGTERM`, which `systemctl stop` and `docker stop` send,
+   does not do so today: requests in progress are cut off.
+
+What a client without a key can fill is bounded: the request line and the headers of a request may have
+64 KiB together, for each of `max_connections` connections. A request with more gets a bare 431 and its
+connection is closed. This limit has no setting. It leaves room for a long `Authorization` header, and it
+does not apply to bodies.
+
+With authentication off, the gateway refuses to start on an address that is not a loopback address.
+A proxy on the same machine makes such a gateway reachable all the same, so turn authentication on
+when you use one.
+
 ## Checking a file
 
 `speakmux check-config` reads a file, checks it and prints what it will do. Without `--config` it
@@ -235,7 +408,8 @@ reads `config.toml` in the current directory. From a checkout of the repository:
 cargo run -p speakmux -- check-config --config crates/speakmux/tests/fixtures/check_config/valid.toml
 ```
 
-The report starts like this. It was printed with the first of the three variables set.
+The report starts like this. It was printed with `SPEAKMUX_CHECK_FIXTURE_KEY_1` and the gateway
+key's variable, `SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY`, set.
 
 ```text
 Providers (2)
@@ -246,6 +420,11 @@ Providers (2)
     credentials (2):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
       env:SPEAKMUX_CHECK_FIXTURE_KEY_2 is not set
+    direct models (4):
+      groq/whisper-large-v3 (stt)
+      groq/whisper-large-v3-turbo (stt)
+      groq/canopylabs/orpheus-v1-english (tts)
+      groq/canopylabs/orpheus-arabic-saudi (tts)
 
   local
     kind = "openai_compatible"
@@ -253,6 +432,13 @@ Providers (2)
     strategy = "ordered"
     credentials (1):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
+    stt_models (1):
+      whisper-small
+    tts_models (1):
+      piper-en
+    direct models (2):
+      local/whisper-small (stt)
+      local/piper-en (tts)
 
 Chains (2)
 
@@ -288,18 +474,37 @@ What the report shows:
 
 - Provider entries and chains are listed by name, in sorted order, not in the order of the file.
   The steps of a chain keep the order of the file.
-- For each provider entry: its kind, base URL and strategy, and each credential by the name of
-  its variable, with whether the variable is set where the command runs.
+- For each provider entry: its kind, base URL and strategy, each credential by the name of its
+  variable, with whether the variable is set where the command runs, the lists `stt_models` and
+  `tts_models` as written, and under "direct models" each `entry/model` a request may name instead
+  of a chain, with the sides it serves.
 - For each chain: its kind and deadline, each step with its strategy, its time and the keys each
   target is tried with, and then the value every field of the four routing sections has for this
   chain.
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
-- The last line lists the variables that are not set.
+- Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
+  `(default N)` where it is not the default, and each gateway key by the name of its variable,
+  with whether the variable is set.
+- A line that starts with "Warning:" for each target of a chain whose model the manifest of its
+  provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
+  a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
+  and knows no limits of it. A kind that lists no models, `openai_compatible`, gives no warning.
+- The line after that lists the variables that are not set. When `serve` would need any of them,
+  a last line says it will refuse to start, and for how many gateway keys and credentials.
 
-A variable that is not set is reported and is not an error: the file may be checked on another
-machine than the one that will run the gateway.
+A credential or a gateway key whose variable is not set is reported and is not an error: the file
+may be checked on another machine than the one that will run the gateway. The report of the file
+above, with only `SPEAKMUX_CHECK_FIXTURE_KEY_1` and the gateway key's variable set, ends:
+
+```text
+Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
+`serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.
+```
+
+While authentication is on, a file that lists no gateway key is an error, because the server could
+not start without one.
 
 A file with problems prints no report. Every problem goes to standard error, one per line, as
 `file:line:column: message`:
@@ -317,13 +522,16 @@ Problems of values are all reported in one run. Text that is not valid TOML, an 
 value of the wrong type each end the reading where they are found, so one of those comes alone.
 
 The command also checks what loading alone cannot: that a provider's `kind` is one the registry
-has, that `base_url` is there or absent as the kind needs, and that every target of a chain names
-a provider that serves the chain's kind.
+has, that `base_url` is there or absent as the kind needs, that each model in `stt_models` and
+`tts_models` is one the kind's manifest lists for that side (for a kind that lists its models), and
+that every target of a chain names a provider that serves the chain's kind. A model is repeated in
+a message only when each of its parts is an ordinary short name, because anything else may be a
+key written in the wrong place.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The file is valid and the report was printed |
-| 1 | The file has a problem, does not exist, is a directory or cannot be read |
+| 1 | The file has a problem, does not exist, is a directory or cannot be read, or, while authentication is on, it lists no gateway key |
 | 2 | The command line is wrong |
 
 The command's own help lists the same:

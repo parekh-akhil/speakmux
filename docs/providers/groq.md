@@ -8,10 +8,19 @@ is specific to Groq.
 
 The base URL is `https://api.groq.com/openai/v1`.
 
-Last live run: **2026-12-11**. A plain transcription was called on both
-Whisper models; the other speech-to-text checks were called on
-`whisper-large-v3` only. Speech was synthesized on both Orpheus models; the
-recorded speech answers are from `canopylabs/orpheus-v1-english`.
+There were two live runs:
+
+- **2026-12-11**, through the adapter. Its answers are recorded and replayed in
+  the test suite. The recorded speech answers are from
+  `canopylabs/orpheus-v1-english`.
+- **2026-12-15**, end to end: the OpenAI Python SDK called a running gateway.
+  The script is in [scripts/e2e](../../scripts/e2e/README.md), and all of its
+  checks passed.
+
+In both runs a plain transcription was called on both Whisper models, and the
+other speech-to-text checks on `whisper-large-v3` only. Speech was synthesized
+on both Orpheus models. A capability
+that passed in both runs is `done`.
 
 ## Get a key
 
@@ -31,25 +40,25 @@ were not measured. Check Groq's pages for current values.
 
 | Model | Kind | Price | Limit | Live call |
 | --- | --- | --- | --- | --- |
-| `whisper-large-v3` | Speech to text | $0.111 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-11 |
-| `whisper-large-v3-turbo` | Speech to text | $0.04 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-11 |
-| `canopylabs/orpheus-v1-english` | Text to speech | $22 per million characters | 200 characters per request | Passed on 2026-12-11 |
-| `canopylabs/orpheus-arabic-saudi` | Text to speech | $40 per million characters | 200 characters per request | Passed on 2026-12-11 |
+| `whisper-large-v3` | Speech to text | $0.111 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-15 |
+| `whisper-large-v3-turbo` | Speech to text | $0.04 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-15 |
+| `canopylabs/orpheus-v1-english` | Text to speech | $22 per million characters | 200 characters per request | Passed on 2026-12-15 |
+| `canopylabs/orpheus-arabic-saudi` | Text to speech | $40 per million characters | 200 characters per request | Passed on 2026-12-15 |
 
 Groq's documentation says that a clip shorter than 10 seconds is billed as 10
 seconds. It lists these upload formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg,
-wav and webm. The live run sent WAV only.
+wav and webm. Both live runs sent WAV only.
 
 ## Speech to text
 
-These were checked against Groq on 2026-12-11 and are replayed from recorded
-answers in the test suite. Each is `partial` until the end-to-end run through
-the gateway has passed.
+Each of these is `done`: it passed against Groq through the adapter on
+2026-12-11 and end to end through the gateway on 2026-12-15, and is replayed
+from recorded answers in the test suite.
 
 | Capability | What was checked | Models called |
 | --- | --- | --- |
 | Transcription | A short English clip comes back as text. | `whisper-large-v3`, `whisper-large-v3-turbo` |
-| Language hint | A clip sent with the hint `en`, and a Hindi clip sent with the hint `hi`. The Hindi transcript comes back in Devanagari script. | `whisper-large-v3` |
+| Language hint | A clip sent with the hint `en` (through the adapter only), and a Hindi clip sent with the hint `hi`. The Hindi transcript comes back in Devanagari script. | `whisper-large-v3` |
 | Prompt | A clip with a personal name and a city, sent with a prompt that spells them. The check is that the prompt is sent and text comes back, not that the spelling improves. | `whisper-large-v3` |
 | Segment timings | A 12-second clip comes back with its duration and a segment with start and end times. | `whisper-large-v3` |
 | Word timings | The same clip comes back with a start and end time for each word. | `whisper-large-v3` |
@@ -60,25 +69,25 @@ Not available yet:
 
 - **Detected language.** Groq names the language only in its detailed
   (`verbose_json`) answer, and as a word such as `English`, not as a code. A
-  plain transcription carries no language. speakmux does not report a detected
-  language for Groq yet.
+  plain transcription carries no language. speakmux passes that word on in a
+  `verbose_json` answer, and does nothing else with it yet.
 - **Confidence.** Groq returns no score for a transcript.
-- **Clip limits.** speakmux does not check a clip against Groq's upload limit
-  before sending it. Groq's documentation gives the limit in the table above.
-  No clip over the limit has been sent, so how Groq answers one has not been
-  observed.
+- **Clip limits.** The gateway refuses a clip over the upload limit in the
+  table above with `input_too_large`, before anything is sent to Groq. The
+  capability is still `planned`, because no conformance test covers it for
+  Groq. No clip over the limit has been sent, so how Groq answers one has not
+  been observed.
 
 ## Text to speech
 
-These were checked against Groq on 2026-12-11. Two models were called. Each
-capability is `partial` until the end-to-end run through the gateway has
-passed.
+Each of these is `done`: it passed against Groq through the adapter on
+2026-12-11 and end to end through the gateway on 2026-12-15.
 
 | Capability | What was checked | Models called |
 | --- | --- | --- |
 | Synthesis | A short sentence comes back as audio. The English answer is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
-| WAV output | The audio is a WAV file. The answer is recorded. | `canopylabs/orpheus-v1-english` |
-| Voices | Each model has its own voice list, fixed in code; there is no recorded answer. Two voices of the English model and one of the Arabic model produced speech in the live tests, and Groq rejected an Arabic voice for the English model. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+| WAV output | The audio is a WAV file. The answer of the English model is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+| Voices | Each model has its own voice list, fixed in code; there is no recorded answer. Two voices of the English model and one of the Arabic model produced speech in the live tests, and Groq rejected an Arabic voice for the English model. One voice of each model was called end to end. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
 
 ### Accept the model terms first
 
@@ -91,9 +100,15 @@ status 400 and this message:
 > have the org admin accept the terms at
 > https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english
 
-speakmux reports that answer as `invalid_request`, with Groq's message. It was
-observed on 2026-12-11, before the terms were accepted. It is not recorded and
-no test replays it.
+A client of the gateway gets status 400 with the code `invalid_request` and the
+fixed message "the provider refused the request as invalid". It does not see
+Groq's message. The log has that message only with
+[`log_provider_messages = true`](../configuration.md#server) in `[server]`: if
+speech requests end this way, turn it on, start the gateway again and repeat
+the request to find the cause.
+
+Groq's answer was observed on 2026-12-11, before the terms were accepted. It is
+not recorded and no test replays it.
 
 ### Voices
 
@@ -108,9 +123,10 @@ The voice list speakmux returns is the list of the model you ask about. The
 model name must match exactly. For any other model name the list is empty.
 
 The live tests, last run on 2026-12-11, synthesize with three voices: `troy`
-and `autumn` on the English model, and `abdullah` on the Arabic model. On
-that day `fahad` was also synthesized once by hand on the Arabic model; no
-test repeats that call. The other eight voices were not called.
+and `autumn` on the English model, and `abdullah` on the Arabic model. The
+end-to-end run of 2026-12-15 called `troy` and `abdullah`. On 2026-12-11
+`fahad` was also synthesized once by hand on the Arabic model; no test repeats
+that call. The other eight voices were not called.
 
 Groq rejects a voice of the other model. A request for the English model with
 the voice `fahad` was answered with status 400 and this message:
@@ -118,8 +134,10 @@ the voice `fahad` was answered with status 400 and this message:
 > voice must be one of the following voices: [autumn diana hannah austin
 > daniel troy]
 
-speakmux does not check the voice itself. It sends the request, and reports
-Groq's answer as `invalid_request`.
+The adapter does not check the voice: it sends the request, and reports Groq's
+answer as `invalid_request`. The gateway checks it first. It refuses a voice
+that is not in the list of the model with `unsupported_capability`, sends
+nothing to Groq, and a chain moves on to its next target.
 
 ### Output format
 
@@ -129,12 +147,13 @@ status 400 and this message:
 
 > response_format must be one of [wav]
 
-speakmux therefore refuses a request for any format other than WAV with
-`unsupported_capability`, and sends nothing to Groq. FLAC, Ogg, WebM and
-MPEG-4 audio were not sent to Groq; they are refused because of that message
-and the documentation.
+The adapter therefore refuses a request for any format other than WAV with
+`unsupported_capability`, and sends nothing to Groq. The gateway refuses it
+before that, with `unsupported_format`. FLAC, Ogg, WebM and MPEG-4 audio were
+not sent to Groq; they are refused because of that message and the
+documentation.
 
-The WAV files that came back on 2026-12-11 all had the same format:
+The WAV files that came back from Groq on 2026-12-11 all had the same format:
 
 - 16-bit PCM, one channel, 24000 samples per second.
 - The two length fields of the file hold `0xFFFFFFFF`, which means that the
@@ -156,8 +175,8 @@ Groq's Orpheus page lists no speed parameter. Its API reference lists one,
 from 0.5 to 5.
 
 speakmux refuses the request, for either model, so that you do not get speech
-at a pace you did not ask for, and so that a fallback chain, once speakmux
-has them, can move on to a provider that changes the speed.
+at a pace you did not ask for, and so that a fallback chain can move on to a
+provider that changes the speed.
 
 A speed of exactly 1.0 is not refused. It asks for the normal pace, so
 speakmux sends the request without the `speed` field. A request that sets no
@@ -166,13 +185,21 @@ speed is sent as before.
 ### Long text
 
 Groq's documentation says that one request takes at most 200 characters of
-text. speakmux does not split longer text yet, and does not check the length.
+text. The gateway splits longer text into pieces within that limit and joins
+their audio into one WAV file; `[chunking]` in the
+[configuration](../configuration.md#chunking) holds its settings. With
+chunking off it refuses such text with `input_too_large`.
 
-Groq did not reject a longer request on 2026-12-11. A request with 240
-characters was sent three times to the English model. Twice it came back with
-status 200 and about 19 seconds of audio. Once no answer arrived within 60
-seconds. Whether the audio held all of the text was not established. Keep to
-the documented limit.
+On 2026-12-15 a text of 240 characters was sent end to end to the English
+model. It was spoken in two pieces and came back as one file of 16.4 seconds.
+On 2026-12-16 the audio of such a text was transcribed back and matched the
+text word for word. That is one run with one short text. The capability is
+still `planned`, because it has no conformance test and no recording for Groq.
+
+The adapter alone does not split text or check its length. Groq did not reject
+a longer request on 2026-12-11. A request with 240 characters was sent three
+times to the English model. Twice it came back with status 200 and about 19
+seconds of audio. Once no answer arrived within 60 seconds. Whether the audio held all of the text was not established.
 
 ## Errors and rate limits
 
@@ -184,6 +211,11 @@ Groq itself:
 | --- | --- | --- |
 | A key Groq does not know | 401, `Invalid API Key` | `provider_auth` |
 | A model that does not exist | 404, `The model ... does not exist or you do not have access to it.` | `invalid_request` |
+
+The end-to-end run of 2026-12-15 repeated the first case. A chain whose first
+target had a rejected key, for `whisper-large-v3`, was answered by its second
+target. A request that named `whisper-large-v3-turbo` with the rejected key
+directly got status 502 with the code `provider_auth`.
 
 Groq's documentation says that a rate limit is answered with status 429 and
 a `retry-after` header in seconds. speakmux reports such an answer as
@@ -254,6 +286,9 @@ and five for text to speech. To run the text-to-speech tests alone, use
 Set `SPEAKMUX_RECORD=1` to save the answers as the recordings again; any other
 value saves nothing. Read every changed file under `recordings/` before you
 commit it.
+
+The end-to-end run has its own script and its own page:
+[scripts/e2e](../../scripts/e2e/README.md).
 
 ## Terms
 

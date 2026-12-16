@@ -1,17 +1,27 @@
 //! Speech requests and responses, the provider traits every adapter implements,
 //! the single error type adapters return, the context an adapter is built
-//! from, and the constructor for the HTTP client that context holds.
+//! from, the constructor for the HTTP client that context holds, and the
+//! helpers that split long text into pieces, join the pieces' audio and read
+//! a WAV clip's length.
 
 mod audio;
 mod context;
 mod error;
+mod hidden;
 mod http;
+mod join;
+mod split;
 mod stt;
 mod tts;
+mod wav;
 
 pub use audio::{AudioFormat, AudioInput};
 pub use context::{Credential, ProviderContext};
-pub use error::{ErrorKind, ProviderError};
+pub use error::{ErrorKind, ProviderError, Refusal};
+pub use hidden::LengthOnly;
 pub use http::{http_client, http_client_from};
+pub use join::{can_join, join};
+pub use split::split;
 pub use stt::{Segment, SttDetail, SttProvider, SttRequest, Transcript, Word};
-pub use tts::{Speech, TtsProvider, TtsRequest, Voice};
+pub use tts::{Speech, TtsField, TtsProvider, TtsRequest, Voice};
+pub use wav::wav_duration;

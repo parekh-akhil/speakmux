@@ -1,6 +1,8 @@
+use std::fmt;
+
 use async_trait::async_trait;
 
-use super::{AudioInput, ProviderError};
+use super::{AudioInput, LengthOnly, ProviderError};
 
 /// How much timing detail a transcription should carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,8 +15,9 @@ pub enum SttDetail {
     Words,
 }
 
-/// A request to transcribe one clip.
-#[derive(Debug, Clone, PartialEq)]
+/// A request to transcribe one clip. Its `Debug` output gives the lengths of
+/// the audio and of the prompt, not what they hold.
+#[derive(Clone, PartialEq)]
 pub struct SttRequest {
     /// The provider's own model identifier.
     pub model: String,
@@ -28,8 +31,25 @@ pub struct SttRequest {
     pub detail: SttDetail,
 }
 
+impl fmt::Debug for SttRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SttRequest")
+            .field("model", &self.model)
+            .field("audio", &self.audio)
+            .field("language", &self.language)
+            .field("prompt", &self.prompt.as_deref().map(LengthOnly))
+            .field("detail", &self.detail)
+            .finish()
+    }
+}
+
 /// A span of a transcript.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// The start, the end and the text are always there. The other fields are
+/// those of a Whisper segment, as the OpenAI API names them; each is what
+/// the provider sent, and `None` when it sent none: an adapter never makes
+/// one up.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Segment {
     /// Start of the span, in seconds from the start of the clip.
     pub start: f64,
@@ -37,6 +57,18 @@ pub struct Segment {
     pub end: f64,
     /// The transcribed text of the span.
     pub text: String,
+    /// Where the model's window over the clip started for this span.
+    pub seek: Option<u64>,
+    /// The ids of the model's tokens for the text of the span.
+    pub tokens: Option<Vec<u64>>,
+    /// The sampling temperature the span was decoded with.
+    pub temperature: Option<f64>,
+    /// The average log probability of the span's tokens.
+    pub avg_logprob: Option<f64>,
+    /// How much the span's text compresses, a sign of repetition.
+    pub compression_ratio: Option<f64>,
+    /// How likely the model held the span to hold no speech.
+    pub no_speech_prob: Option<f64>,
 }
 
 /// A single word of a transcript.

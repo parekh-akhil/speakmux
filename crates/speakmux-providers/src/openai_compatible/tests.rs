@@ -75,6 +75,7 @@ fn tts_request() -> TtsRequest {
         language: None,
         format: AudioFormat::Wav,
         speed: None,
+        instructions: None,
     }
 }
 

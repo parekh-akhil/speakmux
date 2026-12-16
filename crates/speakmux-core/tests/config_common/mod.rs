@@ -1,5 +1,6 @@
 //! Helpers shared by the tests of configuration files that must not load.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! Not every test file uses every helper.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, dead_code)]
 
 use speakmux_core::config::{ConfigError, ConfigErrorKind, load};
 

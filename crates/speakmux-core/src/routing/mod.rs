@@ -9,13 +9,15 @@
 //! - [`health`]: which targets failed lately and are skipped while they cool
 //!   down.
 //! - [`select`]: the order in which the targets of a step are tried.
+//! - [`limits`]: what one model accepts, from its manifest, and whether a
+//!   request may be sent to it at all.
 //!
 //! The parts do not use each other. Two modules hold what several of them
 //! share: [`time`], the source of the random part of a wait or a choice, and
 //! [`target`], the name of a target.
 //!
 //! Two modules put the parts together, and are the only ones that know all
-//! four: [`chain`] builds a [`Chain`](chain::Chain) from a chain of the
+//! five: [`chain`] builds a [`Chain`](chain::Chain) from a chain of the
 //! configuration and the built providers, and [`engine`] takes a request
 //! through it. [`trace`] holds what a chain reports about a request.
 
@@ -24,6 +26,7 @@ pub mod chain;
 pub mod engine;
 pub mod fallback;
 pub mod health;
+pub mod limits;
 mod pick;
 pub mod retry;
 pub mod select;

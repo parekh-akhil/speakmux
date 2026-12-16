@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use speakmux_core::config::{ChainKind, Position, model_positions, provider_positions};
+
 /// The kind of a [`RegistryError`]. Code and tests match on it; the text of a
 /// message may change, a kind does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -18,6 +20,12 @@ pub enum RegistryErrorKind {
     HttpClient,
     /// The adapter itself could not be built.
     Adapter,
+    /// The manifest the kind embeds could not be read.
+    Manifest,
+    /// A model in the `stt_models` or `tts_models` of an entry that its
+    /// kind's manifest does not list for that side. [`RegistryError::model`]
+    /// gives the list and the place in it.
+    UnknownModel,
 }
 
 /// One problem found while a provider was built.
@@ -29,6 +37,7 @@ pub enum RegistryErrorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistryError {
     entry: Option<String>,
+    model: Option<(ChainKind, usize)>,
     kind: RegistryErrorKind,
     message: String,
 }
@@ -37,8 +46,18 @@ impl RegistryError {
     pub(super) fn new(kind: RegistryErrorKind, message: String) -> Self {
         Self {
             entry: None,
+            model: None,
             kind,
             message,
+        }
+    }
+
+    /// This error as one about the model at place `place` of the list of
+    /// models of side `side` of an entry.
+    pub(super) fn at_model(self, side: ChainKind, place: usize) -> Self {
+        Self {
+            model: Some((side, place)),
+            ..self
         }
     }
 
@@ -56,6 +75,14 @@ impl RegistryError {
     #[must_use]
     pub fn entry(&self) -> Option<&str> {
         self.entry.as_deref()
+    }
+
+    /// The model the error is about: the side of its list (`stt_models` or
+    /// `tts_models` of the entry) and its place in that list, counted from
+    /// 0. `None` for an error that is not about one model.
+    #[must_use]
+    pub fn model(&self) -> Option<(ChainKind, usize)> {
+        self.model
     }
 
     /// The kind of problem.
@@ -97,6 +124,28 @@ impl RegistryErrors {
     #[must_use]
     pub fn errors(&self) -> &[RegistryError] {
         &self.0
+    }
+
+    /// The errors, each with its place in `text`, the configuration they
+    /// were found in: that of the model it is about, else that of the name
+    /// of its entry, else none.
+    #[must_use]
+    pub fn placed(self, text: &str) -> Vec<(Option<Position>, RegistryError)> {
+        let entries = provider_positions(text);
+        let stt = model_positions(text, ChainKind::Stt);
+        let tts = model_positions(text, ChainKind::Tts);
+        let place = |error: &RegistryError| {
+            let name = error.entry()?;
+            match error.model() {
+                Some((ChainKind::Stt, place)) => stt.get(name)?.get(place).copied(),
+                Some((ChainKind::Tts, place)) => tts.get(name)?.get(place).copied(),
+                None => entries.get(name).copied(),
+            }
+        };
+        self.0
+            .into_iter()
+            .map(|error| (place(&error), error))
+            .collect()
     }
 }
 

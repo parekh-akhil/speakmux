@@ -111,37 +111,36 @@ async fn a_rejected_key_is_never_the_one_tried() {
     assert_eq!(rejected.calls(), 1);
 }
 
-/// When only rejected keys are left the chain is exhausted without a
-/// call.
+/// When only rejected keys are left the request ends as the one that found
+/// them rejected did, without a call.
 #[tokio::test(start_paused = true)]
-async fn only_rejected_keys_left_is_chain_exhausted_without_a_call() {
+async fn only_rejected_keys_left_is_provider_auth_without_a_call() {
     let a = Fake::new("a", [fail(ErrorKind::Auth)]);
     let b = Fake::new("b", [fail(ErrorKind::Auth)]);
     let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
     let steps = vec![ordered(&["one/m"]), ordered(&["two/m"])];
     let chain = stt_chain(steps, &effective(), &providers);
-    fail_all(&chain).await;
+    let first = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
     let start = Instant::now();
 
-    let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    let ended = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
 
-    assert!(
-        matches!(&exhausted, ChainError::Exhausted { attempts } if attempts.is_empty()),
-        "{exhausted:?}"
-    );
-    assert!(exhausted.attempts().is_empty());
-    assert_eq!(exhausted.code(), "chain_exhausted");
+    assert!(matches!(ended, ChainError::AllFailed { .. }), "{ended:?}");
+    assert!(ended.attempts().is_empty());
+    assert_eq!(ended.code(), "provider_auth");
+    assert_eq!(ended.code(), first.code());
     assert_eq!(
-        exhausted.to_string(),
-        "no target of the chain could be tried: every key was rejected by its provider and is \
-         set aside"
+        ended.to_string(),
+        "no target of the chain could be called: every key that could serve the request was \
+         rejected by its provider and is set aside"
     );
     assert_eq!((a.calls(), b.calls()), (1, 1));
     assert_eq!(Instant::now(), start, "no waiting");
 }
 
 /// The one try has the usual retries and the usual end: when it fails too,
-/// the chain is exhausted and the trace shows the calls made.
+/// the chain ends with the code its calls failed with, and the trace shows
+/// the calls made.
 #[tokio::test(start_paused = true)]
 async fn the_one_target_tried_while_cooling_down_is_retried_and_may_fail() {
     let transport = || fail(ErrorKind::Transport);
@@ -152,11 +151,12 @@ async fn the_one_target_tried_while_cooling_down_is_retried_and_may_fail() {
     let start = Instant::now();
     fail_all(&chain).await;
 
-    let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    let failed = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
 
-    let ChainError::Exhausted { attempts } = &exhausted else {
-        panic!("{exhausted:?}");
+    let ChainError::AllFailed { attempts, .. } = &failed else {
+        panic!("{failed:?}");
     };
+    assert_eq!(failed.code(), "provider_error");
     assert_eq!(
         outcomes(attempts),
         [
@@ -192,10 +192,10 @@ async fn a_cooling_target_is_not_tried_when_any_call_was_made() {
     let chain = stt_chain(vec![ordered(&["one/m", "two/m"])], &effective(), &providers);
     chain.transcribe(stt_request(), &FULL).await.unwrap();
 
-    let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    let failed = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
 
-    let ChainError::Exhausted { attempts } = &exhausted else {
-        panic!("{exhausted:?}");
+    let ChainError::AllFailed { attempts, .. } = &failed else {
+        panic!("{failed:?}");
     };
     assert_eq!(
         outcomes(attempts),

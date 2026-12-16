@@ -7,3 +7,6 @@ deadline_ms = 20000
 
 [[chains.default-stt.steps]]
 targets = ["groq/whisper-large-v3-turbo"]
+
+[server.auth]
+enabled = false

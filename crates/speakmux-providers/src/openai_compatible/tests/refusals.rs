@@ -41,6 +41,8 @@ fn assert_refused<T>(result: Result<T, ProviderError>, server: &ReplayServer, wh
     };
     assert_eq!(error.kind(), ErrorKind::UnsupportedCapability, "{what}");
     assert!(!error.is_retryable(), "{what}");
+    let refusal = error.refusal().expect("a refusal of the gateway's own");
+    assert_eq!(refusal.reason(), error.message(), "{what}");
     assert!(
         server.last_request().is_none(),
         "{what}: a request was sent"

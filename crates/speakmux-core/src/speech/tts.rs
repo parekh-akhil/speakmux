@@ -3,10 +3,11 @@ use std::fmt;
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, ProviderError};
+use super::{AudioFormat, LengthOnly, ProviderError};
 
-/// A request to synthesize speech.
-#[derive(Debug, Clone, PartialEq)]
+/// A request to synthesize speech. Its `Debug` output gives the lengths of
+/// the text and of the instructions, not what they say.
+#[derive(Clone, PartialEq)]
 pub struct TtsRequest {
     /// The provider's own model identifier.
     pub model: String,
@@ -14,12 +15,57 @@ pub struct TtsRequest {
     pub input: String,
     /// The provider's own voice identifier.
     pub voice: String,
-    /// A language code, for providers that need one.
+    /// A language code, for providers that need one. A provider that has no
+    /// place for it is not sent it and says so in [`Speech::ignored`]; the
+    /// request is not refused.
     pub language: Option<String>,
     /// The audio format to produce.
     pub format: AudioFormat,
     /// Speaking rate where 1.0 is normal, for providers that support it.
     pub speed: Option<f32>,
+    /// How to speak the text (tone, pace, accent), in words, for providers
+    /// that take such instructions. A provider that cannot use them is not
+    /// sent them and says so in [`Speech::ignored`]; the request is not
+    /// refused.
+    pub instructions: Option<String>,
+}
+
+impl fmt::Debug for TtsRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let instructions = self.instructions.as_deref().map(LengthOnly);
+        f.debug_struct("TtsRequest")
+            .field("model", &self.model)
+            .field("input", &LengthOnly(&self.input))
+            .field("voice", &self.voice)
+            .field("language", &self.language)
+            .field("format", &self.format)
+            .field("speed", &self.speed)
+            .field("instructions", &instructions)
+            .finish()
+    }
+}
+
+/// A field of a [`TtsRequest`] that a provider may be unable to use without
+/// refusing the request for it: the speech then does not follow the field.
+/// The fields are ordered as they are declared, which is the order a list of
+/// them is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TtsField {
+    /// [`TtsRequest::instructions`].
+    Instructions,
+    /// [`TtsRequest::language`].
+    Language,
+}
+
+impl TtsField {
+    /// The field's name, as a speech request writes it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Instructions => "instructions",
+            Self::Language => "language",
+        }
+    }
 }
 
 /// Synthesized audio. Its `Debug` output gives the length of the audio, not
@@ -30,6 +76,11 @@ pub struct Speech {
     pub audio: Bytes,
     /// How `audio` is encoded.
     pub format: AudioFormat,
+    /// The fields of the request the provider was not sent because it
+    /// cannot use them, each once and in the order of [`TtsField`]: the
+    /// speech does not follow them. Empty
+    /// when every field that was set was sent.
+    pub ignored: Vec<TtsField>,
 }
 
 impl fmt::Debug for Speech {
@@ -37,6 +88,7 @@ impl fmt::Debug for Speech {
         f.debug_struct("Speech")
             .field("audio", &format_args!("{} bytes", self.audio.len()))
             .field("format", &self.format)
+            .field("ignored", &self.ignored)
             .finish()
     }
 }

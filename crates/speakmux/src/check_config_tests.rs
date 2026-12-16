@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 
 use speakmux_providers::registry::{self, Sides};
 
-use super::{check, check_with};
+use speakmux_core::config::load;
+
+use super::{check, check_with, file_problems, printed};
 
 const VALID: &str = include_str!("../tests/fixtures/check_config/valid.toml");
 const WRONG_SIDE: &str = include_str!("../tests/fixtures/check_config/wrong_side.toml");
@@ -26,9 +28,25 @@ fn nothing_set() -> BTreeMap<String, String> {
     BTreeMap::new()
 }
 
+/// What the check refuses of `text`, which loads, apart from what serving
+/// it needs: the problems the provider registry finds, as printed.
+fn refused(text: &str, file: &str) -> Vec<String> {
+    let config = load(text, file).unwrap();
+    printed(file_problems(&config, text, &registry::sides), file)
+}
+
+fn set(names: &[&str]) -> BTreeMap<String, String> {
+    names
+        .iter()
+        .map(|name| ((*name).to_owned(), "sk-check-secret-0123456789".to_owned()))
+        .collect()
+}
+
 #[test]
 fn a_valid_text_gives_the_report() {
-    let report = check(VALID, "any name.toml", &nothing_set()).unwrap();
+    let gateway = set(&["SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY"]);
+
+    let report = check(VALID, "any name.toml", &gateway).unwrap();
 
     assert!(report.starts_with("Providers (2)\n"), "{report}");
     assert!(
@@ -38,7 +56,10 @@ fn a_valid_text_gives_the_report() {
 }
 
 /// Every example file shown in the guides passes the whole check, so a
-/// guide cannot show a file that would be refused.
+/// guide cannot show a file that would be refused. An example that does not
+/// write `[server…]` shows another part of a file, and is checked with
+/// authentication turned off after it; one that does is checked as it is,
+/// with the variables of its gateway keys set.
 #[test]
 fn every_configuration_shown_in_the_guides_is_valid() {
     let guides = [
@@ -47,6 +68,7 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             include_str!("../../../docs/configuration.md"),
         ),
         ("routing.md", include_str!("../../../docs/routing.md")),
+        ("README.md", include_str!("../../../README.md")),
     ];
     for (guide, text) in guides {
         let text = text.replace("\r\n", "\n");
@@ -57,8 +79,13 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             .collect();
         assert!(examples.len() >= 2, "{guide} shows configuration files");
         for example in examples {
-            let checked = check(example, guide, &nothing_set());
-            assert!(checked.is_ok(), "{guide}:\n{example}\n{checked:?}");
+            if example.contains("[server") {
+                let checked = check(example, guide, &set(&["SPEAKMUX_GATEWAY_KEY"]));
+                assert!(checked.is_ok(), "{guide}:\n{example}\n{checked:?}");
+            } else {
+                let problems = refused(example, guide);
+                assert!(problems.is_empty(), "{guide}:\n{example}\n{problems:?}");
+            }
         }
     }
 }
@@ -82,7 +109,7 @@ fn provider_problems_are_in_file_order_with_the_file_name_as_given() {
                 [providers.alpha]\nkind = \"openai_compatible\"\ncredentials = [\"env:C\"]\n";
 
     let file = r"dir\my config.toml";
-    let problems = check(text, file, &nothing_set()).unwrap_err();
+    let problems = refused(text, file);
 
     assert_eq!(
         problems,
@@ -105,7 +132,7 @@ fn a_base_url_is_never_repeated_in_a_problem() {
     let text = "[providers.groq]\nbase_url = \"https://secret-host.example.test/v1\"\n\
                 credentials = [\"env:B\"]\n";
 
-    let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
+    let problems = refused(text, "c.toml");
 
     assert_eq!(problems.len(), 1);
     assert!(!problems[0].contains("secret-host"), "{problems:?}");
@@ -166,9 +193,130 @@ fn a_chain_is_checked_only_for_a_provider_whose_kind_is_known() {
                 credentials = [\"env:B\"]\n\n[chains.c]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
                 [[chains.c.steps]]\ntargets = [\"mystery/m\", \"groq/v\"]\n";
 
-    let problems = check_with(text, "c.toml", &nothing_set(), &groq_listens_only).unwrap_err();
+    let config = load(text, "c.toml").unwrap();
+    let problems = printed(file_problems(&config, text, &groq_listens_only), "c.toml");
 
     assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`: no adapter has the kind"));
     assert!(problems[1].starts_with("c.toml:12:25: chain `c` is of kind `tts`"));
+}
+
+/// An unset variable is not a problem of the file, whether a gateway key or
+/// a credential refers to it: the check may run on another machine than the
+/// gateway. The report says it is not set, and that `serve` would refuse to
+/// start.
+#[test]
+fn a_gateway_key_or_credential_that_is_not_set_is_reported_and_is_not_a_problem() {
+    let text = "[providers.groq]\ncredentials = [\"env:CRED_A\"]\n\n[server.auth]\n\
+                keys = [\"env:GATE_A\", \"env:GATE_B\", \"env:GATE_C\"]\n";
+
+    let report = check(text, "c.toml", &set(&["GATE_B"])).unwrap();
+
+    for name in ["GATE_A", "GATE_C", "CRED_A"] {
+        assert!(
+            report.contains(&format!("env:{name} is not set")),
+            "{report}"
+        );
+    }
+    assert!(report.ends_with(
+        "Environment variables not set (3 of 4): CRED_A, GATE_A, GATE_C\n`serve` will refuse to \
+         start while the variables of 3 gateway keys and credentials are not set.\n"
+    ));
+    assert!(!report.contains("sk-check-secret"));
+    let all = check(
+        text,
+        "c.toml",
+        &set(&["GATE_A", "GATE_B", "GATE_C", "CRED_A"]),
+    )
+    .unwrap();
+    assert!(!all.contains("refuse"), "{all}");
+}
+
+/// Keys that are not used need no variable.
+#[test]
+fn a_gateway_key_is_not_needed_while_authentication_is_off() {
+    let text = "[server.auth]\nenabled = false\nkeys = [\"env:GATE_A\"]\n";
+
+    let report = check(text, "c.toml", &nothing_set()).unwrap();
+
+    assert!(report.contains("env:GATE_A is not set"), "{report}");
+    assert!(!report.contains("refuse"), "{report}");
+}
+
+/// A gateway key that is not set adds nothing to the problems of a file.
+#[test]
+fn a_gateway_key_that_is_not_set_adds_no_problem_to_the_others() {
+    let text = "[providers.mystery]\ncredentials = [\"env:A\"]\n\n[server.auth]\n\
+                keys = [\"env:GATE_A\"]\n";
+
+    let problems = check(text, "c.toml", &nothing_set()).unwrap_err();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`"));
+}
+
+/// A file without a gateway key loads, but with authentication on the
+/// server could not start, so the check refuses it; turning authentication
+/// off on a loopback address is the other way.
+#[test]
+fn authentication_on_without_a_key_is_a_problem() {
+    let routing = "[providers.groq]\ncredentials = [\"env:A\"]\n";
+
+    let problems = check(routing, "c.toml", &nothing_set()).unwrap_err();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("c.toml: authentication is on"),
+        "{problems:?}"
+    );
+    assert!(problems[0].contains("no gateway key is listed"));
+    let open = format!("{routing}\n[server.auth]\nenabled = false\n");
+    assert!(check(&open, "c.toml", &nothing_set()).is_ok());
+}
+
+/// A model of a side's list that the manifest of the entry's kind does not
+/// list for that side is refused where it is written.
+#[test]
+fn a_model_the_manifest_does_not_list_is_a_problem_where_it_is_written() {
+    let text = "[providers.groq]\ncredentials = [\"env:A\"]\n\
+                stt_models = [\"whisper-large-v3\", \"nope\"]\n\
+                tts_models = [\"whisper-large-v3\"]\n";
+
+    assert_eq!(
+        refused(text, "c.toml"),
+        [
+            "c.toml:3:35: provider `groq`: model `nope` in `stt_models` is not a speech-to-text \
+             model the manifest of kind `groq` lists; its speech-to-text models are \
+             `whisper-large-v3`, `whisper-large-v3-turbo`",
+            "c.toml:4:15: provider `groq`: model `whisper-large-v3` in `tts_models` is not a \
+             text-to-speech model the manifest of kind `groq` lists; its text-to-speech models \
+             are `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`",
+        ]
+    );
+    // The kind is unknown: that is the problem, and its models are not
+    // checked.
+    let mystery = "[providers.mystery]\ncredentials = [\"env:A\"]\nstt_models = [\"m\"]\n";
+    let problems = refused(mystery, "c.toml");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("no adapter has the kind"));
+}
+
+/// A model that may be a key pasted in the wrong place is not repeated;
+/// its position says which it is.
+#[test]
+fn a_model_that_may_be_a_secret_is_not_shown() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!("[providers.groq]\ncredentials = [\"env:A\"]\ntts_models = [\"{key}\"]\n");
+
+    let problems = refused(&text, "c.toml");
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with(
+            "c.toml:3:15: provider `groq`: a model in `tts_models`, which is not shown because \
+             it may be a secret, is not a text-to-speech model"
+        ),
+        "{problems:?}"
+    );
+    assert!(!problems[0].contains("gsk_"), "{problems:?}");
 }

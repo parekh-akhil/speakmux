@@ -4,20 +4,29 @@
 
 use std::collections::BTreeMap;
 
-use speakmux_core::config::{Config, load};
+use speakmux_core::config::{ConfigErrorKind, load};
 
 use super::report;
 
 const VALID: &str = include_str!("../tests/fixtures/check_config/valid.toml");
 const GOLDEN: &str = include_str!("../tests/fixtures/check_config/valid.report.txt");
 
-const SECRET: &str = "sk-report-secret-0123456789";
+pub(super) const SECRET: &str = "sk-report-secret-0123456789";
 
-fn config(text: &str) -> Config {
-    load(text, "config.toml").unwrap()
+/// The report on `text`, loaded as written, with the variables of `env`
+/// set, as `check-config` makes it: with the count of the gateway keys and
+/// credentials whose variable `serve` would miss.
+pub(super) fn report_of(text: &str, env: &BTreeMap<String, String>) -> String {
+    let config = load(text, "config.toml").unwrap();
+    let unset = config
+        .serving_problems(text, "config.toml", env)
+        .iter()
+        .filter(|problem| problem.kind == ConfigErrorKind::SecretNotSet)
+        .count();
+    report(&config, env, unset)
 }
 
-fn set(names: &[&str]) -> BTreeMap<String, String> {
+pub(super) fn set(names: &[&str]) -> BTreeMap<String, String> {
     names
         .iter()
         .map(|name| ((*name).to_owned(), SECRET.to_owned()))
@@ -26,7 +35,7 @@ fn set(names: &[&str]) -> BTreeMap<String, String> {
 
 /// The lines of `report` from the one that is `first`, without their
 /// indentation, up to the next blank line.
-fn block<'a>(report: &'a str, first: &str) -> Vec<&'a str> {
+pub(super) fn block<'a>(report: &'a str, first: &str) -> Vec<&'a str> {
     report
         .lines()
         .skip_while(|line| line.trim() != first)
@@ -36,7 +45,7 @@ fn block<'a>(report: &'a str, first: &str) -> Vec<&'a str> {
 }
 
 /// One provider with one key and one chain with one step, then `more`.
-fn small(more: &str) -> String {
+pub(super) fn small(more: &str) -> String {
     format!(
         "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n\n[chains.c]\nkind = \"stt\"\n\
          deadline_ms = 1000\n\n[[chains.c.steps]]\ntargets = [\"groq/m\"]\n\n{more}"
@@ -45,7 +54,12 @@ fn small(more: &str) -> String {
 
 #[test]
 fn the_report_of_the_fixture_is_the_golden_file() {
-    let report = report(&config(VALID), &set(&["SPEAKMUX_CHECK_FIXTURE_KEY_1"]));
+    let set = set(&[
+        "SPEAKMUX_CHECK_FIXTURE_KEY_1",
+        "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY",
+    ]);
+
+    let report = report_of(VALID, &set);
 
     assert_eq!(report, GOLDEN.replace("\r\n", "\n"));
 }
@@ -56,9 +70,10 @@ fn the_report_holds_names_and_never_a_secret() {
         "SPEAKMUX_CHECK_FIXTURE_KEY_1",
         "SPEAKMUX_CHECK_FIXTURE_KEY_2",
         "SPEAKMUX_CHECK_FIXTURE_KEY_3",
+        "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY",
     ];
 
-    let report = report(&config(VALID), &set(&names));
+    let report = report_of(VALID, &set(&names));
 
     assert!(!report.contains(SECRET));
     for name in names {
@@ -68,7 +83,7 @@ fn the_report_holds_names_and_never_a_secret() {
 
 #[test]
 fn every_line_ends_with_a_line_feed_and_none_with_a_space() {
-    let report = report(&config(VALID), &set(&[]));
+    let report = report_of(VALID, &set(&[]));
 
     assert!(report.ends_with('\n') && !report.contains('\r'));
     for line in report.lines() {
@@ -78,7 +93,7 @@ fn every_line_ends_with_a_line_feed_and_none_with_a_space() {
 
 #[test]
 fn a_default_value_has_no_mark() {
-    let report = report(&config(&small("")), &set(&[]));
+    let report = report_of(&small(""), &set(&[]));
 
     assert_eq!(
         block(&report, "[retry]"),
@@ -119,7 +134,7 @@ fn a_mark_names_the_default_the_gateway_and_the_chain() {
                 [chains.c.retry]\nmax_delay_ms = 9000\nhonor_retry_after = true\n\n\
                 [chains.c.fallback]\nenabled = true\n\n[chains.c.health]\nfailure_threshold = 4\n";
 
-    let report = report(&config(&small(more)), &set(&[]));
+    let report = report_of(&small(more), &set(&[]));
     let lines = block(&report, "[retry]");
 
     // Set for the whole gateway to another value than the default.
@@ -143,7 +158,7 @@ fn a_mark_names_the_default_the_gateway_and_the_chain() {
 /// a chain to read them on.
 #[test]
 fn the_marks_are_explained_above_the_chains() {
-    let report_of = |text: &str| report(&config(text), &set(&[]));
+    let report_of = |text: &str| report_of(text, &set(&[]));
 
     let with_chain = report_of(&small(""));
     assert_eq!(
@@ -165,7 +180,7 @@ fn the_other_fields_of_a_disabled_section_are_marked_as_not_used() {
     let disabled = "(disabled: its other fields are not used)";
     let more = "[retry]\nenabled = false\n\n[chains.c.health]\nenabled = false\n";
 
-    let report = report(&config(&small(more)), &set(&[]));
+    let report = report_of(&small(more), &set(&[]));
     let lines = block(&report, "c");
 
     assert!(lines.contains(&format!("[retry]  {disabled}").as_str()));
@@ -178,17 +193,23 @@ fn the_other_fields_of_a_disabled_section_are_marked_as_not_used() {
 
 #[test]
 fn a_file_without_a_chain_says_that_nothing_can_be_routed() {
-    let report_of = |text: &str| report(&config(text), &set(&[]));
+    let report_of = |text: &str| report_of(text, &set(&[]));
 
-    assert!(report_of("").ends_with(
+    assert!(report_of("").starts_with(
         "Providers (0)\n\nChains (0)\n\nNote: the file defines no provider and no chain, so no \
-         request can be routed.\n\nEnvironment variables: none referenced\n"
+         request can be routed.\n\nGateway settings\n"
     ));
-    let only_a_provider = "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n";
+    let local = "[providers.local]\nkind = \"openai_compatible\"\n\
+                 base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:KEY_A\"]\n";
     assert!(
-        report_of(only_a_provider)
+        report_of(local)
             .contains("\nNote: the file defines no chain, so no request can be routed.\n")
     );
+    let only_a_provider = "[providers.groq]\ncredentials = [\"env:KEY_A\"]\n";
+    assert!(report_of(only_a_provider).contains(
+        "\nNote: the file defines no chain, so a request can name only a direct model, \
+         `provider/model`.\n"
+    ));
     assert!(!report_of(&small("")).contains("Note:"));
 }
 
@@ -197,7 +218,7 @@ fn the_overrides_of_one_chain_do_not_show_on_another() {
     let more = "[chains.other]\nkind = \"tts\"\ndeadline_ms = 500\n\n[[chains.other.steps]]\n\
                 targets = [\"groq/voice\"]\n\n[chains.other.health]\nenabled = false\n";
 
-    let report = report(&config(&small(more)), &set(&[]));
+    let report = report_of(&small(more), &set(&[]));
 
     let first = block(&report, "c");
     let other = block(&report, "other");
@@ -211,7 +232,7 @@ fn a_step_shows_its_own_deadline_or_the_chains() {
     let more = "[[chains.c.steps]]\ntargets = [\"groq/n\"]\ndeadline_ms = 400\n\
                 strategy = \"round_robin\"\n";
 
-    let report = report(&config(&small(more)), &set(&[]));
+    let report = report_of(&small(more), &set(&[]));
     let lines = block(&report, "c");
 
     let first = lines.iter().position(|line| *line == "step 1").unwrap();
@@ -238,7 +259,7 @@ fn a_written_target_shows_the_keys_it_is_tried_with_by_their_variables() {
                 kind = \"stt\"\ndeadline_ms = 1000\n\n[[chains.c.steps]]\n\
                 targets = [\"groq/org/model\"]\n";
 
-    let report = report(&config(text), &set(&["B"]));
+    let report = report_of(text, &set(&["B"]));
 
     assert!(report.contains("        groq/org/model: 3 keys (env:A, env:B, env:C)\n"));
     assert!(
@@ -246,7 +267,7 @@ fn a_written_target_shows_the_keys_it_is_tried_with_by_their_variables() {
         "no place number without its variable"
     );
     assert_eq!(
-        block(&report, "groq")[3..],
+        block(&report, "groq")[3..7],
         [
             "credentials (3):",
             "env:A is not set",
@@ -254,7 +275,10 @@ fn a_written_target_shows_the_keys_it_is_tried_with_by_their_variables() {
             "env:C is not set"
         ]
     );
-    assert!(report.ends_with("Environment variables not set (2 of 3): A, C\n"));
+    assert!(report.ends_with(
+        "Environment variables not set (2 of 3): A, C\n`serve` will refuse to start while the \
+         variables of 2 gateway keys and credentials are not set.\n"
+    ));
 }
 
 #[test]
@@ -266,24 +290,123 @@ fn latency_is_in_use_when_a_step_or_a_provider_of_the_chain_has_the_strategy() {
     );
     let by_provider = small("").replace("[chains.c]", "strategy = \"latency\"\n\n[chains.c]");
 
-    assert!(report(&config(&small("")), &set(&[])).contains(unused));
-    assert!(!report(&config(&by_step), &set(&[])).contains(unused));
-    assert!(!report(&config(&by_provider), &set(&[])).contains(unused));
+    assert!(report_of(&small(""), &set(&[])).contains(unused));
+    assert!(!report_of(&by_step, &set(&[])).contains(unused));
+    assert!(!report_of(&by_provider, &set(&[])).contains(unused));
 }
 
+/// Each side's list of models is shown as written, and the direct models
+/// serve each on the side of its list.
 #[test]
-fn the_last_line_counts_each_variable_once() {
-    let text = "[providers.a]\nkind = \"groq\"\ncredentials = [\"env:SHARED\", \"env:ONLY_A\"]\n\n\
-                [providers.b]\nkind = \"groq\"\ncredentials = [\"env:SHARED\"]\n";
-    let config = config(text);
+fn the_model_lists_of_a_provider_entry_are_listed_under_it() {
+    let text = "[providers.local]\nkind = \"openai_compatible\"\n\
+                base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n\
+                stt_models = [\"m-1\", \"org/m-2\"]\ntts_models = [\"m-1\"]\n";
 
-    assert!(report(&config, &set(&[])).ends_with("not set (2 of 2): ONLY_A, SHARED\n"));
-    assert!(
-        report(&config, &set(&["SHARED", "ONLY_A"]))
-            .ends_with("Environment variables: all 2 are set\n")
+    let listed = report_of(text, &set(&[]));
+
+    assert_eq!(
+        block(&listed, "local")[4..],
+        [
+            "credentials (1):",
+            "env:A is not set",
+            "stt_models (2):",
+            "m-1",
+            "org/m-2",
+            "tts_models (1):",
+            "m-1",
+            "direct models (2):",
+            "local/m-1 (stt, tts)",
+            "local/org/m-2 (stt)",
+        ]
     );
-    assert!(
-        report(&load("", "config.toml").unwrap(), &set(&[]))
-            .ends_with("\n\nEnvironment variables: none referenced\n")
+    assert!(!report_of(&small(""), &set(&[])).contains("_models"));
+}
+
+/// The models a request may name directly: those of the kind's manifest,
+/// or of the side's list, each with the sides it serves.
+#[test]
+fn the_direct_models_of_an_entry_are_listed_under_it() {
+    let groq = "[providers.groq]\ncredentials = [\"env:A\"]\n";
+    let all = report_of(groq, &set(&[]));
+    assert_eq!(
+        block(&all, "groq")[5..],
+        [
+            "direct models (4):",
+            "groq/whisper-large-v3 (stt)",
+            "groq/whisper-large-v3-turbo (stt)",
+            "groq/canopylabs/orpheus-v1-english (tts)",
+            "groq/canopylabs/orpheus-arabic-saudi (tts)",
+        ]
     );
+
+    let chosen = format!("{groq}stt_models = [\"whisper-large-v3\"]\ntts_models = []\n");
+    let one = report_of(&chosen, &set(&[]));
+    assert_eq!(
+        block(&one, "groq")[5..],
+        [
+            "stt_models (1):",
+            "whisper-large-v3",
+            "tts_models (0)",
+            "direct models (1):",
+            "groq/whisper-large-v3 (stt)"
+        ]
+    );
+
+    let local = "[providers.local]\nkind = \"openai_compatible\"\n\
+                 base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n";
+    let none = report_of(local, &set(&[]));
+    assert_eq!(block(&none, "local").last(), Some(&"direct models (0)"));
+}
+
+/// A model that may be a secret pasted in the wrong place, such as one
+/// with upper-case letters like a key, is never printed: neither in its
+/// list nor among the direct models.
+#[test]
+fn a_model_that_may_be_a_secret_is_not_printed() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!(
+        "[providers.local]\nkind = \"openai_compatible\"\n\
+         base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n\
+         stt_models = [\"m-1\", \"{key}\"]\n"
+    );
+
+    let listed = report_of(&text, &set(&[]));
+
+    assert!(!listed.contains("gsk_"), "{listed}");
+    assert_eq!(
+        block(&listed, "local")[6..],
+        [
+            "stt_models (2):",
+            "m-1",
+            "(a model not shown because it may be a secret)",
+            "direct models (2):",
+            "local/m-1 (stt)",
+            "local/(a model not shown because it may be a secret) (stt)",
+        ]
+    );
+}
+
+/// A chain step's target prints its model the same way: a model that may
+/// be a secret is replaced in the step too.
+#[test]
+fn a_step_target_whose_model_may_be_a_secret_is_not_printed() {
+    let key = "gsk_Zq81kLmNoPqRsTuVwXyZ0123456789abcdef";
+    let text = format!(
+        "[providers.local]\nkind = \"openai_compatible\"\n\
+         base_url = \"http://127.0.0.1:1/v1\"\ncredentials = [\"env:A\"]\n\
+         stt_models = [\"m-1\", \"{key}\"]\n\n\
+         [chains.listen]\nkind = \"stt\"\ndeadline_ms = 1000\n\n\
+         [[chains.listen.steps]]\ntargets = [\"local/{key}\", \"local/m-1\"]\n"
+    );
+
+    let report = report_of(&text, &set(&[]));
+
+    assert!(!report.contains("gsk_"), "{report}");
+    let lines: Vec<&str> = report.lines().map(str::trim).collect();
+    assert!(
+        lines.contains(&"local/(a model not shown because it may be a secret): 1 key (env:A)"),
+        "{report}"
+    );
+    assert!(lines.contains(&"local/m-1: 1 key (env:A)"), "{report}");
 }

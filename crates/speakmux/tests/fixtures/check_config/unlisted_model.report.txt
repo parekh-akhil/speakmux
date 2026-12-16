@@ -1,0 +1,126 @@
+Providers (2)
+
+  groq
+    kind = "groq"
+    strategy = "ordered"
+    credentials (1):
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
+    direct models (4):
+      groq/whisper-large-v3 (stt)
+      groq/whisper-large-v3-turbo (stt)
+      groq/canopylabs/orpheus-v1-english (tts)
+      groq/canopylabs/orpheus-arabic-saudi (tts)
+
+  local
+    kind = "openai_compatible"
+    base_url = "http://127.0.0.1:8000/v1"
+    strategy = "ordered"
+    credentials (1):
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is set
+    direct models (0)
+
+Chains (2)
+
+  Marks on a value:
+    no mark              the value is the default
+    (default N)          the value is not the default, which is N; alone, it is set in the gateway's section
+    (set on this chain)  the chain's own table sets the value
+    (gateway N)          the gateway's section says N and the chain sets another value
+
+  listen
+    kind = "stt"
+    deadline_ms = 20000
+    step 1
+      strategy = "ordered"
+      deadline_ms = 20000  (the chain's deadline; the step sets none)
+      targets (3):
+        groq/whisper-large-v3: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+        groq/whisper-larg-v3: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+        local/anything: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_3)
+    step 2
+      strategy = "ordered"
+      deadline_ms = 20000  (the chain's deadline; the step sets none)
+      targets (1):
+        groq/whisper-larg-v3: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+  speak
+    kind = "tts"
+    deadline_ms = 30000
+    step 1
+      strategy = "ordered"
+      deadline_ms = 30000  (the chain's deadline; the step sets none)
+      targets (2):
+        groq/whisper-large-v3: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+        groq/(a model not shown because it may be a secret): 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+Gateway settings
+
+  [server]
+    listen = "127.0.0.1:8080"
+    max_request_bytes = 26214400
+    default_speech_format = "wav"
+    direct_deadline_ms = 30000
+    header_read_timeout_ms = 10000
+    body_read_timeout_ms = 60000
+    write_timeout_ms = 60000
+    shutdown_grace_ms = 10000
+    max_connections = 1024
+    log_provider_messages = false
+  [server.auth]  (disabled: its other fields are not used)
+    enabled = false  (default true)
+    keys = []
+  [chunking]
+    enabled = true
+    max_pieces = 32
+
+Warning: chain `listen`: the target `groq/whisper-larg-v3` names a model that the manifest of kind `groq` does not list for speech to text. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.
+Warning: chain `speak`: the target `groq/whisper-large-v3` names a model that the manifest of kind `groq` does not list for text to speech. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.
+Warning: chain `speak`: the target `groq/(a model not shown because it may be a secret)` names a model that the manifest of kind `groq` does not list for text to speech. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.
+
+Environment variables: all 2 are set

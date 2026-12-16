@@ -4,8 +4,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::{
-    FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
-    Position, RetryConfig, RetryOverride, load, provider_positions, target_positions,
+    ChainKind, FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig,
+    LatencyOverride, Position, RetryConfig, RetryOverride, load, model_positions,
+    provider_positions, target_positions,
 };
 
 fn owned(fields: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
@@ -180,4 +181,19 @@ fn a_file_that_cannot_be_read_has_no_provider_positions() {
     assert!(provider_positions("").is_empty());
     assert!(provider_positions("[providers.groq").is_empty());
     assert!(provider_positions("[providers.groq]\nnot_a_key = 1\n").is_empty());
+}
+
+#[test]
+fn a_model_of_an_entry_is_found_where_it_is_written() {
+    let text = "[providers.a]\ncredentials = [\"env:K\"]\nstt_models = [\"m\", \"org/n\"]\n\
+                tts_models = [\"v\"]\n\n[providers.b]\ncredentials = [\"env:K\"]\n";
+
+    let stt = model_positions(text, ChainKind::Stt);
+    let tts = model_positions(text, ChainKind::Tts);
+
+    let at = |line, column| Position { line, column };
+    assert_eq!(stt["a"], [at(3, 15), at(3, 20)]);
+    assert_eq!(tts["a"], [at(4, 15)]);
+    assert!(stt["b"].is_empty() && tts["b"].is_empty());
+    assert!(model_positions("[providers.a]\nstt_models = 1\n", ChainKind::Stt).is_empty());
 }

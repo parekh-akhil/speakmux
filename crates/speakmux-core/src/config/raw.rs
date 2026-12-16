@@ -8,6 +8,8 @@ use serde::de::{Deserializer, Visitor};
 use serde::{Deserialize, de};
 use toml::Spanned;
 
+use super::ChainKind;
+
 /// A whole number as written. It holds `None` when the number does not fit in
 /// 64 bits; the check of its field then reports it as out of range, as it
 /// does any other number the field does not allow.
@@ -56,6 +58,8 @@ pub(super) struct RawConfig {
     pub fallback: RawFallback,
     pub health: RawHealth,
     pub latency: RawLatency,
+    pub server: RawServer,
+    pub chunking: RawChunking,
 }
 
 /// `[providers.<name>]`.
@@ -66,6 +70,18 @@ pub(super) struct RawProvider {
     pub base_url: Option<Spanned<String>>,
     pub credentials: Option<Spanned<Vec<Spanned<String>>>>,
     pub strategy: Option<Spanned<String>>,
+    pub stt_models: Option<Vec<Spanned<String>>>,
+    pub tts_models: Option<Vec<Spanned<String>>>,
+}
+
+impl RawProvider {
+    /// The list of models the entry writes for the side `kind`.
+    pub(super) fn models(&self, kind: ChainKind) -> Option<&[Spanned<String>]> {
+        match kind {
+            ChainKind::Stt => self.stt_models.as_deref(),
+            ChainKind::Tts => self.tts_models.as_deref(),
+        }
+    }
 }
 
 /// `[chains.<name>]`.
@@ -131,4 +147,37 @@ pub(super) struct RawHealth {
 pub(super) struct RawLatency {
     pub weight: Option<Spanned<f64>>,
     pub explore_one_in: Option<Spanned<Whole>>,
+}
+
+/// `[server]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawServer {
+    pub listen: Option<Spanned<String>>,
+    pub max_request_bytes: Option<Spanned<Whole>>,
+    pub default_speech_format: Option<Spanned<String>>,
+    pub direct_deadline_ms: Option<Spanned<Whole>>,
+    pub header_read_timeout_ms: Option<Spanned<Whole>>,
+    pub body_read_timeout_ms: Option<Spanned<Whole>>,
+    pub write_timeout_ms: Option<Spanned<Whole>>,
+    pub shutdown_grace_ms: Option<Spanned<Whole>>,
+    pub max_connections: Option<Spanned<Whole>>,
+    pub log_provider_messages: Option<bool>,
+    pub auth: Option<Spanned<RawAuth>>,
+}
+
+/// `[server.auth]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawAuth {
+    pub enabled: Option<Spanned<bool>>,
+    pub keys: Option<Spanned<Vec<Spanned<String>>>>,
+}
+
+/// `[chunking]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawChunking {
+    pub enabled: Option<bool>,
+    pub max_pieces: Option<Spanned<Whole>>,
 }

@@ -9,9 +9,9 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 To report a security problem, read [SECURITY.md](SECURITY.md) first. Do not open
 a public issue for it.
 
-The project is in early development. The provider interface, a test kit for
-providers, the first provider, the configuration file and the routing of a
-request through a chain exist. The gateway server does not exist yet.
+The project is in early development. The gateway runs: it serves speech to
+text and text to speech in the OpenAI format, routes requests through chains
+and has one provider. The dashboard and most providers do not exist yet.
 The status section of [README.md](README.md) says what is built. Read
 [docs/design.md](docs/design.md) to see where the project is going, and the
 [decision records](docs/adr/README.md) to see why some choices were made.
@@ -155,6 +155,15 @@ To save the answers as recordings, set the environment variable
 A maintainer runs a provider's live tests again, with their own account,
 before a capability of that provider is marked `done`.
 
+## End-to-end run
+
+The end-to-end run calls a running gateway with the official OpenAI Python
+SDK, and the gateway calls the real provider. It covers the public API and a
+chain. The script is `scripts/e2e/openai_sdk.py`, and
+[scripts/e2e/README.md](scripts/e2e/README.md) says how to run it. It is for
+Groq today. It needs a key, uses some of its quota and is never run in CI. The
+rules for keys above hold for it too.
+
 ## Recordings
 
 A recording is a provider's answer, kept in the provider's `recordings/`
@@ -248,6 +257,7 @@ is in `crates/speakmux-core/src/routing/`:
 | `select` | Gives the order of the targets of a step, for each strategy |
 | `chain` | Builds a chain from the configuration and the built providers |
 | `engine` | Takes one request through a chain |
+| `limits` | Says whether a request is within the limits of a model, and whether a long text is spoken in pieces |
 | `target`, `time`, `trace` | The name of a target, the random source, and what a chain reports |
 
 The configuration is in `crates/speakmux-core/src/config/`, and the registry
@@ -255,10 +265,11 @@ that builds providers from it in `crates/speakmux-providers/src/registry.rs`.
 
 Rules for this code:
 
-- `retry`, `fallback`, `health` and `select` do not import each other. Each is
-  built from its own section of the configuration and tested without the
-  engine.
-- The engine holds no rule of its own. It asks the four parts and does what
+- `retry`, `fallback`, `health`, `select` and `limits` do not import each
+  other, and each is tested without the engine. The first four are built from
+  their own sections of the configuration. `limits` reads the limits a
+  provider's manifest gives.
+- The engine holds no rule of its own. It asks these parts and does what
   they say; what it adds is the deadline of the step and of the chain. If a
   change needs a new rule, the rule goes into the part it belongs to. A rule
   that two parts need lives where both can read it without importing each
@@ -296,6 +307,41 @@ To add a provider kind to the registry, add one entry to `TABLE` in
 for one that takes a `base_url`. Tests in `registry_tests.rs` hold the sides
 to what the adapter is built with, and require a kind for every provider
 folder. Then list the kind in [docs/configuration.md](docs/configuration.md).
+
+## Server code
+
+The HTTP server is the crate `crates/speakmux-server/`. What it answers is
+described in [docs/api.md](docs/api.md), and the rules are in
+[decision record 0006](docs/adr/0006-http-server-and-public-api.md).
+
+| Module | What it does |
+| --- | --- |
+| `start`, `listen` | The start in its order, the loop that accepts connections, and the shutdown |
+| `app`, `auth`, `body` | The routes and the layers around them: the key check, and the size and time of a body |
+| `stt`, `tts`, `models`, `voices` | One module for each endpoint |
+| `model`, `routed`, `headers` | Which chain a `model` names, and what an answer says of its routing |
+| `error` | The one table of error codes, with the status, the type and the message of each |
+| `log` | The line of a request and the lines of its attempts |
+
+Rules for this code:
+
+- The server holds no routing rule. It gives a request to a chain and turns
+  what comes back into an answer.
+- Every error answer is an `ApiError` with a `Code` of the table. Its message
+  is fixed text. It never holds a part of the request, a key, an address or a
+  provider's text.
+- No header and no log line holds a key, a body, audio or text to speak. A
+  model name is written only when it passes `is_shown_model`. The tests put
+  markers in all of these and search every answer and line for them.
+- No number of decision record 0006 is written in server code, except as the
+  default of a configuration field.
+- A server test binds `127.0.0.1` on a port the system chooses, and calls
+  providers through servers that replay recordings.
+- The tables of codes, headers, formats and endpoints in `docs/api.md` are
+  compared with the code by `tests/api_page.rs`. Change both together.
+
+To run the gateway from a checkout, follow the quick start in
+[README.md](README.md#quick-start).
 
 ## Documentation
 
@@ -345,7 +391,7 @@ capability, one status: `planned`, `partial`, `unsupported` or `done`.
 
 - A new capability starts as `planned`.
 - It becomes `partial` when it is built but has known gaps, or when recorded
-  and live tests pass but the end-to-end run does not exist yet. The provider
+  and live tests pass but the end-to-end run has not been made yet. The provider
   then has a compiled test named `cap_<section>_<key>`.
 - It is `unsupported` when the provider cannot do it. A note says why, and the
   provider has a compiled test named `unsupported_<section>_<key>`.
@@ -354,9 +400,10 @@ capability, one status: `planned`, `partial`, `unsupported` or `done`.
   live tests again and sets `done`. The manifest then records the date of the
   last passing live run in `live_verified`.
 
-The gateway does not exist yet, so the end-to-end run cannot be made. Until it
-can, `partial` is the best status for a capability that needs a test. Only
-`docs_page` can be `done` today.
+The end-to-end run covers the public API and a chain today. The usage log and
+the playground are part of it once they are built, and it is then run again for
+the capabilities that are already `done`. `docs_page` needs no run: it is
+`done` when the page exists.
 
 The full rules, the capability list and the release bar are in
 [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md).

@@ -1,5 +1,8 @@
 //! Semantic rules a parsed manifest must satisfy.
 
+mod limits;
+
+use self::limits::check_limits;
 use super::{
     COMMON_CAPABILITIES, Capability, Evidence, Kind, Manifest, Model, PriceUnit, SCHEMA_VERSION,
     STT_CAPABILITIES, Section, SectionName, Status, TTS_CAPABILITIES, evidence,
@@ -56,6 +59,10 @@ pub enum Rule {
     InvalidTrackingIssue,
     /// A model's `max_clip_seconds`, `max_bytes` or `max_chars` is 0.
     InvalidLimit,
+    /// A name in a model's `input_formats` or `output_formats` is not one of
+    /// the format names of
+    /// [`AudioFormat::manifest_names`](crate::speech::AudioFormat::manifest_names).
+    UnknownFormat,
 }
 
 /// One broken rule, located by a dotted key path.
@@ -431,26 +438,6 @@ fn check_price_amount(key: &str, model: &Model, out: &mut Vec<Violation>) {
                 model.id, price.amount
             ),
         ));
-    }
-}
-
-fn check_limits(key: &str, model: &Model, out: &mut Vec<Violation>) {
-    let limits = [
-        ("max_clip_seconds", model.max_clip_seconds.map(u64::from)),
-        ("max_bytes", model.max_bytes),
-        ("max_chars", model.max_chars.map(u64::from)),
-    ];
-    for (name, value) in limits {
-        if value == Some(0) {
-            out.push(violation(
-                Rule::InvalidLimit,
-                format!("{key}.{name}"),
-                format!(
-                    "model {:?} has {name} = 0; omit a limit that is unknown",
-                    model.id
-                ),
-            ));
-        }
     }
 }
 

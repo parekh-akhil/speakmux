@@ -1,0 +1,29 @@
+# The gateway configuration of the end-to-end run. See README.md in this folder.
+
+[server]
+listen = "127.0.0.1:8471"
+
+[server.auth]
+keys = ["env:SPEAKMUX_E2E_GATEWAY_KEY"]
+
+[providers.groq]
+credentials = ["env:GROQ_API_KEY"]
+
+# The same service with a key it rejects, to show the fallback.
+[providers.groq-rejected]
+kind = "groq"
+credentials = ["env:SPEAKMUX_E2E_REJECTED_KEY"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen.steps]]
+targets = ["groq-rejected/whisper-large-v3", "groq/whisper-large-v3"]
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 60000
+
+[[chains.speak.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english"]

@@ -9,12 +9,13 @@ use toml::de::{DeTable, Deserializer};
 
 use super::chains::{self, Context};
 use super::error::Findings;
+use super::gateway;
 use super::names::is_shown_name;
 use super::providers::provider;
 use super::raw::{RawConfig, RawStep};
 use super::{
-    Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig, HealthConfig,
-    LatencyConfig, Position, RetryConfig, sections,
+    ChainKind, Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig,
+    HealthConfig, LatencyConfig, Position, RetryConfig, sections,
 };
 
 /// The mark a file may start with to say it is UTF-8.
@@ -38,7 +39,11 @@ const OVERFLOWED: &str = "integer number overflowed";
 /// column and a message that says what is allowed. Nothing is ignored: a key
 /// the configuration does not have, a value of the wrong type or out of
 /// range, a missing key, a target that names a provider the file does not
-/// configure and a credential that is not written `env:NAME` are all errors.
+/// configure, a credential or a gateway key that is not written `env:NAME`,
+/// and authentication off while `listen` is not a loopback address are all
+/// errors. Whether a gateway key is listed and set is not checked here: a
+/// file without one loads, and [`Config::serving_problems`] says whether it
+/// can be served.
 /// A message does not repeat a value or a name that may be a secret.
 ///
 /// Three kinds of problem end the reading where they are found, so they come
@@ -82,6 +87,51 @@ pub fn provider_positions(text: &str) -> BTreeMap<String, Position> {
         .collect()
 }
 
+/// Where each model of the list of side `kind` (`stt_models` or
+/// `tts_models`) of each provider entry is written in the text of a
+/// configuration file: by the name of the entry, at the place of the model
+/// in [`ProviderEntry::models`](super::ProviderEntry::models). An entry
+/// that writes no such list has an empty one. A position is that of the
+/// quote that opens the model. A check that [`load`] does not make, such as
+/// whether the manifest of the entry's kind lists a model, uses it to say
+/// where the model is.
+///
+/// A byte-order mark is skipped as in [`load`]. Text that [`load`] cannot
+/// read at all gives no position.
+#[must_use]
+pub fn model_positions(text: &str, kind: ChainKind) -> BTreeMap<String, Vec<Position>> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
+    let place = |model: &Spanned<String>| Position::at(text, model.span().start);
+    providers
+        .iter()
+        .map(|(name, raw)| {
+            let listed = raw.models(kind).unwrap_or_default();
+            (name.get_ref().clone(), listed.iter().map(place).collect())
+        })
+        .collect()
+}
+
+/// Where each credential of each provider entry is written in `text`: by
+/// the name of the entry, at the place of the credential in its list.
+/// Text that [`load`] cannot read at all gives no position.
+pub(super) fn credential_places(text: &str) -> BTreeMap<String, Vec<Position>> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let providers = read(text).map(|raw| raw.providers).unwrap_or_default();
+    let place = |credential: &Spanned<String>| Position::at(text, credential.span().start);
+    providers
+        .iter()
+        .map(|(name, raw)| {
+            let written = raw
+                .credentials
+                .as_ref()
+                .map(|list| list.get_ref().as_slice());
+            let places = written.unwrap_or_default().iter().map(place).collect();
+            (name.get_ref().clone(), places)
+        })
+        .collect()
+}
+
 /// Where each target of each chain is written in the text of a
 /// configuration file: by the name of the chain, then the place of the step
 /// among the chain's steps, then the place of the target in the step's
@@ -115,6 +165,43 @@ pub fn target_positions(text: &str) -> BTreeMap<String, Vec<Vec<Position>>> {
             )
         })
         .collect()
+}
+
+/// Where `[server.auth]` says what it says of the gateway keys in the text
+/// of a configuration file. See [`auth_places`].
+#[derive(Debug, Default)]
+pub(super) struct AuthPlaces {
+    /// The place that says most about a missing key: the `keys` list, else
+    /// the `enabled` switch, else the `[server.auth]` table, else none.
+    pub(super) missing: Option<Position>,
+    /// The place of each key in `keys`, in the order of the list.
+    pub(super) keys: Vec<Position>,
+}
+
+/// Where `[server.auth]`, its switch and its keys are written in `text`.
+/// Text that [`load`] cannot read at all gives no position.
+pub(super) fn auth_places(text: &str) -> AuthPlaces {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let Some(table) = read(text).ok().and_then(|raw| raw.server.auth) else {
+        return AuthPlaces::default();
+    };
+    let place = |offset: usize| Position::at(text, offset);
+    let auth = table.get_ref();
+    let missing = auth
+        .keys
+        .as_ref()
+        .map(|keys| keys.span().start)
+        .or(auth.enabled.as_ref().map(|switch| switch.span().start))
+        .unwrap_or(table.span().start);
+    let keys = auth.keys.as_ref().map(|keys| keys.get_ref().as_slice());
+    AuthPlaces {
+        missing: Some(place(missing)),
+        keys: keys
+            .unwrap_or_default()
+            .iter()
+            .map(|key| place(key.span().start))
+            .collect(),
+    }
 }
 
 /// A problem that ends the reading: its kind, where it is, and a message.
@@ -225,5 +312,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         fallback: gateway.fallback,
         health: gateway.health,
         latency: gateway.latency,
+        server: gateway::server(&raw.server, out),
+        chunking: gateway::chunking(&raw.chunking, out),
     }
 }

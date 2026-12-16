@@ -21,6 +21,63 @@ pub const MAX_COUNT: u32 = 1_000;
 /// tried first.
 pub const MIN_EXPLORE_ONE_IN: u32 = 2;
 
+/// The largest value of `max_connections`.
+pub const MAX_CONNECTIONS: u32 = 65_535;
+
+/// The smallest value of `max_request_bytes`: 1 KiB.
+pub const MIN_REQUEST_BYTES: u64 = 1024;
+
+/// The largest value of `max_request_bytes`: 1 GiB.
+pub const MAX_REQUEST_BYTES: u64 = 1024 * 1024 * 1024;
+
+/// A whole number of bytes, from [`MIN_REQUEST_BYTES`] to
+/// [`MAX_REQUEST_BYTES`].
+pub(super) fn request_bytes(
+    raw: Option<&Spanned<Whole>>,
+    name: &str,
+    out: &mut Findings,
+) -> Option<u64> {
+    let raw = raw?;
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u64::try_from(value).ok())
+        .filter(|value| (MIN_REQUEST_BYTES..=MAX_REQUEST_BYTES).contains(value));
+    if value.is_none() {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::OutOfRange,
+            format!(
+                "`{name}` must be a whole number of bytes from {MIN_REQUEST_BYTES} (1 KiB) to \
+                 {MAX_REQUEST_BYTES} (1 GiB)"
+            ),
+        );
+    }
+    value
+}
+
+/// A number of connections, from 1 to [`MAX_CONNECTIONS`].
+pub(super) fn connections(
+    raw: Option<&Spanned<Whole>>,
+    name: &str,
+    out: &mut Findings,
+) -> Option<u32> {
+    let raw = raw?;
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u32::try_from(value).ok())
+        .filter(|value| (1..=MAX_CONNECTIONS).contains(value));
+    if value.is_none() {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::OutOfRange,
+            format!("`{name}` must be a whole number of connections from 1 to {MAX_CONNECTIONS}"),
+        );
+    }
+    value
+}
+
 /// A whole number of milliseconds, from 1 to [`MAX_MILLIS`].
 pub(super) fn millis(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u64> {
     let raw = raw?;
@@ -134,20 +191,27 @@ pub(super) fn strategy(raw: Option<&Spanned<String>>, out: &mut Findings) -> Str
     found.unwrap_or_default()
 }
 
+/// Why a target or a credential may not be written twice.
+pub(super) const DOUBLE_SHARE: &str =
+    "an entry written twice would get a double share of the requests";
+
 /// Records a finding for each item of `items` that an earlier item equals,
 /// at the place of the later one. Each item comes with the byte offset it is
-/// written at. `list` names the list, for example `` `credentials` ``. The
-/// finding does not repeat the item.
-pub(super) fn no_duplicates<T: PartialEq>(items: &[(usize, T)], list: &str, out: &mut Findings) {
+/// written at. `list` names the list, for example `` `credentials` ``, and
+/// `why` says why an entry may not be written twice. The finding does not
+/// repeat the item.
+pub(super) fn no_duplicates<T: PartialEq>(
+    items: &[(usize, T)],
+    list: &str,
+    why: &str,
+    out: &mut Findings,
+) {
     for (index, (at, item)) in items.iter().enumerate() {
         if items[..index].iter().any(|(_, earlier)| earlier == item) {
             out.push(
                 *at,
                 ConfigErrorKind::Duplicate,
-                format!(
-                    "this entry is already in {list}; an entry written twice would get a double \
-                     share of the requests"
-                ),
+                format!("this entry is already in {list}; {why}"),
             );
         }
     }

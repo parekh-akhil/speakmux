@@ -15,9 +15,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use bytes::Bytes;
 use speakmux_core::config::{
-    ChainConfig, ChainKind, Effective, FallbackConfig, FallbackOverride, HealthConfig,
-    HealthOverride, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride, StepConfig,
-    Strategy, TargetRef,
+    ChainConfig, ChainKind, ChunkingConfig, Effective, FallbackConfig, FallbackOverride,
+    HealthConfig, HealthOverride, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
+    StepConfig, Strategy, TargetRef,
 };
 use speakmux_core::routing::chain::{Chain, Provider, Providers};
 use speakmux_core::routing::target::TargetId;
@@ -147,6 +147,7 @@ impl TtsProvider for Fake {
         Ok(Speech {
             audio: Bytes::from(self.label.clone()),
             format: request.format,
+            ignored: Vec::new(),
         })
     }
 
@@ -302,7 +303,14 @@ pub fn all_off() -> Effective {
 /// A speech-to-text chain named `test` with a deadline of 60 s.
 pub fn stt_chain(steps: Vec<StepConfig>, effective: &Effective, providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Stt, 60_000, steps);
-    Chain::new("test", &config, effective, providers).unwrap()
+    Chain::new(
+        "test",
+        &config,
+        effective,
+        providers,
+        ChunkingConfig::default(),
+    )
+    .unwrap()
 }
 
 pub fn stt_request() -> SttRequest {
@@ -326,6 +334,7 @@ pub fn tts_request() -> TtsRequest {
         language: None,
         format: AudioFormat::Wav,
         speed: None,
+        instructions: None,
     }
 }
 

@@ -11,3 +11,6 @@ deadline_ms = 20000
 
 [[chains.default-stt.steps]]
 targets = ["mystery/some-model", "local/whisper-small"]
+
+[server.auth]
+enabled = false

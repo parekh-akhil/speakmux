@@ -1,0 +1,9 @@
+[providers.groq]
+credentials = ["env:SPEAKMUX_SERVE_FIXTURE_KEY"]
+stt_models = ["no-such-model"]
+
+[server]
+listen = "127.0.0.1:0"
+
+[server.auth]
+enabled = false

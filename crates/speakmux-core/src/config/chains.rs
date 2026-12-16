@@ -7,7 +7,7 @@ use toml::Spanned;
 use super::error::Findings;
 use super::names::{MAX_MODEL_LENGTH, entry_name, is_entry_name, is_shown_name, quoted, shown};
 use super::raw::{RawChain, RawStep};
-use super::values::{millis, no_duplicates, strategy};
+use super::values::{DOUBLE_SHARE, millis, no_duplicates, strategy};
 use super::{ChainConfig, ChainKind, ConfigErrorKind, Effective, StepConfig, TargetRef, sections};
 
 /// What the checks of one chain need from the rest of the file.
@@ -133,7 +133,7 @@ fn step(raw: &Spanned<RawStep>, context: &Context<'_>, out: &mut Findings) -> St
         .iter()
         .filter_map(|raw| Some((raw.span().start, target(raw, context.providers, out)?)))
         .collect();
-    no_duplicates(&found, "`targets`", out);
+    no_duplicates(&found, "`targets`", DOUBLE_SHARE, out);
     StepConfig {
         targets: found.into_iter().map(|(_, target)| target).collect(),
         strategy: strategy(raw.strategy.as_ref(), out),

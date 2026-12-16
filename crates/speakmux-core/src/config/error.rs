@@ -75,7 +75,7 @@ kinds! {
     /// `max_delay_ms`, `failure_cooldown_ms` above `max_cooldown_ms`, or a
     /// step deadline above the chain deadline.
     ExceedsLimit => "exceeds_limit",
-    /// A credential that is not written `env:NAME`.
+    /// A credential or a gateway key that is not written `env:NAME`.
     InvalidSecretRef => "invalid_secret_ref",
     /// A `base_url` that is not an absolute `http` or `https` URL with a
     /// host, or that holds a user name, a password, a query or a fragment.
@@ -92,11 +92,29 @@ kinds! {
     /// A chain without a step.
     NoSteps => "no_steps",
     /// The same credential twice in one provider, or the same target twice in
-    /// one step. With `round_robin` it would get a double share unnoticed.
+    /// one step: with `round_robin` it would get a double share unnoticed.
+    /// Also the same gateway key twice, or the same model twice in the
+    /// `stt_models` or `tts_models` of a provider.
     Duplicate => "duplicate",
     /// A referenced environment variable is unset or empty. This kind comes
-    /// from resolving a secret, never from loading a file.
+    /// from resolving a secret or from
+    /// [`Config::serving_problems`](super::Config::serving_problems), never
+    /// from loading a file.
     SecretNotSet => "secret_not_set",
+    /// An entry of the `stt_models` or `tts_models` of a provider that
+    /// breaks the rule for models.
+    InvalidModel => "invalid_model",
+    /// A `listen` that is not an IP address and a port, or `localhost` and a
+    /// port.
+    InvalidAddress => "invalid_address",
+    /// A `default_speech_format` that is not the name of an audio format.
+    UnknownFormat => "unknown_format",
+    /// Authentication on without a gateway key. This kind comes from
+    /// [`Config::serving_problems`](super::Config::serving_problems), never
+    /// from loading a file.
+    NoKeys => "no_keys",
+    /// Authentication off while `listen` is not a loopback address.
+    AuthRequired => "auth_required",
 }
 
 /// One problem with a configuration.

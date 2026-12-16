@@ -260,6 +260,7 @@ async fn a_text_to_speech_chain_returns_the_recorded_audio() {
         language: None,
         format: AudioFormat::Wav,
         speed: None,
+        instructions: None,
     };
 
     let routed = chain.synthesize(request, &FULL).await.unwrap();

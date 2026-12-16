@@ -1,14 +1,20 @@
 //! One request on its way through a chain: the loop of the engine.
 
+mod call;
+mod end;
+mod pieces;
+
 use std::time::Duration;
 
+use self::end::Failures;
+use self::pieces::Split;
 use tokio::time::Instant;
 
 use crate::routing::call::Call;
 use crate::routing::chain::{Chain, Step};
 use crate::routing::fallback::Outcome;
 use crate::routing::health::State;
-use crate::routing::pick::{Pick, written};
+use crate::routing::pick::{Pick, Unit, written};
 use crate::routing::time::Jitter;
 use crate::routing::trace::{Attempt, ChainError, Routed};
 use crate::speech::{ErrorKind, ProviderError};
@@ -55,7 +61,17 @@ pub(super) struct Run<'a, P, T> {
     /// The chain's deadline for this request.
     end: Instant,
     attempts: Vec<Attempt>,
+    /// Whether a target was called: a refusal by the limits is in
+    /// `attempts` and is no call.
+    called: bool,
+    /// The first refusal by the limits, which ends a request in which no
+    /// call was made.
+    refused: Option<ProviderError>,
+    /// What the failed calls of the request have in common.
+    failures: Failures,
     skipped: Vec<Skipped<'a, P>>,
+    /// The target being sent text in pieces, while it is.
+    split: Option<Split>,
 }
 
 impl<'a, P, T> Run<'a, P, T> {
@@ -68,7 +84,11 @@ impl<'a, P, T> Run<'a, P, T> {
             now,
             end: now + chain.deadline,
             attempts: Vec::new(),
+            called: false,
+            refused: None,
+            failures: Failures::None,
             skipped: Vec::new(),
+            split: None,
         }
     }
 
@@ -110,6 +130,18 @@ impl<'a, P, T> Run<'a, P, T> {
             if self.now >= window.end {
                 break;
             }
+            // A written target its limits refuse is not reached either.
+            if let Some(refused) = self.refusal(&unit) {
+                match self.chain.fallback.after(&refused) {
+                    Outcome::MoveOn => continue,
+                    Outcome::Stop => {
+                        return Err(ChainError::Stopped {
+                            error: refused,
+                            attempts: std::mem::take(&mut self.attempts),
+                        });
+                    }
+                }
+            }
             for pick in unit.credentials(self.jitter) {
                 match self.next(pick, window) {
                     Next::Call => {}
@@ -141,18 +173,25 @@ impl<'a, P, T> Run<'a, P, T> {
         }
     }
 
-    /// Runs one target with its retries. `Ok(Some(_))` is the answer,
-    /// `Ok(None)` means the chain moves on, and the error is the end of the
-    /// request because the fallback rule said to stop.
+    /// Runs one target with its retries, or in pieces. `Ok(Some(_))` is the
+    /// answer, `Ok(None)` means the chain moves on, and the error is the end
+    /// of the request because the fallback rule said to stop.
     async fn attempt(
         &mut self,
         pick: Pick<'a, P>,
         window: Window,
     ) -> Result<Option<Routed<T>>, ChainError> {
-        match self.call_with_retries(pick, window).await {
+        let call = self.call;
+        let first = self.attempts.len();
+        let result = match call.pieces(&pick.written.limits, &self.chain.chunking) {
+            Some(pieces) => self.in_pieces(pick, window, pieces).await,
+            None => self.call_with_retries(pick, window, call).await,
+        };
+        match result {
             Ok(value) => Ok(Some(Routed {
                 value,
                 target: pick.id.clone(),
+                latency: answered_time(&self.attempts[first..]),
                 attempts: std::mem::take(&mut self.attempts),
             })),
             Err(error) => match self.chain.fallback.after(&error) {
@@ -165,118 +204,45 @@ impl<'a, P, T> Run<'a, P, T> {
         }
     }
 
-    /// Calls one target until it answers or no further call can be made.
-    /// The error is the one of the last call.
-    async fn call_with_retries(
-        &mut self,
-        pick: Pick<'a, P>,
-        window: Window,
-    ) -> Result<T, ProviderError> {
-        let mut made = 0_u32;
-        loop {
-            let error = match self.call_once(pick, window).await {
-                Ok(value) => return Ok(value),
-                Err(error) => error,
-            };
-            made = made.saturating_add(1);
-            let left = window.end.saturating_duration_since(self.now);
-            let Some(wait) = self.chain.retry.next_wait(made, &error, left, self.jitter) else {
-                return Err(error);
-            };
-            tokio::time::sleep(wait).await;
-            self.now = Instant::now();
-            // The policy gives only a wait shorter than `left`, but a timer
-            // ends on a whole millisecond and may end late. No call starts
-            // when the step's time is over.
-            if self.now >= window.end {
-                return Err(error);
-            }
+    /// The refusal of the written target of `unit` by its limits, if the
+    /// request is over one. Limits and voices belong to the written target,
+    /// not to a key, so it is checked once, before its keys are ordered. A
+    /// refusal is in the trace as one attempt that took no time, under the
+    /// written target with its first credential. It is not a call: health
+    /// and the selectors do not hear of it, and the retry policy is not
+    /// asked.
+    fn refusal(&mut self, unit: &Unit<'a, P>) -> Option<ProviderError> {
+        let written = unit.written;
+        let refused = self
+            .call
+            .check(&written.limits, &written.voices, &self.chain.chunking)
+            .err()?;
+        self.attempts.push(Attempt::failed(
+            unit.key.clone(),
+            refused.clone(),
+            Duration::ZERO,
+        ));
+        if self.refused.is_none() {
+            self.refused = Some(refused.clone());
         }
+        Some(refused)
     }
+}
 
-    /// Makes one call, cut when the time of `window` is over, and records
-    /// how it went: in the trace, and with health and the selectors. They
-    /// get the latency of an answer; of a failure the error, or the whole
-    /// time of the step and whether the error says it is the provider's
-    /// fault; and of a call that was cut the time it was given and the
-    /// whole time of the step.
-    async fn call_once(&mut self, pick: Pick<'a, P>, window: Window) -> Result<T, ProviderError> {
-        let began = self.now;
-        let had = window.end.saturating_duration_since(began);
-        let calling = self.call.call(pick.provider, &pick.id.model);
-        let ended = tokio::time::timeout_at(window.end, calling).await;
-        self.now = Instant::now();
-        let latency = self.now.saturating_duration_since(began);
-        let health = &self.chain.health;
-        let (of_step, of_key) = (&pick.step.selector, &pick.written.selector);
-        let result = match ended {
-            Ok(Ok(value)) => {
-                health.record_success(pick.id, began, self.now);
-                of_step.record(pick.key, latency);
-                of_key.record(pick.id, latency);
-                Ok(value)
-            }
-            Ok(Err(error)) => {
-                health.record_failure(pick.id, &error, began, self.now);
-                let fault = error.is_providers_fault();
-                of_step.record_failure(pick.key, window.whole, fault);
-                of_key.record_failure(pick.id, window.whole, fault);
-                Err(error)
-            }
-            Err(_) => {
-                health.record_cut(pick.id, had, window.whole, began, self.now);
-                of_step.record_cut(pick.key, had, window.whole);
-                of_key.record_cut(pick.id, had, window.whole);
-                Err(cut_by_the_deadline())
-            }
-        };
-        self.attempts.push(Attempt {
-            target: pick.id.clone(),
-            outcome: result.as_ref().map(|_| ()).map_err(ProviderError::code),
-            latency,
-        });
-        result
-    }
+/// The time of the calls among `attempts` that answered, added up: the
+/// attempts of the one target that answered, from its first call on.
+fn answered_time(attempts: &[Attempt]) -> Duration {
+    attempts
+        .iter()
+        .filter(|attempt| attempt.outcome.is_ok())
+        .map(|attempt| attempt.latency)
+        .fold(Duration::ZERO, Duration::saturating_add)
+}
 
-    /// After the last step: if no call was made because every target is
-    /// cooling down, one of them is tried after all, within the time of its
-    /// step; then the request is over.
-    async fn after_the_last_step(mut self) -> Result<Routed<T>, ChainError> {
-        if self.attempts.is_empty()
-            && self.now < self.end
-            && let Some(pick) = self.soonest()
-        {
-            let window = self.window(pick.step);
-            if let Some(routed) = self.attempt(pick, window).await? {
-                return Ok(routed);
-            }
-        }
-        Err(self.out())
-    }
-
-    /// Among the skipped targets that the health tracker holds to be worth
-    /// a try, the one whose cooldown ends soonest; the earliest in the
-    /// chain when two end together.
-    fn soonest(&self) -> Option<Pick<'a, P>> {
-        self.skipped
-            .iter()
-            .filter(|skipped| skipped.state.worth_a_try())
-            .min_by_key(|skipped| skipped.until)
-            .map(|skipped| skipped.pick)
-    }
-
-    /// The error of a request that got no answer and was not stopped.
-    fn out(self) -> ChainError {
-        if self.now >= self.end {
-            ChainError::Deadline {
-                attempts: self.attempts,
-            }
-        } else {
-            ChainError::Exhausted {
-                attempts: self.attempts,
-            }
-        }
-    }
+/// Tells the selectors that the target of `pick` answered in `latency`.
+fn answered<P>(pick: Pick<'_, P>, latency: Duration) {
+    pick.step.selector.record(pick.key, latency);
+    pick.written.selector.record(pick.id, latency);
 }
 
 /// The failure the retry policy, the fallback rule and the trace get for a

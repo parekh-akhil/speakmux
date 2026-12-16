@@ -6,6 +6,11 @@ Providers (2)
     credentials (2):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
       env:SPEAKMUX_CHECK_FIXTURE_KEY_2 is not set
+    direct models (4):
+      groq/whisper-large-v3 (stt)
+      groq/whisper-large-v3-turbo (stt)
+      groq/canopylabs/orpheus-v1-english (tts)
+      groq/canopylabs/orpheus-arabic-saudi (tts)
 
   local
     kind = "openai_compatible"
@@ -13,6 +18,13 @@ Providers (2)
     strategy = "ordered"
     credentials (1):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
+    stt_models (1):
+      whisper-small
+    tts_models (1):
+      piper-en
+    direct models (2):
+      local/whisper-small (stt)
+      local/piper-en (tts)
 
 Chains (2)
 
@@ -92,4 +104,26 @@ Chains (2)
       weight = 1.0  (default 0.2; set on this chain)
       explore_one_in = 10
 
-Environment variables not set (2 of 3): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
+Gateway settings
+
+  [server]
+    listen = "0.0.0.0:8080"  (default "127.0.0.1:8080")
+    max_request_bytes = 10485760  (default 26214400)
+    default_speech_format = "wav"
+    direct_deadline_ms = 30000
+    header_read_timeout_ms = 10000
+    body_read_timeout_ms = 60000
+    write_timeout_ms = 60000
+    shutdown_grace_ms = 10000
+    max_connections = 1024
+    log_provider_messages = false
+  [server.auth]
+    enabled = true
+    keys = ["env:SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY"]  (default [])
+      env:SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY is set
+  [chunking]  (disabled: its other fields are not used)
+    enabled = false  (default true)
+    max_pieces = 32
+
+Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
+`serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.

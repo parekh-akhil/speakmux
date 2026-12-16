@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use speakmux_core::speech::{
     AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, Transcript,
-    TtsProvider, TtsRequest,
+    TtsField, TtsProvider, TtsRequest,
 };
 use speakmux_core::testkit::{Recording, load, replay_from, silent, test_context};
 use url::Url;
@@ -181,6 +181,14 @@ async fn the_recorded_verbose_answer_has_a_language_a_duration_and_a_segment() {
     assert_eq!(transcript.segments[0].start, 0.0);
     assert_eq!(transcript.segments[0].end, 12.62);
     assert!(transcript.text.contains("speech recognition"));
+    let segment = &transcript.segments[0];
+    assert_eq!(segment.seek, Some(0));
+    let tokens = segment.tokens.as_deref().unwrap();
+    assert_eq!((tokens.len(), tokens[0], tokens[26]), (27, 50365, 50996));
+    assert_eq!(segment.temperature, Some(0.0));
+    assert_eq!(segment.avg_logprob, Some(-0.102_424_376));
+    assert_eq!(segment.compression_ratio, Some(1.383_928_5));
+    assert_eq!(segment.no_speech_prob, Some(0.000_021_636_486));
 }
 
 #[tokio::test]
@@ -198,6 +206,11 @@ async fn the_recorded_word_timings_cover_every_word_in_order() {
     assert_eq!(transcript.words[0].start, 0.48);
     assert_eq!(transcript.words[24].end, 12.2);
     assert_eq!(transcript.segments.len(), 1);
+    assert_eq!(transcript.segments[0].seek, Some(0));
+    assert_eq!(
+        transcript.segments[0].no_speech_prob,
+        Some(0.000_021_636_486)
+    );
 }
 
 #[tokio::test]
@@ -346,6 +359,29 @@ async fn a_speaking_speed_of_1_is_synthesized_and_no_speed_is_sent_to_groq() {
     assert!(!speech.audio.is_empty());
     let sent = server.last_request().unwrap().fields();
     assert!(sent.iter().all(|(name, _)| name != "speed"), "{sent:?}");
+}
+
+#[tokio::test]
+async fn instructions_are_not_sent_to_groq_and_are_listed_as_ignored() {
+    let server = replay_from(&recordings(), "tts_synthesis").await;
+    let request = TtsRequest {
+        instructions: Some("Speak softly.".into()),
+        ..speech_case().request()
+    };
+
+    let speech = server
+        .provider(provider_at)
+        .synthesize(request)
+        .await
+        .unwrap();
+
+    assert!(!speech.audio.is_empty());
+    assert_eq!(speech.ignored, [TtsField::Instructions]);
+    let sent = server.last_request().unwrap().fields();
+    assert!(
+        sent.iter().all(|(name, _)| name != "instructions"),
+        "{sent:?}"
+    );
 }
 
 /// A key, an organisation id and an address are looked for in the file that

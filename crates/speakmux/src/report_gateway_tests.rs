@@ -1,0 +1,117 @@
+//! The gateway's settings in the report, and its last lines on the
+//! variables.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use super::tests::{SECRET, block, report_of, set, small};
+
+/// The line on the variables names each once; the last line counts every
+/// credential and gateway key `serve` would miss, so a variable two
+/// entries share counts twice there.
+#[test]
+fn the_variables_are_counted_once_and_what_serve_misses_by_its_references() {
+    let text = "[providers.a]\nkind = \"groq\"\ncredentials = [\"env:SHARED\", \"env:ONLY_A\"]\n\n\
+                [providers.b]\nkind = \"groq\"\ncredentials = [\"env:SHARED\"]\n";
+
+    assert!(report_of(text, &set(&[])).ends_with(
+        "Environment variables not set (2 of 2): ONLY_A, SHARED\n`serve` will refuse to start \
+         while the variables of 3 gateway keys and credentials are not set.\n"
+    ));
+    assert!(report_of(text, &set(&["SHARED"])).ends_with(
+        "\n`serve` will refuse to start while the variable of 1 gateway key or credential is \
+         not set.\n"
+    ));
+    assert!(
+        report_of(text, &set(&["SHARED", "ONLY_A"]))
+            .ends_with("\n\nEnvironment variables: all 2 are set\n")
+    );
+    assert!(report_of("", &set(&[])).ends_with("\n\nEnvironment variables: none referenced\n"));
+}
+
+/// Nothing written: authentication is on and lists no key, every other
+/// value is the default and has no mark.
+#[test]
+fn the_default_gateway_settings_follow_the_chains_unmarked() {
+    let report = report_of(&small(""), &set(&[]));
+
+    assert_eq!(
+        block(&report, "Gateway settings"),
+        ["Gateway settings"],
+        "a blank line follows the heading"
+    );
+    assert_eq!(
+        block(&report, "[server]"),
+        [
+            "[server]",
+            "listen = \"127.0.0.1:8080\"",
+            "max_request_bytes = 26214400",
+            "default_speech_format = \"wav\"",
+            "direct_deadline_ms = 30000",
+            "header_read_timeout_ms = 10000",
+            "body_read_timeout_ms = 60000",
+            "write_timeout_ms = 60000",
+            "shutdown_grace_ms = 10000",
+            "max_connections = 1024",
+            "log_provider_messages = false",
+            "[server.auth]",
+            "enabled = true",
+            "keys = []",
+            "[chunking]",
+            "enabled = true",
+            "max_pieces = 32",
+        ]
+    );
+}
+
+#[test]
+fn authentication_off_marks_the_keys_as_not_used() {
+    let report = report_of(&small("[server.auth]\nenabled = false\n"), &set(&[]));
+
+    let auth = block(&report, "[server]");
+    assert_eq!(
+        auth[11..14],
+        [
+            "[server.auth]  (disabled: its other fields are not used)",
+            "enabled = false  (default true)",
+            "keys = []",
+        ]
+    );
+}
+
+#[test]
+fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_set() {
+    let more = "[server]\nlisten = \"[::1]:9000\"\ndefault_speech_format = \"pcm\"\n\
+                log_provider_messages = true\n\n[server.auth]\n\
+                keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\nmax_pieces = 4\n";
+
+    let report = report_of(&small(more), &set(&["GATEWAY_B"]));
+
+    assert_eq!(
+        block(&report, "[server]"),
+        [
+            "[server]",
+            "listen = \"[::1]:9000\"  (default \"127.0.0.1:8080\")",
+            "max_request_bytes = 26214400",
+            "default_speech_format = \"pcm\"  (default \"wav\")",
+            "direct_deadline_ms = 30000",
+            "header_read_timeout_ms = 10000",
+            "body_read_timeout_ms = 60000",
+            "write_timeout_ms = 60000",
+            "shutdown_grace_ms = 10000",
+            "max_connections = 1024",
+            "log_provider_messages = true  (default false)",
+            "[server.auth]",
+            "enabled = true",
+            "keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]  (default [])",
+            "env:GATEWAY_A is not set",
+            "env:GATEWAY_B is set",
+            "[chunking]  (disabled: its other fields are not used)",
+            "enabled = false  (default true)",
+            "max_pieces = 4  (default 32)",
+        ]
+    );
+    assert!(report.ends_with(
+        "Environment variables not set (2 of 3): GATEWAY_A, KEY_A\n`serve` will refuse to start \
+         while the variables of 2 gateway keys and credentials are not set.\n"
+    ));
+    assert!(!report.contains(SECRET));
+}

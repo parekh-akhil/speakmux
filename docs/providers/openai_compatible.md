@@ -24,6 +24,32 @@ server has been tested with it, and each server supports a different part of
 the format. What a named vendor's tests show holds for that vendor only. Treat
 a server you configure yourself as untested until you have tried it.
 
+## Configure it
+
+A provider entry of this kind needs a `base_url`, a credential, and the models
+a client may name directly. The adapter cannot ask the server for its models,
+so you list them, once for each side:
+
+```toml
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:LOCAL_KEY"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
+```
+
+A client then sends `local/whisper-small` or `local/piper-en` as its `model`. A
+chain may name any model of the entry, also one that is not in a list. For a
+server that needs no key, set the variable to any text: an entry without a
+credential cannot be configured yet.
+
+The gateway knows no limits for these models. It sends the server a clip or a
+text of any size, up to `max_request_bytes`, and never splits text for it. The
+server decides, and its refusal is treated as any provider's is: see
+[Errors](#errors).
+[configuration.md](../configuration.md) describes every field.
+
 ## The base URL
 
 The base URL is the part of the address before `/audio`. For a server that
@@ -33,7 +59,9 @@ serves `https://speech.example.com/v1/audio/transcriptions`, the base URL is
 - It may end with a `/` or not. Both give the same requests.
 - A path is kept: `https://api.example.com/openai/v1` gives
   `https://api.example.com/openai/v1/audio/speech`.
-- A query is kept on every request, for servers that need one.
+- The adapter keeps a query on every request, for servers that need one. The
+  configuration file refuses a `base_url` with a query, because it can hold a
+  key, so this is open only to code that uses the adapter directly.
 
 ## What the adapter sends
 
@@ -64,9 +92,11 @@ Text to speech is a JSON body:
 | `input` | The text to speak. |
 | `voice` | The voice you named. |
 | `response_format` | The name of the output format, from the table below. |
+| `instructions` | How to speak the text, when the request has them. Left out for a vendor that takes none, and the answer of the gateway then names them in `X-Speakmux-Ignored`. |
 | `speed` | The speaking speed, only when the request sets one. Left out for a vendor without a speaking speed: see [What a vendor does not support](#what-a-vendor-does-not-support). |
 
-The format has no field for the language of the text, so none is sent. It has
+The format has no field for the language of the text, so none is sent, and the
+answer of the gateway names `language` in `X-Speakmux-Ignored`. It has
 no confidence score, so a transcript never carries one.
 
 ## Output formats
@@ -123,6 +153,9 @@ format. A request that needs one of these fails with the error code
 `unsupported_capability` and is not sent to the vendor. A server you configure
 yourself has no such list, so every request is sent and the server decides.
 
+Instructions are treated differently. A vendor that takes none is sent the
+request without them, and the request is not refused.
+
 A speaking speed has one exception. A speed of exactly 1.0 asks for the
 normal pace, so a vendor without a speaking speed is still sent the request,
 without the `speed` field. Any other speed is refused, however close to 1.0
@@ -152,9 +185,12 @@ one with a 503 as well as with a 429. When the header gives whole seconds, the
 error holds that wait. A header in any other form, such as a date, is left
 out.
 
-The error message is the server's own `error.message` when the body has the
-OpenAI error shape, and `HTTP <status>` otherwise. If the server repeats the
-credential in its message, speakmux replaces it with `[redacted]`.
+The adapter's error message is the server's own `error.message` when the body
+has the OpenAI error shape, and `HTTP <status>` otherwise. If the server repeats
+the credential in its message, speakmux replaces it with `[redacted]`. A client
+of the gateway never sees this message: it gets the code with fixed text. The
+message is written to the log only with `log_provider_messages = true`. See
+[api.md](../api.md#errors).
 
 ## Terms
 
