@@ -7,7 +7,7 @@
 
 use crate::config::{LanguageConfig, Script};
 
-use super::script_table::script_of;
+use super::script_table::lookup;
 
 /// Finds the language of `text` from its script, by the rules of
 /// `[language]` in `config`.
@@ -29,8 +29,10 @@ use super::script_table::script_of;
 /// no named script has a letter in it, and when the winner falls short of its
 /// share. `enforce` plays no part here.
 ///
-/// The text is read once, and nothing grows with its length. The answer is
-/// the same for the same text and configuration.
+/// The text is read once, and nothing grows with its length. A character of
+/// the ten scripts is judged by one search of a table, an ASCII character by
+/// its byte, and only another character by `char::is_alphabetic`. The answer
+/// is the same for the same text and configuration.
 #[must_use]
 pub fn detect<'c>(text: &str, config: &'c LanguageConfig) -> Option<&'c str> {
     if !config.detect {
@@ -38,10 +40,16 @@ pub fn detect<'c>(text: &str, config: &'c LanguageConfig) -> Option<&'c str> {
     }
     let mut letters = [0_usize; Script::ALL.len()];
     let mut all = 0_usize;
-    for c in text.chars().filter(|c| c.is_alphabetic()) {
-        all += 1;
-        if let Some(script) = script_of(c) {
-            letters[script as usize] += 1;
+    for c in text.chars() {
+        if c.is_ascii() {
+            all += usize::from(c.is_ascii_alphabetic());
+        } else if let Some((script, letter)) = lookup(c) {
+            if letter {
+                all += 1;
+                letters[script as usize] += 1;
+            }
+        } else if c.is_alphabetic() {
+            all += 1;
         }
     }
     let mut best: Option<(usize, &str)> = None;

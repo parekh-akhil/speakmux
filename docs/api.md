@@ -59,7 +59,7 @@ Turns a clip into text. The body is `multipart/form-data`.
 | --- | --- | --- | --- |
 | `file` | Yes | | The clip, once and not empty |
 | `model` | Yes | | A speech-to-text chain or `provider/model` |
-| `language` | No | Not sent | The language of the clip, such as `en`. Passed to the provider |
+| `language` | No | Not sent | The language of the clip, such as `en`. Passed to the provider. A target whose model lists its languages and not this one is refused with `unsupported_language` |
 | `prompt` | No | Not sent | Text that guides the transcription. Passed to the provider |
 | `response_format` | No | `json` | `json`, `text` or `verbose_json` |
 | `timestamp_granularities[]` | No | `segment`, with `verbose_json` | `word`, `segment` or both, each as a field of its own. Only with `verbose_json` |
@@ -166,7 +166,7 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | `response_format` | No | `default_speech_format` of `[server]`, which is `wav` unless the configuration changes it | A format of the table below |
 | `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
 | `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
-| `language` | No | Not sent | The language of the text. A field of speakmux, not of OpenAI. It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so it has no effect yet, and the answer says so in `X-Speakmux-Ignored` |
+| `language` | No | Not sent | The language of the text. A field of speakmux, not of OpenAI. A target whose model lists its languages and not this one is refused with `unsupported_language`, and the chain moves on; a model with no list is called (`enforce` of `[language]` turns the check off). It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so they do not send it, and the answer says so in `X-Speakmux-Ignored` |
 | `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
 
 - The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
