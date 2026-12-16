@@ -152,5 +152,8 @@ fn table(kind: ChainKind, deadline_ms: u64, target: TargetRef) -> ChainConfig {
         fallback: Default::default(),
         health: Default::default(),
         latency: Default::default(),
+        default_voice: None,
+        default_language: None,
+        languages: Default::default(),
     }
 }

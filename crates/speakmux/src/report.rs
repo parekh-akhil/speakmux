@@ -200,6 +200,9 @@ fn chain(
         fallback: _,
         health: _,
         latency: _,
+        default_voice: _,
+        default_language: _,
+        languages: _,
     } = chain;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
@@ -223,6 +226,9 @@ fn sections(chain: &ChainConfig, effective: &Effective, config: &Config) -> [Sec
         fallback,
         health,
         latency,
+        default_voice: _,
+        default_language: _,
+        languages: _,
     } = chain;
     let Effective {
         retry: retry_in_effect,

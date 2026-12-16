@@ -109,6 +109,8 @@ steps run. A chain needs at least one step.
 | --- | --- | --- | --- |
 | `kind` | None; required | `"stt"` or `"tts"` | Whether the chain serves speech to text or text to speech |
 | `deadline_ms` | None; required | 1 to 86400000 (24 hours) | The time one request may take over all steps, in milliseconds |
+| `default_voice` | None | A voice: an alias or a provider's own voice, 1 to 200 characters, not only whitespace, no control or invisible characters. Only for `"tts"` | The voice used when a request names none. Without it, a request with no `voice` is refused with 400 `invalid_request` |
+| `default_language` | None | A language code (see [Language codes](#language-codes)). Only for `"tts"` | The language used when the request names none and none is found in the text |
 
 Each step:
 
@@ -143,6 +145,44 @@ targets = ["groq/canopylabs/orpheus-arabic-saudi"]
 ```
 
 The second step sets no deadline, so it may take what is left of the chain's 30 seconds.
+
+### A chain for each language: `[chains.<name>.languages]`
+
+A chain of either kind may map language codes to other chains. A request whose language is known
+and matches a code runs through the chain named there, and through that chain alone: if it fails,
+the first chain is not tried. The code is found by the whole code first (`hi-IN`), then by its first
+part (`hi`); case does not count. A language with no match runs the chain the request named.
+
+The chain named must exist, have the same `kind`, and have no `languages` of its own, and it may not
+be the chain itself. An empty table is the same as none. The named chain's own `default_language` is
+not looked at. Its `default_voice` is used, or the first chain's when it has none.
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 30000
+default_voice = "narrator"
+default_language = "en"
+
+[[chains.speak.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english"]
+
+[chains.speak.languages]
+ar = "speak-arabic"
+
+[chains.speak-arabic]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak-arabic.steps]]
+targets = ["groq/canopylabs/orpheus-arabic-saudi"]
+```
+
+A request for Arabic speech runs through `speak-arabic`. A request in any other language, or in
+none, runs through `speak`.
 
 ## Routing sections
 
@@ -353,6 +393,108 @@ the deadline, or a piece that cannot start because the step's time is over, coun
 whole text, with the time the target had when its first piece started, so a target too slow for
 long text is set aside like one too slow for a single call. If the target gives up on a piece, the
 next target is sent the whole text.
+
+## Voices and languages
+
+Two sections hold the settings for voices and languages. Like the sections above they hold for the
+whole gateway. A chain has no table of them, apart from the keys in
+[Chains](#chains-chainsname).
+
+The first two columns of the two tables below are checked by a test against the defaults in the
+code, as those of the routing sections are.
+
+### `[voices]`
+
+Voice aliases. An alias is a name that stands for one voice of each target.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a voice that is the name of an alias is replaced by the alias's voice for the target. With `false` no name is an alias: every voice, and every `default_voice`, is passed on as written. The aliases are checked all the same |
+
+### `[voices.aliases.<name>]`
+
+One table per alias. The name follows the rule for names of chains. The table has at least one key,
+and each key is a provider entry of this file (`my_server`) or a `provider/model`
+(`groq/canopylabs/orpheus-v1-english`), split at the first `/`. Whether the model exists is not
+checked. When both are written, the `provider/model` wins.
+
+Each value is a voice, or a table with a `default` voice and one voice for each language code
+(see [Language codes](#language-codes)):
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[providers.my_server]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:MY_SERVER_KEY"]
+tts_models = ["piper-en"]
+
+[voices.aliases.narrator]
+"groq/canopylabs/orpheus-v1-english" = "troy"
+"groq/canopylabs/orpheus-arabic-saudi" = "abdullah"
+my_server = { default = "anna", hi = "asha" }
+```
+
+- A voice has 1 to 200 characters, at least one that is not whitespace, and no control or invisible
+  characters.
+- `default` is required, and it is a key of its own, not a language.
+- The voice for a language is that of the key equal to the whole code of the request's language, else
+  of the key equal to its first part, else `default`. Case does not count. Two keys that differ only
+  in case are refused.
+- An alias is looked up before a provider's own voice of the same name, so `alloy` can be an alias and
+  a client written for OpenAI works unchanged. The name of an alias is never sent to a provider.
+- A target that the alias has no key for is refused before a call, as an unknown voice is, and the
+  chain moves on.
+- A name that is no alias is passed on as written.
+- Every alias is checked while `enabled` is `false`.
+
+### `[language]`
+
+Finding the language of a text to speak, and holding a model to the languages it lists.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `detect` | `true` | `true`, `false` | Whether the language of a text to speak is found from its script. With `false`, the `language` of a request, `default_language` and `languages` of a chain still work |
+| `enforce` | `true` | `true`, `false` | Whether a target whose model lists its languages is refused when the language of the request is known and not in the list. The chain moves on. A model with no list is not checked |
+| `min_share_percent` | `20` | 1 to 100 | The least share of the letters of the text that one script needs for the text to count as written in it. A low share keeps a Hindi text with English product names Hindi |
+
+The language of a request is the first of these that gives one: the `language` of the request; for
+speech, the language of the script found in the text; the chain's `default_language`; none.
+
+### `[language.scripts]`
+
+The scripts that detection looks for, each with the language it stands for. The names are `arabic`,
+`bengali`, `devanagari`, `gujarati`, `gurmukhi`, `kannada`, `malayalam`, `odia`, `tamil` and
+`telugu`. By default two are known:
+
+```toml
+[language.scripts]
+devanagari = "hi"
+gujarati = "gu"
+```
+
+A table written in the file replaces this one. Written empty, no script is known. Of the scripts in
+the table, the one with the most letters wins if it reaches `min_share_percent` of all the letters
+of the text. A script is not a language: Marathi and Nepali are written in Devanagari too, and Hindi
+written in Latin letters is not found. A client that knows the language sends `language`.
+
+```toml
+[language]
+min_share_percent = 30
+
+[language.scripts]
+devanagari = "hi"
+arabic = "ar"
+```
+
+### Language codes
+
+A language code is parts joined by a single `-`, at most 35 characters in all. The first part is 2
+to 8 letters. Each later part is 1 to 8 letters or digits. `hi`, `hi-IN` and `zh-Hans-CN` are codes;
+`h`, `hi_IN`, `hi-` and `-hi` are not. A file with another code does not load. A code keeps the case
+it is written in, and codes are compared without regard to case.
 
 ## Before you expose the gateway to a network
 

@@ -242,6 +242,9 @@ pub fn chain_config(kind: ChainKind, deadline_ms: u64, steps: Vec<StepConfig>) -
         fallback: FallbackOverride::default(),
         health: HealthOverride::default(),
         latency: LatencyOverride::default(),
+        default_voice: None,
+        default_language: None,
+        languages: Default::default(),
     }
 }
 
