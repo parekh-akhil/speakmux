@@ -12,7 +12,7 @@ use bytes::Bytes;
 use routing_fake::{
     FULL, Fake, chain_config, effective, ok, ordered, outcomes, providers, tts_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, load};
+use speakmux_core::config::{ChainKind, load};
 use speakmux_core::routing::chain::{Chain, ModelInfo, Provider, Providers, build_direct};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::speech::{ErrorKind, ProviderError, Speech, TtsProvider, TtsRequest, Voice};
@@ -27,15 +27,7 @@ fn voice(id: &str) -> Voice {
 
 fn tts_chain(targets: &[&str], providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(targets)]);
-    Chain::new(
-        "test",
-        &config,
-        &effective(),
-        providers,
-        ChunkingConfig::default(),
-        LanguageConfig::default(),
-    )
-    .unwrap()
+    Chain::new("test", &config, &effective(), providers, Arc::default()).unwrap()
 }
 
 fn model(id: &str) -> ModelInfo {

@@ -40,10 +40,12 @@ fn check_tts(
     limits::check_tts(
         limits,
         request,
+        Some(&request.voice),
         voices,
         chunking,
         &LanguageConfig::default(),
     )
+    .map(drop)
 }
 
 /// Text a request may hold. No refusal may repeat it.

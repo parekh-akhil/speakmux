@@ -165,6 +165,7 @@ Voice and language for TTS **(call)**. This part is planned and not built, excep
 
 - The config defines named voice aliases, each mapping to one voice per provider (and optionally
   per language), as the presets in the owner's earlier private speech service do. A chain step may also fix its own voice.
+  Built: the aliases, for a provider entry or a `provider/model`, and for each language.
 - `voice` in a request is resolved in this order: an alias name; otherwise, when `model` is
   `provider/model`, a raw provider voice id passed through; otherwise, when `model` is a chain,
   each step's own default voice. An unknown voice with a `provider/model` is a 400 error.
@@ -178,8 +179,9 @@ Voice and language for TTS **(call)**. This part is planned and not built, excep
   Gujarati, otherwise the chain's default language). The resolved
   language selects the chain variant and is passed to providers that need it.
 
-Until aliases exist, `voice` is the provider's own voice and is passed on as written. A target that
-lists its voices and does not have it refuses the request, and a chain moves on to the next target.
+A `voice` that is no alias is the provider's own voice and is passed on as written. A target that
+lists its voices and does not have it refuses the request, and so does a target that an alias has no
+voice for. A chain then moves on to the next target.
 
 Clients authenticate with gateway API keys (`Authorization: Bearer`). Today the keys are environment
 variables named in `config.toml`. Keys created in the dashboard and stored hashed come with it.

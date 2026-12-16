@@ -1,8 +1,10 @@
 //! The chain engine: one request through the steps and targets of a
 //! [`Chain`].
 //!
-//! The engine composes the five parts. It asks them and does what they say:
+//! The engine composes the six parts. It asks them and does what they say:
 //!
+//! - the voices rule says which voice a target is asked for, when the request
+//!   names a voice alias;
 //! - the limits of a target say whether the request may be sent to it at
 //!   all;
 //! - the selectors give the order of the targets of a step, and hear of
@@ -28,7 +30,7 @@
 //! For each step in order, the written targets of the step are ordered (see
 //! [`Chain`]) and tried one after the other. Each written target is first
 //! checked against its limits, languages and voices
-//! ([`limits`](super::limits)), with the chain's `[chunking]` and
+//! ([`limits`](super::limits)), with the gateway's `[chunking]` and
 //! `[language]` settings. Limits, languages and voices belong to the model,
 //! not to a key, so this is done once per written target. A request over
 //! one is refused for the written target without a call: the refusal is in
@@ -39,6 +41,18 @@
 //! selectors do not hear of a refusal, because the target did nothing, and
 //! the retry policy is not asked, because the same request would be refused
 //! again.
+//!
+//! The voice of a text-to-speech request is found for the written target
+//! just before that check, by one rule, [`voices`](super::voices). When the
+//! request names an alias it is the voice the alias has for the target, for
+//! the language of the request; a name that is no alias, and every name while
+//! `[voices]` is off, is the voice as written. The voice found, and not the
+//! name of the alias, is checked against the voices the target lists and is
+//! sent to it: with every credential, every retry and every piece of a text,
+//! and in the one try when every target is cooling down. The next written
+//! target gets a voice of its own. A target the alias has no voice for is
+//! refused as one that does not offer the voice is, also when it lists no
+//! voices. So the name of an alias never reaches a provider.
 //!
 //! The credentials of a written target that was not refused are ordered
 //! when the request gets to that written target, and not before: a round
@@ -73,9 +87,9 @@
 //! [`spoken`](super::limits::spoken), decides it for the check and for the
 //! engine. Such text is split for that target at its own limit
 //! ([`split`](crate::speech::split)) and each piece is sent to it in order,
-//! with the same voice and the rest of the request unchanged; the answers
-//! are joined ([`join`](crate::speech::join)). For points 2 to 4 each piece
-//! is a call of its own: it has its own count of `max_attempts`, the trace
+//! with the voice found for the target and the rest of the request unchanged;
+//! the answers are joined ([`join`](crate::speech::join)). For points 2 to 4
+//! each piece is a call of its own: it has its own count of `max_attempts`, the trace
 //! has an attempt for each call, and a piece that fails is told to health
 //! and the selectors as a failed call is. An answer is told to them once,
 //! for the whole text, when every piece has answered: to health as an

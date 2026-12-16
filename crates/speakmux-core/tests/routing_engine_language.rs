@@ -5,11 +5,13 @@
 
 mod routing_fake;
 
+use std::sync::Arc;
+
 use routing_fake::{
     FULL, Fake, chain_config, effective, id, ok, ordered, outcomes, providers, stt_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, Effective, FallbackConfig, LanguageConfig};
-use speakmux_core::routing::chain::{Chain, ModelInfo, Providers};
+use speakmux_core::config::{ChainKind, Effective, FallbackConfig, LanguageConfig};
+use speakmux_core::routing::chain::{Chain, GatewaySettings, ModelInfo, Providers};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::trace::ChainError;
@@ -46,8 +48,10 @@ fn chain_with(
         &config,
         &effective,
         built,
-        ChunkingConfig::default(),
-        language,
+        Arc::new(GatewaySettings {
+            language,
+            ..GatewaySettings::default()
+        }),
     )
     .unwrap()
 }

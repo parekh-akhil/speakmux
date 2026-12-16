@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use bytes::Bytes;
 use speakmux_core::config::{ChunkingConfig, LanguageConfig};
 use speakmux_core::manifest;
-use speakmux_core::routing::limits::{Limits, check_stt, check_tts};
+use speakmux_core::routing::limits::{self, Limits, check_stt};
 use speakmux_core::speech::{
     AudioFormat, AudioInput, ErrorKind, ProviderError, SttDetail, SttRequest, TtsRequest, Voice,
 };
@@ -62,6 +62,18 @@ fn tts(input: &str, language: Option<&str>) -> TtsRequest {
         speed: None,
         instructions: None,
     }
+}
+
+/// The check with the voice of the request as the voice of the target.
+fn check_tts(
+    limits: &Limits,
+    request: &TtsRequest,
+    voices: Option<&[Voice]>,
+    chunking: &ChunkingConfig,
+    language: &LanguageConfig,
+) -> Result<(), ProviderError> {
+    let voice = Some(request.voice.as_str());
+    limits::check_tts(limits, request, voice, voices, chunking, language).map(drop)
 }
 
 fn speak(

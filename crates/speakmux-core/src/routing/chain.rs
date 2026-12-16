@@ -10,8 +10,10 @@
 mod build;
 mod direct;
 mod providers;
+mod settings;
+mod voices;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,15 +23,14 @@ use tokio::time::Instant;
 use self::build::Build;
 pub use self::direct::{Direct, ModelInfo, build_direct};
 pub use self::providers::{Provider, Providers};
+pub use self::settings::GatewaySettings;
 use super::fallback::FallbackRule;
 use super::health::{Cause, HealthTracker, State};
 use super::limits::Limits;
 use super::retry::RetryPolicy;
 use super::select::Selector;
 use super::target::TargetId;
-use crate::config::{
-    ChainConfig, ChainKind, ChunkingConfig, Config, Effective, LanguageConfig, MAX_MILLIS,
-};
+use crate::config::{ChainConfig, ChainKind, Config, Effective, MAX_MILLIS, TargetRef};
 use crate::speech::{SttProvider, TtsProvider, Voice};
 
 /// The longest deadline a configuration file may hold. A longer one, built
@@ -84,6 +85,8 @@ pub enum ChainBuildError {
 /// One target as a step writes it, `provider/model`, with the targets it
 /// stands for: one per credential of the provider entry.
 pub(super) struct Written<P> {
+    /// The target as the step writes it.
+    pub(super) target: TargetRef,
     /// The order among the credentials: the provider entry's strategy.
     pub(super) selector: Selector,
     /// The target of each credential, in the order of the entry's list.
@@ -173,10 +176,9 @@ pub(super) enum Steps {
 /// [`Providers`] knows them when the chain is built. A request is checked
 /// against them before each target is called
 /// ([`limits`](super::limits)). Whether text over a target's `max_chars` may
-/// be spoken in pieces, and in how many at most, is for the settings of
-/// `[chunking]`, which the chain holds too. So is whether a target whose
-/// model lists its `languages` is refused a request in a language that is not
-/// among them: the `enforce` of `[language]`.
+/// be spoken in pieces, whether a target is refused a request in a language
+/// its model does not list, and which voice an alias stands for at each
+/// target is for the [`GatewaySettings`], which all chains share.
 pub struct Chain {
     name: String,
     pub(super) deadline: Duration,
@@ -184,18 +186,16 @@ pub struct Chain {
     pub(super) retry: RetryPolicy,
     pub(super) fallback: FallbackRule,
     pub(super) health: HealthTracker,
-    /// The settings of `[chunking]`.
-    pub(super) chunking: ChunkingConfig,
-    /// The settings of `[language]`.
-    pub(super) language: LanguageConfig,
+    pub(super) settings: Arc<GatewaySettings>,
 }
 
 impl Chain {
     /// Builds the chain named `name` of `config` over the built
     /// `providers`: the chain's table together with the routing sections
-    /// that apply to it ([`Config::effective`]), and the settings of
-    /// `[chunking]` and `[language]`. This is the way to build a chain of a
-    /// configuration; [`new`](Self::new) takes the parts apart.
+    /// that apply to it ([`Config::effective`]), and the
+    /// [`GatewaySettings`]. This is the way to build one chain of a
+    /// configuration; [`build_all`] builds them all with one copy of the
+    /// settings, and [`new`](Self::new) takes the parts apart.
     ///
     /// # Errors
     ///
@@ -206,30 +206,29 @@ impl Chain {
         name: &str,
         providers: &Providers,
     ) -> Result<Self, ChainBuildError> {
+        Self::named(config, name, providers, Arc::new(config.into()))
+    }
+
+    /// The chain named `name` of `config`, with the `settings` of `config`.
+    fn named(
+        config: &Config,
+        name: &str,
+        providers: &Providers,
+        settings: Arc<GatewaySettings>,
+    ) -> Result<Self, ChainBuildError> {
         let unknown = || ChainBuildError::UnknownChain {
             chain: name.to_owned(),
         };
         let table = config.chains.get(name).ok_or_else(unknown)?;
         let effective = config.effective(name).ok_or_else(unknown)?;
-        Self::new(
-            name,
-            table,
-            &effective,
-            providers,
-            config.chunking,
-            config.language.clone(),
-        )
+        Self::new(name, table, &effective, providers, settings)
     }
 
     /// Builds the chain named `name` from its table `config`, the routing
     /// sections `effective` that apply to it, the built `providers` and the
-    /// settings of `[chunking]`, `chunking`: whether text over a target's
-    /// `max_chars` may be spoken in pieces, and in how many at most, or is
-    /// refused for that target, and the settings of `[language]`, `language`:
-    /// whether a target whose model lists its languages is refused a request
-    /// in another one. A caller that has a whole configuration uses
-    /// [`from_config`](Self::from_config), which cannot pair a table with
-    /// the sections of another chain.
+    /// `settings` every chain shares. A caller that has a whole configuration
+    /// uses [`from_config`](Self::from_config), which cannot pair a table
+    /// with the sections of another chain.
     ///
     /// A deadline above the longest one a configuration file may hold is
     /// held to that. The time of a step is what
@@ -251,8 +250,7 @@ impl Chain {
         config: &ChainConfig,
         effective: &Effective,
         providers: &Providers,
-        chunking: ChunkingConfig,
-        language: LanguageConfig,
+        settings: Arc<GatewaySettings>,
     ) -> Result<Self, ChainBuildError> {
         let deadline = config.deadline().min(LONGEST_DEADLINE);
         let build = Build {
@@ -273,8 +271,7 @@ impl Chain {
             retry: RetryPolicy::new(&effective.retry),
             fallback: FallbackRule::new(&effective.fallback),
             health: HealthTracker::new(&effective.health),
-            chunking,
-            language,
+            settings,
         })
     }
 
@@ -319,25 +316,6 @@ impl Chain {
         }
     }
 
-    /// The voices of each written target of a text-to-speech chain, in the
-    /// order of the configuration, each target once, under its first
-    /// credential: the lists a request's voice is checked against. A list is
-    /// empty when none is known, and then the voice is not checked. A
-    /// speech-to-text chain gives nothing.
-    #[must_use]
-    pub fn voices(&self) -> Vec<(&TargetId, &[Voice])> {
-        let Steps::Tts(steps) = &self.steps else {
-            return Vec::new();
-        };
-        let mut seen = BTreeSet::new();
-        steps
-            .iter()
-            .flat_map(|step| step.keys.iter().zip(&step.written))
-            .filter(|(key, _)| seen.insert((&key.provider, &key.model)))
-            .map(|(key, written)| (key, written.voices.as_slice()))
-            .collect()
-    }
-
     /// Whether the chain would call `target` at `now` or skip it because it
     /// is cooling down. Always [`State::Available`] when `[health]` is off
     /// for the chain, and for a target whose key the chain does not have.
@@ -375,15 +353,15 @@ impl fmt::Debug for Chain {
             .field("kind", &self.kind())
             .field("deadline", &self.deadline)
             .field("targets", &self.targets())
-            .field("chunking", &self.chunking)
-            .field("language", &self.language)
+            .field("chunking", &self.settings.chunking)
+            .field("language", &self.settings.language)
             .finish_non_exhaustive()
     }
 }
 
 /// Builds every chain of `config` over the built `providers`, each under
-/// its name ([`Chain::from_config`]). A configuration without a chain gives
-/// an empty map.
+/// its name, as [`Chain::from_config`] does. A configuration without a chain
+/// gives an empty map.
 ///
 /// # Errors
 ///
@@ -394,10 +372,11 @@ pub fn build_all(
     config: &Config,
     providers: &Providers,
 ) -> Result<BTreeMap<String, Chain>, Vec<ChainBuildError>> {
+    let settings = Arc::new(GatewaySettings::from(config));
     let mut chains = BTreeMap::new();
     let mut errors = Vec::new();
     for name in config.chains.keys() {
-        match Chain::from_config(config, name, providers) {
+        match Chain::named(config, name, providers, Arc::clone(&settings)) {
             Ok(chain) => {
                 chains.insert(name.clone(), chain);
             }

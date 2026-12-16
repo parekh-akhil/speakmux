@@ -291,7 +291,7 @@ Nothing is sent, and the chain moves on if the fallback rule lets it.
 | The format of the clip, and whether the length of a WAV clip can be read when the model has a longest clip | `unsupported_format` | `on_unsupported` |
 | The format of the speech | `unsupported_format` | `on_unsupported` |
 | The language of the request, when the target lists its languages and `enforce` of `[language]` is on | `unsupported_language` | `on_unsupported` |
-| The voice, when the target lists its voices | `unsupported_capability` | `on_unsupported` |
+| The voice: that a [voice alias](configuration.md#voices) has one for the target, and, when the target lists its voices, that it is one of them | `unsupported_capability` | `on_unsupported` |
 | The length of the text, when it cannot be [spoken in pieces](#long-text) | `input_too_large` | `on_too_large` |
 
 Say a chain has the targets `groq/whisper-large-v3` and `backup/whisper-1`, and a clip has 26,000,000
@@ -316,6 +316,12 @@ larger body gets 413 before any chain is asked.
   whose language is known is checked, a model that lists no languages is not, and with `enforce` off
   nothing is. Two codes match when their first parts are equal without regard to case: `hi-IN` is
   accepted by a model that lists `hi`. The refusal does not repeat the language.
+- A `voice` that is the name of a voice alias is replaced for each target by the voice the alias has
+  there: that of the `provider/model` before that of the provider entry, and of those the voice for the
+  language of the request before the `default`. That voice is what is checked and sent, also for a
+  retry and for each piece of a long text. The next target gets its own. A target that the alias has no
+  voice for refuses the request, even when it lists no voices. Any other name is checked and sent as
+  written.
 
 ## Long text
 
@@ -352,6 +358,7 @@ What else follows:
 | `[fallback] on_auth`, `on_quota`, `on_too_large`, `on_unsupported`, `on_provider_error` | An error of that group ends the request, and the provider's error is returned. A status of 404 is in the group of `on_unsupported` |
 | `[health] enabled` | No target is ever skipped and nothing is remembered. Every request tries the targets in the order of the strategy |
 | `[chunking] enabled` | Text over a target's limit is not split. That target refuses it with `input_too_large` |
+| `[voices] enabled` | No name is an alias. The voice of a request is checked and sent as written |
 | `strategy` left out | It is `ordered`: targets are tried as written, nothing is spread and nothing is measured |
 
 A part that is off does nothing at all: it does not wait, keep anything or skip a call. With

@@ -8,7 +8,7 @@
 //! | --- | --- | --- |
 //! | `model` | yes | A text-to-speech chain, or `provider/model` served on the text-to-speech side |
 //! | `input` | yes, not only whitespace | The text to speak |
-//! | `voice` | yes, not only whitespace | The provider's own voice, passed on as written; a string, or an object `{"id": "<voice>"}` as the OpenAI API writes a custom voice, whose id is passed on |
+//! | `voice` | yes, not only whitespace | The provider's own voice, passed on as written, or the name of a voice alias of the configuration, which the chain replaces by the voice of each target; a string, or an object `{"id": "<voice>"}` as the OpenAI API writes a custom voice, whose id is passed on |
 //! | `response_format` | no | `wav`, `mp3`, `opus`, `flac` or `pcm`, as with OpenAI, and also `ogg`, `webm` and `m4a`; `[server] default_speech_format` when absent |
 //! | `speed` | no | A number from 0.25 to 4.0, passed on to the provider |
 //! | `language` | no | A language code, handed to the provider's adapter: a field of the gateway, not of OpenAI. When the adapter has no place for it, the answer says so in `X-Speakmux-Ignored` |

@@ -5,11 +5,13 @@
 
 mod routing_fake;
 
+use std::sync::Arc;
+
 use routing_fake::{
     FULL, Fake, chain_config, effective, fail, id, ms, ok, ok_after, ordered, outcomes, providers,
     stt_chain, stt_request, tts_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig};
+use speakmux_core::config::ChainKind;
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::ErrorKind;
@@ -21,15 +23,7 @@ async fn a_request_for_the_other_kind_of_chain_is_an_error_and_calls_nothing() {
     let providers = providers(&[("one", &[&a])]);
     let stt = stt_chain(vec![ordered(&["one/m"])], &effective(), &providers);
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["one/voice-model"])]);
-    let tts = Chain::new(
-        "speak",
-        &config,
-        &effective(),
-        &providers,
-        ChunkingConfig::default(),
-        LanguageConfig::default(),
-    )
-    .unwrap();
+    let tts = Chain::new("speak", &config, &effective(), &providers, Arc::default()).unwrap();
 
     let wrong = stt.synthesize(tts_request(), &FULL).await.unwrap_err();
     assert!(
@@ -76,15 +70,7 @@ async fn text_to_speech_goes_through_the_same_loop() {
     let b = Fake::new("b", [ok_after(5)]);
     let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["one/v", "two/w"])]);
-    let chain = Chain::new(
-        "speak",
-        &config,
-        &effective(),
-        &providers,
-        ChunkingConfig::default(),
-        LanguageConfig::default(),
-    )
-    .unwrap();
+    let chain = Chain::new("speak", &config, &effective(), &providers, Arc::default()).unwrap();
     let start = Instant::now();
 
     let routed = chain.synthesize(tts_request(), &FULL).await.unwrap();

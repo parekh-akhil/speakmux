@@ -5,12 +5,14 @@
 mod routing_fake;
 mod routing_speaker;
 
+use std::sync::Arc;
+
 use routing_fake::{
     FULL, chain_config, effective, fail, id, ms, ok, ok_after, ordered, outcomes, step,
 };
 use routing_speaker::{Speaker, built, request};
-use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, Strategy};
-use speakmux_core::routing::chain::{Chain, Providers};
+use speakmux_core::config::{ChainKind, ChunkingConfig, Strategy};
+use speakmux_core::routing::chain::{Chain, GatewaySettings, Providers};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::ErrorKind;
@@ -31,15 +33,7 @@ fn one_step(
 ) -> Chain {
     let steps = vec![step(targets, strategy, deadline_ms)];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    Chain::new(
-        "speak",
-        &config,
-        &effective(),
-        providers,
-        ChunkingConfig::default(),
-        LanguageConfig::default(),
-    )
-    .unwrap()
+    Chain::new("speak", &config, &effective(), providers, Arc::default()).unwrap()
 }
 
 fn cooling(chain: &Chain) -> bool {
@@ -64,8 +58,10 @@ async fn text_needing_more_than_max_pieces_is_refused_for_that_target() {
         &config,
         &effective(),
         &providers,
-        two,
-        LanguageConfig::default(),
+        Arc::new(GatewaySettings {
+            chunking: two,
+            ..GatewaySettings::default()
+        }),
     )
     .unwrap();
     let text = ten();

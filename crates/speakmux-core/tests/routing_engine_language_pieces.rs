@@ -6,9 +6,11 @@
 mod routing_fake;
 mod routing_speaker;
 
+use std::sync::Arc;
+
 use routing_fake::{FULL, chain_config, effective, ok, ordered, outcomes};
 use routing_speaker::{Speaker, request, speaking};
-use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, Strategy};
+use speakmux_core::config::{ChainKind, Strategy};
 use speakmux_core::routing::chain::{Chain, ModelInfo, Providers};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::speech::TtsRequest;
@@ -34,15 +36,7 @@ fn chain(a: &std::sync::Arc<Speaker>, b: &std::sync::Arc<Speaker>) -> Chain {
             },
         );
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(&["a/v", "b/v"])]);
-    Chain::new(
-        "speak",
-        &config,
-        &effective(),
-        &providers,
-        ChunkingConfig::default(),
-        LanguageConfig::default(),
-    )
-    .unwrap()
+    Chain::new("speak", &config, &effective(), &providers, Arc::default()).unwrap()
 }
 
 fn in_language(language: &str) -> TtsRequest {

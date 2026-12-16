@@ -162,7 +162,7 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | --- | --- | --- | --- |
 | `model` | Yes | | A text-to-speech chain or `provider/model` |
 | `input` | Yes | | The text to speak. Not only whitespace |
-| `voice` | Yes | | A voice of the provider, as a string, or as an object `{"id": "<voice>"}` |
+| `voice` | Yes | | A voice of the provider or the name of a [voice alias](configuration.md#voices), as a string, or as an object `{"id": "<voice>"}` |
 | `response_format` | No | `default_speech_format` of `[server]`, which is `wav` unless the configuration changes it | A format of the table below |
 | `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
 | `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
@@ -170,9 +170,11 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
 
 - The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
-  `alloy`. `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have
-  the one you name refuses the request with `unsupported_capability`. When that ends the request, `param`
-  is `voice`.
+  `alloy`, or where the configuration has a voice alias of that name. An alias stands for a voice of
+  each target.
+- `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have the one you
+  name, or that your alias has no voice for, refuses the request with `unsupported_capability`. When
+  that ends the request, `param` is `voice`.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. A target that does
@@ -431,8 +433,6 @@ This was checked with version 3.69.1 of the SDK.
 
 - **Streaming.** A transcript and speech come as one answer. There are no server-sent events, no
   WebSocket and no realtime API. `stream` in a transcription request is ignored.
-- **Voice aliases.** One name that stands for a voice of each provider does not exist yet. In a chain
-  with two providers, the voice of a request fits only the targets that have a voice of that name.
 - **Language detection** by the gateway. Without `language`, the provider decides.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.
 - **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`.

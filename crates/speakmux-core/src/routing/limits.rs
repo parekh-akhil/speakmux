@@ -135,14 +135,19 @@ pub fn check_stt(
 /// Checks a text-to-speech request against `limits` and the target's
 /// `voices`, in this order: that there is text to speak at all, the speech
 /// format against `output_formats`, the language of the request against
-/// `languages`, the voice against `voices`, and the length of the text in
+/// `languages`, the `voice` against `voices`, and the length of the text in
 /// characters against `max_chars`, as [`spoken`] judges it with `chunking`,
 /// the settings of `[chunking]`. The language is checked as [`check_stt`]
 /// checks it, with the settings of `[language]`, `language`.
 ///
-/// `voices` is the list of voices the target offers; `None` or an empty
-/// list means the target lists none and the voice is not checked. Text
-/// exactly at the limit is accepted.
+/// `voice` is the voice the target is to speak in, which need not be the
+/// one `request` names: the request may name an alias. `None` means that
+/// there is none for this target, which is refused even when the target
+/// lists no voices. `voices` is the list of voices the target offers; `None`
+/// or an empty list means the target lists none and a voice is not checked.
+/// Text exactly at the limit is accepted.
+///
+/// Gives back `voice`, the voice to ask the target for.
 ///
 /// # Errors
 ///
@@ -150,16 +155,18 @@ pub fn check_stt(
 /// whitespace, which no target can speak, so the chain stops there; an
 /// `UnsupportedFormat` error when the format is not in a non-empty
 /// `output_formats`, an `UnsupportedLanguage` error when the language is
-/// checked and not listed, an `UnsupportedCapability` error when the voice is
-/// not in a non-empty `voices`, and the error of [`spoken`] when the text is
-/// over `max_chars` and cannot be spoken in pieces.
-pub fn check_tts(
+/// checked and not listed, an `UnsupportedCapability` error when there
+/// is no `voice` or it is not in a non-empty `voices`, and the error of
+/// [`spoken`] when the text is over `max_chars` and cannot be spoken in
+/// pieces.
+pub fn check_tts<'v>(
     limits: &Limits,
     request: &TtsRequest,
+    voice: Option<&'v str>,
     voices: Option<&[Voice]>,
     chunking: &ChunkingConfig,
     language: &LanguageConfig,
-) -> Result<(), ProviderError> {
+) -> Result<&'v str, ProviderError> {
     if request.input.trim().is_empty() {
         return Err(refusal(ErrorKind::InvalidRequest, NO_TEXT));
     }
@@ -168,13 +175,12 @@ pub fn check_tts(
     }
     check_language(limits, request.language.as_deref(), language)?;
     let offered = voices.unwrap_or_default();
-    if !offered.is_empty() && !offered.iter().any(|voice| voice.id == request.voice) {
-        return Err(ProviderError::refused(
-            ErrorKind::UnsupportedCapability,
-            Refusal::UnknownVoice,
-        ));
-    }
-    spoken(limits, request, chunking).map(drop)
+    let voice = voice
+        .filter(|voice| offered.is_empty() || offered.iter().any(|listed| listed.id == *voice))
+        .ok_or_else(|| {
+            ProviderError::refused(ErrorKind::UnsupportedCapability, Refusal::UnknownVoice)
+        })?;
+    spoken(limits, request, chunking).map(|_| voice)
 }
 
 /// How a target with `limits` speaks the text of `request`.

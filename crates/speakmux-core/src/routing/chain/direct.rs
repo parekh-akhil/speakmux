@@ -2,8 +2,9 @@
 //! of a chain.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use super::{Chain, ChainBuildError, Providers};
+use super::{Chain, ChainBuildError, GatewaySettings, Providers};
 use crate::config::{ChainConfig, ChainKind, Config, Effective, StepConfig, Strategy, TargetRef};
 use crate::manifest::{Kind, Model};
 use crate::routing::limits::Limits;
@@ -73,8 +74,8 @@ impl Direct {
 /// the name of one. Each direct chain has one step with one written target,
 /// `entry/model`, which stands for one target per key of the entry, ordered
 /// by the entry's strategy; its deadline is `direct_deadline_ms` of
-/// `[server]`, and its routing sections and its `[chunking]` and `[language]`
-/// settings are the gateway's. Its target has the limits of its
+/// `[server]`, and its routing sections and its [`GatewaySettings`] are the
+/// gateway's. Its target has the limits of its
 /// [`ModelInfo`], whatever `providers` knows of the same model and side, and
 /// the voices `providers` knows for the model ([`Providers::load_voices`]).
 ///
@@ -101,6 +102,7 @@ pub fn build_direct(
         health: config.health,
         latency: config.latency,
     };
+    let settings = Arc::new(GatewaySettings::from(config));
     let known = knowing(providers, models);
     let mut chains: BTreeMap<String, Direct> = BTreeMap::new();
     let mut errors = Vec::new();
@@ -112,14 +114,7 @@ pub fn build_direct(
             };
             let name = target.to_string();
             let table = table(model.kind, config.server.direct_deadline_ms, target);
-            match Chain::new(
-                &name,
-                &table,
-                &effective,
-                &known,
-                config.chunking,
-                config.language.clone(),
-            ) {
+            match Chain::new(&name, &table, &effective, &known, Arc::clone(&settings)) {
                 Ok(chain) => {
                     *chains.entry(name).or_default().slot(model.kind) = Some(chain);
                 }
