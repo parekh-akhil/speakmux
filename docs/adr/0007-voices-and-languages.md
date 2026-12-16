@@ -8,8 +8,9 @@ This record replaces two sentences of [record 0006](0006-http-server-and-public-
 the last paragraph of its Context, and its last point under Consequences. Both
 say that a voice is passed on as written and a language only when the caller
 sends one, until a later plan adds aliases and detection. This is that plan.
-The rest of 0006 stands, and where it speaks of `language` (point 7) this
-record narrows it (see point 3).
+The rest of 0006 stands. Where it speaks of `language` (point 7) this record
+narrows it (see point 3), and it adds a field to the answer of
+`GET /v1/audio/voices` (see point 1).
 
 ## Context
 
@@ -69,6 +70,10 @@ enabled = true                # the default
 - With `[voices] enabled = false` no name is an alias, and every voice is
   passed on as written. A `default_voice` (point 2) is then passed on as
   written as well.
+- `GET /v1/audio/voices?model=` gains a field `aliases` beside `data`: the
+  names of the aliases that at least one target of the `model` has a voice
+  for, sorted. `data` stays as record 0006 (point 3) has it. `aliases` is empty
+  when aliases are off or none applies.
 
 The design differs here in three ways.
 
@@ -78,9 +83,11 @@ The design differs here in three ways.
   that a target did not know with the step's default. That would answer in a
   voice the client did not ask for, and say nothing. The chain now passes the
   voice on as written, and the target that lacks it refuses.
-- It let a chain's voice list return the aliases. This record does not touch
-  `GET /v1/audio/voices`: it still lists the voices of each target. Listing
-  aliases is not decided here.
+- It said that `GET /v1/audio/voices?model=<chain>` returns the aliases, and
+  that a `provider/model` returns the provider's voices. The voices of a chain
+  are those of each of its targets, as record 0006 has built them, and that
+  stays. The aliases are a separate field, `aliases`, so that a client can
+  tell a name it may send from a voice a provider lists.
 
 ### 2. Default voice
 
@@ -121,12 +128,22 @@ gujarati = "gu"
 - The known script names are `arabic`, `bengali`, `devanagari`, `gujarati`,
   `gurmukhi`, `kannada`, `malayalam`, `odia`, `tamil`, `telugu`. Only the two
   above are on by default. Writing the table replaces the default.
-- A language code in the configuration is 2 to 35 characters: ASCII letters,
-  digits and single `-`, starting with a letter. A configuration with another
-  code does not load.
-- A `language` sent by a client is not checked for form. One that matches
-  nothing selects nothing: no chain of `languages` (point 5), no voice of an
-  alias. It is refused only by a model that lists its languages (point 4).
+- A language code in the configuration is parts joined by a single `-`, at
+  most 35 characters in all. The first part is 2 to 8 ASCII letters. Each later
+  part is 1 to 8 ASCII letters or digits. So there is no leading, trailing or
+  double hyphen. A configuration with another code does not load.
+- A `language` sent by a client is not checked for form and is not refused for
+  it. One that matches nothing selects nothing: no chain of `languages`
+  (point 5), no voice of an alias. It is refused only by a model that lists
+  its languages (point 4).
+- `X-Speakmux-Language` and the log show a language only when it has the form
+  of a configuration code. Otherwise the header is left out, and the log line
+  has the same stand-in the gateway uses for a model it does not show,
+  `(model not shown)`. A secret pasted into the wrong field must not reach a
+  header or a log. Record 0006 says the same for model names. The rule is a
+  guess from the shape, not a proof: a short secret of 35 characters or fewer,
+  made of parts of at most 8 letters and digits, has the form of a code and
+  would be shown.
 - Codes are compared without regard to case, first whole (`hi-IN`), then by the
   first part (`hi`). This holds for aliases, for `languages` and for the
   manifest lists.
@@ -186,7 +203,8 @@ ar = "speak_arabic"
 - A `provider/model` named directly has no variants. Aliases, detection and
   `enforce` hold for it.
 - The answer has `X-Speakmux-Language` with the language that was used, when
-  there is one. The log line has the language and the chain that ran.
+  there is one and it has the form of a code (point 3). The log line has the
+  language, under the same condition, and the chain that ran.
 
 ## Options turned down
 
@@ -251,7 +269,10 @@ ar = "speak_arabic"
   chains for these languages work, and the first real provider for them is
   later work. The live run uses Arabic, which Groq has.
 - A `language` that a client sends is not checked for form. A wrong one costs
-  the client the chain, the voice and the check it would have had.
+  the client the chain, the voice and the check it would have had. It is
+  passed to the adapter as sent, but a value that is not shaped like a code is
+  never shown in a header or a log line. One that is shaped like a code is
+  shown, so a short secret of that shape pasted there would be.
 - A change to the aliases, the scripts or the chains takes effect when the
   server is started again, as all configuration does (record 0006, point 1).
 
@@ -261,4 +282,3 @@ ar = "speak_arabic"
   detection marked `done` in a manifest.
 - Finding a language from words, and choosing a language for each sentence.
 - Speech in Hindi or Gujarati from a real provider.
-- Whether `GET /v1/audio/voices` should list the aliases of a chain.
