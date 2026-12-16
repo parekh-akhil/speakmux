@@ -192,8 +192,9 @@ chunking off it refuses such text with `input_too_large`.
 
 On 2026-12-15 a text of 240 characters was sent end to end to the English
 model. It was spoken in two pieces and came back as one file of 16.4 seconds.
-That the audio holds all of the text was not checked. The capability is still
-`planned`, because it has no conformance test and no recording for Groq.
+On 2026-12-16 the audio of such a text was transcribed back and matched the
+text word for word. That is one run with one short text. The capability is
+still `planned`, because it has no conformance test and no recording for Groq.
 
 The adapter alone does not split text or check its length. Groq did not reject
 a longer request on 2026-12-11. A request with 240 characters was sent three

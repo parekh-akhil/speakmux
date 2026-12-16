@@ -148,8 +148,9 @@ What does not exist yet:
 
 What is not verified:
 
-- That the audio of text spoken in pieces holds all of the text. A text of 240 characters came back
-  from Groq in two pieces as one file; nobody has compared the audio with the text.
+- Long text beyond one short check. On 2026-12-16 an English text of 240 characters was spoken by Groq
+  in two pieces, and the joined audio, transcribed back, matched the text word for word. Longer texts
+  and other languages have not been compared.
 - The routing defaults (waits, cooldowns, the weight of the latency average). They are starting
   values and are not tuned against real traffic.
 
