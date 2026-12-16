@@ -8,7 +8,9 @@ use speakmux_core::config::{ChainKind, Config, ProviderEntry, load};
 use speakmux_core::routing::chain::{ModelInfo, build_direct};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::target::TargetId;
-use speakmux_providers::registry::{RegistryErrorKind, direct_models, manifest, models, targets};
+use speakmux_providers::registry::{
+    RegistryErrorKind, direct_models, lists, manifest, models, targets,
+};
 
 fn config(text: &str) -> Config {
     load(text, "config.toml").unwrap()
@@ -254,4 +256,18 @@ fn the_direct_chains_of_a_configuration() {
     assert!(direct["groq/whisper-large-v3"].tts.is_none());
     assert!(direct["local/m"].stt.is_some() && direct["local/m"].tts.is_some());
     assert_eq!(whisper.deadline(), config.server.direct_deadline());
+}
+
+/// Whether a manifest lists a model is asked for one side; a kind that
+/// lists no models, and one no adapter has, say nothing of any model.
+#[test]
+fn a_manifest_says_whether_it_lists_a_model_for_a_side() {
+    let groq = |side, model| lists("groq", side, model);
+
+    assert_eq!(groq(ChainKind::Stt, "whisper-large-v3"), Some(true));
+    assert_eq!(groq(ChainKind::Tts, "whisper-large-v3"), Some(false));
+    assert_eq!(groq(ChainKind::Stt, "whisper"), Some(false));
+    for kind in ["openai_compatible", "no-such-kind"] {
+        assert_eq!(lists(kind, ChainKind::Stt, "whisper"), None);
+    }
 }

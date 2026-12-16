@@ -24,13 +24,26 @@ use crate::write_timeout::WriteTimeout;
 /// not about one connection, such as too many open files.
 const AFTER_ACCEPT_ERROR: Duration = Duration::from_secs(1);
 
+/// The most bytes the request line and the headers of a request may have,
+/// 64 KiB: a client that sends more without ending them gets a bare 431 and
+/// its connection is closed. They are held in memory before a key is
+/// checked, so this bounds what a client without one can fill. Without it
+/// the limit is hyper's read buffer, about 400 KiB for each connection. A
+/// request with a long token, a few KiB, is far below it.
+///
+/// It is a limit on the headers and not on the read buffer
+/// (`max_buf_size`), because bodies are read through that buffer too: one of
+/// 64 KiB made uploads about three times slower.
+const MAX_HEADER_BYTES: usize = 64 * 1024;
+
 /// Serves `router` on `listener`, with the time limits of `server`, until
 /// `shutdown` completes.
 ///
 /// Each connection is served over HTTP/1.1; one whose request headers have
 /// not all arrived within `header_read_timeout_ms` is closed, and so is one
 /// that sends nothing for that long, before its first request or between
-/// two (the idle time of keep-alive). One whose client does not read its
+/// two (the idle time of keep-alive). One that sends 64 KiB without ending
+/// its request headers gets a bare 431 and is closed. One whose client does not read its
 /// answers is closed once a write has made no progress for
 /// `write_timeout_ms`.
 ///
@@ -145,6 +158,7 @@ async fn connection(
     let mut builder = http1::Builder::new();
     builder
         .timer(TokioTimer::new())
+        .max_header_size(MAX_HEADER_BYTES)
         .header_read_timeout(limits.header_read);
     let service = TowerToHyperService::new(router);
     let stream = TokioIo::new(WriteTimeout::new(stream, limits.write));

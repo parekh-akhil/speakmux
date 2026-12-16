@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 
-use speakmux_core::config::{Config, ConfigError, SecretSource, ServerConfig, load};
+use speakmux_core::config::{Config, ConfigError, Position, SecretSource, ServerConfig, load};
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
 use speakmux_providers::registry::{direct_models, targets};
 use tokio::net::TcpListener;
@@ -53,7 +53,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
     let providers = targets(&config, env)
         .map_err(|errors| refused(name, errors))?
         .providers();
-    let direct = direct_models(&config).map_err(|errors| refused(name, errors))?;
+    let direct = direct_models(&config).map_err(|errors| refused_at(name, errors.placed(text)))?;
     let keys = gateway_keys(&config, env, name)?;
     Ok(Checked {
         config,
@@ -172,6 +172,20 @@ fn refused_config(mut errors: Vec<ConfigError>) -> ServeError {
     errors.sort_by_key(|error| error.position);
     ServeError::Refused {
         problems: errors.iter().map(ToString::to_string).collect(),
+    }
+}
+
+/// Problems with their place in the file, when that is known, printed as
+/// [`refused_config`] prints those of the configuration and in the same
+/// order.
+fn refused_at<E: Display>(file: &str, mut errors: Vec<(Option<Position>, E)>) -> ServeError {
+    errors.sort_by_key(|(position, _)| *position);
+    let line = |(position, error): (Option<Position>, E)| match position {
+        Some(at) => format!("{file}:{}:{}: {error}", at.line, at.column),
+        None => format!("{file}: {error}"),
+    };
+    ServeError::Refused {
+        problems: errors.into_iter().map(line).collect(),
     }
 }
 

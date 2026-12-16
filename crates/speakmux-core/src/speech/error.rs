@@ -27,6 +27,29 @@ pub enum ErrorKind {
     Upstream,
 }
 
+/// Why the gateway itself did not send a request to a target. It is fixed
+/// text: nothing of it comes from a provider or from the request, so a log
+/// may always hold it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// The target lists its voices, and the voice of the request is not
+    /// among them.
+    UnknownVoice,
+    /// Any other reason, in words.
+    Other(&'static str),
+}
+
+impl Refusal {
+    /// The reason in words.
+    #[must_use]
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::UnknownVoice => "the voice is not one this target offers",
+            Self::Other(reason) => reason,
+        }
+    }
+}
+
 /// The one error type every provider adapter returns.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{message}")]
@@ -35,6 +58,7 @@ pub struct ProviderError {
     message: String,
     status: Option<u16>,
     retry_after: Option<Duration>,
+    refusal: Option<Refusal>,
 }
 
 impl ProviderError {
@@ -47,6 +71,17 @@ impl ProviderError {
             message: message.into(),
             status: None,
             retry_after: None,
+            refusal: None,
+        }
+    }
+
+    /// An error of `kind` for a request the gateway itself did not send,
+    /// with the reason as its message. Use [`new`](Self::new) for an error
+    /// that came of a call: its text may be the provider's.
+    pub fn refused(kind: ErrorKind, refusal: Refusal) -> Self {
+        Self {
+            refusal: Some(refusal),
+            ..Self::new(kind, refusal.reason())
         }
     }
 
@@ -75,6 +110,13 @@ impl ProviderError {
     /// otherwise. It is what `Display` prints.
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// Why the gateway did not send the request, when it did not
+    /// ([`refused`](Self::refused)). `None` for an error that came of a
+    /// call.
+    pub fn refusal(&self) -> Option<Refusal> {
+        self.refusal
     }
 
     /// The HTTP status the provider answered with, if any.

@@ -15,7 +15,8 @@ use crate::speech::ProviderError;
 ///
 /// A failed attempt keeps its error, for a log: its HTTP status
 /// ([`status`](Self::status)) and its message
-/// ([`provider_message`](Self::provider_message)). `Debug` shows the status
+/// ([`provider_message`](Self::provider_message), or
+/// [`refusal`](Self::refusal) when the request was not sent). `Debug` shows the status
 /// and never the message, and two attempts are equal when their target,
 /// outcome, latency and status are.
 #[derive(Clone)]
@@ -63,16 +64,28 @@ impl Attempt {
         self.error.as_ref().and_then(ProviderError::status)
     }
 
-    /// The message of a failed attempt's error: the provider's own text when
-    /// the provider answered with an error, the gateway's fixed text for a
-    /// cut, a refusal or an answer that could not be used. `None` for an
-    /// answer.
+    /// Why the gateway itself did not send the request to the target: fixed
+    /// text that holds nothing of a provider or of the request, for any log.
+    /// `None` when it was sent.
+    #[must_use]
+    pub fn refusal(&self) -> Option<&'static str> {
+        let refusal = self.error.as_ref().and_then(ProviderError::refusal)?;
+        Some(refusal.reason())
+    }
+
+    /// The message of the error of a call that failed: the provider's own
+    /// text when the provider answered with an error, the gateway's fixed
+    /// text for a cut or an answer that could not be used. `None` for an
+    /// answer and for a refusal, whose text is [`refusal`](Self::refusal).
     ///
     /// A provider's text may name accounts, hosts or other users: it is for
     /// a log whose operator asked for it, and for nothing else.
     #[must_use]
     pub fn provider_message(&self) -> Option<&str> {
-        self.error.as_ref().map(ProviderError::message)
+        self.error
+            .as_ref()
+            .filter(|error| error.refusal().is_none())
+            .map(ProviderError::message)
     }
 }
 
@@ -152,9 +165,13 @@ pub enum ChainError {
     /// `provider_auth`, and so on. The request ends with that code. A
     /// refusal is no call and does not count against the code; a call cut
     /// by a deadline counts as `provider_timeout`.
+    ///
+    /// Also when no call was made because the key of every target that could
+    /// be sent the request is set aside as rejected: the request ends with
+    /// `provider_auth`, as the one whose calls found the keys rejected did.
     AllFailed {
         /// The error of the last call that failed, whose code every failed
-        /// call had.
+        /// call had; with no call, an error of kind `Auth` with fixed text.
         error: ProviderError,
         /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,
@@ -162,9 +179,7 @@ pub enum ChainError {
     /// Every target that could be tried was tried, and each failed or was
     /// refused, with at least one call among them, and the failed calls do
     /// not share one code that may end the request (see
-    /// [`AllFailed`](Self::AllFailed)); or no target could be tried at all.
-    /// In the second case `attempts` is empty: every target is set aside
-    /// because its provider rejected its key.
+    /// [`AllFailed`](Self::AllFailed)).
     Exhausted {
         /// Every call made and every target refused, in order.
         attempts: Vec<Attempt>,
@@ -266,14 +281,16 @@ impl fmt::Display for ChainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Stopped { error, .. } | Self::Refused { error, .. } => write!(f, "{error}"),
+            Self::AllFailed { error, attempts } if !called(attempts, error) => {
+                write!(f, "no target of the chain could be called: {error}")
+            }
             Self::AllFailed { error, attempts } => {
                 write!(f, "every call failed with {}: ", error.code())?;
                 list(attempts, f)
             }
-            Self::Exhausted { attempts } if attempts.is_empty() => f.write_str(
-                "no target of the chain could be tried: every key was rejected by its provider \
-                 and is set aside",
-            ),
+            Self::Exhausted { attempts } if attempts.is_empty() => {
+                f.write_str("no target of the chain could be tried")
+            }
             Self::Exhausted { attempts } => {
                 f.write_str("every target of the chain failed: ")?;
                 list(attempts, f)
@@ -302,6 +319,15 @@ impl std::error::Error for ChainError {
             | Self::WrongKind { .. } => None,
         }
     }
+}
+
+/// Whether `attempts` has a failed call with the code of `error`, the error
+/// of an [`AllFailed`](ChainError::AllFailed): without one no call was made,
+/// and `error` holds fixed text.
+fn called(attempts: &[Attempt], error: &ProviderError) -> bool {
+    attempts
+        .iter()
+        .any(|attempt| attempt.outcome == Err(error.code()))
 }
 
 /// Writes each attempt as `<target>: <code>`, with `, ` between two. A

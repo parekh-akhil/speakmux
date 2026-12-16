@@ -164,6 +164,34 @@ async fn a_voice_object_is_passed_on_as_its_id() {
     gateway.stop().await.unwrap();
 }
 
+/// The gateway of [`gateway`] with Groq's adapter, sending to `provider`, as
+/// its entry `local`.
+async fn start_groq(provider: &MockServer) -> Running {
+    start_groq_text(provider, &gateway(&provider.uri(), 1_048_576, "")).await
+}
+
+/// [`start_groq`] with `model` as a text-to-speech model of the entry.
+async fn start_groq_model(provider: &MockServer, model: &str) -> Running {
+    let text = gateway(&provider.uri(), 1_048_576, "");
+    let with_model = text.replace("tts_models = [", &format!("tts_models = [\"{model}\", "));
+    assert_ne!(text, with_model);
+    start_groq_text(provider, &with_model).await
+}
+
+async fn start_groq_text(provider: &MockServer, text: &str) -> Running {
+    let base_url = reqwest::Url::parse(&format!("{}/v1", provider.uri())).unwrap();
+    let context = ProviderContext::new(http_client().unwrap(), Credential::new("zq-key".into()));
+    let adapter = Arc::new(groq::provider_at(base_url, context));
+    let groq = Provider {
+        stt: Some(adapter.clone()),
+        tts: Some(adapter),
+    };
+    start_text(text, |providers| {
+        providers.with("local", Strategy::Ordered, vec![groq])
+    })
+    .await
+}
+
 /// `instructions` go to an `openai_compatible` target as sent, and the
 /// answer names nothing ignored.
 #[tokio::test]
@@ -190,17 +218,7 @@ async fn instructions_are_passed_on_to_a_target_that_takes_them() {
 #[tokio::test]
 async fn instructions_a_target_cannot_use_are_ignored_and_the_answer_says_so() {
     let provider = speaking(Duration::ZERO).await;
-    let base_url = reqwest::Url::parse(&format!("{}/v1", provider.uri())).unwrap();
-    let context = ProviderContext::new(http_client().unwrap(), Credential::new("zq-key".into()));
-    let adapter = Arc::new(groq::provider_at(base_url, context));
-    let groq = Provider {
-        stt: Some(adapter.clone()),
-        tts: Some(adapter),
-    };
-    let gateway = start_with(&provider, |providers| {
-        providers.with("local", Strategy::Ordered, vec![groq])
-    })
-    .await;
+    let gateway = start_groq(&provider).await;
     let body = json!({ "model": "speak", "input": "Hi.", "voice": "troy",
                        "instructions": "Speak softly." });
 
@@ -223,6 +241,69 @@ async fn instructions_a_target_cannot_use_are_ignored_and_the_answer_says_so() {
     assert_eq!(sent.len(), 2);
     assert!(sent[0].get("instructions").is_none(), "{}", sent[0]);
     gateway.stop().await.unwrap();
+}
+
+/// Neither adapter has a place for `language` in its request: the answer
+/// names it as ignored, after `instructions` when both are. An empty one
+/// counts as not sent.
+#[tokio::test]
+async fn a_language_the_adapter_does_not_use_is_named_as_ignored() {
+    let provider = speaking(Duration::ZERO).await;
+    let both = Some("instructions, language");
+    let cases = [
+        (start(&provider).await, Some("language")),
+        (start_groq(&provider).await, both),
+    ];
+
+    for (gateway, with_instructions) in cases {
+        for (language, instructions, expected) in [
+            ("en", "", Some("language")),
+            ("en", "Speak softly.", with_instructions),
+            ("", "", None),
+        ] {
+            let body = json!({ "model": "speak", "input": "Hi.", "voice": "troy",
+                               "language": language, "instructions": instructions });
+            let response = say(&gateway, &body).await;
+            assert_eq!(response.status().as_u16(), 200);
+            let ignored = header(&response, "x-speakmux-ignored");
+            assert_eq!(ignored.as_deref(), expected, "{body}");
+        }
+        gateway.stop().await.unwrap();
+    }
+    for sent in spoken(&provider).await {
+        assert!(sent.get("language").is_none(), "{sent}");
+    }
+}
+
+/// A voice the target does not list is named as the field at fault, with
+/// the place that lists the voices; the voice itself is not repeated. A
+/// speed the target does not have has the same code and names no field.
+#[tokio::test]
+async fn a_voice_the_model_does_not_offer_is_named_as_the_field_at_fault() {
+    let provider = speaking(Duration::ZERO).await;
+    let model = "canopylabs/orpheus-v1-english";
+    let adapter = start_groq_model(&provider, model).await;
+    let name = format!("local/{model}");
+    let unknown_voice = json!({ "model": name, "input": "Hi.", "voice": "zq-nobody" });
+    let with_speed = json!({ "model": name, "input": "Hi.", "voice": "troy", "speed": 2.0 });
+
+    let voice = say(&adapter, &unknown_voice).await;
+    let voice = error_answer(voice, 400, "unsupported_capability").await;
+    let speed = say(&adapter, &with_speed).await;
+    let speed = error_answer(speed, 400, "unsupported_capability").await;
+
+    assert_eq!(voice["error"]["param"], "voice");
+    assert_eq!(
+        voice["error"]["message"],
+        "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices"
+    );
+    assert_eq!(speed["error"]["param"], Value::Null);
+    assert_eq!(
+        speed["error"]["message"],
+        "the model does not offer what the request asks for"
+    );
+    assert!(spoken(&provider).await.is_empty());
+    adapter.stop().await.unwrap();
 }
 
 /// A text-to-speech provider that keeps every request it is sent.

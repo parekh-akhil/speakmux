@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use speakmux_core::config::{
     ChainKind, Config, ConfigErrorKind, Position, ProcessEnv, ProviderEntry, SecretSource,
-    TargetRef, load, model_positions, provider_positions, target_positions,
+    TargetRef, load, provider_positions, target_positions,
 };
 use speakmux_providers::registry::{self, RegistryErrorKind, Sides};
 
@@ -155,23 +155,12 @@ fn model_problems(config: &Config, text: &str) -> Vec<Problem> {
     let Err(errors) = registry::direct_models(config) else {
         return Vec::new();
     };
-    let models = |side| model_positions(text, side);
-    let (stt, tts) = (models(ChainKind::Stt), models(ChainKind::Tts));
-    let entries = provider_positions(text);
-    let mut problems = Vec::new();
-    for error in errors {
-        let Some(name) = error.entry() else { continue };
-        if error.kind() == RegistryErrorKind::UnknownKind {
-            continue;
-        }
-        let at = match error.model() {
-            Some((ChainKind::Stt, place)) => stt.get(name).and_then(|models| models.get(place)),
-            Some((ChainKind::Tts, place)) => tts.get(name).and_then(|models| models.get(place)),
-            None => entries.get(name),
-        };
-        problems.push((at.copied(), error.to_string()));
-    }
-    problems
+    errors
+        .placed(text)
+        .into_iter()
+        .filter(|(_, error)| error.kind() != RegistryErrorKind::UnknownKind)
+        .map(|(at, error)| (at, error.to_string()))
+        .collect()
 }
 
 /// The targets a chain cannot use: each target whose provider entry is of a

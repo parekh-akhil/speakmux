@@ -118,6 +118,22 @@ pub(super) fn known(kind: &str) -> Vec<ModelInfo> {
     })
 }
 
+/// Whether the manifest of `kind` lists `model` for the side `side`. `None`
+/// when that says nothing of the model: no adapter has the kind, or its
+/// manifest lists no models of its own (`openai_compatible`).
+///
+/// A target of a chain may name a model the manifest does not list: the
+/// provider may have it all the same. It has no limits then.
+#[must_use]
+pub fn lists(kind: &str, side: ChainKind, model: &str) -> Option<bool> {
+    let known = known(kind);
+    let listed = || {
+        let same = |listed: &ModelInfo| listed.kind == side && listed.id == model;
+        known.iter().any(same)
+    };
+    (!known.is_empty()).then(listed)
+}
+
 /// Whether `manifest` lists no models of its own.
 fn lists_no_models(manifest: &Manifest) -> bool {
     manifest

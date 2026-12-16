@@ -40,7 +40,11 @@
 //! One line is logged for each request and one for each of its attempts
 //! through `tracing` ([`log`]); the binary chooses where they go.
 //!
-//! # Time limits
+//! # Limits of a connection
+//!
+//! A request that is not valid HTTP gets a bare 400, and one whose headers
+//! come to 64 KiB a bare 431, from the connection itself: such an answer has
+//! no body and no routing header, and no line in the log.
 //!
 //! No client can hold a connection for ever: a connection whose request
 //! headers have not all arrived within `header_read_timeout_ms` is closed
@@ -113,6 +117,10 @@ pub enum ServeError {
     },
 }
 
+/// What the message of [`ServeError::Bind`] adds when the address is in use.
+const ADDRESS_IN_USE: &str =
+    "; another program may use the address: stop it, or change `listen` in `[server]`";
+
 impl fmt::Display for ServeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -121,10 +129,16 @@ impl fmt::Display for ServeError {
                 file,
                 listen,
                 source,
-            } => write!(
-                f,
-                "{file}: the server could not listen on `{listen}`: {source}"
-            ),
+            } => {
+                write!(
+                    f,
+                    "{file}: the server could not listen on `{listen}`: {source}"
+                )?;
+                if source.kind() == io::ErrorKind::AddrInUse {
+                    f.write_str(ADDRESS_IN_USE)?;
+                }
+                Ok(())
+            }
         }
     }
 }

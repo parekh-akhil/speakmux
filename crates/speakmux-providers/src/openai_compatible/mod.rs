@@ -15,7 +15,7 @@ mod tts;
 
 use bytes::Bytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
-use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
+use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError, Refusal};
 use url::Url;
 
 pub use options::{Capability, VendorOptions};
@@ -108,15 +108,18 @@ fn endpoint(base_url: &Url, rest: &str) -> Url {
 /// transport failure that a retry might cure. Both messages are fixed text.
 fn bearer(credential: &str) -> Result<HeaderValue, ProviderError> {
     if credential.is_empty() {
-        return Err(ProviderError::new(
+        return Err(ProviderError::refused(
             ErrorKind::Auth,
-            "no credential is set for this provider, so nothing was sent",
+            Refusal::Other("no credential is set for this provider, so nothing was sent"),
         ));
     }
     let mut value = HeaderValue::from_str(&format!("Bearer {credential}")).map_err(|_| {
-        ProviderError::new(
+        ProviderError::refused(
             ErrorKind::Auth,
-            "the credential cannot be sent: it holds a character that is not allowed in a header",
+            Refusal::Other(
+                "the credential cannot be sent: it holds a character that is not allowed in a \
+                 header",
+            ),
         )
     })?;
     value.set_sensitive(true);

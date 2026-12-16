@@ -13,7 +13,8 @@
 //! that a configuration can be checked where its secrets are not set.
 //! [`manifest`] gives the manifest of a kind, [`models`] the models a
 //! provider entry may serve directly, with their limits, and
-//! [`direct_models`] those of every entry of a configuration.
+//! [`direct_models`] those of every entry of a configuration; [`lists`] says
+//! whether a manifest lists a model.
 
 #[path = "registry_error.rs"]
 mod error;
@@ -36,7 +37,7 @@ use crate::groq;
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
-pub use models::{direct_models, manifest, models};
+pub use models::{direct_models, lists, manifest, models};
 pub use targets::{Targets, targets};
 
 /// How the adapter of a kind is built, which is also what the kind makes of

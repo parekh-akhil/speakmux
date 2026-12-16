@@ -27,6 +27,7 @@ const GATEWAY_KEY: &str = "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY";
 const SECRET: &str = "sk-check-config-secret-0123456789";
 
 const GOLDEN: &str = include_str!("fixtures/check_config/valid.report.txt");
+const UNLISTED: &str = include_str!("fixtures/check_config/unlisted_model.report.txt");
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/check_config")
@@ -90,6 +91,22 @@ fn a_valid_file_prints_the_report_and_exits_with_zero() {
         "line endings are `\\n` everywhere"
     );
     assert!(ran.stdout.ends_with('\n') && !ran.stdout.ends_with("\n\n"));
+}
+
+/// A chain may name a model that the manifest of the provider's kind does
+/// not list: the provider may have it all the same. The report warns of each
+/// once per chain, does not show one that may be a key, and the exit code
+/// stays 0.
+#[test]
+fn a_model_the_manifest_does_not_list_is_a_warning() {
+    let ran = check("unlisted_model.toml", &[VARIABLES[0], VARIABLES[2]]);
+
+    assert_eq!(ran.stderr, "");
+    assert_eq!(ran.stdout, UNLISTED.replace("\r\n", "\n"));
+    assert_eq!(ran.code, Some(0));
+    assert_eq!(ran.stdout.matches("Warning: ").count(), 3);
+    assert!(!ran.stdout.contains("gsk_"), "{}", ran.stdout);
+    assert!(!golden().contains("Warning"));
 }
 
 /// The configuration page shows how the report starts. What it shows is

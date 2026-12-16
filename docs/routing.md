@@ -273,8 +273,9 @@ A request comes in 10 seconds later.
 
 While every target is cooling down, each request makes that one try.
 
-If only rejected keys are left, no call is made at all, and the request ends with
-`chain_exhausted` and an empty list of attempts.
+If only rejected keys are left, no call is made at all, and the request ends with `provider_auth`, like
+the request that found the keys rejected. A target that refuses the request by its
+[limits](#limits-and-refusals) changes nothing about that.
 
 ## Limits and refusals
 
@@ -306,7 +307,9 @@ larger body gets 413 before any chain is asked.
 - A refusal says nothing about the provider. It starts no cooldown, does not change a latency, is not
   retried and does not move a round robin of keys.
 - When no target was called and one refused the request, the answer is the code of the first refusal,
-  for example 413 `input_too_large`.
+  for example 413 `input_too_large`. When the others are set aside for a rejected key, it is
+  `provider_auth`.
+- The line of the refusal in the log says which limit it was.
 - The languages a model knows are not checked.
 
 ## Long text
@@ -359,11 +362,11 @@ separately.
 | --- | --- |
 | The request is not of the chain's kind | `chain_kind_mismatch` |
 | A target failed or refused the request, and the fallback rule did not let the chain move on | The code of that failure, such as `provider_auth` or `invalid_request` |
+| No target was called, because the key of every target that could be sent the request was rejected lately | `provider_auth` |
 | No target was called, and one refused the request by its limits | The code of the first refusal, such as `input_too_large` |
 | The chain's deadline passed | `provider_timeout` |
 | Every call failed with the same code, other than `invalid_request` | That code, such as `provider_quota` |
 | The calls failed with different codes, or all with `invalid_request` | `chain_exhausted` |
-| Every key was rejected lately, so none could be tried | `chain_exhausted`, with an empty list of attempts |
 
 The first row that fits holds. [api.md](api.md#errors) has the HTTP status of each code and what a
 client should do. The message of an answer is fixed text. It holds no key, no address and no text from

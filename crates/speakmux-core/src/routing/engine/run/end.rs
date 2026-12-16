@@ -2,9 +2,15 @@
 //! when every target is cooling down, and the error the request ends with.
 
 use super::Run;
+use crate::routing::health::{Cause, State};
 use crate::routing::pick::Pick;
 use crate::routing::trace::{ChainError, Routed};
 use crate::speech::{ErrorKind, ProviderError};
+
+/// The error of a request no target was called for, because the keys that
+/// could serve it were rejected before.
+const REJECTED_KEYS: &str = "every key that could serve the request was rejected by its provider \
+                             and is set aside";
 
 /// What the failed calls of a request have in common: a call cut by a
 /// deadline, and a target that failed between its pieces or whose pieces
@@ -90,13 +96,37 @@ impl<'a, P, T> Run<'a, P, T> {
             .map(|skipped| skipped.pick)
     }
 
+    /// Whether no call was made because the key of every target that could
+    /// be sent the request is set aside as rejected.
+    fn only_rejected_keys(&self) -> bool {
+        let rejected = |state: State| {
+            matches!(
+                state,
+                State::CoolingDown {
+                    cause: Cause::Auth,
+                    ..
+                }
+            )
+        };
+        !self.called
+            && !self.skipped.is_empty()
+            && self.skipped.iter().all(|skipped| rejected(skipped.state))
+    }
+
     /// The error of a request that got no answer and was not stopped, the
-    /// first that holds of: no call was made, so every attempt is a refusal
-    /// by the limits and the first refusal ends the request; the chain's
-    /// deadline has passed; every failed call failed with one code that may
-    /// end a request; and otherwise the chain is exhausted.
+    /// first that holds of: no call was made and only rejected keys are
+    /// left, which ends the request as the calls that found them rejected
+    /// did; no call was made, so every attempt is a refusal by the limits
+    /// and the first refusal ends the request; the chain's deadline has
+    /// passed; every failed call failed with one code that may end a
+    /// request; and otherwise the chain is exhausted.
     fn out(self) -> ChainError {
+        let only_rejected_keys = self.only_rejected_keys();
         let attempts = self.attempts;
+        if only_rejected_keys {
+            let error = ProviderError::new(ErrorKind::Auth, REJECTED_KEYS);
+            return ChainError::AllFailed { error, attempts };
+        }
         if !self.called
             && let Some(error) = self.refused
         {

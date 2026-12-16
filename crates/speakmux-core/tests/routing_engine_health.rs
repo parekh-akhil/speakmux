@@ -111,30 +111,28 @@ async fn a_rejected_key_is_never_the_one_tried() {
     assert_eq!(rejected.calls(), 1);
 }
 
-/// When only rejected keys are left the chain is exhausted without a
-/// call.
+/// When only rejected keys are left the request ends as the one that found
+/// them rejected did, without a call.
 #[tokio::test(start_paused = true)]
-async fn only_rejected_keys_left_is_chain_exhausted_without_a_call() {
+async fn only_rejected_keys_left_is_provider_auth_without_a_call() {
     let a = Fake::new("a", [fail(ErrorKind::Auth)]);
     let b = Fake::new("b", [fail(ErrorKind::Auth)]);
     let providers = providers(&[("one", &[&a]), ("two", &[&b])]);
     let steps = vec![ordered(&["one/m"]), ordered(&["two/m"])];
     let chain = stt_chain(steps, &effective(), &providers);
-    fail_all(&chain).await;
+    let first = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
     let start = Instant::now();
 
-    let exhausted = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+    let ended = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
 
-    assert!(
-        matches!(&exhausted, ChainError::Exhausted { attempts } if attempts.is_empty()),
-        "{exhausted:?}"
-    );
-    assert!(exhausted.attempts().is_empty());
-    assert_eq!(exhausted.code(), "chain_exhausted");
+    assert!(matches!(ended, ChainError::AllFailed { .. }), "{ended:?}");
+    assert!(ended.attempts().is_empty());
+    assert_eq!(ended.code(), "provider_auth");
+    assert_eq!(ended.code(), first.code());
     assert_eq!(
-        exhausted.to_string(),
-        "no target of the chain could be tried: every key was rejected by its provider and is \
-         set aside"
+        ended.to_string(),
+        "no target of the chain could be called: every key that could serve the request was \
+         rejected by its provider and is set aside"
     );
     assert_eq!((a.calls(), b.calls()), (1, 1));
     assert_eq!(Instant::now(), start, "no waiting");

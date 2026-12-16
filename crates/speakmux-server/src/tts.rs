@@ -11,7 +11,7 @@
 //! | `voice` | yes, not only whitespace | The provider's own voice, passed on as written; a string, or an object `{"id": "<voice>"}` as the OpenAI API writes a custom voice, whose id is passed on |
 //! | `response_format` | no | `wav`, `mp3`, `opus`, `flac` or `pcm`, as with OpenAI, and also `ogg`, `webm` and `m4a`; `[server] default_speech_format` when absent |
 //! | `speed` | no | A number from 0.25 to 4.0, passed on to the provider |
-//! | `language` | no | A language code, passed on to the provider: a field of the gateway, not of OpenAI |
+//! | `language` | no | A language code, handed to the provider's adapter: a field of the gateway, not of OpenAI. When the adapter has no place for it, the answer says so in `X-Speakmux-Ignored` |
 //! | `instructions` | no | How to speak the text, passed on to a target that takes instructions; a target that does not is not sent them, and the answer says so in `X-Speakmux-Ignored` |
 //! | `stream_format` | no | Only `audio`, which is what the answer is; `sse` is refused |
 //!
@@ -31,10 +31,10 @@
 //! spoken by that target in pieces and the audio joined, by the engine;
 //! `X-Speakmux-Latency-Ms` is then the time of the pieces added up.
 //!
-//! A request is not refused for `instructions` the answering target cannot
-//! use, so that a client written for OpenAI still gets speech: the target
-//! is not sent them, and the answer carries `X-Speakmux-Ignored:
-//! instructions` ([`headers::IGNORED`]).
+//! A request is not refused for `instructions` or a `language` the answering
+//! target cannot use, so that a client written for OpenAI still gets speech:
+//! the target is not sent them, and the answer names them in
+//! `X-Speakmux-Ignored` ([`headers::IGNORED`]).
 //!
 //! Every error answer is in the OpenAI shape, with a fixed message
 //! ([`error`](crate::error)), and a request whose body or model is wrong
@@ -55,7 +55,7 @@ use serde_json::Value;
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::{Speech, TtsRequest};
+use speakmux_core::speech::{Refusal, Speech, TtsRequest};
 
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
@@ -63,6 +63,9 @@ use crate::{headers, model, routed};
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
+
+const VOICE_NOT_OFFERED: &str =
+    "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices";
 
 /// Answers one speech request.
 pub(crate) async fn speech(
@@ -96,6 +99,19 @@ pub(crate) async fn speech(
     }
 }
 
+/// Whether the request ended because the gateway refused its voice.
+fn unknown_voice(error: &ChainError) -> bool {
+    match error {
+        ChainError::Stopped { error, .. } | ChainError::Refused { error, .. } => {
+            error.refusal() == Some(Refusal::UnknownVoice)
+        }
+        ChainError::AllFailed { .. }
+        | ChainError::Exhausted { .. }
+        | ChainError::Deadline { .. }
+        | ChainError::WrongKind { .. } => false,
+    }
+}
+
 /// The audio of `speech` with the media type of its format.
 fn audio(speech: &Speech) -> Response {
     let content_type = [(header::CONTENT_TYPE, speech.format.mime())];
@@ -105,9 +121,13 @@ fn audio(speech: &Speech) -> Response {
 /// The error answer of a request the chain did not answer, naming the
 /// field the code is about: `input` for text over a limit,
 /// `response_format` for a format the model does not give, `language` for
-/// a language it does not support.
+/// a language it does not support, and `voice` for a voice it does not
+/// offer.
 fn failed(error: &ChainError) -> ApiError {
     let code = Code::of_chain(error);
+    if unknown_voice(error) {
+        return ApiError::new(code, VOICE_NOT_OFFERED).with_param("voice");
+    }
     let answer = ApiError::of(code);
     match code {
         Code::InputTooLarge => answer.with_param("input"),

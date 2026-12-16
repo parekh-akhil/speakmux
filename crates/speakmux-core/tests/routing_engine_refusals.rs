@@ -129,6 +129,35 @@ async fn a_refusal_and_a_failed_call_end_with_the_calls_code() {
     );
 }
 
+/// While the key of every target that takes the request is set aside as
+/// rejected, the request ends as the one that found the key rejected did:
+/// a refusal beside it changes the code no more than it does beside a call.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_beside_a_rejected_key_ends_with_provider_auth() {
+    let (a, b) = (Fake::new("a", []), Fake::new("b", [fail(ErrorKind::Auth)]));
+    let built = limited(
+        "a",
+        at_most_bytes(1),
+        providers(&[("a", &[&a]), ("b", &[&b])]),
+    );
+    let chain = stt_chain(vec![ordered(&["a/m", "b/m"])], &effective(), &built);
+    let first = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    let second = chain.transcribe(stt_request(), &FULL).await.unwrap_err();
+
+    assert_eq!(first.code(), "provider_auth");
+    assert_eq!(second.code(), "provider_auth");
+    assert_eq!(
+        outcomes(second.attempts()),
+        [("a/m".to_owned(), "input_too_large")]
+    );
+    assert!(
+        second.to_string().starts_with("no target of the chain"),
+        "{second}"
+    );
+    assert_eq!(b.calls(), 1);
+}
+
 /// Under the `latency` strategy a refused target keeps its place: the
 /// refusal is no failure for the selector, so the faster target stays
 /// first, and health does not set it aside.

@@ -31,7 +31,8 @@ enum Command {
     /// to standard output, then the gateway's own settings, and the exit
     /// code is 0. A value that differs from its default is marked "(default
     /// N)", and one that the chain's own table sets is marked "set on this
-    /// chain".
+    /// chain". A chain that names a model the provider's manifest does not
+    /// list gets a line that starts with "Warning:"; the exit code stays 0.
     ///
     /// Otherwise every problem is printed to standard error, one per line,
     /// as `file:line:column: message`, and the exit code is 1. A file that
@@ -53,11 +54,12 @@ enum Command {
     },
     /// Run the gateway until Ctrl+C
     ///
-    /// Reads the configuration file, refuses to start on any problem that
-    /// `check-config` reports or that would stop the gateway from serving
-    /// (a gateway key or a credential whose environment variable is not
-    /// set, for example), builds every provider and chain, then listens on
-    /// `listen` of `[server]`. Problems are printed to standard error, one
+    /// Reads the configuration file and refuses to start on any problem
+    /// that `check-config` reports or that would stop the gateway from
+    /// serving (a gateway key or a credential whose environment variable is
+    /// not set, for example). Then it binds the address `listen` of
+    /// `[server]`, asks the providers for their voices, builds every chain
+    /// and begins to answer. Problems are printed to standard error, one
     /// per line, as `file:line:column: message`, and the exit code is 1.
     ///
     /// One line per request is logged to standard error. On Ctrl+C no new

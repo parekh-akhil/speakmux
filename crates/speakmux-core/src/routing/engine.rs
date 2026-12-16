@@ -128,13 +128,14 @@
 //!
 //! # When only refusals ended the request
 //!
-//! When no call was made and every attempt is a refusal by the limits, no
-//! retry can help: a clip over every target's `max_bytes` is as large the
-//! next time. The request then ends with [`ChainError::Refused`], whose
-//! code is the refusal's (`input_too_large`, `unsupported_format` and so
-//! on), not `chain_exhausted`. When the refusals differ in kind, the first
-//! refusal of the request gives the code. A request in which no call was
-//! made took no time, so this comes before the deadline.
+//! When no call was made, no target was skipped and every attempt is a
+//! refusal by the limits, no retry can help: a clip over every target's
+//! `max_bytes` is as large the next time. The request then ends with
+//! [`ChainError::Refused`], whose code is the refusal's (`input_too_large`,
+//! `unsupported_format` and so on), not `chain_exhausted`. When the refusals
+//! differ in kind, the first refusal of the request gives the code. A
+//! request in which no call was made took no time, so this comes before the
+//! deadline.
 //!
 //! # When every target is cooling down
 //!
@@ -145,9 +146,11 @@
 //! worth a try, within the time of that target's step, with the usual
 //! retries and the usual end. A skipped target has passed the check of its
 //! limits already. If that call answers, the health tracker ends the
-//! target's cooldown. If no target is worth a try, the request ends with
-//! [`ChainError::Refused`] when a target was refused, and otherwise with
-//! [`ChainError::Exhausted`] and no attempt.
+//! target's cooldown. If no target is worth a try, because the key of every
+//! skipped target was rejected, the request ends with
+//! [`ChainError::AllFailed`] and `provider_auth`, as the request whose calls
+//! found the keys rejected did. As there, a refusal of another target leaves
+//! the code standing.
 
 mod run;
 
@@ -174,7 +177,8 @@ impl Chain {
     /// rule did not allow another to be tried, [`ChainError::Refused`] when
     /// no call was made and every target reached was refused by its limits,
     /// [`ChainError::AllFailed`] when every target that could be tried
-    /// failed and the failed calls shared one code,
+    /// failed and the failed calls shared one code, or when only targets
+    /// whose key is set aside as rejected are left,
     /// [`ChainError::Exhausted`] when they failed otherwise,
     /// [`ChainError::Deadline`] when the chain's deadline passed first, and
     /// [`ChainError::WrongKind`] when the chain is a text-to-speech chain.
@@ -205,7 +209,8 @@ impl Chain {
     /// rule did not allow another to be tried, [`ChainError::Refused`] when
     /// no call was made and every target reached was refused by its limits,
     /// [`ChainError::AllFailed`] when every target that could be tried
-    /// failed and the failed calls shared one code,
+    /// failed and the failed calls shared one code, or when only targets
+    /// whose key is set aside as rejected are left,
     /// [`ChainError::Exhausted`] when they failed otherwise,
     /// [`ChainError::Deadline`] when the chain's deadline passed first, and
     /// [`ChainError::WrongKind`] when the chain is a speech-to-text chain.

@@ -89,6 +89,11 @@ The time limits keep one client from holding a connection by doing nothing:
 
 - A connection whose request headers have not all arrived in time, or that
   sends nothing for that long, is closed without an answer.
+- The request line and the headers of a request may have 64 KiB together. A
+  client that sends more gets a bare 431, and its connection is closed. The
+  headers are held in memory before a key is checked, so this bounds what a
+  client without one can fill. It is fixed and not a setting: ordinary
+  requests, with a long key or token too, are far below it.
 - A body that has not all arrived in time gets 408 `request_timeout`. The
   limit is for the whole body, not for a gap in it, so a client that sends a
   byte now and then is stopped too.
@@ -221,6 +226,9 @@ How a request that a chain did not answer gets its code:
 
 - A failure the fallback rule does not let the chain move on from: the code of
   that failure.
+- No target was called, because the key of every target that could be sent
+  the request is set aside as rejected: `provider_auth`, as for the request
+  that found the keys rejected.
 - No target was called, and at least one refused the request by its limits
   (point 6): the code of the first refusal, such as 413 `input_too_large`.
   The request is at fault, not the providers.
@@ -230,8 +238,8 @@ How a request that a chain did not answer gets its code:
   `provider_auth`. The one exception is `invalid_request`. A chain moves on
   from it only when a target does not know its model, so when every target
   says so the targets ran out, and the code is `chain_exhausted`.
-- Anything else, such as calls that failed with different codes, or a chain
-  whose keys are all set aside as rejected: `chain_exhausted`.
+- Anything else, such as calls that failed with different codes:
+  `chain_exhausted`.
 
 Other rules:
 
@@ -260,12 +268,16 @@ accounts, internal hosts or other users' details.
   repeats nothing of the request. `param` names the field at fault when the
   gateway knows it: for a field it checked itself, and for
   `input_too_large`, `unsupported_format` and `unsupported_language` of a
-  target. It is `null` for `unsupported_capability` and for a request that a
-  provider called invalid.
+  target. For `unsupported_capability` it is `voice` when the gateway refused
+  a voice the target does not list, with a message that says where the voices
+  are listed. It is `null` for any other `unsupported_capability` and for a
+  request that a provider called invalid.
 - The server writes one log line per request: time, method, path, status,
   the time the answer took, the model and the number of attempts. It writes
   one more per attempt: the target, its code, its latency and the HTTP status
-  the provider answered a failure with. A provider's own message is written
+  the provider answered a failure with. When the gateway itself did not send
+  the request to the target, the line has the reason, which is fixed text of
+  the gateway, whatever the settings say. A provider's own message is written
   only when `log_provider_messages = true`. No log line holds a header, a
   query, a request body, a prompt, a voice, audio or the text to speak.
 - A client chooses the path and the method it sends, and can put a key there.
@@ -273,14 +285,17 @@ accounts, internal hosts or other users' details.
   a path without one. It holds the method when it is a common one, and
   `(other)` otherwise.
 - Every answer, success or error, carries `X-Speakmux-Attempts`, which is
-  empty when no target was tried. Equal attempts in a row are written once
-  with their count. The value holds at most 1024 bytes and then ends with the
-  number of attempts left out. When a provider answered, the answer also has
-  `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`. A
-  key's number (`#2`) is never put in a header.
+  empty when no target was tried. A request that is not valid HTTP is the
+  exception: the connection answers it with a bare 400, or 431 for headers
+  over the limit, without a body, this header or a log line. Equal attempts in
+  a row are written once with their count. The value holds at most 1024 bytes
+  and then ends with the number of attempts left out. When a provider
+  answered, the answer also has `X-Speakmux-Provider`, `X-Speakmux-Model` and
+  `X-Speakmux-Latency-Ms`. A key's number (`#2`) is never put in a header.
 - A speech answer carries `X-Speakmux-Ignored` when the target that answered
-  could not use a field of the request and was not sent it. Today that is
-  `instructions`.
+  could not use a field of the request and was not sent it. The adapter says
+  which. Today that is `instructions` and `language`, in this order, separated
+  by commas.
 
 A model name comes from the configuration or from a client, and a key pasted
 in the wrong place would look like one. So a model is written in a header, a
@@ -363,6 +378,8 @@ what the client loses:
 - `instructions` are sent to a target that takes them. Another target speaks
   without them, and the answer says so in `X-Speakmux-Ignored`. Refusing would
   leave a client written for OpenAI without speech.
+- `language` of a speech request, a field of the gateway, is treated the same.
+  Neither adapter has a place for it today.
 - A transcription's `temperature` is accepted and not passed on.
 - `aac` speech, server-sent events (`stream_format = "sse"`) and `srt` or
   `vtt` transcripts are refused: the client could not read the answer.
@@ -436,16 +453,28 @@ so the change will be one place.
   from the client that it only had to wait for a quota.
 - `provider_auth` carries `x-should-retry: false`, so that SDKs do not repeat
   a request that cannot succeed.
-- An error names the field in `param` and not in its message, and
-  `unsupported_capability` names none: a target does not say which field it
-  could not serve.
+- An error names the field in `param` and not in its message. Of the cases of
+  `unsupported_capability` only a voice the gateway refused is named: for the
+  others a target does not say which field it could not serve. A client that
+  sent a voice of OpenAI could not see what was wrong.
+- A request for which only rejected keys are left gets 502 `provider_auth`.
+  It got 503 `chain_exhausted`, which SDKs repeat, for as long as the keys
+  were set aside.
+- The reason of a refusal by the gateway is always in the log. With
+  `log_provider_messages` off, an operator could not see why a long text was
+  refused.
+- The headers of a request are held to 64 KiB. The HTTP library took about
+  400 KiB for each connection, before any key was checked.
+- A request that is not valid HTTP is named as the exception to the rules for
+  every answer.
 - The message of `chain_exhausted` does not list the attempts. They are in
   `X-Speakmux-Attempts`, whose length is now bounded.
 - The log writes the path of the endpoint and a known method, or `(other)`.
   As sent, either could hold a key.
 - The rule for showing a model is new, for the same reason.
 - `instructions` are passed on, and `X-Speakmux-Ignored` is a new header. A
-  client must be able to see that its speech does not follow them.
+  client must be able to see that its speech does not follow them. It names
+  `language` too, which had no effect and said nothing.
 - `max_pieces` is a new setting. One long text could cause any number of
   calls.
 - Retries are counted per piece, and latency and success per text. Counted per

@@ -30,6 +30,9 @@ mod section;
 #[path = "report_provider.rs"]
 mod entry;
 
+#[path = "report_warning.rs"]
+mod warning;
+
 /// What the marks on a value mean. Printed once, above the chains.
 const MARKS: [&str; 4] = [
     "no mark              the value is the default",
@@ -55,6 +58,9 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 /// `[server.auth]` and `[chunking]`, each gateway key by the name of its
 /// variable and whether `env` has it set. A mark on a value says where it
 /// comes from: the default, the gateway's section or the chain's own table.
+///
+/// A warning follows for each target whose model the manifest of its
+/// provider's kind does not list ([`registry::lists`]).
 ///
 /// The report ends with the variables that are not set and, when
 /// `refusing` is more than 0, a line that says that `serve` will refuse to
@@ -95,6 +101,13 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
     lines.blank();
     gateway(config, env, &mut lines);
     lines.blank();
+    let warnings = warning::unlisted_models(config);
+    for warning in &warnings {
+        lines.add(0, warning);
+    }
+    if !warnings.is_empty() {
+        lines.blank();
+    }
     lines.add(0, &variables(config, env));
     if refusing > 0 {
         lines.add(0, &refused_start(refusing));

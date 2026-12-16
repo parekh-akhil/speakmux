@@ -161,6 +161,14 @@ async fn every_target_refused_ends_with_the_refusal() {
             .iter()
             .all(|attempt| attempt.latency.is_zero())
     );
+    // The reason is the gateway's own, not a provider's message.
+    for attempt in error.attempts() {
+        assert_eq!(
+            attempt.refusal(),
+            Some("the audio is larger than this target's `max_bytes`")
+        );
+        assert_eq!(attempt.provider_message(), None);
+    }
     assert!(fakes.iter().all(|fake| fake.calls() == 0));
 }
 

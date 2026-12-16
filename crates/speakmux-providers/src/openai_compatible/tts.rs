@@ -32,8 +32,8 @@ impl TtsProvider for OpenAiCompatible {
     /// request is not refused for them.
     /// For a vendor whose options list a speed as unsupported, a speed of
     /// exactly 1.0 is left out and the request is sent without the field.
-    /// The format has no language field, so the request's `language` is not
-    /// sent. It has no field for a PCM sample rate either: the vendor returns
+    /// The format has no language field, so the request's `language` is never
+    /// sent, and the speech lists it as ignored too. It has no field for a PCM sample rate either: the vendor returns
     /// the one rate in the vendor options. The audio comes back as the body
     /// of the answer, in the format that was asked for.
     ///
@@ -62,11 +62,13 @@ impl TtsProvider for OpenAiCompatible {
             speed,
             instructions: instructions.filter(|_| heeded),
         };
-        let ignored = if instructions.is_some() && !heeded {
-            vec![TtsField::Instructions]
-        } else {
-            Vec::new()
-        };
+        let ignored = [
+            (TtsField::Instructions, instructions.is_some() && !heeded),
+            (TtsField::Language, request.language.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(field, ignored)| ignored.then_some(field))
+        .collect();
         let post = self.context.http.post(self.speech.clone());
         let answer = self.send(post.json(&body)).await?;
         if answer.is_json() {

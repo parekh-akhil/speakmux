@@ -46,9 +46,10 @@ The `model` of a request is one of:
   `groq/whisper-large-v3-turbo`. The gateway tries that model with each key of the entry.
 
 `GET /v1/models` lists them all. OpenAI's own names, such as `whisper-1` or `tts-1`, are not known
-unless a chain has that name. Any other name gets 404 `model_not_found`. A chain of the other kind, a
-text-to-speech chain in a transcription request for example, gets 400 `chain_kind_mismatch`. No
-provider is called in either case.
+unless a chain has that name. Any other name gets 404 `model_not_found`, and so does a
+`provider/model` that serves only the other direction. A chain of the other kind, a text-to-speech
+chain in a transcription request for example, gets 400 `chain_kind_mismatch`. No provider is called in
+any of these cases.
 
 ## `POST /v1/audio/transcriptions`
 
@@ -72,7 +73,8 @@ Turns a clip into text. The body is `multipart/form-data`.
   target that does not take its format refuses it.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
-  ignored. A field written twice gets 400, except `timestamp_granularities[]`.
+  ignored. A field written twice gets 400, except `timestamp_granularities[]`, which may be repeated,
+  and `temperature`, which is not read.
 
 With `curl`:
 
@@ -164,12 +166,13 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | `response_format` | No | `default_speech_format` of `[server]`, which is `wav` unless the configuration changes it | A format of the table below |
 | `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
 | `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
-| `language` | No | Not sent | The language of the text. A field of speakmux, not of OpenAI. It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so it has no effect yet |
+| `language` | No | Not sent | The language of the text. A field of speakmux, not of OpenAI. It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so it has no effect yet, and the answer says so in `X-Speakmux-Ignored` |
 | `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
 
 - The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
   `alloy`. `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have
-  the one you name refuses the request with `unsupported_capability`.
+  the one you name refuses the request with `unsupported_capability`. When that ends the request, `param`
+  is `voice`.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. A target that does
@@ -198,8 +201,11 @@ curl http://127.0.0.1:8080/v1/audio/speech \
   -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model": "groq/canopylabs/orpheus-v1-english", "voice": "troy", "input": "This is a test."}' \
-  -o speech.wav
+  --fail-with-body -o speech.wav
 ```
+
+With `--fail-with-body`, `curl` ends with exit code 22 when the answer is an error. The file then holds
+the error as JSON and no audio.
 
 With the OpenAI Python SDK, with the `client` of the example above:
 
@@ -308,6 +314,10 @@ ask a provider.
 
 ## Response headers
 
+"Every answer" below is every answer to a valid HTTP request. A request that is not valid HTTP gets a
+bare 400, and one whose request line and headers are over 64 KiB, or that has more than 100 headers, a
+bare 431. Such an answer has no body and none of these headers, and is not in the log.
+
 | Header | On which answers | What it holds |
 | --- | --- | --- |
 | `Content-Type` | Every answer | `application/json`, `text/plain; charset=utf-8` for a transcript as `text`, or the type of the speech |
@@ -315,7 +325,7 @@ ask a provider.
 | `X-Speakmux-Provider` | An answer from a provider | The provider entry that answered |
 | `X-Speakmux-Model` | An answer from a provider | Its model |
 | `X-Speakmux-Latency-Ms` | An answer from a provider | How long the call that answered took, in milliseconds. For text in pieces, the sum of the pieces |
-| `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, such as `instructions`. Absent when there are none |
+| `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, separated by commas: `instructions`, then `language`. Absent when there are none |
 | `Retry-After` | 429 and 503 | The seconds until a key that is out of quota is tried again. Absent when the gateway does not know |
 | `X-Should-Retry` | 502 `provider_auth` | `false`: the same request will fail again |
 | `WWW-Authenticate` | 401 | `Bearer` |
@@ -348,7 +358,8 @@ print(raw.parse().text)
 
 ## Errors
 
-Every error has the shape of OpenAI's:
+Every error has the shape of OpenAI's, except for a
+[request that is not valid HTTP](#response-headers):
 
 ```json
 {
@@ -362,23 +373,28 @@ Every error has the shape of OpenAI's:
 ```
 
 Decide by `code`: it is stable. `message` is for people and may change. `param` is the field at fault,
-or `null`. No error holds text from a provider. The operator of the gateway finds the cause in its
-log.
+or `null`. No error holds text from a provider.
+
+The log of the gateway has a line for each attempt, with its code and the status the provider answered
+with. When the gateway itself refused to send the request, for a text that needs too many pieces for
+example, the line says why. What a provider said is in the log only while the operator has
+[`log_provider_messages = true`](configuration.md#server). To find the cause of a provider's refusal,
+turn that on, start the gateway again, and send the request again.
 
 | Code | Status | `type` | What it means | What to do |
 | --- | --- | --- | --- | --- |
 | `invalid_api_key` | 401 | `authentication_error` | The request has no valid gateway key | Send one of the gateway's keys, not a provider's |
 | `model_not_found` | 404 | `invalid_request_error` | `model` is neither a chain nor a `provider/model` this endpoint serves | Take a name from `GET /v1/models`, and look at its `kinds` |
-| `invalid_request` | 400 | `invalid_request_error` | A field is missing or has a value the endpoint does not take, the body cannot be read, or a provider refused the request as invalid | Correct the field in `param`. When `param` is `null` and `X-Speakmux-Attempts` is not empty, a provider refused it: see the log of the gateway |
+| `invalid_request` | 400 | `invalid_request_error` | A field is missing or has a value the endpoint does not take, the body cannot be read, or a provider refused the request as invalid | Correct the field in `param`. When `param` is `null` and `X-Speakmux-Attempts` is not empty, a provider refused it: the operator finds its reason in the log with `log_provider_messages` on |
 | `unsupported_format` | 400 | `invalid_request_error` | The audio format is not known, or no target takes or gives it | Send or ask for another format |
 | `unsupported_language` | 400 | `invalid_request_error` | No target supports the language | Use another language or model |
-| `unsupported_capability` | 400 | `invalid_request_error` | No target has what the request asks for, such as the voice or a speed | Check the voice with `GET /v1/audio/voices`, or leave the field out |
-| `chain_kind_mismatch` | 400 | `invalid_request_error` | `model` is for the other direction, such as a text-to-speech chain in a transcription | Use a model of the right kind |
+| `unsupported_capability` | 400 | `invalid_request_error` | No target has what the request asks for, such as the voice or a speed | When `param` is `voice`, take one from `GET /v1/audio/voices`. Otherwise `param` is `null`: leave out what the model lacks, such as the speed |
+| `chain_kind_mismatch` | 400 | `invalid_request_error` | `model` is a chain for the other direction, such as a text-to-speech chain in a transcription. In those requests a `provider/model` for the other direction gets `model_not_found`; only `GET /v1/audio/voices` gives this code for it too | Use a chain of the right kind |
 | `input_too_large` | 413 | `invalid_request_error` | The body is over `max_request_bytes`, or the clip or the text is over the limit of every target | Send less |
 | `provider_quota` | 429 | `rate_limit_error` | Every key that was tried is out of quota | Wait for the time in `Retry-After`, then try again |
-| `provider_auth` | 502 | `api_error` | The provider refused the gateway's key for it. Your key is fine | Do not repeat it. The operator must correct the provider's key |
+| `provider_auth` | 502 | `api_error` | The provider refused the gateway's key for it, now or at an earlier request: then `X-Speakmux-Attempts` names no call. Your key is fine | Do not repeat it. The operator must correct the provider's key |
 | `provider_error` | 502 | `api_error` | The provider failed, could not be reached, or gave an answer that cannot be used | Try again later |
-| `chain_exhausted` | 503 | `api_error` | The targets failed for different reasons, or are all set aside for now | Read `X-Speakmux-Attempts`. With `Retry-After`, wait for that time. With an empty list of attempts, every key was rejected lately: the operator must act |
+| `chain_exhausted` | 503 | `api_error` | The targets failed for different reasons, or every one answered that it does not know its model (status 404), which the attempts show as `invalid_request` | Read `X-Speakmux-Attempts`. With `Retry-After`, wait for that time. When every attempt is `invalid_request`, the operator must correct the models of the chain |
 | `provider_timeout` | 504 | `api_error` | No target answered before the deadline | Try again, send less, or raise the deadline of the chain |
 | `not_found` | 404 | `invalid_request_error` | No endpoint has this path | Check the base URL: it ends with `/v1` |
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
@@ -406,8 +422,8 @@ requests.
 - The SDK waits for the time in `Retry-After` when that is at most two minutes, and does not repeat the
   request when it is longer. The call of your program takes that much longer.
 - The SDK does not repeat an answer with `X-Should-Retry: false`, so a `provider_auth` is not repeated.
-  The gateway then sets the rejected key aside. If the chain has no other key, later requests get 503
-  `chain_exhausted`, which the SDK does repeat.
+  The gateway then sets the rejected key aside for `auth_cooldown_ms`. While only rejected keys are left,
+  later requests get the same answer without a call to the provider.
 
 This was checked with version 3.69.1 of the SDK.
 

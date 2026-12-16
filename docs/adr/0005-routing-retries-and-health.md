@@ -243,8 +243,10 @@ Skipping:
   target is tried after it. If it answers, its cooldown ends.
 - While every target is cooling down, each request therefore makes that one
   try.
-- If only rejected keys are left, the answer is `chain_exhausted` with no
-  attempt.
+- If only rejected keys are left, no call is made and the request ends with
+  `provider_auth`, as the request whose calls found them rejected did. A
+  target refused by its limits beside them changes that as little as it does
+  beside a failed call.
 - A target refused by its limits (decision record 0006, point 6) is an attempt
   and not a call. It does not stand in the way of the one try, when every
   other target is cooling down.
@@ -277,10 +279,11 @@ Limits:
   | Case | Code |
   | --- | --- |
   | A target failed and the fallback rule did not allow another | The code of that failure |
+  | No call was made, because the key of every target that could be sent the request is set aside as rejected | `provider_auth` |
   | No call was made, and a target refused the request by its limits | The code of the first refusal |
   | The chain's deadline passed | `provider_timeout` |
   | Every call failed with the same code, other than `invalid_request` | That code |
-  | The calls failed with different codes or all with `invalid_request`, or no target could be tried | `chain_exhausted` |
+  | The calls failed with different codes or all with `invalid_request` | `chain_exhausted` |
   | The request is not of the chain's kind | `chain_kind_mismatch` |
 
 - The engine's `chain_exhausted` error lists each attempt's target and error
@@ -545,4 +548,9 @@ building the gateway again.
 - Two ends of a request have their own codes: every target refused it by its
   limits, and every call failed with the same code. Both ended as
   `chain_exhausted`, which hid the cause.
+- A request for which only rejected keys are left ends with `provider_auth`,
+  not `chain_exhausted`. The first request after a key was rejected said so,
+  and the next ones, for `auth_cooldown_ms`, gave a code that clients repeat.
+- An error says whether the gateway itself refused to send the request, with
+  a fixed reason. A log can so hold the reason without a provider's text.
 - The limits that said there is no server are removed. The server is built.

@@ -95,7 +95,8 @@ Text to speech is a JSON body:
 | `instructions` | How to speak the text, when the request has them. Left out for a vendor that takes none, and the answer of the gateway then names them in `X-Speakmux-Ignored`. |
 | `speed` | The speaking speed, only when the request sets one. Left out for a vendor without a speaking speed: see [What a vendor does not support](#what-a-vendor-does-not-support). |
 
-The format has no field for the language of the text, so none is sent. It has
+The format has no field for the language of the text, so none is sent, and the
+answer of the gateway names `language` in `X-Speakmux-Ignored`. It has
 no confidence score, so a transcript never carries one.
 
 ## Output formats

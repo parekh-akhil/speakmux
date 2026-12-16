@@ -26,7 +26,7 @@ use std::time::Duration;
 use crate::config::ChunkingConfig;
 use crate::manifest::Model;
 use crate::speech::{
-    AudioFormat, ErrorKind, ProviderError, SttRequest, TtsRequest, Voice, can_join, split,
+    AudioFormat, ErrorKind, ProviderError, Refusal, SttRequest, TtsRequest, Voice, can_join, split,
     wav_duration,
 };
 
@@ -68,7 +68,6 @@ const TOO_LONG_CLIP: &str = "the clip is longer than this target's `max_clip_sec
 const UNREADABLE_CLIP: &str = "the clip length could not be read from its WAV header, so this \
                                target's `max_clip_seconds` cannot be checked";
 const OUTPUT_FORMAT: &str = "the speech format is not one of this target's `output_formats`";
-const UNKNOWN_VOICE: &str = "the voice is not one this target offers";
 const TOO_LONG_TEXT: &str = "the text is longer than this target's `max_chars` and chunking is off";
 const NO_TEXT: &str = "the text to speak is empty";
 const NOT_JOINABLE: &str = "the text is longer than this target's `max_chars`, and speech in \
@@ -144,7 +143,10 @@ pub fn check_tts(
     }
     let offered = voices.unwrap_or_default();
     if !offered.is_empty() && !offered.iter().any(|voice| voice.id == request.voice) {
-        return Err(refusal(ErrorKind::UnsupportedCapability, UNKNOWN_VOICE));
+        return Err(ProviderError::refused(
+            ErrorKind::UnsupportedCapability,
+            Refusal::UnknownVoice,
+        ));
     }
     spoken(limits, request, chunking).map(drop)
 }
@@ -227,5 +229,5 @@ fn listed(names: &[String], format: AudioFormat) -> bool {
 }
 
 fn refusal(kind: ErrorKind, message: &'static str) -> ProviderError {
-    ProviderError::new(kind, message)
+    ProviderError::refused(kind, Refusal::Other(message))
 }

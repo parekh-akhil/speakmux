@@ -80,8 +80,10 @@ Windows too.
      -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
      -H "Content-Type: application/json" \
      -d '{"model": "groq/canopylabs/orpheus-v1-english", "voice": "troy", "input": "This is a test."}' \
-     -o speech.wav
+     --fail-with-body -o speech.wav
    ```
+
+   If `curl` ends with an error, `speech.wav` holds the error as text, not audio.
 
 Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
 and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.

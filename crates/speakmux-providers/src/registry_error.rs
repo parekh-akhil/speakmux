@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use speakmux_core::config::ChainKind;
+use speakmux_core::config::{ChainKind, Position, model_positions, provider_positions};
 
 /// The kind of a [`RegistryError`]. Code and tests match on it; the text of a
 /// message may change, a kind does not.
@@ -124,6 +124,28 @@ impl RegistryErrors {
     #[must_use]
     pub fn errors(&self) -> &[RegistryError] {
         &self.0
+    }
+
+    /// The errors, each with its place in `text`, the configuration they
+    /// were found in: that of the model it is about, else that of the name
+    /// of its entry, else none.
+    #[must_use]
+    pub fn placed(self, text: &str) -> Vec<(Option<Position>, RegistryError)> {
+        let entries = provider_positions(text);
+        let stt = model_positions(text, ChainKind::Stt);
+        let tts = model_positions(text, ChainKind::Tts);
+        let place = |error: &RegistryError| {
+            let name = error.entry()?;
+            match error.model() {
+                Some((ChainKind::Stt, place)) => stt.get(name)?.get(place).copied(),
+                Some((ChainKind::Tts, place)) => tts.get(name)?.get(place).copied(),
+                None => entries.get(name).copied(),
+            }
+        };
+        self.0
+            .into_iter()
+            .map(|error| (place(&error), error))
+            .collect()
     }
 }
 

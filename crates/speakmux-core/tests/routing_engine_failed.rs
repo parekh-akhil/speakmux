@@ -151,11 +151,13 @@ async fn an_attempt_keeps_the_providers_message_only_for_who_asks() {
     let attempt = &ended.attempts()[0];
     assert_eq!(attempt.status(), Some(500));
     assert_eq!(attempt.provider_message(), Some(RAW));
+    assert_eq!(attempt.refusal(), None);
     assert!(!format!("{attempt:?}").contains(RAW), "{attempt:?}");
     assert!(format!("{attempt:?}").contains("500"), "{attempt:?}");
 }
 
-/// A cut or a refusal carries the gateway's own text and no status.
+/// A cut carries the gateway's own text and no status, and is no refusal:
+/// the call was made.
 #[tokio::test(start_paused = true)]
 async fn a_cut_call_has_no_status() {
     let a = Fake::new("a", [fail_after(61_000, ErrorKind::Quota)]);
@@ -168,6 +170,7 @@ async fn a_cut_call_has_no_status() {
     assert_eq!(attempt.outcome, Err("provider_timeout"));
     assert_eq!(attempt.status(), None);
     assert_ne!(attempt.provider_message(), Some(RAW));
+    assert_eq!(attempt.refusal(), None);
 }
 
 /// The chain says when the soonest quota cooldown among its targets ends,

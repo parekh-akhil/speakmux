@@ -100,9 +100,15 @@ status 400 and this message:
 > have the org admin accept the terms at
 > https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english
 
-speakmux reports that answer as `invalid_request`, with Groq's message. It was
-observed on 2026-12-11, before the terms were accepted. It is not recorded and
-no test replays it.
+A client of the gateway gets status 400 with the code `invalid_request` and the
+fixed message "the provider refused the request as invalid". It does not see
+Groq's message. The log has that message only with
+[`log_provider_messages = true`](../configuration.md#server) in `[server]`: if
+speech requests end this way, turn it on, start the gateway again and repeat
+the request to find the cause.
+
+Groq's answer was observed on 2026-12-11, before the terms were accepted. It is
+not recorded and no test replays it.
 
 ### Voices
 
@@ -206,9 +212,9 @@ Groq itself:
 | A model that does not exist | 404, `The model ... does not exist or you do not have access to it.` | `invalid_request` |
 
 The end-to-end run of 2026-12-15 repeated the first case. A chain whose first
-target had a rejected key was answered by its second target. A request that
-named the model with the rejected key directly got status 502 with the code
-`provider_auth`.
+target had a rejected key, for `whisper-large-v3`, was answered by its second
+target. A request that named `whisper-large-v3-turbo` with the rejected key
+directly got status 502 with the code `provider_auth`.
 
 Groq's documentation says that a rate limit is answered with status 429 and
 a `retry-after` header in seconds. speakmux reports such an answer as

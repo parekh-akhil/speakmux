@@ -186,6 +186,28 @@ async fn an_unset_gateway_key_variable_refuses_to_start() {
     assert!(!message.contains("zq-"), "{message}");
 }
 
+/// A name in `stt_models` or `tts_models` that the kind does not have is
+/// reported where it is written, in the order of the file.
+#[tokio::test]
+async fn an_unknown_model_of_an_entry_is_reported_where_it_is_written() {
+    let text = "[providers.groq]\ncredentials = [\"env:ZQ_PROVIDER_KEY\"]\n\
+                tts_models = [\"zq-speaker\"]\nstt_models = [\"whisper-large-v3\", \"zq-listener\"]\n\n\
+                [server]\nlisten = \"127.0.0.1:0\"\n\n[server.auth]\nenabled = false\n";
+
+    let message = refusal(text, &env(&[("ZQ_PROVIDER_KEY", "zq-value")])).await;
+
+    let lines: Vec<&str> = message.lines().collect();
+    assert_eq!(lines.len(), 2, "{message}");
+    assert!(
+        lines[0].starts_with("config.toml:3:15: provider `groq`: model `zq-speaker`"),
+        "{message}"
+    );
+    assert!(
+        lines[1].starts_with("config.toml:4:35: provider `groq`: model `zq-listener`"),
+        "{message}"
+    );
+}
+
 /// A configuration error, and a provider the registry cannot build, each
 /// stop the server before it starts, printed as `check-config` prints them.
 #[tokio::test]
@@ -262,5 +284,12 @@ async fn a_port_in_use_is_reported_before_any_voice_is_asked_for() {
         )),
         "{message}"
     );
+    assert!(
+        message.ends_with(
+            "; another program may use the address: stop it, or change `listen` in `[server]`"
+        ),
+        "{message}"
+    );
+    assert_eq!(message.lines().count(), 1, "{message}");
     drop(taken);
 }

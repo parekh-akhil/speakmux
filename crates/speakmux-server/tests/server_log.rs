@@ -1,7 +1,8 @@
 //! The log of the running server, captured in memory: one line per request
 //! and one per attempt, and nothing secret in any line or any answer. A
 //! provider's own error text is logged only when `log_provider_messages`
-//! is on, and then only on the attempt's line.
+//! is on, and then only on the attempt's line. The gateway's own reason for
+//! refusing a target is always there.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod server_common;
@@ -12,6 +13,10 @@ use std::sync::{Arc, Mutex};
 use reqwest::multipart::{Form, Part};
 use serde_json::json;
 use server_common::{KEY, KEY_VARIABLE, Running, client, env};
+use speakmux_core::config::ChainKind;
+use speakmux_core::routing::chain::ModelInfo;
+use speakmux_core::routing::limits::Limits;
+use speakmux_server::{ConfigFile, app, check};
 use tracing::subscriber::DefaultGuard;
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -82,7 +87,13 @@ async fn failing() -> MockServer {
 /// A gateway over one `openai_compatible` entry at `uri`, with `settings`
 /// in `[server]`, no retries, and a chain of each kind.
 async fn gateway(uri: &str, settings: &str) -> Running {
-    let text = format!(
+    let text = gateway_text(uri, settings);
+    Running::start_with(&text, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)])).await
+}
+
+/// The configuration of [`gateway`].
+fn gateway_text(uri: &str, settings: &str) -> String {
+    format!(
         "[server]\nlisten = \"127.0.0.1:0\"\n{settings}\n\n\
          [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n[retry]\nenabled = false\n\n\
          [providers.local]\nkind = \"openai_compatible\"\nbase_url = \"{uri}/v1\"\n\
@@ -92,8 +103,7 @@ async fn gateway(uri: &str, settings: &str) -> Running {
          [[chains.listen.steps]]\ntargets = [\"local/whisper\"]\n\n\
          [chains.speak]\nkind = \"tts\"\ndeadline_ms = 20000\n\n\
          [[chains.speak.steps]]\ntargets = [\"local/voice-model\"]\n"
-    );
-    Running::start_with(&text, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)])).await
+    )
 }
 
 /// Everything a client saw of one answer: the status line, the headers and
@@ -210,6 +220,65 @@ async fn with_the_switch_on_the_providers_text_is_only_on_the_attempt_line() {
             assert!(!line.contains(secret.as_str()), "{secret} in {line}");
         }
     }
+}
+
+/// The gateway's own reason for refusing a target is fixed text and is on
+/// the attempt's line whatever the switch says. It repeats nothing of the
+/// request, and no provider is called.
+#[tokio::test]
+async fn a_refusal_of_the_gateway_is_logged_with_the_switch_off_and_on() {
+    let provider = failing().await;
+    let sentences = format!("{SPOKEN} one. {SPOKEN} two. {SPOKEN} three.");
+    for switch in ["", "log_provider_messages = true"] {
+        let text = format!(
+            "[chunking]\nmax_pieces = 2\n\n{}",
+            gateway_text(&provider.uri(), switch)
+        );
+        let limited = ModelInfo {
+            id: "voice-model".to_owned(),
+            kind: ChainKind::Tts,
+            limits: Limits {
+                max_chars: Some(25),
+                ..Limits::default()
+            },
+        };
+        let file = ConfigFile {
+            text: &text,
+            name: "config.toml",
+        };
+        let state = check(file, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)]))
+            .unwrap()
+            .with_providers(|providers| providers.with_model("local", limited))
+            .ready()
+            .await
+            .unwrap();
+        let gateway = Running::serve(&state, app(state.clone())).await;
+        let (captured, _guard) = capture();
+
+        let request = client()
+            .post(gateway.url("/v1/audio/speech"))
+            .header("authorization", format!("Bearer {KEY}"))
+            .json(&json!({ "model": "speak", "input": sentences, "voice": VOICE }));
+        assert_eq!(request.send().await.unwrap().status().as_u16(), 413);
+        gateway.stop().await.unwrap();
+
+        let lines = captured.lines();
+        let attempts: Vec<&String> = lines
+            .iter()
+            .filter(|line| line.contains("speakmux::attempt:"))
+            .collect();
+        assert_eq!(attempts.len(), 1, "{lines:#?}");
+        let refusal = "refusal=\"the text would need more pieces at this target's `max_chars` \
+                       than `max_pieces` of `[chunking]` allows\"";
+        assert!(attempts[0].contains(refusal), "{}", attempts[0]);
+        assert!(!attempts[0].contains("provider_message"), "{}", attempts[0]);
+        for line in &lines {
+            for secret in secrets(&provider) {
+                assert!(!line.contains(&secret), "{secret} in {line}");
+            }
+        }
+    }
+    assert!(provider.received_requests().await.unwrap().is_empty());
 }
 
 /// A method HTTP knows is written as it is; any other token may hold

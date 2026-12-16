@@ -14,8 +14,8 @@
 //!   do not fit beside the count are left out, and the value ends with
 //!   `, +N more`, where `N` is the number of attempts left out.
 //! - `X-Speakmux-Ignored`, on speech only: the fields of the request the
-//!   target that answered could not use and was not sent, such as
-//!   `instructions`; absent when there are none.
+//!   target that answered could not use and was not sent, with `, ` between
+//!   two: `instructions`, then `language`; absent when there are none.
 //! - `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`,
 //!   only when a provider answered: the provider entry and the model of the
 //!   target that answered, and how long it took, in whole milliseconds: the

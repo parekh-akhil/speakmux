@@ -24,15 +24,23 @@
 //! INFO speakmux::attempt: attempt tried="groq/whisper-large-v3" code="provider_quota" latency_ms=7 provider_status=429
 //! ```
 //!
+//! When the gateway itself did not send the request to the target, such as
+//! for a text over its limit, the line holds the reason as `refusal`, fixed
+//! text of the gateway, whatever the settings say:
+//!
+//! ```text
+//! INFO speakmux::attempt: attempt tried="groq/canopylabs/orpheus-v1-english" code="unsupported_capability" latency_ms=0 refusal="the voice is not one this target offers"
+//! ```
+//!
 //! With `[server] log_provider_messages = true`, the attempt line of a
-//! failure also holds `provider_message`, the error's own text, which may
+//! failed call also holds `provider_message`, the error's own text, which may
 //! name the provider's accounts or hosts; it is never in an answer, and with
 //! the switch off it is in no line at all.
 //!
 //! A model that may not be shown, because it could be a key sent where a
 //! model belongs, is written as
 //! [`HIDDEN_MODEL`], and `model` is `"-"` for a
-//! request that named none. No line holds the query of the URL, a header,
+//! request that names none or was refused before its model was read. No line holds the query of the URL, a header,
 //! a key, the body of a request or of an answer, audio, a prompt, a voice
 //! or the text to speak.
 
@@ -135,7 +143,8 @@ fn shown_method(method: &Method) -> &'static str {
     }
 }
 
-/// Writes the line of one attempt, with the provider's own error text when
+/// Writes the line of one attempt, with the gateway's reason when it
+/// refused the target, and with the provider's own error text when
 /// `provider_messages` is on.
 fn attempt_line(attempt: &Attempt, provider_messages: bool) {
     let tried = format!(
@@ -154,6 +163,7 @@ fn attempt_line(attempt: &Attempt, provider_messages: bool) {
         code = attempt.outcome.err().unwrap_or("ok"),
         latency_ms = millis(attempt.latency),
         provider_status = attempt.status(),
+        refusal = attempt.refusal(),
         provider_message,
         "attempt"
     );

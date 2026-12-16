@@ -278,7 +278,7 @@ How the gateway listens and answers.
 | `write_timeout_ms` | `60000` | 1 to 86400000 | How long a write to a client may make no progress. When the operating system takes nothing more of an answer for that long, because the client does not read, the connection is closed. The time starts again whenever some of the answer is taken, so it does not limit how long a whole answer may take |
 | `shutdown_grace_ms` | `10000` | 1 to 86400000 | How long requests in progress may still take once the gateway is told to stop (Ctrl+C). After that the connections left are closed and the gateway stops |
 | `max_connections` | `1024` | 1 to 65535 | The most connections served at once. While that many are open the gateway accepts no other: a client that connects then waits in the operating system's listen backlog until a connection closes, and the system refuses connections once that backlog is full |
-| `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer |
+| `log_provider_messages` | `false` | `true`, `false` | Whether a provider's own error text is written to the log. It never goes into an answer. The gateway's own reason for not sending a request to a target is in the log whatever this says |
 
 The gateway binds `listen` before it asks any provider for its voices, so an address it cannot
 listen on (a port another program holds, for example) stops it at once. From then on the port
@@ -373,10 +373,27 @@ you set `listen` to another address:
 3. **Set limits with your providers.** Each request spends your quota or your money. The gateway does
    not count what a client uses.
 4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
-   the most memory bodies can take is about `max_connections` times that size, and more while a form is
-   read. Clients without a key cannot use this: their bodies are not kept.
+   the bodies of forms can take about `max_connections` times that size, and more while a form is read.
+   The JSON body of a speech request can take far more, because reading it makes a value of each of its
+   parts: a body made for it, such as a long list of small objects, was measured to take about 100 times
+   its size, and a plain list of numbers 30 to 50 times. With the default of 25 MiB one such request needs
+   about 2.5 GB. Clients without a key cannot use this: their bodies are not kept.
 5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
+
+6. **Allow enough open files.** Each connection is an open file, and so is each call to a provider. A
+   system that allows a process fewer than `max_connections`, such as macOS with its default of 256, runs
+   out of files before the gateway reaches its own limit. The gateway then logs that a connection could
+   not be accepted, waits a second and tries again, and calls to providers can fail. Raise the limit of
+   the process (`ulimit -n`), or lower `max_connections`.
+7. **Stop it with an interrupt on Linux.** Only Ctrl+C, the signal `SIGINT`, starts the orderly stop that
+   waits for `shutdown_grace_ms`. The signal `SIGTERM`, which `systemctl stop` and `docker stop` send,
+   does not do so today: requests in progress are cut off.
+
+What a client without a key can fill is bounded: the request line and the headers of a request may have
+64 KiB together, for each of `max_connections` connections. A request with more gets a bare 431 and its
+connection is closed. This limit has no setting. It leaves room for a long `Authorization` header, and it
+does not apply to bodies.
 
 With authentication off, the gateway refuses to start on an address that is not a loopback address.
 A proxy on the same machine makes such a gateway reachable all the same, so turn authentication on
@@ -470,7 +487,11 @@ What the report shows:
 - Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
-- The line after them lists the variables that are not set. When `serve` would need any of them,
+- A line that starts with "Warning:" for each target of a chain whose model the manifest of its
+  provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
+  a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
+  and knows no limits of it. A kind that lists no models, `openai_compatible`, gives no warning.
+- The line after that lists the variables that are not set. When `serve` would need any of them,
   a last line says it will refuse to start, and for how many gateway keys and credentials.
 
 A credential or a gateway key whose variable is not set is reported and is not an error: the file

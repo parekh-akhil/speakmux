@@ -1,10 +1,11 @@
 # Groq, through the shared OpenAI-compatible adapter. The statuses below come
 # from two live runs.
 #
-# On 2026-12-11 the adapter called Groq, and answers were recorded. A plain transcription was called on both Whisper
-# models; the language hint, the prompt and the segment and word timings on
-# whisper-large-v3 only. Speech was called on both Orpheus models; the two
-# recorded speech answers are from canopylabs/orpheus-v1-english.
+# On 2026-12-11 the adapter called Groq, and answers were recorded. A plain
+# transcription was called on both Whisper models; the language hint, the
+# prompt and the segment and word timings on whisper-large-v3 only. Speech was
+# called on both Orpheus models; the two recorded speech answers are from
+# canopylabs/orpheus-v1-english.
 #
 # On 2026-12-15 the OpenAI Python SDK called Groq through a running gateway,
 # with the script in scripts/e2e. A capability that passed in both runs is
@@ -44,7 +45,7 @@ format_opus = { status = "unsupported", note = "Observed on 2026-12-11 on canopy
 chunking = { status = "planned", note = "Built in the gateway, which splits text over a model's max_chars; it has no conformance test or recording for Groq yet. On 2026-12-15, on canopylabs/orpheus-v1-english, 240 characters were spoken end to end in 2 pieces and came back as one WAV file of 16.4 seconds. Groq's documentation says one request takes at most 200 characters of text. Observed on 2026-12-11 on the same model: a request with 240 characters was not rejected. Sent three times, it came back twice with status 200 and about 19 seconds of audio, and once no answer arrived within 60 seconds. Whether the audio holds all of the text was not established, in either run." }
 
 [common.capabilities]
-error_mapping = { status = "done", live_verified = "2026-12-15", note = "Passed end to end through the gateway with the OpenAI Python SDK for a rejected key, on both Whisper models: a chain went on to its next target, and a request with no other target got status 502 with the code provider_auth. A model that does not exist passed the recorded and live checks only." }
+error_mapping = { status = "done", live_verified = "2026-12-15", note = "Passed end to end through the gateway with the OpenAI Python SDK for a rejected key: on whisper-large-v3 a chain went on to its next target, and on whisper-large-v3-turbo a request with no other target got status 502 with the code provider_auth. A model that does not exist passed the recorded and live checks only." }
 quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from Groq's documented 429 answer and retry-after header, not captured: the live tests do not provoke a rate limit." }
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }

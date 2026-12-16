@@ -17,7 +17,7 @@ mod wav;
 
 pub use audio::{AudioFormat, AudioInput};
 pub use context::{Credential, ProviderContext};
-pub use error::{ErrorKind, ProviderError};
+pub use error::{ErrorKind, ProviderError, Refusal};
 pub use hidden::LengthOnly;
 pub use http::{http_client, http_client_from};
 pub use join::{can_join, join};

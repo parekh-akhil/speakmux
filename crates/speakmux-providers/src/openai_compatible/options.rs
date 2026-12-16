@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderError, Voice};
+use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderError, Refusal, Voice};
 
 /// The PCM sample rate OpenAI returns, and so the one a vendor is taken to
 /// return until its options say otherwise.
@@ -76,24 +76,24 @@ impl Capability {
         }
     }
 
-    /// The capability as a refusal names it.
-    fn described(self) -> &'static str {
+    /// What a refusal of a request that needs the capability says.
+    fn lacking(self) -> &'static str {
         match self {
-            Self::LanguageHint => "a language hint",
-            Self::Prompt => "a prompt",
-            Self::Segments => "segment timings",
-            Self::WordTimestamps => "word timings",
-            Self::Speed => "a speaking speed other than 1.0",
-            Self::Voices => "a voice list",
-            Self::Instructions => "instructions on how to speak",
-            Self::FormatWav => "WAV output",
-            Self::FormatMp3 => "MP3 output",
-            Self::FormatFlac => "FLAC output",
-            Self::FormatOgg => "Ogg output",
-            Self::FormatOpus => "Opus output",
-            Self::FormatWebm => "WebM output",
-            Self::FormatM4a => "MPEG-4 audio output",
-            Self::FormatPcm => "PCM output",
+            Self::LanguageHint => "this provider does not support a language hint",
+            Self::Prompt => "this provider does not support a prompt",
+            Self::Segments => "this provider does not support segment timings",
+            Self::WordTimestamps => "this provider does not support word timings",
+            Self::Speed => "this provider does not support a speaking speed other than 1.0",
+            Self::Voices => "this provider does not support a voice list",
+            Self::Instructions => "this provider does not support instructions on how to speak",
+            Self::FormatWav => "this provider does not support WAV output",
+            Self::FormatMp3 => "this provider does not support MP3 output",
+            Self::FormatFlac => "this provider does not support FLAC output",
+            Self::FormatOgg => "this provider does not support Ogg output",
+            Self::FormatOpus => "this provider does not support Opus output",
+            Self::FormatWebm => "this provider does not support WebM output",
+            Self::FormatM4a => "this provider does not support MPEG-4 audio output",
+            Self::FormatPcm => "this provider does not support PCM output",
         }
     }
 }
@@ -207,9 +207,9 @@ impl VendorOptions {
     /// capability when the vendor lists it as unsupported.
     pub(super) fn require(&self, capability: Capability) -> Result<(), ProviderError> {
         if !self.supports(capability) {
-            return Err(ProviderError::new(
+            return Err(ProviderError::refused(
                 ErrorKind::UnsupportedCapability,
-                format!("this provider does not support {}", capability.described()),
+                Refusal::Other(capability.lacking()),
             ));
         }
         Ok(())

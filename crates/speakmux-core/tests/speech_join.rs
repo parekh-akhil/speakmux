@@ -141,16 +141,22 @@ fn the_joined_speech_ignored_what_any_piece_ignored() {
     };
 
     let pcm = join(&[speech(vec![1, 0], format), ignoring.clone()]).unwrap();
-    let both = join(&[ignoring.clone(), ignoring]).unwrap();
+    let both = join(&[ignoring.clone(), ignoring.clone()]).unwrap();
     let wavs = [GROQ_WAV.to_vec(), GROQ_WAV.to_vec()].map(|audio| Speech {
         ignored: vec![TtsField::Instructions],
         ..speech(audio, AudioFormat::Wav)
     });
     let wav = join(&wavs).unwrap();
+    let language = Speech {
+        ignored: vec![TtsField::Language],
+        ..speech(vec![4, 0], format)
+    };
+    let two = join(&[language, ignoring.clone()]).unwrap();
 
     assert_eq!(pcm.ignored, [TtsField::Instructions]);
     assert_eq!(both.ignored, [TtsField::Instructions]);
     assert_eq!(wav.ignored, [TtsField::Instructions]);
+    assert_eq!(two.ignored, [TtsField::Instructions, TtsField::Language]);
     assert!(
         join(&[speech(vec![1, 0], format)])
             .unwrap()
@@ -158,6 +164,7 @@ fn the_joined_speech_ignored_what_any_piece_ignored() {
             .is_empty()
     );
     assert_eq!(TtsField::Instructions.name(), "instructions");
+    assert_eq!(TtsField::Language.name(), "language");
 }
 
 #[test]

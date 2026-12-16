@@ -113,6 +113,32 @@ async fn only_a_rejected_key_tells_the_client_not_to_retry() {
     }
 }
 
+/// The requests after the one that found every key rejected make no call,
+/// and get the same answer: a client that repeats them would change
+/// nothing.
+#[tokio::test]
+async fn a_request_that_finds_every_key_set_aside_as_rejected_gets_the_same_answer() {
+    let (a, b) = (replayed("error_auth").await, replayed("error_auth").await);
+    let gateway = gateway(&a, &b, 5_000).await;
+
+    for attempts in ["a/m provider_auth, b/m provider_auth", ""] {
+        let response = post(&gateway, form(&[("model", "listen")])).await;
+
+        assert_eq!(
+            header(&response, "x-speakmux-attempts").as_deref(),
+            Some(attempts)
+        );
+        let said = header(&response, "x-should-retry");
+        assert_eq!(said.as_deref(), Some("false"));
+        assert_eq!(header(&response, "retry-after"), None);
+        error_answer(response, 502, "provider_auth").await;
+    }
+    for provider in [&a, &b] {
+        assert_eq!(provider.received_requests().await.unwrap().len(), 1);
+    }
+    gateway.stop().await.unwrap();
+}
+
 #[tokio::test]
 async fn every_target_failing_is_502_provider_error() {
     let (a, b) = (

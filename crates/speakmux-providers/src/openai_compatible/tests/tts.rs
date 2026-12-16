@@ -98,6 +98,37 @@ async fn instructions_a_vendor_cannot_use_are_not_sent_and_are_listed_as_ignored
     assert!(plain.ignored.is_empty());
 }
 
+/// The format has no field for the language: it is never sent, and the
+/// speech says so, after the instructions when those are ignored too.
+#[tokio::test]
+async fn a_language_is_not_sent_and_is_listed_as_ignored() {
+    let server = replay(&wav_answer()).await;
+    let request = TtsRequest {
+        language: Some("en".into()),
+        instructions: Some("Speak softly.".into()),
+        ..tts_request()
+    };
+    let options = VendorOptions {
+        unsupported: BTreeSet::from([Capability::Instructions]),
+        ..VendorOptions::default()
+    };
+
+    let speech = provider(&server).synthesize(request.clone()).await.unwrap();
+    let fields = server.last_request().unwrap().fields();
+    let neither = provider_with(&server, options);
+    let neither = neither.synthesize(request).await.unwrap();
+
+    assert_eq!(speech.ignored, [TtsField::Language]);
+    assert_eq!(
+        neither.ignored,
+        [TtsField::Instructions, TtsField::Language]
+    );
+    assert!(
+        fields.iter().all(|(name, _)| name != "language"),
+        "{fields:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_speed_of_1_is_sent_when_the_vendor_supports_a_speed() {
     let server = replay(&wav_answer()).await;

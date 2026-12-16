@@ -207,6 +207,81 @@ async fn a_401_reaches_a_client_still_sending_a_large_body() {
     server.stop().await.unwrap();
 }
 
+/// The answer to `head`, the start of a request, sent as it is, and whether
+/// the server closed the connection: what was read until it did, or until
+/// nothing came for two seconds.
+async fn answer_to(addr: SocketAddr, head: &[u8]) -> (String, bool) {
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    stream.write_all(head).await.unwrap();
+    let mut answer = Vec::new();
+    let mut buffer = [0; 4096];
+    let closed = loop {
+        let reading = stream.read(&mut buffer);
+        match tokio::time::timeout(Duration::from_secs(2), reading).await {
+            Err(_) => break false,
+            Ok(Ok(0) | Err(_)) => break true,
+            Ok(Ok(count)) => answer.extend_from_slice(&buffer[..count]),
+        }
+    };
+    (String::from_utf8_lossy(&answer).into_owned(), closed)
+}
+
+/// A request whose headers are long, such as one with a large token, is
+/// served; one that has sent 64 KiB of headers without ending them gets a
+/// bare 431 at once, so a client cannot fill the memory with headers.
+#[tokio::test]
+async fn request_headers_are_held_to_64_kib() {
+    let server = Running::start(&gateway("")).await;
+    let start = "GET /health HTTP/1.1\r\nhost: gateway\r\nauthorization: Bearer ";
+    let token = |size: usize| "x".repeat(size - start.len());
+
+    let long = format!("{start}{}\r\n\r\n", token(60 * 1024));
+    let (served, closed) = answer_to(server.addr, long.as_bytes()).await;
+    let unfinished = format!("{start}{}", token(64 * 1024));
+    let (refused, refused_closed) = answer_to(server.addr, unfinished.as_bytes()).await;
+
+    assert!(served.starts_with("HTTP/1.1 200"), "{served}");
+    assert!(!closed);
+    assert!(refused.starts_with("HTTP/1.1 431"), "{refused}");
+    assert!(refused.ends_with("\r\n\r\n"), "no body: {refused}");
+    assert!(refused_closed);
+    server.stop().await.unwrap();
+}
+
+/// What is not HTTP gets a bare 400 from the connection itself, before the
+/// application: no routing header and no body.
+#[tokio::test]
+async fn a_request_that_is_not_http_gets_a_bare_400() {
+    let server = Running::start(&gateway("")).await;
+
+    let (answer, closed) = answer_to(server.addr, b"zq not http\r\n\r\n").await;
+
+    assert!(answer.starts_with("HTTP/1.1 400"), "{answer}");
+    assert!(answer.ends_with("\r\n\r\n"), "no body: {answer}");
+    assert!(!answer.contains("x-speakmux-attempts"), "{answer}");
+    assert!(closed);
+    server.stop().await.unwrap();
+}
+
+/// A body of exactly `max_request_bytes` is read whole: the answer is about
+/// what it holds. The limit on headers is no limit on
+/// the body.
+#[tokio::test]
+async fn a_body_far_larger_than_the_header_limit_is_read_whole() {
+    let server = Running::start(&gateway("")).await;
+    let total = 1024 * 1024;
+    let framing = format!("connection: close\r\ncontent-length: {total}");
+
+    let answer = upload(server.addr, &framing, total, false).await;
+
+    assert!(answer.starts_with("http/1.1 400"), "{answer}");
+    assert!(
+        answer.contains("the request body is not valid json"),
+        "{answer}"
+    );
+    server.stop().await.unwrap();
+}
+
 /// Without a body there is nothing left to read: the connection stays open
 /// for the next request.
 #[tokio::test]

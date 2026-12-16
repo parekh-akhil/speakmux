@@ -172,7 +172,8 @@ Voice and language for TTS **(call)**. This part is planned and not built, excep
   provider's voices. Built: the voices of a `provider/model`, and for a chain the voices of each of
   its targets.
 - The speech request accepts an optional `language` field, a gateway extension to the OpenAI
-  shape. Built: the field is accepted and handed to the provider's adapter. When absent, the
+  shape. Built: the field is accepted and handed to the provider's adapter, and the answer names it in
+  `X-Speakmux-Ignored` when the adapter does not use it. When absent, the
   language is detected from the script of the input text (Devanagari is Hindi, Gujarati script is
   Gujarati, otherwise the chain's default language). The resolved
   language selects the chain variant and is passed to providers that need it.
