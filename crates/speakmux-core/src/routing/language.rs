@@ -21,8 +21,29 @@
 //! refuses a request: what the language means to a target is for the check
 //! of the [`limits`](super::limits).
 
-use crate::config::{ChainConfig, LanguageConfig};
-use crate::speech::detect;
+use std::fmt;
+
+use crate::config::{ChainConfig, LanguageConfig, is_language_code};
+use crate::speech::{LengthOnly, detect};
+
+/// What a request asks for, as far as its language goes. Its [`Debug`]
+/// output gives the length of the text, not what it says.
+#[derive(Clone, Copy)]
+pub enum Request<'t> {
+    /// To speak this text.
+    Speech(&'t str),
+    /// To transcribe a clip.
+    Transcription,
+}
+
+impl fmt::Debug for Request<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Speech(text) => f.debug_tuple("Speech").field(&LengthOnly(text)).finish(),
+            Self::Transcription => f.write_str("Transcription"),
+        }
+    }
+}
 
 /// The chain a request names, with the part of its configuration that
 /// matters here.
@@ -56,6 +77,20 @@ pub struct Language<'a> {
     pub source: Source,
 }
 
+impl<'a> Language<'a> {
+    /// The code when a header or a log line may show it: always for one of
+    /// the configuration, and for one the client sent only when it has the
+    /// form of a language code ([`is_language_code`]). Anything else may be a
+    /// secret sent in the wrong field.
+    #[must_use]
+    pub fn shown(&self) -> Option<&'a str> {
+        match self.source {
+            Source::Sent => is_language_code(self.code).then_some(self.code),
+            Source::Found | Source::Default => Some(self.code),
+        }
+    }
+}
+
 /// What [`choose`] finds for one request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Choice<'a> {
@@ -72,12 +107,11 @@ pub struct Choice<'a> {
 
 /// Finds the language of a request and the chain that runs it.
 ///
-/// `sent` is the `language` the client sent, and `text` the text to speak,
-/// or `None` for transcription. `settings` is `[language]`, and `chains`
-/// gives the settings of a chain by name; it is called at most once, for the
-/// chain `languages` names, to read its `default_voice`, and never for a
-/// model named directly. A name it does not know leaves the voice of the
-/// named chain.
+/// `sent` is the `language` the client sent, and `request` what it asks
+/// for. `settings` is `[language]`, and `chains` gives the settings of a
+/// chain by name; it is called at most once, for the chain `languages`
+/// names, to read its `default_voice`, and never for a model named directly.
+/// A name it does not know leaves the voice of the named chain.
 ///
 /// The text is read only when `sent` is absent or empty, for speech, and
 /// only when `detect` of `settings` is on. For transcription nothing is
@@ -89,7 +123,7 @@ pub struct Choice<'a> {
 pub fn choose<'a>(
     named: Named<'a>,
     sent: Option<&'a str>,
-    text: Option<&str>,
+    request: Request<'_>,
     settings: &'a LanguageConfig,
     chains: impl Fn(&str) -> Option<&'a ChainConfig>,
 ) -> Choice<'a> {
@@ -97,18 +131,19 @@ pub fn choose<'a>(
         Named::Chain(name, config) => (name, Some(config)),
         Named::Direct(name) => (name, None),
     };
-    let language = language_of(sent, text, settings, config);
+    let language = language_of(sent, request, settings, config);
     let chosen = config
         .zip(language)
         .and_then(|(config, language)| config.languages.get(language.code))
         .map(String::as_str);
     let voice = |chain: &'a ChainConfig| chain.default_voice.as_deref();
-    let default_voice = text.and(config).and_then(|config| {
-        chosen
+    let default_voice = match request {
+        Request::Speech(_) => chosen
             .and_then(&chains)
             .and_then(voice)
-            .or_else(|| voice(config))
-    });
+            .or_else(|| config.and_then(voice)),
+        Request::Transcription => None,
+    };
     Choice {
         language,
         chain: chosen.unwrap_or(name),
@@ -119,7 +154,7 @@ pub fn choose<'a>(
 /// The language by the order of the module: sent, found, default.
 fn language_of<'a>(
     sent: Option<&'a str>,
-    text: Option<&str>,
+    request: Request<'_>,
     settings: &'a LanguageConfig,
     config: Option<&'a ChainConfig>,
 ) -> Option<Language<'a>> {
@@ -127,7 +162,9 @@ fn language_of<'a>(
     if let Some(code) = sent.filter(|code| !code.is_empty()) {
         return language(code, Source::Sent);
     }
-    let text = text?;
+    let Request::Speech(text) = request else {
+        return None;
+    };
     match detect(text, settings) {
         Some(code) => language(code, Source::Found),
         None => language(config?.default_language.as_deref()?, Source::Default),

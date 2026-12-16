@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::{ChainConfig, ChainKind, Config, LanguageConfig, load};
-use speakmux_core::routing::language::{Choice, Named, Source, choose};
+use speakmux_core::routing::language::{Choice, Language, Named, Request, Source, choose};
 
 const FILE: &str = r#"
 [providers.groq]
@@ -86,20 +86,20 @@ fn config() -> Config {
 
 /// What a request for the chain `name` gets: sent language, text to speak.
 fn speak<'a>(config: &'a Config, name: &'a str, sent: Option<&'a str>, text: &str) -> Choice<'a> {
-    choose_for(config, name, sent, Some(text))
+    choose_for(config, name, sent, Request::Speech(text))
 }
 
 fn choose_for<'a>(
     config: &'a Config,
     name: &'a str,
     sent: Option<&'a str>,
-    text: Option<&str>,
+    request: Request<'_>,
 ) -> Choice<'a> {
     let chain = &config.chains[name];
     choose(
         Named::Chain(name, chain),
         sent,
-        text,
+        request,
         &config.language,
         |other| config.chains.get(other),
     )
@@ -295,7 +295,7 @@ fn a_chain_the_lookup_does_not_know_leaves_the_voice_of_the_named_chain() {
     let choice = choose(
         Named::Chain("speak", chain),
         Some("ar"),
-        Some(ENGLISH),
+        Request::Speech(ENGLISH),
         &config.language,
         |_| None,
     );
@@ -334,9 +334,9 @@ fn a_language_sent_is_used_whatever_the_text_is() {
 fn transcription_has_only_the_language_sent() {
     let config = config();
 
-    let none = choose_for(&config, "hear", None, None);
-    let asked = choose_for(&config, "hear", Some("ar"), None);
-    let empty = choose_for(&config, "hear", Some(""), None);
+    let none = choose_for(&config, "hear", None, Request::Transcription);
+    let asked = choose_for(&config, "hear", Some("ar"), Request::Transcription);
+    let empty = choose_for(&config, "hear", Some(""), Request::Transcription);
 
     assert_eq!(none.language, None);
     assert_eq!(none.chain, "hear");
@@ -353,7 +353,7 @@ fn transcription_has_neither_a_default_language_nor_a_default_voice() {
     hear.default_language = Some("en".to_owned());
     hear.default_voice = Some("narrator".to_owned());
 
-    let choice = choose_for(&config, "hear", None, None);
+    let choice = choose_for(&config, "hear", None, Request::Transcription);
 
     assert_eq!(choice.language, None);
     assert_eq!(choice.default_voice, None);
@@ -363,20 +363,20 @@ fn transcription_has_neither_a_default_language_nor_a_default_voice() {
 #[test]
 fn a_model_named_directly_has_the_language_sent_or_found_only() {
     let config = config();
-    let direct = |sent: Option<&'static str>, text: Option<&'static str>| {
+    let direct = |sent: Option<&'static str>, request: Request<'static>| {
         choose(
             Named::Direct("groq/m"),
             sent,
-            text,
+            request,
             &config.language,
             |_| None,
         )
     };
 
-    let asked = direct(Some("ar"), Some(HINDI));
-    let found = direct(None, Some(HINDI));
-    let none = direct(None, Some(ENGLISH));
-    let heard = direct(None, None);
+    let asked = direct(Some("ar"), Request::Speech(HINDI));
+    let found = direct(None, Request::Speech(HINDI));
+    let none = direct(None, Request::Speech(ENGLISH));
+    let heard = direct(None, Request::Transcription);
 
     assert_eq!(language(&asked), sent("ar"));
     assert_eq!(language(&found), Some(("hi".to_owned(), Source::Found)));
@@ -396,7 +396,7 @@ fn a_model_named_directly_does_not_look_at_any_chain() {
     let choice = choose(
         Named::Direct("groq/m"),
         Some("ar"),
-        Some(ENGLISH),
+        Request::Speech(ENGLISH),
         &config.language,
         |_| {
             looked.set(true);
@@ -421,13 +421,13 @@ fn an_odd_code_from_the_client_is_kept_as_sent_and_matches_by_its_first_part() {
         (" ar", "speak"),
     ];
     for (code, chain) in cases {
-        let choice = choose_for(&config, "speak", Some(code), Some(ENGLISH));
+        let choice = choose_for(&config, "speak", Some(code), Request::Speech(ENGLISH));
 
         assert_eq!(language(&choice), sent(code), "{code:?}");
         assert_eq!(choice.chain, chain, "{code:?}");
     }
     let long = "x".repeat(10_000);
-    let choice = choose_for(&config, "speak", Some(&long), Some(ENGLISH));
+    let choice = choose_for(&config, "speak", Some(&long), Request::Speech(ENGLISH));
     assert_eq!(choice.chain, "speak");
 }
 
@@ -436,7 +436,26 @@ fn the_debug_output_has_no_text() {
     let config = config();
     let text = "secret-text-नमस्ते";
 
-    let choice = choose_for(&config, "speak", None, Some(text));
+    let choice = choose_for(&config, "speak", None, Request::Speech(text));
 
     assert!(!format!("{choice:?}").contains("secret"));
+    let request = format!("{:?}", Request::Speech(text));
+    assert!(!request.contains("secret"), "{request}");
+}
+
+/// A code of the configuration may always be shown; one the client sent only
+/// with the form of a code, since it may be a secret in the wrong field.
+#[test]
+fn a_language_sent_is_shown_only_with_the_form_of_a_code() {
+    let language = |code, source| Language { code, source };
+
+    for code in ["hi", "AR-sa", "zh-Hans-CN"] {
+        assert_eq!(language(code, Source::Sent).shown(), Some(code));
+    }
+    for code in ["sk_live_0123", " ar", "ar-", "ar\r\nx: y", "हिन्दी", "\u{0}"] {
+        assert_eq!(language(code, Source::Sent).shown(), None, "{code:?}");
+    }
+    for source in [Source::Found, Source::Default] {
+        assert_eq!(language("hi", source).shown(), Some("hi"));
+    }
 }
