@@ -23,9 +23,10 @@
 //! counts as not sent,
 //! and any other field is skipped, as OpenAI skips fields it does not know.
 //! A field written twice counts once, as the last one. The body is read as
-//! it is parsed and never made into a tree of values, so it takes about its
-//! own size in memory whatever its shape; what is skipped is checked for its
-//! JSON structure only.
+//! it is parsed and never made into a tree of values; bodies of 5 MiB of
+//! many shapes took at most about 6 times their size in memory, which is the
+//! most measured (`tests/server_tts_memory.rs`). What is skipped is checked
+//! for its JSON structure only.
 //!
 //! # The answer
 //!

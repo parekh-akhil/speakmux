@@ -375,13 +375,15 @@ you set `listen` to another address:
 4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
    the bodies of forms can take about `max_connections` times that size, and more while a form is read.
    The JSON body of a speech request is not made into a tree of values: the gateway keeps the few fields
-   it reads and skips the rest as it reads it. A body of 5 MiB was measured as a long list of small
-   objects, a long list of numbers, and deeply nested lists and objects, each in a field the gateway does
-   not read, in `input`, in `speed` and in a member of `voice`. A request held at most about 2.2 times the
-   size of the body above what was held before it: the body itself, and for the deepest nesting a little
-   more to remember the brackets still open. Most shapes held about the size of the body and no more. With
-   the default of 25 MiB that is about 55 MiB for one request. A body that is one very long `input` was
-   not measured. Clients without a key cannot use this: their bodies are not kept.
+   it reads and skips the rest as it reads it, so a long list of small objects or numbers no longer
+   takes many times the size of its body. It still takes several times that size. Bodies of 5 MiB were
+   measured in many shapes (lists, deeply nested lists and objects, one long text to speak, a long text
+   in a field the gateway does not read, a long member name, with and without escapes such as `\n`),
+   each sent in one piece and in pieces of about 10 KB. The worst took about 6 times the size of the
+   body: a long member name with escapes, sent in pieces. A long text to speak that is spoken took 5
+   times, and every other shape less. With the default of 25 MiB that is about 150 MiB for one such
+   request, and with `max_connections` clients doing it at once, `max_connections` times that. Clients
+   without a key cannot use this: their bodies are not kept.
 5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
 
