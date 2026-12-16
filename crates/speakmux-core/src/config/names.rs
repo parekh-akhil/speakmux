@@ -22,6 +22,23 @@ const MAX_SHOWN_PART_LENGTH: usize = 64;
 /// and the random part of a key is longer.
 const MAX_SHOWN_RUN_LENGTH: usize = 20;
 
+/// How the keys of providers start, in the letter case they are written in.
+/// A part of a model that starts so is taken for a key, even one whose
+/// letters and digits come only in short runs:
+///
+/// | Start | Whose keys |
+/// | --- | --- |
+/// | `sk-`, `sk_` | secret keys of OpenAI and of many others |
+/// | `pk-`, `pk_` | public keys, the other half of such a pair |
+/// | `gsk_` | Groq |
+/// | `hf_` | Hugging Face |
+/// | `AIza`, `AQ.` | Google |
+/// | `AKIA` | Amazon Web Services |
+/// | `xai-` | xAI |
+const KEY_STARTS: [&str; 10] = [
+    "sk-", "sk_", "pk-", "pk_", "gsk_", "hf_", "AIza", "AQ.", "AKIA", "xai-",
+];
+
 /// The lengths of the groups of a UUID, which `-` separates.
 const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
 
@@ -54,14 +71,21 @@ pub fn is_shown_name(text: &str) -> bool {
 }
 
 /// Whether a model may be repeated in a message, such as
-/// `Systran/faster-whisper-large-v3` or `gemini-2.5-flash-preview-tts`.
+/// `Systran/faster-whisper-large-v3`, `gemini-2.5-flash-preview-tts` or
+/// `saarika:v2.5`.
 ///
 /// Each of its parts between `/` must have 1 to 64 characters, each an ASCII
-/// letter, a digit, `-`, `_` or `.`, with no more than 20 letters and digits
-/// in a row, and must not be a UUID. Anything else may be a key pasted where
-/// a model belongs, so an error describes such a model and does not show
-/// it. The rule for the names of providers and chains is
+/// letter, a digit, `-`, `_`, `.` or `:`, with no more than 20 letters and
+/// digits in a row. No part may hold a UUID, and none may start, or go on
+/// after a `:`, as the keys of known providers do: with `sk-`, `sk_`, `pk-`,
+/// `pk_`, `gsk_`, `hf_`, `AIza`, `AQ.`, `AKIA` or `xai-`. Anything else may
+/// be a key pasted where a model belongs, so an error describes such a model
+/// and does not show it. The rule for the names of providers and chains is
 /// [`is_shown_name`].
+///
+/// This is a guess from the shape of the text, not a proof that it is no
+/// key: a random key that has none of these starts and is made only of
+/// short runs of letters and digits is still shown.
 #[must_use]
 pub fn is_shown_model(text: &str) -> bool {
     text.split('/').all(is_shown_part)
@@ -69,7 +93,7 @@ pub fn is_shown_model(text: &str) -> bool {
 
 /// Whether `part`, the text of a model between two `/`, may be shown.
 fn is_shown_part(part: &str) -> bool {
-    let separator = |character: char| matches!(character, '-' | '_' | '.');
+    let separator = |character: char| matches!(character, '-' | '_' | '.' | ':');
     !part.is_empty()
         && part.len() <= MAX_SHOWN_PART_LENGTH
         && part
@@ -78,14 +102,26 @@ fn is_shown_part(part: &str) -> bool {
         && part
             .split(separator)
             .all(|run| run.len() <= MAX_SHOWN_RUN_LENGTH)
-        && !is_uuid(part)
+        && !part.split(':').any(starts_as_a_key)
+        && !holds_uuid(part)
 }
 
-/// Whether `text` has the shape of a UUID: groups of 8, 4, 4, 4 and 12
+/// Whether `text` starts as a known key does ([`KEY_STARTS`]).
+fn starts_as_a_key(text: &str) -> bool {
+    KEY_STARTS.iter().any(|start| text.starts_with(start))
+}
+
+/// Whether a UUID is anywhere in `text`: groups of 8, 4, 4, 4 and 12
 /// hexadecimal digits, with `-` between them.
-fn is_uuid(text: &str) -> bool {
-    let is_hex = |group: &str| group.bytes().all(|byte| byte.is_ascii_hexdigit());
-    text.split('-').map(str::len).eq(UUID_GROUPS) && text.split('-').all(is_hex)
+fn holds_uuid(text: &str) -> bool {
+    let length = UUID_GROUPS.iter().sum::<usize>() + UUID_GROUPS.len() - 1;
+    text.as_bytes().windows(length).any(is_uuid)
+}
+
+/// Whether `text` has the shape of a UUID.
+fn is_uuid(text: &[u8]) -> bool {
+    let groups = || text.split(|byte| *byte == b'-');
+    groups().map(<[u8]>::len).eq(UUID_GROUPS) && groups().flatten().all(u8::is_ascii_hexdigit)
 }
 
 /// Whether `text` can be the model part of a target: 1 to

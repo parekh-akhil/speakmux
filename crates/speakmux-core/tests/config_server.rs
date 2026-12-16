@@ -40,8 +40,8 @@ fn the_defaults_are_those_of_the_record() {
     assert_eq!(server.header_read_timeout(), Duration::from_secs(10));
     assert_eq!(server.body_read_timeout_ms, 60_000);
     assert_eq!(server.body_read_timeout(), Duration::from_secs(60));
-    assert_eq!(server.write_timeout_ms, 10_000);
-    assert_eq!(server.write_timeout(), Duration::from_secs(10));
+    assert_eq!(server.write_timeout_ms, 60_000);
+    assert_eq!(server.write_timeout(), Duration::from_secs(60));
     assert_eq!(server.shutdown_grace_ms, 10_000);
     assert_eq!(server.shutdown_grace(), Duration::from_secs(10));
     assert_eq!(server.max_connections, 1024);
@@ -110,7 +110,7 @@ fn the_fields_are_listed_as_the_file_writes_them() {
             ("direct_deadline_ms", "30000".to_owned()),
             ("header_read_timeout_ms", "10000".to_owned()),
             ("body_read_timeout_ms", "60000".to_owned()),
-            ("write_timeout_ms", "10000".to_owned()),
+            ("write_timeout_ms", "60000".to_owned()),
             ("shutdown_grace_ms", "10000".to_owned()),
             ("max_connections", "1024".to_owned()),
             ("log_provider_messages", "false".to_owned()),

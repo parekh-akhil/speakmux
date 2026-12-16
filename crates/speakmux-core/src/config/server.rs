@@ -26,8 +26,9 @@ const DEFAULT_HEADER_READ_TIMEOUT_MS: u64 = 10_000;
 /// The default `body_read_timeout_ms`.
 const DEFAULT_BODY_READ_TIMEOUT_MS: u64 = 60_000;
 
-/// The default `write_timeout_ms`.
-const DEFAULT_WRITE_TIMEOUT_MS: u64 = 10_000;
+/// The default `write_timeout_ms`: more than the 35 seconds or so that a
+/// client playing speech while it downloads it can take for one step.
+const DEFAULT_WRITE_TIMEOUT_MS: u64 = 60_000;
 
 /// The default `shutdown_grace_ms`.
 const DEFAULT_SHUTDOWN_GRACE_MS: u64 = 10_000;
@@ -69,7 +70,13 @@ pub struct ServerConfig {
     /// system takes nothing more for that long, because the client does not
     /// read its answers, the connection is closed. The time starts again
     /// whenever some of an answer is taken, so it does not limit how long a
-    /// whole answer may take. Default 10000.
+    /// whole answer may take. Default 60000.
+    ///
+    /// An operating system takes an answer in steps: once its buffers are
+    /// full it takes more only after the client has read a good part of
+    /// them, measured at about 458 KB on Windows and 0.6 to 1.6 MB on Linux.
+    /// A client that plays WAV at 24 kHz, 48 KB a second, while it downloads
+    /// it can therefore take about 35 seconds from one step to the next.
     pub write_timeout_ms: u64,
     /// How long requests in progress may still take once the server is told
     /// to stop, in milliseconds, from 1 to 86400000 (24 hours): after that

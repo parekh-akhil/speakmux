@@ -14,12 +14,15 @@ use server_common::{KEY, KEY_VARIABLE, Running, client, env, error_answer};
 /// A model that may be a key written where a model belongs.
 const KEY_LIKE: &str = "sk-proj-ZQ7kLmarkerNoPqRsTuVwXyZ0123456789";
 
+/// One whose letters and digits come only in short runs.
+const SHORT_KEY_LIKE: &str = "sk-ZQ.model-marker";
+
 const ENGLISH: &str = "groq/canopylabs/orpheus-v1-english";
 const ENGLISH_VOICES: [&str; 6] = ["autumn", "diana", "hannah", "austin", "daniel", "troy"];
 
 /// A `groq` entry narrowed to one model a side, an `openai_compatible`
-/// entry with a model that serves both sides and a key-like one, and a
-/// chain of each kind. `speak` names its first target twice. The address
+/// entry with a model that serves both sides and two key-like ones, and
+/// a chain of each kind. `speak` names its first target twice. The address
 /// of `local` answers nothing, so a call to it would fail.
 fn text() -> String {
     format!(
@@ -28,8 +31,8 @@ fn text() -> String {
          [providers.groq]\nkind = \"groq\"\ncredentials = [\"env:ZQ_A\", \"env:ZQ_B\"]\n\
          stt_models = [\"whisper-large-v3\"]\ntts_models = [\"canopylabs/orpheus-v1-english\"]\n\n\
          [providers.local]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:9/v1\"\n\
-         credentials = [\"env:ZQ_A\"]\nstt_models = [\"both\", \"{KEY_LIKE}\"]\n\
-         tts_models = [\"both\", \"{KEY_LIKE}\"]\n\n\
+         credentials = [\"env:ZQ_A\"]\nstt_models = [\"both\", \"{KEY_LIKE}\", \"{SHORT_KEY_LIKE}\"]\n\
+         tts_models = [\"both\", \"{KEY_LIKE}\", \"{SHORT_KEY_LIKE}\"]\n\n\
          [chains.speak]\nkind = \"tts\"\ndeadline_ms = 20000\n\n\
          [[chains.speak.steps]]\ntargets = [\"{ENGLISH}\", \"local/{KEY_LIKE}\"]\n\n\
          [[chains.speak.steps]]\ntargets = [\"{ENGLISH}\", \"groq/canopylabs/orpheus-arabic-saudi\"]\n\n\
@@ -159,6 +162,34 @@ async fn models_with_capitals_and_dots_are_listed() {
     gateway.stop().await.unwrap();
 }
 
+/// A chain or an entry whose name is too long to be shown may be named by a
+/// request, but is in no list.
+#[tokio::test]
+async fn a_chain_and_an_entry_with_a_name_too_long_to_show_are_not_listed() {
+    let chain = "a-chain-name-of-more-than-32-characters";
+    let entry = "an-entry-name-of-more-than-32-characters";
+    let text = format!(
+        "[server]\nlisten = \"127.0.0.1:0\"\n\n[server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
+         [providers.{entry}]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:9/v1\"\n\
+         credentials = [\"env:ZQ_A\"]\ntts_models = [\"both\"]\n\n\
+         [providers.local]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:9/v1\"\n\
+         credentials = [\"env:ZQ_A\"]\ntts_models = [\"both\"]\n\n\
+         [chains.{chain}]\nkind = \"tts\"\ndeadline_ms = 20000\n\n\
+         [[chains.{chain}.steps]]\ntargets = [\"{entry}/both\"]\n"
+    );
+    let gateway = Running::start_with(&text, &secrets()).await;
+
+    let list = body(&gateway, "/v1/models").await;
+
+    assert_eq!(ids(&list["data"]), ["local/both"]);
+    for model in [chain.to_owned(), format!("{entry}/both")] {
+        body(&gateway, &format!("/v1/audio/voices?model={model}")).await;
+        let response = get(&gateway, &format!("/v1/models/{model}")).await;
+        error_answer(response, 404, "model_not_found").await;
+    }
+    gateway.stop().await.unwrap();
+}
+
 #[tokio::test]
 async fn one_model_is_its_entry_of_the_list() {
     let gateway = start().await;
@@ -172,8 +203,9 @@ async fn one_model_is_its_entry_of_the_list() {
         let one = body(&gateway, &format!("/v1/models/{path}")).await;
         assert_eq!(one, list["data"][place], "{path}");
     }
-    let hidden = format!("local/{KEY_LIKE}");
-    for path in ["zq-nothing", "groq", "listen/", hidden.as_str(), "%FF"] {
+    let hidden = [KEY_LIKE, SHORT_KEY_LIKE].map(|model| format!("local/{model}"));
+    let [long, short] = hidden.each_ref().map(String::as_str);
+    for path in ["zq-nothing", "groq", "listen/", long, short, "%FF"] {
         let response = get(&gateway, &format!("/v1/models/{path}")).await;
         let answer = error_answer(response, 404, "model_not_found").await;
         assert_eq!(answer["error"]["param"], "model", "{path}");

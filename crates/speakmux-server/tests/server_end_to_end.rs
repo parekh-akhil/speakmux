@@ -16,13 +16,15 @@ use std::time::Duration;
 
 use reqwest::{RequestBuilder, Response};
 use serde_json::{Value, json};
-use server_common::{KEY, KEY_VARIABLE, client, env, error_answer};
+use server_common::{KEY, KEY_VARIABLE, client, env, error_answer, server_config};
 use server_replay::{STT_MODEL, TRANSCRIPTIONS, answer, form, header, recording};
 use server_speech::{RECORDED, SPEECH, recorded_audio};
 use speakmux_server::{ConfigFile, ServeError, serve};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, LocalSet, spawn_local};
+use tracing::subscriber::DefaultGuard;
 use wiremock::matchers::{header as sends, method, path};
 use wiremock::{Mock, MockServer};
 
@@ -103,6 +105,17 @@ impl io::Write for Log {
 }
 
 impl Log {
+    /// The log of everything on this thread for as long as the guard lives.
+    /// The tests run on one thread, so the server logs through it too.
+    fn capture() -> (Self, DefaultGuard) {
+        let log = Self::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .finish();
+        (log, tracing::subscriber::set_default(subscriber))
+    }
+
     fn text(&self) -> String {
         String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
     }
@@ -276,13 +289,7 @@ async fn a_client_is_served_through_the_running_gateway() {
 
 async fn served() {
     let (first, second) = (rejecting().await, working().await);
-    let log = Log::default();
-    let writer = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(move || writer.clone())
-        .finish();
-    // The test runs on one thread, so the server logs through it too.
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (log, _guard) = Log::capture();
     let gateway = Gateway::start(text(&first, &second), &log).await;
 
     let keyless = gateway.http.get(gateway.url("/v1/models"));
@@ -311,4 +318,29 @@ async fn served() {
     let log = log.text();
     assert!(log.contains("speakmux has stopped"), "{log}");
     assert!(!log.contains("zq-"), "{log}");
+}
+
+/// The connections are served with the settings of the configuration, not
+/// with the defaults: headers that stop arriving are waited for 300
+/// milliseconds, not ten seconds.
+#[tokio::test]
+async fn the_settings_of_the_configuration_hold_in_the_running_gateway() {
+    let settled = async {
+        let (log, _guard) = Log::capture();
+        let text = server_config("header_read_timeout_ms = 300\n", "");
+        let gateway = Gateway::start(text, &log).await;
+        let mut stalled = TcpStream::connect(gateway.address).await.unwrap();
+        stalled
+            .write_all(b"GET /health HTTP/1.1\r\n")
+            .await
+            .unwrap();
+
+        let mut answer = Vec::new();
+        tokio::time::timeout(BOUND / 2, stalled.read_to_end(&mut answer))
+            .await
+            .expect("the connection was held longer than `header_read_timeout_ms`")
+            .unwrap();
+        gateway.stop().await;
+    };
+    LocalSet::new().run_until(settled).await;
 }

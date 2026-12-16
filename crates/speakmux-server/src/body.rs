@@ -34,7 +34,7 @@ pub(crate) const MAX_DRAIN_TIME: Duration = Duration::from_secs(1);
 /// `request_timeout`, so a client that declares a body and stops sending it
 /// cannot hold a connection; and one the connection cannot deliver, such
 /// as broken chunks, gets 400 `invalid_request`. Each answer closes the
-/// connection; a 413 or 408 does it as [`unread`] says.
+/// connection, as [`unread`] says.
 pub(crate) async fn read_whole(
     State(state): State<AppState>,
     request: Request,
@@ -48,7 +48,6 @@ pub(crate) async fn read_whole(
             let request = Request::from_parts(parts, Body::from(bytes));
             return next.run(request).await;
         }
-        Ok(Err(error)) if error.code() != Code::InputTooLarge => return error.into_response(),
         Ok(Err(error)) => error,
         Err(_) => ApiError::new(Code::RequestTimeout, TOO_SLOW),
     };

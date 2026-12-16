@@ -82,38 +82,50 @@ impl HttpBody for Pieces {
     }
 }
 
+/// How many bytes the slow client reads in a second.
+const SPEED: usize = 20 * 1024 * 1024;
+
 /// The limit is on the time without progress, not on the time of the whole
 /// answer: a client that takes several times `write_timeout_ms` to read a
 /// large answer gets all of it.
+///
+/// The operating system tells a waiting writer that there is room only once
+/// a good part of what it holds has been read: under 500 KB on one system,
+/// more than 1.5 MB on another. At [`SPEED`] even a step of 2 MB takes a
+/// tenth of a second, a tenth of the limit, while the whole answer takes two
+/// and a half times the limit.
 #[tokio::test]
 async fn a_slow_reader_gets_the_whole_of_a_large_answer() {
-    const COUNT: usize = 384;
+    const COUNT: usize = 800;
     let timeout = Duration::from_millis(1000);
     let settings = format!("write_timeout_ms = {}\n", timeout.as_millis());
     let state = state(&server_config(&settings, ""), &env(&[])).await;
     let router = app(state.clone()).route("/large", get(|| async { Body::new(Pieces(COUNT)) }));
     let server = Running::serve(&state, router).await;
-    let mut stream = narrow(server.addr).await;
+    let mut stream = TcpStream::connect(server.addr).await.unwrap();
     // Over HTTP/1.0 the body comes as it is, without chunk sizes.
     let request = b"GET /large HTTP/1.0\r\nhost: gateway\r\n\r\n";
     stream.write_all(request).await.unwrap();
     let began = Instant::now();
 
-    let mut answer = Vec::new();
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        head.push(stream.read_u8().await.unwrap());
+    }
+    let mut body = 0;
     let mut buffer = vec![0; PIECE];
     loop {
         let count = stream.read(&mut buffer).await.unwrap();
         if count == 0 {
             break;
         }
-        answer.extend_from_slice(&buffer[..count]);
-        tokio::time::sleep(Duration::from_millis(10)).await;
+        body += count;
+        let due = Duration::from_secs_f64(body as f64 / SPEED as f64);
+        tokio::time::sleep_until((began + due).into()).await;
     }
 
-    let head = answer.windows(4).position(|bytes| bytes == b"\r\n\r\n");
-    let body = &answer[head.unwrap() + 4..];
-    assert_eq!(body.len(), COUNT * PIECE);
+    assert_eq!(body, COUNT * PIECE);
     let took = began.elapsed();
-    assert!(took > 3 * timeout, "the client was not slow: {took:?}");
+    assert!(took > 2 * timeout, "the client was not slow: {took:?}");
     server.stop().await.unwrap();
 }

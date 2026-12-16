@@ -303,12 +303,6 @@ impl ApiError {
             ..self
         }
     }
-
-    /// The code of the answer.
-    #[must_use]
-    pub fn code(&self) -> Code {
-        self.code
-    }
 }
 
 impl IntoResponse for ApiError {

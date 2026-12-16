@@ -14,6 +14,14 @@ fn a_model_with_a_real_name_is_shown() {
         "tts_models/multilingual/multi-dataset/xtts_v2",
         "eleven_multilingual_v2",
         "gpt-4o-mini-tts-2025-12-15",
+        "saarika:v2.5",
+        "whisper:latest",
+        // The start of a key counts only at the start, in its own letter
+        // case.
+        "risk-model",
+        "task-sk-model",
+        "SK-model",
+        "pkmodel",
         // A run of 20 characters, and a part of 64.
         &"a".repeat(20),
         &format!("{}abcd", "abcde-fghi_".repeat(6)[..60].to_owned()),
@@ -44,6 +52,56 @@ fn a_model_shaped_like_a_key_is_hidden() {
     }
 }
 
+/// The start of a known key hides a model however short the runs after it.
+#[test]
+fn a_model_that_starts_as_a_known_key_is_hidden() {
+    for hidden in [
+        "sk-ZQ.model-marker",
+        "sk-ZQ_SECRET.0123456789",
+        "sk_zq-marker",
+        "pk-zq-marker",
+        "pk_zq_marker",
+        "gsk_zq",
+        "hf_zqMarker",
+        "AIzaZq-marker_0123",
+        "AQ.Zq-marker_0123",
+        "AKIAZQMARKER",
+        "xai-zq-marker",
+        // In any part, and after a `:`.
+        "org/sk-zq-marker",
+        "sk-zq-marker/whisper",
+        "whisper:sk-zq-marker",
+        "sk-zq-marker:latest",
+    ] {
+        assert!(!is_shown_model(hidden), "{hidden}");
+    }
+}
+
+/// A UUID hides a model wherever it is, with or without a separator around
+/// it.
+#[test]
+fn a_model_that_holds_a_uuid_is_hidden() {
+    let uuid = "123e4567-e89b-12d3-a456-426614174000";
+    for hidden in [
+        uuid.to_owned(),
+        format!("key-{uuid}"),
+        format!("{uuid}-v2"),
+        format!("voice_{uuid}.old"),
+        format!("zq{uuid}zq"),
+        format!("model:{uuid}"),
+        format!("org/key-{}", uuid.to_uppercase()),
+    ] {
+        assert!(!is_shown_model(&hidden), "{hidden}");
+    }
+    // One group short, and a character that is no hexadecimal digit.
+    for shown in [
+        "123e4567-e89b-12d3-a456",
+        "123e4567-e89b-12d3-a456-42661417400g",
+    ] {
+        assert!(is_shown_model(shown), "{shown}");
+    }
+}
+
 #[test]
 fn a_model_with_another_character_or_an_empty_part_is_hidden() {
     for hidden in [
@@ -53,7 +111,6 @@ fn a_model_with_another_character_or_an_empty_part_is_hidden() {
         "/model",
         "org//model",
         "a model",
-        "model:latest",
         "model+key",
         "key=model",
         "mod\u{e8}le",

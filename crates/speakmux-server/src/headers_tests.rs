@@ -107,7 +107,15 @@ fn the_value_with_its_count_never_passes_the_cap() {
 /// wrong place, is named by a fixed placeholder in every header.
 #[test]
 fn a_model_that_may_not_be_shown_is_replaced_in_every_header() {
-    let secret = "sk-proj-ZQSECRETabcdef0123456789";
+    for secret in [
+        "sk-proj-ZQSECRETabcdef0123456789",
+        "sk-ZQ_SECRET.0123456789",
+    ] {
+        is_replaced_in_every_header(secret);
+    }
+}
+
+fn is_replaced_in_every_header(secret: &str) {
     let attempts = vec![
         attempt("a", 0, secret, "provider_auth"),
         attempt("b", 0, secret, "ok"),

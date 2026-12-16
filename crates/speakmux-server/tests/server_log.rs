@@ -27,6 +27,8 @@ const INSTRUCTIONS: &str = "zq-instructions-marker";
 const HEADER: &str = "zq-header-marker";
 const QUERY: &str = "zq-query-marker";
 const SECRET_MODEL: &str = "sk-proj-ZQ7kLmarkerNoPqRsTuVwXyZ0123456789";
+/// One whose letters and digits come only in short runs.
+const SHORT_SECRET_MODEL: &str = "sk-ZQ.model-marker";
 
 /// What a subscriber wrote, shared with the test.
 #[derive(Clone, Default)]
@@ -101,7 +103,7 @@ async fn seen(response: reqwest::Response) -> String {
     format!("{head}\n{}", response.text().await.unwrap())
 }
 
-/// A transcription, a speech request and a request naming a model that may
+/// A transcription, a speech request and two requests naming a model that may
 /// be a key, each with markers in every place a client can put one.
 async fn requests(gateway: &Running) -> Vec<String> {
     let http = client();
@@ -125,7 +127,12 @@ async fn requests(gateway: &Running) -> Vec<String> {
                              "instructions": INSTRUCTIONS }))
     };
     let mut answers = Vec::new();
-    for request in [transcription, speech("speak"), speech(SECRET_MODEL)] {
+    for request in [
+        transcription,
+        speech("speak"),
+        speech(SECRET_MODEL),
+        speech(SHORT_SECRET_MODEL),
+    ] {
         answers.push(seen(request.send().await.unwrap()).await);
     }
     answers
@@ -145,6 +152,7 @@ fn secrets(provider: &MockServer) -> Vec<String> {
         HEADER,
         QUERY,
         SECRET_MODEL,
+        SHORT_SECRET_MODEL,
         "marker",
         address.as_str(),
     ]
@@ -163,7 +171,7 @@ async fn nothing_secret_is_in_an_answer_or_a_log_line() {
     gateway.stop().await.unwrap();
 
     let lines = captured.lines();
-    assert!(lines.len() >= 5, "{lines:#?}");
+    assert!(lines.len() >= 6, "{lines:#?}");
     for text in answers.iter().chain(&lines) {
         for secret in secrets(&provider).iter().chain([&PROVIDER_TEXT.to_owned()]) {
             assert!(!text.contains(secret.as_str()), "{secret} in {text}");
@@ -311,7 +319,7 @@ async fn each_request_and_each_attempt_has_its_line() {
     };
     let requests = of("speakmux::request:");
     let attempts = of("speakmux::attempt:");
-    assert_eq!((requests.len(), attempts.len()), (3, 2), "{lines:#?}");
+    assert_eq!((requests.len(), attempts.len()), (4, 2), "{lines:#?}");
     let first = requests[0];
     for part in [
         " INFO ",
@@ -325,10 +333,11 @@ async fn each_request_and_each_attempt_has_its_line() {
         assert!(first.contains(part), "{part} in {first}");
     }
     assert!(requests[1].contains("model=\"speak\""), "{}", requests[1]);
-    let hidden = requests[2];
-    assert!(hidden.contains("status=404"), "{hidden}");
-    assert!(hidden.contains("model=\"(model not shown)\""), "{hidden}");
-    assert!(hidden.contains("attempts=0"), "{hidden}");
+    for hidden in &requests[2..] {
+        assert!(hidden.contains("status=404"), "{hidden}");
+        assert!(hidden.contains("model=\"(model not shown)\""), "{hidden}");
+        assert!(hidden.contains("attempts=0"), "{hidden}");
+    }
     let attempt = attempts[0];
     for part in [
         "tried=\"local/whisper\"",
@@ -340,4 +349,56 @@ async fn each_request_and_each_attempt_has_its_line() {
     }
     assert!(!attempt.contains("provider_message"), "{attempt}");
     assert!(attempts[1].contains("tried=\"local/voice-model\""));
+}
+
+/// A chain is written by the rule for names, not the one for models: a name
+/// with a long word is written, and one too long to be shown is not.
+#[tokio::test]
+async fn a_chain_is_logged_by_the_rule_for_names() {
+    let provider = failing().await;
+    let shown = "transcriptionwithoutseparators";
+    let hidden = "zq-a-chain-name-of-more-than-32-characters";
+    let chain = |name: &str| {
+        format!(
+            "[chains.{name}]\nkind = \"tts\"\ndeadline_ms = 20000\n\n\
+             [[chains.{name}.steps]]\ntargets = [\"local/voice-model\"]\n\n"
+        )
+    };
+    let text = format!(
+        "[server]\nlisten = \"127.0.0.1:0\"\n\n[server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
+         [retry]\nenabled = false\n\n[providers.local]\nkind = \"openai_compatible\"\n\
+         base_url = \"{}/v1\"\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\
+         tts_models = [\"voice-model\"]\n\n{}{}",
+        provider.uri(),
+        chain(shown),
+        chain(hidden),
+    );
+    let gateway = Running::start_with(&text, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)])).await;
+    let (captured, _guard) = capture();
+
+    for model in [shown, hidden] {
+        let request = client()
+            .post(gateway.url("/v1/audio/speech"))
+            .header("authorization", format!("Bearer {KEY}"))
+            .json(&json!({ "model": model, "input": "a", "voice": "b" }));
+        assert_eq!(request.send().await.unwrap().status().as_u16(), 502);
+    }
+    gateway.stop().await.unwrap();
+
+    let lines = captured.lines();
+    let requests: Vec<&String> = lines
+        .iter()
+        .filter(|line| line.contains("speakmux::request:"))
+        .collect();
+    assert_eq!(requests.len(), 2, "{lines:#?}");
+    assert!(
+        requests[0].contains(&format!("model=\"{shown}\"")),
+        "{}",
+        requests[0]
+    );
+    assert!(
+        requests[1].contains("model=\"(model not shown)\""),
+        "{}",
+        requests[1]
+    );
 }

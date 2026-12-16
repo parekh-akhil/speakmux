@@ -168,6 +168,23 @@ async fn a_408_closes_the_connection() {
     server.stop().await.unwrap();
 }
 
+/// A body whose chunks cannot be read gets 400, and as nothing more can be
+/// read from its connection, the answer says that it closes.
+#[tokio::test]
+async fn a_400_for_broken_chunks_closes_the_connection() {
+    let server = Running::start(&gateway("")).await;
+    let request = format!("POST /v1/audio/speech HTTP/1.1\r\nauthorization: Bearer {KEY}\r\n");
+    // The first chunk of the body is `broken`, which is no size.
+    let framing = "transfer-encoding: chunked\r\n\r\nbroken";
+
+    let answer = upload_to(server.addr, &request, framing, 0, false).await;
+
+    assert!(answer.starts_with("http/1.1 400"), "{answer}");
+    assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
+    assert!(answer.contains("\"code\":\"invalid_request\""), "{answer}");
+    server.stop().await.unwrap();
+}
+
 /// A request without a valid key is refused before its body is read, and a
 /// client that writes its whole body first still sees why.
 #[tokio::test]
