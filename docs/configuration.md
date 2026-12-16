@@ -374,10 +374,14 @@ you set `listen` to another address:
    not count what a client uses.
 4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
    the bodies of forms can take about `max_connections` times that size, and more while a form is read.
-   The JSON body of a speech request can take far more, because reading it makes a value of each of its
-   parts: a body made for it, such as a long list of small objects, was measured to take about 100 times
-   its size, and a plain list of numbers 30 to 50 times. With the default of 25 MiB one such request needs
-   about 2.5 GB. Clients without a key cannot use this: their bodies are not kept.
+   The JSON body of a speech request is not made into a tree of values: the gateway keeps the few fields
+   it reads and skips the rest as it reads it. A body of 5 MiB was measured as a long list of small
+   objects, a long list of numbers, and deeply nested lists and objects, each in a field the gateway does
+   not read, in `input`, in `speed` and in a member of `voice`. A request held at most about 2.2 times the
+   size of the body above what was held before it: the body itself, and for the deepest nesting a little
+   more to remember the brackets still open. Most shapes held about the size of the body and no more. With
+   the default of 25 MiB that is about 55 MiB for one request. A body that is one very long `input` was
+   not measured. Clients without a key cannot use this: their bodies are not kept.
 5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
 

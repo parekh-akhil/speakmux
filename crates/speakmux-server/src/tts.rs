@@ -22,6 +22,10 @@
 //! that is `null` counts as absent, an empty `language` or `instructions`
 //! counts as not sent,
 //! and any other field is skipped, as OpenAI skips fields it does not know.
+//! A field written twice counts once, as the last one. The body is read as
+//! it is parsed and never made into a tree of values, so it takes about its
+//! own size in memory whatever its shape; what is skipped is checked for its
+//! JSON structure only.
 //!
 //! # The answer
 //!
@@ -45,18 +49,19 @@
 //! `input_too_large`.
 
 mod body;
+mod fields;
 
 use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use serde_json::Value;
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{Refusal, Speech, TtsRequest};
 
+use self::fields::Payload;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
 use crate::{headers, model, routed};
@@ -70,7 +75,7 @@ const VOICE_NOT_OFFERED: &str =
 /// Answers one speech request.
 pub(crate) async fn speech(
     State(state): State<AppState>,
-    body: Result<Json<Value>, JsonRejection>,
+    body: Result<Json<Payload>, JsonRejection>,
 ) -> Response {
     let spoken = match body::read(body, state.server().default_speech_format) {
         Ok(spoken) => spoken,

@@ -160,6 +160,16 @@ not built.
   letters, digits and `_`. A `-` is no longer allowed, because each provider folder is also a Rust
   module. The generic adapter's id is `openai_compatible`.
 
+### Fixed
+
+- The JSON body of a speech request is read without making a tree of values of it. A body made of
+  long lists of small objects or of numbers took 39 to 87 times its size in memory; it now takes
+  at most about 2.2 times. A request that was accepted is read as before and gives the same
+  answer, and a wrong field gets the same error. The one difference is in what is skipped: a
+  member the gateway does not read, or a part of a wrong field, is now checked for its JSON
+  structure alone, so nesting past 128 levels, an invalid escape such as a lone surrogate, or a
+  number out of range inside it no longer makes the body invalid.
+
 ### Planned
 
 - A sponsor button (`.github/FUNDING.yml`), once the maintainer's sponsorship accounts exist.
