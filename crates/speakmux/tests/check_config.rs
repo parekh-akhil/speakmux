@@ -27,6 +27,7 @@ const GATEWAY_KEY: &str = "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY";
 const SECRET: &str = "sk-check-config-secret-0123456789";
 
 const GOLDEN: &str = include_str!("fixtures/check_config/valid.report.txt");
+const VOICES: &str = include_str!("fixtures/check_config/voices.report.txt");
 const UNLISTED: &str = include_str!("fixtures/check_config/unlisted_model.report.txt");
 
 fn fixtures() -> PathBuf {
@@ -107,6 +108,18 @@ fn a_model_the_manifest_does_not_list_is_a_warning() {
     assert_eq!(ran.stdout.matches("Warning: ").count(), 3);
     assert!(!ran.stdout.contains("gsk_"), "{}", ran.stdout);
     assert!(!golden().contains("Warning"));
+}
+
+/// Voices and languages are printed with their origin, the mistakes that a
+/// valid file may hold are warned of, and the exit code stays 0.
+#[test]
+fn voices_and_languages_are_reported_and_their_warnings_do_not_fail_the_check() {
+    let ran = check("voices.toml", &[VARIABLES[0]]);
+
+    assert_eq!(ran.stderr, "");
+    assert_eq!(ran.stdout, VOICES.replace("\r\n", "\n"));
+    assert_eq!(ran.code, Some(0));
+    assert_eq!(ran.stdout.matches("Warning: ").count(), 3);
 }
 
 /// The configuration page shows how the report starts. What it shows is

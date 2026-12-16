@@ -33,6 +33,12 @@ mod entry;
 #[path = "report_warning.rs"]
 mod warning;
 
+#[path = "report_voices.rs"]
+mod voices;
+
+#[path = "report_voice_warning.rs"]
+mod voice_warning;
+
 /// What the marks on a value mean. Printed once, above the chains.
 const MARKS: [&str; 4] = [
     "no mark              the value is the default",
@@ -54,13 +60,17 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 /// ([`registry::direct_models`]). For each chain: its kind and deadline,
 /// its steps with the keys each target is tried with, and the effective
 /// value of every field of `[retry]`, `[fallback]`, `[health]` and
-/// `[latency]`, by the names the file uses. Then every field of `[server]`,
-/// `[server.auth]` and `[chunking]`, each gateway key by the name of its
-/// variable and whether `env` has it set. A mark on a value says where it
-/// comes from: the default, the gateway's section or the chain's own table.
+/// `[latency]`, by the names the file uses, and what the chain sets of
+/// `default_voice`, `default_language` (text to speech only) and `languages`.
+/// Then every field of `[server]`, `[server.auth]` and `[chunking]`, each
+/// gateway key by the name of its variable and whether `env` has it set, and
+/// `[voices]` with its aliases and `[language]` with its scripts. A mark on
+/// a value says where it comes from: the default, the gateway's section or
+/// the chain's own table.
 ///
 /// A warning follows for each target whose model the manifest of its
-/// provider's kind does not list ([`registry::lists`]).
+/// provider's kind does not list ([`registry::lists`]), and for the likely
+/// mistakes of voices and languages.
 ///
 /// The report ends with the variables that are not set and, when
 /// `refusing` is more than 0, a line that says that `serve` will refuse to
@@ -101,7 +111,8 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
     lines.blank();
     gateway(config, env, &mut lines);
     lines.blank();
-    let warnings = warning::unlisted_models(config);
+    let mut warnings = warning::unlisted_models(config);
+    warnings.extend(voice_warning::voices_and_languages(config));
     for warning in &warnings {
         lines.add(0, warning);
     }
@@ -173,6 +184,8 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
         lines.add(3, &is_set(key, env));
     }
     gateway_section("[chunking]", &config.chunking, ChunkingConfig::fields).print(1, lines);
+    voices::voices(config, lines);
+    voices::language(config, lines);
 }
 
 /// A section of the gateway's own settings. It has no chain table, so its
@@ -200,13 +213,15 @@ fn chain(
         fallback: _,
         health: _,
         latency: _,
-        default_voice: _,
-        default_language: _,
-        languages: _,
+        default_voice,
+        default_language,
+        languages,
     } = chain;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
     lines.add(2, &format!("deadline_ms = {deadline_ms}"));
+    let (voice, language) = (default_voice.as_deref(), default_language.as_deref());
+    voices::chain_settings(voice, language, languages, lines);
     for (index, step) in steps.iter().enumerate() {
         self::step(index + 1, step, chain, config, lines);
     }
@@ -373,3 +388,7 @@ mod tests;
 #[cfg(test)]
 #[path = "report_gateway_tests.rs"]
 mod gateway_tests;
+
+#[cfg(test)]
+#[path = "report_voices_tests.rs"]
+mod voices_tests;

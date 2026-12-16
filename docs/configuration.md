@@ -634,15 +634,48 @@ What the report shows:
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
+- For a chain of text to speech: its `default_voice` and `default_language`, and its `languages`
+  with the chain each language names, as far as the chain sets them.
 - Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
+- Then `[voices]` and `[language]`, marked the same way. Under `[voices]` each alias is listed by
+  name, with, for each key, its default voice and its voices for languages. An alias is listed when
+  `[voices]` is switched off too, and the heading says it is not used. Under `[language]` each
+  script is listed with its language; when the table differs from the default one, the default one
+  is shown beside the heading.
+- A name or a voice that may be a secret is not printed: the line says so in its place. A name must
+  look like a name of a chain (`is_shown_name`), and a voice like `troy`, `en-US-AvaNeural` or
+  `Jenny Neural`: up to four words of letters, digits, `-`, `_`, `.` and `:`, with one space between
+  words. A language code is printed as written, because the file is checked for its form.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its
   provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
   a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
   and knows no limits of it. A kind that lists no models, `openai_compatible`, gives no warning.
+- A "Warning:" line for each of these likely mistakes. None of them is an error, and none changes
+  the exit code:
+  - A chain's `default_voice` is an alias that has no voice for one of its targets. The line names
+    the chain and the target. A chain of its `languages` that has no `default_voice` of its own is
+    spoken with this one, so its targets are checked too. A `default_voice` that is no alias is
+    taken for a voice of the provider and is not checked, and no alias is checked while `[voices]`
+    is switched off.
+  - A chain named in the `languages` of another chain, whose models all list languages and none of
+    them fits the language it is named for. The chain would refuse every request in that language.
+  - The same for a chain's own `default_language`, when its `languages` name no chain for that
+    language.
+  - These two are not made while `enforce` of `[language]` is off, and not for a model whose
+    manifest lists no languages, such as the transcription models of Groq.
+  - One chain with a `default_voice` beside a chain of its `languages` without one, or the other
+    way round, is allowed and has no warning.
 - The line after that lists the variables that are not set. When `serve` would need any of them,
   a last line says it will refuse to start, and for how many gateway keys and credentials.
+
+`check-config` calls no provider. `speakmux serve` does: at the start it asks each provider for the
+voices of every model that a chain or a model named directly uses. For each voice that an alias
+names for such a target and the list lacks, it logs one warning line, with the alias, the voice
+and the target. A target whose list is empty, or could not be had, is not checked. The start goes
+on: the target refuses a request that is asked for that voice. The same rule hides a name or a voice
+that may be a secret.
 
 A credential or a gateway key whose variable is not set is reported and is not an error: the file
 may be checked on another machine than the one that will run the gateway. The report of the file

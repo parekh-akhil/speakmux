@@ -22,6 +22,13 @@ const MAX_SHOWN_PART_LENGTH: usize = 64;
 /// and the random part of a key is longer.
 const MAX_SHOWN_RUN_LENGTH: usize = 20;
 
+/// The most characters a voice may have to be repeated in a message.
+const MAX_SHOWN_VOICE_LENGTH: usize = 64;
+
+/// The most words, which a space separates, a voice may have to be repeated
+/// in a message.
+const MAX_SHOWN_VOICE_WORDS: usize = 4;
+
 /// How the keys of providers start, in the letter case they are written in.
 /// A part of a model that starts so is taken for a key, even one whose
 /// letters and digits come only in short runs:
@@ -93,6 +100,23 @@ pub fn is_shown_name(text: &str) -> bool {
 #[must_use]
 pub fn is_shown_model(text: &str) -> bool {
     text.split('/').all(is_shown_part)
+}
+
+/// Whether a voice may be repeated in a message, a report or a log line,
+/// such as `troy`, `en-US-AvaNeural`, `hi-IN-SwaraNeural` or `Jenny Neural`.
+///
+/// A voice is a few words with one space between two of them: 1 to 4 words,
+/// 64 characters in all, each word shown by the rule of one part of a model
+/// ([`is_shown_model`]: ASCII letters, digits, `-`, `_`, `.` and `:`, no run
+/// of more than 20 letters and digits, no start of a known key, no UUID).
+/// Any other voice, however ordinary, may be a key pasted where a voice
+/// belongs, so it is described and not shown. The rule is kept narrow: it shows
+/// the names real providers give their voices and little else.
+#[must_use]
+pub fn is_shown_voice(text: &str) -> bool {
+    text.len() <= MAX_SHOWN_VOICE_LENGTH
+        && text.split(' ').count() <= MAX_SHOWN_VOICE_WORDS
+        && text.split(' ').all(is_shown_part)
 }
 
 /// Whether `part`, the text of a model between two `/`, may be shown.

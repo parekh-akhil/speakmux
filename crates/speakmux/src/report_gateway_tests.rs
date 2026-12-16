@@ -58,6 +58,16 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "[chunking]",
             "enabled = true",
             "max_pieces = 32",
+            "[voices]",
+            "enabled = true",
+            "aliases (0)",
+            "[language]",
+            "detect = true",
+            "enforce = true",
+            "min_share_percent = 20",
+            "scripts (2):",
+            "devanagari = \"hi\"",
+            "gujarati = \"gu\"",
         ]
     );
 }
@@ -107,6 +117,16 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
             "[chunking]  (disabled: its other fields are not used)",
             "enabled = false  (default true)",
             "max_pieces = 4  (default 32)",
+            "[voices]",
+            "enabled = true",
+            "aliases (0)",
+            "[language]",
+            "detect = true",
+            "enforce = true",
+            "min_share_percent = 20",
+            "scripts (2):",
+            "devanagari = \"hi\"",
+            "gujarati = \"gu\"",
         ]
     );
     assert!(report.ends_with(
