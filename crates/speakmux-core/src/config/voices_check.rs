@@ -76,7 +76,8 @@ fn alias_target(
             model: Some(found.model),
         });
     }
-    known_provider(key.span().start, key.get_ref(), providers, out).then(|| AliasTarget {
+    let what = "this key of an alias";
+    known_provider(key.span().start, key.get_ref(), what, providers, out).then(|| AliasTarget {
         provider: key.get_ref().clone(),
         model: None,
     })
@@ -95,19 +96,27 @@ fn voices_of(raw: &Spanned<RawVoice>, out: &mut Findings) -> Option<Voices> {
         }
         RawVoice::ByLanguage(table) => table,
     };
-    for key in table.keys().filter(|key| is_default_in_another_case(key)) {
-        out.push(
-            key.span().start,
-            ConfigErrorKind::Duplicate,
-            format!("`{DEFAULT}` is written in another case; the key is `{DEFAULT}`"),
-        );
-    }
     let default = table.iter().find(|(key, _)| key.get_ref() == DEFAULT);
+    let miscased: Vec<_> = table
+        .iter()
+        .filter(|(key, _)| is_default_in_another_case(key))
+        .collect();
+    for (key, written) in &miscased {
+        // Its voice is checked all the same, as that of any other key.
+        voice_of(written, out);
+        if default.is_some() {
+            out.push(
+                key.span().start,
+                ConfigErrorKind::Duplicate,
+                format!("`{DEFAULT}` is written twice, in another case; the key is `{DEFAULT}`"),
+            );
+        }
+    }
     if default.is_none() {
         out.push(
             at,
             ConfigErrorKind::MissingKey,
-            format!("a table of voices needs `{DEFAULT}`, the voice for any other language"),
+            no_default(!miscased.is_empty()),
         );
     }
     let default = default.and_then(|(_, written)| voice_of(written, out));
@@ -116,12 +125,25 @@ fn voices_of(raw: &Spanned<RawVoice>, out: &mut Findings) -> Option<Voices> {
         .filter(|(key, _)| !key.get_ref().eq_ignore_ascii_case(DEFAULT));
     let languages: ByLanguage<String> = coded(others, "this table of voices", out)
         .into_iter()
-        .filter_map(|(code, written)| Some((code, voice_of(written, out)?)))
+        .filter_map(|(code, _, written)| {
+            let voice = voice_of(written, out);
+            Some((code?, voice?))
+        })
         .collect();
     Some(Voices {
         default: default?,
         languages,
     })
+}
+
+/// The message for a table of voices without `default`.
+fn no_default(written_in_another_case: bool) -> String {
+    let needs = format!("a table of voices needs `{DEFAULT}`, the voice for any other language");
+    if written_in_another_case {
+        format!("{needs}; it is written in another case, and the key is `{DEFAULT}` in lowercase")
+    } else {
+        needs
+    }
 }
 
 fn voice_of(raw: &Spanned<String>, out: &mut Findings) -> Option<String> {

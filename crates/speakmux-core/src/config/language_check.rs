@@ -80,37 +80,41 @@ pub(super) fn code_of(raw: &Spanned<String>, out: &mut Findings) -> Option<Strin
     None
 }
 
-/// The entries of a table that `entries` gives, keyed by language codes,
-/// that have the form of a code and are not written twice in another case.
-/// `list` names the table for the finding. Of two keys that differ only in
-/// case, the one written later is reported and left out. No finding repeats
-/// a key.
+/// The entries of a table that `entries` gives, keyed by language codes, in
+/// the order they are written, each with its code, or `None` when its key is
+/// refused, and the byte offset of the key: it lacks the form of a code, or it equals the key of an earlier
+/// entry without regard to case, which is reported. `list` names the table
+/// for the finding. No finding repeats a key. The value of a refused entry
+/// is still given, so that the caller checks it: a problem of a value is not
+/// hidden by a problem of its key.
 pub(super) fn coded<'a, V>(
     entries: impl IntoIterator<Item = (&'a Spanned<String>, V)>,
     list: &str,
     out: &mut Findings,
-) -> Vec<(String, V)> {
+) -> Vec<(Option<String>, usize, V)> {
     let mut entries: Vec<_> = entries.into_iter().collect();
     entries.sort_by_key(|(key, _)| key.span().start);
-    let mut found: Vec<(String, V)> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    let mut found = Vec::new();
     for (key, value) in entries {
-        let Some(code) = code_of(key, out) else {
-            continue;
-        };
-        if found
-            .iter()
-            .any(|(earlier, _)| earlier.eq_ignore_ascii_case(&code))
-        {
-            out.push(
-                key.span().start,
-                ConfigErrorKind::Duplicate,
-                format!(
-                    "this code is already in {list}; codes are compared without regard to case"
-                ),
-            );
-            continue;
-        }
-        found.push((code, value));
+        let code = code_of(key, out).filter(|code| {
+            let again = seen
+                .iter()
+                .any(|earlier| earlier.eq_ignore_ascii_case(code));
+            if again {
+                out.push(
+                    key.span().start,
+                    ConfigErrorKind::Duplicate,
+                    format!(
+                        "this code is already in {list}; codes are compared without regard to \
+                         case"
+                    ),
+                );
+            }
+            !again
+        });
+        seen.extend(code.clone());
+        found.push((code, key.span().start, value));
     }
     found
 }

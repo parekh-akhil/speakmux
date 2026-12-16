@@ -11,6 +11,10 @@ use super::names::{is_shown_name, quoted, shown, voice};
 use super::raw::RawChain;
 use super::{ByLanguage, ChainKind, ConfigErrorKind};
 
+/// The key that is no language: in an alias it is the voice for any other
+/// language, and here it is refused.
+const DEFAULT: &str = "default";
+
 /// What the chains that name each other need to know of one another.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Facts {
@@ -93,11 +97,33 @@ pub(super) fn languages(
     chains: &BTreeMap<&str, Facts>,
     out: &mut Findings,
 ) -> ByLanguage<String> {
-    coded(&raw.languages, "`languages`", out)
-        .into_iter()
-        .filter(|(_, written)| names_a_chain(own, kind, written, chains, out))
-        .map(|(code, written)| (code, written.get_ref().clone()))
-        .collect()
+    let mut found = Vec::new();
+    for (code, at, name) in coded(&raw.languages, "`languages`", out) {
+        let known = names_a_chain(own, kind, name, chains, out);
+        let code = code.filter(|code| not_default(code, at, out));
+        if let (Some(code), true) = (code, known) {
+            found.push((code, name.get_ref().clone()));
+        }
+    }
+    found.into_iter().collect()
+}
+
+/// Whether the key `code`, written at byte `at`, is no `default` in any
+/// case. `default` has the form of a code but is refused here: it would be a
+/// fallback that nothing consults.
+fn not_default(code: &str, at: usize, out: &mut Findings) -> bool {
+    let is_default = code.eq_ignore_ascii_case(DEFAULT);
+    if is_default {
+        out.push(
+            at,
+            ConfigErrorKind::InvalidLanguage,
+            format!(
+                "`{DEFAULT}` is not a language here: the chain itself serves every other \
+                 language, so no entry is needed"
+            ),
+        );
+    }
+    !is_default
 }
 
 /// Whether `written` names a chain that a language of the chain `own` may

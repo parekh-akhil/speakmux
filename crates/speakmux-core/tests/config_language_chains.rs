@@ -284,3 +284,60 @@ fn a_chain_has_no_table_of_default_voices() {
         9,
     );
 }
+
+/// The kinds of every error of `text`, with the line and column of each.
+fn found(text: &str) -> Vec<(ConfigErrorKind, usize, usize)> {
+    errors(text)
+        .iter()
+        .map(|error| {
+            let at = error.position.unwrap();
+            (error.kind, at.line, at.column)
+        })
+        .collect()
+}
+
+fn with_languages(entries: &str) -> String {
+    format!(
+        "{}{}",
+        tts("", &format!("\n[chains.speak.languages]\n{entries}")),
+        other("tts", "")
+    )
+}
+
+#[test]
+fn a_value_is_checked_whatever_its_key_gave() {
+    assert_eq!(
+        found(&with_languages("\"hi_IN\" = \"nochain\"\n")),
+        [
+            (ConfigErrorKind::InvalidLanguage, 10, 1),
+            (ConfigErrorKind::UnknownChain, 10, 11),
+        ]
+    );
+    assert_eq!(
+        found(&with_languages("hi = \"other\"\nHI = \"nochain\"\n")),
+        [
+            (ConfigErrorKind::Duplicate, 11, 1),
+            (ConfigErrorKind::UnknownChain, 11, 6),
+        ]
+    );
+}
+
+#[test]
+fn default_is_not_a_language_of_a_chain_in_any_case() {
+    for key in ["default", "Default", "DEFAULT"] {
+        let error = single(
+            &with_languages(&format!("{key} = \"other\"\n")),
+            ConfigErrorKind::InvalidLanguage,
+            10,
+        );
+        assert!(error.message.contains("itself"), "{error}");
+        assert!(error.message.contains("every other language"), "{error}");
+    }
+    assert_eq!(
+        found(&with_languages("default = \"nochain\"\n")),
+        [
+            (ConfigErrorKind::InvalidLanguage, 10, 1),
+            (ConfigErrorKind::UnknownChain, 10, 11),
+        ]
+    );
+}

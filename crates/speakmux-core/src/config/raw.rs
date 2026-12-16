@@ -211,6 +211,10 @@ impl<'de> Deserialize<'de> for RawVoice {
     }
 }
 
+/// What the parser says when a table it reads is a date, whose table has a key
+/// no schema has.
+const DATE_MARK: &str = "expected a spanned value";
+
 struct RawVoiceVisitor;
 
 impl<'de> Visitor<'de> for RawVoiceVisitor {
@@ -225,7 +229,17 @@ impl<'de> Visitor<'de> for RawVoiceVisitor {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<RawVoice, A::Error> {
-        BTreeMap::deserialize(MapAccessDeserializer::new(map)).map(RawVoice::ByLanguage)
+        // A date reaches here as a table with a key of the parser's own. It is
+        // a wrong type like any other, and is said so in plain words.
+        BTreeMap::deserialize(MapAccessDeserializer::new(map))
+            .map(RawVoice::ByLanguage)
+            .map_err(|error| {
+                if error.to_string().contains(DATE_MARK) {
+                    de::Error::invalid_type(de::Unexpected::Other("a date or time"), &self)
+                } else {
+                    error
+                }
+            })
     }
 }
 

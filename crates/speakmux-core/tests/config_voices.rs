@@ -398,3 +398,106 @@ fn every_problem_of_several_aliases_is_found_in_one_pass() {
         ]
     );
 }
+
+/// The kinds of every error of `text`, with the line and column of each.
+fn found(text: &str) -> Vec<(ConfigErrorKind, usize, usize)> {
+    errors(text)
+        .iter()
+        .map(|error| {
+            let at = error.position.unwrap();
+            (error.kind, at.line, at.column)
+        })
+        .collect()
+}
+
+/// The column, counted from 1, of the first `needle` in `line`.
+fn column(line: &str, needle: &str) -> usize {
+    line.find(needle).unwrap() + 1
+}
+
+#[test]
+fn a_value_is_checked_whatever_its_key_gave() {
+    let line = "groq = { default = \"d\", \"hi_IN\" = \"\" }";
+    let text = format!("{PROVIDERS}[voices.aliases.a]\n{line}\n");
+
+    assert_eq!(
+        found(&text),
+        [
+            (
+                ConfigErrorKind::InvalidLanguage,
+                8,
+                column(line, "\"hi_IN\"")
+            ),
+            (ConfigErrorKind::InvalidVoice, 8, column(line, "\"\" }")),
+        ]
+    );
+
+    let line = "groq = { default = \"d\", hi = \"a\", HI = \"\" }";
+    let text = format!("{PROVIDERS}[voices.aliases.a]\n{line}\n");
+    assert_eq!(
+        found(&text),
+        [
+            (ConfigErrorKind::Duplicate, 8, column(line, "HI")),
+            (ConfigErrorKind::InvalidVoice, 8, column(line, "\"\" }")),
+        ]
+    );
+}
+
+#[test]
+fn default_in_another_case_gives_the_one_finding_that_fits() {
+    let line = "groq = { Default = \"e\" }";
+    let text = format!("{PROVIDERS}[voices.aliases.a]\n{line}\n");
+
+    let error = single(&text, ConfigErrorKind::MissingKey, 8);
+
+    assert!(error.message.contains("case"), "{error}");
+    assert!(error.message.contains("`default`"), "{error}");
+    assert_eq!(error.position.unwrap().column, column(line, "{"));
+}
+
+#[test]
+fn the_voice_of_default_in_another_case_is_checked_too() {
+    let line = "groq = { Default = \"\" }";
+    let text = format!("{PROVIDERS}[voices.aliases.a]\n{line}\n");
+    assert_eq!(
+        found(&text),
+        [
+            (ConfigErrorKind::MissingKey, 8, column(line, "{")),
+            (ConfigErrorKind::InvalidVoice, 8, column(line, "\"\" }")),
+        ]
+    );
+
+    let line = "groq = { default = \"d\", Default = \"\" }";
+    let text = format!("{PROVIDERS}[voices.aliases.a]\n{line}\n");
+    assert_eq!(
+        found(&text),
+        [
+            (ConfigErrorKind::Duplicate, 8, column(line, "Default")),
+            (ConfigErrorKind::InvalidVoice, 8, column(line, "\"\" }")),
+        ]
+    );
+}
+
+#[test]
+fn a_date_is_not_a_voice_and_the_message_says_what_is() {
+    let error = single(
+        &format!("{PROVIDERS}[voices.aliases.a]\ngroq = 1979-05-27\n"),
+        ConfigErrorKind::WrongType,
+        8,
+    );
+
+    assert!(!error.message.contains("spanned"), "{error}");
+    assert!(error.message.contains("voice"), "{error}");
+}
+
+#[test]
+fn a_bare_key_that_is_not_shown_does_not_talk_of_a_target() {
+    let error = single(
+        &format!("{PROVIDERS}[voices.aliases.a]\n\"SK-Secret0123456789ABCDEF\" = \"v\"\n"),
+        ConfigErrorKind::UnknownProvider,
+        8,
+    );
+
+    assert!(!error.message.contains("target"), "{error}");
+    assert!(error.message.contains("not shown"), "{error}");
+}

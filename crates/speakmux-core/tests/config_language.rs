@@ -309,3 +309,22 @@ fn two_codes_are_one_language_when_their_first_parts_are_equal() {
     assert!(!same_language("hi", ""));
     assert!(!same_language("", ""), "nothing is no language");
 }
+
+#[test]
+fn the_code_of_an_unknown_script_is_checked_too() {
+    let found = errors("[language.scripts]\nlatin = \"h\"\n");
+
+    let kinds: Vec<_> = found.iter().map(|error| error.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            ConfigErrorKind::UnknownScript,
+            ConfigErrorKind::InvalidLanguage
+        ]
+    );
+    let columns: Vec<_> = found
+        .iter()
+        .map(|error| error.position.unwrap().column)
+        .collect();
+    assert_eq!(columns, [1, 9]);
+}

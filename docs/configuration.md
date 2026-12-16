@@ -154,7 +154,8 @@ the first chain is not tried. The code is found by the whole code first (`hi-IN`
 part (`hi`); case does not count. A language with no match runs the chain the request named.
 
 The chain named must exist, have the same `kind`, and have no `languages` of its own, and it may not
-be the chain itself. An empty table is the same as none. The named chain's own `default_language` is
+be the chain itself. Two codes that differ only in case are refused, and so is the key `default`, in
+any case: the chain itself serves every other language. An empty table is the same as none. The named chain's own `default_language` is
 not looked at. Its `default_voice` is used, or the first chain's when it has none.
 
 ```toml
@@ -413,7 +414,8 @@ Voice aliases. An alias is a name that stands for one voice of each target.
 
 ### `[voices.aliases.<name>]`
 
-One table per alias. The name follows the rule for names of chains. The table has at least one key,
+One table per alias. The name follows the rule for names of chains: lowercase letters, digits, `-` and
+`_`. A voice is matched to an alias by its exact name, so `Alloy` is not the alias `alloy`. The table has at least one key,
 and each key is a provider entry of this file (`my_server`) or a `provider/model`
 (`groq/canopylabs/orpheus-v1-english`), split at the first `/`. Whether the model exists is not
 checked. When both are written, the `provider/model` wins.
@@ -446,7 +448,7 @@ my_server = { default = "anna", hi = "asha" }
 - An alias is looked up before a provider's own voice of the same name, so `alloy` can be an alias and
   a client written for OpenAI works unchanged. The name of an alias is never sent to a provider.
 - A target that the alias has no key for is refused before a call, as an unknown voice is, and the
-  chain moves on.
+  chain moves on if `on_unsupported` of `[fallback]` is on, as for an unknown voice.
 - A name that is no alias is passed on as written.
 - Every alias is checked while `enabled` is `false`.
 
@@ -457,7 +459,7 @@ Finding the language of a text to speak, and holding a model to the languages it
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `detect` | `true` | `true`, `false` | Whether the language of a text to speak is found from its script. With `false`, the `language` of a request, `default_language` and `languages` of a chain still work |
-| `enforce` | `true` | `true`, `false` | Whether a target whose model lists its languages is refused when the language of the request is known and not in the list. The chain moves on. A model with no list is not checked |
+| `enforce` | `true` | `true`, `false` | Whether a target whose model lists its languages is refused when the language of the request is known and not in the list. Only the first parts of two codes are compared, without regard to case: a model that lists `en` accepts `en-GB`, and a model that lists `en-GB` accepts `en-US`. The chain moves on if `on_unsupported` of `[fallback]` is on. A model with no list, or an empty one, is not checked |
 | `min_share_percent` | `20` | 1 to 100 | The least share of the letters of the text that one script needs for the text to count as written in it. A low share keeps a Hindi text with English product names Hindi |
 
 The language of a request is the first of these that gives one: the `language` of the request; for

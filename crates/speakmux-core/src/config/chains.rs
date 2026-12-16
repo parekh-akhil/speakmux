@@ -170,14 +170,17 @@ pub(super) fn target(
         );
         return None;
     };
-    known_provider(raw.span().start, &target.provider, providers, out).then_some(target)
+    let part = "the provider part of this target";
+    known_provider(raw.span().start, &target.provider, part, providers, out).then_some(target)
 }
 
 /// Whether `name`, written at byte `at`, names a provider entry of the file;
-/// if not, a finding says so.
+/// if not, a finding says so. `what` says what the name is, for the finding
+/// that does not show it.
 pub(super) fn known_provider(
     at: usize,
     name: &str,
+    what: &str,
     providers: &BTreeSet<&str>,
     out: &mut Findings,
 ) -> bool {
@@ -186,19 +189,21 @@ pub(super) fn known_provider(
         out.push(
             at,
             ConfigErrorKind::UnknownProvider,
-            unknown_provider(name, providers),
+            unknown_provider(name, what, providers),
         );
     }
     known
 }
 
-/// The message for a target whose provider part names no provider entry.
-fn unknown_provider(name: &str, providers: &BTreeSet<&str>) -> String {
+/// The message for a name that names no provider entry. `what` says what the
+/// name is, such as `the provider part of this target`.
+fn unknown_provider(name: &str, what: &str, providers: &BTreeSet<&str>) -> String {
     let named = shown(name).map_or_else(
         || {
-            "the provider part of this target, which is not shown because it may be a secret, \
-             names no configured provider"
-                .to_owned()
+            format!(
+                "{what}, which is not shown because it may be a secret, names no configured \
+                 provider"
+            )
         },
         |name| format!("no provider named {name} is configured"),
     );

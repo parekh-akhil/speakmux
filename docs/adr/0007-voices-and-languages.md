@@ -281,6 +281,8 @@ says, for:
 - an unknown script name in `[language.scripts]`;
 - a language code of the wrong form in any setting (point 3), and two keys of
   one table that differ only in case;
+- the key `default`, in any case, in the `languages` of a chain: the chain itself
+  serves every other language;
 - an alias table without a `default`;
 - an alias key that names no provider entry;
 - `default_voice` or `default_language` on a speech-to-text chain;
