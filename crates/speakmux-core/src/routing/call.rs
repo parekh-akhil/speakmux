@@ -12,7 +12,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::limits::{Limits, Spoken, check_stt, check_tts, spoken};
-use crate::config::ChunkingConfig;
+use crate::config::{ChunkingConfig, LanguageConfig};
 use crate::speech::{
     ErrorKind, ProviderError, Speech, SttProvider, SttRequest, Transcript, TtsProvider, TtsRequest,
     Voice, join,
@@ -26,12 +26,13 @@ pub(super) type Calling<'a, T> =
 pub(super) trait Call<P, T>: Send + Sync {
     /// Checks the request against what a target accepts: its `limits`, the
     /// `voices` it offers (empty when not checked) and the settings of
-    /// `[chunking]`. The error is the refusal.
+    /// `[chunking]` and `[language]`. The error is the refusal.
     fn check(
         &self,
         limits: &Limits,
         voices: &[Voice],
         chunking: &ChunkingConfig,
+        language: &LanguageConfig,
     ) -> Result<(), ProviderError>;
 
     /// Sends the request to `provider`, asking for `model`.
@@ -55,8 +56,14 @@ pub(super) struct Pieces<'a, P, T> {
 pub(super) struct Transcribe(pub(super) SttRequest);
 
 impl Call<Arc<dyn SttProvider>, Transcript> for Transcribe {
-    fn check(&self, limits: &Limits, _: &[Voice], _: &ChunkingConfig) -> Result<(), ProviderError> {
-        check_stt(limits, &self.0)
+    fn check(
+        &self,
+        limits: &Limits,
+        _: &[Voice],
+        _: &ChunkingConfig,
+        language: &LanguageConfig,
+    ) -> Result<(), ProviderError> {
+        check_stt(limits, &self.0, language)
     }
 
     fn call<'a>(&self, provider: &'a Arc<dyn SttProvider>, model: &str) -> Calling<'a, Transcript> {
@@ -77,8 +84,9 @@ impl Call<Arc<dyn TtsProvider>, Speech> for Synthesize {
         limits: &Limits,
         voices: &[Voice],
         chunking: &ChunkingConfig,
+        language: &LanguageConfig,
     ) -> Result<(), ProviderError> {
-        check_tts(limits, &self.0, Some(voices), chunking)
+        check_tts(limits, &self.0, Some(voices), chunking, language)
     }
 
     fn call<'a>(&self, provider: &'a Arc<dyn TtsProvider>, model: &str) -> Calling<'a, Speech> {
@@ -118,7 +126,13 @@ struct Piece<'r> {
 impl Call<Arc<dyn TtsProvider>, Speech> for Piece<'_> {
     /// A piece was cut from a request that passed the check: it is not
     /// checked again.
-    fn check(&self, _: &Limits, _: &[Voice], _: &ChunkingConfig) -> Result<(), ProviderError> {
+    fn check(
+        &self,
+        _: &Limits,
+        _: &[Voice],
+        _: &ChunkingConfig,
+        _: &LanguageConfig,
+    ) -> Result<(), ProviderError> {
         Ok(())
     }
 

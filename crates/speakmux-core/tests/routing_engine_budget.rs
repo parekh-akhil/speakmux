@@ -13,7 +13,7 @@ use routing_fake::{
     FULL, Fake, chain_config, effective, error, fail_after, fail_with, id, ms, ok_after, ordered,
     outcomes, providers, step, stt_chain, stt_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, Strategy};
+use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, Strategy};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State};
 use speakmux_core::routing::time::FixedJitter;
@@ -82,6 +82,7 @@ async fn a_retry_whose_wait_ends_with_the_chain_is_not_made() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
     let start = Instant::now();
@@ -224,6 +225,7 @@ async fn a_hang_in_a_later_step_that_has_the_rest_of_the_chain_is_counted() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
     let two = id("two", 0, "m");

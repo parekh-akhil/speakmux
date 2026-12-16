@@ -9,7 +9,7 @@ use routing_fake::{
     FULL, Fake, chain_config, effective, fail, id, ms, ok, ok_after, ordered, outcomes, providers,
     stt_chain, stt_request, tts_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig};
+use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::ErrorKind;
@@ -27,6 +27,7 @@ async fn a_request_for_the_other_kind_of_chain_is_an_error_and_calls_nothing() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
 
@@ -81,6 +82,7 @@ async fn text_to_speech_goes_through_the_same_loop() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
     let start = Instant::now();

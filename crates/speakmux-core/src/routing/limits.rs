@@ -10,6 +10,10 @@
 //! provider. A refusal message is fixed text that names the limit and
 //! repeats nothing of the request.
 //!
+//! The language of a request is checked against the `languages` of the model
+//! too, while `[language]` has `enforce` on, and refused with
+//! `UnsupportedLanguage`: see [`check_stt`] and [`check_tts`].
+//!
 //! [`spoken`] is the one rule of whether a target speaks a text whole or in
 //! pieces: the check of the limits and the engine both ask it.
 //!
@@ -23,7 +27,7 @@
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
-use crate::config::ChunkingConfig;
+use crate::config::{ChunkingConfig, LanguageConfig, same_language};
 use crate::manifest::Model;
 use crate::speech::{
     AudioFormat, ErrorKind, ProviderError, Refusal, SttRequest, TtsRequest, Voice, can_join, split,
@@ -33,9 +37,9 @@ use crate::speech::{
 /// The limits of one model, as its manifest writes them.
 ///
 /// A field the manifest leaves out is no limit: `None` for a number, an
-/// empty list for the formats. A model whose kind's manifest lists no models
-/// of its own (an `openai_compatible` server) has no limits at all,
-/// [`Limits::default`].
+/// empty list for the formats and the languages. A model whose kind's
+/// manifest lists no models of its own (an `openai_compatible` server) has
+/// no limits at all, [`Limits::default`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Limits {
     /// The largest request body accepted, in bytes.
@@ -48,6 +52,9 @@ pub struct Limits {
     pub input_formats: Vec<String>,
     /// The audio formats produced, by the names the manifest uses.
     pub output_formats: Vec<String>,
+    /// The languages the model speaks, as the manifest lists them. An empty
+    /// list is no list: the language of a request is not checked against it.
+    pub languages: Vec<String>,
 }
 
 impl From<&Model> for Limits {
@@ -58,6 +65,7 @@ impl From<&Model> for Limits {
             max_clip_seconds: model.max_clip_seconds,
             input_formats: model.input_formats.clone(),
             output_formats: model.output_formats.clone(),
+            languages: model.languages.clone(),
         }
     }
 }
@@ -69,6 +77,7 @@ const UNREADABLE_CLIP: &str = "the clip length could not be read from its WAV he
                                target's `max_clip_seconds` cannot be checked";
 const OUTPUT_FORMAT: &str = "the speech format is not one of this target's `output_formats`";
 const TOO_LONG_TEXT: &str = "the text is longer than this target's `max_chars` and chunking is off";
+const NOT_SPOKEN: &str = "the language of the request is not one of this target's `languages`";
 const NO_TEXT: &str = "the text to speak is empty";
 const NOT_JOINABLE: &str = "the text is longer than this target's `max_chars`, and speech in \
                             this format cannot be joined from pieces";
@@ -76,9 +85,14 @@ const TOO_MANY_PIECES: &str = "the text would need more pieces at this target's 
                                `max_pieces` of `[chunking]` allows";
 
 /// Checks a speech-to-text request against `limits`, in this order: the
-/// audio format against `input_formats`, the length of the audio in bytes
-/// against `max_bytes`, and the length of the clip against
-/// `max_clip_seconds`.
+/// language of the request against `languages`, the audio format against
+/// `input_formats`, the length of the audio in bytes against `max_bytes`,
+/// and the length of the clip against `max_clip_seconds`.
+///
+/// The language is checked when `language.enforce` is on, the request has a
+/// `language` that is not empty and `languages` is not empty: it passes when
+/// it is the same language as one listed ([`same_language`]: the first parts
+/// are equal, in either direction, without regard to case).
 ///
 /// The length of a clip is read only for WAV, from its header
 /// ([`wav_duration`]); a clip of another format is not decoded and its
@@ -86,11 +100,18 @@ const TOO_MANY_PIECES: &str = "the text would need more pieces at this target's 
 ///
 /// # Errors
 ///
-/// Returns an `UnsupportedFormat` error when the format is not in a
+/// Returns an `UnsupportedLanguage` error when the language is checked and
+/// not listed; its message is fixed and repeats nothing of the request. Then
+/// an `UnsupportedFormat` error when the format is not in a
 /// non-empty `input_formats`, or when `max_clip_seconds` is set and the
 /// clip is WAV whose length cannot be read; and an `InputTooLarge` error
 /// when the audio is over `max_bytes` or the clip over `max_clip_seconds`.
-pub fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderError> {
+pub fn check_stt(
+    limits: &Limits,
+    request: &SttRequest,
+    language: &LanguageConfig,
+) -> Result<(), ProviderError> {
+    check_language(limits, request.language.as_deref(), language)?;
     let audio = &request.audio;
     if !listed(&limits.input_formats, audio.format) {
         return Err(refusal(ErrorKind::UnsupportedFormat, INPUT_FORMAT));
@@ -113,9 +134,11 @@ pub fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderEr
 
 /// Checks a text-to-speech request against `limits` and the target's
 /// `voices`, in this order: that there is text to speak at all, the speech
-/// format against `output_formats`, the voice against `voices`, and the
-/// length of the text in characters against `max_chars`, as [`spoken`]
-/// judges it with `chunking`, the settings of `[chunking]`.
+/// format against `output_formats`, the language of the request against
+/// `languages`, the voice against `voices`, and the length of the text in
+/// characters against `max_chars`, as [`spoken`] judges it with `chunking`,
+/// the settings of `[chunking]`. The language is checked as [`check_stt`]
+/// checks it, with the settings of `[language]`, `language`.
 ///
 /// `voices` is the list of voices the target offers; `None` or an empty
 /// list means the target lists none and the voice is not checked. Text
@@ -126,14 +149,16 @@ pub fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderEr
 /// Returns an `InvalidRequest` error when the text is empty or only
 /// whitespace, which no target can speak, so the chain stops there; an
 /// `UnsupportedFormat` error when the format is not in a non-empty
-/// `output_formats`, an `UnsupportedCapability` error when the voice is not
-/// in a non-empty `voices`, and the error of [`spoken`] when the text is
+/// `output_formats`, an `UnsupportedLanguage` error when the language is
+/// checked and not listed, an `UnsupportedCapability` error when the voice is
+/// not in a non-empty `voices`, and the error of [`spoken`] when the text is
 /// over `max_chars` and cannot be spoken in pieces.
 pub fn check_tts(
     limits: &Limits,
     request: &TtsRequest,
     voices: Option<&[Voice]>,
     chunking: &ChunkingConfig,
+    language: &LanguageConfig,
 ) -> Result<(), ProviderError> {
     if request.input.trim().is_empty() {
         return Err(refusal(ErrorKind::InvalidRequest, NO_TEXT));
@@ -141,6 +166,7 @@ pub fn check_tts(
     if !listed(&limits.output_formats, request.format) {
         return Err(refusal(ErrorKind::UnsupportedFormat, OUTPUT_FORMAT));
     }
+    check_language(limits, request.language.as_deref(), language)?;
     let offered = voices.unwrap_or_default();
     if !offered.is_empty() && !offered.iter().any(|voice| voice.id == request.voice) {
         return Err(ProviderError::refused(
@@ -217,6 +243,23 @@ pub fn spoken<'t>(
         return Err(too_many());
     }
     Ok(Spoken::InPieces(pieces))
+}
+
+/// Refuses a request whose `asked` language the model does not list, when
+/// `config` enforces. An empty language is none, as everywhere else.
+fn check_language(
+    limits: &Limits,
+    asked: Option<&str>,
+    config: &LanguageConfig,
+) -> Result<(), ProviderError> {
+    let Some(asked) = asked.filter(|asked| config.enforce && !asked.is_empty()) else {
+        return Ok(());
+    };
+    let listed = &limits.languages;
+    if listed.is_empty() || listed.iter().any(|code| same_language(asked, code)) {
+        return Ok(());
+    }
+    Err(refusal(ErrorKind::UnsupportedLanguage, NOT_SPOKEN))
 }
 
 /// Whether `format` is in `names`; an empty list holds every format.

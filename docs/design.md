@@ -190,8 +190,9 @@ Each adapter implements `SttProvider`, `TtsProvider` or both. A provider declare
 its limits (max clip seconds, max bytes, max characters, accepted input formats, output formats,
 languages). The core enforces limits before calling, splits long TTS text into chunks at sentence
 boundaries and joins the audio, and maps every provider failure to the shared error type. All of
-this is built, except that languages are not checked: a model's manifest lists them, and the core
-does not compare a request with the list. Audio can be joined in WAV and PCM.
+this is built. The language of a request is compared with the languages a model's manifest lists, and
+a target that does not list it is refused with `unsupported_language`; this is on by default and
+`enforce` in `[language]` turns it off. Audio can be joined in WAV and PCM.
 
 An STT clip over a model's limit is not split **(call)**: that step fails with `input_too_large`
 and the chain moves to the next target or step. "Max clip handling" in the manifest means this check.

@@ -13,7 +13,7 @@ use routing_fake::{
     FULL, Fake, effective, fail, id, ok, ordered, outcomes, providers, stt_chain, stt_request,
     tts_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, FallbackConfig, load};
+use speakmux_core::config::{ChainKind, ChunkingConfig, FallbackConfig, LanguageConfig, load};
 use speakmux_core::routing::chain::{Chain, ModelInfo, build_direct};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::limits::Limits;
@@ -301,6 +301,7 @@ async fn chunking_comes_from_the_configuration() {
             enabled: false,
             ..ChunkingConfig::default()
         },
+        LanguageConfig::default(),
     )
     .unwrap();
     let error = alone.synthesize(tts_request(), &FULL).await.unwrap_err();

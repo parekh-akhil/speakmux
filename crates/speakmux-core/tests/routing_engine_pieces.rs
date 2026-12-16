@@ -9,7 +9,7 @@ use routing_fake::{
     FULL, chain_config, effective, fail, id, ms, ok, ok_after, ordered, outcomes, step,
 };
 use routing_speaker::{Speaker, built, request};
-use speakmux_core::config::{ChainKind, ChunkingConfig, Strategy};
+use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, Strategy};
 use speakmux_core::routing::chain::{Chain, Providers};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::trace::ChainError;
@@ -37,6 +37,7 @@ fn one_step(
         &effective(),
         providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap()
 }
@@ -58,7 +59,15 @@ async fn text_needing_more_than_max_pieces_is_refused_for_that_target() {
         enabled: true,
         max_pieces: 2,
     };
-    let chain = Chain::new("speak", &config, &effective(), &providers, two).unwrap();
+    let chain = Chain::new(
+        "speak",
+        &config,
+        &effective(),
+        &providers,
+        two,
+        LanguageConfig::default(),
+    )
+    .unwrap();
     let text = ten();
 
     let routed = chain.synthesize(request(&text), &FULL).await.unwrap();

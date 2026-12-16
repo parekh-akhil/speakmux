@@ -16,8 +16,8 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use speakmux_core::config::{
     ChainConfig, ChainKind, ChunkingConfig, Effective, FallbackConfig, FallbackOverride,
-    HealthConfig, HealthOverride, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
-    StepConfig, Strategy, TargetRef,
+    HealthConfig, HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig,
+    RetryOverride, StepConfig, Strategy, TargetRef,
 };
 use speakmux_core::routing::chain::{Chain, Provider, Providers};
 use speakmux_core::routing::target::TargetId;
@@ -312,6 +312,7 @@ pub fn stt_chain(steps: Vec<StepConfig>, effective: &Effective, providers: &Prov
         effective,
         providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap()
 }

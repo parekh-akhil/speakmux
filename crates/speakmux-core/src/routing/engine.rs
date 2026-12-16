@@ -27,8 +27,9 @@
 //!
 //! For each step in order, the written targets of the step are ordered (see
 //! [`Chain`]) and tried one after the other. Each written target is first
-//! checked against its limits and voices ([`limits`](super::limits)), with
-//! the chain's `[chunking]` switch. Limits and voices belong to the model,
+//! checked against its limits, languages and voices
+//! ([`limits`](super::limits)), with the chain's `[chunking]` and
+//! `[language]` settings. Limits, languages and voices belong to the model,
 //! not to a key, so this is done once per written target. A request over
 //! one is refused for the written target without a call: the refusal is in
 //! the trace as one attempt that took no time, under the written target

@@ -27,7 +27,9 @@ use super::limits::Limits;
 use super::retry::RetryPolicy;
 use super::select::Selector;
 use super::target::TargetId;
-use crate::config::{ChainConfig, ChainKind, ChunkingConfig, Config, Effective, MAX_MILLIS};
+use crate::config::{
+    ChainConfig, ChainKind, ChunkingConfig, Config, Effective, LanguageConfig, MAX_MILLIS,
+};
 use crate::speech::{SttProvider, TtsProvider, Voice};
 
 /// The longest deadline a configuration file may hold. A longer one, built
@@ -172,7 +174,9 @@ pub(super) enum Steps {
 /// against them before each target is called
 /// ([`limits`](super::limits)). Whether text over a target's `max_chars` may
 /// be spoken in pieces, and in how many at most, is for the settings of
-/// `[chunking]`, which the chain holds too.
+/// `[chunking]`, which the chain holds too. So is whether a target whose
+/// model lists its `languages` is refused a request in a language that is not
+/// among them: the `enforce` of `[language]`.
 pub struct Chain {
     name: String,
     pub(super) deadline: Duration,
@@ -182,14 +186,16 @@ pub struct Chain {
     pub(super) health: HealthTracker,
     /// The settings of `[chunking]`.
     pub(super) chunking: ChunkingConfig,
+    /// The settings of `[language]`.
+    pub(super) language: LanguageConfig,
 }
 
 impl Chain {
     /// Builds the chain named `name` of `config` over the built
     /// `providers`: the chain's table together with the routing sections
     /// that apply to it ([`Config::effective`]), and the settings of
-    /// `[chunking]`. This is the way to build a chain of a configuration;
-    /// [`new`](Self::new) takes the parts apart.
+    /// `[chunking]` and `[language]`. This is the way to build a chain of a
+    /// configuration; [`new`](Self::new) takes the parts apart.
     ///
     /// # Errors
     ///
@@ -205,15 +211,23 @@ impl Chain {
         };
         let table = config.chains.get(name).ok_or_else(unknown)?;
         let effective = config.effective(name).ok_or_else(unknown)?;
-        Self::new(name, table, &effective, providers, config.chunking)
+        Self::new(
+            name,
+            table,
+            &effective,
+            providers,
+            config.chunking,
+            config.language.clone(),
+        )
     }
 
     /// Builds the chain named `name` from its table `config`, the routing
     /// sections `effective` that apply to it, the built `providers` and the
     /// settings of `[chunking]`, `chunking`: whether text over a target's
     /// `max_chars` may be spoken in pieces, and in how many at most, or is
-    /// refused for that target. A
-    /// caller that has a whole configuration uses
+    /// refused for that target, and the settings of `[language]`, `language`:
+    /// whether a target whose model lists its languages is refused a request
+    /// in another one. A caller that has a whole configuration uses
     /// [`from_config`](Self::from_config), which cannot pair a table with
     /// the sections of another chain.
     ///
@@ -238,6 +252,7 @@ impl Chain {
         effective: &Effective,
         providers: &Providers,
         chunking: ChunkingConfig,
+        language: LanguageConfig,
     ) -> Result<Self, ChainBuildError> {
         let deadline = config.deadline().min(LONGEST_DEADLINE);
         let build = Build {
@@ -259,6 +274,7 @@ impl Chain {
             fallback: FallbackRule::new(&effective.fallback),
             health: HealthTracker::new(&effective.health),
             chunking,
+            language,
         })
     }
 
@@ -360,6 +376,7 @@ impl fmt::Debug for Chain {
             .field("deadline", &self.deadline)
             .field("targets", &self.targets())
             .field("chunking", &self.chunking)
+            .field("language", &self.language)
             .finish_non_exhaustive()
     }
 }

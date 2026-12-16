@@ -280,9 +280,9 @@ the request that found the keys rejected. A target that refuses the request by i
 ## Limits and refusals
 
 A provider's manifest gives the limits of each of its models: the largest file, the longest clip, the
-longest text, and the audio formats it takes or gives. Before a target is called, the request is
-checked against them. A request over a limit is refused for that target. Nothing is sent, and the
-chain moves on if the fallback rule lets it.
+longest text, the audio formats it takes or gives, and the languages it speaks. Before a target is
+called, the request is checked against them. A request over a limit is refused for that target.
+Nothing is sent, and the chain moves on if the fallback rule lets it.
 
 | What is checked | Code of the refusal | Switch of `[fallback]` |
 | --- | --- | --- |
@@ -290,6 +290,7 @@ chain moves on if the fallback rule lets it.
 | The length of the clip in seconds, for WAV only | `input_too_large` | `on_too_large` |
 | The format of the clip, and whether the length of a WAV clip can be read when the model has a longest clip | `unsupported_format` | `on_unsupported` |
 | The format of the speech | `unsupported_format` | `on_unsupported` |
+| The language of the request, when the target lists its languages and `enforce` of `[language]` is on | `unsupported_language` | `on_unsupported` |
 | The voice, when the target lists its voices | `unsupported_capability` | `on_unsupported` |
 | The length of the text, when it cannot be [spoken in pieces](#long-text) | `input_too_large` | `on_too_large` |
 
@@ -310,7 +311,11 @@ larger body gets 413 before any chain is asked.
   for example 413 `input_too_large`. When the others are set aside for a rejected key, it is
   `provider_auth`.
 - The line of the refusal in the log says which limit it was.
-- The languages a model knows are not checked.
+- The language is checked after the format of the speech and before the voice, so text in a language a
+  model does not speak is refused for the language. For a clip it is checked first. Only a request
+  whose language is known is checked, a model that lists no languages is not, and with `enforce` off
+  nothing is. Two codes match when their first parts are equal without regard to case: `hi-IN` is
+  accepted by a model that lists `hi`. The refusal does not repeat the language.
 
 ## Long text
 

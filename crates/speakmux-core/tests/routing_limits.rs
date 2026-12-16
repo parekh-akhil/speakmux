@@ -7,8 +7,8 @@ mod speech_wav_common;
 use std::time::Duration;
 
 use bytes::Bytes;
-use speakmux_core::config::ChunkingConfig;
-use speakmux_core::routing::limits::{Limits, Spoken, check_stt, check_tts, spoken};
+use speakmux_core::config::{ChunkingConfig, LanguageConfig};
+use speakmux_core::routing::limits::{self, Limits, Spoken, spoken};
 use speakmux_core::speech::{
     AudioFormat, AudioInput, ErrorKind, ProviderError, SttDetail, SttRequest, TtsRequest, Voice,
     wav_duration,
@@ -26,6 +26,25 @@ const OFF: ChunkingConfig = ChunkingConfig {
     enabled: false,
     max_pieces: 32,
 };
+
+fn check_stt(limits: &Limits, request: &SttRequest) -> Result<(), ProviderError> {
+    limits::check_stt(limits, request, &LanguageConfig::default())
+}
+
+fn check_tts(
+    limits: &Limits,
+    request: &TtsRequest,
+    voices: Option<&[Voice]>,
+    chunking: &ChunkingConfig,
+) -> Result<(), ProviderError> {
+    limits::check_tts(
+        limits,
+        request,
+        voices,
+        chunking,
+        &LanguageConfig::default(),
+    )
+}
 
 /// Text a request may hold. No refusal may repeat it.
 const MARKER: &str = "zq-secret-marker";

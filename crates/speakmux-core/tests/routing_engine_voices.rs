@@ -12,7 +12,7 @@ use bytes::Bytes;
 use routing_fake::{
     FULL, Fake, chain_config, effective, ok, ordered, outcomes, providers, tts_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, load};
+use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, load};
 use speakmux_core::routing::chain::{Chain, ModelInfo, Provider, Providers, build_direct};
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::speech::{ErrorKind, ProviderError, Speech, TtsProvider, TtsRequest, Voice};
@@ -33,6 +33,7 @@ fn tts_chain(targets: &[&str], providers: &Providers) -> Chain {
         &effective(),
         providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap()
 }

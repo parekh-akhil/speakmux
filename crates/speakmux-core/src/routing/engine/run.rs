@@ -215,7 +215,12 @@ impl<'a, P, T> Run<'a, P, T> {
         let written = unit.written;
         let refused = self
             .call
-            .check(&written.limits, &written.voices, &self.chain.chunking)
+            .check(
+                &written.limits,
+                &written.voices,
+                &self.chain.chunking,
+                &self.chain.language,
+            )
             .err()?;
         self.attempts.push(Attempt::failed(
             unit.key.clone(),

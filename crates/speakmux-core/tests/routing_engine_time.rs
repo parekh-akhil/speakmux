@@ -11,7 +11,7 @@ use routing_fake::{
     FULL, Fake, chain_config, effective, error, fail, fail_after, fail_with, id, ms, ok, ok_after,
     ordered, outcomes, providers, step, stt_chain, stt_request,
 };
-use speakmux_core::config::{ChainKind, ChunkingConfig, Strategy};
+use speakmux_core::config::{ChainKind, ChunkingConfig, LanguageConfig, Strategy};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State};
 use speakmux_core::routing::time::FixedJitter;
@@ -200,6 +200,7 @@ async fn the_overall_deadline_ends_the_chain_and_no_call_starts_after_it() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
     let start = Instant::now();
@@ -249,6 +250,7 @@ async fn a_step_that_is_not_reached_before_the_deadline_is_not_ordered() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
 
@@ -278,6 +280,7 @@ async fn a_step_deadline_never_reaches_past_the_overall_deadline() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
     let start = Instant::now();

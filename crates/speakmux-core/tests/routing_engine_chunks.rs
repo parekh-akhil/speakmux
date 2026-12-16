@@ -12,7 +12,7 @@ use routing_fake::{
     FULL, chain_config, effective, fail, ms, ok, ok_after, ordered, outcomes, step,
 };
 use routing_speaker::{Speaker, built, request, samples, wav};
-use speakmux_core::config::{ChainKind, ChunkingConfig, Effective, Strategy};
+use speakmux_core::config::{ChainKind, ChunkingConfig, Effective, LanguageConfig, Strategy};
 use speakmux_core::routing::chain::{Chain, Provider, Providers};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::trace::ChainError;
@@ -28,6 +28,7 @@ fn chain(targets: &[&str], effective: &Effective, providers: &Providers) -> Chai
         effective,
         providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap()
 }
@@ -138,6 +139,7 @@ async fn the_deadline_covers_all_pieces_together() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
     let start = tokio::time::Instant::now();
@@ -179,6 +181,7 @@ async fn no_piece_starts_once_the_step_is_over() {
         &effective(),
         &providers,
         ChunkingConfig::default(),
+        LanguageConfig::default(),
     )
     .unwrap();
 
@@ -227,6 +230,7 @@ async fn with_chunking_off_text_over_the_limit_is_refused() {
             enabled: false,
             ..ChunkingConfig::default()
         },
+        LanguageConfig::default(),
     )
     .unwrap();
 
