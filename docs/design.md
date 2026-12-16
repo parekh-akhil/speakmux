@@ -125,34 +125,43 @@ Cargo workspace **(call)**:
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
 Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
-keys, `/health`, `POST /v1/audio/transcriptions`, `POST /v1/audio/speech`, `GET /v1/models`,
-`GET /v1/audio/voices` and graceful shutdown, and the `speakmux` binary with `check-config` and
-`serve`. `speakmux-local` does not exist yet, and the helpers that decode
-and resample audio are not written.
+keys, the endpoints of section 5.1 and graceful shutdown, and the `speakmux` binary with
+`check-config` and `serve`. Not built: `speakmux-local`; of the server, pass-through, the admin API,
+the usage log and the embedded UI; the `models` command; and the helpers that decode and resample
+audio.
 
 ### 5.1 Public API
 
-OpenAI wire format, so existing OpenAI SDKs work by changing the base URL.
+OpenAI wire format, so existing OpenAI SDKs work by changing the base URL. The endpoints below are
+built. [api.md](api.md) describes them as they are, and
+[decision record 0006](adr/0006-http-server-and-public-api.md) gives the reasons.
 
 - `POST /v1/audio/transcriptions`: multipart `file`, `model`, optional `language`, `prompt`,
   `response_format` (`json`, `text`, `verbose_json`).
 - `POST /v1/audio/speech`: JSON `model`, `input`, `voice`, optional `response_format` (`wav`,
-  `pcm`, `mp3`, `opus` where the provider supports it), `speed`.
-- `GET /v1/models`: every usable `provider/model` and every chain.
+  `pcm`, `mp3`, `opus` and others where the provider supports it), `speed`, `instructions`,
+  `language`.
+- `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
+  them.
 - `GET /v1/audio/voices?model=...`: voices for a TTS model.
 - `GET /health`.
 
 `model` is either `provider/model` (for example `deepgram/nova-3`) or the name of a chain (for
 example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
-`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`. Errors use the OpenAI error shape with a stable
-gateway `code` (`provider_timeout`, `provider_auth`, `provider_quota`, `unsupported_language`,
-`unsupported_format`, `unsupported_capability`, `input_too_large`, `invalid_request`,
-`provider_error`, `chain_exhausted`, `chain_kind_mismatch`). `provider_error` covers a provider
-that could not be reached, answered with something unreadable, or failed with an error of its own.
-`chain_kind_mismatch` is the code of a speech-to-text request sent to a text-to-speech chain, or
-the other way round; its HTTP status is decided in plan 2c, with the server.
+`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`, and `X-Speakmux-Ignored` when a field of a speech
+request was not used. Errors use the OpenAI error shape with a stable gateway `code`:
 
-Voice and language for TTS **(call)**:
+| Group | Codes |
+|---|---|
+| The request | `invalid_api_key`, `not_found`, `method_not_allowed`, `request_timeout`, `model_not_found`, `chain_kind_mismatch`, `invalid_request`, `input_too_large`, `unsupported_format`, `unsupported_language`, `unsupported_capability` |
+| The providers | `provider_auth`, `provider_quota`, `provider_timeout`, `provider_error`, `chain_exhausted` |
+
+`provider_error` covers a provider that could not be reached, answered with something unreadable, or
+failed with an error of its own. `chain_kind_mismatch` is the code of a speech-to-text request sent
+to a text-to-speech chain, or the other way round. [api.md](api.md#errors) has the HTTP status of
+each code.
+
+Voice and language for TTS **(call)**. This part is planned and not built, except where it says so:
 
 - The config defines named voice aliases, each mapping to one voice per provider (and optionally
   per language), as the presets in the owner's earlier private speech service do. A chain step may also fix its own voice.
@@ -160,24 +169,32 @@ Voice and language for TTS **(call)**:
   `provider/model`, a raw provider voice id passed through; otherwise, when `model` is a chain,
   each step's own default voice. An unknown voice with a `provider/model` is a 400 error.
 - `GET /v1/audio/voices?model=<chain>` returns the aliases; with `provider/model` it returns that
-  provider's voices.
+  provider's voices. Built: the voices of a `provider/model`, and for a chain the voices of each of
+  its targets.
 - The speech request accepts an optional `language` field, a gateway extension to the OpenAI
-  shape. When absent, the language is detected from the script of the input text (Devanagari is
-  Hindi, Gujarati script is Gujarati, otherwise the chain's default language). The resolved
+  shape. Built: the field is accepted and handed to the provider's adapter. When absent, the
+  language is detected from the script of the input text (Devanagari is Hindi, Gujarati script is
+  Gujarati, otherwise the chain's default language). The resolved
   language selects the chain variant and is passed to providers that need it.
 
-Clients authenticate with gateway API keys (`Authorization: Bearer`), created in the dashboard and
-stored hashed.
+Until aliases exist, `voice` is the provider's own voice and is passed on as written. A target that
+lists its voices and does not have it refuses the request, and a chain moves on to the next target.
+
+Clients authenticate with gateway API keys (`Authorization: Bearer`). Today the keys are environment
+variables named in `config.toml`. Keys created in the dashboard and stored hashed come with it.
 
 ### 5.2 Provider traits
 
 Each adapter implements `SttProvider`, `TtsProvider` or both. A provider declares, per model,
 its limits (max clip seconds, max bytes, max characters, accepted input formats, output formats,
 languages). The core enforces limits before calling, splits long TTS text into chunks at sentence
-boundaries and joins the audio, and maps every provider failure to the shared error type.
+boundaries and joins the audio, and maps every provider failure to the shared error type. All of
+this is built, except that languages are not checked: a model's manifest lists them, and the core
+does not compare a request with the list. Audio can be joined in WAV and PCM.
 
 An STT clip over a model's limit is not split **(call)**: that step fails with `input_too_large`
-and the chain moves to the next step. "Max clip handling" in the manifest means this check.
+and the chain moves to the next target or step. "Max clip handling" in the manifest means this check.
+The length in seconds is checked for WAV only, because other formats are not decoded.
 
 Authentication is part of the adapter, not the core: an adapter receives its credential and a
 prepared HTTP client and builds its own requests. This keeps room for header keys, Basic auth,
@@ -223,17 +240,19 @@ never compared across providers.
 - Built so far: the provider entries, the chains and the routing sections (`[retry]`,
   `[fallback]`, `[health]`, `[latency]`), each of which can be set for the whole gateway and
   overridden on one chain, and the gateway's own settings (`[server]`, `[server.auth]`,
-  `[chunking]`). Anything the loader does not understand is an error with its file, line and
-  column; nothing is ignored. `speakmux check-config` checks a file and prints what it will do.
-  [configuration.md](configuration.md) lists every field. Proxies, the server itself and the
-  dashboard are not built.
+  `[chunking]`). `speakmux serve` runs the gateway from the file. Anything the loader does not
+  understand is an error with its file, line and column; nothing is ignored.
+  `speakmux check-config` checks a file and prints what it will do.
+  [configuration.md](configuration.md) lists every field. Not built: proxies, reloading the file
+  while the gateway runs (a change needs a restart), and the dashboard.
 - A secret is referenced as `env:NAME` and is never written in `config.toml`. A provider entry
   needs at least one such reference today, so a provider without a key (a local engine) cannot be
   configured until the local-engine milestone. A `secrets.toml` with owner-only permissions is
   planned with the dashboard and is not built. Secrets are never written to logs or returned by
   the admin API after entry. **(call)**
-- A SQLite file holds the usage log and saved playground runs.
-- The server binds `127.0.0.1` by default. The dashboard needs an admin password set on first run.
+- A SQLite file holds the usage log and saved playground runs. Not built.
+- The server binds `127.0.0.1` by default, and needs a gateway key on any address that is not a
+  loopback address. The dashboard needs an admin password set on first run.
   **(call)**
 
 ### 5.5 Proxies
@@ -264,6 +283,12 @@ small targets and for contributors who only touch cloud adapters.
   `unsupported_format` otherwise.
 - TTS output: WAV and PCM are always available (converted in the core). MP3 and Opus are returned
   only when the provider produces them natively.
+
+Built so far: the server reads the header of a WAV file, for its length, and joins WAV and PCM
+pieces. It decodes, resamples and converts nothing: a clip is sent to a provider as it came, or
+refused with `unsupported_format`, and speech comes in a format only when the provider gives that
+format. When a request names no format, the gateway asks for `default_speech_format`, WAV unless the
+configuration says otherwise.
 
 ### 5.8 Dashboard and playground
 
@@ -353,7 +378,9 @@ provider documents. Such a recording says so in its `note`.
 A capability is marked `done` only after both of these pass against the real provider (decided
 by the owner): a smoke test (one live call per capability through the adapter) and an end-to-end
 test (the same call through the running gateway: public API, chain, usage log, and the
-playground). Passing recorded-response tests alone leaves it at `partial`. The manifest records
+playground). Until the usage log and the playground are built, the end-to-end test covers the public
+API and a chain. When they exist, it is run again, with them, for the capabilities that are already
+`done`. Passing recorded-response tests alone leaves it at `partial`. The manifest records
 the date of the last passing live run in two places, both named `live_verified`: on a
 capability, where a `done` capability backed by a test or a live test must have it, and on each
 model, as the date of that model's last passing live call. A model without the date is listed
@@ -428,10 +455,10 @@ The implementation plan should be written per milestone; each ends with CI green
    - 2b (done): configuration and routing. The configuration schema, the provider registry,
      retry, fallback, health, selection, the chain engine and `speakmux check-config`.
      [Plan](plans/2026-12-12-m2b-config-and-routing.md).
-   - 2c (next): limits and chunking, the HTTP server, the public API, and the end-to-end run that
-     lets a capability reach `done`. See
-     [decision record 0006](adr/0006-http-server-and-public-api.md) (proposed).
-   - 2d: voice aliases, per-language chain variants and language detection from the script of
+   - 2c (done): limits and chunking, the HTTP server, the public API, and the end-to-end run that
+     lets a capability reach `done`. [Plan](plans/2026-12-14-m2c-server-and-public-api.md),
+     [decision record 0006](adr/0006-http-server-and-public-api.md).
+   - 2d (next): voice aliases, per-language chain variants and language detection from the script of
      the text (section 5.1).
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built

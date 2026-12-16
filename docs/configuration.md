@@ -4,12 +4,15 @@ speakmux reads one file, `config.toml`. It names the providers, the chains that 
 through them, the switches of the routing behaviours, and the settings of the gateway itself:
 where it listens, the keys a client must send, and whether long text is split.
 
-What exists today: the file format, its loader, and the command `speakmux check-config`, which
-checks a file and prints what it will do. There is no gateway server yet, so nothing serves
-requests from this file. Proxies are not part of the file yet.
+Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux check-config` checks
+it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the current
+directory without it. The file is read once, when the command starts: after a change, start the
+gateway again. Proxies are not part of the file yet.
 
-How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
-rules are in [decision record 0005](adr/0005-routing-retries-and-health.md).
+The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
+the gateway is described in [api.md](api.md). How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
+rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (routing) and
+[0006](adr/0006-http-server-and-public-api.md) (the server).
 
 ## Rules for the whole file
 
@@ -62,11 +65,17 @@ give each a name of its own and set `kind`.
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
 the side's list (see the table above). A model is served on a side only when the manifest or the
-list says so: an empty list, `tts_models = []`, serves nothing on that side. Each is served by a chain of its own with one step: the target `<entry>/<model>` with every
-key of the entry, in the order of the entry's strategy, the gateway's routing sections, and
-`direct_deadline_ms` of `[server]` as its deadline. Its health and latencies are its own: a key
+list says so: an empty list, `tts_models = []`, serves nothing on that side. Each is served by a
+chain of its own with one step: the target `<entry>/<model>` with every key of the entry, in the
+order of the entry's strategy, the gateway's routing sections, and `direct_deadline_ms` of `[server]`
+as its deadline. Its health and latencies are its own: a key
 that a chain of the file has set aside is still tried there until it fails there too. The set of
-such models is fixed when the gateway starts; any other `<entry>/<model>` is not served.
+such models is fixed when the gateway starts; any other `<entry>/<model>` gets 404
+`model_not_found`.
+
+The limits of a model, such as its longest text, come from the manifest of its kind. An
+`openai_compatible` entry has none, so its server is sent every request and judges it itself. See
+[Limits and refusals](routing.md#limits-and-refusals).
 
 Both kinds serve speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
@@ -79,7 +88,7 @@ cannot be configured yet.
 
 A credential is written `env:NAME`. `NAME` is the name of an environment variable: letters, digits
 and `_`, not starting with a digit. The key is the value of that variable in the environment of
-the process that builds the providers.
+the process that runs the gateway.
 
 - A key written in the file in place of a reference is refused, and the error does not repeat it.
 - A `base_url` with a user name, a password, a query or a fragment is refused, because any of them
@@ -173,8 +182,8 @@ group has its switch.
 | `enabled` | `true` | `true`, `false` | Whether a chain tries another target after a failure at all |
 | `on_auth` | `true` | `true`, `false` | Move on after a rejected key |
 | `on_quota` | `true` | `true`, `false` | Move on after a quota or rate-limit error |
-| `on_too_large` | `true` | `true`, `false` | Move on after the provider found the input too large |
-| `on_unsupported` | `true` | `true`, `false` | Move on after the provider lacked a capability, a language or a format, or did not know the model or the path (status 404) |
+| `on_too_large` | `true` | `true`, `false` | Move on after the input was too large for the target: over a limit the gateway knows, or refused by the provider |
+| `on_unsupported` | `true` | `true`, `false` | Move on after the target lacked a capability, a voice, a language or a format, or did not know the model or the path (status 404) |
 | `on_provider_error` | `true` | `true`, `false` | Move on after a timeout, a connection failure, an error status or an answer that could not be read |
 
 A request that the provider calls invalid (status 400 or 422) always stops the chain. It has no
@@ -316,7 +325,8 @@ listen = "0.0.0.0:8080"
 keys = ["env:SPEAKMUX_GATEWAY_KEY"]
 ```
 
-A gateway reachable from a network always needs a key. For one that only this machine can reach:
+A gateway reachable from a network always needs a key, and more: see
+[Before you expose the gateway to a network](#before-you-expose-the-gateway-to-a-network). For one that only this machine can reach:
 
 ```toml
 [server.auth]
@@ -343,6 +353,34 @@ the deadline, or a piece that cannot start because the step's time is over, coun
 whole text, with the time the target had when its first piece started, so a target too slow for
 long text is set aside like one too slow for a single call. If the target gives up on a piece, the
 next target is sent the whole text.
+
+## Before you expose the gateway to a network
+
+By default the gateway listens on `127.0.0.1`, and only programs on the same machine reach it. Before
+you set `listen` to another address:
+
+1. **Put a reverse proxy in front of it**, and let only the proxy reach the gateway: keep `listen` on
+   the loopback address when the proxy runs on the same machine, or use a firewall. The gateway has
+   two gaps that the proxy must close:
+   - It speaks HTTP without TLS. Without the proxy, keys, audio and text cross the network in clear.
+   - It has no limit for one address. A client without a key can hold connections, by connecting
+     again each time it is closed or by sending a small request such as `GET /health` every few
+     seconds. Enough of them use up `max_connections`, and no one else is served. Set a limit on the
+     connections and the requests of each address in the proxy.
+2. **Use long, random gateway keys**, one for each client, so that you can take one away without
+   changing the others. Removing a key takes a restart. Every key may use every model: there are no
+   rights and no quota for a key.
+3. **Set limits with your providers.** Each request spends your quota or your money. The gateway does
+   not count what a client uses.
+4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
+   the most memory bodies can take is about `max_connections` times that size, and more while a form is
+   read. Clients without a key cannot use this: their bodies are not kept.
+5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
+   name your accounts.
+
+With authentication off, the gateway refuses to start on an address that is not a loopback address.
+A proxy on the same machine makes such a gateway reachable all the same, so turn authentication on
+when you use one.
 
 ## Checking a file
 
@@ -421,8 +459,8 @@ What the report shows:
   The steps of a chain keep the order of the file.
 - For each provider entry: its kind, base URL and strategy, each credential by the name of its
   variable, with whether the variable is set where the command runs, the lists `stt_models` and
-  `tts_models` as written, and under "direct models" each `entry/model` a request may name instead of a chain, with the sides
-  it serves.
+  `tts_models` as written, and under "direct models" each `entry/model` a request may name instead
+  of a chain, with the sides it serves.
 - For each chain: its kind and deadline, each step with its strategy, its time and the keys each
   target is tried with, and then the value every field of the four routing sections has for this
   chain.

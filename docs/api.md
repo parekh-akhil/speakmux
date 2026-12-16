@@ -1,0 +1,423 @@
+# API
+
+speakmux answers the audio requests of the OpenAI API: speech to text and text to speech. Code
+written for OpenAI works with it after two changes: the base URL and the key. This page lists every
+endpoint, what it takes and what it answers, and where it differs from OpenAI.
+
+The base URL is the address of `listen` with `/v1`, by default `http://127.0.0.1:8080/v1`.
+[configuration.md](configuration.md#server) says how to change the address. The server speaks
+HTTP/1.1, without TLS.
+
+| Endpoint | What it does |
+| --- | --- |
+| [`POST /v1/audio/transcriptions`](#post-v1audiotranscriptions) | Speech to text |
+| [`POST /v1/audio/speech`](#post-v1audiospeech) | Text to speech |
+| [`GET /v1/models`](#get-v1models) | The models a request may name |
+| [`GET /v1/audio/voices`](#get-v1audiovoices) | The voices of a text-to-speech model |
+| [`GET /health`](#get-health) | Whether the server runs |
+
+The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
+checkout of the repository, and expect a gateway with the configuration of the
+[quick start](../README.md#quick-start) and its key in `SPEAKMUX_GATEWAY_KEY`.
+
+## Authentication
+
+Send a gateway key with every request:
+
+```text
+Authorization: Bearer <key>
+```
+
+The gateway's keys are set in [`[server.auth]`](configuration.md#serverauth). They are not the keys
+of your providers: a client never needs one of those.
+
+A request without a valid key gets 401 with the code `invalid_api_key`, also when its path does not
+exist. `GET /health` needs no key. No request needs one while `[server.auth]` has `enabled = false`,
+which is allowed only on a loopback address. The OpenAI SDKs need some key to be set even then; any
+text will do.
+
+## Naming a model
+
+The `model` of a request is one of:
+
+- **The name of a chain** of the configuration, such as `default-stt`. The gateway tries the targets
+  of the chain in order. See [routing.md](routing.md).
+- **`provider/model`**, where `provider` is the name of a provider entry of the configuration, such as
+  `groq/whisper-large-v3-turbo`. The gateway tries that model with each key of the entry.
+
+`GET /v1/models` lists them all. OpenAI's own names, such as `whisper-1` or `tts-1`, are not known
+unless a chain has that name. Any other name gets 404 `model_not_found`. A chain of the other kind, a
+text-to-speech chain in a transcription request for example, gets 400 `chain_kind_mismatch`. No
+provider is called in either case.
+
+## `POST /v1/audio/transcriptions`
+
+Turns a clip into text. The body is `multipart/form-data`.
+
+| Field | Required | Default | What it is |
+| --- | --- | --- | --- |
+| `file` | Yes | | The clip, once and not empty |
+| `model` | Yes | | A speech-to-text chain or `provider/model` |
+| `language` | No | Not sent | The language of the clip, such as `en`. Passed to the provider |
+| `prompt` | No | Not sent | Text that guides the transcription. Passed to the provider |
+| `response_format` | No | `json` | `json`, `text` or `verbose_json` |
+| `timestamp_granularities[]` | No | `segment`, with `verbose_json` | `word`, `segment` or both, each as a field of its own. Only with `verbose_json` |
+| `temperature` | No | | Accepted and ignored. It is not passed on |
+
+- The audio format is read from the file name's extension, in upper or lower case: `wav`, `mp3`,
+  `mpeg`, `mpga`, `m4a`, `mp4`, `flac`, `ogg`, `opus`, `webm` or `pcm`. When the extension is none of
+  these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
+  not help either, the answer is 400 `unsupported_format`.
+- A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
+  target that does not take its format refuses it.
+- `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
+- An empty `language` or `prompt` counts as not sent. A field that this table does not name is
+  ignored. A field written twice gets 400, except `timestamp_granularities[]`.
+
+With `curl`:
+
+```sh
+curl http://127.0.0.1:8080/v1/audio/transcriptions \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -F file=@testdata/audio/en-weather.wav \
+  -F model=groq/whisper-large-v3-turbo
+```
+
+With the [OpenAI Python SDK](https://github.com/openai/openai-python):
+
+```python
+import os
+
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:8080/v1",
+    api_key=os.environ["SPEAKMUX_GATEWAY_KEY"],
+    max_retries=0,
+)
+
+with open("testdata/audio/en-weather.wav", "rb") as audio:
+    transcript = client.audio.transcriptions.create(
+        model="groq/whisper-large-v3-turbo",
+        file=audio,
+    )
+print(transcript.text)
+```
+
+[Retries](#retries) says why the example sets `max_retries`.
+
+### The answer
+
+`json` gives the text in an object:
+
+```json
+{"text": " What is the weather in Mumbai today?"}
+```
+
+`text` gives the text alone, as `text/plain; charset=utf-8`.
+
+`verbose_json` gives the text with its language, its length in seconds and its timings. This answer is
+shortened:
+
+```json
+{
+  "task": "transcribe",
+  "language": "english",
+  "duration": 12.629312512,
+  "text": " speech recognition turns spoken word into text ...",
+  "segments": [
+    {
+      "id": 0,
+      "seek": 0,
+      "start": 0.0,
+      "end": 12.62,
+      "text": " speech recognition turns spoken word into text ...",
+      "tokens": [50365, 6218, 11150],
+      "temperature": 0.0,
+      "avg_logprob": -0.102424376,
+      "compression_ratio": 1.3839285,
+      "no_speech_prob": 0.000021636486
+    }
+  ],
+  "words": [{"word": "speech", "start": 0.48, "end": 1.28}]
+}
+```
+
+- `segments` is there when `segment` was asked for, or when no granularity was. `words` is there when
+  `word` was asked for.
+- A value that the provider did not give is `null`. That can be `language`, `duration`, and of a
+  segment `seek`, `tokens`, `temperature`, `avg_logprob`, `compression_ratio` and `no_speech_prob`.
+  The gateway never makes up a value. Check for `null` before you use one of them.
+- `language` is what the provider wrote. A full name is put in lower case, as OpenAI writes it:
+  `English` becomes `english`. A code, such as `en` or `pt-BR`, is passed on as it is. So two providers
+  can name one language in two ways.
+
+## `POST /v1/audio/speech`
+
+Turns text into speech. The body is a JSON object, sent as `application/json`.
+
+| Field | Required | Default | What it is |
+| --- | --- | --- | --- |
+| `model` | Yes | | A text-to-speech chain or `provider/model` |
+| `input` | Yes | | The text to speak. Not only whitespace |
+| `voice` | Yes | | A voice of the provider, as a string, or as an object `{"id": "<voice>"}` |
+| `response_format` | No | `default_speech_format` of `[server]`, which is `wav` unless the configuration changes it | A format of the table below |
+| `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
+| `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
+| `language` | No | Not sent | The language of the text. A field of speakmux, not of OpenAI. It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so it has no effect yet |
+| `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
+
+- The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
+  `alloy`. `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have
+  the one you name refuses the request with `unsupported_capability`.
+- A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
+  table does not name is ignored.
+- A model may have fewer formats than the gateway knows. Groq gives only `wav`. A target that does
+  not have the format refuses the request with `unsupported_format`.
+- OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
+  the format when your code depends on it.
+- Text longer than a target takes is spoken in pieces, and the pieces are joined, for `wav` and `pcm`.
+  In another format such text gets 413 `input_too_large`. `[chunking]` in
+  [configuration.md](configuration.md#chunking) has the switch and the limit.
+
+| `response_format` | `Content-Type` of the answer |
+| --- | --- |
+| `wav` | `audio/wav` |
+| `mp3` | `audio/mpeg` |
+| `flac` | `audio/flac` |
+| `ogg` | `audio/ogg` |
+| `opus` | `audio/opus` |
+| `webm` | `audio/webm` |
+| `m4a` | `audio/mp4` |
+| `pcm` | `audio/pcm`: 16-bit samples, one channel, 24000 a second, without a header |
+
+With `curl`, saving the speech in `speech.wav`:
+
+```sh
+curl http://127.0.0.1:8080/v1/audio/speech \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "groq/canopylabs/orpheus-v1-english", "voice": "troy", "input": "This is a test."}' \
+  -o speech.wav
+```
+
+With the OpenAI Python SDK, with the `client` of the example above:
+
+```python
+speech = client.audio.speech.create(
+    model="groq/canopylabs/orpheus-v1-english",
+    voice="troy",
+    input="This is a test.",
+)
+speech.write_to_file("speech.wav")
+```
+
+The answer is the audio itself. It is sent when all of it is there, not while the provider speaks.
+Audio that came from one call is passed on as the provider sent it. The WAV files of Groq do not say
+their length, and [some tools do not read such a file](providers/groq.md#output-format).
+
+## `GET /v1/models`
+
+Lists every chain, then every `provider/model`, each group in the order of its names:
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "default-stt",
+      "object": "model",
+      "created": 1797402495,
+      "owned_by": "speakmux",
+      "speakmux": {"kinds": ["stt"]}
+    },
+    {
+      "id": "groq/whisper-large-v3",
+      "object": "model",
+      "created": 1797402495,
+      "owned_by": "groq",
+      "speakmux": {"kinds": ["stt"]}
+    }
+  ]
+}
+```
+
+- `owned_by` is `speakmux` for a chain, and otherwise the provider entry.
+- `created` is the time the gateway started, in seconds since 1970. Providers do not say when a model
+  was made.
+- `speakmux` is a field of the gateway. `kinds` holds `stt`, `tts` or both.
+- A name that could be a key written in the wrong place is left out. A request can still use it.
+
+`GET /v1/models/{model}` gives one entry, for example `GET /v1/models/groq/whisper-large-v3`. A model
+that is not in the list gets 404 `model_not_found`. No provider is asked for either answer, so a listed
+model is one you configured and not one that was tested.
+
+## `GET /v1/audio/voices`
+
+Lists the voices of the text-to-speech model in the query. OpenAI has no such endpoint: the shape is
+speakmux's own.
+
+```sh
+curl "http://127.0.0.1:8080/v1/audio/voices?model=groq/canopylabs/orpheus-v1-english" \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY"
+```
+
+For a `provider/model` the list holds its voices. This answer is shortened:
+
+```json
+{"object": "list", "data": [{"id": "troy", "name": "Troy", "languages": ["en"]}]}
+```
+
+For a chain it holds the voices of each target:
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "target": "groq/canopylabs/orpheus-v1-english",
+      "voices": [{"id": "troy", "name": "Troy", "languages": ["en"]}]
+    }
+  ]
+}
+```
+
+- `id` is what a speech request sends as its `voice`. `languages` is empty when the provider does not
+  say.
+- The lists are read once, when the gateway starts. An empty list means that the provider names no
+  voices, or could not be asked. The gateway then does not check the voice of a request, and the
+  provider decides.
+- A query without exactly one `model` gets 400 `invalid_request`. A speech-to-text model gets 400
+  `chain_kind_mismatch`.
+
+With the OpenAI Python SDK, which has no method for it:
+
+```python
+voices = client.get(
+    "/audio/voices",
+    cast_to=object,
+    options={"params": {"model": "groq/canopylabs/orpheus-v1-english"}},
+)
+print([voice["id"] for voice in voices["data"]])
+```
+
+## `GET /health`
+
+Answers `{"status":"ok"}` with status 200, without a key. It says that the server runs. It does not
+ask a provider.
+
+## Response headers
+
+| Header | On which answers | What it holds |
+| --- | --- | --- |
+| `Content-Type` | Every answer | `application/json`, `text/plain; charset=utf-8` for a transcript as `text`, or the type of the speech |
+| `X-Speakmux-Attempts` | Every answer | Every target that was tried, in order, as `provider/model` with `ok` or the [code](#errors) of its failure. Empty when none was tried |
+| `X-Speakmux-Provider` | An answer from a provider | The provider entry that answered |
+| `X-Speakmux-Model` | An answer from a provider | Its model |
+| `X-Speakmux-Latency-Ms` | An answer from a provider | How long the call that answered took, in milliseconds. For text in pieces, the sum of the pieces |
+| `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, such as `instructions`. Absent when there are none |
+| `Retry-After` | 429 and 503 | The seconds until a key that is out of quota is tried again. Absent when the gateway does not know |
+| `X-Should-Retry` | 502 `provider_auth` | `false`: the same request will fail again |
+| `WWW-Authenticate` | 401 | `Bearer` |
+| `Allow` | 405 | The methods the endpoint answers |
+| `Connection` | An answer given before the request body was read whole | `close`: the connection ends after this answer |
+
+A request that fell back to a second provider has this header:
+
+```text
+X-Speakmux-Attempts: first/whisper-large-v3 provider_auth, groq/whisper-large-v3 ok
+```
+
+- Equal attempts in a row are written once with their count: `groq/whisper-large-v3 provider_error x2`.
+- A target that was skipped because it is [cooling down](routing.md#a-cooldown-after-a-quota-error) is
+  not in the list.
+- The value is at most 1024 bytes. When there is more, it ends with `, +N more`.
+- The number of a key is not shown. A model that could be a key is written as `(model not shown)`.
+
+To read a header with the OpenAI Python SDK, ask for the raw response:
+
+```python
+with open("testdata/audio/en-weather.wav", "rb") as audio:
+    raw = client.audio.transcriptions.with_raw_response.create(
+        model="groq/whisper-large-v3-turbo",
+        file=audio,
+    )
+print(raw.headers["x-speakmux-attempts"])
+print(raw.parse().text)
+```
+
+## Errors
+
+Every error has the shape of OpenAI's:
+
+```json
+{
+  "error": {
+    "message": "`speed` must be a number from 0.25 to 4.0",
+    "type": "invalid_request_error",
+    "param": "speed",
+    "code": "invalid_request"
+  }
+}
+```
+
+Decide by `code`: it is stable. `message` is for people and may change. `param` is the field at fault,
+or `null`. No error holds text from a provider. The operator of the gateway finds the cause in its
+log.
+
+| Code | Status | `type` | What it means | What to do |
+| --- | --- | --- | --- | --- |
+| `invalid_api_key` | 401 | `authentication_error` | The request has no valid gateway key | Send one of the gateway's keys, not a provider's |
+| `model_not_found` | 404 | `invalid_request_error` | `model` is neither a chain nor a `provider/model` this endpoint serves | Take a name from `GET /v1/models`, and look at its `kinds` |
+| `invalid_request` | 400 | `invalid_request_error` | A field is missing or has a value the endpoint does not take, the body cannot be read, or a provider refused the request as invalid | Correct the field in `param`. When `param` is `null` and `X-Speakmux-Attempts` is not empty, a provider refused it: see the log of the gateway |
+| `unsupported_format` | 400 | `invalid_request_error` | The audio format is not known, or no target takes or gives it | Send or ask for another format |
+| `unsupported_language` | 400 | `invalid_request_error` | No target supports the language | Use another language or model |
+| `unsupported_capability` | 400 | `invalid_request_error` | No target has what the request asks for, such as the voice or a speed | Check the voice with `GET /v1/audio/voices`, or leave the field out |
+| `chain_kind_mismatch` | 400 | `invalid_request_error` | `model` is for the other direction, such as a text-to-speech chain in a transcription | Use a model of the right kind |
+| `input_too_large` | 413 | `invalid_request_error` | The body is over `max_request_bytes`, or the clip or the text is over the limit of every target | Send less |
+| `provider_quota` | 429 | `rate_limit_error` | Every key that was tried is out of quota | Wait for the time in `Retry-After`, then try again |
+| `provider_auth` | 502 | `api_error` | The provider refused the gateway's key for it. Your key is fine | Do not repeat it. The operator must correct the provider's key |
+| `provider_error` | 502 | `api_error` | The provider failed, could not be reached, or gave an answer that cannot be used | Try again later |
+| `chain_exhausted` | 503 | `api_error` | The targets failed for different reasons, or are all set aside for now | Read `X-Speakmux-Attempts`. With `Retry-After`, wait for that time. With an empty list of attempts, every key was rejected lately: the operator must act |
+| `provider_timeout` | 504 | `api_error` | No target answered before the deadline | Try again, send less, or raise the deadline of the chain |
+| `not_found` | 404 | `invalid_request_error` | No endpoint has this path | Check the base URL: it ends with `/v1` |
+| `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
+| `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
+
+A 4xx from the table can come from the request itself, before any provider is called, or from the
+targets. `X-Speakmux-Attempts` tells the two apart: it is empty for the first.
+
+A target that refuses a request by its limits is not called. When other targets are called and fail,
+the code comes from those calls. [routing.md](routing.md#how-a-request-without-an-answer-ends) has the exact rules.
+
+A client that is still sending a large body when the gateway refuses it may see its connection reset
+instead of the answer. The gateway goes on reading for up to a second to avoid that.
+
+## Retries
+
+The gateway retries a failed call itself, and then tries the next target of the chain. The OpenAI
+Python SDK repeats a request too: by default twice, after a connection error and after the statuses
+408, 409, 429 and 500 or above. Both together multiply. With the defaults on both sides, one request to
+a model with one key that answers 500 each time causes six calls to the provider: two for each of three
+requests.
+
+- Set `max_retries=0` in the SDK and leave the retries to the gateway, or set it to 1 when the
+  connection to the gateway itself can fail.
+- The SDK waits for the time in `Retry-After` when that is at most two minutes, and does not repeat the
+  request when it is longer. The call of your program takes that much longer.
+- The SDK does not repeat an answer with `X-Should-Retry: false`, so a `provider_auth` is not repeated.
+  The gateway then sets the rejected key aside. If the chain has no other key, later requests get 503
+  `chain_exhausted`, which the SDK does repeat.
+
+This was checked with version 3.69.1 of the SDK.
+
+## What is not supported
+
+- **Streaming.** A transcript and speech come as one answer. There are no server-sent events, no
+  WebSocket and no realtime API. `stream` in a transcription request is ignored.
+- **Voice aliases.** One name that stands for a voice of each provider does not exist yet. In a chain
+  with two providers, the voice of a request fits only the targets that have a voice of that name.
+- **Language detection** by the gateway. Without `language`, the provider decides.
+- **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.
+- **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`.
+- **Calls from a web page of another origin.** The gateway sends no CORS headers.

@@ -112,8 +112,10 @@ Three rules read an error, and each has one home:
   clock is read again, and no call starts once the step's time is over.
 - A retry calls the same target again even if the failure started a cooldown
   for it (point 5).
-- Text is not split into chunks yet. When it is (plan 2c), a retry will send
-  one chunk again, not the whole text.
+- Text longer than a target accepts is spoken in pieces
+  ([decision record 0006](0006-http-server-and-public-api.md), point 6). Each
+  piece is a call of its own with its own count of `max_attempts`, and a retry
+  sends one piece again, not the whole text.
 
 ### 4. Choosing among the targets of a step
 
@@ -163,6 +165,9 @@ For `latency`:
 - `strategy = "latency"` on a provider entry orders that entry's credentials
   by the same rules, each written target of each step on its own, with the
   `[latency]` values of the chain being served.
+- For text spoken in pieces, the target's answer counts once, with the time of
+  its pieces added up. A piece that fails counts like any failed call, and a
+  cut counts with the time the target had when its first piece started.
 - Latency is the time of the whole call. It is not corrected for the length of
   the clip or the text. Over many requests the lengths even out; the first few
   measurements can mislead.
@@ -207,6 +212,11 @@ What counts and what clears:
   time. A cooldown of the key leaves no failure out. A target that fails while
   only its key is set aside, or whose call was under way when its key was set
   aside, is counted. `Quota` and `Auth` always apply.
+- Text spoken in pieces is one success, told when the last piece has answered
+  and dated to the start of that last call. It so ends a cooldown that began
+  while the target spoke the earlier pieces. A piece that fails counts at
+  once. A cut counts as a cut of the whole text, with the time the target had
+  when its first piece started.
 - When a cooldown ends, the next request calls the target. If that call fails
   and counts, the cooldown starts again at once, twice as long, and so on up
   to `max_cooldown_ms`, until a success.
@@ -235,6 +245,9 @@ Skipping:
   try.
 - If only rejected keys are left, the answer is `chain_exhausted` with no
   attempt.
+- A target refused by its limits (decision record 0006, point 6) is an attempt
+  and not a call. It does not stand in the way of the one try, when every
+  other target is cooling down.
 
 Limits:
 
@@ -258,18 +271,21 @@ Limits:
 - An answer says what happened: the target that answered and every attempt,
   each with its target, its outcome and its time. The response headers
   `X-Speakmux-Attempts`, `X-Speakmux-Provider` and `X-Speakmux-Model` are
-  made from this by the HTTP server, which is not built yet (plan 2c).
-- A request without an answer ends with one of four errors:
+  made from this by the HTTP server.
+- A request without an answer ends with one of these errors:
 
   | Case | Code |
   | --- | --- |
-  | A target failed and the fallback rule did not allow another | The provider error's own code |
-  | Every target that could be tried failed, or none could be tried | `chain_exhausted` |
+  | A target failed and the fallback rule did not allow another | The code of that failure |
+  | No call was made, and a target refused the request by its limits | The code of the first refusal |
   | The chain's deadline passed | `provider_timeout` |
+  | Every call failed with the same code, other than `invalid_request` | That code |
+  | The calls failed with different codes or all with `invalid_request`, or no target could be tried | `chain_exhausted` |
   | The request is not of the chain's kind | `chain_kind_mismatch` |
 
-- The `chain_exhausted` message lists each attempt's target and error code,
-  without any credential, URL or text from a provider.
+- The engine's `chain_exhausted` error lists each attempt's target and error
+  code, without any credential, URL or text from a provider. The HTTP server
+  answers with a fixed message and puts the attempts in a header.
 
 ### 7. Configuration shape
 
@@ -456,8 +472,8 @@ building the gateway again.
 - Sending one request to two providers at once and taking the first answer
   ("hedging") is left out. It doubles provider cost and can be added later as a
   strategy.
-- There is no HTTP server yet. Until plan 2c the engine is reached from tests
-  only, and `chain_kind_mismatch` has no HTTP status; plan 2c decides it.
+- The engine is reached through the HTTP server. The status of each code,
+  `chain_kind_mismatch` included, is in decision record 0006.
 
 ## Changes since this record was first accepted
 
@@ -515,6 +531,18 @@ building the gateway again.
 - `chain_kind_mismatch` is a new error code.
 - The registry says which kinds of chain a provider kind serves, and
   `check-config` refuses a chain that names one that cannot serve it.
-- The response headers, the retry of one chunk and the display of a rejected
-  key are stated as later work, because the server, chunking and the dashboard
-  are not built.
+- The display of a rejected key is stated as later work, because the dashboard
+  is not built.
+- Text longer than a target accepts is spoken in pieces. Retries are counted
+  for each piece, so a long text does not use up the attempts of a target.
+- The success of text in pieces is told once, at its end, and dated to its last
+  call. Told per piece, each good piece cleared the failure count, and a
+  target too slow for long text was never set aside.
+- A cut during text in pieces counts with the time the first piece had, for
+  the same reason: a late piece never has the whole time of its step.
+- The latency of text in pieces is one value per text, the sum of its pieces.
+  Per piece, a target that takes only short text looked faster than it is.
+- Two ends of a request have their own codes: every target refused it by its
+  limits, and every call failed with the same code. Both ended as
+  `chain_exhausted`, which hid the cause.
+- The limits that said there is no server are removed. The server is built.

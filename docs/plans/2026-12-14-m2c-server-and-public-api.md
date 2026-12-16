@@ -1,5 +1,26 @@
 # speakmux Milestone 2c (HTTP Server and Public API) Implementation Plan
 
+## Outcome: what differs from this plan
+
+The plan below is kept as it was written. These things were built differently:
+
+- `ProviderEntry` has `stt_models` and `tts_models`, not one `models`: a model is served only on the side that lists it. A Groq entry can narrow its manifest's list with them.
+- `[server]` has five more settings: `header_read_timeout_ms`, `body_read_timeout_ms`, `write_timeout_ms`, `shutdown_grace_ms` and `max_connections`. `[chunking]` has `max_pieces`.
+- Authentication on without a key does not stop `load`. `check-config` reports it as an error, and `serve` refuses it. An unset variable is reported by `check-config` and is not an error; `serve` refuses every unset gateway key and provider credential.
+- `registry::models` returns a result, and `registry::direct_models` gives what `build_direct` takes. A direct model has one chain for each side it serves (`Direct`).
+- Limits are checked once for each written target, before its credentials are ordered. A refusal is an attempt and not a call. Format names in a manifest have a fixed vocabulary, which `check-manifests` enforces.
+- `split` takes a `NonZeroUsize`, treats `।` and `॥` as sentence ends without a space after them, and does not part a letter from its marks. A clip is measured by its bytes and not by its header.
+- Health and the selector hear of text in pieces once, at its end. Retries are counted for each piece.
+- `ChainError` has two more cases: `Refused`, when every target that could be asked refused the request, and `AllFailed`, when every call failed with one code.
+- There are three more codes: `not_found`, `method_not_allowed` and `request_timeout`. A request without a key gets 401 on an unknown path too.
+- The server has an accept loop of its own on hyper, because `axum::serve` has no time limit for headers. tower-http is not used.
+- `serve` takes the text and the name of the file, not a `Config`, and binds its address before it asks for voices. Its stages are public: `check`, `Checked::bind`, `Checked::ready` and `run`.
+- Stopping has a time limit, `shutdown_grace_ms`, and a second Ctrl+C ends the process at once. The plan let requests finish within their own deadline.
+- `instructions` of a speech request are passed on, and `X-Speakmux-Ignored` names them when the target does not take them. `provider_auth` carries `x-should-retry: false`.
+- `GET /v1/models/{model}` was added, and an entry of the list has `created` and `speakmux.kinds`. The voice list is in `voices.rs`.
+- The log and the headers write a model only when it has the shape of a model name, and the log writes the path of the endpoint, not the path as sent.
+- The live run covers more than Task 12 lists: both models of each side, text in pieces, a fallback and three refusals. Capabilities reached `done` on a run through the public API and a chain. The usage log and the playground, which the design also names, do not exist; the design now says that the run is made again with them.
+
 **Goal:** `speakmux serve` starts an OpenAI-compatible gateway. Code written for the OpenAI audio API works against it by changing the base URL and the key. Requests are routed through the chains of plan 2b, with model limits enforced and long text split. A live run through the gateway with the official OpenAI Python SDK lets Groq's verified capabilities reach `done`.
 
 **Architecture:** A new crate, `speakmux-server`, holds the axum application: routes, gateway-key check, error answers, headers and request logging. `speakmux-core` gains the server settings in `config`, a limits check and a text splitter, and audio joining for WAV and PCM; the engine checks each target's limits before calling it and speaks long text in pieces. `speakmux-providers` gives the server each provider kind's manifest (models and limits) and builds one chain per `provider/model` a request may name directly. The `speakmux` binary gains `serve`.

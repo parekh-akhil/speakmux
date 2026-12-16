@@ -68,6 +68,7 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             include_str!("../../../docs/configuration.md"),
         ),
         ("routing.md", include_str!("../../../docs/routing.md")),
+        ("README.md", include_str!("../../../README.md")),
     ];
     for (guide, text) in guides {
         let text = text.replace("\r\n", "\n");
