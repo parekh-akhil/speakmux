@@ -610,9 +610,10 @@ provider:
 2. An end-to-end run: the same call through the running gateway, covering the
    public API, the chain, the usage log and the playground.
 
-The gateway does not exist yet, so the end-to-end run cannot be made, and no
-capability of this kind is `done` today. Passing recorded and live tests
-leaves a capability at `partial`.
+The usage log and the playground do not exist yet, so for now the run covers
+the public API and the chain. [scripts/e2e](../../scripts/e2e/README.md) is the
+run for Groq. Passing recorded and live tests alone leaves a capability at
+`partial`.
 
 A contributor does not set `done`. A maintainer runs the live tests again
 with their own account, makes the end-to-end run, and then sets `done` and
