@@ -69,6 +69,15 @@ fn the_aliases_of_the_decision_record_load() {
     assert_eq!(mine.voice(None), "anna");
     assert_eq!(mine.voice(Some("hi")), "asha");
     assert_eq!(mine.voice(Some("fr")), "anna");
+
+    let of_model = narrator.voices_of_model(&target("groq/canopylabs/orpheus-v1-english"));
+    assert_eq!(of_model.unwrap().default, "troy");
+    assert!(
+        narrator
+            .voices_of_model(&target("my_server/any-model"))
+            .is_none(),
+        "the key of an entry names no model"
+    );
 }
 
 #[test]

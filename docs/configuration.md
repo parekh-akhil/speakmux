@@ -634,8 +634,8 @@ What the report shows:
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
-- For a chain of text to speech: its `default_voice` and `default_language`, and its `languages`
-  with the chain each language names, as far as the chain sets them.
+- For a chain of text to speech, its `default_voice` and `default_language`, and for a chain of
+  either kind, its `languages` with the chain each language names, as far as the chain sets them.
 - Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
@@ -643,11 +643,18 @@ What the report shows:
   name, with, for each key, its default voice and its voices for languages. An alias is listed when
   `[voices]` is switched off too, and the heading says it is not used. Under `[language]` each
   script is listed with its language; when the table differs from the default one, the default one
-  is shown beside the heading.
-- A name or a voice that may be a secret is not printed: the line says so in its place. A name must
-  look like a name of a chain (`is_shown_name`), and a voice like `troy`, `en-US-AvaNeural` or
-  `Jenny Neural`: up to four words of letters, digits, `-`, `_`, `.` and `:`, with one space between
-  words. A language code is printed as written, because the file is checked for its form.
+  is shown beside the heading. With `detect = false` the heading of `[language]` says that
+  `min_share_percent` and the scripts are not used.
+- The names of provider entries and chains are printed as written, wherever they stand, because the
+  report must name them: a key written as the name of such a table is printed too. An alias name or
+  a voice that may be a secret is not printed, and the line says so in its place. An alias name is
+  printed when it has at most 32 characters. A voice is printed when it looks like `troy`,
+  `en-US-AvaNeural` or `Jenny Neural`: up to four words of letters, digits, `-`, `_`, `.` and `:`,
+  with one space between words, no run of more than 20 letters and digits, and no start of a known
+  key. This is a guess from the shape of the text: a random key made of short runs joined by `-` or
+  `_` is printed all the same, and a real voice with a long word, such as
+  `en-US-AvaMultilingualNeural`, is not. A language code is printed as written, because the file is
+  checked for its form.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its
   provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
   a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
@@ -673,9 +680,14 @@ What the report shows:
 `check-config` calls no provider. `speakmux serve` does: at the start it asks each provider for the
 voices of every model that a chain or a model named directly uses. For each voice that an alias
 names for such a target and the list lacks, it logs one warning line, with the alias, the voice
-and the target. A target whose list is empty, or could not be had, is not checked. The start goes
-on: the target refuses a request that is asked for that voice. The same rule hides a name or a voice
-that may be a secret.
+and the target, once however many chains, steps or keys hold the target. For a target of a chain,
+the voices of the alias are those of its key for the model, else those of its key for the provider
+entry, as a request gets them. A model named directly is checked only against a key that names
+that model: a key for the provider entry is meant for the models of the chains, and is not held
+against every model the entry serves. A target whose list is empty, or could not be had, is not
+checked. The start goes on: the target refuses a request that is asked for that voice. The provider
+entry is named as written; an alias name or a voice that may be a secret is hidden by the same
+rules as in the report.
 
 A credential or a gateway key whose variable is not set is reported and is not an error: the file
 may be checked on another machine than the one that will run the gateway. The report of the file

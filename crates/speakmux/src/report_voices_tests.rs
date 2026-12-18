@@ -2,6 +2,8 @@
 //! aliases, the settings of each chain, and the warnings of likely mistakes.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use speakmux_core::config::{HIDDEN_NAME, HIDDEN_VOICE};
+
 use super::tests::{block, report_of, set};
 
 const VOICES: &str = include_str!("../tests/fixtures/check_config/voices.toml");
@@ -9,8 +11,6 @@ const GOLDEN: &str = include_str!("../tests/fixtures/check_config/voices.report.
 
 const ENGLISH: &str = "groq/canopylabs/orpheus-v1-english";
 const ARABIC: &str = "groq/canopylabs/orpheus-arabic-saudi";
-const HIDDEN_NAME: &str = "(a name not shown because it may be a secret)";
-const HIDDEN_VOICE: &str = "(a voice not shown because it may be a secret)";
 
 /// A key a voice or a name must never be printed as.
 const SECRET: &str = "sk-zq-voice-marker-0123456789";
@@ -89,11 +89,12 @@ fn aliases_that_are_switched_off_are_printed_and_give_no_warning() {
     assert_eq!(warnings(&report), Vec::<&str>::new());
 }
 
-/// Names and voices follow the rule for text that may be a secret: the
-/// ordinary ones are printed, with a space in a voice too, and the others
-/// are not.
+/// Alias names and voices follow the rule for text that may be a secret:
+/// the ordinary ones are printed, with a space in a voice too, and the
+/// others are not. The name of a chain is printed as written wherever it
+/// stands, a long one too: the report must name its chains.
 #[test]
-fn a_voice_or_a_name_that_may_be_a_secret_is_not_printed() {
+fn a_voice_or_an_alias_name_that_may_be_a_secret_is_not_printed() {
     let long = "a".repeat(40);
     let aliases = format!(
         "[voices.aliases.{long}]\ngroq = \"{SECRET}\"\n\n[voices.aliases.fine]\n\
@@ -111,10 +112,8 @@ fn a_voice_or_a_name_that_may_be_a_secret_is_not_printed() {
     let report = report_of(&text, &set(&[]));
 
     assert!(!report.contains(SECRET), "{report}");
-    assert!(!report.contains(&format!("= \"{long}\"")), "{report}");
-    let lines = block(&report, "aliases (3):");
     assert_eq!(
-        lines[..9],
+        block(&report, "aliases (3):"),
         [
             "aliases (3):",
             HIDDEN_NAME,
@@ -127,11 +126,31 @@ fn a_voice_or_a_name_that_may_be_a_secret_is_not_printed() {
             "second",
             "groq: default = \"troy\"",
             "[language]",
+            "detect = true",
+            "enforce = true",
+            "min_share_percent = 20",
+            "scripts (2):",
+            "devanagari = \"hi\"",
+            "gujarati = \"gu\"",
         ]
     );
-    assert!(report.contains(&format!("default_voice = {HIDDEN_VOICE}")));
-    assert!(report.contains(&format!("ar = {HIDDEN_NAME}")));
-    assert!(report.contains("default_language = \"en-GB\""));
+    assert_eq!(
+        block(&report, "speak")[..7],
+        [
+            "speak",
+            "kind = \"tts\"",
+            "deadline_ms = 1000",
+            &format!("default_voice = {HIDDEN_VOICE}"),
+            "default_language = \"en-GB\"",
+            "languages (1):",
+            &format!("ar = \"{long}\""),
+        ]
+    );
+    assert_eq!(
+        block(&report, &long)[..3],
+        [long.as_str(), "kind = \"tts\"", "deadline_ms = 1000"]
+    );
+    assert_eq!(warnings(&report), Vec::<&str>::new());
 }
 
 /// A chain without `default_voice` or `default_language` or `languages`
@@ -153,14 +172,39 @@ fn a_default_voice_that_is_an_alias_without_a_voice_for_a_target_is_a_warning() 
     let report = report_of(&text, &set(&[]));
     let found = warnings(&report);
 
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        found[0].starts_with("Warning: chain `speak`: "),
-        "{}",
-        found[0]
+    assert_eq!(
+        found,
+        [format!(
+            "Warning: chain `speak`: its `default_voice` is the voice alias `news`, which has no \
+             voice for the target `{ARABIC}`: a request with no `voice` is refused for that \
+             target, and the chain moves on."
+        )]
     );
-    assert!(found[0].contains("`news`") && found[0].contains(&format!("`{ARABIC}`")));
-    assert!(!found[0].contains("hannah"));
+}
+
+/// A target that two steps of a chain hold is warned of once.
+#[test]
+fn a_target_in_two_steps_is_one_warning() {
+    let more = format!(
+        "[[chains.speak.steps]]\ntargets = [\"{ARABIC}\"]\n\n\
+         [voices.aliases.news]\n\"{ENGLISH}\" = \"hannah\"\n"
+    );
+    let text = speaking(&[ENGLISH, ARABIC], "default_voice = \"news\"\n", &more);
+
+    let report = report_of(&text, &set(&[]));
+
+    let steps = report
+        .lines()
+        .filter(|line| line.trim().starts_with("step "));
+    assert_eq!(steps.count(), 2, "{report}");
+    assert_eq!(
+        warnings(&report),
+        [format!(
+            "Warning: chain `speak`: its `default_voice` is the voice alias `news`, which has no \
+             voice for the target `{ARABIC}`: a request with no `voice` is refused for that \
+             target, and the chain moves on."
+        )]
+    );
 }
 
 /// A voice for the provider entry covers every model of it; one that is not an
@@ -199,13 +243,14 @@ fn the_targets_of_a_chain_of_languages_without_a_default_voice_are_checked() {
     let report = report_of(&text, &set(&[]));
     let found = warnings(&report);
 
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        found[0].starts_with("Warning: chain `speak`: "),
-        "{}",
-        found[0]
+    assert_eq!(
+        found,
+        [format!(
+            "Warning: chain `speak`: its `default_voice` is the voice alias `news`, which has no \
+             voice for the target `{ARABIC}` of the chain `arabic`: a request with no `voice` is \
+             refused for that target, and the chain moves on."
+        )]
     );
-    assert!(found[0].contains(&format!("`{ARABIC}`")) && found[0].contains("`arabic`"));
 }
 
 /// The chain for a language that no model of it speaks refuses everything
@@ -227,12 +272,13 @@ fn a_chain_of_languages_that_speaks_none_of_the_language_is_a_warning() {
     let first_part = named("en-GB", ENGLISH);
     let unknown_model = named("hi", "groq/a-model-that-is-not-listed");
 
-    let found = warnings(&wrong);
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        found[0].contains("`other`") && found[0].contains("`hi`"),
-        "{}",
-        found[0]
+    assert_eq!(
+        warnings(&wrong),
+        [
+            "Warning: chain `speak`: `languages` names the chain `other` for `hi`, but no model of \
+             that chain lists a language that fits `hi`: it would refuse every request in that \
+             language."
+        ]
     );
     assert_eq!(warnings(&with_region), Vec::<&str>::new());
     assert_eq!(warnings(&first_part), Vec::<&str>::new());
@@ -269,15 +315,15 @@ fn a_default_language_no_model_of_the_chain_speaks_is_a_warning() {
     let named = speaking(&[ENGLISH], "default_language = \"ar\"\n", &routed);
 
     let report = report_of(&wrong, &set(&[]));
-    let found = warnings(&report);
 
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        found[0].starts_with("Warning: chain `speak`: "),
-        "{}",
-        found[0]
+    assert_eq!(
+        warnings(&report),
+        [
+            "Warning: chain `speak`: its `default_language` is `ar` and its `languages` name no \
+             chain for it, but no model of the chain lists a language that fits `ar`: it would \
+             refuse every request that has no language of its own."
+        ]
     );
-    assert!(found[0].contains("`default_language`") && found[0].contains("`ar`"));
     assert_eq!(warnings(&report_of(&right, &set(&[]))), Vec::<&str>::new());
     assert_eq!(warnings(&report_of(&named, &set(&[]))), Vec::<&str>::new());
 }

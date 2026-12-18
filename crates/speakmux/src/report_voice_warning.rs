@@ -5,15 +5,18 @@
 //! A chain with no `default_voice` beside one that has, or the other way
 //! round, is allowed and is not warned of. No warning is made of a model
 //! whose manifest lists no languages: such a model accepts every language.
+//!
+//! A chain is named as written, as everywhere in the report; an alias name
+//! and a model only when they may be shown.
 
 use std::collections::BTreeSet;
 
-use speakmux_core::config::{ChainConfig, Config, TargetRef, is_shown_name, same_language};
+use speakmux_core::config::{ChainConfig, Config, TargetRef, same_language};
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_providers::registry;
 
 use super::entry::shown;
-use super::voices::HIDDEN_NAME;
+use super::voices::quoted_name;
 
 /// The warnings on the voices and languages of the chains of `config`, for
 /// each chain by name: its default voice, then the chains it names for
@@ -28,15 +31,6 @@ pub(super) fn voices_and_languages(config: &Config) -> Vec<String> {
         }
     }
     warnings
-}
-
-/// `name` in backticks when it may be shown, else a note.
-fn named(name: &str) -> String {
-    if is_shown_name(name) {
-        format!("`{name}`")
-    } else {
-        HIDDEN_NAME.to_owned()
-    }
 }
 
 /// One warning for each target that the alias `chain` has as its
@@ -78,15 +72,12 @@ fn default_voice(name: &str, chain: &ChainConfig, config: &Config) -> Vec<String
 
 fn no_voice(chain: &str, voice: &str, target: &TargetRef, via: Option<&String>) -> String {
     let TargetRef { provider, model } = target;
-    let of = via.map_or_else(String::new, |other| {
-        format!(" of the chain {}", named(other))
-    });
+    let of = via.map_or_else(String::new, |other| format!(" of the chain `{other}`"));
     format!(
-        "Warning: chain {}: its `default_voice` is the voice alias {}, which has no voice for \
-         the target `{provider}/{}`{of}: a request with no `voice` is refused for that target, \
-         and the chain moves on.",
-        named(chain),
-        named(voice),
+        "Warning: chain `{chain}`: its `default_voice` is the voice alias {}, which has no voice \
+         for the target `{provider}/{}`{of}: a request with no `voice` is refused for that \
+         target, and the chain moves on.",
+        quoted_name(voice),
         shown(model)
     )
 }
@@ -100,11 +91,9 @@ fn named_chains(name: &str, chain: &ChainConfig, config: &Config) -> Vec<String>
     };
     let message = |code: &str, other: &str| {
         format!(
-            "Warning: chain {}: `languages` names the chain {} for `{code}`, but no model of \
-             that chain lists a language that fits `{code}`: it would refuse every request in \
-             that language.",
-            named(name),
-            named(other)
+            "Warning: chain `{name}`: `languages` names the chain `{other}` for `{code}`, but no \
+             model of that chain lists a language that fits `{code}`: it would refuse every \
+             request in that language."
         )
     };
     chain
@@ -123,10 +112,9 @@ fn default_language(name: &str, chain: &ChainConfig, config: &Config) -> Option<
         return None;
     }
     Some(format!(
-        "Warning: chain {}: its `default_language` is `{code}` and its `languages` name no chain \
-         for it, but no model of the chain lists a language that fits `{code}`: it would refuse \
-         every request that has no language of its own.",
-        named(name)
+        "Warning: chain `{name}`: its `default_language` is `{code}` and its `languages` name no \
+         chain for it, but no model of the chain lists a language that fits `{code}`: it would \
+         refuse every request that has no language of its own."
     ))
 }
 

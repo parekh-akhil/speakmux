@@ -22,6 +22,14 @@ const MAX_SHOWN_PART_LENGTH: usize = 64;
 /// and the random part of a key is longer.
 const MAX_SHOWN_RUN_LENGTH: usize = 20;
 
+/// What a report or a log line writes in place of a name that may be a
+/// secret: one that is not [shown](is_shown_name).
+pub const HIDDEN_NAME: &str = "(a name not shown because it may be a secret)";
+
+/// What a report or a log line writes in place of a voice that may be a
+/// secret: one that is not [shown](is_shown_voice).
+pub const HIDDEN_VOICE: &str = "(a voice not shown because it may be a secret)";
+
 /// The most characters a voice may have to be repeated in a message.
 const MAX_SHOWN_VOICE_LENGTH: usize = 64;
 
@@ -109,9 +117,15 @@ pub fn is_shown_model(text: &str) -> bool {
 /// 64 characters in all, each word shown by the rule of one part of a model
 /// ([`is_shown_model`]: ASCII letters, digits, `-`, `_`, `.` and `:`, no run
 /// of more than 20 letters and digits, no start of a known key, no UUID).
-/// Any other voice, however ordinary, may be a key pasted where a voice
-/// belongs, so it is described and not shown. The rule is kept narrow: it shows
-/// the names real providers give their voices and little else.
+/// Any other voice may be a key pasted where a voice belongs, so it is
+/// described and not shown.
+///
+/// Like [`is_shown_model`], this is a guess from the shape of the text, not a
+/// proof that it is no key. A random token with none of the known starts and
+/// made only of runs of 20 or fewer letters and digits, joined by `-`, `_`,
+/// `.` or `:`, passes and is shown. The other way round, a real voice with a
+/// word of more than 20 letters, such as `en-US-AvaMultilingualNeural`, is
+/// not shown.
 #[must_use]
 pub fn is_shown_voice(text: &str) -> bool {
     text.len() <= MAX_SHOWN_VOICE_LENGTH

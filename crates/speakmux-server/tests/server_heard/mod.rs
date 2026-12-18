@@ -20,20 +20,28 @@ use speakmux_server::{ConfigFile, app, check};
 
 use crate::server_common::{KEY, KEY_VARIABLE, Running, client, env};
 
-const VARIABLE: &str = "ZQ_ENTRY_KEY";
+/// The variables of the keys of an entry, in order: as many are written as
+/// [`Heard::with_keys`] asks for.
+const VARIABLES: [&str; 3] = ["ZQ_ENTRY_KEY", "ZQ_ENTRY_KEY_2", "ZQ_ENTRY_KEY_3"];
+
+/// The voices of each model, by its id.
+type ByModel = &'static [(&'static str, &'static [&'static str])];
 
 /// Devanagari and Gujarati text, and text of Latin letters.
 pub const HINDI: &str = "नमस्ते दुनिया";
 pub const GUJARATI: &str = "નમસ્તે દુનિયા";
 pub const ENGLISH: &str = "Hello there.";
 
-/// An entry of the gateway with one model, `m`, on both sides. It keeps
-/// what it is sent, has no place for a language in speech, and lists the
-/// `languages` of its model and the `voices` it is given.
+/// An entry of the gateway with one model, `m`, on both sides, and the
+/// speech models of [`Heard::offers_by_model`]. It keeps what it is sent,
+/// has no place for a language in speech, and lists the `languages` of its
+/// models and the `voices` it is given.
 #[derive(Clone, Default)]
 pub struct Heard {
     languages: &'static [&'static str],
     voices: &'static [&'static str],
+    by_model: ByModel,
+    keys: usize,
     out_of_quota: bool,
     speech: Arc<Mutex<Vec<TtsRequest>>>,
     clips: Arc<Mutex<Vec<SttRequest>>>,
@@ -55,6 +63,31 @@ impl Heard {
             voices,
             ..Self::default()
         }
+    }
+
+    /// One with a speech model for each item of `by_model`, beside `m`, that
+    /// lists the voices given with it. A model it does not name lists none.
+    pub fn offers_by_model(by_model: ByModel) -> Self {
+        Self {
+            by_model,
+            ..Self::default()
+        }
+    }
+
+    /// This one with `keys` credentials, 1 to 3, each played by it.
+    pub fn with_keys(self, keys: usize) -> Self {
+        Self { keys, ..self }
+    }
+
+    /// The speech models of the entry: `m`, then those of `by_model`.
+    fn speech_models(&self) -> Vec<&'static str> {
+        let more = self.by_model.iter().map(|(model, _)| *model);
+        std::iter::once("m").chain(more).collect()
+    }
+
+    /// The variables of the keys of the entry.
+    fn variables(&self) -> &'static [&'static str] {
+        &VARIABLES[..self.keys.clamp(1, VARIABLES.len())]
     }
 
     /// One that fails every request for quota, to be tried again in 30 s.
@@ -108,13 +141,15 @@ impl TtsProvider for Heard {
         self.answer(speech)
     }
 
-    async fn voices(&self, _model: &str) -> Result<Vec<Voice>, ProviderError> {
+    async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {
         let voice = |id: &&str| Voice {
             id: (*id).to_owned(),
             name: (*id).to_owned(),
             languages: Vec::new(),
         };
-        Ok(self.voices.iter().map(voice).collect())
+        let listed = self.by_model.iter().find(|(id, _)| *id == model);
+        let voices = listed.map_or(self.voices, |(_, voices)| *voices);
+        Ok(voices.iter().map(voice).collect())
     }
 }
 
@@ -147,11 +182,17 @@ pub fn chain(name: &str, kind: &str, targets: &[&str], extra: &str) -> String {
 pub async fn start(entries: &[(&str, &Heard)], rest: &str) -> Running {
     let tables: String = entries
         .iter()
-        .map(|(name, _)| {
+        .map(|(name, heard)| {
+            let credentials: Vec<String> = heard
+                .variables()
+                .iter()
+                .map(|variable| format!("env:{variable}"))
+                .collect();
+            let models = heard.speech_models();
             format!(
                 "[providers.{name}]\nkind = \"openai_compatible\"\n\
-                 base_url = \"http://127.0.0.1:9/v1\"\ncredentials = [\"env:{VARIABLE}\"]\n\
-                 stt_models = [\"m\"]\ntts_models = [\"m\"]\n\n"
+                 base_url = \"http://127.0.0.1:9/v1\"\ncredentials = {credentials:?}\n\
+                 stt_models = [\"m\"]\ntts_models = {models:?}\n\n"
             )
         })
         .collect();
@@ -163,7 +204,8 @@ pub async fn start(entries: &[(&str, &Heard)], rest: &str) -> Running {
         text: &text,
         name: "config.toml",
     };
-    let state = check(file, &env(&[(VARIABLE, "zq-entry-key")]))
+    let keys = VARIABLES.map(|variable| (variable, "zq-entry-key"));
+    let state = check(file, &env(&keys))
         .unwrap()
         .with_providers(|providers| entries.iter().fold(providers, added))
         .ready()
@@ -179,18 +221,24 @@ fn added(providers: Providers, (name, heard): &(&str, &Heard)) -> Providers {
         stt: Some(adapter.clone()),
         tts: Some(adapter),
     };
-    let model = |kind| ModelInfo {
-        id: "m".to_owned(),
+    let model = |id: &str, kind| ModelInfo {
+        id: id.to_owned(),
         kind,
         limits: Limits {
             languages: heard.languages.iter().map(|&code| code.into()).collect(),
             ..Limits::default()
         },
     };
-    providers
-        .with(name, Strategy::Ordered, vec![provider])
-        .with_model(name, model(ChainKind::Stt))
-        .with_model(name, model(ChainKind::Tts))
+    let keys = vec![provider; heard.variables().len()];
+    let with_stt = providers
+        .with(name, Strategy::Ordered, keys)
+        .with_model(name, model("m", ChainKind::Stt));
+    heard
+        .speech_models()
+        .into_iter()
+        .fold(with_stt, |providers, id| {
+            providers.with_model(name, model(id, ChainKind::Tts))
+        })
 }
 
 /// The answer to `GET /v1/audio/voices` for `model`, which must be a

@@ -2,36 +2,44 @@
 //! `speakmux check-config`: `[voices]` with its aliases, `[language]` with
 //! its scripts, and what a chain sets of its own.
 //!
-//! Names and voices come from the file and may be a key pasted in the wrong
-//! place, so they are printed by the rules that say which text may be
-//! repeated ([`is_shown_name`], [`is_shown_model`](speakmux_core::config::is_shown_model),
-//! [`is_shown_voice`]) and
-//! replaced by a note otherwise. A language code has a fixed form that the
-//! file is checked for, so it is printed as written.
+//! The name of a chain is printed as written, as everywhere in the report:
+//! the report must name its chains. An alias name, a model and a voice come
+//! from the file and may be a key pasted in the wrong place, so they are
+//! printed by the rules that say which text may be repeated
+//! ([`is_shown_name`], [`is_shown_model`](speakmux_core::config::is_shown_model),
+//! [`is_shown_voice`]) and replaced by a note otherwise. A language code has
+//! a fixed form that the file is checked for, so it is printed as written.
 
 use std::collections::BTreeMap;
 
 use speakmux_core::config::{
-    AliasTarget, ByLanguage, Config, LanguageConfig, Script, VoiceAlias, Voices, VoicesConfig,
-    is_shown_name, is_shown_voice,
+    AliasTarget, ByLanguage, Config, HIDDEN_NAME, HIDDEN_VOICE, LanguageConfig, Script, VoiceAlias,
+    Voices, VoicesConfig, is_shown_name, is_shown_voice,
 };
 
 use super::entry::shown;
 use super::section::{Lines, section};
 
-/// What a report prints in place of a name that may be a secret.
-pub(super) const HIDDEN_NAME: &str = "(a name not shown because it may be a secret)";
+/// The note on `[language]` while detection is off.
+const NO_DETECTION: &str = "detection is off: min_share_percent and scripts are not used";
 
-/// What a report prints in place of a voice that may be a secret.
-const HIDDEN_VOICE: &str = "(a voice not shown because it may be a secret)";
-
-/// `name` as the report prints it: as written when it may be shown
-/// ([`is_shown_name`]), else [`HIDDEN_NAME`].
+/// `name`, the name of an alias, as the report prints it: as written when it
+/// may be shown ([`is_shown_name`]), else [`HIDDEN_NAME`].
 pub(super) fn shown_name(name: &str) -> &str {
     if is_shown_name(name) {
         name
     } else {
         HIDDEN_NAME
+    }
+}
+
+/// `name`, the name of an alias, in backticks when it may be shown
+/// ([`is_shown_name`]), else [`HIDDEN_NAME`].
+pub(super) fn quoted_name(name: &str) -> String {
+    if is_shown_name(name) {
+        format!("`{name}`")
+    } else {
+        HIDDEN_NAME.to_owned()
     }
 }
 
@@ -95,15 +103,18 @@ fn spoken(voices: &Voices) -> String {
 
 /// `[language]` with its switches and marks, and under it each script with
 /// its language. The mark of `scripts` is the default table, when the file
-/// writes another.
+/// writes another. While `detect` is off the heading says that
+/// `min_share_percent` and the scripts are not used.
 pub(super) fn language(config: &Config, lines: &mut Lines) {
     let LanguageConfig {
-        detect: _,
+        detect,
         enforce: _,
         min_share_percent: _,
         scripts,
     } = &config.language;
-    section("[language]", [&config.language; 2], LanguageConfig::fields).print(1, lines);
+    section("[language]", [&config.language; 2], LanguageConfig::fields)
+        .noted((!*detect).then_some(NO_DETECTION))
+        .print(1, lines);
     let default = LanguageConfig::default().scripts;
     let mark = if *scripts == default {
         String::new()
@@ -126,9 +137,9 @@ fn written(scripts: &BTreeMap<Script, String>) -> Vec<String> {
     scripts.iter().map(each).collect()
 }
 
-/// What a chain of text to speech sets for voices and languages, as far as
-/// it sets any: its default voice, its default language and the chain it
-/// names for each language.
+/// What a chain sets for voices and languages, as far as it sets any: its
+/// default voice and its default language, which only a chain of text to
+/// speech may set, and the chain it names for each language, as written.
 pub(super) fn chain_settings(
     default_voice: Option<&str>,
     default_language: Option<&str>,
@@ -146,11 +157,6 @@ pub(super) fn chain_settings(
     }
     lines.add(2, &format!("languages ({}):", languages.len()));
     for (code, chain) in languages.iter() {
-        let named = if is_shown_name(chain) {
-            format!("\"{chain}\"")
-        } else {
-            HIDDEN_NAME.to_owned()
-        };
-        lines.add(3, &format!("{code} = {named}"));
+        lines.add(3, &format!("{code} = \"{chain}\""));
     }
 }

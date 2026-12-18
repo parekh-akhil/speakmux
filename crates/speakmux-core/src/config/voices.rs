@@ -56,16 +56,26 @@ impl VoiceAlias {
     /// when the alias names neither, so the target has no voice for it.
     #[must_use]
     pub fn voices_for(&self, target: &TargetRef) -> Option<&Voices> {
-        let is_model = |at: &AliasTarget| at.model.as_deref() == Some(target.model.as_str());
-        let for_provider = || {
+        self.voices_of_model(target).or_else(|| {
             self.targets
                 .iter()
-                .filter(|(at, _)| at.provider == target.provider)
+                .find(|(at, _)| at.provider == target.provider && at.model.is_none())
+                .map(|(_, voices)| voices)
+        })
+    }
+
+    /// The voices of the alias for `target` when the alias names its
+    /// `provider/model`; `None` otherwise, even when it names the provider
+    /// entry alone.
+    #[must_use]
+    pub fn voices_of_model(&self, target: &TargetRef) -> Option<&Voices> {
+        let is_model = |at: &AliasTarget| {
+            at.provider == target.provider && at.model.as_deref() == Some(target.model.as_str())
         };
-        let found = for_provider()
+        self.targets
+            .iter()
             .find(|(at, _)| is_model(at))
-            .or_else(|| for_provider().find(|(at, _)| at.model.is_none()));
-        found.map(|(_, voices)| voices)
+            .map(|(_, voices)| voices)
     }
 }
 

@@ -263,7 +263,7 @@ Gateway settings
         local: default = "Jenny Neural", hi = "hi-IN-SwaraNeural"
       news
         groq/canopylabs/orpheus-v1-english: default = "hannah"
-  [language]
+  [language]  (detection is off: min_share_percent and scripts are not used)
     detect = false  (default true)
     enforce = true
     min_share_percent = 30  (default 20)
