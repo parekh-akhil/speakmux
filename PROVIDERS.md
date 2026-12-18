@@ -24,7 +24,7 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
@@ -42,14 +42,13 @@
 ## Notes
 
 - deepgram · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
-- deepgram · common.docs_page: Not written yet.
 - deepgram · common.error_mapping: Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
-- deepgram · common.live_test: Not written yet.
+- deepgram · common.live_test: Written, one live_ test per capability, and not run yet.
 - deepgram · common.multi_credential: Built in the gateway, in a later milestone.
 - deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
 - deepgram · common.passthrough: Built in the gateway, in a later milestone.
 - deepgram · common.quota_detection: Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
-- deepgram · common.recorded_tests: No answer has been recorded yet.
+- deepgram · common.recorded_tests: No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call.
 - deepgram · stt.confidence: Built: the confidence of the first alternative, from 0 to 1. No live call has been made.
 - deepgram · stt.language_detect: Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made.
 - deepgram · stt.language_hint: Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made.

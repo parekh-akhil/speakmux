@@ -3,19 +3,47 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod answers;
+mod cases;
 mod errors;
 mod stt;
 mod tts;
 mod voices;
+
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
 use serde_json::{Value, json};
 use speakmux_core::speech::{
     AudioFormat, AudioInput, ProviderError, SttDetail, SttProvider, SttRequest, TtsRequest,
 };
-use speakmux_core::testkit::{Recording, ReplayServer, replay};
+use speakmux_core::testkit::{Recording, ReplayServer, SttCase, TtsCase, replay};
 
 use super::{Deepgram, provider_at};
+
+/// The speech-to-text model of the live tests.
+pub(super) const MODEL: &str = "nova-3";
+
+/// The speech model of the live tests.
+const SPEECH_MODEL: &str = "aura-2";
+
+/// The voice of the live tests: the first English voice of the table.
+const SPEECH_VOICE: &str = "thalia-en";
+
+/// The sentence the live speech tests speak.
+const SPOKEN: &str = "This is a test.";
+
+/// The prompt of the live prompt test: one term, so the one `keyterm` field
+/// holds the prompt as it was sent.
+const NAMES_PROMPT: &str = "Deshmukh";
+
+/// The request field that carries a term of the prompt.
+const PROMPT_FIELD: &str = "keyterm";
+
+/// The note of the recording `error_quota`.
+const QUOTA_NOTE: &str = "Not captured: built from the 429 answer of Deepgram's errors page \
+     (https://developers.deepgram.com/docs/errors), its `err_code` and `err_msg` as given there \
+     and its `request_id` as zeros. Deepgram documents no retry-after header.";
 
 /// The start of a WAV file, used as the clip and as synthesized audio.
 const WAV: &[u8] = b"RIFF\x24\x00\x00\x00WAVEfmt ";
@@ -122,4 +150,88 @@ fn with_channel(field: &str, value: Value) -> Value {
     let mut answer = listened();
     answer["results"]["channels"][0][field] = value;
     answer
+}
+
+/// Where the recordings of the English clips are kept.
+pub(super) fn recordings() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/deepgram/recordings")
+}
+
+/// Where the recordings of the Hindi clip are kept.
+pub(super) fn hindi_recordings() -> PathBuf {
+    recordings().join("hi")
+}
+
+/// Where the recordings of the Gujarati clip are kept.
+pub(super) fn gujarati_recordings() -> PathBuf {
+    recordings().join("gu")
+}
+
+/// The clip `name` of `testdata/audio`.
+fn clip(name: &str) -> AudioInput {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/audio")
+        .join(name);
+    let bytes = fs::read(&path).unwrap_or_else(|error| panic!("cannot read {name}: {error}"));
+    AudioInput {
+        bytes: Bytes::from(bytes),
+        format: AudioFormat::Wav,
+    }
+}
+
+/// A case of the clip `name` in `language`, whose prompt goes in `keyterm`.
+fn case(name: &str, language: &str) -> SttCase {
+    SttCase {
+        prompt_field: Some(PROMPT_FIELD.to_owned()),
+        ..SttCase::new(MODEL, clip(name), language)
+    }
+}
+
+/// The short English clip.
+pub(super) fn short_case() -> SttCase {
+    case("en-weather.wav", "en")
+}
+
+/// The short Hindi clip.
+pub(super) fn hindi_case() -> SttCase {
+    case("hi-weather.wav", "hi")
+}
+
+/// The short Gujarati clip.
+pub(super) fn gujarati_case() -> SttCase {
+    case("gu-weather.wav", "gu")
+}
+
+/// The English clip of names, with a surname as the prompt.
+pub(super) fn names_case() -> SttCase {
+    SttCase {
+        prompt: NAMES_PROMPT.to_owned(),
+        ..case("en-names.wav", "en")
+    }
+}
+
+/// The long English clip, for timings.
+pub(super) fn long_case() -> SttCase {
+    case("en-long.wav", "en")
+}
+
+/// One short English sentence, spoken by the first English voice, as WAV.
+/// PCM is asked for at the kit's default rate, 24000 Hz, one Deepgram takes.
+pub(super) fn speech_case() -> TtsCase {
+    TtsCase::new(SPEECH_MODEL, SPEECH_VOICE, SPOKEN, AudioFormat::Wav)
+}
+
+/// The answer Deepgram documents for a rate limit: status 429 with the
+/// `err_code` and `err_msg` of its errors page. It is the recording
+/// `error_quota`, which no live call produces. Its `request_id` is zeros, as
+/// the scrubber leaves a captured one.
+pub(super) fn documented_quota() -> Recording {
+    let body = r#"{"err_code":"TOO_MANY_REQUESTS","err_msg":"Too many requests. Please try again later","request_id":"000000000000000000000000000000000000"}"#;
+    Recording {
+        name: "error_quota".to_owned(),
+        status: 429,
+        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+        body: Bytes::from_static(body.as_bytes()),
+        note: Some(QUOTA_NOTE.to_owned()),
+    }
 }

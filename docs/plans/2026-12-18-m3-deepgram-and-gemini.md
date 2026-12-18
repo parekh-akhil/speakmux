@@ -77,6 +77,23 @@ on the live run". These facts changed the plan:
   WAV request answered with something that is not a WAV file, and a PCM request answered with a
   WAV file, are `InvalidResponse`. `aura-2` lists FLAC among its output formats, as the adapter
   asks for it.
+- **Deepgram live tests, scrubber and manifest (Task 5).** Steps 3 and 4 wait for the owner's
+  recording run: the live tests are written and not run, no recording is committed (the folder
+  `recordings/` is made by the first run with `SPEAKMUX_RECORD=1`), and there are no
+  `provider_conformance!` tests yet. The test that checks every recording reads whatever the folder
+  holds, `hi/` and `gu/` included, and holds nothing while it is empty. The manifest keeps every
+  capability `planned`; `live_test` says the tests are written and not run, and `docs_page` is
+  `done`. Besides the plan's clips, the live tests also call `stt.language_detect` (the English
+  and Hindi clips) and `stt.confidence`, so their answers can be recorded too, and `tts.voices`
+  speaks with the first voice of each of the seven languages. PCM is asked for at the kit's default
+  rate, 24000 Hz. The scrubber also replaces `metadata.transaction_key` unless it reads
+  `deprecated`, skips an id that is already zeros so that a saved recording passes unchanged, and
+  refuses an answer that still holds a UUID other than a model's (`metadata.models` and the keys of
+  `metadata.model_info`). The documented `error_quota` has its `request_id` as zeros and no
+  `retry-after`, which Deepgram does not document. The live tests' cases are also run by the kit's
+  checks against hand-written answers, so the fields they name (`language`, `keyterm`, `speed`) are
+  checked before any live call. The commit message says what is there now:
+  `feat(providers): Deepgram manifest, live tests and page`.
 
 ## Decisions
 

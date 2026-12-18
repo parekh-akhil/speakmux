@@ -1,7 +1,9 @@
 # Deepgram, through an adapter of its own: speech to text with Nova-3 and
-# speech with Aura-2, over Deepgram's REST API. Nothing has been called live yet, so every capability
-# is "planned" and its note says what is built. The statuses change after
-# the first live run.
+# speech with Aura-2, over Deepgram's REST API. Nothing has been called live
+# yet, so every capability is "planned" and its note says what is built. The
+# live tests are written (live.rs). After their first run with recording on,
+# the conformance tests that replay the recordings are added and the statuses
+# of what passed change.
 
 schema = 1
 id = "deepgram"
@@ -38,9 +40,9 @@ multi_credential = { status = "planned", note = "Built in the gateway, in a late
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
-recorded_tests = { status = "planned", note = "No answer has been recorded yet." }
-live_test = { status = "planned", note = "Not written yet." }
-docs_page = { status = "planned", note = "Not written yet." }
+recorded_tests = { status = "planned", note = "No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call." }
+live_test = { status = "planned", note = "Written, one live_ test per capability, and not run yet." }
+docs_page = { status = "done" }
 
 # Languages are Nova-3's monolingual list on
 # https://developers.deepgram.com/docs/models-languages-overview, read on

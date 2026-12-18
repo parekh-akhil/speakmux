@@ -13,6 +13,10 @@
 //! HTTP adapter of this crate.
 
 mod error;
+#[cfg(test)]
+mod live;
+#[cfg(test)]
+mod scrub;
 mod stt;
 #[cfg(test)]
 mod tests;
