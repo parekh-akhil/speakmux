@@ -21,9 +21,39 @@ deadline_ms = 30000
 [[chains.listen.steps]]
 targets = ["groq-rejected/whisper-large-v3", "groq/whisper-large-v3"]
 
+# Arabic is found from the script of the text. Writing this table replaces
+# the default one, so Devanagari and Gujarati are named again: Hindi text is
+# then found and refused, because no model of this file speaks it.
+[language.scripts]
+arabic = "ar"
+devanagari = "hi"
+gujarati = "gu"
+
+# One name for a voice on each model. `alloy` lets a client written for
+# OpenAI keep its voice.
+[voices.aliases.narrator]
+"groq/canopylabs/orpheus-v1-english" = "troy"
+"groq/canopylabs/orpheus-arabic-saudi" = "abdullah"
+
+[voices.aliases.alloy]
+"groq/canopylabs/orpheus-v1-english" = "autumn"
+
 [chains.speak]
 kind = "tts"
 deadline_ms = 60000
+default_voice = "narrator"
+default_language = "en"
+
+# Arabic text is spoken by the chain below.
+[chains.speak.languages]
+ar = "speak-arabic"
 
 [[chains.speak.steps]]
 targets = ["groq/canopylabs/orpheus-v1-english"]
+
+[chains.speak-arabic]
+kind = "tts"
+deadline_ms = 60000
+
+[[chains.speak-arabic.steps]]
+targets = ["groq/canopylabs/orpheus-arabic-saudi"]

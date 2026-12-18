@@ -123,6 +123,11 @@ What works today:
   that keeps failing. Each has its own switch. See [docs/routing.md](docs/routing.md).
 - **Limits and long text**: a request over a model's limit is refused before it is sent, and text
   longer than a model accepts is spoken in pieces and joined, for WAV and PCM.
+- **Voices and languages**: voice aliases, one name with a voice for each provider and model, so a
+  client names one voice whatever answers; a default voice for a chain; the language of a text to
+  speak found from its script (Hindi and Gujarati by default, eight more scripts to choose from); a
+  model refused for a language it does not list; and a chain that hands a language to another chain.
+  See [docs/configuration.md](docs/configuration.md#voices-and-languages).
 - **One provider, [Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and
   word timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
   2026-12-15, called with the OpenAI Python SDK.
@@ -142,7 +147,10 @@ What does not exist yet:
   keeps nothing.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
-- Voice aliases, chains for one language, and language detection.
+- Speech in Hindi or Gujarati: no provider of the gateway speaks them yet, so such text is refused
+  with `unsupported_language` by a model that lists its languages.
+- Finding a language from words rather than from the script, and choosing a language for each
+  sentence of a text. Hindi written in Latin letters is not found.
 - Streaming, outbound proxies and pass-through of provider-native APIs.
 - Reloading the configuration. A change needs a restart.
 

@@ -23,7 +23,7 @@ use crate::routing_fake::Answer;
 pub struct Speaker {
     rate: u32,
     script: Mutex<VecDeque<Answer>>,
-    heard: Mutex<Vec<String>>,
+    heard: Mutex<Vec<TtsRequest>>,
 }
 
 impl Speaker {
@@ -41,14 +41,23 @@ impl Speaker {
 
     /// The text of every call, in order.
     pub fn heard(&self) -> Vec<String> {
-        self.heard.lock().unwrap().clone()
+        self.each(|request| request.input.clone())
+    }
+
+    /// The voice of every call, in order.
+    pub fn voices_asked(&self) -> Vec<String> {
+        self.each(|request| request.voice.clone())
+    }
+
+    fn each(&self, of: impl Fn(&TtsRequest) -> String) -> Vec<String> {
+        self.heard.lock().unwrap().iter().map(of).collect()
     }
 }
 
 #[async_trait]
 impl TtsProvider for Speaker {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
-        self.heard.lock().unwrap().push(request.input.clone());
+        self.heard.lock().unwrap().push(request.clone());
         let next = self.script.lock().unwrap().pop_front();
         let (delay, result) = next.expect("the script has an answer left");
         tokio::time::sleep(delay).await;

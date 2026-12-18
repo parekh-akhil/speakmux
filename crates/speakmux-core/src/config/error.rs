@@ -115,6 +115,26 @@ kinds! {
     NoKeys => "no_keys",
     /// Authentication off while `listen` is not a loopback address.
     AuthRequired => "auth_required",
+    /// A language code that is not parts of letters and digits joined by
+    /// single `-`, with a first part of 2 to 8 letters, or that is longer
+    /// than 35 characters.
+    InvalidLanguage => "invalid_language",
+    /// A voice that is empty, only whitespace, longer than 200 characters, or
+    /// holds a control character or an invisible format character.
+    InvalidVoice => "invalid_voice",
+    /// An alias without a voice for any target.
+    NoVoices => "no_voices",
+    /// A name in `[language.scripts]` that is not the name of a script.
+    UnknownScript => "unknown_script",
+    /// A chain in `languages` that the file does not define.
+    UnknownChain => "unknown_chain",
+    /// A setting that a chain of the other kind does not take: `default_voice`
+    /// or `default_language` on a chain of speech to text, or a chain in
+    /// `languages` of the other kind.
+    WrongChainKind => "wrong_chain_kind",
+    /// A chain in `languages` that is the chain itself or has `languages` of
+    /// its own: a language names one other chain, and that is the end.
+    NestedLanguageChain => "nested_language_chain",
 }
 
 /// One problem with a configuration.

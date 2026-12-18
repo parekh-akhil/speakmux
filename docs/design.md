@@ -138,7 +138,8 @@ built. [api.md](api.md) describes them as they are, and
 
 - `POST /v1/audio/transcriptions`: multipart `file`, `model`, optional `language`, `prompt`,
   `response_format` (`json`, `text`, `verbose_json`).
-- `POST /v1/audio/speech`: JSON `model`, `input`, `voice`, optional `response_format` (`wav`,
+- `POST /v1/audio/speech`: JSON `model`, `input`, `voice` (optional when the chain has a
+  `default_voice`), optional `response_format` (`wav`,
   `pcm`, `mp3`, `opus` and others where the provider supports it), `speed`, `instructions`,
   `language`.
 - `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
@@ -148,8 +149,9 @@ built. [api.md](api.md) describes them as they are, and
 
 `model` is either `provider/model` (for example `deepgram/nova-3`) or the name of a chain (for
 example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
-`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`, and `X-Speakmux-Ignored` when a field of a speech
-request was not used. Errors use the OpenAI error shape with a stable gateway `code`:
+`X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`, `X-Speakmux-Language` when the language of the
+request is known, and `X-Speakmux-Ignored` when a field of a speech request was not used. Errors use
+the OpenAI error shape with a stable gateway `code`:
 
 | Group | Codes |
 |---|---|
@@ -161,25 +163,29 @@ failed with an error of its own. `chain_kind_mismatch` is the code of a speech-t
 to a text-to-speech chain, or the other way round. [api.md](api.md#errors) has the HTTP status of
 each code.
 
-Voice and language for TTS **(call)**. This part is planned and not built, except where it says so:
+Voice and language for TTS **(call)**. Built as
+[decision record 0007](adr/0007-voices-and-languages.md) states; this is the short form:
 
-- The config defines named voice aliases, each mapping to one voice per provider (and optionally
-  per language), as the presets in the owner's earlier private speech service do. A chain step may also fix its own voice.
-- `voice` in a request is resolved in this order: an alias name; otherwise, when `model` is
-  `provider/model`, a raw provider voice id passed through; otherwise, when `model` is a chain,
-  each step's own default voice. An unknown voice with a `provider/model` is a 400 error.
-- `GET /v1/audio/voices?model=<chain>` returns the aliases; with `provider/model` it returns that
-  provider's voices. Built: the voices of a `provider/model`, and for a chain the voices of each of
-  its targets.
-- The speech request accepts an optional `language` field, a gateway extension to the OpenAI
-  shape. Built: the field is accepted and handed to the provider's adapter, and the answer names it in
-  `X-Speakmux-Ignored` when the adapter does not use it. When absent, the
-  language is detected from the script of the input text (Devanagari is Hindi, Gujarati script is
-  Gujarati, otherwise the chain's default language). The resolved
-  language selects the chain variant and is passed to providers that need it.
+- The config defines named voice aliases, each mapping to one voice per provider entry or
+  `provider/model`, and optionally per language. A chain may set a `default_voice`, used when a request has no `voice`. A step does not
+  fix a voice of its own: one alias for the chain covers every target.
+- `voice` in a request is resolved in this order: an alias name; otherwise the provider's own voice,
+  passed on as written, for a chain as for a `provider/model`. An unknown name is not replaced with a
+  default voice, which would answer in a wrong voice without saying so.
+- `GET /v1/audio/voices?model=<chain>` returns the voices of each target of the chain and the aliases
+  that have a voice for a target a request to it can reach; with `provider/model` it returns that provider's voices and its
+  aliases.
+- The speech request accepts an optional `language` field, a gateway extension to the OpenAI shape.
+  When absent, the language is found from the script of the input text (Devanagari is Hindi and
+  Gujarati script is Gujarati by default; eight more scripts can be named), otherwise it is the
+  chain's `default_language`. The language chooses the voice of an alias, may hand the request to
+  another chain named in the chain's `languages`, and is handed to the provider's adapter. The answer
+  names it in `X-Speakmux-Language`, and in `X-Speakmux-Ignored` only when the client sent it and the
+  adapter did not use it.
 
-Until aliases exist, `voice` is the provider's own voice and is passed on as written. A target that
-lists its voices and does not have it refuses the request, and a chain moves on to the next target.
+A `voice` that is no alias is the provider's own voice and is passed on as written. A target that
+lists its voices and does not have it refuses the request, and so does a target that an alias has no
+voice for. A chain then moves on to the next target.
 
 Clients authenticate with gateway API keys (`Authorization: Bearer`). Today the keys are environment
 variables named in `config.toml`. Keys created in the dashboard and stored hashed come with it.
@@ -190,8 +196,9 @@ Each adapter implements `SttProvider`, `TtsProvider` or both. A provider declare
 its limits (max clip seconds, max bytes, max characters, accepted input formats, output formats,
 languages). The core enforces limits before calling, splits long TTS text into chunks at sentence
 boundaries and joins the audio, and maps every provider failure to the shared error type. All of
-this is built, except that languages are not checked: a model's manifest lists them, and the core
-does not compare a request with the list. Audio can be joined in WAV and PCM.
+this is built. The language of a request is compared with the languages a model's manifest lists, and
+a target that does not list it is refused with `unsupported_language`; this is on by default and
+`enforce` in `[language]` turns it off. Audio can be joined in WAV and PCM.
 
 An STT clip over a model's limit is not split **(call)**: that step fails with `input_too_large`
 and the chain moves to the next target or step. "Max clip handling" in the manifest means this check.
@@ -224,14 +231,17 @@ to another provider.
 
 Health and measured latency are kept per chain, in memory.
 
-Planned and not built yet: a chain may define per-language variants (`en`, `hi`, `gu`, default).
-For STT a chain may enable the language retry carried over from the owner's earlier private speech
-service: when the detected language is outside the configured set, the clip is re-run forced to
-each configured language and the most confident result is kept. The retry runs inside one step,
-against the same model, and counts against that step's deadline. It is allowed only on a model
-whose manifest marks confidence score and language auto-detect as `done`; enabling it elsewhere is
-a config error at start **(call)**. Confidence is therefore an optional field of the STT result,
-never compared across providers.
+A chain may send a language to another chain: `[chains.<name>.languages]` maps a language code
+to the chain that runs it, one hop only, and a request without a known language stays on the
+chain it named. See [configuration.md](configuration.md#voices-and-languages) and
+[decision record 0007](adr/0007-voices-and-languages.md).
+
+Planned and not built yet: for STT a chain may enable a language retry: when the detected language
+is outside the configured set, the clip is re-run forced to each configured language and the most
+confident result is kept. The retry runs inside one step, against the same model, and counts against
+that step's deadline. It is allowed only on a model whose manifest marks confidence score and
+language auto-detect as `done`; enabling it elsewhere is a config error at start **(call)**.
+Confidence is therefore an optional field of the STT result, never compared across providers.
 
 ### 5.4 Configuration and storage
 
@@ -459,8 +469,9 @@ The implementation plan should be written per milestone; each ends with CI green
    - 2c (done): limits and chunking, the HTTP server, the public API, and the end-to-end run that
      lets a capability reach `done`. [Plan](plans/2026-12-14-m2c-server-and-public-api.md),
      [decision record 0006](adr/0006-http-server-and-public-api.md).
-   - 2d (next): voice aliases, per-language chain variants and language detection from the script of
-     the text (section 5.1).
+   - 2d (done): voice aliases, chains for a language and language detection from the script of
+     the text (section 5.1). [Plan](plans/2026-12-16-m2d-voices-and-languages.md),
+     [decision record 0007](adr/0007-voices-and-languages.md).
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built
    on them.

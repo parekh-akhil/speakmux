@@ -8,10 +8,10 @@
 //! | --- | --- | --- |
 //! | `model` | yes | A text-to-speech chain, or `provider/model` served on the text-to-speech side |
 //! | `input` | yes, not only whitespace | The text to speak |
-//! | `voice` | yes, not only whitespace | The provider's own voice, passed on as written; a string, or an object `{"id": "<voice>"}` as the OpenAI API writes a custom voice, whose id is passed on |
+//! | `voice` | without a default voice; not only whitespace | The provider's own voice, passed on as written, or the name of a voice alias of the configuration, which the chain replaces by the voice of each target; a string, or an object `{"id": "<voice>"}` as the OpenAI API writes a custom voice, whose id is passed on |
 //! | `response_format` | no | `wav`, `mp3`, `opus`, `flac` or `pcm`, as with OpenAI, and also `ogg`, `webm` and `m4a`; `[server] default_speech_format` when absent |
 //! | `speed` | no | A number from 0.25 to 4.0, passed on to the provider |
-//! | `language` | no | A language code, handed to the provider's adapter: a field of the gateway, not of OpenAI. When the adapter has no place for it, the answer says so in `X-Speakmux-Ignored` |
+//! | `language` | no | A language code: a field of the gateway, not of OpenAI. It chooses the chain that runs the request, when the chain named has one for it in its `languages`, and the voice of an alias, and it is handed to the provider's adapter. When the adapter has no place for it, the answer says so in `X-Speakmux-Ignored` |
 //! | `instructions` | no | How to speak the text, passed on to a target that takes instructions; a target that does not is not sent them, and the answer says so in `X-Speakmux-Ignored` |
 //! | `stream_format` | no | Only `audio`, which is what the answer is; `sse` is refused |
 //!
@@ -22,6 +22,25 @@
 //! that is `null` counts as absent, an empty `language` or `instructions`
 //! counts as not sent,
 //! and any other field is skipped, as OpenAI skips fields it does not know.
+//! A field written twice counts once, as the last one. The body is read as
+//! it is parsed and never made into a tree of values; bodies of 5 MiB of
+//! many shapes took at most about 6 times their size in memory, which is the
+//! most measured (`tests/server_tts_memory.rs`). What is skipped is checked
+//! for its JSON structure only.
+//!
+//! # What the request leaves out
+//!
+//! Without a `language` the language is the one found from the script of
+//! `input`, else the `default_language` of the chain named, else none. It
+//! chooses the chain as a sent one does. Without a `voice` the voice is the
+//! `default_voice` of the chain that runs the request, else that of the chain
+//! named. One rule decides all of it
+//! ([`language::choose`](speakmux_core::routing::language::choose)). A
+//! `provider/model` has neither default. A missing `voice` is an error only
+//! when the model has no default one, so it is the last error to be found:
+//! any other wrong field and a wrong `model` come first. When the request
+//! ends because the default voice is not offered, the answer says that the
+//! voice was the chain's `default_voice`, without naming it.
 //!
 //! # The answer
 //!
@@ -34,7 +53,8 @@
 //! A request is not refused for `instructions` or a `language` the answering
 //! target cannot use, so that a client written for OpenAI still gets speech:
 //! the target is not sent them, and the answer names them in
-//! `X-Speakmux-Ignored` ([`headers::IGNORED`]).
+//! `X-Speakmux-Ignored` ([`headers::IGNORED`]). A language the client did
+//! not send is not named there.
 //!
 //! Every error answer is in the OpenAI shape, with a fixed message
 //! ([`error`](crate::error)), and a request whose body or model is wrong
@@ -45,58 +65,86 @@
 //! `input_too_large`.
 
 mod body;
+mod fields;
 
 use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use serde_json::Value;
-use speakmux_core::config::ChainKind;
+use speakmux_core::routing::language::{Request, Source};
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::{Refusal, Speech, TtsRequest};
+use speakmux_core::speech::{Refusal, Speech, TtsField, TtsRequest};
 
+use self::fields::Payload;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::{headers, model, routed};
+use crate::headers;
+use crate::routed::Route;
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
 
 const VOICE_NOT_OFFERED: &str =
     "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices";
+const DEFAULT_VOICE: &str = "the request has no `voice`, and the `default_voice` of the chain is \
+                             not offered by this model; send `voice` with one that \
+                             `GET /v1/audio/voices` lists";
+const FOUND_LANGUAGE: &str = "the model does not support the language that was found from the \
+                              script of `input`; send `language` when the text is in another one";
+const DEFAULT_LANGUAGE: &str = "the model does not support the `default_language` of the chain, \
+                                which was used because no other language is known; send \
+                                `language` with the language of the text";
 
 /// Answers one speech request.
 pub(crate) async fn speech(
     State(state): State<AppState>,
-    body: Result<Json<Value>, JsonRejection>,
+    body: Result<Json<Payload>, JsonRejection>,
 ) -> Response {
     let spoken = match body::read(body, state.server().default_speech_format) {
         Ok(spoken) => spoken,
         Err(error) => return error.into_response(),
     };
-    let chain = match model::chain(&state, &spoken.model, ChainKind::Tts) {
-        Ok(chain) => chain,
-        Err(error) => return routed::unrouted(&spoken.model, error),
+    let sent = spoken.language.as_deref();
+    let text = Request::Speech(&spoken.input);
+    let route = match Route::find(&state, &spoken.model, sent, text) {
+        Ok(route) => route,
+        Err(answer) => return answer,
     };
-    let model = spoken.model.clone();
+    let defaulted = spoken.voice.is_none();
+    let default_voice = || route.default_voice().map(str::to_owned);
+    let Some(voice) = spoken.voice.or_else(default_voice) else {
+        return route.refused(body::no_voice());
+    };
+    let source = route.language().map(|language| language.source);
     let request = TtsRequest {
-        model: spoken.model,
+        model: spoken.model.clone(),
         input: spoken.input,
-        voice: spoken.voice,
-        language: spoken.language,
+        voice,
+        language: route.language().map(|language| language.code.to_owned()),
         format: spoken.format,
         speed: spoken.speed,
         instructions: spoken.instructions,
     };
-    match chain.synthesize(request, &RandomJitter).await {
+    match route.chain().synthesize(request, &RandomJitter).await {
         Ok(routed) => {
-            let answer = headers::ignored(audio(&routed.value), &routed.value.ignored);
-            routed::answered(answer, &model, &routed)
+            let ignored = sent_and_ignored(&routed.value, source);
+            let answer = headers::ignored(audio(&routed.value), &ignored);
+            route.answered(answer, &routed)
         }
-        Err(error) => routed::failed(chain, &model, &error, failed(&error)),
+        Err(error) => route.failed(&error, failed(&error, source, defaulted)),
     }
+}
+
+/// The fields the client sent that `speech` was made without. The language
+/// is the client's only when its `source` says so.
+fn sent_and_ignored(speech: &Speech, source: Option<Source>) -> Vec<TtsField> {
+    let sent = |field: &TtsField| match field {
+        TtsField::Language => source == Some(Source::Sent),
+        TtsField::Instructions => true,
+    };
+    speech.ignored.iter().copied().filter(sent).collect()
 }
 
 /// Whether the request ended because the gateway refused its voice.
@@ -122,17 +170,30 @@ fn audio(speech: &Speech) -> Response {
 /// field the code is about: `input` for text over a limit,
 /// `response_format` for a format the model does not give, `language` for
 /// a language it does not support, and `voice` for a voice it does not
-/// offer.
-fn failed(error: &ChainError) -> ApiError {
+/// offer. `source` is where the language of the request came from, and
+/// `defaulted` whether the voice is the `default_voice` of the chain: a
+/// client that did not send either is told so. The message never repeats
+/// the voice, which may stand for an alias.
+fn failed(error: &ChainError, source: Option<Source>, defaulted: bool) -> ApiError {
     let code = Code::of_chain(error);
     if unknown_voice(error) {
-        return ApiError::new(code, VOICE_NOT_OFFERED).with_param("voice");
+        let message = if defaulted {
+            DEFAULT_VOICE
+        } else {
+            VOICE_NOT_OFFERED
+        };
+        return ApiError::new(code, message).with_param("voice");
     }
     let answer = ApiError::of(code);
     match code {
         Code::InputTooLarge => answer.with_param("input"),
         Code::UnsupportedFormat => answer.with_param("response_format"),
-        Code::UnsupportedLanguage => answer.with_param("language"),
+        Code::UnsupportedLanguage => match source {
+            Some(Source::Found) => ApiError::new(code, FOUND_LANGUAGE),
+            Some(Source::Default) => ApiError::new(code, DEFAULT_LANGUAGE),
+            Some(Source::Sent) | None => answer,
+        }
+        .with_param("language"),
         _ => answer,
     }
 }
