@@ -18,20 +18,36 @@ use crate::upstream::{redact, retry_after};
 /// The `reason` of the older endpoint's answer to a wrong key.
 const KEY_INVALID: &str = "API_KEY_INVALID";
 
+/// The `code` of a 400 that Google sends when the account cannot be served
+/// as it is: the free tier is not offered in the caller's region, or the
+/// project needs billing.
+const FAILED_PRECONDITION: &str = "failed_precondition";
+
+/// The `status` the older endpoint gives the same refusal.
+const FAILED_PRECONDITION_STATUS: &str = "FAILED_PRECONDITION";
+
 /// The kind of error for an answer with `status`, which is not a success,
 /// when its body is `body`.
 ///
 /// 401 (`authentication`), 403 (`permission_denied`) and a 400 that names
-/// `API_KEY_INVALID` are `Auth`; 402 (`payment_required`) and 429
-/// (`rate_limit_exceeded`, `quota_exceeded`, `too_many_requests`) are
-/// `Quota`; 413 is `InputTooLarge`; any other 400 (`invalid_request`,
-/// `failed_precondition`, `parameter_unknown`), 404 (`not_found`,
+/// `API_KEY_INVALID` are `Auth`; 402 (`payment_required`), a 400
+/// `failed_precondition` and 429 (`rate_limit_exceeded`, `quota_exceeded`,
+/// `too_many_requests`) are `Quota`; 413 is `InputTooLarge`; any other 400
+/// (`invalid_request`, `parameter_unknown`), 404 (`not_found`,
 /// `model_not_found`) and 422 are `InvalidRequest`; every other status, among
 /// them 500 (`api_error`), 503 (`service_unavailable`) and 504
 /// (`deadline_exceeded`), is `Upstream`.
+///
+/// Google answers 400 `failed_precondition` when the free tier is not
+/// offered in the caller's region or the project needs billing. That is
+/// about the account behind the key, as 402 `payment_required` is, not
+/// about the request: as `Quota` it sets the key aside for a while and the
+/// chain moves on to its next target, where `InvalidRequest` would end the
+/// request.
 fn kind_of(status: u16, body: Option<&Value>) -> ErrorKind {
     match status {
         400 if body.is_some_and(names_a_wrong_key) => ErrorKind::Auth,
+        400 if body.is_some_and(needs_another_account) => ErrorKind::Quota,
         401 | 403 => ErrorKind::Auth,
         402 | 429 => ErrorKind::Quota,
         413 => ErrorKind::InputTooLarge,
@@ -76,6 +92,18 @@ fn names_a_wrong_key(body: &Value) -> bool {
         .into_iter()
         .flatten()
         .any(|detail| detail.get("reason").and_then(Value::as_str) == Some(KEY_INVALID))
+}
+
+/// Whether an error body says the account cannot be served as it is: its
+/// `error.code` is `failed_precondition`, or, in the older endpoint's shape,
+/// its `error.status` is `FAILED_PRECONDITION`.
+fn needs_another_account(body: &Value) -> bool {
+    let field = |name: &str| {
+        body.pointer(&format!("/error/{name}"))
+            .and_then(Value::as_str)
+    };
+    field("code") == Some(FAILED_PRECONDITION)
+        || field("status") == Some(FAILED_PRECONDITION_STATUS)
 }
 
 /// The error for a successful answer the adapter cannot use. `message` is

@@ -74,6 +74,25 @@ async fn payment_required_and_each_rate_limit_are_quota_errors() {
     }
 }
 
+/// Google answers 400 `failed_precondition` when the free tier is not
+/// offered in the caller's region or the project needs billing: the key's
+/// account cannot be served, so the chain must move on, as for a 402.
+#[tokio::test]
+async fn a_failed_precondition_is_a_quota_error_in_either_shape() {
+    assert_eq!(
+        error_for(400, "failed_precondition").await.kind(),
+        ErrorKind::Quota
+    );
+    let older = json!({ "error": {
+        "code": 400,
+        "message": "User location is not supported for the API use.",
+        "status": "FAILED_PRECONDITION",
+    } });
+    let error = transcription_error(&json_answer(400, &older)).await;
+    assert_eq!(error.kind(), ErrorKind::Quota);
+    assert_eq!(error.retry_after(), None);
+}
+
 #[tokio::test]
 async fn status_413_is_an_input_too_large_error() {
     assert_eq!(
@@ -86,7 +105,6 @@ async fn status_413_is_an_input_too_large_error() {
 async fn other_400s_404_and_422_are_invalid_request_errors() {
     let cases = [
         (400, "invalid_request"),
-        (400, "failed_precondition"),
         (400, "parameter_unknown"),
         (404, "not_found"),
         (404, "model_not_found"),

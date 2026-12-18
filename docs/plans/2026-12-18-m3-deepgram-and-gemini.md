@@ -25,7 +25,10 @@ on the live run". These facts changed the plan:
   `RetryInfo` belong to the legacy `generateContent` endpoint
   (https://ai.google.dev/gemini-api/docs/generate-content/api-errors). Hard cases 1 and 5 and the
   error mapping of Task 6 now follow the Interactions shape; a 400 that names `API_KEY_INVALID` is
-  still read as `Auth` until the live run shows which form arrives.
+  still read as `Auth` until the live run shows which form arrives. A 400 `failed_precondition`
+  (the free tier is not offered in the caller's region, or the project needs billing) is `Quota`,
+  not `InvalidRequest`: it is about the account behind the key, so the chain moves on, as for a
+  402.
 - **Gemini language codes.** The transcription page lists region tags (`hi-IN`, `gu-IN`, `en-US`)
   and does not say whether a bare `hi` is taken. The adapter sends the request's code unchanged, as
   planned; the live tests send the bare codes, and a refusal there changes the adapter.

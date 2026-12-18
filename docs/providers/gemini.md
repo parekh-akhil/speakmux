@@ -244,10 +244,16 @@ too. speakmux maps errors by status:
 | Status | Google's meaning | speakmux reports |
 | --- | --- | --- |
 | 401, 403, and a 400 naming `API_KEY_INVALID` | Key missing, wrong or without permission | `provider_auth` |
-| 402, 429 | Payment required, rate limit or quota | `provider_quota` |
+| 402, 429, and a 400 `failed_precondition` | Payment required, rate limit or quota; free tier not offered where you are, or billing needed | `provider_quota` |
 | 413 | Request too large | `input_too_large` |
 | Any other 400, 404, 422 | Bad request, unknown field or model | `invalid_request` |
 | Any other | Server errors and the rest | `provider_error` |
+
+Google answers 400 `failed_precondition` when the free tier is not offered in
+the caller's region or the project needs billing. That is about the account
+behind the key, not the request, so speakmux reports it as it does a 402: the
+key is set aside for a while and a chain moves on to its next target. Any
+other 400 is `invalid_request`, which ends the request.
 
 A client gets the code and a fixed message, never Google's text. The log has
 Google's message, with the key removed, only with
