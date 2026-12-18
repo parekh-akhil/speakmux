@@ -8,6 +8,37 @@
 
 **Depends on:** pull request 7 (milestone 2c) merged.
 
+## What was built differs from this plan
+
+Decision record [0007](../adr/0007-voices-and-languages.md) states what was built. Where it and this
+plan differ, the record holds. The differences:
+
+- **Memory of a speech body.** The plan asked for a peak under 4 times the body. The measured bound is
+  about 6 times: a body of long lists of small objects went from about 100 times its size to at most
+  about 6, and the rest is ordinary copies of the text for a provider call. A body of 25 MiB can take
+  about 150 MiB.
+- **Defaults on speech chains only.** `default_voice` and `default_language` are refused on a
+  speech-to-text chain. `languages` is for both kinds.
+- **Lookup of a language.** A key is found by the whole code, else by its first part: `hi-IN` finds
+  `hi`, and `hi` does not find `hi-IN`. A model's list is checked by the first parts, either way, so
+  `hi-IN` passes a model that lists `hi-US`. `default` as a key of a chain's `languages` is refused.
+- **Order of the checks.** A target checks the language before the voice, so text in a language the
+  model does not speak is refused for the language, whatever the voice.
+- **What is shown.** A `language` a client sends is shown in `X-Speakmux-Language` and the log only
+  when it has the form of a code; the log shows `(language not shown)` otherwise. The header is on
+  error answers too. The log line names the chain that ran only when it is another than the one the
+  request named.
+- **The voices endpoint** gains `aliases`, the sorted names of the aliases that have a voice on a
+  target a request can reach. `data` is unchanged.
+- **The report** prints chain and provider names as written, as it did before. An alias name and a
+  voice are shown only when they do not look like a secret. `serve` checks a key for a whole provider
+  entry only against the targets of chains, and a model named directly only against a key that names
+  it.
+- **The offline end-to-end test** is in `server_voices_end_to_end.rs`, beside `server_end_to_end.rs`,
+  and uses Groq's own entry kind with its models, voices and languages. In the configuration of the
+  live run, `[language.scripts]` names Devanagari and Gujarati as well as Arabic, because a table
+  written in the file replaces the default one.
+
 ## Decisions
 
 Points marked **(owner)** change or narrow the design and need the owner's approval with this plan.

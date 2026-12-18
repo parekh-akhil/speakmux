@@ -233,6 +233,36 @@ speech = client.audio.speech.create(
 speech.write_to_file("speech.wav")
 ```
 
+A chain with a `default_voice` needs no `voice`. With a chain `speak` whose `default_voice` is an
+alias, and whose [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages) hand
+Arabic to another chain, the same request speaks English text and Arabic text, each with the alias's
+voice for the model that speaks it:
+
+```sh
+curl http://127.0.0.1:8080/v1/audio/speech \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "speak", "input": "This is a test."}' \
+  --fail-with-body -o speech.wav
+```
+
+The OpenAI Python SDK requires `voice` as an argument and has no `language` field for speech.
+`openai.omit` leaves `voice` out of the body, and `extra_body` adds `language` to it:
+
+```python
+import openai
+
+speech = client.audio.speech.create(
+    model="speak",
+    voice=openai.omit,
+    input="This is a test.",
+    extra_body={"language": "en"},
+)
+speech.write_to_file("speech.wav")
+```
+
+`voice=None` works too: the SDK sends `null`, which counts as not sent.
+
 The answer is the audio itself. It is sent when all of it is there, not while the provider speaks.
 Audio that came from one call is passed on as the provider sent it. The WAV files of Groq do not say
 their length, and [some tools do not read such a file](providers/groq.md#output-format).

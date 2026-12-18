@@ -138,7 +138,8 @@ built. [api.md](api.md) describes them as they are, and
 
 - `POST /v1/audio/transcriptions`: multipart `file`, `model`, optional `language`, `prompt`,
   `response_format` (`json`, `text`, `verbose_json`).
-- `POST /v1/audio/speech`: JSON `model`, `input`, `voice`, optional `response_format` (`wav`,
+- `POST /v1/audio/speech`: JSON `model`, `input`, `voice` (optional when the chain has a
+  `default_voice`), optional `response_format` (`wav`,
   `pcm`, `mp3`, `opus` and others where the provider supports it), `speed`, `instructions`,
   `language`.
 - `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
@@ -162,23 +163,25 @@ failed with an error of its own. `chain_kind_mismatch` is the code of a speech-t
 to a text-to-speech chain, or the other way round. [api.md](api.md#errors) has the HTTP status of
 each code.
 
-Voice and language for TTS **(call)**. This part is planned and not built, except where it says so:
+Voice and language for TTS **(call)**. Built as
+[decision record 0007](adr/0007-voices-and-languages.md) states; this is the short form:
 
-- The config defines named voice aliases, each mapping to one voice per provider (and optionally
-  per language), as the presets in the owner's earlier private speech service do. A chain step may also fix its own voice.
-  Built: the aliases, for a provider entry or a `provider/model`, and for each language.
-- `voice` in a request is resolved in this order: an alias name; otherwise, when `model` is
-  `provider/model`, a raw provider voice id passed through; otherwise, when `model` is a chain,
-  each step's own default voice. An unknown voice with a `provider/model` is a 400 error.
-- `GET /v1/audio/voices?model=<chain>` returns the aliases; with `provider/model` it returns that
-  provider's voices. Built: the voices of a `provider/model`, and for a chain the voices of each of
-  its targets.
-- The speech request accepts an optional `language` field, a gateway extension to the OpenAI
-  shape. Built: the field is accepted and handed to the provider's adapter, and the answer names it in
-  `X-Speakmux-Ignored` when the adapter does not use it. When absent, the
-  language is detected from the script of the input text (Devanagari is Hindi, Gujarati script is
-  Gujarati, otherwise the chain's default language). The resolved
-  language selects the chain variant and is passed to providers that need it.
+- The config defines named voice aliases, each mapping to one voice per provider entry or
+  `provider/model`, and optionally per language. A chain may set a `default_voice`, used when a request has no `voice`. A step does not
+  fix a voice of its own: one alias for the chain covers every target.
+- `voice` in a request is resolved in this order: an alias name; otherwise the provider's own voice,
+  passed on as written, for a chain as for a `provider/model`. An unknown name is not replaced with a
+  default voice, which would answer in a wrong voice without saying so.
+- `GET /v1/audio/voices?model=<chain>` returns the voices of each target of the chain and the aliases
+  that have a voice for a target a request to it can reach; with `provider/model` it returns that provider's voices and its
+  aliases.
+- The speech request accepts an optional `language` field, a gateway extension to the OpenAI shape.
+  When absent, the language is found from the script of the input text (Devanagari is Hindi and
+  Gujarati script is Gujarati by default; eight more scripts can be named), otherwise it is the
+  chain's `default_language`. The language chooses the voice of an alias, may hand the request to
+  another chain named in the chain's `languages`, and is handed to the provider's adapter. The answer
+  names it in `X-Speakmux-Language`, and in `X-Speakmux-Ignored` only when the client sent it and the
+  adapter did not use it.
 
 A `voice` that is no alias is the provider's own voice and is passed on as written. A target that
 lists its voices and does not have it refuses the request, and so does a target that an alias has no

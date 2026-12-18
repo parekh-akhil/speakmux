@@ -9,7 +9,8 @@ the last paragraph of its Context, and its last point under Consequences. Both
 say that a voice is passed on as written and a language only when the caller
 sends one, until a later plan adds aliases and detection. This is that plan.
 The rest of 0006 stands. This record extends point 5 of 0006: the log line of
-a request gains the language and the chain that ran, and an answer may carry a
+a request gains the language, and the chain that ran when it is another than
+the one the request named, and an answer may carry a
 new header, `X-Speakmux-Language` (see points 3 and 5). It narrows point 7,
 where `language` is named in `X-Speakmux-Ignored` (see point 3). It adds a
 field to the answer of `GET /v1/audio/voices` (see point 1).
@@ -153,7 +154,8 @@ gujarati = "gu"
 - A letter is a character with the Unicode property Alphabetic (in Rust,
   `char::is_alphabetic`), so the vowel signs of Devanagari and Gujarati count.
   Digits, spaces and punctuation are not letters. A letter belongs to the
-  script that Unicode gives it.
+  script that Unicode gives it. A letter of script Common or Inherited, or of a
+  script that `[language.scripts]` does not name, counts in the total only.
 - The share of a script is its letters against all letters of the text, of any
   script, Latin included. A script reaches `min_share_percent` when
   `letters_of_script * 100 >= min_share_percent * all_letters`, in whole
@@ -270,7 +272,8 @@ ar = "speak_arabic"
   answer as for a success, and for speech to text as for speech. The value is
   written as the client sent it, or as the configuration has it for a language
   that was found or defaulted. The log line has the language, under the same
-  condition, and the chain that ran.
+  condition. It names the chain that ran only when that is another chain than
+  the one the request named: the line already has the model of the request.
 
 ### Errors when the file is loaded
 

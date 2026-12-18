@@ -527,7 +527,9 @@ you set `listen` to another address:
    body: a long member name with escapes, sent in pieces. A long text to speak that is spoken took 5
    times, and every other shape less. With the default of 25 MiB that is about 150 MiB for one such
    request, and with `max_connections` clients doing it at once, `max_connections` times that. Clients
-   without a key cannot use this: their bodies are not kept.
+   without a key cannot use this: their bodies are not kept. Finding the language of a text to speak reads
+   the whole text once, so its time grows with the length of the text: 25 MiB of Hindi text took
+   about a tenth of a second in a release build when it was measured, and Latin text less.
 5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
 

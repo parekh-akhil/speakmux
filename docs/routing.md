@@ -65,7 +65,8 @@ of the chain that was named, else there is none and the request is refused as a 
 
 Speech to text has only the language the client sent. A model named as `provider/model` has the
 language sent or found, no chain to choose and no default voice. The language that was used is in the
-answer's `X-Speakmux-Language` header, and the chain that ran in the log line.
+answer's `X-Speakmux-Language` header and in the log line. The log line names the chain that ran
+only when it is another chain than the one the request named.
 
 ## One request, step by step
 
