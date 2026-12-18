@@ -15,18 +15,11 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::super::provider_at;
 use super::{
-    LITE_SPEECH_MODEL, SPEECH_MODEL, WAV, interaction, json_answer, provider, tts_request,
+    LITE_SPEECH_MODEL, SPEECH_MODEL, WAV, interaction, json_answer, provider, spoken, tts_request,
 };
 
 /// Raw PCM samples, which do not start as a WAV file does.
 const PCM: &[u8] = &[0, 0, 1, 0, 2, 0, 3, 0];
-
-/// A completed interaction whose model output is `audio`, in base64.
-fn spoken(audio: &[u8]) -> Value {
-    interaction(&json!([
-        { "type": "audio", "data": STANDARD.encode(audio), "mime_type": "audio/wav" },
-    ]))
-}
 
 /// The body Google's speech page shows, for `request`'s text and voice,
 /// asking for `response_format`.

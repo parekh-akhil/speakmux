@@ -122,6 +122,27 @@ on the live run". These facts changed the plan:
   Google's language names written as ISO 639 codes, as the manifest's comment says; the lite
   model lacks the 29 that Google marks as the other model's only. `chunking` stays `planned`:
   Google states no limit on the text, so no `max_chars` is set.
+- **Gemini live tests, scrubber and manifest (Task 8).** As for Deepgram in Task 5, Step 3 waits
+  for the owner's recording run: the live tests are written and not run, no recording is committed
+  (the first run with `SPEAKMUX_RECORD=1` makes `recordings/`, with `hi/`, `gu/` and `lite/`), and
+  the `provider_conformance!` call lists no `cap` entries yet; its `unsupported` list is the one of
+  Step 4, already there from Tasks 6 and 7. The manifest keeps the statuses of Tasks 6 and 7;
+  `live_test` says the tests are written and not run, and `docs_page` is `done`. `stt.sync` is
+  called on all three weather clips, and the PCM tests ask for 24000 Hz, the kit's default rate.
+  `tts.voices` also speaks once with the last listed voice, Vindemiatrix. Three more live tests,
+  `gemini::live::forms`, send both forms of each field the documentation disagrees on (word timings
+  inside or beside `mode`, `speech_config` or `structured_speech_config`, and `hi` or `hi-IN`),
+  print what Google made of each, save nothing, and fail when the adapter's form is not taken,
+  naming the form that worked. One run makes 30 requests. The scrubber replaces the interaction
+  `id` after `interactions/` and each step `id` after `step_`, skips an id that is already zeros,
+  and refuses an answer that still holds another interaction id, a project number
+  (`projects/` and a digit) or what starts as a Google API key (`AIza`); the base64 of a speech
+  answer is not searched as text but decoded, and the notes of a WAV file in it are searched as
+  Groq's audio is. `error_quota` is built from the error shape and the code `rate_limit_exceeded`
+  of Google's errors page; its message is written for it, since Google shows no example, and its
+  note says so. The live tests' cases are also run by the kit's checks against hand-written
+  answers. The commit message says what is there now:
+  `feat(providers): Gemini manifest, live tests and page`.
 
 ## Decisions
 

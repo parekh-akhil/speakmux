@@ -16,6 +16,10 @@
 
 mod error;
 mod interaction;
+#[cfg(test)]
+mod live;
+#[cfg(test)]
+mod scrub;
 mod stt;
 #[cfg(test)]
 mod tests;

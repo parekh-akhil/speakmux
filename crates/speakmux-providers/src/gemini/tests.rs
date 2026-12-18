@@ -4,14 +4,17 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod answers;
+mod cases;
 mod errors;
 mod stt;
 mod tts;
 mod voices;
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use serde_json::{Value, json};
 use speakmux_core::speech::{
@@ -35,6 +38,23 @@ const SPEECH_VOICE: &str = "Kore";
 
 /// The sentence the speech tests speak in English.
 const SPOKEN: &str = "This is a test.";
+
+/// The same sentence in Hindi.
+const SPOKEN_IN_HINDI: &str = "\u{92f}\u{939} \u{90f}\u{915} \u{92a}\u{930}\u{940}\u{915}\u{94d}\u{937}\u{923} \u{939}\u{948}\u{964}";
+
+/// The same sentence in Gujarati.
+const SPOKEN_IN_GUJARATI: &str =
+    "\u{a86} \u{a8f}\u{a95} \u{aaa}\u{ab0}\u{ac0}\u{a95}\u{acd}\u{ab7}\u{aa3} \u{a9b}\u{ac7}.";
+
+/// The prompt of the live prompt test: one term, so the one
+/// `custom_vocabulary` entry holds the prompt as it was sent.
+const NAMES_PROMPT: &str = "Deshmukh";
+
+/// The note of the recording `error_quota`.
+const QUOTA_NOTE: &str = "Not captured: built from the error shape and the code `rate_limit_exceeded` \
+     of the 429 answer on Google's errors page (https://ai.google.dev/gemini-api/docs/api-errors). \
+     The message is written for this recording, not quoted from Google. Google documents no \
+     retry-after header.";
 
 /// The request field that carries the language.
 const LANGUAGE_FIELD: &str = "generation_config.transcription_config.language_codes[]";
@@ -122,6 +142,13 @@ fn interaction(content: &Value) -> Value {
     })
 }
 
+/// A completed interaction whose model output is `audio`, in base64.
+fn spoken(audio: &[u8]) -> Value {
+    interaction(&json!([
+        { "type": "audio", "data": STANDARD.encode(audio), "mime_type": "audio/wav" },
+    ]))
+}
+
 /// A transcription answer as Google's transcription page shows it: the text
 /// `Hello world` and the timing of each word.
 fn transcribed() -> Value {
@@ -164,10 +191,85 @@ pub(super) fn short_case() -> SttCase {
     case("en-weather.wav", "en")
 }
 
+/// The short Hindi clip.
+pub(super) fn hindi_case() -> SttCase {
+    case("hi-weather.wav", "hi")
+}
+
+/// The short Gujarati clip.
+pub(super) fn gujarati_case() -> SttCase {
+    case("gu-weather.wav", "gu")
+}
+
+/// The English clip of names, with a surname as the prompt.
+pub(super) fn names_case() -> SttCase {
+    SttCase {
+        prompt: NAMES_PROMPT.to_owned(),
+        ..case("en-names.wav", "en")
+    }
+}
+
+/// The long English clip, for word timings.
+pub(super) fn long_case() -> SttCase {
+    case("en-long.wav", "en")
+}
+
+/// Where the recordings of the English clip and sentence are kept, for the
+/// transcription model and the first speech model.
+pub(super) fn recordings() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/gemini/recordings")
+}
+
+/// The three clips of the same question, each with the folder of its
+/// recordings: English, Hindi (`hi/`) and Gujarati (`gu/`).
+pub(super) fn clips() -> [(SttCase, PathBuf); 3] {
+    [
+        (short_case(), recordings()),
+        (hindi_case(), recordings().join("hi")),
+        (gujarati_case(), recordings().join("gu")),
+    ]
+}
+
+/// The English, Hindi and Gujarati sentence on both speech models, as WAV,
+/// each with the folder of its recordings: those of the lite model are in
+/// `lite/`, and the Hindi and Gujarati ones in `hi/` and `gu/` below.
+pub(super) fn speech_cases() -> Vec<(TtsCase, PathBuf)> {
+    let mut cases = Vec::new();
+    for (model, dir) in [
+        (SPEECH_MODEL, recordings()),
+        (LITE_SPEECH_MODEL, recordings().join("lite")),
+    ] {
+        let languages = [
+            (SPOKEN, dir.clone()),
+            (SPOKEN_IN_HINDI, dir.join("hi")),
+            (SPOKEN_IN_GUJARATI, dir.join("gu")),
+        ];
+        for (input, dir) in languages {
+            let case = TtsCase::new(model, SPEECH_VOICE, input, AudioFormat::Wav);
+            cases.push((case, dir));
+        }
+    }
+    cases
+}
+
 /// One short English sentence, spoken by the voice of Google's example, as
 /// WAV. PCM is asked for at the kit's default rate, 24000 Hz, Gemini's own.
 pub(super) fn speech_case() -> TtsCase {
     TtsCase::new(SPEECH_MODEL, SPEECH_VOICE, SPOKEN, AudioFormat::Wav)
+}
+
+/// The answer Google documents for a rate limit: status 429 with the error
+/// shape and the code of its errors page. It is the recording `error_quota`,
+/// which no live call produces.
+pub(super) fn documented_quota() -> Recording {
+    let body = r#"{"error":{"code":"rate_limit_exceeded","message":"Rate limit exceeded."}}"#;
+    Recording {
+        name: "error_quota".to_owned(),
+        status: 429,
+        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+        body: Bytes::from_static(body.as_bytes()),
+        note: Some(QUOTA_NOTE.to_owned()),
+    }
 }
 
 /// What the adapter refuses before sending anything. They need no recording.
