@@ -10,6 +10,49 @@
 
 **Depends on:** the pull request of milestone 2d merged.
 
+## What was built differs from this plan
+
+The owner approved the eight decisions below as recommended on 2026-12-18. The provider details
+marked "to verify" were then checked against the providers' own documentation on 2026-12-18; each
+is now stated where it stood, with its page, and what only a live call can show is marked "to verify
+on the live run". These facts changed the plan:
+
+- **Gemini errors.** The Interactions endpoint has an error shape of its own,
+  `{"error": {"code": "<snake_case>", "message": "..."}}`, and answers a missing, wrong or expired
+  key with 401 `authentication`, not 400 `API_KEY_INVALID`; it documents 402 `payment_required` and
+  no `RetryInfo` detail and no `retry-after` header on a 429
+  (https://ai.google.dev/gemini-api/docs/api-errors). The 400 `API_KEY_INVALID` form and
+  `RetryInfo` belong to the legacy `generateContent` endpoint
+  (https://ai.google.dev/gemini-api/docs/generate-content/api-errors). Hard cases 1 and 5 and the
+  error mapping of Task 6 now follow the Interactions shape; a 400 that names `API_KEY_INVALID` is
+  still read as `Auth` until the live run shows which form arrives.
+- **Gemini language codes.** The transcription page lists region tags (`hi-IN`, `gu-IN`, `en-US`)
+  and does not say whether a bare `hi` is taken. The adapter sends the request's code unchanged, as
+  planned; the live tests send the bare codes, and a refusal there changes the adapter.
+- **Gemini word timings and voice.** The transcription page puts `timestamp_granularities` inside
+  `mode`; the API reference lists it beside `mode` in `transcription_config`. The speech page's
+  example sends `generation_config.speech_config`; the API reference names the field
+  `structured_speech_config`. The plan keeps the pages' examples; the live run decides.
+- **Gemini sizes.** The audio page gives 20 MB per request; the file input page gives 100 MB per
+  payload. The transcription model's `max_bytes` takes the smaller. A request is at most one hour of
+  audio, and 30 minutes with word timings. The transcription page shows only the Files API and
+  recommends it for recordings longer than a few seconds; the API reference and the audio page allow
+  inline `data`, which Decision 2 uses. That the transcription model takes inline audio is to verify
+  on the live run.
+- **Deepgram errors.** A 422 means the upload was cut short, so it is `Upstream`, not
+  `InvalidRequest`. Some errors use `{"category", "message", "details", "request_id"}` instead of
+  `{"err_code", "err_msg", "request_id"}`, so the message is read from either.
+- **Deepgram costs.** Keyterm prompting is an add-on, $0.0013 a minute on pay-as-you-go
+  (https://deepgram.com/pricing), so a request with a prompt costs more; Decision 6 stands and the
+  provider page says so. Smart formatting is included at no cost.
+- **Deepgram speech.** PCM is refused before sending unless its rate is one Deepgram takes for
+  `linear16` (8000, 16000, 24000, 32000 or 48000 Hz). Deepgram says `speed` is not yet supported in
+  every language.
+- **Recordings and conformance.** No recording can be made until the owner's recording run.
+  Tasks 5 and 8 therefore write the live tests, the scrubbers and the check that every recording is
+  clean, and the manifests keep their capabilities `planned` (or `unsupported` where the plan says).
+  The `provider_conformance!` tests and the status changes come after the owner's recording run.
+
 ## Decisions
 
 Points marked **(owner)** change or narrow the design, add a dependency, pick a wire protocol, set the scope or touch the cost or terms of a live run. They need the owner's approval with this plan. Each has a recommended answer and the reason for it.
@@ -77,22 +120,22 @@ Gemini wants a clip in base64 and returns speech in base64. `base64` 0.23 is alr
 
 ### 8. What a live run sends, and on which accounts **(owner)**
 
-- Deepgram: the signup credit (about $200, no card, per `docs/research/providers-2026-12.md`; to verify). One live run is about twenty short calls, a few cents of credit (to verify against the pricing page on the day). The adapter does not send `mip_opt_out`. Deepgram's own page says opting out of its Model Improvement Program can change the price; the provider page explains the field, and a switch for it is left to a later milestone.
-- Gemini: the free tier. The research file says data sent on the free tier may be used by Google to improve its products (to verify on Google's terms and pricing pages on the day). The live tests and the live run send only the clips in `testdata/audio/` and fixed sentences, which are public in this repository already.
+- Deepgram: the signup credit, $200 with no card and no expiry (https://deepgram.com/pricing, read 2026-12-18). Nova-3 costs $0.0048 a minute (monolingual) or $0.0058 (multilingual), keyterm prompting $0.0013 a minute more, and Aura-2 $0.030 per 1,000 characters, so one live run of about twenty short calls is a few cents of credit. The adapter does not send `mip_opt_out`, which defaults to `false` and applies to speech to text and speech alike. Deepgram's API reference says to check the pricing impact before setting it to `true`; its program page and pricing page state no figure (https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program). The provider page explains the field, and a switch for it is left to a later milestone.
+- Gemini: the free tier. Google's pricing page marks free-tier data as "Used to improve our products" and paid-tier data as not (https://ai.google.dev/gemini-api/docs/pricing); the copy read on 2026-12-18 does not yet list the three models of Decision 3, so their free tier and prices are to verify on the live run's day. The live tests and the live run send only the clips in `testdata/audio/` and fixed sentences, which are public in this repository already.
 - Keys come from `DEEPGRAM_API_KEY` and `GEMINI_API_KEY` only. Live tests are ignored tests and the live run is a script started by hand; CI runs neither.
 
 **Recommended: yes to all four points.** Nothing private leaves the machine, the cost is cents, and the default of each provider is kept until a user can choose.
 
 ### 9. Smaller choices, decided here
 
-- **Voices are fixed in code.** Deepgram's Aura-2 voices (about 90, in seven languages, https://developers.deepgram.com/docs/tts-models) and Gemini's 30 prebuilt voices are tables in each adapter, read from the docs on the day, as Groq's are. `voices()` makes no call, so `serve` calls no provider at start. Gemini's voices carry no language, because the model finds the language from the text.
-- **Speech formats.** Deepgram: WAV as `encoding=linear16&container=wav`, PCM as `encoding=linear16&container=none&sample_rate=<rate>`, MP3 as `encoding=mp3`, Opus as `encoding=opus` (Ogg), FLAC as `encoding=flac`; every other format is refused. Gemini: WAV (`audio/wav`, its default) and PCM (`audio/l16`, with `sample_rate`); MP3 and Opus are `unsupported`.
-- **Speed.** Deepgram has `speed` from 0.7 to 1.5; a speed outside it is refused before it is sent. Gemini has none: `tts.speed` is `unsupported`, and a speed other than 1.0 is refused, as for Groq.
+- **Voices are fixed in code.** Deepgram's Aura-2 voices (90 on 2026-12-18, in seven languages: 41 English, 17 Spanish, 9 Dutch, 2 French, 7 German, 9 Italian, 5 Japanese, https://developers.deepgram.com/docs/tts-models) and Gemini's 30 prebuilt voices are tables in each adapter, read from the docs on the day, as Groq's are. `voices()` makes no call, so `serve` calls no provider at start. Gemini's voices carry no language, because the model finds the language from the text.
+- **Speech formats.** Deepgram: WAV as `encoding=linear16&container=wav`, PCM as `encoding=linear16&container=none&sample_rate=<rate>`, MP3 as `encoding=mp3`, Opus as `encoding=opus` (Ogg), FLAC as `encoding=flac`; every other format is refused. Gemini: WAV (`audio/wav`, its default) and PCM (`audio/l16`, with `sample_rate`); MP3 and Opus are `unsupported`. Deepgram's rates, from https://developers.deepgram.com/docs/tts-media-output-settings: `linear16` takes 8000, 16000, 24000 (its default), 32000 or 48000 Hz, so PCM at any other rate is refused before sending; MP3 is fixed at 22050 Hz and Opus (in Ogg) at 48000 Hz, and neither takes `sample_rate`; FLAC takes 8000, 16000, 22050, 32000 or 48000 Hz. A rate or container Deepgram refuses comes back as 400 `INVALID_QUERY_PARAMETER`.
+- **Speed.** Deepgram has `speed` from 0.7 to 1.5, default 1, "not yet supported in all languages" (https://developers.deepgram.com/reference/text-to-speech/speak-request); a speed outside it is refused before it is sent. Gemini has none: `tts.speed` is `unsupported`, and a speed other than 1.0 is refused, as for Groq.
 - **Language of speech.** Deepgram's language is the voice's, and Gemini finds it from the text, so neither is sent `language`; the speech lists it as ignored. The gateway's language check against the model's `languages` still applies.
-- **Instructions.** Gemini sends them as the `style` of a `speech_metadata` annotation (to verify that a style in words is what the field takes). Deepgram ignores them and says so.
+- **Instructions.** Gemini sends them as the `style` of a `speech_metadata` annotation. The speech page calls `style` the turn's delivery in words ("cheerful and friendly", "whispered urgently"), and asks that it stay short and not change age, gender or accent (https://ai.google.dev/gemini-api/docs/speech-generation). Deepgram ignores them and says so.
 - **Segments.** Deepgram's `utterances=true` gives the segments of `verbose_json`. Gemini documents word timings and no segments, so its `stt.verbose` is `unsupported`.
-- **Formatting.** Deepgram is sent `smart_format=true` on every request, so its text has punctuation and figures like Whisper's (to verify that it costs nothing extra).
-- **Prices.** Deepgram's are per audio hour and per million characters, units the schema has. Gemini's speech price is per million audio tokens, which the schema has no unit for: the models get no `price` field, and a comment gives the price and its date. The unit is decided with cost estimates, in milestone 5. Gemini's speech prices double on 2027-01-01 per the research file (to verify).
+- **Formatting.** Deepgram is sent `smart_format=true` on every request, so its text has punctuation and figures like Whisper's; smart formatting turns on punctuation, adds `punctuated_word` to each word, and is included at no cost (https://developers.deepgram.com/docs/smart-format, https://deepgram.com/pricing).
+- **Prices.** Deepgram's are per audio hour and per million characters, units the schema has. Gemini's speech price is per million audio tokens, which the schema has no unit for: the models get no `price` field, and a comment gives the price and its date. The unit is decided with cost estimates, in milestone 5. The research file says Gemini's speech prices double on 2027-01-01; Google's pricing page read on 2026-12-18 states no such change and does not list these models yet, so the price and its date are to verify on the live run's day.
 - **Shared code** lives in file modules under `crates/speakmux-providers/src/`, because every folder there is a provider to the manifest checker.
 
 ### Not in this plan
@@ -109,15 +152,15 @@ Gemini wants a clip in base64 and returns speech in base64. `base64` 0.23 is alr
 - Tests run without a key and without the network. Replay servers listen on 127.0.0.1. Live tests are `#[ignore]`, named `live_...`, and read the key from an environment variable.
 - A recording is a real answer captured with the maintainer's account, except a rate-limit answer, which is built from the provider's documented shape and says so in its `note`. Request ids, interaction ids and anything else tied to an account are replaced before saving, and the edit is declared in the `note`.
 - A new dependency passes `cargo deny check`. `deny.toml` and `.github/` are not edited; if a licence is refused, stop and report it.
-- Facts below marked "to verify" were read from the provider's docs on 2026-12-18 or from the research file. Confirm each against the provider's current docs before coding, and against the live API in Tasks 5 and 8. Write what differs in the manifest notes and at the top of this plan.
+- The provider facts in this plan were checked against the providers' docs on 2026-12-18, each with its page. What only a live call can show is marked "to verify on the live run": confirm it against the live API in Tasks 5 and 8, and write what differs in the manifest notes and at the top of this plan.
 
 ## Hard cases
 
-1. Gemini answers a wrong key with status 400 and the reason `API_KEY_INVALID` in its error details, not 401 (to verify). The adapter returns `Auth`, not `InvalidRequest`, so the chain sets the key aside. (Task 6)
+1. Gemini's Interactions endpoint answers a missing, wrong or expired key with 401 and the code `authentication` (https://ai.google.dev/gemini-api/docs/api-errors); its legacy endpoint answered 400 with the reason `API_KEY_INVALID`. The adapter returns `Auth` for both, never `InvalidRequest`, so the chain sets the key aside; which form arrives is to verify on the live run. (Task 6)
 2. Gemini answers 200 with an interaction whose `status` is not `completed`, or with no audio or text step: `Upstream` or `InvalidResponse`, never an empty transcript or empty audio. (Tasks 6, 7)
 3. Base64 that does not decode, or a Gemini speech answer that is not a WAV file when WAV was asked: `InvalidResponse` with a fixed message that holds nothing of the body. (Task 7)
 4. Deepgram 200 with no channel or no alternative: `InvalidResponse`. A clip of silence with an empty transcript is a success with empty text. (Task 3)
-5. A 429 from Gemini carries its wait in a `RetryInfo` detail (`"retryDelay": "34s"`) rather than a header (to verify): it becomes `retry_after`; a malformed one gives `None`. A Deepgram 429 reads `retry-after` as Groq's does. (Tasks 3, 6)
+5. A 429 from Gemini's Interactions endpoint documents neither a `RetryInfo` detail nor a `retry-after` header, only the codes `rate_limit_exceeded`, `quota_exceeded` and `too_many_requests` and the advice to back off (https://ai.google.dev/gemini-api/docs/api-errors): the adapter reads `retry-after` when present, else gives `None`; what a real 429 carries is to verify when one is seen. Deepgram's documented 429 bodies (`TOO_MANY_REQUESTS` for speech to text, `Too Many Requests` for speech) mention no header either (https://developers.deepgram.com/docs/errors); a Deepgram 429 reads `retry-after` as Groq's does. (Tasks 3, 6)
 6. A clip at the gateway's largest body: the base64 copy and the JSON around it take memory in proportion, with no second copy of the JSON. (Task 6)
 7. A send failure, a timeout or a connection refused: `Timeout` or `Transport`, with a message that holds no URL, query, key or term of the prompt. (Task 2)
 
@@ -158,9 +201,9 @@ Gemini wants a clip in base64 and returns speech in base64. `base64` 0.23 is alr
 
 Request mapping: `POST {base}/listen?model=<model>&smart_format=true`, the clip as the body with its MIME type. `language=<code>` when the request has one, else `detect_language=true` (Decision 5). One `keyterm=<term>` per term of the prompt (Decision 6). `SttDetail::Segments` and `Words` add `utterances=true`.
 
-Answer mapping (to verify against a live answer): text from `results.channels[0].alternatives[0].transcript`; `confidence` from the same alternative; `words` from its `words` (`start`, `end`, `punctuated_word` when present, else `word`); `segments` from `results.utterances`; `duration_seconds` from `metadata.duration`; `language` from `results.channels[0].detected_language`, else the language sent.
+Answer mapping, from https://developers.deepgram.com/docs/pre-recorded-audio, https://developers.deepgram.com/docs/utterances and https://developers.deepgram.com/docs/language-detection (the exact answer is to verify on the live run): text from `results.channels[0].alternatives[0].transcript`; `confidence` (0 to 1) from the same alternative; `words` from its `words` (`word`, `start`, `end`, `confidence`, and `punctuated_word`, which smart formatting adds; else `word`); `segments` from `results.utterances` (`start`, `end`, `confidence`, `channel`, `transcript`, `words`, `id`); `duration_seconds` from `metadata.duration`; `language` from `results.channels[0].detected_language` (with `language_confidence` beside it), else the language sent. The clip goes as the raw body with its MIME type as `Content-Type` (the docs' example: `audio/wav`); Deepgram takes up to 2 GB and stops a request after 10 minutes of processing with 504.
 
-Error mapping: 401 and 403 are `Auth`; 402 and 429 are `Quota`, with `retry-after`; 413 is `InputTooLarge`; 400, 404 and 422 are `InvalidRequest`; any other is `Upstream`. The message is `err_msg` of a body shaped `{"err_code", "err_msg", "request_id"}` (to verify), with the key removed, else `HTTP <status>`.
+Error mapping, from https://developers.deepgram.com/docs/errors: 401 (`INVALID_AUTH`, `INSUFFICIENT_PERMISSIONS`) and 403 (the project has no access to the model) are `Auth`; 402 (`ASR_PAYMENT_REQUIRED`) and 429 are `Quota`, with `retry-after`; 413 is `InputTooLarge`; 400 and 404 are `InvalidRequest`; 422 (`ASR_UNPROCESSABLE_ENTITY`, the upload was cut short) and any other are `Upstream`. The message is `err_msg` of a body shaped `{"err_code", "err_msg", "request_id"}`, else `message` of the other documented shape `{"category", "message", "details", "request_id"}`, with the key removed, else `HTTP <status>`.
 
 - [ ] **Step 1: Write failing tests** against hand-written answers on a replay server: the query, the header names and the raw body for each detail and with and without a language and a prompt; a prompt of three terms gives three `keyterm` pairs; each answer field above; each error status; Hard cases 4, 5 and 7; a credential echoed in `err_msg` comes back as `[redacted]`.
 - [ ] **Step 2:** Implement. Keep each file under the limit: building the query, reading the answer and mapping errors are separate files.
@@ -173,7 +216,7 @@ Error mapping: 401 and 403 are `Auth`; 402 and 429 are `Quota`, with `retry-afte
 **Produces:** `impl TtsProvider for Deepgram`.
 
 - `synthesize` sends `POST {base}/speak?model=<model>-<voice>&encoding=...` with `{"text": ...}`, the format as in Decision 9, and `speed` when it is set and not 1.0. A voice not in the table for the model is refused before sending, as the routing code expects.
-- The answer must be audio of the asked type: a JSON answer with status 200 is `InvalidResponse`. 413 is `InputTooLarge` (Deepgram's limit is 2,000 characters per request).
+- The answer must be audio of the asked type: a JSON answer with status 200 is `InvalidResponse`. 413 is `InputTooLarge` (Deepgram's limit is 2,000 characters per request). The 2,000-character limit is stated at https://developers.deepgram.com/reference/text-to-speech/speak-request; Deepgram also answers 413 for a body over 2 MB, and 400 for empty text (https://developers.deepgram.com/docs/errors).
 - `voices("aura-2")` returns the table: id `thalia-en`, name `Thalia`, languages `["en"]`. Any other model returns an empty list.
 
 - [ ] **Step 1: Write failing tests:** the query for each format and for PCM at 16000 and 24000 Hz; speed sent, 1.0 not sent, 0.5 refused with nothing sent; the voice table has unique ids and every id ends in a language code the model lists; the model and voice are joined as Deepgram expects; `language` and `instructions` are listed as ignored.
@@ -186,8 +229,8 @@ Error mapping: 401 and 403 are `Auth`; 402 and 429 are `Quota`, with `retry-afte
 - Create: `deepgram/live.rs`, `deepgram/scrub.rs`, `deepgram/provider.toml`, `deepgram/recordings/`, `docs/providers/deepgram.md`
 - Modify: `crates/speakmux-providers/src/registry.rs` (kind `deepgram`, fixed address), `registry_tests.rs`, `PROVIDERS.md`
 
-- [ ] **Step 1: Write `live.rs`**, one `live_<section>_<key>` per capability, as Groq's are: key from `DEEPGRAM_API_KEY`, calls through a capture server, saved when `SPEAKMUX_RECORD=1`. Clips: `en-weather.wav` (plain, English hint, no hint for detection), `hi-weather.wav` (Hindi hint and detection), `gu-weather.wav` (Gujarati hint; to verify that Nova-3 takes `gu`), `en-names.wav` with the prompt `Deshmukh` (one term, so the field holds the prompt as sent), `en-long.wav` for timings. Speech: one short English sentence in WAV, PCM, MP3 and Opus, and with a speed of 1.25. Errors: a wrong key (`error_auth`), a model that does not exist (`error_bad_request`); `error_quota` built from Deepgram's documented 429.
-- [ ] **Step 2: Write `scrub.rs`** with `recording_check`: replace `metadata.request_id`, `metadata.sha256` and `request_id` of an error body; refuse what cannot be cleaned. Speech answers are audio and are searched as Groq's are.
+- [ ] **Step 1: Write `live.rs`**, one `live_<section>_<key>` per capability, as Groq's are: key from `DEEPGRAM_API_KEY`, calls through a capture server, saved when `SPEAKMUX_RECORD=1`. Clips: `en-weather.wav` (plain, English hint, no hint for detection), `hi-weather.wav` (Hindi hint and detection), `gu-weather.wav` (Gujarati hint; Nova-3 lists `gu` and `gu-IN`, https://developers.deepgram.com/docs/models-languages-overview), `en-names.wav` with the prompt `Deshmukh` (one term, so the field holds the prompt as sent), `en-long.wav` for timings. Speech: one short English sentence in WAV, PCM, MP3 and Opus, and with a speed of 1.25. Errors: a wrong key (`error_auth`), a model that does not exist (`error_bad_request`); `error_quota` built from Deepgram's documented 429.
+- [ ] **Step 2: Write `scrub.rs`** with `recording_check`: replace `metadata.request_id`, `metadata.sha256`, the `id` of each `results.utterances` entry and `request_id` of an error body; refuse what cannot be cleaned. Speech answers are audio and are searched as Groq's are.
 - [ ] **Step 3: Run the live tests** with recording on, one at a time. Open each recording and confirm it holds no key, id or email. Add the test that checks every recording on each run.
 - [ ] **Step 4: Write `tests.rs`** with `provider_conformance!` calls in modules, as Groq does: `stt` with `language_field: Some("language")` and `prompt_field: Some("keyterm")`, `tts` with `speed_field: Some("speed")` and the PCM rate the live call used.
 - [ ] **Step 5: Write the manifest.** `auth = "token"`. Every capability that passed live is `partial`, "Recorded and live checks pass; awaiting the run through the gateway." `stt.confidence` and `stt.language_detect` are `partial` if the live answers carried them. `tts.format_*` that Deepgram refused are `unsupported` with its message. `max_clip`, `chunking`, `multi_credential`, `outbound_proxy`, `passthrough` and `cost_estimate` are `planned`. Models: `nova-3` (languages from Deepgram's list, read on the day; `max_bytes` left to the gateway's own limit, with a comment that Deepgram takes up to 2 GB) and `aura-2` (`languages` en, es, de, fr, nl, it, ja; `max_chars = 2000`; output formats as observed). Group `free`, badge `Signup credit`. Prices with `as_of`.
@@ -201,7 +244,7 @@ Error mapping: 401 and 403 are `Auth`; 402 and 429 are `Quota`, with `retry-afte
 
 **Produces:** `pub const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";`, `pub struct Gemini`, `provider`, `provider_at`, `impl SttProvider for Gemini`.
 
-Request (to verify field by field): `POST {base}/interactions` with `x-goog-api-key`, and
+Request, from https://ai.google.dev/gemini-api/docs/transcribe and https://ai.google.dev/api/interactions-api (the field names are to verify on the live run): `POST {base}/interactions` with `x-goog-api-key`, and
 
 ```json
 {"model": "gemini-3.5-transcribe", "store": false,
@@ -209,11 +252,11 @@ Request (to verify field by field): `POST {base}/interactions` with `x-goog-api-
  "generation_config": {"transcription_config": {"language_codes": ["hi"], "custom_vocabulary": ["Deshmukh"]}}}
 ```
 
-`SttDetail::Words` adds `"mode": {"type": "verbatim", "timestamp_granularities": ["word"]}`. `SttDetail::Segments` is refused before sending (Decision 9). Whether `language_codes` takes `hi` or needs `hi-IN` is to verify; the code sent is the request's, unchanged, unless the live call shows otherwise.
+`SttDetail::Words` adds `"mode": {"type": "verbatim", "timestamp_granularities": ["word"]}` to `transcription_config`, as the transcription page shows; the API reference lists `timestamp_granularities` beside `mode` instead, and the live run decides. `SttDetail::Segments` is refused before sending (Decision 9). The audio part takes `data` (base64) in place of `uri`, and these MIME types: `audio/wav`, `audio/mp3`, `audio/aiff`, `audio/aac`, `audio/ogg`, `audio/flac`, `audio/mpeg`, `audio/m4a`, `audio/l16`, `audio/opus`, `audio/alaw`, `audio/mulaw`, `audio/webm`. `language_codes` holds BCP-47 tags; the transcription page lists region tags (`hi-IN`, `gu-IN`, `en-US`, `en-IN`) for its 85 or more locales, and an empty or missing list means the language is detected. Whether a bare `hi` is taken is to verify on the live run; the code sent is the request's, unchanged, unless the live call shows otherwise. `custom_vocabulary` takes up to 1,000 terms (about 100 work best) and cannot be combined with word timings or speaker labels; nor can the `smart` mode. A request is at most one hour of audio, 30 minutes with word timings.
 
-Answer: the text of the `model_output` steps, joined; words from the `word_info` annotations, with `start_offset` and `end_offset` read from the `"0.100s"` form. No language and no confidence are reported (to verify).
+Answer: an interaction `{"id": "interactions/...", "status": "completed", "steps": [{"id", "type": "model_output", "content": [{"type": "text", "text", "annotations": [...]}]}]}`; the text of the `model_output` steps, joined; words from the `word_info` annotations (`text`, `start_offset`, `end_offset`, `speaker`), with the offsets read from the `"0.100s"` form. `status` is one of `in_progress`, `requires_action`, `completed`, `failed`, `cancelled`, `incomplete`, `requires_continuation`. Neither page documents a detected language or a confidence in the answer, so none is read; the live answer may still show one.
 
-Errors: Google's shape, `{"error": {"code", "message", "status", "details"}}`. 401, 403 and a 400 whose details hold `API_KEY_INVALID` are `Auth`; 429 (`RESOURCE_EXHAUSTED`) is `Quota`, with the wait from `retry-after` or from a `RetryInfo` detail; 413 is `InputTooLarge`; other 400, 404 and 422 are `InvalidRequest`; the rest is `Upstream`.
+Errors, from https://ai.google.dev/gemini-api/docs/api-errors: the Interactions shape, `{"error": {"code": "<snake_case>", "message"}}`. 401 (`authentication`), 403 (`permission_denied`) and a 400 whose body names `API_KEY_INVALID` (the legacy form, Hard case 1) are `Auth`; 402 (`payment_required`) and 429 (`rate_limit_exceeded`, `quota_exceeded`, `too_many_requests`) are `Quota`, with the wait from `retry-after` when present; 413 is `InputTooLarge`; other 400 (`invalid_request`, `failed_precondition`, `parameter_unknown`), 404 (`not_found`, `model_not_found`) and 422 are `InvalidRequest`; the rest (500 `api_error`, 503 `service_unavailable`, 504 `deadline_exceeded`) is `Upstream`.
 
 - [ ] **Step 1: Write failing tests** on a replay server: the JSON body for each detail, with and without a language and a prompt; a prompt with word timings refused with nothing sent; the clip decodes back to the same bytes; offsets read and a malformed offset is `InvalidResponse`; Hard cases 1, 2, 5, 6 and 7; the key is never in the URL.
 - [ ] **Step 2:** Implement. Build the JSON with `serde` structs written to a buffer, base64-encoding the clip once into it.
@@ -225,7 +268,7 @@ Errors: Google's shape, `{"error": {"code", "message", "status", "details"}}`. 4
 
 **Produces:** `impl TtsProvider for Gemini`.
 
-Request: `{"model", "store": false, "input": [{"type": "user_input", "content": [{"type": "text", "text": ..., "annotations": [{"type": "speech_metadata", "style": <instructions>}]}]}], "response_format": {"type": "audio", "mime_type": "audio/wav" | "audio/l16", "sample_rate": <rate>}, "generation_config": {"speech_config": [{"voice": "Kore"}]}}`, from https://ai.google.dev/gemini-api/docs/speech-generation (to verify). The audio is the base64 `data` of the audio content of the `model_output` step.
+Request: `{"model", "store": false, "input": [{"type": "user_input", "content": [{"type": "text", "text": ..., "annotations": [{"type": "speech_metadata", "style": <instructions>}]}]}], "response_format": {"type": "audio", "mime_type": "audio/wav" | "audio/l16", "sample_rate": <rate>}, "generation_config": {"speech_config": [{"voice": "Kore"}]}}`, from the REST example of https://ai.google.dev/gemini-api/docs/speech-generation; the API reference names the voice field `structured_speech_config`, and the live run decides. The audio is the base64 `data` of the last `audio` content of the `model_output` steps. A WAV answer is RIFF, 24 kHz, mono, 16-bit little-endian PCM; `audio/l16` is the same PCM with no header. The page shows 24000, 16000 and 8000 Hz for `sample_rate` and gives no full list; `audio/mulaw` and `audio/alaw` also exist. The page states no limit on the text. Voices: Zephyr, Puck, Charon, Kore, Fenrir, Leda, Orus, Aoede, Callirrhoe, Autonoe, Enceladus, Iapetus, Umbriel, Algieba, Despina, Erinome, Algenib, Rasalgethi, Laomedeia, Achernar, Alnilam, Schedar, Gacrux, Pulcherrima, Achird, Zubenelgenubi, Sadachbia, Sadaltager, Sulafat, Vindemiatrix.
 
 - [ ] **Step 1: Write failing tests:** the body for WAV and for PCM at 24000 and 16000 Hz; the annotation only when instructions are set; `language` listed as ignored; a speed other than 1.0 and MP3 and Opus refused with nothing sent; a WAV answer is returned as WAV, and a PCM answer with a WAV header, or the other way round, is `InvalidResponse`; Hard cases 2 and 3; the 30 voices have unique ids and are returned for both models.
 - [ ] **Step 2:** Implement. **Step 3:** Full check list. Commit `feat(providers): Gemini speech`.
@@ -238,7 +281,7 @@ Request: `{"model", "store": false, "input": [{"type": "user_input", "content": 
 - [ ] **Step 2: Write `scrub.rs`:** replace the interaction `id`; refuse what cannot be cleaned. A speech answer is JSON holding base64 WAV: decode it and search its WAV chunks as Groq's audio is searched.
 - [ ] **Step 3:** Run the live tests with recording on and read every recording. Keep the sentences short: a base64 WAV answer is about a third larger than the audio.
 - [ ] **Step 4: Write `tests.rs`** with `provider_conformance!`: `language_field: Some("generation_config.transcription_config.language_codes[]")`, `prompt_field: Some("generation_config.transcription_config.custom_vocabulary[]")`; `unsupported: [stt.verbose, tts.speed, tts.format_mp3, tts.format_opus]`.
-- [ ] **Step 5: Write the manifest.** `auth = "header-key"`. Statuses as for Deepgram; `stt.language_detect` and `stt.confidence` `planned` unless the live answer carries them. Models: the three of Decision 3. Languages: the codes Google lists for each, read on the day. `max_bytes` for the transcription model: the inline limit Google states, less a third for base64 (to verify; if none is stated, leave it out and say so). `max_chars` for the speech models: the limit Google states, else none, with a comment. No `price` (Decision 9). Group `free`, badge `Free tier`.
+- [ ] **Step 5: Write the manifest.** `auth = "header-key"`. Statuses as for Deepgram; `stt.language_detect` and `stt.confidence` `planned` unless the live answer carries them. Models: the three of Decision 3. Languages: the codes Google lists for each, read on the day. `max_bytes` for the transcription model: Google's audio page gives 20 MB per request and its file input page 100 MB per payload (https://ai.google.dev/gemini-api/docs/audio, https://ai.google.dev/gemini-api/docs/file-input-methods); take the smaller, less a quarter for base64 and room for the JSON around it, with a comment. `max_chars` for the speech models: Google states no limit, so none, with a comment. No `price` (Decision 9). Group `free`, badge `Free tier`.
 - [ ] **Step 6:** Register the kind `gemini` with a fixed address.
 - [ ] **Step 7: Write `docs/providers/gemini.md`:** how to get a key in AI Studio, the free tier and what Google may do with its data (Decision 8), the models, voices, that the language is found from the text, instructions as a style, what is not supported, the last live run.
 - [ ] **Step 8:** Full check list, `cargo xtask gen-providers`. `check-manifests` prints `4 manifests ok`. Commit `feat(providers): Gemini, verified against recorded and live answers`.
