@@ -4,8 +4,12 @@ This guide shows how to add a speech provider to speakmux: the manifest, the
 code, the tests, the recorded answers and the documentation page. It also
 says what each capability status requires.
 
-[Groq](../providers/groq.md) is the worked example. Its files are in
+[Groq](../providers/groq.md) is the worked example of a provider built on the
+OpenAI-compatible adapter. Its files are in
 `crates/speakmux-providers/src/groq/`. Read them next to this guide.
+[Deepgram](../providers/deepgram.md), in
+`crates/speakmux-providers/src/deepgram/`, is the example of a provider with a
+wire format and code of its own.
 
 ## What exists today
 
@@ -19,6 +23,10 @@ says what each capability status requires.
 - One provider, Groq, built on that adapter. Its speech to text and its text
   to speech are checked against recorded and live answers, and end to end
   through the gateway.
+- Two providers with adapters of their own, Deepgram and Gemini. Each is
+  checked against answers written from the provider's documentation, and end
+  to end through the gateway. Their live tests are written and have not run
+  yet, so every capability of theirs is `planned`.
 - The configuration file, the registry that builds providers from it, and the
   chains that route a request. See
   [docs/configuration.md](../configuration.md) and
@@ -205,9 +213,11 @@ pub trait TtsProvider: Send + Sync {
 }
 ```
 
-No provider with its own wire format is in the repository yet. Use the
-`openai_compatible` folder as the example of an adapter, and keep these
-rules:
+For a provider with its own wire format, use the `deepgram` folder as the
+example: `stt.rs` and `tts.rs` build the requests, `transcript.rs` reads the
+answers, `voices.rs` holds a fixed voice list and `error.rs` maps the statuses
+to error kinds. `gemini` is a second example, with the audio as base64 in
+JSON. Keep these rules:
 
 - `voices(model)` returns an empty list when the provider has no voice list
   for the model. Return an error only when the lookup itself fails, for
@@ -229,6 +239,11 @@ rules:
   the key out of a provider's message. Shared code lives in files, not
   folders, under `src/`, because every folder there is a provider to the
   manifest checker.
+- For a provider that takes terms to listen for in place of a free-text
+  prompt, read the prompt with `key_terms::of` in
+  `crates/speakmux-providers/src/key_terms.rs`, as Deepgram and Gemini do. It
+  splits the prompt at commas and line ends, so every such provider reads a
+  prompt the same way.
 - Refuse a capability the provider does not have with
   `ErrorKind::UnsupportedCapability`, before any request is sent.
 

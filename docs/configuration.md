@@ -39,11 +39,11 @@ One table per provider entry. A chain refers to an entry by its name.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `kind` | The entry's name | `groq` or `openai_compatible` | Which adapter serves the entry. Follows the rule for names |
-| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
+| `kind` | The entry's name | `deepgram`, `gemini`, `groq` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
+| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini` and `groq`, whose addresses are fixed |
 | `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
-| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
+| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini` and `groq`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
 
 ```toml
@@ -62,6 +62,19 @@ tts_models = ["piper-en"]
 The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
 give each a name of its own and set `kind`.
 
+The kinds, and where each sends its requests:
+
+| Kind | Address | Models of its manifest | Page |
+| --- | --- | --- | --- |
+| `deepgram` | `https://api.deepgram.com/v1`, fixed | `nova-3` (speech to text), `aura-2` (text to speech) | [Deepgram](providers/deepgram.md) |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
+| `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
+| `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
+
+The Deepgram and Gemini adapters are built and tested against answers written from the providers'
+documentation; their capabilities stay `planned` in their manifests until a live run has recorded
+real answers.
+
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
 the side's list (see the table above). A model is served on a side only when the manifest or the
@@ -77,7 +90,7 @@ The limits of a model, such as its longest text, come from the manifest of its k
 `openai_compatible` entry has none, so its server is sent every request and judges it itself. See
 [Limits and refusals](routing.md#limits-and-refusals).
 
-Both kinds serve speech to text and text to speech. A server of the kind `openai_compatible` may
+Every kind serves speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
 checked.
 

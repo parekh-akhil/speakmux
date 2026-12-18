@@ -169,6 +169,19 @@ on the live run". These facts changed the plan:
   a Groq key, so it is the owner's to do with the live runs of Step 5; the
   offline Groq end-to-end tests pass with the rest. The commit of Step 5
   waits for those runs.
+- **Documentation (Task 10).** Written before the live runs, so it says
+  what is built and tested offline, and that every capability of Deepgram
+  and Gemini stays `planned` until those runs. The README's status names the
+  three providers and says only Groq has been checked against the provider.
+  Its line on Hindi and Gujarati speech is kept, reworded: Gemini's speech
+  models list both languages and the gateway sends such text to them, but no
+  run has heard the result; it is dropped once the Gemini run passes.
+  `docs/configuration.md` gains a table of the kinds with their addresses,
+  `docs/api.md` notes what each provider does with the fields and what it
+  refuses, with links to the provider pages, and its line on the language of
+  speech now says that no adapter sends it. `testdata/audio/README.md` lists
+  `gu-weather.wav` as used by the live tests of Deepgram and Gemini and the
+  live script.
 
 ## Decisions
 

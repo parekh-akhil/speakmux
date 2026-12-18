@@ -477,7 +477,9 @@ The implementation plan should be written per milestone; each ends with CI green
      [decision record 0007](adr/0007-voices-and-languages.md).
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built
-   on them. In progress. [Plan](plans/2026-12-18-m3-deepgram-and-gemini.md),
+   on them. In progress: both adapters are built and tested offline, against answers written from
+   the providers' documentation and through the gateway end to end. Their capabilities stay
+   `planned` until the live runs record real answers. [Plan](plans/2026-12-18-m3-deepgram-and-gemini.md),
    [decision record 0008](adr/0008-deepgram-and-gemini.md).
 4. Admin API and dashboard shell: providers, credentials, gateway keys, chains.
 5. STT and TTS playgrounds, usage log, cost estimates.
