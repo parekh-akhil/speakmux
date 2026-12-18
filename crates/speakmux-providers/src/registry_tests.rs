@@ -63,12 +63,7 @@ fn every_kind_declares_the_sides_its_adapter_is_built_with() {
 
 #[test]
 fn the_sides_of_a_kind_are_known_without_building_it() {
-    let only_stt = Sides {
-        stt: true,
-        tts: false,
-    };
-    assert_eq!(sides("gemini"), Some(only_stt));
-    for kind in ["deepgram", "groq", "openai_compatible"] {
+    for kind in kinds() {
         assert_eq!(sides(kind), Some(Sides::BOTH), "{kind}");
     }
     assert_eq!(sides(UNKNOWN), None);

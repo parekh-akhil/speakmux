@@ -49,7 +49,7 @@ struct Step<'a> {
     content: Option<Vec<Content<'a>>>,
 }
 
-/// One part of what a step holds, such as text with its annotations.
+/// One part of what a step holds: text with its annotations, or audio.
 #[derive(Deserialize)]
 pub(super) struct Content<'a> {
     /// `text` or `audio`, among others.
@@ -58,6 +58,9 @@ pub(super) struct Content<'a> {
     /// The text of a text part.
     #[serde(borrow, default)]
     pub(super) text: Option<Cow<'a, str>>,
+    /// The base64 of an audio part.
+    #[serde(borrow, default)]
+    pub(super) data: Option<Cow<'a, str>>,
     /// The annotations of a text part, such as the timing of each word.
     #[serde(default)]
     pub(super) annotations: Option<Vec<Value>>,

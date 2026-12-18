@@ -20,6 +20,8 @@ mod stt;
 #[cfg(test)]
 mod tests;
 mod transcript;
+mod tts;
+mod voices;
 
 use bytes::Bytes;
 use reqwest::header::{CONTENT_TYPE, HeaderName};

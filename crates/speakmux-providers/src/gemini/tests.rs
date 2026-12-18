@@ -6,6 +6,8 @@
 mod answers;
 mod errors;
 mod stt;
+mod tts;
+mod voices;
 
 use std::fs;
 use std::path::Path;
@@ -13,14 +15,26 @@ use std::path::Path;
 use bytes::Bytes;
 use serde_json::{Value, json};
 use speakmux_core::speech::{
-    AudioFormat, AudioInput, ProviderError, SttDetail, SttProvider, SttRequest,
+    AudioFormat, AudioInput, ProviderError, SttDetail, SttProvider, SttRequest, TtsRequest,
 };
-use speakmux_core::testkit::{Recording, ReplayServer, SttCase, replay};
+use speakmux_core::testkit::{Recording, ReplayServer, SttCase, TtsCase, replay};
 
 use super::{Gemini, provider_at};
 
 /// The speech-to-text model of the tests.
 pub(super) const MODEL: &str = "gemini-3.5-transcribe";
+
+/// The speech model of the tests.
+pub(super) const SPEECH_MODEL: &str = "gemini-3.8-flash-tts";
+
+/// Gemini's other speech model.
+pub(super) const LITE_SPEECH_MODEL: &str = "gemini-3.8-flash-lite-tts";
+
+/// The voice of the tests, the one of Google's example.
+const SPEECH_VOICE: &str = "Kore";
+
+/// The sentence the speech tests speak in English.
+const SPOKEN: &str = "This is a test.";
 
 /// The request field that carries the language.
 const LANGUAGE_FIELD: &str = "generation_config.transcription_config.language_codes[]";
@@ -72,6 +86,18 @@ fn stt_request() -> SttRequest {
         language: None,
         prompt: None,
         detail: SttDetail::Text,
+    }
+}
+
+fn tts_request() -> TtsRequest {
+    TtsRequest {
+        model: SPEECH_MODEL.into(),
+        input: "Hello there.".into(),
+        voice: SPEECH_VOICE.into(),
+        language: None,
+        format: AudioFormat::Wav,
+        speed: None,
+        instructions: None,
     }
 }
 
@@ -138,13 +164,20 @@ pub(super) fn short_case() -> SttCase {
     case("en-weather.wav", "en")
 }
 
+/// One short English sentence, spoken by the voice of Google's example, as
+/// WAV. PCM is asked for at the kit's default rate, 24000 Hz, Gemini's own.
+pub(super) fn speech_case() -> TtsCase {
+    TtsCase::new(SPEECH_MODEL, SPEECH_VOICE, SPOKEN, AudioFormat::Wav)
+}
+
 /// What the adapter refuses before sending anything. They need no recording.
 mod conformance {
     speakmux_core::provider_conformance! {
         provider: super::super::provider_at,
         recordings: concat!(env!("CARGO_MANIFEST_DIR"), "/src/gemini/recordings"),
         stt: super::short_case(),
+        tts: super::speech_case(),
         cap: [],
-        unsupported: [stt.verbose],
+        unsupported: [stt.verbose, tts.speed, tts.format_mp3, tts.format_opus],
     }
 }

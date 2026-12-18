@@ -18,7 +18,7 @@
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| [Gemini API](https://ai.google.dev) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| [Gemini API](https://ai.google.dev) | Free (Free tier) | ⏳ | ⏳ | ➖ | ⏳ | ⏳ | ➖ | ➖ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -36,6 +36,8 @@
 - deepgram · stt · nova-3 (untested)
 - deepgram · tts · aura-2 (untested)
 - gemini · stt · gemini-3.5-transcribe (untested)
+- gemini · tts · gemini-3.8-flash-tts (untested)
+- gemini · tts · gemini-3.8-flash-lite-tts (untested)
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
@@ -86,7 +88,14 @@
 - gemini · stt.sync: Built: one clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Checked against hand-written answers only; no live call has been made, and Google's transcription page shows the Files API only.
 - gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments is refused before anything is sent.
 - gemini · stt.word_timestamps: Built: mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows (its API reference puts the field beside mode); words come from the word_info annotations. No live call has been made.
-- gemini · tts: Not built yet: speech through the Gemini speech models comes in the next step of milestone 3.
+- gemini · tts.chunking: Google states no limit on the text, so no max_chars is set and the gateway does not split it.
+- gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.
+- gemini · tts.format_opus: Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent.
+- gemini · tts.format_pcm: Built: response_format audio/l16 with sample_rate, at 8000, 16000 or 24000 Hz, the rates Google's speech page shows; any other rate is refused before anything is sent. No live call has been made.
+- gemini · tts.format_wav: Built: response_format audio/wav, which Google gives as RIFF, 24000 Hz, mono, 16-bit. No live call has been made.
+- gemini · tts.speed: Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent.
+- gemini · tts.synthesis: Built: POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows (its API reference names the field structured_speech_config), store set to false; the audio is the base64 of the answer's last audio part. Checked against hand-written answers only; no live call has been made.
+- gemini · tts.voices: Built: the 30 prebuilt voices of Google's speech page, read on 2026-12-18, fixed in code, for both speech models; a voice carries no language, which the model finds from the text. A voice not in the list is refused before anything is sent. No live call has been made.
 - groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.

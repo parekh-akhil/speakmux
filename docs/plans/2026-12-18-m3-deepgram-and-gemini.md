@@ -111,6 +111,17 @@ on the live run". These facts changed the plan:
   base64 is written straight into it, so it is made once and the buffer never grows. The
   manifest's languages are the region tags of Google's transcription page; the gateway compares
   the first part of a code, so a request for `hi` passes its check.
+- **Gemini speech (Task 7).** The kind `gemini` serves both sides from Task 7 on, and
+  `tts.speed`, `tts.format_mp3` and `tts.format_opus` are `unsupported` with their generated
+  `unsupported_` tests, which need no recording. FLAC, Ogg, WebM and MPEG-4 audio output are
+  refused before sending with `UnsupportedCapability`, and PCM at a rate other than the three the
+  speech page shows (8000, 16000 and 24000 Hz) with `UnsupportedFormat`. WAV is asked for without
+  `sample_rate`, at Gemini's own 24000 Hz. Blank instructions send no annotation. A model other
+  than the two speech models has no voice table and takes any voice, as for Deepgram. The base64
+  of an answer is borrowed from the answer and decoded once. The speech models' languages are
+  Google's language names written as ISO 639 codes, as the manifest's comment says; the lite
+  model lacks the 29 that Google marks as the other model's only. `chunking` stays `planned`:
+  Google states no limit on the text, so no `max_chars` is set.
 
 ## Decisions
 

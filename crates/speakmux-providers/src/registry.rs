@@ -100,17 +100,9 @@ const TABLE: &[Kind] = &[
     },
     Kind {
         name: "gemini",
-        sides: Sides {
-            stt: true,
-            tts: false,
-        },
+        sides: Sides::BOTH,
         manifest: include_str!("gemini/provider.toml"),
-        builder: Builder::Fixed(|context| {
-            Ok(Built {
-                stt: Some(Arc::new(gemini::provider(context)?)),
-                tts: None,
-            })
-        }),
+        builder: Builder::Fixed(|context| Ok(Built::both(gemini::provider(context)?))),
     },
     Kind {
         name: "groq",

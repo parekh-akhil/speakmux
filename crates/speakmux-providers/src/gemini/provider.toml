@@ -1,8 +1,9 @@
 # Gemini, through an adapter of its own: speech to text with
-# gemini-3.5-transcribe over the Gemini API's Interactions endpoint. Nothing
-# has been called live yet, so every capability is "planned", except what the
-# adapter refuses before sending, and its note says what is built. The
-# statuses change after the first live run.
+# gemini-3.5-transcribe and speech with the two Gemini speech models, over the
+# Gemini API's Interactions endpoint. Nothing has been called live yet, so
+# every capability is "planned", except what the adapter refuses before
+# sending, and its note says what is built. The statuses change after the
+# first live run.
 
 schema = 1
 id = "gemini"
@@ -22,8 +23,15 @@ verbose = { status = "unsupported", note = "Gemini documents word timings and no
 confidence = { status = "planned", note = "Google's documentation shows no confidence in the answer, so none is returned." }
 max_clip = { status = "planned", note = "Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies." }
 
-[tts]
-unsupported_reason = "Not built yet: speech through the Gemini speech models comes in the next step of milestone 3."
+[tts.capabilities]
+synthesis = { status = "planned", note = "Built: POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows (its API reference names the field structured_speech_config), store set to false; the audio is the base64 of the answer's last audio part. Checked against hand-written answers only; no live call has been made." }
+voices = { status = "planned", note = "Built: the 30 prebuilt voices of Google's speech page, read on 2026-12-18, fixed in code, for both speech models; a voice carries no language, which the model finds from the text. A voice not in the list is refused before anything is sent. No live call has been made." }
+speed = { status = "unsupported", note = "Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent." }
+format_wav = { status = "planned", note = "Built: response_format audio/wav, which Google gives as RIFF, 24000 Hz, mono, 16-bit. No live call has been made." }
+format_pcm = { status = "planned", note = "Built: response_format audio/l16 with sample_rate, at 8000, 16000 or 24000 Hz, the rates Google's speech page shows; any other rate is refused before anything is sent. No live call has been made." }
+format_mp3 = { status = "unsupported", note = "Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent." }
+format_opus = { status = "unsupported", note = "Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent." }
+chunking = { status = "planned", note = "Google states no limit on the text, so no max_chars is set and the gateway does not split it." }
 
 [common.capabilities]
 error_mapping = { status = "planned", note = "Built from Google's errors page for the Interactions endpoint: 401 and 403 are auth errors, as is a 400 that names API_KEY_INVALID (the older endpoint's form); 402 and 429 quota; 413 too large; other 400, 404 and 422 invalid requests; the rest upstream errors. No live call has been made." }
@@ -71,3 +79,55 @@ languages = [
 ]
 max_bytes = 14900000
 input_formats = ["wav", "mp3", "flac", "ogg", "opus", "webm", "m4a"]
+
+# The speech models' languages are those of the table on
+# https://ai.google.dev/gemini-api/docs/speech-generation, read on 2026-12-18
+# (the copy served was dated 2026-11-02). Google gives names only, no codes;
+# each name is written here as its ISO 639-1 code where there is one, else
+# its ISO 639-3 code, with a script or region where Google names one. A
+# variety Google names is written as its common code: Halh Mongolian mn,
+# Iranian Persian fa, Persian (Afghanistan) fa-AF, Nepali ne, Odia or, North
+# Azerbaijani az, South Azerbaijani az-IR, Northern Uzbek uz, Standard Latvian
+# lv, Standard Malay ms, Southern Pashto ps, Standard Arabic ar, Swahili sw,
+# Tosk Albanian sq; Egyptian Arabic is arz and Nigerian Fulfulde fuv. The lite
+# model lacks the 29 languages listed last for the other.
+#
+# No max_chars: Google states no limit on the text. No price, as above.
+# output_formats is what the adapter asks Gemini for; no live call has
+# returned either yet.
+
+[[models]]
+id = "gemini-3.8-flash-tts"
+kind = "tts"
+group = "free"
+badge = "Free tier"
+languages = [
+  "ace-Arab", "af", "ak", "am", "hy", "as", "awa", "ban", "bn", "bjn-Latn", "eu", "be", "bho",
+  "bs", "bug", "bg", "yue", "ca", "ceb", "ckb", "hne", "zh-Hans", "zh-Hant", "hr", "cs", "da",
+  "nl", "arz", "en", "et", "fil", "fr", "gl", "lg", "ka", "de", "el", "gu", "ht", "mn", "ha",
+  "he", "hi", "hu", "is", "ilo", "id", "fa", "it", "ja", "jv", "kam", "kn", "ks-Arab", "ks-Deva",
+  "kk", "km", "ki", "rw", "kg", "ko", "ky", "lo", "ln", "mk", "mag", "mai", "ml", "mt", "mni",
+  "mr", "min-Arab", "lus", "ne", "fuv", "az", "nso", "uz", "nb", "nn", "ny", "or", "fa-AF", "pl",
+  "pt", "pa", "ro", "ru", "sat", "sr", "si", "sk", "az-IR", "ps", "es", "ar", "ar-Latn", "lv",
+  "ms", "ta", "te", "tr", "vi", "bjn-Arab", "ba", "bem", "my", "crh", "dyu", "dz", "fi", "gn",
+  "ig", "kab", "ltg", "lt", "lb", "min-Latn", "oc", "pag", "sd", "sl", "so", "st", "sw", "ss",
+  "sv", "tg", "th", "ti", "sq", "ug",
+]
+output_formats = ["wav", "pcm"]
+
+[[models]]
+id = "gemini-3.8-flash-lite-tts"
+kind = "tts"
+group = "free"
+badge = "Free tier"
+languages = [
+  "ace-Arab", "af", "ak", "am", "hy", "as", "awa", "ban", "bn", "bjn-Latn", "eu", "be", "bho",
+  "bs", "bug", "bg", "yue", "ca", "ceb", "ckb", "hne", "zh-Hans", "zh-Hant", "hr", "cs", "da",
+  "nl", "arz", "en", "et", "fil", "fr", "gl", "lg", "ka", "de", "el", "gu", "ht", "mn", "ha",
+  "he", "hi", "hu", "is", "ilo", "id", "fa", "it", "ja", "jv", "kam", "kn", "ks-Arab", "ks-Deva",
+  "kk", "km", "ki", "rw", "kg", "ko", "ky", "lo", "ln", "mk", "mag", "mai", "ml", "mt", "mni",
+  "mr", "min-Arab", "lus", "ne", "fuv", "az", "nso", "uz", "nb", "nn", "ny", "or", "fa-AF", "pl",
+  "pt", "pa", "ro", "ru", "sat", "sr", "si", "sk", "az-IR", "ps", "es", "ar", "ar-Latn", "lv",
+  "ms", "ta", "te", "tr", "vi",
+]
+output_formats = ["wav", "pcm"]
