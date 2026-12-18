@@ -143,6 +143,32 @@ on the live run". These facts changed the plan:
   note says so. The live tests' cases are also run by the kit's checks against hand-written
   answers. The commit message says what is there now:
   `feat(providers): Gemini manifest, live tests and page`.
+- **End to end (Task 9).** The offline tests,
+  `server_deepgram_end_to_end.rs` and `server_gemini_end_to_end.rs`, answer
+  from local servers with answers written by hand from the providers'
+  documented shapes, since no recording exists yet; each file's header says
+  so. Their helpers (the adapters built by `provider_at` against local
+  servers, the gateway over them, and the checks that nothing secret leaves
+  it) are a shared test module, `server_adapters`. Beside the cases of Step 1,
+  they cover a chain that falls back from Groq to Deepgram on both sides and
+  from Groq to Gemini for speech to text, Deepgram's language detection, key
+  terms and timings, Gemini's PCM, instructions, key terms and word timings,
+  what each adapter refuses before a call, and that no key, prompt term,
+  text, provider message or provider address is in an answer, a header or a
+  log line. The live-run scripts keep the checks of Step 2 and add, at no
+  cost or a request each: for Deepgram, FLAC among the formats and a speed of
+  2.0 refused without a call; for Gemini, the fallback of a chain whose first
+  target has a key Google rejects (which shows the form of Google's answer
+  to a wrong key through the gateway), a prompt with word timings and MP3,
+  both refused without a call, and its languages sent as bare codes.
+  `openai_sdk.py` also gains `--pause SECONDS`, a wait before each check, for
+  the free tier's rate limits. One Deepgram run makes 16 requests (one with a
+  rejected key) and one Gemini run 12 (one with a rejected key);
+  `scripts/e2e/README.md` gives the steps. The Groq checks of the script are
+  unchanged but for a shared helper. Running the script again (Step 3) needs
+  a Groq key, so it is the owner's to do with the live runs of Step 5; the
+  offline Groq end-to-end tests pass with the rest. The commit of Step 5
+  waits for those runs.
 
 ## Decisions
 

@@ -4,14 +4,23 @@ The client is used as an OpenAI user would use it: only the base URL and the
 key differ. Each check prints one line. The script stops at the first
 rate-limit answer and exits with 1 if any check failed. No key is printed.
 
+The checks of the gateway in front of Groq are in this file; those of the
+gateway in front of Deepgram and of the Gemini API are in checks_deepgram.py
+and checks_gemini.py, which use the helpers of this file. `--provider` says
+which set to run, and must match the configuration the gateway was started
+with (gateway.toml, deepgram.toml or gemini.toml).
+
 Environment:
   SPEAKMUX_E2E_BASE_URL     default http://127.0.0.1:8471/v1
   SPEAKMUX_E2E_GATEWAY_KEY  a gateway key, required
 """
 
+import argparse
+import importlib
 import os
 import struct
 import sys
+import time
 from pathlib import Path
 
 import openai
@@ -40,6 +49,11 @@ class Failed(Exception):
 def require(condition, what):
     if not condition:
         raise Failed(what)
+
+
+def has_letters(text, first, last):
+    """Whether `text` has a letter from `first` to `last`, such as a Devanagari one."""
+    return any(first <= letter <= last for letter in text)
 
 
 def wav(data):
@@ -113,7 +127,7 @@ def as_text(client):
 
 def language_hint(client):
     text = transcribe(client, WHISPER, "hi-weather.wav", language="hi").parse().text
-    require(any("\u0900" <= letter <= "\u097f" for letter in text), "not in Devanagari")
+    require(has_letters(text, "\u0900", "\u097f"), "not in Devanagari")
     return f"{len(text)} characters in Devanagari"
 
 
@@ -301,17 +315,48 @@ def require_gateway(client):
         sys.exit("the server at the base URL is not speakmux")
 
 
+def checks_of(provider):
+    """The checks for the gateway in front of `provider`."""
+    if provider == "groq":
+        return CHECKS
+    module = importlib.import_module(f"checks_{provider}")
+    # The checks use the helpers of this file, which is passed to them.
+    return module.checks(sys.modules[__name__])
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument(
+        "--provider",
+        choices=["groq", "deepgram", "gemini"],
+        default="groq",
+        help="the provider the gateway was started for (default: groq)",
+    )
+    parser.add_argument(
+        "--pause",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="a wait before each check, to stay under a rate limit (default: 0)",
+    )
+    return parser.parse_args()
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    options = arguments()
     key = os.environ.get("SPEAKMUX_E2E_GATEWAY_KEY")
     if not key:
         sys.exit("SPEAKMUX_E2E_GATEWAY_KEY is not set")
     base_url = os.environ.get("SPEAKMUX_E2E_BASE_URL", "http://127.0.0.1:8471/v1")
     # No automatic retry: a check is one request, and a rate limit stops the run.
     client = OpenAI(base_url=base_url, api_key=key, max_retries=0, timeout=90)
-    print(f"openai {openai.__version__}, {base_url}")
+    print(f"openai {openai.__version__}, {base_url}, {options.provider}")
     require_gateway(client)
-    results = [run(client, name, check) for name, check in CHECKS]
+    results = []
+    for name, check in checks_of(options.provider):
+        time.sleep(options.pause)
+        results.append(run(client, name, check))
     print(f"{sum(results)} of {len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
 
