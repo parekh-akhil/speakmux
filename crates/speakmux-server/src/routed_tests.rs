@@ -45,8 +45,10 @@ fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
     let state = AppState::new(chains, BTreeMap::new(), None, config, 1024);
     let find = |sent| Route::find(&state, "listen", sent, Request::Transcription);
 
-    let error = find(Some("ar")).err().unwrap();
+    let answer = find(Some("ar")).err().unwrap();
 
-    assert_eq!(error, ApiError::new(Code::ChainExhausted, NO_CHAIN));
+    let expected = ApiError::new(Code::ChainExhausted, NO_CHAIN).into_response();
+    assert_eq!(answer.status(), expected.status());
+    assert_eq!(answer.headers()[headers::LANGUAGE], "ar");
     assert!(find(Some("hi")).is_ok());
 }

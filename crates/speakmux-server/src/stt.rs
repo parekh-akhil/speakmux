@@ -66,7 +66,7 @@ use speakmux_core::speech::{SttRequest, Transcript};
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::routed::{self, Route};
+use crate::routed::Route;
 
 /// The path of the endpoint.
 pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
@@ -83,7 +83,7 @@ pub(crate) async fn transcriptions(
     let sent = upload.language.as_deref();
     let route = match Route::find(&state, &upload.model, sent, Request::Transcription) {
         Ok(route) => route,
-        Err(error) => return routed::unrouted(&upload.model, error),
+        Err(answer) => return answer,
     };
     let request = SttRequest {
         model: upload.model.clone(),

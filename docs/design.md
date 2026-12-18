@@ -231,14 +231,17 @@ to another provider.
 
 Health and measured latency are kept per chain, in memory.
 
-Planned and not built yet: a chain may define per-language variants (`en`, `hi`, `gu`, default).
-For STT a chain may enable the language retry carried over from the owner's earlier private speech
-service: when the detected language is outside the configured set, the clip is re-run forced to
-each configured language and the most confident result is kept. The retry runs inside one step,
-against the same model, and counts against that step's deadline. It is allowed only on a model
-whose manifest marks confidence score and language auto-detect as `done`; enabling it elsewhere is
-a config error at start **(call)**. Confidence is therefore an optional field of the STT result,
-never compared across providers.
+A chain may send a language to another chain: `[chains.<name>.languages]` maps a language code
+to the chain that runs it, one hop only, and a request without a known language stays on the
+chain it named. See [configuration.md](configuration.md#voices-and-languages) and
+[decision record 0007](adr/0007-voices-and-languages.md).
+
+Planned and not built yet: for STT a chain may enable a language retry: when the detected language
+is outside the configured set, the clip is re-run forced to each configured language and the most
+confident result is kept. The retry runs inside one step, against the same model, and counts against
+that step's deadline. It is allowed only on a model whose manifest marks confidence score and
+language auto-detect as `done`; enabling it elsewhere is a config error at start **(call)**.
+Confidence is therefore an optional field of the STT result, never compared across providers.
 
 ### 5.4 Configuration and storage
 
@@ -466,8 +469,9 @@ The implementation plan should be written per milestone; each ends with CI green
    - 2c (done): limits and chunking, the HTTP server, the public API, and the end-to-end run that
      lets a capability reach `done`. [Plan](plans/2026-12-14-m2c-server-and-public-api.md),
      [decision record 0006](adr/0006-http-server-and-public-api.md).
-   - 2d (next): voice aliases, per-language chain variants and language detection from the script of
-     the text (section 5.1).
+   - 2d (done): voice aliases, chains for a language and language detection from the script of
+     the text (section 5.1). [Plan](plans/2026-12-16-m2d-voices-and-languages.md),
+     [decision record 0007](adr/0007-voices-and-languages.md).
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built
    on them.

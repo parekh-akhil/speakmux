@@ -343,7 +343,9 @@ For a chain it holds the voices of each target:
 - `aliases` holds the names of the [voice aliases](configuration.md#voices) that have a voice, for any
   language, on at least one target a request to the model can reach, in the order of the names. For a
   chain that includes the targets of the chains in its `languages`, which `data` does not list. It is
-  empty when there is none, and while `[voices]` has `enabled = false`.
+  empty when there is none, and while `[voices]` has `enabled = false`. Every client with a gateway
+  key can read these names, so an alias name is not a place for a secret; `speakmux check-config`
+  hides a name that looks like one only because its report may be shared.
 - The lists are read once, when the gateway starts. An empty list means that the provider names no
   voices, or could not be asked. The gateway then does not check the voice of a request, and the
   provider decides. An alias that has no voice for such a target is still refused there, because the

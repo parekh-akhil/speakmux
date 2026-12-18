@@ -87,12 +87,18 @@ def voices(client):
     return f"{len(ids)} voices"
 
 
+def answered_by(raw, model):
+    """Whether `model`, a `provider/model`, answered: the header names the model alone."""
+    provider = raw.headers.get("x-speakmux-provider")
+    return f"{provider}/{raw.headers.get('x-speakmux-model')}" == model
+
+
 def weather(model):
     def check(client):
         raw = transcribe(client, model, "en-weather.wav")
         text = raw.parse().text
         require("mumbai" in text.lower(), "the transcript does not name the city")
-        require(raw.headers["x-speakmux-model"] in model, "another model answered")
+        require(answered_by(raw, model), "another model answered")
         return text.strip()
 
     return check
@@ -168,7 +174,7 @@ def voiced(voice, text, model, language):
     def check(client):
         raw = speak(client, "speak", voice, text)
         _, _, _, seconds = wav(raw.content)
-        require(raw.headers["x-speakmux-model"] in model, "another model answered")
+        require(answered_by(raw, model), "another model answered")
         require(raw.headers["x-speakmux-language"] == language, "another language was used")
         require(seconds > 0.5, "the audio is too short")
         return f"{raw.headers['x-speakmux-attempts']}, {seconds:.1f} s"

@@ -81,7 +81,7 @@ use self::fields::Payload;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
 use crate::headers;
-use crate::routed::{self, Route};
+use crate::routed::Route;
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
@@ -110,7 +110,7 @@ pub(crate) async fn speech(
     let text = Request::Speech(&spoken.input);
     let route = match Route::find(&state, &spoken.model, sent, text) {
         Ok(route) => route,
-        Err(error) => return routed::unrouted(&spoken.model, error),
+        Err(answer) => return answer,
     };
     let defaulted = spoken.voice.is_none();
     let default_voice = || route.default_voice().map(str::to_owned);

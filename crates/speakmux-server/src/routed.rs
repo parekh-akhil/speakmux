@@ -34,20 +34,22 @@ impl<'r> Route<'r> {
     ///
     /// # Errors
     ///
-    /// What [`model::chain`] returns for a model that cannot serve the
-    /// request, and `chain_exhausted` for a chain of `languages` the server
-    /// does not hold, which the checks of the configuration rule out.
+    /// The answer to give: what [`model::chain`] returns for a model that
+    /// cannot serve the request, with nothing routed, and `chain_exhausted`
+    /// for a chain of `languages` the server does not hold, which the checks
+    /// of the configuration rule out. That answer says the language of the
+    /// request, as every answer after the choice of a language does.
     pub(crate) fn find(
         state: &'r AppState,
         model: &'r str,
         sent: Option<&'r str>,
         request: Request<'_>,
-    ) -> Result<Self, ApiError> {
+    ) -> Result<Self, Response> {
         let kind = match request {
             Request::Speech(_) => ChainKind::Tts,
             Request::Transcription => ChainKind::Stt,
         };
-        let named = model::chain(state, model, kind)?;
+        let named = model::chain(state, model, kind).map_err(|error| unrouted(model, error))?;
         let config = state.config();
         let settings = match config.chains.get(model) {
             Some(chain) => Named::Chain(model, chain),
@@ -58,9 +60,11 @@ impl<'r> Route<'r> {
         });
         let chain = if choice.chain == model {
             named
+        } else if let Some(chosen) = state.chain(choice.chain) {
+            chosen
         } else {
-            let chosen = state.chain(choice.chain);
-            chosen.ok_or_else(|| not_built(choice.chain))?
+            let answer = not_built(choice.chain).into_response();
+            return Err(said(model, &choice, answer, &[]));
         };
         Ok(Self {
             model,
@@ -118,22 +122,29 @@ impl<'r> Route<'r> {
         self.said(answer.into_response(), &[])
     }
 
-    /// `response` with the language of the request in its header, when it
-    /// may be shown, and, for the log, what the request was routed to: there
-    /// a known language that may not be shown is [`HIDDEN_LANGUAGE`].
+    /// `response` with the language of the request and what the log keeps
+    /// of its route; see [`said`].
     fn said(&self, response: Response, attempts: &[Attempt]) -> Response {
-        let known = self.language();
-        let shown = known.and_then(|language| language.shown());
-        let mut response = headers::language(response, shown);
-        let routing = Routing {
-            model: self.model.to_owned(),
-            language: known.map(|_| shown.unwrap_or(HIDDEN_LANGUAGE).to_owned()),
-            chain: (self.choice.chain != self.model).then(|| self.choice.chain.to_owned()),
-            attempts: attempts.to_vec(),
-        };
-        log::keep(&mut response, routing);
-        response
+        said(self.model, &self.choice, response, attempts)
     }
+}
+
+/// `response` with the language of a request that named `model` and was
+/// routed by `choice` in its header, when it may be shown, and, for the log,
+/// what the request was routed to: there a known language that may not be
+/// shown is [`HIDDEN_LANGUAGE`].
+fn said(model: &str, choice: &Choice<'_>, response: Response, attempts: &[Attempt]) -> Response {
+    let known = choice.language;
+    let shown = known.and_then(|language| language.shown());
+    let mut response = headers::language(response, shown);
+    let routing = Routing {
+        model: model.to_owned(),
+        language: known.map(|_| shown.unwrap_or(HIDDEN_LANGUAGE).to_owned()),
+        chain: (choice.chain != model).then(|| choice.chain.to_owned()),
+        attempts: attempts.to_vec(),
+    };
+    log::keep(&mut response, routing);
+    response
 }
 
 /// The answer when the configuration names a chain, `name`, that was not

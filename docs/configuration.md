@@ -529,7 +529,9 @@ you set `listen` to another address:
    request, and with `max_connections` clients doing it at once, `max_connections` times that. Clients
    without a key cannot use this: their bodies are not kept. Finding the language of a text to speak reads
    the whole text once, so its time grows with the length of the text: 25 MiB of Hindi text took
-   about a tenth of a second in a release build when it was measured, and Latin text less.
+   about a tenth of a second in a release build when it was measured, and Latin text less. That
+   time is spent on one of the server's worker threads, which answers no other request meanwhile;
+   a lower `max_request_bytes` bounds it too.
 5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
 
@@ -656,8 +658,8 @@ What the report shows:
   key. This is a guess from the shape of the text: a random key made of short runs joined by `-` or
   `_` is printed all the same, and a real voice with a long word, such as
   `en-US-AvaMultilingualNeural`, is not. A chain's `default_voice` that is an alias follows the rule
-  for an alias name. A language code is printed as written, because the file is
-  checked for its form.
+  for an alias name. A language code is printed as written, because the file is checked for its
+  form.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its
   provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
   a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
@@ -667,8 +669,9 @@ What the report shows:
   - A chain's `default_voice` is an alias that has no voice for one of its targets. The line names
     the chain and the target. A chain of its `languages` that has no `default_voice` of its own is
     spoken with this one, so its targets are checked too. A `default_voice` that is no alias is
-    taken for a voice of the provider and is not checked, and no alias is checked while `[voices]`
-    is switched off.
+    taken for a voice of the provider and is not checked. While `[voices]` is switched off no alias
+    is checked; a `default_voice` that names an alias is warned of instead, because a request with
+    no `voice` then sends that name to the providers as a voice.
   - A chain named in the `languages` of another chain, whose models all list languages and none of
     them fits the language it is named for. The chain would refuse every request in that language.
   - The same for a chain's own `default_language`, when its `languages` name no chain for that

@@ -393,3 +393,7 @@ mod gateway_tests;
 #[cfg(test)]
 #[path = "report_voices_tests.rs"]
 mod voices_tests;
+
+#[cfg(test)]
+#[path = "report_voice_warning_tests.rs"]
+mod voice_warning_tests;

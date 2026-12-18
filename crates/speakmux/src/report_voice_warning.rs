@@ -36,20 +36,19 @@ pub(super) fn voices_and_languages(config: &Config) -> Vec<String> {
 /// One warning for each target that the alias `chain` has as its
 /// `default_voice` has no voice for. The targets are those of `chain` and of
 /// the chains of its `languages` that have no default voice of their own,
-/// which then speak with this one. None when `default_voice` is no alias or
-/// `[voices]` is off.
+/// which then speak with this one. None when `default_voice` is no alias.
+/// With `[voices]` off, one warning that the alias name is sent to the
+/// providers as it is written.
 fn default_voice(name: &str, chain: &ChainConfig, config: &Config) -> Vec<String> {
     let Some(voice) = chain.default_voice.as_deref() else {
         return Vec::new();
     };
-    let Some(alias) = config
-        .voices
-        .aliases
-        .get(voice)
-        .filter(|_| config.voices.enabled)
-    else {
+    let Some(alias) = config.voices.aliases.get(voice) else {
         return Vec::new();
     };
+    if !config.voices.enabled {
+        return vec![aliases_off(name, voice)];
+    }
     let reached = chain
         .languages
         .iter()
@@ -68,6 +67,14 @@ fn default_voice(name: &str, chain: &ChainConfig, config: &Config) -> Vec<String
         }
     }
     warnings
+}
+
+fn aliases_off(chain: &str, voice: &str) -> String {
+    format!(
+        "Warning: chain `{chain}`: its `default_voice` is the voice alias {}, but `[voices]` is \
+         off: a request with no `voice` sends that name to the providers as a voice.",
+        quoted_name(voice)
+    )
 }
 
 fn no_voice(chain: &str, voice: &str, target: &TargetRef, via: Option<&String>) -> String {

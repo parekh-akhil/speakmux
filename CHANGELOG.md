@@ -28,9 +28,10 @@ not built.
   `X-Speakmux-Language`, and the log line names it and the chain that ran when another chain than
   the one in the request ran it.
 - `speakmux check-config` shows the aliases, the language settings and each chain's defaults and
-  `languages`. It warns of a `default_voice` alias with no voice for a target of its chain, and of a
-  chain or a `default_language` whose models list no fitting language. `speakmux serve` warns at start of a voice an alias
-  names that its target's provider does not list.
+  `languages`. It warns of a `default_voice` alias with no voice for a target of its chain, of a
+  `default_voice` that names an alias while aliases are off, and of a chain or a `default_language`
+  whose models list no fitting language. `speakmux serve` warns at start of a voice an alias names
+  that its target's provider does not list.
 - Decision record 0007: voices and languages. It is accepted, and states the rules as they are built.
 - The gateway server, the crate `speakmux-server`, and the command `speakmux serve` that runs it. It
   answers `POST /v1/audio/transcriptions`, `POST /v1/audio/speech`, `GET /v1/models`,

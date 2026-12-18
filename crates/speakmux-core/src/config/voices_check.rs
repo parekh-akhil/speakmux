@@ -97,27 +97,9 @@ fn voices_of(raw: &Spanned<RawVoice>, out: &mut Findings) -> Option<Voices> {
         RawVoice::ByLanguage(table) => table,
     };
     let default = table.iter().find(|(key, _)| key.get_ref() == DEFAULT);
-    let miscased: Vec<_> = table
-        .iter()
-        .filter(|(key, _)| is_default_in_another_case(key))
-        .collect();
-    for (key, written) in &miscased {
-        // Its voice is checked all the same, as that of any other key.
-        voice_of(written, out);
-        if default.is_some() {
-            out.push(
-                key.span().start,
-                ConfigErrorKind::Duplicate,
-                format!("`{DEFAULT}` is written twice, in another case; the key is `{DEFAULT}`"),
-            );
-        }
-    }
+    let miscased = miscased_defaults(table, default.is_some(), out);
     if default.is_none() {
-        out.push(
-            at,
-            ConfigErrorKind::MissingKey,
-            no_default(!miscased.is_empty()),
-        );
+        out.push(at, ConfigErrorKind::MissingKey, no_default(miscased));
     }
     let default = default.and_then(|(_, written)| voice_of(written, out));
     let others = table
@@ -134,6 +116,32 @@ fn voices_of(raw: &Spanned<RawVoice>, out: &mut Findings) -> Option<Voices> {
         default: default?,
         languages,
     })
+}
+
+/// Checks each key of `table` that is `default` in another case: its voice
+/// as that of any other key, and, when `table` also has `default`
+/// (`has_default`), that it is written twice. Whether there is such a key.
+fn miscased_defaults(
+    table: &BTreeMap<Spanned<String>, Spanned<String>>,
+    has_default: bool,
+    out: &mut Findings,
+) -> bool {
+    let mut any = false;
+    for (key, written) in table
+        .iter()
+        .filter(|(key, _)| is_default_in_another_case(key))
+    {
+        any = true;
+        voice_of(written, out);
+        if has_default {
+            out.push(
+                key.span().start,
+                ConfigErrorKind::Duplicate,
+                format!("`{DEFAULT}` is written twice, in another case; the key is `{DEFAULT}`"),
+            );
+        }
+    }
+    any
 }
 
 /// The message for a table of voices without `default`.

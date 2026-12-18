@@ -13,10 +13,11 @@
 //! in no entry.
 //!
 //! The entries are sorted and do not overlap, which `lookup` relies on. When
-//! the toolchain brings a newer Unicode, a test of this file fails at the
-//! first code point where the flag and `is_alphabetic` differ; make the table
-//! again from the `Scripts.txt` of that version, cutting its ranges where
-//! `is_alphabetic` changes, and name the version above.
+//! the toolchain brings another Unicode version, a test of this file fails,
+//! even where no flag changes, since a new version may add letters to these
+//! scripts outside the ranges below; make the table again from the
+//! `Scripts.txt` of that version, cutting its ranges where `is_alphabetic`
+//! changes, and name the version above and in the test.
 
 use crate::config::Script;
 
@@ -306,6 +307,19 @@ mod tests {
             assert!(pair[0].1 < pair[1].0, "{:04X}", pair[1].0);
         }
         assert!(RANGES.last().is_some_and(|last| last.0 <= last.1));
+    }
+
+    /// The table is of the Unicode version of the toolchain. A newer one may
+    /// add letters to these scripts outside its ranges, which no other test
+    /// would notice: they would count only in the total of letters.
+    #[test]
+    fn the_table_is_of_the_unicode_version_of_the_toolchain() {
+        assert_eq!(
+            char::UNICODE_VERSION,
+            (18, 0, 0),
+            "the Unicode version of the toolchain differs from the one of the table; \
+             make the table again (see the top of script_table.rs)"
+        );
     }
 
     /// The flag of each entry is what `char::is_alphabetic` says for every
