@@ -39,7 +39,7 @@ fn a_provider_kind_that_no_adapter_has_is_an_error_at_its_entry() {
         ran.errors(),
         [
             "unknown_kind.toml:1:12: provider `mystery`: no adapter has the kind `mystery`; \
-             the known kinds are `deepgram`, `groq`, `openai_compatible`",
+             the known kinds are `deepgram`, `gemini`, `groq`, `openai_compatible`",
             "unknown_kind.toml:4:12: provider `local`: kind `openai_compatible` needs a \
              `base_url`",
         ]

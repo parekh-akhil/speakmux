@@ -90,7 +90,7 @@ fn authorization_is(expected: &'static str) -> impl Fn(&Request) -> bool {
     }
 }
 
-/// Both sides of `built`: every kind of today serves both.
+/// Both sides of `built`.
 fn assert_both_sides(built: &Built) {
     assert!(built.stt.is_some());
     assert!(built.tts.is_some());
@@ -98,7 +98,7 @@ fn assert_both_sides(built: &Built) {
 
 #[test]
 fn kinds_lists_the_table() {
-    assert_eq!(kinds(), ["deepgram", "groq", "openai_compatible"]);
+    assert_eq!(kinds(), ["deepgram", "gemini", "groq", "openai_compatible"]);
 }
 
 #[test]
@@ -108,6 +108,9 @@ fn each_kind_builds() {
     assert_both_sides(&build("groq", None, context()).unwrap());
     assert_both_sides(&build("openai_compatible", Some(&base_url), context()).unwrap());
     assert_both_sides(&build("deepgram", None, context()).unwrap());
+    let gemini = build("gemini", None, context()).unwrap();
+    assert!(gemini.stt.is_some());
+    assert!(gemini.tts.is_none());
 }
 
 #[test]

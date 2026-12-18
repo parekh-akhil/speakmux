@@ -9,6 +9,7 @@
 | Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [Gemini API](https://ai.google.dev) | Free (Free tier) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -17,6 +18,7 @@
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [Gemini API](https://ai.google.dev) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -25,6 +27,7 @@
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
+| [Gemini API](https://ai.google.dev) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
@@ -32,6 +35,7 @@
 
 - deepgram · stt · nova-3 (untested)
 - deepgram · tts · aura-2 (untested)
+- gemini · stt · gemini-3.5-transcribe (untested)
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
@@ -65,6 +69,24 @@
 - deepgram · tts.speed: Built: a speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Deepgram says speed is not yet supported in all languages. No live call has been made.
 - deepgram · tts.synthesis: Built: POST /v1/speak with {"text": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Checked against hand-written answers only; no live call has been made.
 - deepgram · tts.voices: Built: the 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. No live call has been made.
+- gemini · common.cost_estimate: Google prices speech per million audio tokens, a unit the manifest has no field for yet; decided in milestone 5.
+- gemini · common.docs_page: Not written yet.
+- gemini · common.error_mapping: Built from Google's errors page for the Interactions endpoint: 401 and 403 are auth errors, as is a 400 that names API_KEY_INVALID (the older endpoint's form); 402 and 429 quota; 413 too large; other 400, 404 and 422 invalid requests; the rest upstream errors. No live call has been made.
+- gemini · common.live_test: Not written yet.
+- gemini · common.multi_credential: Built in the gateway, in a later milestone.
+- gemini · common.outbound_proxy: Built in the gateway, in a later milestone.
+- gemini · common.passthrough: Built in the gateway, in a later milestone.
+- gemini · common.quota_detection: Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none.
+- gemini · common.recorded_tests: No answer has been recorded yet.
+- gemini · stt.confidence: Google's documentation shows no confidence in the answer, so none is returned.
+- gemini · stt.language_detect: Gemini finds the language when none is sent, but its documentation shows no detected language in the answer, so none is returned.
+- gemini · stt.language_hint: Built: the request's language is sent unchanged in transcription_config.language_codes. Google lists region tags such as hi-IN; whether a bare code such as hi is taken is to be seen on the live run.
+- gemini · stt.max_clip: Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies.
+- gemini · stt.prompt: Built: the prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. No live call has been made.
+- gemini · stt.sync: Built: one clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Checked against hand-written answers only; no live call has been made, and Google's transcription page shows the Files API only.
+- gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments is refused before anything is sent.
+- gemini · stt.word_timestamps: Built: mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows (its API reference puts the field beside mode); words come from the word_info annotations. No live call has been made.
+- gemini · tts: Not built yet: speech through the Gemini speech models comes in the next step of milestone 3.
 - groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.

@@ -94,6 +94,23 @@ on the live run". These facts changed the plan:
   checks against hand-written answers, so the fields they name (`language`, `keyterm`, `speed`) are
   checked before any live call. The commit message says what is there now:
   `feat(providers): Deepgram manifest, live tests and page`.
+- **Gemini's manifest and kind come with Task 6**, as Deepgram's came with Task 3: the kind
+  `gemini` serves speech to text only and the manifest's `[tts]` gives the reason until Task 7.
+  `check-manifests` prints `4 manifests ok` from Task 6 on.
+- **Gemini speech to text (Task 6).** `stt.verbose` is `unsupported` from Task 6 on, with the
+  generated `unsupported_stt_verbose` test, which needs no recording; the conformance call that
+  generates it lists no `cap` entries until the owner's recording run. A clip of raw PCM is refused
+  before sending with `UnsupportedFormat`, as for Deepgram: Gemini would need its rate and channels,
+  and no live call has checked them. MP3 is sent as `audio/mp3` and MPEG-4 audio as `audio/m4a`,
+  the names in the API reference's list. An empty language counts as none, and `generation_config`
+  is left out when it would be empty. A prompt whose parts are all empty has no terms, so it may go
+  with word timings. An interaction whose status is not `completed` is `Upstream` (status 200); one
+  with no status, or that cannot be read, is `InvalidResponse`. The text parts of every
+  `model_output` step are joined with nothing between them. The body is written into a buffer sized
+  from the start for the clip's base64 and every string of the request escaped at most, and the
+  base64 is written straight into it, so it is made once and the buffer never grows. The
+  manifest's languages are the region tags of Google's transcription page; the gateway compares
+  the first part of a code, so a request for `hi` passes its check.
 
 ## Decisions
 

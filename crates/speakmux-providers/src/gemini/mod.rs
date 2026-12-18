@@ -1,0 +1,127 @@
+//! Gemini: speech to text and speech over the Gemini API's Interactions
+//! endpoint.
+//!
+//! The Gemini API does not speak the OpenAI audio format, so this adapter has
+//! code of its own. Both sides are `POST <base URL>/interactions` with a JSON
+//! body. A clip goes inline in that body, in base64; speech comes back in
+//! base64 inside the JSON answer. The key goes in the `x-goog-api-key`
+//! header and never in the URL. Every request sets `"store": false`, so
+//! Google is not asked to keep the request and its answer. The Files API,
+//! Vertex AI, the older `generateContent` endpoint and the Live API are not
+//! used.
+//!
+//! Where Google's guide pages and its API reference name a field
+//! differently, the adapter follows the guide pages, read on 2026-12-18; the
+//! module of each side says which fields those are.
+
+mod error;
+mod interaction;
+mod stt;
+#[cfg(test)]
+mod tests;
+mod transcript;
+
+use bytes::Bytes;
+use reqwest::header::{CONTENT_TYPE, HeaderName};
+use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
+use url::Url;
+
+use crate::upstream;
+
+/// The base URL of the Gemini API.
+pub const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
+
+/// The header that carries the key.
+const KEY_HEADER: HeaderName = HeaderName::from_static("x-goog-api-key");
+
+/// The media type of every request body.
+const JSON: &str = "application/json";
+
+/// A provider that talks to the Gemini API.
+pub struct Gemini {
+    interactions: Url,
+    context: ProviderContext,
+}
+
+/// Builds the provider that talks to the Gemini API at [`BASE_URL`].
+///
+/// `context` holds the HTTP client and the Gemini API key.
+///
+/// # Errors
+///
+/// Returns an [`ErrorKind::InvalidRequest`] error when [`BASE_URL`] cannot be
+/// read as a URL. The constant is a valid URL, and a test holds it to that,
+/// so the error does not arise; it is returned because nothing in this crate
+/// may panic.
+pub fn provider(context: ProviderContext) -> Result<Gemini, ProviderError> {
+    let base_url = Url::parse(BASE_URL).map_err(|_| {
+        ProviderError::new(
+            ErrorKind::InvalidRequest,
+            "the Gemini API's base URL is not a URL",
+        )
+    })?;
+    Ok(provider_at(base_url, context))
+}
+
+/// Builds the Gemini provider for another base URL than [`BASE_URL`]: a
+/// local server that replays answers, or one that passes requests on to
+/// Google and keeps the answers.
+///
+/// `base_url` is the part of the address before `/interactions`. It may end
+/// with a `/` or not, and a query on it is kept. The key in `context` must
+/// not be empty and may hold visible ASCII characters, with spaces and tabs
+/// between them; a request with any other key fails with an `Auth` error and
+/// is not sent.
+pub fn provider_at(base_url: Url, context: ProviderContext) -> Gemini {
+    let mut interactions = base_url.clone();
+    let base = base_url.path().trim_end_matches('/');
+    interactions.set_path(&format!("{base}/interactions"));
+    Gemini {
+        interactions,
+        context,
+    }
+}
+
+impl Gemini {
+    /// Sends `body`, a JSON document, to the Interactions endpoint with the
+    /// key, and reads the whole answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `Auth` error, before anything is sent, when the key is
+    /// empty or cannot be a header value, a `Timeout` or `Transport` error
+    /// when no answer arrives or it cannot be read, and the error for its
+    /// status when the answer is not a success.
+    async fn send(&self, body: Vec<u8>) -> Result<Answer, ProviderError> {
+        let credential = self.context.credential.expose();
+        let key = upstream::header_value("", credential)?;
+        let response = self
+            .context
+            .http
+            .post(self.interactions.clone())
+            .header(KEY_HEADER, key)
+            .header(CONTENT_TYPE, JSON)
+            .body(body)
+            .send()
+            .await
+            .map_err(|failure| upstream::from_send(&failure))?;
+        let status = response.status().as_u16();
+        let success = response.status().is_success();
+        let headers = response.headers().clone();
+        let body = response.bytes().await;
+        if !success {
+            let body = body.unwrap_or_default();
+            return Err(error::from_status(status, &headers, &body, credential));
+        }
+        Ok(Answer {
+            status,
+            body: body.map_err(|failure| upstream::from_send(&failure))?,
+        })
+    }
+}
+
+/// A successful answer, read to its end.
+struct Answer {
+    status: u16,
+    body: Bytes,
+}

@@ -34,7 +34,7 @@ use speakmux_core::speech::{ProviderContext, ProviderError, SttProvider, TtsProv
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, groq};
+use crate::{deepgram, gemini, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{direct_models, lists, manifest, models};
@@ -97,6 +97,20 @@ const TABLE: &[Kind] = &[
         sides: Sides::BOTH,
         manifest: include_str!("deepgram/provider.toml"),
         builder: Builder::Fixed(|context| Ok(Built::both(deepgram::provider(context)?))),
+    },
+    Kind {
+        name: "gemini",
+        sides: Sides {
+            stt: true,
+            tts: false,
+        },
+        manifest: include_str!("gemini/provider.toml"),
+        builder: Builder::Fixed(|context| {
+            Ok(Built {
+                stt: Some(Arc::new(gemini::provider(context)?)),
+                tts: None,
+            })
+        }),
     },
     Kind {
         name: "groq",
