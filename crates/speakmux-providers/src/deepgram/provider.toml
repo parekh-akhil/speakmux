@@ -1,5 +1,5 @@
-# Deepgram, through an adapter of its own: speech to text with Nova-3 over
-# Deepgram's REST API. Nothing has been called live yet, so every capability
+# Deepgram, through an adapter of its own: speech to text with Nova-3 and
+# speech with Aura-2, over Deepgram's REST API. Nothing has been called live yet, so every capability
 # is "planned" and its note says what is built. The statuses change after
 # the first live run.
 
@@ -21,8 +21,15 @@ verbose = { status = "planned", note = "Built: utterances=true is sent, and each
 confidence = { status = "planned", note = "Built: the confidence of the first alternative, from 0 to 1. No live call has been made." }
 max_clip = { status = "planned", note = "Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies." }
 
-[tts]
-unsupported_reason = "Not built yet: speech through Aura-2 comes in the next step of milestone 3."
+[tts.capabilities]
+synthesis = { status = "planned", note = "Built: POST /v1/speak with {\"text\": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Checked against hand-written answers only; no live call has been made." }
+voices = { status = "planned", note = "Built: the 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. No live call has been made." }
+speed = { status = "planned", note = "Built: a speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Deepgram says speed is not yet supported in all languages. No live call has been made." }
+format_wav = { status = "planned", note = "Built: encoding=linear16&container=wav, 24000 Hz by Deepgram's default. No live call has been made." }
+format_pcm = { status = "planned", note = "Built: encoding=linear16&container=none&sample_rate=<rate>, at 8000, 16000, 24000, 32000 or 48000 Hz; any other rate is refused before anything is sent. No live call has been made." }
+format_mp3 = { status = "planned", note = "Built: encoding=mp3, at Deepgram's fixed 22050 Hz. No live call has been made." }
+format_opus = { status = "planned", note = "Built: encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. No live call has been made." }
+chunking = { status = "planned", note = "The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram." }
 
 [common.capabilities]
 error_mapping = { status = "planned", note = "Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made." }
@@ -64,3 +71,21 @@ languages = [
   "uk", "ur", "ug", "uz", "uz-UZ", "ve", "vi", "cy", "fy", "yo", "zu",
 ]
 price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-18" }
+
+# Aura-2's languages are those of its voices on
+# https://developers.deepgram.com/docs/tts-models, read on 2026-12-18; each
+# voice speaks one. max_chars is the limit of
+# https://developers.deepgram.com/reference/text-to-speech/speak-request.
+# output_formats is what the adapter asks Deepgram for; no live call has
+# returned any of them yet. The price is from https://deepgram.com/pricing,
+# read on 2026-12-18: $0.030 per 1,000 characters.
+
+[[models]]
+id = "aura-2"
+kind = "tts"
+group = "free"
+badge = "Signup credit"
+languages = ["en", "es", "nl", "fr", "de", "it", "ja"]
+max_chars = 2000
+output_formats = ["wav", "pcm", "mp3", "opus", "flac"]
+price = { amount = 30.0, unit = "usd_per_million_chars", as_of = "2026-12-18" }

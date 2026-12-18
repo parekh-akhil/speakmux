@@ -1,10 +1,12 @@
-//! Deepgram: Nova-3 speech to text over Deepgram's own REST API.
+//! Deepgram: Nova-3 speech to text and Aura-2 speech, over Deepgram's own
+//! REST API.
 //!
 //! Deepgram does not speak the OpenAI audio format, so this adapter has code
 //! of its own. A transcription is `POST <base URL>/listen`, with the clip as
 //! the raw request body, its media type as `Content-Type`, and every option
-//! in the query. The key goes as `Authorization: Token <key>`. Streaming and
-//! callbacks are not used.
+//! in the query. Speech is `POST <base URL>/speak`, with `{"text": ...}` as a
+//! JSON body and every option in the query. The key goes as
+//! `Authorization: Token <key>`. Streaming and callbacks are not used.
 //!
 //! Deepgram's query holds the terms of a prompt, so no error of this module
 //! repeats a URL: a failed send is reported in fixed words, as for every
@@ -15,9 +17,11 @@ mod stt;
 #[cfg(test)]
 mod tests;
 mod transcript;
+mod tts;
+mod voices;
 
 use bytes::Bytes;
-use reqwest::header::AUTHORIZATION;
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
 use url::Url;
 
@@ -32,6 +36,7 @@ const AUTH_SCHEME: &str = "Token ";
 /// A provider that talks to Deepgram.
 pub struct Deepgram {
     listen: Url,
+    speak: Url,
     context: ProviderContext,
 }
 
@@ -59,7 +64,7 @@ pub fn provider(context: ProviderContext) -> Result<Deepgram, ProviderError> {
 /// local server that replays answers, or one that passes requests on to
 /// Deepgram and keeps the answers.
 ///
-/// `base_url` is the part of the address before `/listen`. It may end with a
+/// `base_url` is the part of the address before `/listen` and `/speak`. It may end with a
 /// `/` or not, and a query on it is kept on every request, before the
 /// request's own options. The key in `context` must not be empty and may hold
 /// visible ASCII characters, with spaces and tabs between them; a request
@@ -67,6 +72,7 @@ pub fn provider(context: ProviderContext) -> Result<Deepgram, ProviderError> {
 pub fn provider_at(base_url: Url, context: ProviderContext) -> Deepgram {
     Deepgram {
         listen: endpoint(&base_url, "listen"),
+        speak: endpoint(&base_url, "speak"),
         context,
     }
 }
@@ -98,8 +104,13 @@ impl Deepgram {
             let body = body.unwrap_or_default();
             return Err(error::from_status(status, &headers, &body, credential));
         }
+        let content_type = headers
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
         Ok(Answer {
             status,
+            content_type,
             body: body.map_err(|failure| upstream::from_send(&failure))?,
         })
     }
@@ -117,5 +128,22 @@ fn endpoint(base_url: &Url, rest: &str) -> Url {
 /// A successful answer, read to its end.
 struct Answer {
     status: u16,
+    content_type: Option<String>,
     body: Bytes,
+}
+
+impl Answer {
+    /// Whether the answer says its body is JSON.
+    fn is_json(&self) -> bool {
+        let Some(content_type) = &self.content_type else {
+            return false;
+        };
+        let media_type = content_type
+            .split(';')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        media_type == "application/json" || media_type.ends_with("+json")
+    }
 }

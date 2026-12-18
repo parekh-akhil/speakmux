@@ -90,7 +90,7 @@ fn authorization_is(expected: &'static str) -> impl Fn(&Request) -> bool {
     }
 }
 
-/// Both sides of `built`.
+/// Both sides of `built`: every kind of today serves both.
 fn assert_both_sides(built: &Built) {
     assert!(built.stt.is_some());
     assert!(built.tts.is_some());
@@ -107,9 +107,7 @@ fn each_kind_builds() {
 
     assert_both_sides(&build("groq", None, context()).unwrap());
     assert_both_sides(&build("openai_compatible", Some(&base_url), context()).unwrap());
-    let deepgram = build("deepgram", None, context()).unwrap();
-    assert!(deepgram.stt.is_some());
-    assert!(deepgram.tts.is_none());
+    assert_both_sides(&build("deepgram", None, context()).unwrap());
 }
 
 #[test]

@@ -5,17 +5,19 @@
 mod answers;
 mod errors;
 mod stt;
+mod tts;
+mod voices;
 
 use bytes::Bytes;
 use serde_json::{Value, json};
 use speakmux_core::speech::{
-    AudioFormat, AudioInput, ProviderError, SttDetail, SttProvider, SttRequest,
+    AudioFormat, AudioInput, ProviderError, SttDetail, SttProvider, SttRequest, TtsRequest,
 };
 use speakmux_core::testkit::{Recording, ReplayServer, replay};
 
 use super::{Deepgram, provider_at};
 
-/// The start of a WAV file, used as the clip.
+/// The start of a WAV file, used as the clip and as synthesized audio.
 const WAV: &[u8] = b"RIFF\x24\x00\x00\x00WAVEfmt ";
 
 /// The key of the kit's test context.
@@ -59,6 +61,18 @@ fn stt_request() -> SttRequest {
         language: None,
         prompt: None,
         detail: SttDetail::Text,
+    }
+}
+
+fn tts_request() -> TtsRequest {
+    TtsRequest {
+        model: "aura-2".into(),
+        input: "Hello there.".into(),
+        voice: "thalia-en".into(),
+        language: None,
+        format: AudioFormat::Wav,
+        speed: None,
+        instructions: None,
     }
 }
 

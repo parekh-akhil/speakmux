@@ -94,17 +94,9 @@ struct Kind {
 const TABLE: &[Kind] = &[
     Kind {
         name: "deepgram",
-        sides: Sides {
-            stt: true,
-            tts: false,
-        },
+        sides: Sides::BOTH,
         manifest: include_str!("deepgram/provider.toml"),
-        builder: Builder::Fixed(|context| {
-            Ok(Built {
-                stt: Some(Arc::new(deepgram::provider(context)?)),
-                tts: None,
-            })
-        }),
+        builder: Builder::Fixed(|context| Ok(Built::both(deepgram::provider(context)?))),
     },
     Kind {
         name: "groq",

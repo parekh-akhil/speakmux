@@ -69,6 +69,14 @@ on the live run". These facts changed the plan:
 - **Deepgram speech to text and raw PCM (Task 3).** A clip of raw PCM is refused before it is
   sent, with `UnsupportedFormat`: Deepgram needs its encoding and rate in the query, and no live
   call has checked them. An empty language counts as none and asks for detection.
+- **Deepgram speech (Task 4).** Ogg (other than Opus in Ogg), WebM and MPEG-4 audio are refused
+  before sending with `UnsupportedCapability`, and PCM at a rate Deepgram does not take for
+  `linear16` with `UnsupportedFormat`. A model other than `aura-2` has no voice table, so it takes
+  any voice, joined to the model as for `aura-2`. A speed of exactly 1.0 is not sent; a speed
+  outside 0.7 to 1.5, or one that is not a number, is refused. Besides a JSON or empty answer, a
+  WAV request answered with something that is not a WAV file, and a PCM request answered with a
+  WAV file, are `InvalidResponse`. `aura-2` lists FLAC among its output formats, as the adapter
+  asks for it.
 
 ## Decisions
 

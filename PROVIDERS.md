@@ -16,7 +16,7 @@
 
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -31,6 +31,7 @@
 ## Models
 
 - deepgram · stt · nova-3 (untested)
+- deepgram · tts · aura-2 (untested)
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
@@ -57,7 +58,14 @@
 - deepgram · stt.sync: Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made.
 - deepgram · stt.verbose: Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made.
 - deepgram · stt.word_timestamps: Built: words come from the alternative's words, each as its punctuated_word. No live call has been made.
-- deepgram · tts: Not built yet: speech through Aura-2 comes in the next step of milestone 3.
+- deepgram · tts.chunking: The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram.
+- deepgram · tts.format_mp3: Built: encoding=mp3, at Deepgram's fixed 22050 Hz. No live call has been made.
+- deepgram · tts.format_opus: Built: encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. No live call has been made.
+- deepgram · tts.format_pcm: Built: encoding=linear16&container=none&sample_rate=<rate>, at 8000, 16000, 24000, 32000 or 48000 Hz; any other rate is refused before anything is sent. No live call has been made.
+- deepgram · tts.format_wav: Built: encoding=linear16&container=wav, 24000 Hz by Deepgram's default. No live call has been made.
+- deepgram · tts.speed: Built: a speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Deepgram says speed is not yet supported in all languages. No live call has been made.
+- deepgram · tts.synthesis: Built: POST /v1/speak with {"text": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Checked against hand-written answers only; no live call has been made.
+- deepgram · tts.voices: Built: the 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. No live call has been made.
 - groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.
