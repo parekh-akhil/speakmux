@@ -11,6 +11,7 @@ mod server_speech;
 
 use serde_json::json;
 use server_capture::capture;
+use server_common::Running;
 use server_heard::{ENGLISH, GUJARATI, Heard, chain, start};
 use server_replay::{form, post};
 use server_speech::say;
@@ -81,6 +82,30 @@ async fn the_line_has_the_language_and_the_chain_that_ran_when_it_is_another() {
     );
 }
 
+/// The answers to three speech requests with `language`, one answered, one
+/// refused by its target and one without a voice, and to a transcription
+/// with it.
+async fn asked_in(gateway: &Running, language: &str) -> Vec<reqwest::Response> {
+    let mut answers = Vec::new();
+    for (model, voice) in [
+        ("a/m", Some("zq-voice-marker")),
+        ("english", Some("zq-voice-marker")),
+        ("a/m", None),
+    ] {
+        let body = json!({ "model": model, "input": "zq-text-marker", "voice": voice,
+                           "language": language });
+        answers.push(say(gateway, &body).await);
+    }
+    answers.push(
+        post(
+            gateway,
+            form(&[("model", "listen"), ("language", language)]),
+        )
+        .await,
+    );
+    answers
+}
+
 /// A language that has not the form of a code is written as a stand-in, for
 /// a request that was answered, refused by the target and refused for its
 /// missing voice alike. No line and no answer has the voice or the text.
@@ -101,22 +126,7 @@ async fn a_language_that_may_be_a_secret_is_not_written() {
     let mut answers = Vec::new();
 
     for language in odd {
-        for (model, voice) in [
-            ("a/m", Some("zq-voice-marker")),
-            ("english", Some("zq-voice-marker")),
-            ("a/m", None),
-        ] {
-            let body = json!({ "model": model, "input": "zq-text-marker", "voice": voice,
-                               "language": language });
-            answers.push(say(&gateway, &body).await);
-        }
-        answers.push(
-            post(
-                &gateway,
-                form(&[("model", "listen"), ("language", language)]),
-            )
-            .await,
-        );
+        answers.extend(asked_in(&gateway, language).await);
     }
     gateway.stop().await.unwrap();
 

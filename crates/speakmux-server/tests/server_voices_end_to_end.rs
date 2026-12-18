@@ -119,33 +119,14 @@ async fn sent(provider: &MockServer) -> Vec<(String, String)> {
 async fn one_alias_and_one_chain_speak_two_languages() {
     let provider = speaking(std::time::Duration::ZERO).await;
     let gateway = gateway(&provider).await;
-    let narrator = json!({ "voice": "narrator" });
-
-    spoke(
-        say(&gateway, &request(ENGLISH, narrator.clone())).await,
-        ENGLISH_MODEL,
-        "en",
-    )
-    .await;
-    spoke(
-        say(&gateway, &request(ARABIC, narrator)).await,
-        ARABIC_MODEL,
-        "ar",
-    )
-    .await;
-    spoke(
-        say(&gateway, &request(ARABIC, json!({}))).await,
-        ARABIC_MODEL,
-        "ar",
-    )
-    .await;
-    let alloy = json!({ "voice": "alloy" });
-    spoke(
-        say(&gateway, &request(ENGLISH, alloy)).await,
-        ENGLISH_MODEL,
-        "en",
-    )
-    .await;
+    for (input, more, model, language) in [
+        (ENGLISH, json!({ "voice": "narrator" }), ENGLISH_MODEL, "en"),
+        (ARABIC, json!({ "voice": "narrator" }), ARABIC_MODEL, "ar"),
+        (ARABIC, json!({}), ARABIC_MODEL, "ar"),
+        (ENGLISH, json!({ "voice": "alloy" }), ENGLISH_MODEL, "en"),
+    ] {
+        spoke(say(&gateway, &request(input, more)).await, model, language).await;
+    }
 
     let hindi = say(&gateway, &request(HINDI, json!({ "voice": "narrator" }))).await;
     assert_eq!(header(&hindi, "x-speakmux-language").unwrap(), "hi");

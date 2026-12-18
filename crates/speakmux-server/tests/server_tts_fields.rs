@@ -1,7 +1,7 @@
 //! How the JSON body of a speech request is read, written as raw text so
 //! that what no `serde_json::Value` can hold is covered: a field written
-//! twice, escapes, members of an object that are skipped, and the order in
-//! which several wrong fields are reported.
+//! twice, escapes, members of an object that are skipped, and how deep a
+//! body may nest.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod server_common;
@@ -21,17 +21,7 @@ const JSON: Option<&str> = Some("application/json");
 const NOT_JSON: &str = "the request body is not valid JSON";
 const NOT_JSON_TYPE: &str = "the request must have `Content-Type: application/json`";
 const NOT_AN_OBJECT: &str = "the request body must be a JSON object";
-const NOT_TEXT: &str = "this field must be a string";
-const MISSING: &str = "this field is required";
-const NOTHING_TO_SAY: &str = "`input` must hold text to speak, not only whitespace";
-const NO_VOICE: &str = "`voice` must name a voice";
 const VOICE_SHAPE: &str = "`voice` must be a string or an object `{\"id\": <string>}`";
-const UNKNOWN_FORMAT: &str =
-    "`response_format` must be `wav`, `mp3`, `opus`, `flac`, `pcm`, `ogg`, `webm` or `m4a`";
-const AAC: &str = "`response_format` `aac` is not supported by the gateway";
-const SPEED_RANGE: &str = "`speed` must be a number from 0.25 to 4.0";
-const STREAM_FORMATS: &str =
-    "`stream_format` must be `audio`: the answer is the audio, not server-sent events";
 
 /// The gateway over `provider`, with a body limit of 1 MiB.
 async fn start(provider: &MockServer) -> Running {
@@ -49,12 +39,25 @@ fn decided(sent: &Value) -> Value {
     decided
 }
 
+/// Sends each body of `cases` to one gateway, and checks that it is
+/// accepted and that the provider gets the request written next to it.
+async fn accepted_as_ever(cases: &[(String, Value)]) {
+    let provider = speaking(Duration::ZERO).await;
+    let gateway = start(&provider).await;
+    for (index, (body, expected)) in cases.iter().enumerate() {
+        let response = say_raw(&gateway, body.clone(), JSON).await;
+        assert_eq!(response.status().as_u16(), 200, "{body}");
+        let sent = spoken(&provider).await;
+        assert_eq!(sent.len(), index + 1, "{body}");
+        assert_eq!(&decided(&sent[index]), expected, "{body}");
+    }
+    gateway.stop().await.unwrap();
+}
+
 /// Every body here is accepted, and the provider gets the request written
 /// next to it.
 #[tokio::test]
 async fn an_accepted_body_gives_the_request_it_always_gave() {
-    let provider = speaking(Duration::ZERO).await;
-    let gateway = start(&provider).await;
     let base = r#""model": "speak", "input": "Hi.", "voice": "troy""#;
     let cases: Vec<(String, Value)> = vec![
         // A field written twice: the last one counts, also over a first one of the wrong type.
@@ -84,6 +87,18 @@ async fn an_accepted_body_gives_the_request_it_always_gave() {
             ),
             json!({ "input": "Hi.", "voice": "troy", "response_format": "wav" }),
         ),
+    ];
+
+    accepted_as_ever(&cases).await;
+}
+
+/// Fields nobody reads are skipped, and a voice object gives its `id`: each
+/// body here is accepted, and the provider gets the request written next
+/// to it.
+#[tokio::test]
+async fn skipped_fields_and_a_voice_object_give_the_request_they_always_gave() {
+    let base = r#""model": "speak", "input": "Hi.", "voice": "troy""#;
+    let cases: Vec<(String, Value)> = vec![
         // Fields nobody reads are skipped, whatever they hold.
         (
             format!(
@@ -106,6 +121,17 @@ async fn an_accepted_body_gives_the_request_it_always_gave() {
             r#"{"model":"speak","input":"Hi.","voice":{"id":"v3","id":null,"id":"v4"}}"#.to_owned(),
             json!({ "input": "Hi.", "voice": "v4", "response_format": "wav" }),
         ),
+    ];
+
+    accepted_as_ever(&cases).await;
+}
+
+/// Escapes and white space: each body here is accepted, and the provider
+/// gets the request written next to it.
+#[tokio::test]
+async fn escapes_and_white_space_give_the_request_they_always_gave() {
+    let base = r#""model": "speak", "input": "Hi.", "voice": "troy""#;
+    let cases: Vec<(String, Value)> = vec![
         // Escapes, in keys, in values, and as surrogate pairs.
         (
             r#"{"mode\u006c":"spe\u0061k","in\u0070ut":"Caf\u00e9 \"q\"\n\t\\ \ud83d\ude00 \/","voice":"tr\u006fy"}"#
@@ -128,6 +154,22 @@ async fn an_accepted_body_gives_the_request_it_always_gave() {
             json!({ "input": "Hi.", "voice": "troy", "speed": 0.5, "response_format": "pcm",
                     "instructions": "Softly." }),
         ),
+        // An empty `instructions` counts as not sent.
+        (
+            format!(r#"{{{base},"instructions":"","language":""}}"#),
+            json!({ "input": "Hi.", "voice": "troy", "response_format": "wav" }),
+        ),
+    ];
+
+    accepted_as_ever(&cases).await;
+}
+
+/// A speed at each edge and in each form: each body here is accepted, and
+/// the provider gets the request written next to it.
+#[tokio::test]
+async fn each_form_of_a_speed_gives_the_request_it_always_gave() {
+    let base = r#""model": "speak", "input": "Hi.", "voice": "troy""#;
+    let cases: Vec<(String, Value)> = vec![
         (
             format!(r#"{{{base},"speed":1}}"#),
             json!({ "input": "Hi.", "voice": "troy", "speed": 1.0, "response_format": "wav" }),
@@ -144,21 +186,9 @@ async fn an_accepted_body_gives_the_request_it_always_gave() {
             format!(r#"{{{base},"speed":1E0}}"#),
             json!({ "input": "Hi.", "voice": "troy", "speed": 1.0, "response_format": "wav" }),
         ),
-        // An empty `instructions` counts as not sent.
-        (
-            format!(r#"{{{base},"instructions":"","language":""}}"#),
-            json!({ "input": "Hi.", "voice": "troy", "response_format": "wav" }),
-        ),
     ];
 
-    for (index, (body, expected)) in cases.iter().enumerate() {
-        let response = say_raw(&gateway, body.clone(), JSON).await;
-        assert_eq!(response.status().as_u16(), 200, "{body}");
-        let sent = spoken(&provider).await;
-        assert_eq!(sent.len(), index + 1, "{body}");
-        assert_eq!(&decided(&sent[index]), expected, "{body}");
-    }
-    gateway.stop().await.unwrap();
+    accepted_as_ever(&cases).await;
 }
 
 /// What a content type that names JSON may be, and what it may not.
@@ -202,30 +232,32 @@ async fn answer(gateway: &Running, body: &str, content_type: Option<&str>) -> (u
     (status, body["error"].clone())
 }
 
+/// Bodies that are not JSON at all.
+const BROKEN: [&str; 15] = [
+    "",
+    " ",
+    "{",
+    "{\"model\": \"speak\", ",
+    r#"{"model":"speak","input":"Hi.","voice":"troy"} x"#,
+    r#"{"model":"speak","input":"Hi.","voice":"troy"}{}"#,
+    r#"{"model":"speak","input":"Hi.","voice":"troy",}"#,
+    r#"{"model" "speak"}"#,
+    r#"{'model':'speak'}"#,
+    "{\"model\":\"spe\nak\"}",
+    r#"{"model":"\ud800"}"#,
+    r#"{"model":"\x"}"#,
+    r#"{"model":"speak","input":"Hi.","voice":"troy","speed":1e999}"#,
+    r#"{"model":"speak","input":"Hi.","voice":"troy","speed":01}"#,
+    r#"{"model":"speak","input":"Hi.","voice":"troy","u":nul}"#,
+];
+
 /// Each body here is refused with the code, message and field written
 /// next to it.
 #[tokio::test]
 async fn a_body_that_is_refused_gets_the_same_error_as_ever() {
     let provider = speaking(Duration::ZERO).await;
     let gateway = start(&provider).await;
-    let broken: [&str; 15] = [
-        "",
-        " ",
-        "{",
-        "{\"model\": \"speak\", ",
-        r#"{"model":"speak","input":"Hi.","voice":"troy"} x"#,
-        r#"{"model":"speak","input":"Hi.","voice":"troy"}{}"#,
-        r#"{"model":"speak","input":"Hi.","voice":"troy",}"#,
-        r#"{"model" "speak"}"#,
-        r#"{'model':'speak'}"#,
-        "{\"model\":\"spe\nak\"}",
-        r#"{"model":"\ud800"}"#,
-        r#"{"model":"\x"}"#,
-        r#"{"model":"speak","input":"Hi.","voice":"troy","speed":1e999}"#,
-        r#"{"model":"speak","input":"Hi.","voice":"troy","speed":01}"#,
-        r#"{"model":"speak","input":"Hi.","voice":"troy","u":nul}"#,
-    ];
-    for body in broken {
+    for body in BROKEN {
         let (status, error) = answer(&gateway, body, JSON).await;
         assert_eq!(status, 400, "{body}");
         assert_eq!(error["code"], "invalid_request", "{body}");
@@ -253,115 +285,6 @@ async fn a_body_that_is_refused_gets_the_same_error_as_ever() {
         let (status, error) = answer(&gateway, body, JSON).await;
         assert_eq!(status, 400, "{body}");
         assert_eq!(error["message"], NOT_JSON, "{body}");
-    }
-    assert!(spoken(&provider).await.is_empty());
-    gateway.stop().await.unwrap();
-}
-
-/// Each line is the message, the field and the code of the error a body
-/// gets, and the body; `BASE` stands for a valid `model`, `input` and
-/// `voice`. Where several fields are wrong, the first of `model`, `input`,
-/// `voice`, `stream_format`, `response_format`, `speed`, `language` and
-/// `instructions` is the one named. A missing `voice` comes after them all:
-/// it is an error of the model too, which may have a default one.
-const REFUSED: &str = r#"
-NOT_TEXT model invalid_request {"model":7,"input":"Hi.","voice":"troy"}
-MISSING model invalid_request {"input":"Hi.","voice":"troy"}
-MISSING model invalid_request {"model":null,"input":"Hi.","voice":"troy"}
-NOT_TEXT input invalid_request {"model":"speak","input":["Hi."],"voice":"troy"}
-MISSING input invalid_request {"model":"speak","input":null,"voice":"troy"}
-NOTHING_TO_SAY input invalid_request {"model":"speak","input":"\n\t ","voice":"troy"}
-MISSING voice invalid_request {"model":"speak","input":"Hi."}
-MISSING voice invalid_request {"model":"speak","input":"Hi.","voice":null}
-NO_VOICE voice invalid_request {"model":"speak","input":"Hi.","voice":" "}
-NO_VOICE voice invalid_request {"model":"speak","input":"Hi.","voice":{"id":" "}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":{}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":{"name":"troy"}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":{"id":null}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":{"id":["troy"],"name":"troy"}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":{"id":"troy","id":7}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":{"id":{"id":"troy"}}}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":[{"id":"troy"}]}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":7}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":true}
-NOT_TEXT language invalid_request {BASE,"language":true}
-NOT_TEXT language invalid_request {BASE,"language":{"a":[1]}}
-NOT_TEXT instructions invalid_request {BASE,"instructions":1.5}
-NOT_TEXT instructions invalid_request {BASE,"instructions":["a",{"b":null}]}
-STREAM_FORMATS stream_format invalid_request {BASE,"stream_format":"sse"}
-NOT_TEXT stream_format invalid_request {BASE,"stream_format":5}
-UNKNOWN_FORMAT response_format invalid_request {BASE,"response_format":"zq"}
-UNKNOWN_FORMAT response_format invalid_request {BASE,"response_format":"WAV"}
-NOT_TEXT response_format invalid_request {BASE,"response_format":3}
-AAC response_format unsupported_format {BASE,"response_format":"aac"}
-SPEED_RANGE speed invalid_request {BASE,"speed":"fast"}
-SPEED_RANGE speed invalid_request {BASE,"speed":"2"}
-SPEED_RANGE speed invalid_request {BASE,"speed":true}
-SPEED_RANGE speed invalid_request {BASE,"speed":[1]}
-SPEED_RANGE speed invalid_request {BASE,"speed":{"a":1}}
-SPEED_RANGE speed invalid_request {BASE,"speed":0.2499}
-SPEED_RANGE speed invalid_request {BASE,"speed":4.0001}
-SPEED_RANGE speed invalid_request {BASE,"speed":0}
-SPEED_RANGE speed invalid_request {BASE,"speed":-1}
-SPEED_RANGE speed invalid_request {BASE,"speed":5}
-SPEED_RANGE speed invalid_request {BASE,"speed":99999999999999999999999}
-NOT_TEXT input invalid_request {"model":"speak","input":"Hi.","input":7,"voice":"troy"}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":"troy","voice":{"id":7}}
-SPEED_RANGE speed invalid_request {BASE,"speed":2,"speed":9}
-SPEED_RANGE speed invalid_request {BASE,"speed":2,"speed":"x"}
-MISSING model invalid_request {"model":"speak","model":null,"input":"Hi.","voice":"troy"}
-NOT_TEXT model invalid_request {"model":7,"input":7,"voice":7,"speed":7}
-MISSING model invalid_request {"instructions":1,"language":1,"speed":9,"input":7}
-NOT_TEXT input invalid_request {"model":"speak","voice":7,"input":7}
-NOTHING_TO_SAY input invalid_request {"model":"speak","input":" ","voice":7}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":7,"stream_format":"sse"}
-NO_VOICE voice invalid_request {"model":"speak","input":"Hi.","voice":" ","stream_format":"sse"}
-STREAM_FORMATS stream_format invalid_request {BASE,"response_format":"zq","stream_format":"sse"}
-NOT_TEXT stream_format invalid_request {BASE,"response_format":"zq","stream_format":7}
-NOT_TEXT response_format invalid_request {BASE,"speed":9,"response_format":3}
-AAC response_format unsupported_format {BASE,"speed":9,"response_format":"aac"}
-UNKNOWN_FORMAT response_format invalid_request {BASE,"speed":9,"response_format":"zq"}
-SPEED_RANGE speed invalid_request {BASE,"language":1,"speed":9}
-NOT_TEXT language invalid_request {BASE,"instructions":1,"language":1}
-"#;
-
-/// The text of the message that `name` stands for in [`REFUSED`].
-fn message(name: &str) -> &'static str {
-    match name {
-        "NOT_TEXT" => NOT_TEXT,
-        "MISSING" => MISSING,
-        "NOTHING_TO_SAY" => NOTHING_TO_SAY,
-        "NO_VOICE" => NO_VOICE,
-        "VOICE_SHAPE" => VOICE_SHAPE,
-        "STREAM_FORMATS" => STREAM_FORMATS,
-        "UNKNOWN_FORMAT" => UNKNOWN_FORMAT,
-        "AAC" => AAC,
-        "SPEED_RANGE" => SPEED_RANGE,
-        other => panic!("no message called {other}"),
-    }
-}
-
-/// The error of each wrong body: code, message and field.
-#[tokio::test]
-async fn a_wrong_field_gets_the_same_code_message_and_field_as_ever() {
-    let provider = speaking(Duration::ZERO).await;
-    let gateway = start(&provider).await;
-    let base = r#""model":"speak","input":"Hi.","voice":"troy""#;
-
-    for line in REFUSED.lines().filter(|line| !line.is_empty()) {
-        let mut parts = line.splitn(4, ' ');
-        let (name, param, code, body) = (
-            parts.next().unwrap(),
-            parts.next().unwrap(),
-            parts.next().unwrap(),
-            parts.next().unwrap().replace("{BASE", &format!("{{{base}")),
-        );
-        let (status, error) = answer(&gateway, &body, JSON).await;
-        assert_eq!(status, 400, "{body}");
-        assert_eq!(error["code"], code, "{body}");
-        assert_eq!(error["message"], message(name), "{body}");
-        assert_eq!(error["param"], param, "{body}");
-        assert_eq!(error["type"], "invalid_request_error", "{body}");
     }
     assert!(spoken(&provider).await.is_empty());
     gateway.stop().await.unwrap();

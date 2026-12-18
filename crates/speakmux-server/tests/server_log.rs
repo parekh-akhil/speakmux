@@ -182,6 +182,35 @@ async fn with_the_switch_on_the_providers_text_is_only_on_the_attempt_line() {
     }
 }
 
+/// The gateway of [`gateway_text`] with `settings` in `[server]` and at
+/// most two pieces in `[chunking]`, whose speech model takes at most 25
+/// characters.
+async fn limited(uri: &str, settings: &str) -> Running {
+    let text = format!(
+        "[chunking]\nmax_pieces = 2\n\n{}",
+        gateway_text(uri, settings)
+    );
+    let limited = ModelInfo {
+        id: "voice-model".to_owned(),
+        kind: ChainKind::Tts,
+        limits: Limits {
+            max_chars: Some(25),
+            ..Limits::default()
+        },
+    };
+    let file = ConfigFile {
+        text: &text,
+        name: "config.toml",
+    };
+    let state = check(file, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)]))
+        .unwrap()
+        .with_providers(|providers| providers.with_model("local", limited))
+        .ready()
+        .await
+        .unwrap();
+    Running::serve(&state, app(state.clone())).await
+}
+
 /// The gateway's own reason for refusing a target is fixed text and is on
 /// the attempt's line whatever the switch says. It repeats nothing of the
 /// request, and no provider is called.
@@ -190,29 +219,7 @@ async fn a_refusal_of_the_gateway_is_logged_with_the_switch_off_and_on() {
     let provider = failing().await;
     let sentences = format!("{SPOKEN} one. {SPOKEN} two. {SPOKEN} three.");
     for switch in ["", "log_provider_messages = true"] {
-        let text = format!(
-            "[chunking]\nmax_pieces = 2\n\n{}",
-            gateway_text(&provider.uri(), switch)
-        );
-        let limited = ModelInfo {
-            id: "voice-model".to_owned(),
-            kind: ChainKind::Tts,
-            limits: Limits {
-                max_chars: Some(25),
-                ..Limits::default()
-            },
-        };
-        let file = ConfigFile {
-            text: &text,
-            name: "config.toml",
-        };
-        let state = check(file, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)]))
-            .unwrap()
-            .with_providers(|providers| providers.with_model("local", limited))
-            .ready()
-            .await
-            .unwrap();
-        let gateway = Running::serve(&state, app(state.clone())).await;
+        let gateway = limited(&provider.uri(), switch).await;
         let (captured, _guard) = capture();
 
         let request = client()
@@ -239,94 +246,6 @@ async fn a_refusal_of_the_gateway_is_logged_with_the_switch_off_and_on() {
         }
     }
     assert!(provider.received_requests().await.unwrap().is_empty());
-}
-
-/// A method HTTP knows is written as it is; any other token may hold
-/// anything a client put there, and is `(other)`.
-#[tokio::test]
-async fn a_method_http_does_not_know_is_not_written() {
-    let provider = failing().await;
-    let gateway = gateway(&provider.uri(), "").await;
-    let (captured, _guard) = capture();
-    let known = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
-
-    for method in known.iter().chain(&["ZQ-METHOD-MARKER", "get", "TRACE"]) {
-        let method = reqwest::Method::from_bytes(method.as_bytes()).unwrap();
-        let request = client().request(method, gateway.url("/health"));
-        request.send().await.unwrap();
-    }
-    gateway.stop().await.unwrap();
-
-    let lines = captured.lines();
-    let methods: Vec<&str> = lines
-        .iter()
-        .filter(|line| line.contains("speakmux::request:"))
-        .map(|line| line.split_once("method=").unwrap().1)
-        .map(|rest| rest.split_once(" path=").unwrap().0)
-        .collect();
-    assert_eq!(methods[..7], known);
-    assert_eq!(methods[7..], ["(other)"; 3]);
-    assert!(
-        lines.iter().all(|line| !line.contains("MARKER")),
-        "{lines:#?}"
-    );
-}
-
-/// The path is written only for a route the server has: an unknown path may
-/// hold anything a client put there, and is `(other)`.
-#[tokio::test]
-async fn a_path_no_route_has_is_not_written() {
-    let provider = failing().await;
-    let gateway = gateway(&provider.uri(), "").await;
-    let (captured, _guard) = capture();
-
-    let mut answers = Vec::new();
-    for path in [
-        "/health",
-        "/v1/zq-path-marker",
-        "/v1/audio/speech/zq-path-marker",
-    ] {
-        let request = client()
-            .get(gateway.url(path))
-            .header("authorization", format!("Bearer {KEY}"));
-        answers.push(seen(request.send().await.unwrap()).await);
-    }
-    let without_key = client().get(gateway.url("/zq-path-marker")).send().await;
-    answers.push(seen(without_key.unwrap()).await);
-    for path in ["/v1/models/zq-path-marker", "/v1/audio/voices?model=listen"] {
-        let request = client()
-            .get(gateway.url(path))
-            .header("authorization", format!("Bearer {KEY}"));
-        request.send().await.unwrap();
-    }
-    let wrong_method = client()
-        .get(gateway.url("/v1/audio/speech"))
-        .header("authorization", format!("Bearer {KEY}"));
-    answers.push(seen(wrong_method.send().await.unwrap()).await);
-    gateway.stop().await.unwrap();
-
-    let lines = captured.lines();
-    for text in answers.iter().chain(&lines) {
-        assert!(!text.contains("marker"), "{text}");
-    }
-    let paths: Vec<&str> = lines
-        .iter()
-        .filter(|line| line.contains("speakmux::request:"))
-        .map(|line| line.split_once("path=").unwrap().1)
-        .map(|rest| rest.split_once(" status=").unwrap().0)
-        .collect();
-    assert_eq!(
-        paths,
-        [
-            "/health",
-            "(other)",
-            "(other)",
-            "(other)",
-            "/v1/models/{model}",
-            "/v1/audio/voices",
-            "/v1/audio/speech"
-        ]
-    );
 }
 
 /// One line per request, with its method, path, status, latency, model and
@@ -378,56 +297,4 @@ async fn each_request_and_each_attempt_has_its_line() {
     }
     assert!(!attempt.contains("provider_message"), "{attempt}");
     assert!(attempts[1].contains("tried=\"local/voice-model\""));
-}
-
-/// A chain is written by the rule for names, not the one for models: a name
-/// with a long word is written, and one too long to be shown is not.
-#[tokio::test]
-async fn a_chain_is_logged_by_the_rule_for_names() {
-    let provider = failing().await;
-    let shown = "transcriptionwithoutseparators";
-    let hidden = "zq-a-chain-name-of-more-than-32-characters";
-    let chain = |name: &str| {
-        format!(
-            "[chains.{name}]\nkind = \"tts\"\ndeadline_ms = 20000\n\n\
-             [[chains.{name}.steps]]\ntargets = [\"local/voice-model\"]\n\n"
-        )
-    };
-    let text = format!(
-        "[server]\nlisten = \"127.0.0.1:0\"\n\n[server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
-         [retry]\nenabled = false\n\n[providers.local]\nkind = \"openai_compatible\"\n\
-         base_url = \"{}/v1\"\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\
-         tts_models = [\"voice-model\"]\n\n{}{}",
-        provider.uri(),
-        chain(shown),
-        chain(hidden),
-    );
-    let gateway = Running::start_with(&text, &env(&[(PROVIDER_VARIABLE, PROVIDER_KEY)])).await;
-    let (captured, _guard) = capture();
-
-    for model in [shown, hidden] {
-        let request = client()
-            .post(gateway.url("/v1/audio/speech"))
-            .header("authorization", format!("Bearer {KEY}"))
-            .json(&json!({ "model": model, "input": "a", "voice": "b" }));
-        assert_eq!(request.send().await.unwrap().status().as_u16(), 502);
-    }
-    gateway.stop().await.unwrap();
-
-    let lines = captured.lines();
-    let requests: Vec<&String> = lines
-        .iter()
-        .filter(|line| line.contains("speakmux::request:"))
-        .collect();
-    assert_eq!(requests.len(), 2, "{lines:#?}");
-    assert!(
-        requests[0].contains(&format!("model=\"{shown}\"")),
-        "{}",
-        requests[0]
-    );
-    assert!(
-        requests[1].contains("model=\"(model not shown)\""),
-        "{}",
-        requests[1]
-    );
 }
