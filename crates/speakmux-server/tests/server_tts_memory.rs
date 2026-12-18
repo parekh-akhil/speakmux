@@ -183,7 +183,21 @@ struct Long {
     status: u16,
 }
 
-const LONGS: [Long; 5] = [
+const LONGS: [Long; 7] = [
+    Long {
+        name: "long language, called",
+        body: |text| {
+            format!(r#"{{"model":"speak","input":"Hi.","voice":"troy","language":"{text}"}}"#)
+        },
+        every: 0,
+        status: 200,
+    },
+    Long {
+        name: "long voice, called",
+        body: |text| format!(r#"{{"model":"speak","input":"Hi.","voice":"{text}"}}"#),
+        every: 0,
+        status: 200,
+    },
     Long {
         name: "plain input, called",
         body: |text| format!(r#"{{"model":"speak","input":"{text}","voice":"troy"}}"#),
@@ -274,7 +288,9 @@ async fn discard(mut stream: TcpStream, audio: Vec<u8>) {
         }
     };
     while rest < length {
-        rest += stream.read(&mut buffer).await.unwrap();
+        let read = stream.read(&mut buffer).await.unwrap();
+        assert_ne!(read, 0, "the body ended early");
+        rest += read;
     }
     let answer = format!(
         "HTTP/1.1 200 OK\r\ncontent-type: audio/wav\r\ncontent-length: {}\r\n\

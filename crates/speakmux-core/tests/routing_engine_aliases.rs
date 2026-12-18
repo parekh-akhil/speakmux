@@ -304,6 +304,27 @@ async fn the_try_when_all_targets_cool_down_keeps_the_voice() {
     assert_eq!(a.voices_asked(), ["anna", "anna"]);
 }
 
+/// `b/v` is set aside and the alias has no voice for `a/v`, so `a/v` is
+/// refused before a call, and the request ends with the one try on `b/v`,
+/// which gets its own voice.
+#[tokio::test(start_paused = true)]
+async fn the_try_after_a_target_the_alias_cannot_speak_keeps_the_voice() {
+    let (a, b) = (
+        Speaker::new([]),
+        Speaker::new([fail(ErrorKind::Quota), ok()]),
+    );
+    let chain = chain("", &built(&a, &b));
+    let _ = chain.synthesize(in_voice("only_b"), &FULL).await;
+    let cooling = chain.state(&id("b", 0, "v"), Instant::now());
+    assert_ne!(cooling, State::Available);
+
+    let routed = chain.synthesize(in_voice("only_b"), &FULL).await.unwrap();
+
+    assert_eq!(routed.target.to_string(), "b/v");
+    assert!(a.heard().is_empty());
+    assert_eq!(b.voices_asked(), ["bob", "bob"]);
+}
+
 /// A provider's own voice is passed on, and an alias named like one wins.
 #[tokio::test(start_paused = true)]
 async fn an_alias_wins_over_a_real_voice_and_other_names_are_passed_on() {

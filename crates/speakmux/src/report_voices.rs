@@ -140,14 +140,22 @@ fn written(scripts: &BTreeMap<Script, String>) -> Vec<String> {
 /// What a chain sets for voices and languages, as far as it sets any: its
 /// default voice and its default language, which only a chain of text to
 /// speech may set, and the chain it names for each language, as written.
+/// A default voice that is one of `aliases` follows the rule for the name of
+/// an alias, as it does under `[voices]`; any other the rule for a voice.
 pub(super) fn chain_settings(
     default_voice: Option<&str>,
     default_language: Option<&str>,
     languages: &ByLanguage<String>,
+    aliases: &BTreeMap<String, VoiceAlias>,
     lines: &mut Lines,
 ) {
     if let Some(voice) = default_voice {
-        lines.add(2, &format!("default_voice = {}", shown_voice(voice)));
+        let shown = match (aliases.contains_key(voice), is_shown_name(voice)) {
+            (true, true) => format!("\"{voice}\""),
+            (true, false) => HIDDEN_NAME.to_owned(),
+            (false, _) => shown_voice(voice),
+        };
+        lines.add(2, &format!("default_voice = {shown}"));
     }
     if let Some(code) = default_language {
         lines.add(2, &format!("default_language = \"{code}\""));

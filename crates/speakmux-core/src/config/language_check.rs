@@ -82,8 +82,9 @@ pub(super) fn code_of(raw: &Spanned<String>, out: &mut Findings) -> Option<Strin
 
 /// The entries of a table that `entries` gives, keyed by language codes, in
 /// the order they are written, each with its code, or `None` when its key is
-/// refused, and the byte offset of the key: it lacks the form of a code, or it equals the key of an earlier
-/// entry without regard to case, which is reported. `list` names the table
+/// refused (it lacks the form of a code, or equals the key of an earlier
+/// entry without regard to case, which is reported), and the byte offset of
+/// the key. `list` names the table
 /// for the finding. No finding repeats a key. The value of a refused entry
 /// is still given, so that the caller checks it: a problem of a value is not
 /// hidden by a problem of its key.

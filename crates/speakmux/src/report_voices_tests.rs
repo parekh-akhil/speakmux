@@ -374,3 +374,30 @@ fn a_default_voice_on_one_of_two_chains_is_no_warning() {
     assert_eq!(warnings(&report_of(&first, &set(&[]))), Vec::<&str>::new());
     assert_eq!(warnings(&report_of(&second, &set(&[]))), Vec::<&str>::new());
 }
+
+/// A `default_voice` that is an alias is printed by the rule for the name of
+/// an alias, as under `[voices]`: a long name made of short words would pass
+/// as a voice, and is hidden in both places.
+#[test]
+fn a_default_voice_that_is_an_alias_is_shown_as_its_name_is() {
+    let long = "narrator-of-the-long-evening-news-x";
+    let aliases = format!("[voices.aliases.{long}]\n\"{ENGLISH}\" = \"troy\"\n");
+    let text = speaking(
+        &[ENGLISH],
+        &format!("default_voice = \"{long}\"\n"),
+        &aliases,
+    );
+
+    let report = report_of(&text, &set(&[]));
+
+    assert_eq!(
+        block(&report, "[voices]")[2..4],
+        ["aliases (1):", HIDDEN_NAME]
+    );
+    let chain = block(&report, "speak");
+    assert!(
+        chain.contains(&format!("default_voice = {HIDDEN_NAME}").as_str()),
+        "{chain:?}"
+    );
+    assert!(!report.contains(long), "{report}");
+}

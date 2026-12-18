@@ -221,7 +221,8 @@ fn chain(
     lines.add(2, &format!("kind = \"{kind}\""));
     lines.add(2, &format!("deadline_ms = {deadline_ms}"));
     let (voice, language) = (default_voice.as_deref(), default_language.as_deref());
-    voices::chain_settings(voice, language, languages, lines);
+    let aliases = &config.voices.aliases;
+    voices::chain_settings(voice, language, languages, aliases, lines);
     for (index, step) in steps.iter().enumerate() {
         self::step(index + 1, step, chain, config, lines);
     }

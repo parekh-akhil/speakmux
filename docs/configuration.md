@@ -522,7 +522,7 @@ you set `listen` to another address:
    it reads and skips the rest as it reads it, so a long list of small objects or numbers no longer
    takes many times the size of its body. It still takes several times that size. Bodies of 5 MiB were
    measured in many shapes (lists, deeply nested lists and objects, one long text to speak, a long text
-   in a field the gateway does not read, a long member name, with and without escapes such as `\n`),
+   in a field the gateway does not read, a long `language` or `voice`, a long member name, with and without escapes such as `\n`),
    each sent in one piece and in pieces of about 10 KB. The worst took about 6 times the size of the
    body: a long member name with escapes, sent in pieces. A long text to speak that is spoken took 5
    times, and every other shape less. With the default of 25 MiB that is about 150 MiB for one such
@@ -655,7 +655,8 @@ What the report shows:
   with one space between words, no run of more than 20 letters and digits, and no start of a known
   key. This is a guess from the shape of the text: a random key made of short runs joined by `-` or
   `_` is printed all the same, and a real voice with a long word, such as
-  `en-US-AvaMultilingualNeural`, is not. A language code is printed as written, because the file is
+  `en-US-AvaMultilingualNeural`, is not. A chain's `default_voice` that is an alias follows the rule
+  for an alias name. A language code is printed as written, because the file is
   checked for its form.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its
   provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
