@@ -15,12 +15,23 @@ The script checks:
 - the fallback of a chain whose first target has a key Groq rejects, and the
   error when there is no other target;
 - speech with both Orpheus models, text long enough to be spoken in two
-  pieces, and the report of a field Groq ignores.
+  pieces, and the report of a field Groq ignores;
+- voices and languages: the alias `narrator` speaks English text through the
+  chain `speak` and Arabic text through `speak-arabic`, with only `input`
+  changed; a request with no `voice` gets the chain's `default_voice`;
+  `alloy` is an alias; Hindi text, which no model of `gateway.toml` speaks,
+  is refused with `unsupported_language`, and so is a `language` sent through
+  the SDK's `extra_body`. Neither refusal reaches Groq.
+
+The SDK has no `language` field for speech: the script sends it with
+`extra_body={"language": "hi"}`, which the SDK merges into the JSON body. The
+SDK requires `voice` as an argument; `voice=openai.omit` leaves it out of the
+body, and `voice=None` sends `null`, which the gateway takes as not sent.
 
 It prints one line per check, `PASS` or `FAIL`, and no key. It exits with 0 when
 every check passed and with 1 otherwise.
 
-One run makes about a dozen requests to Groq, two of them with the rejected
+One run makes about eighteen requests to Groq, two of them with the rejected
 key. The script stops at the first rate-limit answer. Wait before you start it
 again.
 
