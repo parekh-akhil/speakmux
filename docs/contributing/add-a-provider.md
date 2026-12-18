@@ -82,7 +82,10 @@ rm crates/speakmux-providers/src/my_provider/README.md
 Open `crates/speakmux-providers/src/my_provider/provider.toml`.
 
 1. Set `id`, `name`, `homepage`, `docs`, `terms` and `auth`. Use the
-   provider's real pages.
+   provider's real pages. `auth` says how the key is sent: `bearer` for
+   `Authorization: Bearer <key>`, `token` for `Authorization: Token <key>`,
+   `header-key` for a header of the provider's own, or `none`, `basic`,
+   `signed` or `token-exchange`.
 2. Leave every status as `planned` for now. You change a status in step 9,
    when its test exists.
 3. If the provider does not offer one side, replace that side's
@@ -218,6 +221,14 @@ rules:
   not panic.
 - Never put the credential, a full URL or a response body in an error
   message.
+- Use the shared pieces in `crates/speakmux-providers/src/upstream.rs`, as
+  the OpenAI-compatible adapter does: `header_value` builds the header that
+  carries the key and refuses a key that cannot be sent, `from_send` turns a
+  failed send into a `Timeout` or `Transport` error that names no URL,
+  `retry_after` reads the wait of a `retry-after` header, and `redact` takes
+  the key out of a provider's message. Shared code lives in files, not
+  folders, under `src/`, because every folder there is a provider to the
+  manifest checker.
 - Refuse a capability the provider does not have with
   `ErrorKind::UnsupportedCapability`, before any request is sent.
 
@@ -741,7 +752,11 @@ The rules:
   with certainty: one whose id is not a string or occurs more than once, one
   that still holds `req_` followed by anything but zeros, one that says it
   is JSON and is not, and one that names an organisation. A refused answer
-  fails the live test and is not saved.
+  fails the live test and is not saved. The parts that are not about Groq
+  are in `crates/speakmux-providers/src/recording_check.rs`, for the
+  scrubber of your provider: reading a body that says JSON, replacing one
+  string field with zeros when it occurs exactly once, and choosing what of a
+  body is searched.
 - **Audio is saved as it is, and is still searched.** A speech answer is
   binary, and any bytes can occur among its samples by chance, so the samples
   cannot be searched as text. `groq/scrub.rs` searches every chunk of a WAV

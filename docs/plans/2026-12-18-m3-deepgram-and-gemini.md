@@ -48,6 +48,11 @@ on the live run". These facts changed the plan:
 - **Deepgram speech.** PCM is refused before sending unless its rate is one Deepgram takes for
   `linear16` (8000, 16000, 24000, 32000 or 48000 Hz). Deepgram says `speed` is not yet supported in
   every language.
+- **The `base64` crate (Task 2).** Nothing in Task 2 encodes or decodes base64, so the crate is
+  added in Task 6, with Gemini's speech to text, the first code that uses it: version 0.23.1, the
+  one reqwest already brings into `Cargo.lock`.
+- **`auth = "token"` (Task 2).** `PROVIDERS.md` shows no `auth`, so the generator has nothing to
+  print for it; the tests read every form of `auth` from a manifest instead.
 - **Recordings and conformance.** No recording can be made until the owner's recording run.
   Tasks 5 and 8 therefore write the live tests, the scrubbers and the check that every recording is
   clean, and the manifests keep their capabilities `planned` (or `unsupported` where the plan says).

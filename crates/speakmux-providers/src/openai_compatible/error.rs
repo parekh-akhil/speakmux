@@ -1,14 +1,13 @@
-//! Turns a failed send, or an answer that is not a success, into a
-//! [`ProviderError`].
+//! Turns an answer that is not a success into a [`ProviderError`]. A failed
+//! send, the wait of `retry-after` and redaction are shared with every HTTP
+//! adapter in [`upstream`](crate::upstream).
 
-use std::time::Duration;
-
-use reqwest::header::{HeaderMap, RETRY_AFTER};
+use reqwest::header::HeaderMap;
 use serde::Deserialize;
 use speakmux_core::speech::{ErrorKind, ProviderError};
 
-/// What replaces a credential that a provider repeated in its error message.
-const REDACTED: &str = "[redacted]";
+pub(super) use crate::upstream::redact;
+use crate::upstream::retry_after;
 
 /// The error body of the OpenAI format: `{"error": {"message": "..."}}`.
 #[derive(Deserialize)]
@@ -19,31 +18,6 @@ struct ErrorBody {
 #[derive(Deserialize)]
 struct ErrorDetail {
     message: String,
-}
-
-/// The error for a request that got no answer, or whose answer could not be
-/// read to its end.
-///
-/// A timeout is [`ErrorKind::Timeout`]; everything else is
-/// [`ErrorKind::Transport`]. The message is chosen from what kind of failure
-/// reqwest reports and never repeats reqwest's own text, which holds the
-/// request URL.
-pub(super) fn from_send(error: &reqwest::Error) -> ProviderError {
-    if error.is_timeout() {
-        return ProviderError::new(ErrorKind::Timeout, "the request to the provider timed out");
-    }
-    let message = if error.is_connect() {
-        "could not connect to the provider"
-    } else if error.is_builder() {
-        "the request to the provider could not be built"
-    } else if error.is_redirect() {
-        "the provider redirected the request too many times"
-    } else if error.is_body() || error.is_decode() {
-        "the provider's answer could not be read"
-    } else {
-        "the request to the provider failed"
-    };
-    ProviderError::new(ErrorKind::Transport, message)
 }
 
 /// The error for an answer whose status is not a success.
@@ -81,26 +55,4 @@ pub(super) fn from_status(
 /// fixed text: it never holds any part of the answer.
 pub(super) fn invalid_response(status: u16, message: &'static str) -> ProviderError {
     ProviderError::new(ErrorKind::InvalidResponse, message).with_status(status)
-}
-
-/// `message` with every occurrence of `credential` replaced by `[redacted]`.
-/// An empty credential replaces nothing.
-pub(super) fn redact(message: &str, credential: &str) -> String {
-    if credential.is_empty() {
-        return message.to_owned();
-    }
-    message.replace(credential, REDACTED)
-}
-
-/// The `retry-after` header as a wait, when it is a whole number of seconds.
-/// A date, a fraction or anything else gives `None`.
-fn retry_after(headers: &HeaderMap) -> Option<Duration> {
-    let seconds = headers
-        .get(RETRY_AFTER)?
-        .to_str()
-        .ok()?
-        .trim()
-        .parse()
-        .ok()?;
-    Some(Duration::from_secs(seconds))
 }
