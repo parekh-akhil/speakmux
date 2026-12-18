@@ -17,7 +17,7 @@ auth = "token"
 sync = { status = "planned", note = "Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made." }
 language_hint = { status = "planned", note = "Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made." }
 language_detect = { status = "planned", note = "Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made." }
-prompt = { status = "planned", note = "Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. No live call has been made." }
+prompt = { status = "planned", note = "Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. Deepgram takes at most 500 tokens of terms per request; the terms are not counted, and a refusal of more is not a fallback. No live call has been made." }
 word_timestamps = { status = "planned", note = "Built: words come from the alternative's words, each as its punctuated_word. No live call has been made." }
 verbose = { status = "planned", note = "Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made." }
 confidence = { status = "planned", note = "Built: the confidence of the first alternative, from 0 to 1. No live call has been made." }
@@ -41,7 +41,7 @@ outbound_proxy = { status = "planned", note = "Built in the gateway, in a later 
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
 recorded_tests = { status = "planned", note = "No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call." }
-live_test = { status = "planned", note = "Written, one live_ test per capability, and not run yet." }
+live_test = { status = "planned", note = "Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it." }
 docs_page = { status = "done" }
 
 # Languages are Nova-3's monolingual list on
@@ -89,5 +89,7 @@ group = "free"
 badge = "Signup credit"
 languages = ["en", "es", "nl", "fr", "de", "it", "ja"]
 max_chars = 2000
+# FLAC has no live test of the adapter; only the live-run script
+# (scripts/e2e) asks for it.
 output_formats = ["wav", "pcm", "mp3", "opus", "flac"]
 price = { amount = 30.0, unit = "usd_per_million_chars", as_of = "2026-12-18" }

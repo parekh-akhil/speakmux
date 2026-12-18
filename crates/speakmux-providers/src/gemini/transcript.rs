@@ -10,6 +10,11 @@
 //! ```
 //!
 //! An offset is a number of seconds followed by `s`.
+//!
+//! An answer with a text part whose text is empty, as a clip of silence may
+//! give, is an empty transcript. An answer with no text part at all is an
+//! answer that cannot be used (`InvalidResponse`): Google documents neither
+//! for silence, so which one it sends is seen only on a live call.
 
 use serde_json::Value;
 use speakmux_core::speech::{ProviderError, SttDetail, Word};
@@ -26,10 +31,10 @@ const WORD_INFO: &str = "word_info";
 /// The text of `outputs`, the parts of what the model produced, and the
 /// words when `detail` asks for them.
 ///
-/// The text is that of every text part, joined in order. A clip of silence
-/// may give empty text, which is a success. The words are the `word_info`
-/// annotations of the text parts, in order; with any other detail the
-/// annotations are not read.
+/// The text is that of every text part, joined in order. Text parts whose
+/// text is empty give empty text, which is a success; no text part at all is
+/// an error, below. The words are the `word_info` annotations of the text
+/// parts, in order; with any other detail the annotations are not read.
 ///
 /// # Errors
 ///

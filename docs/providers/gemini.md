@@ -75,8 +75,17 @@ less room for the JSON around it. A longer clip is refused with
 
 The transcription model's languages are the codes of Google's
 [transcription page](https://ai.google.dev/gemini-api/docs/transcribe), which
-are region tags such as `hi-IN` and `gu-IN`. The speech models' languages are
-those of Google's
+are region tags such as `hi-IN` and `gu-IN`. The gateway checks a request's
+language against them by its first part, so `hi` passes for `hi-IN`. Three of
+Google's tags start otherwise than the code a client is likely to send:
+Mandarin is `cmn-Hans-CN` and Cantonese `yue-Hant-HK`, so `zh` is refused, and
+Norwegian is `nb-NO`, so `no` is refused; each with `unsupported_language`,
+and a chain moves on to its next target. For these languages send Google's
+own tag, such as `cmn-Hans-CN`, or no language, and Gemini finds it. No live
+call has checked other forms of these codes, so the manifest does not list
+them.
+
+The speech models' languages are those of Google's
 [speech page](https://ai.google.dev/gemini-api/docs/speech-generation), which
 gives names only; the manifest writes each as its ISO 639 code. Hindi,
 Gujarati and English are on all three. The lite speech model lacks 29 of the
@@ -116,8 +125,11 @@ What the answer gives:
 | Confidence, segments, duration | None: Google documents none of them |
 
 An answer whose status is not `completed` is a `provider_error`. So is an
-answer that cannot be read, has no status, or holds no text: an empty
-transcript is never returned in its place.
+answer that cannot be read, has no status, or has no text part at all: an
+empty transcript is never returned in its place. An answer whose text parts
+hold empty text, as a clip of silence may give, is a success with empty text.
+Google documents neither for silence; see
+[What the live run settles](#what-the-live-run-settles).
 
 ### Language
 
@@ -133,7 +145,11 @@ Gemini takes no free-text prompt. It takes a custom vocabulary: words it
 should expect, such as names. speakmux splits the prompt at commas and line
 ends, trims each part, drops empty ones, and sends the parts as
 `custom_vocabulary`. The prompt `Priya Deshmukh, Ahmedabad` becomes two
-terms. Google takes up to 1,000 terms and advises about 100.
+terms. Google takes up to 1,000 terms and advises about 100; its page states
+no limit on a term's length and does not say what it answers to more terms.
+speakmux does not count the terms: a longer list goes to Google as it is. If
+Google refuses it with a 400, a client gets `invalid_request`, which ends the
+request: a chain does not fall back on it.
 
 Google says a custom vocabulary cannot be combined with word timings. A
 request with both a prompt and word timings is refused with
@@ -152,9 +168,11 @@ Google's API reference puts `timestamp_granularities` beside `mode`
 instead. Each word comes from a `word_info` annotation, its times from
 `start_offset` and `end_offset` (such as `"0.100s"`).
 
-Gemini has no segments. A request for them (`verbose_json`) is refused with
-`unsupported_capability` before anything is sent, and a chain moves on to its
-next target.
+Gemini has no segments. A request for segments alone (`verbose_json` with
+`segment` or with no granularity) is refused with `unsupported_capability`
+before anything is sent, and a chain moves on to its next target. A request
+for segments together with words is sent as a request for words: the answer
+has the words and `"segments": []`, an empty list.
 
 ## Text to speech
 
@@ -283,7 +301,7 @@ says whether the other one was.
 - The Files API, Vertex AI, the older `generateContent` endpoint and the Live
   API. A Vertex AI key or a service account does not work here.
 - Segments, diarization, a detected language and confidence for speech to
-  text.
+  text. Segments asked for with words come back as an empty list.
 - Raw PCM clips for speech to text, and any format but WAV and PCM for
   speech. Mu-law and A-law, which Google can return, are not asked for.
 - A speaking speed, several speakers in one request, and voices beyond the 30
@@ -326,6 +344,25 @@ cleaned with certainty or still holds another interaction id, a project
 number or what starts as a Google API key. The base64 audio of a speech
 answer is decoded and its WAV notes are searched the same way; the samples
 are not. A test checks every saved recording the same way on every run.
+
+### What the live run settles
+
+Besides [which form Google takes](#which-form-google-takes), the live run
+shows what the documentation leaves open:
+
+- Whether the transcription model takes audio inline, as speakmux sends it.
+- How Google answers a key it does not know: 401 `authentication`, or the
+  older 400 naming `API_KEY_INVALID`. Both are read as `provider_auth`.
+- What a clip of silence gives. An answer with a text part whose text is
+  empty is an empty transcript; an answer with no text part at all is
+  `provider_error`. If Google answers silence with no text part, the adapter
+  has to change.
+- An answer that names a project number (`projects/` and digits), such as a
+  detail of an error, cannot be saved as a recording: the scrubber refuses
+  it, saves nothing, and the test that got it fails. The failure names the
+  recording and the reason, never the answer, so such an answer has to be
+  read by hand, by making that request again outside the tests, before the
+  scrubber is taught to clean it.
 
 The rate-limit answer, `error_quota`, is not provoked. It is built from the
 error shape and the code `rate_limit_exceeded` of Google's errors page, with

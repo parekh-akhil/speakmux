@@ -49,7 +49,7 @@
 
 - deepgram · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
 - deepgram · common.error_mapping: Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
-- deepgram · common.live_test: Written, one live_ test per capability, and not run yet.
+- deepgram · common.live_test: Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it.
 - deepgram · common.multi_credential: Built in the gateway, in a later milestone.
 - deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
 - deepgram · common.passthrough: Built in the gateway, in a later milestone.
@@ -59,7 +59,7 @@
 - deepgram · stt.language_detect: Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made.
 - deepgram · stt.language_hint: Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made.
 - deepgram · stt.max_clip: Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies.
-- deepgram · stt.prompt: Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. No live call has been made.
+- deepgram · stt.prompt: Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. Deepgram takes at most 500 tokens of terms per request; the terms are not counted, and a refusal of more is not a fallback. No live call has been made.
 - deepgram · stt.sync: Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made.
 - deepgram · stt.verbose: Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made.
 - deepgram · stt.word_timestamps: Built: words come from the alternative's words, each as its punctuated_word. No live call has been made.
@@ -83,9 +83,9 @@
 - gemini · stt.language_detect: Gemini finds the language when none is sent, but its documentation shows no detected language in the answer, so none is returned.
 - gemini · stt.language_hint: Built: the request's language is sent unchanged in transcription_config.language_codes. Google lists region tags such as hi-IN; whether a bare code such as hi is taken is to be seen on the live run.
 - gemini · stt.max_clip: Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies.
-- gemini · stt.prompt: Built: the prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. No live call has been made.
+- gemini · stt.prompt: Built: the prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. Google takes up to 1,000 terms; the terms are not counted, and a refusal of more is not a fallback. No live call has been made.
 - gemini · stt.sync: Built: one clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Checked against hand-written answers only; no live call has been made, and Google's transcription page shows the Files API only.
-- gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments is refused before anything is sent.
+- gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments alone is refused before anything is sent; one for segments and words is answered with the words and an empty list of segments.
 - gemini · stt.word_timestamps: Built: mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows (its API reference puts the field beside mode); words come from the word_info annotations. No live call has been made.
 - gemini · tts.chunking: Google states no limit on the text, so no max_chars is set and the gateway does not split it.
 - gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.

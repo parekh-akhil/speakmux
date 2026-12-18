@@ -185,6 +185,18 @@ on the live run". These facts changed the plan:
   speech now says that no adapter sends it. `testdata/audio/README.md` lists
   `gu-weather.wav` as used by the live tests of Deepgram and Gemini and the
   live script.
+- **Limits kept and documented (Tasks 3, 6 and 8).** A Gemini transcription that asks
+  for segments and words is asked of the adapter as words (the gateway's `SttDetail` has no value
+  for both), so Gemini answers it with the words and `"segments": []`; segments alone are still
+  refused. The traits and `SttDetail` are unchanged; the provider page, `docs/api.md` and an
+  offline end-to-end test say so. Neither adapter counts key terms: Deepgram takes 500 tokens of
+  terms per request and Gemini 1,000 terms, and a prompt over either goes to the provider, whose
+  refusal, a 400, does not fall back. Gemini's transcription languages are Google's region tags, so
+  a client's `zh` (Mandarin is `cmn-Hans-CN`) or `no` (`nb-NO`) is refused with
+  `unsupported_language`; no other code is added before a live call checks it. FLAC from Deepgram
+  is asked for by the live-run script only, not by a live test of the adapter. A Gemini answer with
+  no text part is `InvalidResponse` and one with empty text an empty transcript; which one Google
+  sends for silence is left to the live run.
 
 ## Decisions
 

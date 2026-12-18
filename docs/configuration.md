@@ -73,7 +73,8 @@ The kinds, and where each sends its requests:
 
 The Deepgram and Gemini adapters are built and tested against answers written from the providers'
 documentation; their capabilities stay `planned` in their manifests until a live run has recorded
-real answers.
+real answers, except those Gemini refuses before sending (segments, a speaking speed, MP3 and Opus),
+which are `unsupported`.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of

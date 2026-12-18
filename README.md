@@ -137,7 +137,8 @@ What works today:
   (Nova-3 and Aura-2) and [Gemini](docs/providers/gemini.md) (its transcription and speech models),
   each with an adapter of its own. Both are tested against answers written from the providers'
   documentation, and through the gateway with a fallback from Groq. Their capabilities stay `planned`
-  until a run against the providers themselves; [scripts/e2e](scripts/e2e/README.md) has that run.
+  until a run against the providers themselves, except those Gemini refuses before sending, which
+  are `unsupported`; [scripts/e2e](scripts/e2e/README.md) has that run.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.

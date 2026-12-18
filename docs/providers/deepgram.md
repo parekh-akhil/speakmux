@@ -100,7 +100,13 @@ part, drops empty ones, and sends each as its own `keyterm`. The prompt
 **Keyterm prompting is a paid add-on at Deepgram**: a request with a prompt
 costs $0.0013 a minute more (pricing page, 2026-12-18). Leave the prompt out
 when you do not need it. Deepgram advises 20 to 50 terms, and takes at most
-500 tokens of terms per request.
+500 tokens across all terms of a request
+([keyterm prompting](https://developers.deepgram.com/docs/keyterm)); a
+request over that is refused with "Keyterm limit exceeded", and the page
+gives no status. speakmux does not count the terms or their tokens: a longer
+prompt goes to Deepgram as it is. If Deepgram refuses it with a 400, a client
+gets `invalid_request`, which ends the request: a chain does not fall back on
+it.
 
 ## Text to speech
 
@@ -145,7 +151,7 @@ not sent either. The answer names each of them that the client sent in
 | PCM, 16-bit | `encoding=linear16&container=none&sample_rate=<rate>` |
 | MP3 | `encoding=mp3` (22050 Hz) |
 | Opus | `encoding=opus` (in an Ogg container, 48000 Hz) |
-| FLAC | `encoding=flac` |
+| FLAC | `encoding=flac` (no live test; only the live-run script asks for it) |
 
 PCM is sent only at 8000, 16000, 24000, 32000 or 48000 Hz, the rates
 Deepgram takes for `linear16`; any other rate is refused with
@@ -228,7 +234,8 @@ cargo test -p speakmux-providers --lib deepgram::live -- --ignored --test-thread
 
 One run makes 25 requests: ten for speech to text, thirteen for speech (seven
 of them speak with the first voice of each language) and two errors, a key
-Deepgram does not know and a model it does not have. The prompt test uses key
+Deepgram does not know and a model it does not have. No live test asks for
+FLAC; the live-run script in [scripts/e2e](../../scripts/e2e/README.md) does. The prompt test uses key
 terms, which cost extra. To run the speech tests alone, use
 `deepgram::live::live_tts` in place of `deepgram::live`.
 
@@ -242,6 +249,17 @@ error. The recording's note names what was replaced. An answer that cannot be
 cleaned with certainty, or that still holds a UUID other than a model's, is
 not saved and fails the test. A test checks every saved recording the same
 way on every run.
+
+### What the live run settles
+
+The live run shows what Deepgram's documentation leaves open:
+
+- The status of a model Deepgram does not have. The error test assumes a
+  400 (or a 404), which is `invalid_request`. Deepgram's errors page also gives 403 for
+  a model the key has no access to; a 403 is `provider_auth`, and the test
+  fails and says so, which would change how such a model is mapped.
+- That FLAC comes back as speakmux asks for it. Only the live-run script
+  checks this; no live test of the adapter does.
 
 The rate-limit answer, `error_quota`, is not provoked. It is built from
 Deepgram's documented 429 and says so in its note. It is written by the same
