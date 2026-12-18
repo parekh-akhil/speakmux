@@ -17,6 +17,7 @@ use super::super::stt::body_of;
 use super::super::tests::{SPEECH_MODEL, hindi_case, short_case};
 use super::super::{BASE_URL, KEY_HEADER};
 use super::key_from_environment;
+use crate::upstream::redact;
 
 /// What Google made of one form: the status and what the answer holds.
 struct Outcome {
@@ -66,12 +67,14 @@ impl Outcome {
             .sum()
     }
 
-    /// The status and, for a refusal, Google's message, as a line to print.
+    /// The status and, for a refusal, Google's message with the key removed,
+    /// as a line to print.
     fn describe(&self, what: &str) -> String {
         if self.succeeded() {
             return format!("HTTP {}, {what}", self.status);
         }
         let message = self.answer["error"]["message"].as_str().unwrap_or("-");
+        let message = redact(message, &key_from_environment());
         format!("HTTP {}, refused: {message}", self.status)
     }
 }

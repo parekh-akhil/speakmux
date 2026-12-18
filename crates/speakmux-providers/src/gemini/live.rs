@@ -54,8 +54,9 @@ const RECORD_VARIABLE: &str = "SPEAKMUX_RECORD";
 const RECORD_ON: &str = "1";
 
 /// A key Google does not know, for the recording of a rejected key. It has
-/// the length of a real key and does not start as one does.
-const WRONG_KEY: &str = "speakmux0live0test0key0that0does0not0exis";
+/// the length of a real key, 39 characters, and does not start as one does
+/// (`AIza`), so the scrubber does not take Google's echo of it for a key.
+const WRONG_KEY: &str = "speakmux0live0test0key0not0a0real0one00";
 
 /// A model Google does not have, for the recording of a rejected request.
 const MISSING_MODEL: &str = "speakmux-no-such-model";
