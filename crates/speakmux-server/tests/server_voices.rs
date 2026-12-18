@@ -232,6 +232,56 @@ async fn an_alias_without_a_voice_for_any_target_is_refused_naming_voice() {
     gateway.stop().await.unwrap();
 }
 
+/// A default voice that no target offers ends in an answer that says the
+/// voice was the chain's own, without naming it or the alias it stands for.
+/// A voice the client sent keeps the usual answer.
+#[tokio::test]
+async fn a_default_voice_no_target_offers_is_refused_as_the_chains() {
+    let a = Heard::offers(&["anna"]);
+    let (b, c) = (Heard::default(), Heard::default());
+    let plain = chain("plain", "tts", &["a/m"], "default_voice = \"zed\"");
+    let alias = chain("alias", "tts", &["a/m"], "default_voice = \"lost\"");
+    let entries = [("a", &a), ("b", &b), ("c", &c)];
+    let gateway = start(&entries, &format!("{plain}{alias}{ALIASES}")).await;
+    let defaulted = "the request has no `voice`, and the `default_voice` of the chain is not \
+                     offered by this model; send `voice` with one that `GET /v1/audio/voices` \
+                     lists";
+    let sent = "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices";
+    let cases = [
+        (request("plain", ENGLISH, &json!({})), defaulted),
+        (
+            request("alias", ENGLISH, &json!({ "voice": null })),
+            defaulted,
+        ),
+        (request("plain", ENGLISH, &json!({ "voice": "zed" })), sent),
+    ];
+
+    for (body, message) in cases {
+        let response = say(&gateway, &body).await;
+        let answer = error_answer(response, 400, "unsupported_capability").await;
+        assert_eq!(answer["error"]["param"], "voice", "{body}");
+        assert_eq!(answer["error"]["message"], message, "{body}");
+    }
+    assert!(a.spoken().is_empty());
+    gateway.stop().await.unwrap();
+}
+
+/// With `[voices]` off, a default voice that names an alias is sent as
+/// written, as any voice is.
+#[tokio::test]
+async fn with_aliases_off_a_default_voice_is_sent_as_written() {
+    let (a, b, c) = (Heard::default(), Heard::default(), Heard::default());
+    let speak = chain("speak", "tts", &["a/m"], "default_voice = \"narrator\"");
+    let entries = [("a", &a), ("b", &b), ("c", &c)];
+    let text = format!("[voices]\nenabled = false\n\n{speak}{ALIASES}");
+    let gateway = start(&entries, &text).await;
+
+    spoken(&gateway, &request("speak", HINDI, &json!({}))).await;
+
+    assert_eq!(names(&a), ["narrator"]);
+    gateway.stop().await.unwrap();
+}
+
 /// The aliases of a chain are those of its targets and of the chains in its
 /// `languages`; `data` has the targets of the named chain alone.
 #[tokio::test]

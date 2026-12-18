@@ -38,7 +38,9 @@
 //! ([`language::choose`](speakmux_core::routing::language::choose)). A
 //! `provider/model` has neither default. A missing `voice` is an error only
 //! when the model has no default one, so it is the last error to be found:
-//! any other wrong field and a wrong `model` come first.
+//! any other wrong field and a wrong `model` come first. When the request
+//! ends because the default voice is not offered, the answer says that the
+//! voice was the chain's `default_voice`, without naming it.
 //!
 //! # The answer
 //!
@@ -86,6 +88,9 @@ pub const SPEECH: &str = "/v1/audio/speech";
 
 const VOICE_NOT_OFFERED: &str =
     "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices";
+const DEFAULT_VOICE: &str = "the request has no `voice`, and the `default_voice` of the chain is \
+                             not offered by this model; send `voice` with one that \
+                             `GET /v1/audio/voices` lists";
 const FOUND_LANGUAGE: &str = "the model does not support the language that was found from the \
                               script of `input`; send `language` when the text is in another one";
 const DEFAULT_LANGUAGE: &str = "the model does not support the `default_language` of the chain, \
@@ -107,6 +112,7 @@ pub(crate) async fn speech(
         Ok(route) => route,
         Err(error) => return routed::unrouted(&spoken.model, error),
     };
+    let defaulted = spoken.voice.is_none();
     let default_voice = || route.default_voice().map(str::to_owned);
     let Some(voice) = spoken.voice.or_else(default_voice) else {
         return route.refused(body::no_voice());
@@ -127,7 +133,7 @@ pub(crate) async fn speech(
             let answer = headers::ignored(audio(&routed.value), &ignored);
             route.answered(answer, &routed)
         }
-        Err(error) => route.failed(&error, failed(&error, source)),
+        Err(error) => route.failed(&error, failed(&error, source, defaulted)),
     }
 }
 
@@ -164,12 +170,19 @@ fn audio(speech: &Speech) -> Response {
 /// field the code is about: `input` for text over a limit,
 /// `response_format` for a format the model does not give, `language` for
 /// a language it does not support, and `voice` for a voice it does not
-/// offer. `source` is where the language of the request came from: a client
-/// that did not send it is told so.
-fn failed(error: &ChainError, source: Option<Source>) -> ApiError {
+/// offer. `source` is where the language of the request came from, and
+/// `defaulted` whether the voice is the `default_voice` of the chain: a
+/// client that did not send either is told so. The message never repeats
+/// the voice, which may stand for an alias.
+fn failed(error: &ChainError, source: Option<Source>, defaulted: bool) -> ApiError {
     let code = Code::of_chain(error);
     if unknown_voice(error) {
-        return ApiError::new(code, VOICE_NOT_OFFERED).with_param("voice");
+        let message = if defaulted {
+            DEFAULT_VOICE
+        } else {
+            VOICE_NOT_OFFERED
+        };
+        return ApiError::new(code, message).with_param("voice");
     }
     let answer = ApiError::of(code);
     match code {

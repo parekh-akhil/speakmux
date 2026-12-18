@@ -183,7 +183,11 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
   which language was used in `X-Speakmux-Language`.
 - `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have the one you
   name, or that your alias has no voice for, refuses the request with `unsupported_capability`. When
-  that ends the request, `param` is `voice`.
+  that ends the request, `param` is `voice`, and when you sent no `voice` the message says that the
+  `default_voice` of the chain was refused, without naming it.
+- When the language of the request chooses another chain of the [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages)
+  of the chain you name, the voices are those of that chain's targets: ask `GET /v1/audio/voices` with
+  its name to see them. The `data` of the chain you name lists its own targets only.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. A target that does

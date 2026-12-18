@@ -53,6 +53,11 @@ async fn speak(
     say(gateway, &body).await
 }
 
+/// A speech request of `text` to `speak` with no language.
+async fn speak_to(gateway: &Running, text: &str) -> reqwest::Response {
+    speak(gateway, "speak", text, None).await
+}
+
 /// The languages the speech requests of `heard` had.
 fn languages(heard: &Heard) -> Vec<Option<String>> {
     let spoken = heard.spoken();
@@ -160,6 +165,29 @@ async fn an_unsupported_language_is_an_error_that_says_where_it_came_from() {
         }
     }
     assert!(english.spoken().is_empty());
+    gateway.stop().await.unwrap();
+}
+
+/// A target that refuses the language is not called, and the chain moves
+/// on: when the next target's call fails, the answer is that failure, with
+/// both attempts and the language in the headers.
+#[tokio::test]
+async fn a_refused_language_before_a_failed_call() {
+    let (english, spent) = (Heard::speaks(&["en"]), Heard::out_of_quota());
+    let speak = chain("speak", "tts", &["a/m", "b/m"], "default_voice = \"anna\"");
+    let gateway = start(&[("a", &english), ("b", &spent)], &speak).await;
+
+    let response = speak_to(&gateway, HINDI).await;
+
+    assert_eq!(
+        header(&response, "x-speakmux-attempts").unwrap(),
+        "a/m unsupported_language, b/m provider_quota"
+    );
+    assert_eq!(header(&response, "x-speakmux-language").unwrap(), "hi");
+    let body = error_answer(response, 429, "provider_quota").await;
+    assert_eq!(body["error"]["param"], Value::Null);
+    assert!(english.spoken().is_empty());
+    assert_eq!(languages(&spent), [Some("hi".to_owned())]);
     gateway.stop().await.unwrap();
 }
 

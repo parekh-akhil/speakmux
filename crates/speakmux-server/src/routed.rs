@@ -118,14 +118,16 @@ impl<'r> Route<'r> {
         self.said(answer.into_response(), &[])
     }
 
-    /// `response` with the language of the request in its header and, for
-    /// the log, what the request was routed to.
+    /// `response` with the language of the request in its header, when it
+    /// may be shown, and, for the log, what the request was routed to: there
+    /// a known language that may not be shown is [`HIDDEN_LANGUAGE`].
     fn said(&self, response: Response, attempts: &[Attempt]) -> Response {
-        let shown = self.language().map(|language| language.shown());
-        let mut response = headers::language(response, shown.flatten());
+        let known = self.language();
+        let shown = known.and_then(|language| language.shown());
+        let mut response = headers::language(response, shown);
         let routing = Routing {
             model: self.model.to_owned(),
-            language: shown.map(|code| code.unwrap_or(HIDDEN_LANGUAGE).to_owned()),
+            language: known.map(|_| shown.unwrap_or(HIDDEN_LANGUAGE).to_owned()),
             chain: (self.choice.chain != self.model).then(|| self.choice.chain.to_owned()),
             attempts: attempts.to_vec(),
         };
