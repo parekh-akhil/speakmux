@@ -87,46 +87,9 @@ async fn the_key_goes_as_a_token_and_the_body_as_json() {
     assert_eq!(speech.unwrap().audio.as_ref(), WAV);
 }
 
-#[tokio::test]
-async fn each_format_is_asked_as_deepgram_names_it() {
-    let model = ("model", "aura-2-thalia-en");
-    let cases: [FormatCase; 5] = [
-        (
-            AudioFormat::Pcm16 {
-                sample_rate: 16_000,
-            },
-            PCM,
-            vec![
-                model,
-                ("encoding", "linear16"),
-                ("container", "none"),
-                ("sample_rate", "16000"),
-            ],
-        ),
-        (
-            AudioFormat::Pcm16 {
-                sample_rate: 24_000,
-            },
-            PCM,
-            vec![
-                model,
-                ("encoding", "linear16"),
-                ("container", "none"),
-                ("sample_rate", "24000"),
-            ],
-        ),
-        (AudioFormat::Mp3, b"ID3", vec![model, ("encoding", "mp3")]),
-        (
-            AudioFormat::Opus,
-            b"OggS",
-            vec![model, ("encoding", "opus")],
-        ),
-        (
-            AudioFormat::Flac,
-            b"fLaC",
-            vec![model, ("encoding", "flac")],
-        ),
-    ];
+/// Checks that each format of `cases` is asked for with its query pairs,
+/// and that the audio of the answer is the speech, in that format.
+async fn asks_each(cases: Vec<FormatCase>) {
     for (format, audio, expected) in cases {
         let server = replay(&answer(200, &[("content-type", "audio/x")], audio)).await;
 
@@ -142,6 +105,42 @@ async fn each_format_is_asked_as_deepgram_names_it() {
         assert_eq!(speech.format, format);
         assert_eq!(speech.audio.as_ref(), audio);
     }
+}
+
+#[tokio::test]
+async fn pcm_is_asked_as_headerless_linear16_at_its_rate() {
+    let pcm_at = |sample_rate: u32, rate: &'static str| -> FormatCase {
+        (
+            AudioFormat::Pcm16 { sample_rate },
+            PCM,
+            vec![
+                ("model", "aura-2-thalia-en"),
+                ("encoding", "linear16"),
+                ("container", "none"),
+                ("sample_rate", rate),
+            ],
+        )
+    };
+    asks_each(vec![pcm_at(16_000, "16000"), pcm_at(24_000, "24000")]).await;
+}
+
+#[tokio::test]
+async fn each_encoded_format_is_asked_as_deepgram_names_it() {
+    let model = ("model", "aura-2-thalia-en");
+    asks_each(vec![
+        (AudioFormat::Mp3, b"ID3", vec![model, ("encoding", "mp3")]),
+        (
+            AudioFormat::Opus,
+            b"OggS",
+            vec![model, ("encoding", "opus")],
+        ),
+        (
+            AudioFormat::Flac,
+            b"fLaC",
+            vec![model, ("encoding", "flac")],
+        ),
+    ])
+    .await;
 }
 
 #[tokio::test]

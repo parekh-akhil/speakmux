@@ -122,39 +122,7 @@ impl TtsProvider for Gemini {
         voices::check(&request.model, &request.voice)?;
         let response_format = response_format(request.format)?;
         refuse_a_speed(request.speed)?;
-        let style = request
-            .instructions
-            .as_deref()
-            .filter(|style| !style.trim().is_empty());
-        let body = Body {
-            model: &request.model,
-            store: false,
-            input: [UserInput {
-                kind: "user_input",
-                content: [TextPart {
-                    kind: "text",
-                    text: &request.input,
-                    annotations: style.map(|style| {
-                        [SpeechMetadata {
-                            kind: "speech_metadata",
-                            style,
-                        }]
-                    }),
-                }],
-            }],
-            response_format,
-            generation_config: GenerationConfig {
-                speech_config: [VoiceConfig {
-                    voice: &request.voice,
-                }],
-            },
-        };
-        let json = serde_json::to_vec(&body).map_err(|_| {
-            ProviderError::new(
-                ErrorKind::InvalidRequest,
-                "the request to the provider could not be written",
-            )
-        })?;
+        let json = body_of(&request, response_format)?;
         let answer = self.send(json).await?;
         let audio = audio_of(answer.status, &answer.body, request.format)?;
         let ignored = request
@@ -180,6 +148,53 @@ impl TtsProvider for Gemini {
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {
         Ok(voices::of(model))
     }
+}
+
+/// The JSON body of a speech request for `request`, which asks for audio
+/// as `response_format` says. Instructions that are not blank are sent as
+/// the style of the text.
+///
+/// # Errors
+///
+/// Returns an `InvalidRequest` error, with fixed text, when the body cannot
+/// be written.
+fn body_of(
+    request: &TtsRequest,
+    response_format: ResponseFormat,
+) -> Result<Vec<u8>, ProviderError> {
+    let style = request
+        .instructions
+        .as_deref()
+        .filter(|style| !style.trim().is_empty());
+    let body = Body {
+        model: &request.model,
+        store: false,
+        input: [UserInput {
+            kind: "user_input",
+            content: [TextPart {
+                kind: "text",
+                text: &request.input,
+                annotations: style.map(|style| {
+                    [SpeechMetadata {
+                        kind: "speech_metadata",
+                        style,
+                    }]
+                }),
+            }],
+        }],
+        response_format,
+        generation_config: GenerationConfig {
+            speech_config: [VoiceConfig {
+                voice: &request.voice,
+            }],
+        },
+    };
+    serde_json::to_vec(&body).map_err(|_| {
+        ProviderError::new(
+            ErrorKind::InvalidRequest,
+            "the request to the provider could not be written",
+        )
+    })
 }
 
 /// What a request asks of Gemini for audio in `format`.
