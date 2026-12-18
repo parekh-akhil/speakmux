@@ -215,6 +215,10 @@ async fn segments_and_a_prompt_with_word_timings_are_refused_and_nothing_is_sent
             ..stt_request()
         },
         SttRequest {
+            detail: SttDetail::WordsAndSegments,
+            ..stt_request()
+        },
+        SttRequest {
             detail: SttDetail::Words,
             prompt: Some("Deshmukh".into()),
             ..stt_request()

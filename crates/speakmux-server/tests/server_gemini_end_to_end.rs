@@ -307,9 +307,8 @@ async fn a_transcription_falls_back_from_groq_to_gemini_in_three_languages() {
 }
 
 /// A prompt goes as custom vocabulary, and word timings as Google's guide
-/// asks for them; segments asked for with words come back as an empty list;
-/// segments alone, and a prompt with word timings, which Gemini cannot
-/// combine, are refused before any call.
+/// asks for them; segments, alone or beside words, and a prompt with word
+/// timings, which Gemini cannot combine, are refused before any call.
 #[tokio::test]
 async fn key_terms_and_words_reach_gemini_and_what_it_lacks_is_refused_before_a_call() {
     let (groq, gemini) = (groq(true).await, gemini().await);
@@ -336,14 +335,9 @@ async fn key_terms_and_words_reach_gemini_and_what_it_lacks_is_refused_before_a_
     );
     assert_eq!(timed["language"], Value::Null);
     assert_eq!(timed["duration"], Value::Null);
-    let both = transcription("en-long.wav", &[model, verbose, word, segment]);
-    let both: Value = post(&gateway, both).await.json().await.unwrap();
-    assert_eq!(
-        (&both["words"], &both["segments"]),
-        (&timed["words"], &json!([]))
-    );
     for fields in [
         vec![model, verbose],
+        vec![model, verbose, word, segment],
         vec![model, verbose, word, ("prompt", PROMPT)],
     ] {
         let refused = post(&gateway, transcription("en-long.wav", &fields)).await;
@@ -355,7 +349,7 @@ async fn key_terms_and_words_reach_gemini_and_what_it_lacks_is_refused_before_a_
     let terms = json!({ "custom_vocabulary": ["Priya Deshmukh", "Ahmedabad"] });
     let mode = json!({ "mode": { "type": "verbatim", "timestamp_granularities": ["word"] } });
     let expected = [terms, mode].map(|config| json!({ "transcription_config": config }));
-    assert_eq!(configs, [&expected[0], &expected[1], &expected[1]]);
+    assert_eq!(configs, [&expected[0], &expected[1]]);
     gateway.stop().await.unwrap();
 }
 

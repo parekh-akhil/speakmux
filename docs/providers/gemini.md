@@ -168,11 +168,12 @@ Google's API reference puts `timestamp_granularities` beside `mode`
 instead. Each word comes from a `word_info` annotation, its times from
 `start_offset` and `end_offset` (such as `"0.100s"`).
 
-Gemini has no segments. A request for segments alone (`verbose_json` with
-`segment` or with no granularity) is refused with `unsupported_capability`
-before anything is sent, and a chain moves on to its next target. A request
-for segments together with words is sent as a request for words: the answer
-has the words and `"segments": []`, an empty list.
+Gemini has no segments. A request for segments (`verbose_json` with
+`segment` or with no granularity), alone or together with `word`, is refused
+with `unsupported_capability` before anything is sent, and a chain moves on
+to its next target. With Gemini as the only or last target, the client gets
+that error. [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md) says what a fix would
+need.
 
 ## Text to speech
 
@@ -301,7 +302,7 @@ says whether the other one was.
 - The Files API, Vertex AI, the older `generateContent` endpoint and the Live
   API. A Vertex AI key or a service account does not work here.
 - Segments, diarization, a detected language and confidence for speech to
-  text. Segments asked for with words come back as an empty list.
+  text. A request for segments is refused, also when it asks for words.
 - Raw PCM clips for speech to text, and any format but WAV and PCM for
   speech. Mu-law and A-law, which Google can return, are not asked for.
 - A speaking speed, several speakers in one request, and voices beyond the 30

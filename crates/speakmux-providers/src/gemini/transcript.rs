@@ -61,7 +61,7 @@ pub(super) fn read(
         .iter()
         .filter_map(|part| part.text.as_ref().map(Borrowed::as_str))
         .collect::<String>();
-    if detail != SttDetail::Words {
+    if !detail.words() {
         return Ok((text, Vec::new()));
     }
     let words = texts

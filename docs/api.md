@@ -77,8 +77,8 @@ Turns a clip into text. The body is `multipart/form-data`.
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
-  for segments alone, but answers one for segments and words with the words and `"segments": []`,
-  an empty list. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  for segments, alone or together with words; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a
+  fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
   [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text) and
   [Groq](providers/groq.md#speech-to-text) have the details.

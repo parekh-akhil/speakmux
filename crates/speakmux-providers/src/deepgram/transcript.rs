@@ -143,13 +143,13 @@ fn timings(
 ) -> Result<(Vec<Segment>, Vec<Word>), ProviderError> {
     let segments: Option<Vec<Utterance>> = match reader.detail {
         SttDetail::Text => None,
-        SttDetail::Segments | SttDetail::Words => {
+        SttDetail::Segments | SttDetail::Words | SttDetail::WordsAndSegments => {
             reader.part(answer.pointer("/results/utterances"))?
         }
     };
     let words: Option<Vec<TimedWord>> = match reader.detail {
         SttDetail::Text | SttDetail::Segments => None,
-        SttDetail::Words => reader.part(alternative.get("words"))?,
+        SttDetail::Words | SttDetail::WordsAndSegments => reader.part(alternative.get("words"))?,
     };
     let segments = segments
         .unwrap_or_default()

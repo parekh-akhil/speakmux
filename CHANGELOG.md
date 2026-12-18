@@ -22,8 +22,8 @@ Gemini is `planned` until their live run. The dashboard is not built.
   `mip_opt_out` is not sent yet. See `docs/providers/deepgram.md`.
 - The provider kind `gemini`: Gemini's transcription model and its two speech models, through the
   Interactions endpoint, with the clip inline as base64 and `store` set to false. A `prompt` is sent
-  as a custom vocabulary, and word timings are given; segments, and a prompt together with word
-  timings, are refused before a call. The 30 prebuilt voices are fixed in code. `instructions` are
+  as a custom vocabulary, and word timings are given; segments, alone or together with words, and a prompt
+  together with word timings, are refused before a call. The 30 prebuilt voices are fixed in code. `instructions` are
   sent as the style of the speech. Speech comes as WAV or PCM, with no speed. See
   `docs/providers/gemini.md`.
 - Both adapters are tested against answers written from the providers' documentation, and through
@@ -192,6 +192,10 @@ Gemini is `planned` until their live run. The dashboard is not built.
   Cargo, npm and the workflows, grouping minor and patch updates.
 
 ### Changed
+
+- `SttDetail` has a fourth value, `WordsAndSegments`, for a transcription that asks for word and
+  segment timings together; `Words` now means words alone. An adapter that gives no segments can
+  refuse the pair instead of answering it without segments.
 
 - A speech request whose language is known is refused by a model that lists its languages and not
   this one, with `unsupported_language`. Before, Hindi text sent to Groq's English model came back as

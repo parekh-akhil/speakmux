@@ -85,7 +85,7 @@
 - gemini · stt.max_clip: Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies.
 - gemini · stt.prompt: Built: the prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. Google takes up to 1,000 terms; the terms are not counted, and a refusal of more is not a fallback. No live call has been made.
 - gemini · stt.sync: Built: one clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Checked against hand-written answers only; no live call has been made, and Google's transcription page shows the Files API only.
-- gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments alone is refused before anything is sent; one for segments and words is answered with the words and an empty list of segments.
+- gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments, alone or together with words, is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - gemini · stt.word_timestamps: Built: mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows (its API reference puts the field beside mode); words come from the word_info annotations. No live call has been made.
 - gemini · tts.chunking: Google states no limit on the text, so no max_chars is set and the gateway does not split it.
 - gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.

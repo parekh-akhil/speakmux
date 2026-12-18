@@ -210,6 +210,8 @@ Streaming, WebSocket and realtime voice are planned after v1.
 - [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
 - [docs/providers/](docs/providers/): one page for each provider.
 - [docs/adr/README.md](docs/adr/README.md): the decision records.
+- [KNOWN_ISSUES.md](KNOWN_ISSUES.md): limits we know of, and what a fix would need. A good place
+  to start contributing.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we expect people to treat each other.
 - [SECURITY.md](SECURITY.md): how to report a security problem.
 

@@ -109,7 +109,7 @@ impl SttProvider for Gemini {
     ///
     /// Each of these is returned before anything is sent: an
     /// `UnsupportedCapability` refusal for a request that asks for segments,
-    /// which Gemini does not give, and for one that asks for words and has a
+    /// alone or beside words, which Gemini does not give, and for one that asks for words and has a
     /// prompt with key terms, which Gemini cannot combine; and an
     /// `UnsupportedFormat` refusal for a clip of raw PCM. Returns `Auth` when
     /// the key is empty or cannot be sent as a header, `Timeout` or
@@ -165,7 +165,7 @@ pub(super) fn body_of(request: &SttRequest) -> Result<Vec<u8>, ProviderError> {
     let config = TranscriptionConfig {
         language_codes: language_of(request).into_iter().collect(),
         custom_vocabulary: terms,
-        mode: (request.detail == SttDetail::Words).then_some(WORD_TIMINGS),
+        mode: request.detail.words().then_some(WORD_TIMINGS),
     };
     let body = Body {
         model: &request.model,
@@ -201,10 +201,13 @@ fn written(config: &TranscriptionConfig<'_>) -> bool {
 /// # Errors
 ///
 /// Returns an `UnsupportedCapability` refusal when `detail` asks for
-/// segments, and when it asks for words while the prompt has `terms`.
+/// segments, alone or beside words, and when it asks for words while the
+/// prompt has `terms`.
 fn refuse_what_gemini_lacks(detail: SttDetail, terms: &[&str]) -> Result<(), ProviderError> {
     let reason = match detail {
-        SttDetail::Segments => "this provider gives word timings and no segments",
+        SttDetail::Segments | SttDetail::WordsAndSegments => {
+            "this provider gives word timings and no segments"
+        }
         SttDetail::Words if !terms.is_empty() => {
             "this provider cannot combine a prompt with word timings; send one or the other"
         }
