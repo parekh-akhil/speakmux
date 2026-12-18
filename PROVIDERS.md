@@ -8,6 +8,7 @@
 
 | Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -15,6 +16,7 @@
 
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Deepgram](https://deepgram.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -22,11 +24,13 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
 
+- deepgram · stt · nova-3 (untested)
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
@@ -36,6 +40,24 @@
 
 ## Notes
 
+- deepgram · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
+- deepgram · common.docs_page: Not written yet.
+- deepgram · common.error_mapping: Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
+- deepgram · common.live_test: Not written yet.
+- deepgram · common.multi_credential: Built in the gateway, in a later milestone.
+- deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
+- deepgram · common.passthrough: Built in the gateway, in a later milestone.
+- deepgram · common.quota_detection: Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
+- deepgram · common.recorded_tests: No answer has been recorded yet.
+- deepgram · stt.confidence: Built: the confidence of the first alternative, from 0 to 1. No live call has been made.
+- deepgram · stt.language_detect: Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made.
+- deepgram · stt.language_hint: Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made.
+- deepgram · stt.max_clip: Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies.
+- deepgram · stt.prompt: Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. No live call has been made.
+- deepgram · stt.sync: Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made.
+- deepgram · stt.verbose: Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made.
+- deepgram · stt.word_timestamps: Built: words come from the alternative's words, each as its punctuated_word. No live call has been made.
+- deepgram · tts: Not built yet: speech through Aura-2 comes in the next step of milestone 3.
 - groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.

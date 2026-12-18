@@ -116,7 +116,7 @@ fn provider_problems_are_in_file_order_with_the_file_name_as_given() {
         [
             format!(
                 "{file}:1:12: provider `zeta`: no adapter has the kind `zeta`; the known kinds \
-                 are `groq`, `openai_compatible`"
+                 are `deepgram`, `groq`, `openai_compatible`"
             ),
             format!(
                 "{file}:4:12: provider `groq`: kind `groq` has a fixed address and takes no \

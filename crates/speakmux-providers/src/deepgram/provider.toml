@@ -1,0 +1,66 @@
+# Deepgram, through an adapter of its own: speech to text with Nova-3 over
+# Deepgram's REST API. Nothing has been called live yet, so every capability
+# is "planned" and its note says what is built. The statuses change after
+# the first live run.
+
+schema = 1
+id = "deepgram"
+name = "Deepgram"
+homepage = "https://deepgram.com"
+docs = "https://developers.deepgram.com/reference/speech-to-text/listen-pre-recorded"
+terms = "https://deepgram.com/terms"
+auth = "token"
+
+[stt.capabilities]
+sync = { status = "planned", note = "Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made." }
+language_hint = { status = "planned", note = "Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made." }
+language_detect = { status = "planned", note = "Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made." }
+prompt = { status = "planned", note = "Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. No live call has been made." }
+word_timestamps = { status = "planned", note = "Built: words come from the alternative's words, each as its punctuated_word. No live call has been made." }
+verbose = { status = "planned", note = "Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made." }
+confidence = { status = "planned", note = "Built: the confidence of the first alternative, from 0 to 1. No live call has been made." }
+max_clip = { status = "planned", note = "Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies." }
+
+[tts]
+unsupported_reason = "Not built yet: speech through Aura-2 comes in the next step of milestone 3."
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made." }
+quota_detection = { status = "planned", note = "Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none." }
+multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
+passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
+cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
+recorded_tests = { status = "planned", note = "No answer has been recorded yet." }
+live_test = { status = "planned", note = "Not written yet." }
+docs_page = { status = "planned", note = "Not written yet." }
+
+# Languages are Nova-3's monolingual list on
+# https://developers.deepgram.com/docs/models-languages-overview, read on
+# 2026-12-18. Deepgram takes up to 2 GB per request; no max_bytes is set, so
+# the gateway's own body limit applies. The price is from
+# https://deepgram.com/pricing, read on 2026-12-18: $0.0048 a minute for
+# monolingual Nova-3 ($0.0058 multilingual), which the page may give for
+# streaming ("pre-recorded runs lower"). Keyterm prompting costs $0.0013 a
+# minute more. New accounts get a $200 credit, with no card and no expiry.
+
+[[models]]
+id = "nova-3"
+kind = "stt"
+group = "free"
+badge = "Signup credit"
+languages = [
+  "ab", "ady", "af", "af-ZA", "ak", "sq", "am", "ar", "ar-AE", "ar-SA", "ar-QA", "ar-KW",
+  "ar-SY", "ar-LB", "ar-PS", "ar-JO", "ar-EG", "ar-SD", "ar-TD", "ar-MA", "ar-DZ", "ar-TN",
+  "ar-IQ", "ar-IR", "hy", "as", "as-IN", "az", "eu", "be", "bn", "brx", "bs", "bg", "ca",
+  "ckb", "zh-HK", "zh", "zh-CN", "zh-Hans", "zh-TW", "zh-Hant", "hr", "cs", "cs-CZ", "da",
+  "da-DK", "dv", "nl", "mhr", "en", "en-US", "en-AU", "en-GB", "en-IN", "en-NZ", "et", "fi",
+  "nl-BE", "fr", "fr-CA", "gl", "ka", "ka-GE", "de", "de-DE", "de-AT", "de-CH", "el", "gu",
+  "gu-IN", "ha", "he", "hi", "hu", "is", "is-IS", "id", "it", "ja", "kbd", "kab", "kln", "kn",
+  "ks", "kk", "kk-KZ", "rw", "kok", "ko", "ko-KR", "ky", "lv", "lt", "lg", "luo", "mk", "ms",
+  "ml", "mr", "mn", "ne", "kmr", "no", "or", "ps", "ps-AF", "fa", "pl", "pt", "pt-BR",
+  "pt-PT", "pa", "pa-IN", "ro", "ru", "sat", "sr", "sd", "si", "sk", "sl", "nr", "es",
+  "es-419", "sw", "sv", "sv-SE", "tl", "dav", "ta", "te", "th", "th-TH", "tn", "tr", "tr-TR",
+  "uk", "ur", "ug", "uz", "uz-UZ", "ve", "vi", "cy", "fy", "yo", "zu",
+]
+price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-18" }

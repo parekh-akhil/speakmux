@@ -13,6 +13,9 @@ use url::Url;
 
 use super::{Builder, Ready, RegistryErrorKind, Sides, TABLE, build, check, kinds, sides};
 
+/// A kind no adapter has.
+const UNKNOWN: &str = "no_such_kind";
+
 /// A kind shaped like a key: mixed case, so not an ordinary name.
 const KEY_SHAPED: &str = "gsk_Live0123456789abcdefABCDEF";
 
@@ -29,6 +32,7 @@ fn base_url() -> Url {
 
 #[test]
 fn check_accepts_each_kind_with_the_base_url_it_takes() {
+    assert_eq!(check("deepgram", None), Ok(()));
     assert_eq!(check("groq", None), Ok(()));
     assert_eq!(check("openai_compatible", Some(&base_url())), Ok(()));
 }
@@ -58,10 +62,15 @@ fn every_kind_declares_the_sides_its_adapter_is_built_with() {
 
 #[test]
 fn the_sides_of_a_kind_are_known_without_building_it() {
-    for kind in kinds() {
+    let only_stt = Sides {
+        stt: true,
+        tts: false,
+    };
+    assert_eq!(sides("deepgram"), Some(only_stt));
+    for kind in ["groq", "openai_compatible"] {
         assert_eq!(sides(kind), Some(Sides::BOTH), "{kind}");
     }
-    assert_eq!(sides("deepgram"), None);
+    assert_eq!(sides(UNKNOWN), None);
     assert_eq!(sides(""), None);
     assert_eq!(sides(KEY_SHAPED), None);
 }
@@ -86,12 +95,17 @@ fn a_chain_can_use_a_provider_that_serves_its_side() {
 fn check_reports_what_build_reports() {
     let base_url = base_url();
     let cases = [
-        ("deepgram", None, RegistryErrorKind::UnknownKind),
-        ("deepgram", Some(&base_url), RegistryErrorKind::UnknownKind),
+        (UNKNOWN, None, RegistryErrorKind::UnknownKind),
+        (UNKNOWN, Some(&base_url), RegistryErrorKind::UnknownKind),
         (KEY_SHAPED, None, RegistryErrorKind::UnknownKind),
         ("openai_compatible", None, RegistryErrorKind::BaseUrlMissing),
         (
             "groq",
+            Some(&base_url),
+            RegistryErrorKind::BaseUrlNotAllowed,
+        ),
+        (
+            "deepgram",
             Some(&base_url),
             RegistryErrorKind::BaseUrlNotAllowed,
         ),

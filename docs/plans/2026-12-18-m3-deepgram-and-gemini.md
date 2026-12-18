@@ -57,6 +57,18 @@ on the live run". These facts changed the plan:
   Tasks 5 and 8 therefore write the live tests, the scrubbers and the check that every recording is
   clean, and the manifests keep their capabilities `planned` (or `unsupported` where the plan says).
   The `provider_conformance!` tests and the status changes come after the owner's recording run.
+- **Deepgram's manifest and kind come with Task 3.** The manifest checker needs a
+  `provider.toml` in every folder under `crates/speakmux-providers/src/`, and the registry tests
+  need a kind for every folder that has one, so the `deepgram` folder brings both with its first
+  commit. In Task 3 the kind serves speech to text only and the manifest's `[tts]` gives the
+  reason; Task 4 gives the kind both sides and the manifest its speech capabilities and the
+  `aura-2` model; Task 5 completes the manifest. `check-manifests` prints `3 manifests ok` from
+  Task 3 on, and `PROVIDERS.md` is regenerated with each of the three commits.
+- **Key terms (Task 3).** Splitting a prompt into key terms is a shared file module,
+  `key_terms.rs`, so that Gemini's `custom_vocabulary` can use the same rule.
+- **Deepgram speech to text and raw PCM (Task 3).** A clip of raw PCM is refused before it is
+  sent, with `UnsupportedFormat`: Deepgram needs its encoding and rate in the query, and no live
+  call has checked them. An empty language counts as none and asks for detection.
 
 ## Decisions
 
