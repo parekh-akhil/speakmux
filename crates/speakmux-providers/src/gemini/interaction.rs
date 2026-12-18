@@ -15,7 +15,8 @@
 //! What the model produced is the content of the steps of the type
 //! `model_output`. Strings are borrowed from the answer where they hold no
 //! JSON escape, so the base64 of a speech answer is not copied before it is
-//! decoded.
+//! decoded. An optional string is read through [`Borrowed`]: serde borrows a
+//! bare `Cow<str>` marked `borrow`, but copies one inside an `Option`.
 
 use std::borrow::Cow;
 
@@ -31,11 +32,27 @@ const COMPLETED: &str = "completed";
 /// The type of a step that holds what the model produced.
 const MODEL_OUTPUT: &str = "model_output";
 
+/// A string of the answer, borrowed from it when it holds no JSON escape
+/// and copied when it does.
+///
+/// serde borrows a `Cow<str>` only when it is the field's whole type, not
+/// inside an `Option`; this wrapper is that whole type, so an
+/// `Option<Borrowed>` borrows too.
+#[derive(Deserialize)]
+pub(super) struct Borrowed<'a>(#[serde(borrow)] pub(super) Cow<'a, str>);
+
+impl Borrowed<'_> {
+    /// The string.
+    pub(super) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// An interaction, with only the fields the adapter reads.
 #[derive(Deserialize)]
 struct Interaction<'a> {
     #[serde(borrow, default)]
-    status: Option<Cow<'a, str>>,
+    status: Option<Borrowed<'a>>,
     #[serde(borrow, default)]
     steps: Option<Vec<Step<'a>>>,
 }
@@ -57,10 +74,10 @@ pub(super) struct Content<'a> {
     pub(super) kind: Cow<'a, str>,
     /// The text of a text part.
     #[serde(borrow, default)]
-    pub(super) text: Option<Cow<'a, str>>,
+    pub(super) text: Option<Borrowed<'a>>,
     /// The base64 of an audio part.
     #[serde(borrow, default)]
-    pub(super) data: Option<Cow<'a, str>>,
+    pub(super) data: Option<Borrowed<'a>>,
     /// The annotations of a text part, such as the timing of each word.
     #[serde(default)]
     pub(super) annotations: Option<Vec<Value>>,
@@ -85,7 +102,7 @@ pub(super) fn outputs(status: u16, body: &[u8]) -> Result<Vec<Content<'_>>, Prov
         )
     };
     let interaction: Interaction<'_> = serde_json::from_slice(body).map_err(|_| unreadable())?;
-    match interaction.status.as_deref() {
+    match interaction.status.as_ref().map(Borrowed::as_str) {
         Some(COMPLETED) => {}
         Some(_) => {
             return Err(ProviderError::new(

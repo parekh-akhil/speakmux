@@ -15,7 +15,7 @@ use serde_json::Value;
 use speakmux_core::speech::{ProviderError, SttDetail, Word};
 
 use super::error::invalid_response;
-use super::interaction::Content;
+use super::interaction::{Borrowed, Content};
 
 /// The type of a text part.
 const TEXT: &str = "text";
@@ -54,7 +54,7 @@ pub(super) fn read(
     }
     let text = texts
         .iter()
-        .filter_map(|part| part.text.as_deref())
+        .filter_map(|part| part.text.as_ref().map(Borrowed::as_str))
         .collect::<String>();
     if detail != SttDetail::Words {
         return Ok((text, Vec::new()));

@@ -1,9 +1,12 @@
 //! Answers to a transcription that the adapter reads, and those it refuses.
 
+use std::borrow::Cow;
+
 use serde_json::{Value, json};
 use speakmux_core::speech::{ErrorKind, SttDetail, SttProvider, SttRequest, Transcript, Word};
 use speakmux_core::testkit::replay;
 
+use super::super::interaction::outputs;
 use super::{answer, interaction, json_answer, provider, stt_request, transcribed};
 
 /// What the adapter makes of `body`, asked for `detail`.
@@ -202,4 +205,29 @@ async fn annotations_of_other_types_are_left_out_of_the_words() {
     let transcript = read(&body, SttDetail::Words).await.unwrap();
 
     assert_eq!(transcript.words.len(), 1);
+}
+
+/// The base64 of a speech answer and the text of a transcription are read
+/// in place, not copied, when they hold no JSON escape; a string that holds
+/// one is copied to be unescaped.
+#[test]
+fn strings_without_escapes_are_borrowed_from_the_answer() {
+    let body = interaction(&json!([
+        { "type": "audio", "data": "UklGRg==", "mime_type": "audio/wav" },
+        { "type": "text", "text": "Hello" },
+        { "type": "text", "text": "line\nbreak" },
+    ]))
+    .to_string();
+
+    let parts = outputs(200, body.as_bytes()).unwrap();
+
+    let data = &parts[0].data.as_ref().unwrap().0;
+    assert!(matches!(data, Cow::Borrowed("UklGRg==")), "{data:?}");
+    let text = &parts[1].text.as_ref().unwrap().0;
+    assert!(matches!(text, Cow::Borrowed("Hello")), "{text:?}");
+    let escaped = &parts[2].text.as_ref().unwrap().0;
+    assert!(
+        matches!(escaped, Cow::Owned(text) if text == "line\nbreak"),
+        "{escaped:?}"
+    );
 }

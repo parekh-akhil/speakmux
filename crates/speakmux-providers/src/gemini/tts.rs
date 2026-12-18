@@ -247,7 +247,7 @@ fn audio_of(status: u16, body: &[u8], format: AudioFormat) -> Result<Bytes, Prov
         .iter()
         .rev()
         .filter(|part| part.kind == AUDIO)
-        .find_map(|part| part.data.as_deref())
+        .find_map(|part| part.data.as_ref().map(interaction::Borrowed::as_str))
         .ok_or_else(|| invalid_response(status, "the provider's speech answer has no audio"))?;
     let audio = STANDARD.decode(data).map_err(|_| {
         invalid_response(
