@@ -72,7 +72,9 @@ const server = createServer((request, response) => {
       return;
     }
     response.writeHead(404, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ error: { message: 'not found', type: 'invalid_request_error' } }));
+    response.end(
+      JSON.stringify({ error: { message: 'not found', type: 'invalid_request_error' } }),
+    );
   });
 });
 

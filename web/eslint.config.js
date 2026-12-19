@@ -43,6 +43,11 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
+    // Playwright fixtures call `use`, which is not React's.
+    files: ['e2e/**/*.ts'],
+    rules: { 'react-hooks/rules-of-hooks': 'off' },
+  },
+  {
     files: ['public/**/*.js'],
     languageOptions: {
       sourceType: 'script',

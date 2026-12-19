@@ -9,12 +9,15 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run extract && tsc --noEmit && vite build",
     "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "extract": "lingui extract --clean",
+    "test:e2e": "playwright test --project=chromium --project=firefox --project=webkit --project=phone",
+    "test:visual": "playwright test --project=visual"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
