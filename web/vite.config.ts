@@ -2,8 +2,8 @@ import { lingui } from '@lingui/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -20,11 +20,18 @@ function brotliCopies(): Plugin {
       const path = join(dir, name);
       return statSync(path).isDirectory() ? walk(path) : [path];
     });
+  // The folder this build writes to: `dist` for the page, another one when
+  // Storybook builds with this configuration.
+  let outDir = 'dist';
   return {
     name: 'speakmux-brotli-copies',
     apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
-      for (const path of walk('dist')) {
+      if (!existsSync(outDir)) return;
+      for (const path of walk(outDir)) {
         if (!compressible.test(path)) continue;
         const bytes = readFileSync(path);
         const copy = brotliCompressSync(bytes, {
