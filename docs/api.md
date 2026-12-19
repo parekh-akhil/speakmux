@@ -368,12 +368,29 @@ print(raw.parse().text)
 
 ## The web page
 
-The gateway serves its web page, the playground, at `/`: open the address of `listen` in a browser,
-such as `http://127.0.0.1:8080`. A `GET` of a path outside `/v1` is the page's when the page has a
-file at that path, when the path is `/`, or when a browser asks for HTML, as it does when it opens a
-page. Every other request goes to the API, so a mistyped path of an API client still gets 404
-`not_found`. The page needs no key: it holds no secret, and when authentication is on it asks for a
-gateway key and keeps it only in that browser tab while the tab is open.
+The gateway serves its web page at `/`: open the address of `listen` in a browser, such as
+`http://127.0.0.1:8080`. A `GET` of a path outside `/v1` and `/admin/api` is the page's when the page
+has a file at that path, when the path is `/`, or when a browser asks for HTML, as it does when it
+opens a page. Every other request goes to the API, so a mistyped path of an API client still gets 404
+`not_found`.
+
+The page is for whoever runs the gateway, and asks for the admin password. On the first start with
+no password set, `speakmux serve` prints a setup link on standard error:
+
+```text
+No admin password is set yet. To choose one, open this link in a browser on this computer; it works once, within an hour:
+
+    http://127.0.0.1:8080/setup#code=...
+```
+
+The code is after `#`, so the browser never sends it in a request, and the page removes it from the
+address bar once read. It works once, for an hour from the start; starting the gateway again makes a
+new one. `speakmux admin reset-password --config <file>` sets a new password, read from the first
+line of standard input, and signs out every browser.
+
+The password and the sessions are kept in the store, a SQLite file next to the configuration file (see
+[`[store]`](configuration.md#store)). The store keeps an Argon2id hash of the password and a SHA-256
+of each session id, never either itself.
 
 A build without the web app, made without running `cargo xtask web` first or without the feature
 `web-ui`, answers `/` with a short page that says so. The API works the same either way.
@@ -383,6 +400,49 @@ requests that name this computer in `Host` (`localhost`, a name under `.localhos
 address, with any port), and refuses a browser's request marked `Sec-Fetch-Site: cross-site`, both with
 403 `forbidden_host`. Without this, a web page of another site, open in a browser on the same computer,
 could use the gateway through DNS rebinding or a form. `GET /health` is not checked.
+
+## The admin API
+
+The web page reads and changes the gateway through `/admin/api`. It is described in OpenAPI 3.1 in
+[web/src/api/openapi.json](../web/src/api/openapi.json), generated from the code by
+`cargo xtask gen-api`; CI checks that it is up to date. It is meant for the page, not for apps, and
+may change between versions.
+
+Every request to it is refused unless all of these hold:
+
+- **It comes from this computer**, unless `[admin] allow_remote = true` (see
+  [`[admin]`](configuration.md#admin)): otherwise 403 `admin_not_local`.
+- **A change comes from the page itself.** A `POST` must carry `X-Speakmux-Request: 1`, and either
+  `Sec-Fetch-Site: same-origin` or an `Origin` that matches `Host`: otherwise 403
+  `forbidden_origin`. A form or a page of another site cannot set either.
+- **It is signed in**, except for the four requests below that sign in: otherwise 401
+  `not_signed_in`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /admin/api/session` | Whether a password is set (`set_up`) and this browser is signed in (`signed_in`). |
+| `POST /admin/api/setup` | Sets the first password with the setup code: `{"code", "password"}`. 409 `already_set_up` once one is set; 403 `setup_code_invalid` for a wrong, used or old code. |
+| `POST /admin/api/sign-in` | Signs in: `{"password"}`. 401 `wrong_password`; 409 `not_set_up` before setup. |
+| `POST /admin/api/sign-out` | Ends this browser's session. |
+| `GET /admin/api/status` | The version, the address, how many services, routes and gateway keys, whether apps need a key, and the setup steps done. |
+| `GET /admin/api/services` | Each provider entry: kind, address, keys by the name of their variable, and models. |
+| `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits. |
+| `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when. |
+| `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset key variables, and whether it changed since the start. |
+| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. |
+
+A password has 12 to 256 characters. One that is common, one character repeated, or that contains
+`speakmux` is refused with 400 `weak_password`.
+
+A session is the cookie `speakmux_session`: `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure`
+when `allow_remote` is on. It ends after 12 hours without a request, and 7 days after signing in
+whatever happens. Setting a new password ends every session.
+
+**Failed tries slow down.** After 5 failed sign-ins or setup codes in a row from one address, each
+further try from it is refused with 429 `too_many_tries` and a `Retry-After` header for 1 second,
+then 2, doubling up to 60. After 50 failures in an hour from all addresses together, every try waits
+5 seconds after the last failure. A success forgets the address's failures. The counts are in memory
+and start again with the gateway.
 
 ## Errors
 
@@ -428,6 +488,8 @@ turn that on, start the gateway again, and send the request again.
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
 | `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
 | `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
+
+The admin API of the web page has codes of its own, listed under [The admin API](#the-admin-api).
 
 A 4xx from the table can come from the request itself, before any provider is called, or from the
 targets. `X-Speakmux-Attempts` tells the two apart: it is empty for the first.

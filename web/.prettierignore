@@ -9,3 +9,4 @@ playwright-report
 e2e/__screenshots__
 src/api/admin.d.ts
 src/api/openapi.json
+e2e/.auth

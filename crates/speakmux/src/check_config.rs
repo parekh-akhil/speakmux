@@ -59,14 +59,14 @@ pub(crate) fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
 /// # Errors
 ///
 /// Returns every problem, in file order, each as `file:line:column:
-/// message`: what [`load`] refuses, and after that what the provider
+/// message`: what [`speakmux_core::config::load`] refuses, and after that what the provider
 /// registry refuses of a file that loads: a provider entry whose `kind` no
 /// adapter has or whose `base_url` does not fit its kind, a model in the
 /// `stt_models` or `tts_models` of an entry that the manifest of its kind
 /// does not list for that side, and a target of a chain whose provider
 /// cannot serve the kind of the chain. Then authentication on with no
 /// gateway key listed, a problem of the file that
-/// [`Config::serving_problems`] finds. A problem without a place in the file
+/// [`speakmux_core::config::Config::serving_problems`] finds. A problem without a place in the file
 /// prints as `file: message`, before the others.
 ///
 /// A gateway key or a credential whose variable `env` does not have is not
@@ -77,7 +77,7 @@ pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<String, V
     check_with(text, file, env, &registry::sides)
 }
 
-/// [`check`], with the sides each provider kind serves given by `sides` and
+/// [`check()`], with the sides each provider kind serves given by `sides` and
 /// not read from the registry.
 fn check_with(
     text: &str,

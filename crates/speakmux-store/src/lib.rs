@@ -2,8 +2,8 @@
 //! needs to keep between two runs of the gateway.
 //!
 //! [`Store::open`] opens the file, or makes it with access for its owner
-//! only, and brings its tables up to date ([`migrations`]). The file holds
-//! the admin password, as a hash made by the caller ([`Store::password`],
+//! only, and brings its tables up to date, one numbered migration at a
+//! time. The file holds the admin password, as a hash made by the caller ([`Store::password`],
 //! [`Store::set_password`]), and the admin's sessions, each by the hash of
 //! its identifier, never the identifier itself ([`Store::create_session`],
 //! [`Store::session`]).

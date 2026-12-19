@@ -93,8 +93,10 @@ cargo xtask web
 cargo run -p speakmux -- serve
 ```
 
-Then open `http://127.0.0.1:8080`, paste the gateway key when the page asks, and use **Speak** and
-**Listen**. The page keeps the key only while it is open.
+The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
+password; after that the page asks for that password. Then use **Speak** and **Listen**, and see your
+services, routes and anything wrong with the settings file on **Services**, **Routes** and **Health
+check**. Forgot the password? `speakmux admin reset-password --config config.toml` sets a new one.
 
 Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
 and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.
@@ -140,9 +142,11 @@ What works today:
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
-- **A web page to try it**, served by the gateway at its own address: **Speak** turns text into
-  speech and **Listen** turns a recording, a file or your microphone into text, each showing which
-  service answered and what was tried first. It works by keyboard and screen reader, in light and
+- **A web page to try and check it**, served by the gateway at its own address behind an admin
+  password: **Speak** turns text into speech and **Listen** turns a recording, a file or your
+  microphone into text, each showing which service answered and what was tried first. **Services**,
+  **Routes** and **Health check** show what the settings file sets up, what is wrong with it in plain
+  words, and which services rest after failing. It works by keyboard and screen reader, in light and
   dark, on a phone too. See [web/README.md](web/README.md).
 - **`speakmux check-config`**, which checks a configuration file and prints what it will do. See
   [docs/configuration.md](docs/configuration.md).
@@ -152,7 +156,8 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- The dashboard and the settings pages. The web page has Speak and Listen only.
+- Changing settings from the web page, and the usage pages. Services and routes are read-only there;
+  they are set in the settings file.
 - The usage log and cost estimates. The gateway writes a line for each request to standard error and
   keeps nothing.
 - Every other provider, and the local engines. A provider without a key cannot be configured.

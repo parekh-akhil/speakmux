@@ -1,13 +1,13 @@
 //! The admin API of the web page, under `/admin/api/`: setup, sign-in and
-//! sign-out ([`auth`]), what the page shows of the running gateway
-//! ([`read`]), and the playground, which runs Speak and Listen for a
+//! sign-out (module `auth`), what the page shows of the running gateway
+//! (module `read`), and the playground, which runs Speak and Listen for a
 //! signed-in admin: the same handlers as `/v1/audio/speech`,
 //! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
 //! `/admin/api/playground/`.
 //!
 //! # Who may call it
 //!
-//! Every request passes [`guard`] first. Without `allow_remote` in
+//! Every request passes the guard (module `guard`) first. Without `allow_remote` in
 //! `[admin]`, a request whose peer is not a loopback address gets 403
 //! `admin_not_local`, whatever `listen` is. A request that changes
 //! something (any method but `GET` and `HEAD`) must carry
