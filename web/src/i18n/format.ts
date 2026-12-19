@@ -1,0 +1,60 @@
+/**
+ * Numbers and times in the words of the active language, through Intl.
+ */
+import { i18n } from '@lingui/core';
+
+/** A duration in seconds, such as "4.2 seconds" or "0.84 seconds". */
+export function seconds(value: number): string {
+  return new Intl.NumberFormat(i18n.locale, {
+    style: 'unit',
+    unit: 'second',
+    unitDisplay: 'long',
+    maximumFractionDigits: value < 10 ? 2 : 1,
+  }).format(value);
+}
+
+/** A clip length as minutes and seconds, such as "0:04". */
+export function clock(totalSeconds: number): string {
+  const whole = Math.max(0, Math.round(totalSeconds));
+  const minutes = Math.floor(whole / 60);
+  const rest = String(whole % 60).padStart(2, '0');
+  return `${minutes}:${rest}`;
+}
+
+/** A whole number with the separators of the language. */
+export function count(value: number): string {
+  return new Intl.NumberFormat(i18n.locale).format(value);
+}
+
+/** A share from 0 to 1 as a percentage, such as "12%". */
+export function percent(value: number): string {
+  return new Intl.NumberFormat(i18n.locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+    value,
+  );
+}
+
+/** How long a call took, from milliseconds: "840 milliseconds" or "1.2 seconds". */
+export function took(milliseconds: number): string {
+  if (milliseconds < 1000) {
+    return new Intl.NumberFormat(i18n.locale, {
+      style: 'unit',
+      unit: 'millisecond',
+      unitDisplay: 'long',
+      maximumFractionDigits: 0,
+    }).format(milliseconds);
+  }
+  return seconds(milliseconds / 1000);
+}
+
+/** The name of a language in the page's language, from a code or a name. */
+export function languageName(language: string): string {
+  const lower = language.toLowerCase();
+  const byName: Record<string, string> = { english: 'en', hindi: 'hi', gujarati: 'gu' };
+  const code = byName[lower] ?? lower;
+  try {
+    const names = new Intl.DisplayNames([i18n.locale], { type: 'language' });
+    return names.of(code) ?? language;
+  } catch {
+    return language;
+  }
+}

@@ -1,0 +1,822 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-19 18:02+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#. placeholder {0}: attempt.count
+#: src/features/shared/WhatHappened.tsx:37
+msgid " ({0} tries)"
+msgstr " ({0} tries)"
+
+#: src/features/listen/ListenPage.tsx:219
+#: src/features/speak/SpeakOptions.tsx:50
+msgid "(optional)"
+msgstr "(optional)"
+
+#. placeholder {0}: count([...text].length)
+#: src/features/speak/SpeakPage.tsx:128
+msgid "{0} characters"
+msgstr "{0} characters"
+
+#. placeholder {0}: seconds(result.duration)
+#: src/features/listen/ListenResult.tsx:80
+msgid "{0} of audio."
+msgstr "{0} of audio."
+
+#: src/features/shared/WhatHappened.tsx:32
+msgid "{service} answered with {model}, in {time}."
+msgstr "{service} answered with {model}, in {time}."
+
+#: src/features/shared/WhatHappened.tsx:33
+msgid "{service} answered with {model}."
+msgstr "{service} answered with {model}."
+
+#: src/features/shared/WhatHappened.tsx:38
+msgid "{service} could not answer with {model}: {why}.{times}"
+msgstr "{service} could not answer with {model}: {why}.{times}"
+
+#: src/features/speak/samples.ts:24
+msgid "A Gujarati greeting"
+msgstr "A Gujarati greeting"
+
+#: src/features/speak/samples.ts:19
+msgid "A Hindi greeting"
+msgstr "A Hindi greeting"
+
+#: src/features/speak/samples.ts:29
+msgid "A long message"
+msgstr "A long message"
+
+#: src/features/listen/ListenPage.tsx:237
+msgid "Add a recording first."
+msgstr "Add a recording first."
+
+#: src/features/speak/SpeakPage.tsx:151
+msgid "Add a text-to-speech service to the settings file of the gateway, then open this page again."
+msgstr "Add a text-to-speech service to the settings file of the gateway, then open this page again."
+
+#: src/features/listen/ListenPage.tsx:178
+#: src/features/speak/SpeakPage.tsx:201
+msgid "Add another"
+msgstr "Add another"
+
+#: src/features/listen/ListenPage.tsx:142
+msgid "Add one to the settings file of the gateway, then open this page again."
+msgstr "Add one to the settings file of the gateway, then open this page again."
+
+#: src/features/home/HomePage.tsx:72
+msgid "Address copied"
+msgstr "Address copied"
+
+#: src/features/listen/ClipPicker.tsx:205
+msgid "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
+msgstr "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
+
+#: src/features/speak/samples.ts:14
+msgid "An order update"
+msgstr "An order update"
+
+#. placeholder {0}: routing.more
+#: src/features/shared/WhatHappened.tsx:42
+msgid "And {0} more tries."
+msgstr "And {0} more tries."
+
+#: src/features/home/HomePage.tsx:65
+msgid "Any app that works with OpenAI's speech API works here. Give it this address, and one of the gateway keys of your settings file as its API key."
+msgstr "Any app that works with OpenAI's speech API works here. Give it this address, and one of the gateway keys of your settings file as its API key."
+
+#: src/features/home/HomePage.tsx:35
+msgid "Apps can send it text to speak and recordings to write down. Try it here first."
+msgstr "Apps can send it text to speak and recordings to write down. Try it here first."
+
+#: src/features/listen/ListenPage.tsx:237
+#: src/features/speak/SpeakPage.tsx:220
+msgid "Asking the gateway…"
+msgstr "Asking the gateway…"
+
+#: src/app/ThemeSwitch.tsx:19
+#: src/app/ThemeSwitch.tsx:32
+msgid "Auto"
+msgstr "Auto"
+
+#: src/features/listen/ListenPage.tsx:259
+msgid "Check how accurate it was"
+msgstr "Check how accurate it was"
+
+#: src/app/Shell.tsx:96
+msgid "Checking"
+msgstr "Checking"
+
+#. placeholder {0}: index + 1
+#: src/features/speak/SpeakPage.tsx:162
+msgid "Choice {0}"
+msgstr "Choice {0}"
+
+#: src/features/listen/ClipPicker.tsx:176
+msgid "Choose a file"
+msgstr "Choose a file"
+
+#: src/features/listen/ClipPicker.tsx:220
+msgid "Choose a file instead, or open the page on the computer that runs the gateway."
+msgstr "Choose a file instead, or open the page on the computer that runs the gateway."
+
+#: src/features/listen/ClipPicker.tsx:226
+msgid "Choose a file of 25 MB or less."
+msgstr "Choose a file of 25 MB or less."
+
+#: src/ui/Toast.tsx:101
+msgid "Close"
+msgstr "Close"
+
+#: src/ui/CodeBlock.tsx:11
+msgid "Code copied"
+msgstr "Code copied"
+
+#: src/features/listen/ListenPage.tsx:131
+#: src/features/speak/SpeakPage.tsx:139
+msgid "Compare services side by side"
+msgstr "Compare services side by side"
+
+#: src/features/home/HomePage.tsx:62
+msgid "Connect an app"
+msgstr "Connect an app"
+
+#: src/features/listen/ClipPicker.tsx:214
+msgid "Connect one and press record again, or choose a file instead."
+msgstr "Connect one and press record again, or choose a file instead."
+
+#: src/ui/CopyButton.tsx:28
+#: src/ui/CopyButton.tsx:37
+msgid "Copied"
+msgstr "Copied"
+
+#: src/ui/CopyButton.tsx:37
+msgid "Copy"
+msgstr "Copy"
+
+#: src/features/home/HomePage.tsx:72
+msgid "Copy address"
+msgstr "Copy address"
+
+#: src/features/listen/ListenResult.tsx:65
+msgid "Copy text"
+msgstr "Copy text"
+
+#: src/app/ThemeSwitch.tsx:18
+#: src/app/ThemeSwitch.tsx:32
+msgid "Dark"
+msgstr "Dark"
+
+#: src/app/RouteError.tsx:30
+#: src/features/shared/RequestError.tsx:19
+msgid "Details for developers"
+msgstr "Details for developers"
+
+#: src/features/shared/Player.tsx:70
+msgid "Download {name}"
+msgstr "Download {name}"
+
+#: src/features/listen/ListenResult.tsx:122
+msgid "Download text"
+msgstr "Download text"
+
+#: src/features/listen/ClipPicker.tsx:151
+#: src/features/listen/ClipPicker.tsx:165
+msgid "Drop a recording here"
+msgstr "Drop a recording here"
+
+#: src/features/speak/SpeakPage.tsx:207
+msgid "Each one is asked once, side by side, so you hear what each really sounds like."
+msgstr "Each one is asked once, side by side, so you hear what each really sounds like."
+
+#: src/features/listen/ListenPage.tsx:267
+msgid "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
+msgstr "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
+
+#: src/features/listen/ListenPage.tsx:208
+#: src/features/speak/SpeakOptions.tsx:63
+msgid "English"
+msgstr "English"
+
+#: src/features/listen/samples.ts:16
+msgid "English: the weather in Mumbai"
+msgstr "English: the weather in Mumbai"
+
+#: src/features/shared/KeyPrompt.tsx:58
+msgid "Enter the key."
+msgstr "Enter the key."
+
+#: src/features/speak/SpeakOptions.tsx:26
+msgid "File type"
+msgstr "File type"
+
+#: src/features/listen/ListenPage.tsx:194
+msgid "Find it for me"
+msgstr "Find it for me"
+
+#: src/features/speak/SpeakOptions.tsx:51
+msgid "For example: calm and friendly"
+msgstr "For example: calm and friendly"
+
+#: src/features/shared/KeyPrompt.tsx:51
+msgid "Gateway key"
+msgstr "Gateway key"
+
+#: src/features/listen/ListenPage.tsx:234
+msgid "Get the words"
+msgstr "Get the words"
+
+#: src/features/listen/ListenPage.tsx:210
+#: src/features/speak/SpeakOptions.tsx:65
+msgid "Gujarati"
+msgstr "Gujarati"
+
+#: src/features/listen/samples.ts:30
+msgid "Gujarati: the weather in Surat"
+msgstr "Gujarati: the weather in Surat"
+
+#: src/features/listen/ListenPage.tsx:222
+msgid "Helps the service spell names like Ahmedabad or speakmux."
+msgstr "Helps the service spell names like Ahmedabad or speakmux."
+
+#: src/features/listen/ListenPage.tsx:209
+#: src/features/speak/SpeakOptions.tsx:64
+msgid "Hindi"
+msgstr "Hindi"
+
+#: src/features/listen/samples.ts:23
+msgid "Hindi: the weather in Mumbai"
+msgstr "Hindi: the weather in Mumbai"
+
+#: src/app/nav.ts:19
+#: src/features/home/HomePage.tsx:20
+msgid "Home"
+msgstr "Home"
+
+#: src/features/listen/ListenPage.tsx:128
+msgid "How to listen"
+msgstr "How to listen"
+
+#: src/features/speak/SpeakOptions.tsx:49
+#: src/features/speak/SpeakResult.tsx:79
+msgid "How to say it"
+msgstr "How to say it"
+
+#: src/features/listen/ListenPage.tsx:197
+msgid "I'll choose"
+msgstr "I'll choose"
+
+#: src/features/shared/explain.ts:14
+msgid "it cannot do this, for example with this voice"
+msgstr "it cannot do this, for example with this voice"
+
+#: src/features/shared/explain.ts:11
+msgid "it could not use the request as sent"
+msgstr "it could not use the request as sent"
+
+#: src/features/shared/explain.ts:18
+msgid "it did not accept its key"
+msgstr "it did not accept its key"
+
+#: src/features/shared/explain.ts:12
+msgid "it does not take this file type"
+msgstr "it does not take this file type"
+
+#: src/features/shared/explain.ts:13
+msgid "it does not take this language"
+msgstr "it does not take this language"
+
+#: src/features/shared/explain.ts:29
+msgid "it gave the error {code}"
+msgstr "it gave the error {code}"
+
+#: src/features/shared/explain.ts:19
+msgid "it had a problem of its own"
+msgstr "it had a problem of its own"
+
+#: src/features/shared/explain.ts:17
+msgid "it is out of quota for now"
+msgstr "it is out of quota for now"
+
+#: src/app/Shell.tsx:211
+msgid "It may have stopped, or this page lost its connection. The page keeps trying and will carry on when the gateway answers again."
+msgstr "It may have stopped, or this page lost its connection. The page keeps trying and will carry on when the gateway answers again."
+
+#: src/features/shared/explain.ts:9
+msgid "it needs a gateway key"
+msgstr "it needs a gateway key"
+
+#: src/features/shared/explain.ts:21
+msgid "it took too long to answer"
+msgstr "it took too long to answer"
+
+#: src/features/listen/ListenPage.tsx:204
+#: src/features/speak/SpeakOptions.tsx:57
+#: src/features/speak/SpeakResult.tsx:79
+msgid "Language"
+msgstr "Language"
+
+#: src/features/listen/ListenPage.tsx:190
+msgid "Language of the recording"
+msgstr "Language of the recording"
+
+#. placeholder {0}: result.language
+#: src/features/listen/ListenResult.tsx:79
+msgid "Language: {0}."
+msgstr "Language: {0}."
+
+#: src/features/speak/SpeakOptions.tsx:62
+msgid "Let the service decide"
+msgstr "Let the service decide"
+
+#: src/app/ThemeSwitch.tsx:17
+#: src/app/ThemeSwitch.tsx:32
+msgid "Light"
+msgstr "Light"
+
+#: src/app/nav.ts:21
+#: src/features/listen/ListenPage.tsx:37
+#: src/features/listen/ListenPage.tsx:298
+msgid "Listen"
+msgstr "Listen"
+
+#: src/features/listen/ListenPage.tsx:234
+msgid "Listening"
+msgstr "Listening"
+
+#. placeholder {0}: request.model
+#: src/features/listen/ListenResult.tsx:37
+msgid "Listening with {0}"
+msgstr "Listening with {0}"
+
+#: src/features/listen/ListenPage.tsx:135
+#: src/features/speak/SpeakPage.tsx:143
+msgid "Loading routes and services"
+msgstr "Loading routes and services"
+
+#: src/features/speak/VoicePicker.tsx:52
+msgid "Loading voices"
+msgstr "Loading voices"
+
+#: src/app/Shell.tsx:154
+msgid "Look"
+msgstr "Look"
+
+#: src/app/Shell.tsx:117
+#: src/app/Shell.tsx:179
+msgid "Main"
+msgstr "Main"
+
+#: src/features/listen/ListenPage.tsx:215
+#: src/features/speak/SpeakOptions.tsx:23
+msgid "More options"
+msgstr "More options"
+
+#: src/features/speak/SpeakOptions.tsx:60
+msgid "Most services find the language from the text."
+msgstr "Most services find the language from the text."
+
+#: src/features/listen/ClipPicker.tsx:213
+msgid "No microphone was found"
+msgstr "No microphone was found"
+
+#: src/features/shared/explain.ts:20
+msgid "no service of the route could answer"
+msgstr "no service of the route could answer"
+
+#: src/features/listen/ListenPage.tsx:141
+msgid "No speech-to-text service is set up yet"
+msgstr "No speech-to-text service is set up yet"
+
+#: src/features/speak/SpeakPage.tsx:150
+msgid "No voice is set up yet"
+msgstr "No voice is set up yet"
+
+#: src/features/speak/SpeakOptions.tsx:45
+msgid "Normal"
+msgstr "Normal"
+
+#: src/app/Shell.tsx:94
+msgid "Not answering"
+msgstr "Not answering"
+
+#: src/features/speak/SpeakOptions.tsx:42
+msgid "Not every service can change speed. The result says when one could not."
+msgstr "Not every service can change speed. The result says when one could not."
+
+#: src/app/RouteError.tsx:17
+msgid "Nothing was lost. Try again, or open another page from the menu."
+msgstr "Nothing was lost. Try again, or open another page from the menu."
+
+#. placeholder {0}: serviceName(entry)
+#: src/features/shared/modelOptions.ts:26
+msgid "Only {0} is asked, with no backup"
+msgstr "Only {0} is asked, with no backup"
+
+#: src/features/home/HomePage.tsx:54
+msgid "Open Listen"
+msgstr "Open Listen"
+
+#: src/features/home/HomePage.tsx:45
+msgid "Open Speak"
+msgstr "Open Speak"
+
+#: src/features/listen/ClipPicker.tsx:184
+msgid "Or use a sample clip"
+msgstr "Or use a sample clip"
+
+#: src/features/shared/Player.tsx:52
+msgid "Pause {name}"
+msgstr "Pause {name}"
+
+#: src/features/listen/ClipPicker.tsx:185
+msgid "Pick a sample"
+msgstr "Pick a sample"
+
+#: src/features/shared/Player.tsx:52
+msgid "Play {name}"
+msgstr "Play {name}"
+
+#: src/features/listen/ClipPicker.tsx:118
+msgid "Press the button again when you're done."
+msgstr "Press the button again when you're done."
+
+#: src/features/listen/ClipPicker.tsx:139
+msgid "Press to record"
+msgstr "Press to record"
+
+#: src/features/home/HomePage.tsx:76
+msgid "Python, with the OpenAI library"
+msgstr "Python, with the OpenAI library"
+
+#. placeholder {0}: seconds(result.routing.latencyMs / 1000)
+#: src/features/speak/SpeakResult.tsx:74
+msgid "Ready. {answered} answered in {0}."
+msgstr "Ready. {answered} answered in {0}."
+
+#: src/features/listen/ListenPage.tsx:299
+msgid "Record yourself or add a recording, and get the words back as text."
+msgstr "Record yourself or add a recording, and get the words back as text."
+
+#: src/features/home/HomePage.tsx:56
+msgid "Record yourself or drop in a recording, and get the words back."
+msgstr "Record yourself or drop in a recording, and get the words back."
+
+#: src/features/listen/ClipPicker.tsx:115
+msgid "Recording"
+msgstr "Recording"
+
+#: src/features/listen/ClipPicker.tsx:237
+msgid "Recording did not start"
+msgstr "Recording did not start"
+
+#: src/features/listen/ClipPicker.tsx:145
+msgid "Recording needs the page to be opened on this computer, or over HTTPS."
+msgstr "Recording needs the page to be opened on this computer, or over HTTPS."
+
+#. placeholder {0}: index + 1
+#: src/features/listen/ListenPage.tsx:159
+#: src/features/speak/SpeakPage.tsx:177
+msgid "Remove choice {0}"
+msgstr "Remove choice {0}"
+
+#: src/features/listen/ListenPage.tsx:243
+#: src/features/speak/SpeakPage.tsx:226
+msgid "Results"
+msgstr "Results"
+
+#: src/features/listen/ListenPage.tsx:150
+#: src/features/speak/SpeakPage.tsx:165
+msgid "Route or service"
+msgstr "Route or service"
+
+#: src/features/shared/modelOptions.ts:19
+msgid "Routes"
+msgstr "Routes"
+
+#: src/app/Shell.tsx:92
+msgid "Running"
+msgstr "Running"
+
+#. placeholder {0}: index + 1
+#: src/features/listen/ListenPage.tsx:150
+#: src/features/speak/SpeakPage.tsx:165
+msgid "Service or route {0}"
+msgstr "Service or route {0}"
+
+#: src/features/speak/SpeakOptions.tsx:54
+msgid "Services that can't follow this speak without it, and the result says so."
+msgstr "Services that can't follow this speak without it, and the result says so."
+
+#: src/features/home/HomePage.tsx:74
+msgid "Show a code example"
+msgstr "Show a code example"
+
+#: src/features/listen/ListenPage.tsx:225
+msgid "Show when each word was said"
+msgstr "Show when each word was said"
+
+#: src/app/Shell.tsx:42
+msgid "Skip to the page"
+msgstr "Skip to the page"
+
+#: src/features/shared/RequestError.tsx:16
+msgid "Something went wrong in the page."
+msgstr "Something went wrong in the page."
+
+#: src/app/nav.ts:20
+#: src/features/speak/SpeakPage.tsx:45
+#: src/features/speak/SpeakPage.tsx:246
+msgid "Speak"
+msgstr "Speak"
+
+#: src/features/speak/SpeakPage.tsx:217
+msgid "Speak it"
+msgstr "Speak it"
+
+#: src/features/speak/SpeakPage.tsx:217
+msgid "Speaking"
+msgstr "Speaking"
+
+#. placeholder {0}: request.model
+#: src/features/speak/SpeakResult.tsx:41
+msgid "Speaking with {0}"
+msgstr "Speaking with {0}"
+
+#: src/features/speak/SpeakResult.tsx:68
+msgid "speech from {answered}"
+msgstr "speech from {answered}"
+
+#: src/features/speak/SpeakOptions.tsx:39
+msgid "Speed"
+msgstr "Speed"
+
+#: src/features/home/HomePage.tsx:33
+msgid "Start it again with speakmux serve, then reload this page."
+msgstr "Start it again with speakmux serve, then reload this page."
+
+#: src/features/listen/ClipPicker.tsx:130
+msgid "Start recording"
+msgstr "Start recording"
+
+#: src/features/listen/ClipPicker.tsx:106
+msgid "Stop recording"
+msgstr "Stop recording"
+
+#: src/features/listen/ListenResult.tsx:65
+msgid "Text copied"
+msgstr "Text copied"
+
+#: src/features/speak/SpeakPage.tsx:109
+msgid "Text to speak"
+msgstr "Text to speak"
+
+#: src/features/listen/ClipPicker.tsx:225
+msgid "That file is too big"
+msgstr "That file is too big"
+
+#: src/app/RouteError.tsx:46
+msgid "The address may be mistyped, or the page may have moved. The menu has every page."
+msgstr "The address may be mistyped, or the page may have moved. The menu has every page."
+
+#: src/ui/CopyButton.tsx:31
+msgid "The browser did not allow copying. Select the text and copy it instead."
+msgstr "The browser did not allow copying. Select the text and copy it instead."
+
+#: src/features/listen/ClipPicker.tsx:204
+msgid "The browser did not allow the microphone"
+msgstr "The browser did not allow the microphone"
+
+#: src/features/shared/KeyPrompt.tsx:31
+msgid "The gateway did not accept that key. Check it and try again."
+msgstr "The gateway did not accept that key. Check it and try again."
+
+#: src/features/shared/explain.ts:24
+msgid "the gateway did not answer"
+msgstr "the gateway did not answer"
+
+#: src/features/shared/explain.ts:10
+msgid "the gateway does not know this route or model"
+msgstr "the gateway does not know this route or model"
+
+#: src/app/Shell.tsx:210
+msgid "The gateway is not answering"
+msgstr "The gateway is not answering"
+
+#: src/features/shared/explain.ts:23
+msgid "the gateway refused this page's address"
+msgstr "the gateway refused this page's address"
+
+#: src/features/shared/RequestError.tsx:16
+msgid "The gateway says {why}."
+msgstr "The gateway says {why}."
+
+#: src/features/listen/ListenPage.tsx:105
+msgid "The recording"
+msgstr "The recording"
+
+#: src/features/listen/ClipPicker.tsx:231
+msgid "The sample clip could not be loaded"
+msgstr "The sample clip could not be loaded"
+
+#: src/features/shared/WhatHappened.tsx:46
+msgid "The service could not use \"{name}\", so it went without it."
+msgstr "The service could not use \"{name}\", so it went without it."
+
+#: src/features/listen/ListenResult.tsx:75
+msgid "The service heard no words in this recording."
+msgstr "The service heard no words in this recording."
+
+#: src/features/shared/explain.ts:16
+msgid "the text or the recording is longer than it takes"
+msgstr "the text or the recording is longer than it takes"
+
+#: src/features/shared/explain.ts:22
+msgid "the upload took too long"
+msgstr "the upload took too long"
+
+#: src/features/listen/ListenResult.tsx:62
+msgid "The words"
+msgstr "The words"
+
+#: src/app/ThemeSwitch.tsx:13
+msgid "Theme"
+msgstr "Theme"
+
+#. placeholder {0}: names[theme]
+#. placeholder {1}: names[next]
+#: src/app/ThemeSwitch.tsx:33
+msgid "Theme: {0}. Switch to {1}"
+msgstr "Theme: {0}. Switch to {1}"
+
+#: src/app/RouteError.tsx:43
+msgid "There is no page here"
+msgstr "There is no page here"
+
+#: src/features/listen/ClipPicker.tsx:219
+msgid "This browser cannot record here"
+msgstr "This browser cannot record here"
+
+#: src/features/shared/RequestError.tsx:15
+msgid "This did not work"
+msgstr "This did not work"
+
+#: src/features/shared/KeyPrompt.tsx:26
+msgid "This gateway needs a key"
+msgstr "This gateway needs a key"
+
+#: src/app/RouteError.tsx:16
+msgid "This page stopped working"
+msgstr "This page stopped working"
+
+#: src/features/shared/explain.ts:15
+msgid "this route is for the other direction"
+msgstr "this route is for the other direction"
+
+#: src/features/speak/VoicePicker.tsx:65
+msgid "This service lists no voices. Type the name of a voice it has."
+msgstr "This service lists no voices. Type the name of a voice it has."
+
+#: src/features/shared/modelOptions.ts:18
+msgid "Tries its services in order, with backups"
+msgstr "Tries its services in order, with backups"
+
+#: src/app/RouteError.tsx:27
+msgid "Try again"
+msgstr "Try again"
+
+#: src/features/listen/ClipPicker.tsx:232
+#: src/features/listen/ClipPicker.tsx:238
+msgid "Try again, or choose a file instead."
+msgstr "Try again, or choose a file instead."
+
+#: src/features/speak/SpeakPage.tsx:120
+msgid "Try an example:"
+msgstr "Try an example:"
+
+#: src/app/nav.ts:20
+#: src/app/nav.ts:21
+msgid "Try it"
+msgstr "Try it"
+
+#: src/features/home/HomePage.tsx:53
+msgid "Turn speech into text"
+msgstr "Turn speech into text"
+
+#: src/features/home/HomePage.tsx:44
+msgid "Turn text into speech"
+msgstr "Turn text into speech"
+
+#: src/features/home/HomePage.tsx:47
+msgid "Type a sentence, pick a voice and hear it in a few seconds."
+msgstr "Type a sentence, pick a voice and hear it in a few seconds."
+
+#: src/features/speak/VoicePicker.tsx:66
+msgid "Type a voice name."
+msgstr "Type a voice name."
+
+#: src/features/speak/SpeakPage.tsx:247
+msgid "Type something and hear it. A route picks the service for you and switches to a backup if the first one is busy."
+msgstr "Type something and hear it. A route picks the service for you and switches to a backup if the first one is busy."
+
+#: src/features/speak/SpeakPage.tsx:116
+msgid "Type something to speak."
+msgstr "Type something to speak."
+
+#: src/features/listen/ListenPage.tsx:117
+msgid "Use a different recording"
+msgstr "Use a different recording"
+
+#: src/features/shared/KeyPrompt.tsx:33
+msgid "Use one of the gateway keys of your settings file, under [server.auth]. The page keeps it only until you close this tab, and sends it only to this gateway."
+msgstr "Use one of the gateway keys of your settings file, under [server.auth]. The page keeps it only until you close this tab, and sends it only to this gateway."
+
+#: src/features/speak/SpeakResult.tsx:81
+msgid "Use this in your own app"
+msgstr "Use this in your own app"
+
+#: src/features/shared/KeyPrompt.tsx:61
+msgid "Use this key"
+msgstr "Use this key"
+
+#: src/features/speak/VoicePicker.tsx:61
+#: src/features/speak/VoicePicker.tsx:70
+msgid "Voice"
+msgstr "Voice"
+
+#. placeholder {0}: request.voice
+#: src/features/speak/SpeakResult.tsx:34
+msgid "Voice {0}"
+msgstr "Voice {0}"
+
+#: src/features/speak/SpeakOptions.tsx:31
+msgid "WAV (works with every service)"
+msgstr "WAV (works with every service)"
+
+#: src/features/speak/SpeakOptions.tsx:29
+msgid "WAV works with every service. Others only where the service makes them."
+msgstr "WAV works with every service. Others only where the service makes them."
+
+#: src/features/listen/ClipPicker.tsx:180
+msgid "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
+msgstr "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
+
+#: src/features/shared/WhatHappened.tsx:52
+msgid "What happened"
+msgstr "What happened"
+
+#: src/features/speak/SpeakPage.tsx:105
+msgid "What should it say?"
+msgstr "What should it say?"
+
+#: src/features/listen/ListenPage.tsx:261
+msgid "What was really said"
+msgstr "What was really said"
+
+#: src/features/listen/ListenResult.tsx:91
+msgid "When each word was said"
+msgstr "When each word was said"
+
+#: src/features/listen/ListenPage.tsx:128
+#: src/features/speak/SpeakPage.tsx:136
+msgid "Which services?"
+msgstr "Which services?"
+
+#: src/features/speak/SpeakPage.tsx:136
+msgid "Which voice?"
+msgstr "Which voice?"
+
+#: src/features/speak/SpeakResult.tsx:83
+msgid "With curl"
+msgstr "With curl"
+
+#. placeholder {0}: percent(accuracy.rate)
+#. placeholder {1}: count(accuracy.errors)
+#. placeholder {2}: count(accuracy.total)
+#: src/features/listen/ListenResult.tsx:84
+msgid "Word error rate {0}: {1} of {2} words differ from what was said."
+msgstr "Word error rate {0}: {1} of {2} words differ from what was said."
+
+#: src/features/listen/ListenPage.tsx:218
+msgid "Words to listen for"
+msgstr "Words to listen for"
+
+#: src/features/listen/ClipPicker.tsx:143
+msgid "Your browser will ask to use the microphone the first time."
+msgstr "Your browser will ask to use the microphone the first time."
+
+#: src/features/listen/ClipPicker.tsx:67
+msgid "Your recording"
+msgstr "Your recording"
+
+#: src/features/home/HomePage.tsx:25
+msgid "Your speech gateway is not answering"
+msgstr "Your speech gateway is not answering"
+
+#: src/features/home/HomePage.tsx:27
+msgid "Your speech gateway is running"
+msgstr "Your speech gateway is running"

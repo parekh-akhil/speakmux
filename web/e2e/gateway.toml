@@ -1,0 +1,43 @@
+# The gateway of the end-to-end tests: two entries of the fake provider
+# (e2e/fake-provider.mjs), one that always answers and one that is always
+# out of quota, so a route falls back. No real service is called.
+
+[server]
+listen = "127.0.0.1:18080"
+
+[server.auth]
+enabled = false
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:18081/v1"
+credentials = ["env:SPEAKMUX_E2E_KEY"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
+
+[providers.busy]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:18081/busy/v1"
+credentials = ["env:SPEAKMUX_E2E_KEY"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
+
+[chains.everyday-voice]
+kind = "tts"
+deadline_ms = 20000
+
+[[chains.everyday-voice.steps]]
+targets = ["busy/piper-en"]
+
+[[chains.everyday-voice.steps]]
+targets = ["local/piper-en"]
+
+[chains.everyday-listening]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.everyday-listening.steps]]
+targets = ["busy/whisper-small"]
+
+[[chains.everyday-listening.steps]]
+targets = ["local/whisper-small"]
