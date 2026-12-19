@@ -2471,6 +2471,7 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "speakmux-core",
+ "speakmux-server",
  "thiserror",
 ]
 

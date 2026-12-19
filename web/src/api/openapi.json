@@ -1,0 +1,711 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "speakmux admin API",
+    "description": "The API of the web page of a speakmux gateway. Every request must come from the gateway's own page; every change carries `X-Speakmux-Request: 1`. Errors are in the OpenAI shape, `{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.",
+    "license": {
+      "name": "Apache-2.0"
+    },
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/admin/api/health": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The health of the targets of every route, as the routes see it now.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "The health of every target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/problems": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The problems of the configuration file as it is on disk now, as\n`speakmux check-config` finds them.",
+        "operationId": "problems",
+        "responses": {
+          "200": {
+            "description": "The problems of the configuration file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problems"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/routes": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The routes of the configuration.",
+        "operationId": "routes",
+        "responses": {
+          "200": {
+            "description": "Every route, in the order of their names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Route"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/services": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The services of the configuration.",
+        "operationId": "services",
+        "responses": {
+          "200": {
+            "description": "Every service, in the order of their names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/session": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Says whether the admin password is set and whether the request is\nsigned in.",
+        "operationId": "session_state",
+        "responses": {
+          "200": {
+            "description": "The state of the session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/setup": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Sets the admin password with the setup code, and signs in.",
+        "operationId": "set_up",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password is set and the session started; the answer sets the session cookie"
+          },
+          "400": {
+            "description": "The password breaks a rule (`weak_password`)"
+          },
+          "403": {
+            "description": "The setup code is wrong, used or old (`setup_code_invalid`)"
+          },
+          "409": {
+            "description": "A password is set already (`already_set_up`)"
+          },
+          "429": {
+            "description": "Too many failed tries (`too_many_tries`)"
+          }
+        }
+      }
+    },
+    "/admin/api/sign-in": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Signs in with the admin password.",
+        "operationId": "sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Signed in; the answer sets the session cookie"
+          },
+          "401": {
+            "description": "Not the admin password (`wrong_password`)"
+          },
+          "409": {
+            "description": "No password is set yet (`not_set_up`)"
+          },
+          "429": {
+            "description": "Too many failed tries (`too_many_tries`)"
+          }
+        }
+      }
+    },
+    "/admin/api/sign-out": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Signs out: the session ends and its cookie is removed.",
+        "operationId": "sign_out",
+        "responses": {
+          "204": {
+            "description": "Signed out; the answer removes the session cookie"
+          }
+        }
+      }
+    },
+    "/admin/api/status": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The state of the gateway and what is left to set up.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "description": "The state of the gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChecklistStep": {
+        "type": "object",
+        "description": "One step of setting the gateway up.",
+        "required": [
+          "id",
+          "done"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "description": "Whether it is done."
+          },
+          "id": {
+            "type": "string",
+            "description": "Which step: `add_service`, `add_route` or `protect_gateway`."
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "description": "The health of the targets of every route.",
+        "required": [
+          "read_at",
+          "routes"
+        ],
+        "properties": {
+          "read_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When this was read, in seconds since 1970.",
+            "minimum": 0
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteHealth"
+            },
+            "description": "Each route with its targets, the routes of the file first, then the\n`service/model` names a request may use directly that have a target\nresting."
+          }
+        }
+      },
+      "ProblemItem": {
+        "type": "object",
+        "description": "One problem of the file.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "A stable name for what is wrong, such as `out_of_range` or\n`unreadable`."
+          },
+          "column": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The column it starts at, from 1, when that is known.",
+            "minimum": 0
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The line it is on, from 1, when that is known.",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong and what is allowed."
+          }
+        }
+      },
+      "Problems": {
+        "type": "object",
+        "description": "The problems of the configuration file as it is now.",
+        "required": [
+          "file",
+          "changed",
+          "problems",
+          "warnings",
+          "unset"
+        ],
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "description": "Whether the file differs from the one the gateway runs with: a\nchange takes effect after a restart."
+          },
+          "file": {
+            "type": "string",
+            "description": "The file, as the gateway was started with it."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemItem"
+            },
+            "description": "What is wrong, in file order. The gateway would not start with\nthese."
+          },
+          "unset": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The environment variables of keys that the file names and this\nprocess does not have."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningItem"
+            },
+            "description": "What is valid and may still be a mistake."
+          }
+        }
+      },
+      "Route": {
+        "type": "object",
+        "description": "One route: a chain of the configuration.",
+        "required": [
+          "name",
+          "kind",
+          "deadline_ms",
+          "steps",
+          "retry",
+          "fallback",
+          "health"
+        ],
+        "properties": {
+          "deadline_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The time one request may take over all steps, in milliseconds.",
+            "minimum": 0
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the page shows, when the file gives one."
+          },
+          "fallback": {
+            "type": "boolean",
+            "description": "Whether the route moves on to the next target after a failure."
+          },
+          "health": {
+            "type": "boolean",
+            "description": "Whether a target that keeps failing rests for a while."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`stt` for speech to text, `tts` for text to speech."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the chain, which requests name as their model."
+          },
+          "retry": {
+            "type": "boolean",
+            "description": "Whether a failed target is called again."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteStep"
+            },
+            "description": "The steps in the order they run."
+          }
+        }
+      },
+      "RouteHealth": {
+        "type": "object",
+        "description": "The health of the targets of one route.",
+        "required": [
+          "name",
+          "direct",
+          "targets"
+        ],
+        "properties": {
+          "direct": {
+            "type": "boolean",
+            "description": "Whether it is a `service/model` used directly and not a chain."
+          },
+          "name": {
+            "type": "string",
+            "description": "The route: a chain's name, or a `service/model` used directly."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetHealth"
+            },
+            "description": "Its targets, one for each key of each written target."
+          }
+        }
+      },
+      "RouteStep": {
+        "type": "object",
+        "description": "One step of a route.",
+        "required": [
+          "strategy",
+          "deadline_ms",
+          "targets"
+        ],
+        "properties": {
+          "deadline_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The time the step may take, in milliseconds.",
+            "minimum": 0
+          },
+          "strategy": {
+            "type": "string",
+            "description": "The order its targets are tried in."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its targets, each `service/model`."
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "description": "One service: a provider entry of the configuration.",
+        "required": [
+          "name",
+          "kind",
+          "strategy",
+          "keys",
+          "models"
+        ],
+        "properties": {
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of its API, for a kind that takes one."
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the page shows, when the file gives one."
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its keys, each by the name of its environment variable."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Which adapter serves it, such as `groq` or `openai_compatible`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceModel"
+            },
+            "description": "The models a request may name directly, as `name/model`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the entry in the file."
+          },
+          "strategy": {
+            "type": "string",
+            "description": "The order its keys are tried in: `ordered`, `round_robin` or\n`latency`."
+          }
+        }
+      },
+      "ServiceModel": {
+        "type": "object",
+        "description": "A model a service serves directly.",
+        "required": [
+          "id",
+          "side"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model, or a note in its place when it may be a secret."
+          },
+          "side": {
+            "type": "string",
+            "description": "`stt` for speech to text, `tts` for text to speech."
+          }
+        }
+      },
+      "SessionState": {
+        "type": "object",
+        "description": "Whether the admin password is set and whether the request is signed in.",
+        "required": [
+          "set_up",
+          "signed_in"
+        ],
+        "properties": {
+          "set_up": {
+            "type": "boolean",
+            "description": "Whether an admin password is set. While it is not, the setup link\nis the way in."
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "Whether the request carries a running session."
+          }
+        }
+      },
+      "SetUp": {
+        "type": "object",
+        "description": "The setup code of the link and the new admin password.",
+        "required": [
+          "code",
+          "password"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code from the setup link."
+          },
+          "password": {
+            "type": "string",
+            "description": "The new admin password: 12 to 256 characters."
+          }
+        }
+      },
+      "SignIn": {
+        "type": "object",
+        "description": "The admin password.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The admin password."
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "description": "The state of the gateway and what is left to set up.",
+        "required": [
+          "version",
+          "started_at",
+          "listen",
+          "authentication",
+          "gateway_keys",
+          "services",
+          "routes",
+          "checklist"
+        ],
+        "properties": {
+          "authentication": {
+            "type": "boolean",
+            "description": "Whether a request to the public API needs a gateway key."
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistStep"
+            },
+            "description": "The steps of setting the gateway up, in order, each done or not."
+          },
+          "gateway_keys": {
+            "type": "integer",
+            "description": "How many gateway keys apps may use.",
+            "minimum": 0
+          },
+          "listen": {
+            "type": "string",
+            "description": "The address the gateway listens on, as `listen` writes it."
+          },
+          "routes": {
+            "type": "integer",
+            "description": "How many routes (chains) are configured.",
+            "minimum": 0
+          },
+          "services": {
+            "type": "integer",
+            "description": "How many services (provider entries) are configured.",
+            "minimum": 0
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the gateway started, in seconds since 1970.",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of speakmux."
+          }
+        }
+      },
+      "TargetHealth": {
+        "type": "object",
+        "description": "The health of one target: one key of one `service/model`.",
+        "required": [
+          "service",
+          "model",
+          "key",
+          "state"
+        ],
+        "properties": {
+          "cause": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "While resting: why, `quota`, `rejected_key` or `failures`."
+          },
+          "key": {
+            "type": "string",
+            "description": "The variable of the key the target uses."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model, or a note in its place when it may be a secret."
+          },
+          "service": {
+            "type": "string",
+            "description": "The service, as the file names it."
+          },
+          "state": {
+            "type": "string",
+            "description": "`available`, or `resting` while it is skipped."
+          },
+          "until": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "While resting: until when, in seconds since 1970.",
+            "minimum": 0
+          }
+        }
+      },
+      "WarningItem": {
+        "type": "object",
+        "description": "One warning about the file.",
+        "required": [
+          "code",
+          "route",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "A stable name for it, such as `unlisted_model`."
+          },
+          "message": {
+            "type": "string",
+            "description": "What may be wrong."
+          },
+          "route": {
+            "type": "string",
+            "description": "The route it is about."
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "session",
+      "description": "Setup, sign-in and sign-out"
+    },
+    {
+      "name": "gateway",
+      "description": "What the page shows of the running gateway"
+    }
+  ]
+}

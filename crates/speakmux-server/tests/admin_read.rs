@@ -173,6 +173,21 @@ async fn the_playground_transcribes_for_a_signed_in_admin_without_a_gateway_key(
     let body: Value = heard.json().await.unwrap();
     assert!(body["text"].as_str().unwrap().contains("Mumbai"), "{body}");
 
+    let models = read(&admin, &browser, "/playground/models").await;
+    let ids: Vec<&str> = models["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|model| model["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"listen") && ids.contains(&"speak"), "{ids:?}");
+    let voices = browser
+        .get(admin.url("/playground/voices?model=speak"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(voices.status(), 200);
+
     let signed_out = server_common::browser()
         .post(admin.url("/playground/transcriptions"))
         .multipart(form(&[("model", "listen")]))

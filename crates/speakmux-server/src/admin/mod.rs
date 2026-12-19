@@ -1,7 +1,9 @@
 //! The admin API of the web page, under `/admin/api/`: setup, sign-in and
 //! sign-out ([`auth`]), what the page shows of the running gateway
 //! ([`read`]), and the playground, which runs Speak and Listen for a
-//! signed-in admin.
+//! signed-in admin: the same handlers as `/v1/audio/speech`,
+//! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
+//! `/admin/api/playground/`.
 //!
 //! # Who may call it
 //!
@@ -34,7 +36,7 @@ mod state;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::middleware;
-use axum::routing::post;
+use axum::routing::{get, post};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -46,9 +48,11 @@ pub use session::COOKIE;
 pub use state::{Admin, Opened, SESSION_LIMITS, SETUP_CODE_LIFETIME, setup_link};
 
 use crate::app::AppState;
-use crate::body::read_whole;
+use crate::body::{read_whole, set_aside};
+use crate::models;
 use crate::stt::transcriptions;
 use crate::tts::speech;
+use crate::voices::voices;
 
 /// Where the admin API is.
 pub const ADMIN_API: &str = "/admin/api";
@@ -58,6 +62,13 @@ pub const PLAYGROUND_SPEECH: &str = "/playground/speech";
 
 /// The playground's speech-to-text endpoint, under [`ADMIN_API`].
 pub const PLAYGROUND_TRANSCRIPTIONS: &str = "/playground/transcriptions";
+
+/// The playground's list of models, under [`ADMIN_API`]: `GET /v1/models`.
+pub const PLAYGROUND_MODELS: &str = "/playground/models";
+
+/// The playground's list of voices, under [`ADMIN_API`]: `GET
+/// /v1/audio/voices`.
+pub const PLAYGROUND_VOICES: &str = "/playground/voices";
 
 /// The description of the admin API as a whole.
 #[derive(OpenApi)]
@@ -124,12 +135,21 @@ pub(crate) fn router(state: &AppState) -> Router<AppState> {
         .route(&format!("{ADMIN_API}{PLAYGROUND_SPEECH}"), post(speech))
         .route_layer(DefaultBodyLimit::max(state.max_body()))
         .route_layer(middleware::from_fn_with_state(state.clone(), read_whole));
-    let signed_in = signed_in
-        .merge(playground)
-        .route_layer(middleware::from_fn_with_state(
-            state.clone(),
-            guard::signed_in,
-        ));
+    let lists = Router::new()
+        .route(
+            &format!("{ADMIN_API}{PLAYGROUND_MODELS}"),
+            get(models::list),
+        )
+        .route(&format!("{ADMIN_API}{PLAYGROUND_VOICES}"), get(voices))
+        .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
+    let signed_in =
+        signed_in
+            .merge(playground)
+            .merge(lists)
+            .route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                guard::signed_in,
+            ));
     open.merge(signed_in)
         .route_layer(middleware::from_fn_with_state(state.clone(), guard::guard))
 }

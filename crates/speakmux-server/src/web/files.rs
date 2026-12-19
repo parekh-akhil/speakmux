@@ -35,7 +35,9 @@ then build the gateway again. The API at <code>/v1</code> works without it.</p>
 </body></html>
 ";
 
-/// The media type of a file name, by its extension.
+/// The media type of a file name, by its extension. Only the embedded files
+/// need it, so a build without them does not use it.
+#[cfg_attr(not(feature = "web-ui"), allow(dead_code))]
 pub(crate) fn media_type(name: &str) -> &'static str {
     let extension = name.rsplit_once('.').map_or("", |(_, extension)| extension);
     match extension.to_ascii_lowercase().as_str() {

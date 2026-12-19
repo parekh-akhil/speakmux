@@ -4,6 +4,7 @@ pub mod check;
 pub mod cli;
 pub mod discover;
 pub(crate) mod evidence;
+pub mod gen_api;
 pub mod generate;
 pub mod testlist;
 pub mod web;
