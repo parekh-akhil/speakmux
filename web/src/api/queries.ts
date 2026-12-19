@@ -8,7 +8,7 @@ import { health, listModels, listVoices } from './gateway';
 import { useGatewayKey } from './key';
 
 /** How often the page checks that the gateway still answers. */
-export const HEALTH_INTERVAL_MS = 10_000;
+const HEALTH_INTERVAL_MS = 10_000;
 
 /** Whether the gateway answers, checked again while the page is visible. */
 export function useHealth() {

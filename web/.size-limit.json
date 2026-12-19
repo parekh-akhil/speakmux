@@ -1,0 +1,17 @@
+[
+  {
+    "name": "First page script",
+    "path": ["dist/assets/index-*.js", "dist/assets/rolldown-runtime-*.js"],
+    "limit": "150 kB"
+  },
+  { "name": "Speak page", "path": "dist/assets/speak-*.js", "limit": "60 kB" },
+  { "name": "Listen page", "path": "dist/assets/listen-*.js", "limit": "60 kB" },
+  { "name": "Styles", "path": "dist/assets/index-*.css", "limit": "35 kB" },
+  {
+    "name": "Latin fonts",
+    "path": "dist/assets/*-latin-*.woff2",
+    "limit": "120 kB",
+    "gzip": false,
+    "brotli": false
+  }
+]

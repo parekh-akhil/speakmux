@@ -8,7 +8,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark' | 'auto';
 
-export const THEME_KEY = 'speakmux.theme';
+const THEME_KEY = 'speakmux.theme';
 
 const listeners = new Set<() => void>();
 
@@ -17,13 +17,13 @@ function isTheme(value: unknown): value is Theme {
 }
 
 /** The theme on the page now. */
-export function currentTheme(): Theme {
+function currentTheme(): Theme {
   const value = document.documentElement.dataset.theme;
   return isTheme(value) ? value : 'auto';
 }
 
 /** Applies `theme` and saves it for the next visit. */
-export function setTheme(theme: Theme): void {
+function setTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
   try {
     window.localStorage.setItem(THEME_KEY, theme);

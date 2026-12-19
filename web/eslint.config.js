@@ -44,7 +44,7 @@ export default defineConfig([
   },
   {
     // Playwright fixtures call `use`, which is not React's.
-    files: ['e2e/**/*.ts'],
+    files: ['e2e/**/*.ts', 'e2e-stories/**/*.ts'],
     rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
   {

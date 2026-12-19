@@ -24,7 +24,10 @@
     "vite.config.ts",
     "lingui.config.ts",
     "playwright.config.ts",
+    "playwright.stories.config.ts",
     "e2e",
-    ".storybook"
+    "e2e-stories",
+    ".storybook/*.ts",
+    ".storybook/*.tsx"
   ]
 }

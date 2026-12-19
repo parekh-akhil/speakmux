@@ -17,7 +17,12 @@
     "test": "vitest run",
     "extract": "lingui extract --clean",
     "test:e2e": "playwright test --project=chromium --project=firefox --project=webkit --project=phone",
-    "test:visual": "playwright test --project=visual"
+    "test:visual": "playwright test --project=visual",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build --quiet",
+    "test:stories": "playwright test --config playwright.stories.config.ts",
+    "knip": "knip",
+    "size": "size-limit"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
@@ -52,7 +57,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "axe-core": "^4.14.1",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",

@@ -7,10 +7,10 @@
 import { encodeWav } from './wav';
 
 /** The rate of a recorded clip. */
-export const RECORDING_RATE = 16_000;
+const RECORDING_RATE = 16_000;
 
 /** The longest recording; it stops by itself then. */
-export const MAX_RECORDING_SECONDS = 300;
+const MAX_RECORDING_SECONDS = 300;
 
 /** Why recording could not start. */
 export type RecorderProblem = 'unsupported' | 'refused' | 'no-microphone' | 'failed';
@@ -34,7 +34,7 @@ export function canRecord(): boolean {
 }
 
 /** Reads the problem out of an error from getUserMedia. */
-export function problemOf(error: unknown): RecorderProblem {
+function problemOf(error: unknown): RecorderProblem {
   if (error instanceof DOMException) {
     if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return 'refused';
     if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError') {

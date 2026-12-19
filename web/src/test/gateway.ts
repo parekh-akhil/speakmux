@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { encodeWav } from '../audio/wav';
 
-export const MODELS = {
+const MODELS = {
   object: 'list',
   data: [
     { id: 'everyday-voice', object: 'model', owned_by: 'speakmux', speakmux: { kinds: ['tts'] } },
@@ -36,7 +36,7 @@ const ROUTED = {
   'x-speakmux-latency-ms': '840',
 };
 
-export const handlers = [
+const handlers = [
   http.get('*/health', () => HttpResponse.json({ status: 'ok' })),
   http.get('*/v1/models', () => HttpResponse.json(MODELS)),
   http.get('*/v1/audio/voices', ({ request }) => {
