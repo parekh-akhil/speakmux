@@ -1,0 +1,516 @@
+//! What the web page shows of the running gateway: its state and what is
+//! left to set up, its services, its routes, the health of their targets,
+//! and the problems of its configuration file as it is now.
+//!
+//! Nothing here holds a secret: a key is named by its variable, and a model
+//! that may be a key written in the wrong place is not shown.
+
+use std::collections::BTreeSet;
+
+use axum::Json;
+use axum::extract::State;
+use serde::Serialize;
+use speakmux_core::config::{ChainKind, Config, ProcessEnv, SecretRef, SecretSource, TargetRef};
+use speakmux_core::routing::chain::Chain;
+use speakmux_core::routing::health::{Cause, State as TargetState};
+use speakmux_providers::check::{self, shown};
+use tokio::time::Instant;
+use utoipa::ToSchema;
+
+use super::AdminError;
+use crate::app::AppState;
+use crate::models::unix_now;
+
+/// The state of the gateway and what is left to set up.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Status {
+    /// The version of speakmux.
+    pub version: &'static str,
+    /// When the gateway started, in seconds since 1970.
+    pub started_at: u64,
+    /// The address the gateway listens on, as `listen` writes it.
+    pub listen: String,
+    /// Whether a request to the public API needs a gateway key.
+    pub authentication: bool,
+    /// How many gateway keys apps may use.
+    pub gateway_keys: usize,
+    /// How many services (provider entries) are configured.
+    pub services: usize,
+    /// How many routes (chains) are configured.
+    pub routes: usize,
+    /// The steps of setting the gateway up, in order, each done or not.
+    pub checklist: Vec<ChecklistStep>,
+}
+
+/// One step of setting the gateway up.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ChecklistStep {
+    /// Which step: `add_service`, `add_route` or `protect_gateway`.
+    pub id: &'static str,
+    /// Whether it is done.
+    pub done: bool,
+}
+
+/// The state of the gateway and what is left to set up.
+#[utoipa::path(
+    get,
+    path = "/status",
+    tag = "gateway",
+    responses((status = 200, description = "The state of the gateway", body = Status))
+)]
+pub(crate) async fn status(State(state): State<AppState>) -> Json<Status> {
+    let config = state.config();
+    let auth = &config.server.auth;
+    let protected = auth.enabled && !auth.keys.is_empty();
+    Json(Status {
+        version: env!("CARGO_PKG_VERSION"),
+        started_at: state.started(),
+        listen: config.server.listen.to_string(),
+        authentication: auth.enabled,
+        gateway_keys: if auth.enabled { auth.keys.len() } else { 0 },
+        services: config.providers.len(),
+        routes: config.chains.len(),
+        checklist: vec![
+            ChecklistStep {
+                id: "add_service",
+                done: !config.providers.is_empty(),
+            },
+            ChecklistStep {
+                id: "add_route",
+                done: !config.chains.is_empty(),
+            },
+            ChecklistStep {
+                id: "protect_gateway",
+                done: protected,
+            },
+        ],
+    })
+}
+
+/// One service: a provider entry of the configuration.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Service {
+    /// The name of the entry in the file.
+    pub name: String,
+    /// The name the page shows, when the file gives one.
+    pub display_name: Option<String>,
+    /// Which adapter serves it, such as `groq` or `openai_compatible`.
+    pub kind: String,
+    /// The address of its API, for a kind that takes one.
+    pub base_url: Option<String>,
+    /// The order its keys are tried in: `ordered`, `round_robin` or
+    /// `latency`.
+    pub strategy: &'static str,
+    /// Its keys, each by the name of its environment variable.
+    pub keys: Vec<String>,
+    /// The models a request may name directly, as `name/model`.
+    pub models: Vec<ServiceModel>,
+}
+
+/// A model a service serves directly.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ServiceModel {
+    /// The model, or a note in its place when it may be a secret.
+    pub id: String,
+    /// `stt` for speech to text, `tts` for text to speech.
+    pub side: &'static str,
+}
+
+/// The services of the configuration.
+#[utoipa::path(
+    get,
+    path = "/services",
+    tag = "gateway",
+    responses((status = 200, description = "Every service, in the order of their names", body = [Service]))
+)]
+pub(crate) async fn services(State(state): State<AppState>) -> Json<Vec<Service>> {
+    let config = state.config();
+    let services = config
+        .providers
+        .iter()
+        .map(|(name, entry)| {
+            let prefix = format!("{name}/");
+            let models = state
+                .directs()
+                .filter_map(|(id, direct)| Some((id.strip_prefix(&prefix)?, direct)))
+                .flat_map(|(model, direct)| {
+                    ChainKind::ALL
+                        .into_iter()
+                        .filter(|kind| direct.get(*kind).is_some())
+                        .map(move |kind| ServiceModel {
+                            id: shown(model).to_owned(),
+                            side: kind.name(),
+                        })
+                })
+                .collect();
+            Service {
+                name: name.clone(),
+                display_name: entry.display_name.clone(),
+                kind: entry.kind.clone(),
+                base_url: entry.base_url.as_ref().map(ToString::to_string),
+                strategy: entry.strategy.name(),
+                keys: names(&entry.credentials),
+                models,
+            }
+        })
+        .collect();
+    Json(services)
+}
+
+/// One route: a chain of the configuration.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Route {
+    /// The name of the chain, which requests name as their model.
+    pub name: String,
+    /// The name the page shows, when the file gives one.
+    pub display_name: Option<String>,
+    /// `stt` for speech to text, `tts` for text to speech.
+    pub kind: &'static str,
+    /// The time one request may take over all steps, in milliseconds.
+    pub deadline_ms: u64,
+    /// The steps in the order they run.
+    pub steps: Vec<RouteStep>,
+    /// Whether a failed target is called again.
+    pub retry: bool,
+    /// Whether the route moves on to the next target after a failure.
+    pub fallback: bool,
+    /// Whether a target that keeps failing rests for a while.
+    pub health: bool,
+}
+
+/// One step of a route.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct RouteStep {
+    /// The order its targets are tried in.
+    pub strategy: &'static str,
+    /// The time the step may take, in milliseconds.
+    pub deadline_ms: u64,
+    /// Its targets, each `service/model`.
+    pub targets: Vec<String>,
+}
+
+/// The routes of the configuration.
+#[utoipa::path(
+    get,
+    path = "/routes",
+    tag = "gateway",
+    responses((status = 200, description = "Every route, in the order of their names", body = [Route]))
+)]
+pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
+    let config = state.config();
+    let routes = config
+        .chains
+        .iter()
+        .filter_map(|(name, chain)| {
+            let effective = config.effective(name)?;
+            Some(Route {
+                name: name.clone(),
+                display_name: chain.display_name.clone(),
+                kind: chain.kind.name(),
+                deadline_ms: chain.deadline_ms,
+                steps: chain
+                    .steps
+                    .iter()
+                    .map(|step| RouteStep {
+                        strategy: step.strategy.name(),
+                        deadline_ms: millis(step.deadline_or(chain)),
+                        targets: step.targets.iter().map(target).collect(),
+                    })
+                    .collect(),
+                retry: effective.retry.enabled,
+                fallback: effective.fallback.enabled,
+                health: effective.health.enabled,
+            })
+        })
+        .collect();
+    Json(routes)
+}
+
+/// The health of the targets of every route.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Health {
+    /// When this was read, in seconds since 1970.
+    pub read_at: u64,
+    /// Each route with its targets, the routes of the file first, then the
+    /// `service/model` names a request may use directly that have a target
+    /// resting.
+    pub routes: Vec<RouteHealth>,
+}
+
+/// The health of the targets of one route.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct RouteHealth {
+    /// The route: a chain's name, or a `service/model` used directly.
+    pub name: String,
+    /// Whether it is a `service/model` used directly and not a chain.
+    pub direct: bool,
+    /// Its targets, one for each key of each written target.
+    pub targets: Vec<TargetHealth>,
+}
+
+/// The health of one target: one key of one `service/model`.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TargetHealth {
+    /// The service, as the file names it.
+    pub service: String,
+    /// The model, or a note in its place when it may be a secret.
+    pub model: String,
+    /// The variable of the key the target uses.
+    pub key: String,
+    /// `available`, or `resting` while it is skipped.
+    pub state: &'static str,
+    /// While resting: until when, in seconds since 1970.
+    pub until: Option<u64>,
+    /// While resting: why, `quota`, `rejected_key` or `failures`.
+    pub cause: Option<&'static str>,
+}
+
+/// The health of the targets of every route, as the routes see it now.
+#[utoipa::path(
+    get,
+    path = "/health",
+    tag = "gateway",
+    responses((status = 200, description = "The health of every target", body = Health))
+)]
+pub(crate) async fn health(State(state): State<AppState>) -> Json<Health> {
+    let now = Instant::now();
+    let wall = unix_now();
+    let config = state.config();
+    let mut routes: Vec<RouteHealth> = state
+        .chains()
+        .map(|(name, chain)| route_health(name, false, chain, config, now, wall))
+        .collect();
+    for (name, direct) in state.directs() {
+        for kind in ChainKind::ALL {
+            let Some(chain) = direct.get(kind) else {
+                continue;
+            };
+            let found = route_health(name, true, chain, config, now, wall);
+            if found
+                .targets
+                .iter()
+                .any(|target| target.state != "available")
+            {
+                routes.push(found);
+            }
+        }
+    }
+    Json(Health {
+        read_at: wall,
+        routes,
+    })
+}
+
+fn route_health(
+    name: &str,
+    direct: bool,
+    chain: &Chain,
+    config: &Config,
+    now: Instant,
+    wall: u64,
+) -> RouteHealth {
+    let targets = chain
+        .targets()
+        .into_iter()
+        .flatten()
+        .map(|target| {
+            let key = config
+                .providers
+                .get(&target.provider)
+                .and_then(|entry| entry.credentials.get(target.credential))
+                .map_or_else(String::new, |key| key.name().to_owned());
+            let (state, until, cause) = match chain.state(&target, now) {
+                TargetState::Available => ("available", None, None),
+                TargetState::CoolingDown { until, cause } => {
+                    let left = until.saturating_duration_since(now);
+                    let seconds = left.as_secs() + u64::from(left.subsec_nanos() > 0);
+                    ("resting", Some(wall + seconds), Some(cause_name(cause)))
+                }
+            };
+            TargetHealth {
+                service: target.provider.clone(),
+                model: shown(&target.model).to_owned(),
+                key,
+                state,
+                until,
+                cause,
+            }
+        })
+        .collect();
+    RouteHealth {
+        name: if direct {
+            shown_direct(name)
+        } else {
+            name.to_owned()
+        },
+        direct,
+        targets,
+    }
+}
+
+/// The problems of the configuration file as it is now.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Problems {
+    /// The file, as the gateway was started with it.
+    pub file: String,
+    /// Whether the file differs from the one the gateway runs with: a
+    /// change takes effect after a restart.
+    pub changed: bool,
+    /// What is wrong, in file order. The gateway would not start with
+    /// these.
+    pub problems: Vec<ProblemItem>,
+    /// What is valid and may still be a mistake.
+    pub warnings: Vec<WarningItem>,
+    /// The environment variables of keys that the file names and this
+    /// process does not have.
+    pub unset: Vec<String>,
+}
+
+/// One problem of the file.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProblemItem {
+    /// A stable name for what is wrong, such as `out_of_range` or
+    /// `unreadable`.
+    pub code: &'static str,
+    /// What is wrong and what is allowed.
+    pub message: String,
+    /// The line it is on, from 1, when that is known.
+    pub line: Option<usize>,
+    /// The column it starts at, from 1, when that is known.
+    pub column: Option<usize>,
+}
+
+/// One warning about the file.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct WarningItem {
+    /// A stable name for it, such as `unlisted_model`.
+    pub code: &'static str,
+    /// The route it is about.
+    pub route: String,
+    /// What may be wrong.
+    pub message: String,
+}
+
+/// The problems of the configuration file as it is on disk now, as
+/// `speakmux check-config` finds them.
+#[utoipa::path(
+    get,
+    path = "/problems",
+    tag = "gateway",
+    responses((status = 200, description = "The problems of the configuration file", body = Problems))
+)]
+pub(crate) async fn problems(State(state): State<AppState>) -> Result<Json<Problems>, AdminError> {
+    let running = state.config_text().to_owned();
+    let file = state.config_name().to_owned();
+    let path = state.admin().and_then(|admin| admin.config_path().cloned());
+    let text = match path {
+        Some(path) => tokio::task::spawn_blocking(move || std::fs::read_to_string(path))
+            .await
+            .map_err(|_| AdminError::Store)?,
+        None => Ok(running.clone()),
+    };
+    let text = match text {
+        Ok(text) => text,
+        Err(error) => {
+            return Ok(Json(Problems {
+                file,
+                changed: true,
+                problems: vec![ProblemItem {
+                    code: "unreadable",
+                    message: format!("the file could not be read: {}", error.kind()),
+                    line: None,
+                    column: None,
+                }],
+                warnings: Vec::new(),
+                unset: Vec::new(),
+            }));
+        }
+    };
+    let changed = text != running;
+    let found = match check::check(&text, &file, &ProcessEnv) {
+        Ok(checked) => Problems {
+            file,
+            changed,
+            problems: Vec::new(),
+            warnings: check::warnings(&checked.config)
+                .into_iter()
+                .map(|warning| WarningItem {
+                    code: warning.code,
+                    route: warning.chain,
+                    message: warning.message,
+                })
+                .collect(),
+            unset: unset(&checked.config, &ProcessEnv),
+        },
+        Err(problems) => Problems {
+            file,
+            changed,
+            problems: problems
+                .into_iter()
+                .map(|problem| ProblemItem {
+                    code: problem.code,
+                    message: problem.message,
+                    line: problem.position.map(|at| at.line),
+                    column: problem.position.map(|at| at.column),
+                })
+                .collect(),
+            warnings: Vec::new(),
+            unset: Vec::new(),
+        },
+    };
+    Ok(Json(found))
+}
+
+/// The variables of the keys `config` uses that `env` does not have, each
+/// once, in the order of their names.
+fn unset(config: &Config, env: &dyn SecretSource) -> Vec<String> {
+    let gateway = config
+        .server
+        .auth
+        .enabled
+        .then_some(&config.server.auth.keys)
+        .into_iter()
+        .flatten();
+    let credentials = config
+        .providers
+        .values()
+        .flat_map(|entry| &entry.credentials);
+    let missing: BTreeSet<String> = gateway
+        .chain(credentials)
+        .filter(|key| key.resolve(env).is_err())
+        .map(|key| key.name().to_owned())
+        .collect();
+    missing.into_iter().collect()
+}
+
+/// The variable names of `keys`.
+fn names(keys: &[SecretRef]) -> Vec<String> {
+    keys.iter().map(|key| key.name().to_owned()).collect()
+}
+
+/// `target` as `service/model`, its model [`shown`].
+fn target(target: &TargetRef) -> String {
+    format!("{}/{}", target.provider, shown(&target.model))
+}
+
+/// A direct `service/model`, its model [`shown`].
+fn shown_direct(name: &str) -> String {
+    match name.split_once('/') {
+        Some((service, model)) => format!("{service}/{}", shown(model)),
+        None => name.to_owned(),
+    }
+}
+
+/// A duration in whole milliseconds.
+fn millis(duration: std::time::Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// The name of a cause of rest.
+fn cause_name(cause: Cause) -> &'static str {
+    match cause {
+        Cause::Quota => "quota",
+        Cause::Auth => "rejected_key",
+        Cause::Failures => "failures",
+    }
+}

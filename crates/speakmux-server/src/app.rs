@@ -11,9 +11,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
-use speakmux_core::config::{ServerConfig, is_shown_model, is_shown_name};
+use speakmux_core::config::{Config, ServerConfig, is_shown_model, is_shown_name};
 use speakmux_core::routing::chain::{Chain, Direct};
 
+use crate::admin::{self, Admin};
 use crate::auth::{Door, GatewayKeys, require_key};
 use crate::body::{MAX_DRAIN_TIME, limit_length, read_whole, set_aside, unread};
 use crate::error::{ApiError, Code};
@@ -43,28 +44,76 @@ struct Shared {
     max_body: usize,
     /// When the state was made, in seconds since 1970.
     started: u64,
+    /// The configuration the state was built from, its text and the name of
+    /// its file.
+    config: Arc<Config>,
+    text: Arc<str>,
+    file: Arc<str>,
+    /// The admin API, when the gateway has a store for it.
+    admin: Option<Admin>,
+}
+
+/// What a state is built from besides its chains: the configuration, its
+/// text and the name of its file, and the admin API.
+pub(crate) struct Source {
+    pub config: Config,
+    pub text: String,
+    pub file: String,
+    pub admin: Option<Admin>,
 }
 
 impl AppState {
     /// A state with the configured `chains` by name, the `direct` chains by
     /// `provider/model`, the gateway `keys` (`None` while authentication is
-    /// off), the `server` settings, and `max_body`, `max_request_bytes` of
-    /// `server` as a size this platform can hold.
+    /// off), the configuration and the admin API of `source`, and
+    /// `max_body`, `max_request_bytes` as a size this platform can hold.
     pub(crate) fn new(
         chains: BTreeMap<String, Chain>,
         direct: BTreeMap<String, Direct>,
         keys: Option<GatewayKeys>,
-        server: ServerConfig,
+        source: Source,
         max_body: usize,
     ) -> Self {
+        let Source {
+            config,
+            text,
+            file,
+            admin,
+        } = source;
         Self(Arc::new(Shared {
             chains,
             direct,
             keys: keys.map(Arc::new),
-            server,
+            server: config.server.clone(),
             max_body,
             started: unix_now(),
+            config: Arc::new(config),
+            text: text.into(),
+            file: file.into(),
+            admin,
         }))
+    }
+
+    /// The configuration the state was built from.
+    #[must_use]
+    pub fn config(&self) -> &Config {
+        &self.0.config
+    }
+
+    /// The text of the configuration file the state was built from.
+    pub(crate) fn config_text(&self) -> &str {
+        &self.0.text
+    }
+
+    /// The name of the configuration file in messages.
+    pub(crate) fn config_name(&self) -> &str {
+        &self.0.file
+    }
+
+    /// The admin API, when the gateway has one.
+    #[must_use]
+    pub fn admin(&self) -> Option<&Admin> {
+        self.0.admin.as_ref()
     }
 
     /// The configured chain named `name`.
@@ -140,6 +189,7 @@ impl std::fmt::Debug for AppState {
             .field("direct", &self.0.direct.keys().collect::<Vec<_>>())
             .field("keys", &self.0.keys)
             .field("server", &self.0.server)
+            .field("admin", &self.0.admin)
             .finish()
     }
 }
@@ -185,6 +235,7 @@ pub fn app(state: AppState) -> Router {
         .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
     let mut router = with_body
         .merge(without_body)
+        .merge(admin::router(&state))
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn_with_state(state.clone(), limit_length));

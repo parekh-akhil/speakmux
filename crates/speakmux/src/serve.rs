@@ -6,9 +6,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use speakmux_core::config::ProcessEnv;
-use speakmux_server::{ConfigFile, serve};
+use speakmux_server::admin::{Admin, Opened, setup_link};
+use speakmux_server::{ConfigFile, ServeError, check, serve_checked};
 
 use crate::check_config::read;
+use crate::store;
 
 /// The exit code of a process ended by a second Ctrl+C: 128 plus the number
 /// of the interrupt signal, as shells report it.
@@ -22,7 +24,7 @@ pub const INTERRUPTED: i32 = 130;
 /// exit code [`INTERRUPTED`].
 pub fn run(path: &Path) -> ExitCode {
     let shown = path.display().to_string();
-    let outcome = read(path, &shown).and_then(|text| serve_text(&text, &shown));
+    let outcome = read(path, &shown).and_then(|text| serve_text(&text, path, &shown));
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(problems) => {
@@ -34,9 +36,26 @@ pub fn run(path: &Path) -> ExitCode {
     }
 }
 
-/// Serves `text`, the content of the file shown as `file`, on a runtime of
-/// its own.
-fn serve_text(text: &str, file: &str) -> Result<(), Vec<String>> {
+/// Serves `text`, the content of the file at `path` shown as `file`, on a
+/// runtime of its own. The configuration is checked first; then its store
+/// is opened, and while no admin password is set the setup link is
+/// printed to standard error.
+fn serve_text(text: &str, path: &Path, file: &str) -> Result<(), Vec<String>> {
+    let checked = check(ConfigFile { text, name: file }, &ProcessEnv).map_err(lines)?;
+    let config = checked.config();
+    let store = store::open(config, path, file).map_err(|problem| vec![problem])?;
+    let Opened { admin, setup_code } =
+        Admin::open(store, config.admin.allow_remote, Some(path.to_owned()))
+            .map_err(|error| vec![format!("{file}: {error}")])?;
+    if let Some(code) = setup_code {
+        let link = setup_link(&config.server.listen, &code);
+        // The link is shown once, here, to whoever runs the gateway.
+        let _ = writeln!(
+            io::stderr().lock(),
+            "No admin password is set yet. To choose one, open this link in a browser on this \
+             computer; it works once, within an hour:\n\n    {link}\n"
+        );
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -44,10 +63,14 @@ fn serve_text(text: &str, file: &str) -> Result<(), Vec<String>> {
     // A subscriber may already be set, by a test harness for example; the
     // log then goes there.
     let _ = tracing_subscriber::fmt().with_writer(io::stderr).try_init();
-    let file = ConfigFile { text, name: file };
     runtime
-        .block_on(serve(file, &ProcessEnv, ctrl_c()))
-        .map_err(|error| error.to_string().lines().map(str::to_owned).collect())
+        .block_on(serve_checked(checked.with_admin(admin), ctrl_c()))
+        .map_err(lines)
+}
+
+/// The lines of an error that stopped the server.
+fn lines(error: ServeError) -> Vec<String> {
+    error.to_string().lines().map(str::to_owned).collect()
 }
 
 /// Completes on the first Ctrl+C, after which a second Ctrl+C ends the

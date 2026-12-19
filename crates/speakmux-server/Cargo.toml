@@ -16,24 +16,33 @@ workspace = true
 web-ui = ["dep:rust-embed"]
 
 [dependencies]
+argon2.workspace = true
 axum.workspace = true
 bytes.workspace = true
+getrandom.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 rust-embed = { workspace = true, optional = true }
+serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 speakmux-core = { path = "../speakmux-core" }
 speakmux-providers = { path = "../speakmux-providers" }
+speakmux-store = { path = "../speakmux-store" }
 subtle.workspace = true
 tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tower.workspace = true
 tracing.workspace = true
 url.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, features = ["cookies"] }
 # The recordings of the providers and the server that replays them.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
+tempfile.workspace = true
 wiremock.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread", "sync", "test-util", "time"] }
 # Captures the log in memory to check what each line holds.
