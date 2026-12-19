@@ -162,9 +162,9 @@ impl std::fmt::Debug for AppState {
 ///
 /// While authentication is off, every request but `/health` must name this
 /// computer as its host and must not be a browser's request from another
-/// site ([`host`](crate::host)). A `GET` of a path outside `/v1` that the web
-/// page has, or that a browser opens, is answered by the page
-/// ([`web`](crate::web)) and needs no key.
+/// site. A `GET` of a path outside `/v1` that the web page has, or that a
+/// browser opens, is answered by the page ([`web`](crate::web)) and needs no
+/// key.
 ///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),

@@ -4,7 +4,7 @@
 
 The plan below is kept as it was written. These things were built differently:
 
-- The embedded files use rust-embed, which passes `cargo deny check`. A Vite plugin writes a Brotli copy of each text file that compresses, and the gateway sends it when the browser takes Brotli. No gzip copy is kept.
+- The embedded files use rust-embed, not memory-serve. It and the crates it brings carry only MIT and Apache-2.0 licences, which `deny.toml` allows. A Vite plugin writes a Brotli copy of each text file that compresses, and the gateway sends it when the browser takes Brotli. No gzip copy is kept.
 - The page is answered for `GET` and `HEAD` of `/`, of an embedded file, and of any other path outside `/v1` and `/health` whose `Accept` asks for HTML. Other paths keep the `not_found` error of the API, so a mistyped API path still gets JSON. The page and its files are served without a gateway key; the API still needs one.
 - The Content Security Policy allows one inline style by its hash: the rule React Aria Components adds for touch input. The same rule is also in `app.css`.
 - The Host check accepts loopback names and addresses only, with no setting for other names. A request with two `Host` headers is refused too. `forbidden_host` is the seventeenth code.
