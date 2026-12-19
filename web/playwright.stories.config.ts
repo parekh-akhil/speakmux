@@ -16,7 +16,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   webServer: {
-    command: 'npx vite preview --outDir storybook-static --port 6007 --strictPort',
+    command: 'npx vite preview --outDir storybook-static --host 127.0.0.1 --port 6007 --strictPort',
     url: 'http://127.0.0.1:6007/iframe.html',
     reuseExistingServer: !process.env.CI,
   },
