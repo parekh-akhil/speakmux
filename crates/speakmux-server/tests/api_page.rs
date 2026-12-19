@@ -25,12 +25,19 @@ const PAGE: &str = include_str!("../../../docs/api.md");
 
 /// The headers of the page that the server sets by a name of HTTP, not by
 /// one of its own.
-const STANDARD: [&str; 5] = [
+const STANDARD: [&str; 12] = [
     "allow",
+    "cache-control",
     "connection",
+    "content-encoding",
+    "content-security-policy",
     "content-type",
+    "etag",
+    "referrer-policy",
     "retry-after",
+    "vary",
     "www-authenticate",
+    "x-content-type-options",
 ];
 
 /// The cells of every row of the table whose first heading is `heading`,

@@ -10,6 +10,11 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["web-ui"]
+# Serves the web page from the binary.
+web-ui = ["speakmux-server/web-ui"]
+
 [dependencies]
 clap.workspace = true
 speakmux-core = { path = "../speakmux-core" }

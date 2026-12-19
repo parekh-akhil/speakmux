@@ -10,11 +10,17 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Embeds the web page built into `web/dist` (`cargo xtask web`). Without it,
+# or without the built files, `/` answers a page that says how to build it.
+web-ui = ["dep:rust-embed"]
+
 [dependencies]
 axum.workspace = true
 bytes.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
+rust-embed = { workspace = true, optional = true }
 serde_json.workspace = true
 speakmux-core = { path = "../speakmux-core" }
 speakmux-providers = { path = "../speakmux-providers" }

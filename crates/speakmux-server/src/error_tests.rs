@@ -29,12 +29,13 @@ fn place(code: Code) -> usize {
         Code::NotFound => 13,
         Code::MethodNotAllowed => 14,
         Code::RequestTimeout => 15,
+        Code::ForbiddenHost => 16,
     }
 }
 
 #[test]
 fn every_code_is_in_the_table_once() {
-    assert_eq!(Code::ALL.len(), 16);
+    assert_eq!(Code::ALL.len(), 17);
     for (at, code) in Code::ALL.iter().enumerate() {
         assert_eq!(place(*code), at, "{code:?}");
     }
@@ -60,6 +61,7 @@ fn every_code_has_its_status_type_and_a_fixed_message() {
         (404, invalid, "not_found"),
         (405, invalid, "method_not_allowed"),
         (408, invalid, "request_timeout"),
+        (403, "permission_error", "forbidden_host"),
     ];
     let mut names = std::collections::BTreeSet::new();
     for code in Code::ALL {

@@ -6,3 +6,4 @@ pub mod discover;
 pub(crate) mod evidence;
 pub mod generate;
 pub mod testlist;
+pub mod web;

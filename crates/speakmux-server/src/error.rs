@@ -58,6 +58,9 @@ pub enum Code {
     MethodNotAllowed,
     /// The request body did not all arrive in time.
     RequestTimeout,
+    /// While authentication is off, the request names a host that is not
+    /// this computer, or is a browser's request from another site.
+    ForbiddenHost,
 }
 
 /// Whether a client should repeat the request: a header the OpenAI SDKs
@@ -65,6 +68,7 @@ pub enum Code {
 const SHOULD_RETRY: HeaderName = HeaderName::from_static("x-should-retry");
 
 const INVALID: &str = "invalid_request_error";
+const PERMISSION: &str = "permission_error";
 const API: &str = "api_error";
 
 /// One row of the table: what an answer with a code carries.
@@ -186,12 +190,18 @@ fn table(code: Code) -> Row {
             "request_timeout",
             "the request body did not all arrive in time",
         ),
+        Code::ForbiddenHost => row(
+            S::FORBIDDEN,
+            PERMISSION,
+            "forbidden_host",
+            "without a gateway key, the gateway answers only requests to this computer's own names",
+        ),
     }
 }
 
 impl Code {
     /// Every code, once each.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::InvalidApiKey,
         Self::ModelNotFound,
         Self::InvalidRequest,
@@ -208,6 +218,7 @@ impl Code {
         Self::NotFound,
         Self::MethodNotAllowed,
         Self::RequestTimeout,
+        Self::ForbiddenHost,
     ];
 
     /// The code as it is written in the body.
