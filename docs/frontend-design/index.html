@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>speakmux design mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=Gabarito:wght@700;800&amp;display=swap">
+<style>
+  body { margin: 0; font-family: 'Figtree', system-ui, sans-serif; font-size: 16px; line-height: 1.55; color: #1B2033; background: linear-gradient(180deg, #F5F7FB, #EEF1F8); min-height: 100vh; }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 72px; }
+  h1, h2 { font-family: 'Gabarito', 'Figtree', sans-serif; letter-spacing: -0.015em; margin: 0; }
+  h1 { font-size: 40px; }
+  .lead { max-width: 640px; margin: 12px 0 0; color: #4A5068; font-size: 18px; }
+  .note { margin: 20px 0 0; padding: 14px 18px; border-radius: 16px; background: #FFF4DE; color: #6B4A00; max-width: 640px; }
+  h2 { font-size: 22px; margin: 40px 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  a.card { display: block; padding: 20px; border-radius: 24px; background: #fff; color: inherit; text-decoration: none; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(23,27,45,.05), 0 6px 18px -8px rgba(23,27,45,.18); transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s ease; }
+  a.card:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(23,27,45,.05), 0 14px 30px -10px rgba(23,27,45,.28); }
+  a.card:focus-visible { outline: 3px solid #3D63F2; outline-offset: 2px; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+  .card strong { font-family: 'Gabarito', 'Figtree', sans-serif; font-size: 19px; }
+  .card p { margin: 6px 0 0; color: #4A5068; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { a.card { transition: none; } a.card:hover { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>speakmux design mockup</h1>
+  <p class="lead">A clickable mockup of the speakmux web page: a playground to try voices and transcription, a dashboard to watch usage, and setup screens for services, routes and health. It is written for people who have never touched a config file.</p>
+  <p class="note">Every number, key, time and request on these pages is sample data. Nothing talks to a real gateway. Use the Light, Dark and Auto switch in the menu to change the theme, and resize the window to see the tablet and phone layouts.</p>
+
+  <h2>Try it</h2>
+  <div class="grid">
+    <a class="card" href="home.html"><strong><span class="dot" style="background:#3D63F2"></span>Home</strong><p>Is it running, what is left to set up, and how to connect an app.</p></a>
+    <a class="card" href="speak.html"><strong><span class="dot" style="background:#F2664B"></span>Speak</strong><p>Type text, pick one of three voices and hear it.</p></a>
+    <a class="card" href="listen.html"><strong><span class="dot" style="background:#12A3A3"></span>Listen</strong><p>Record or drop a clip and read what was said.</p></a>
+  </div>
+
+  <h2>Watch</h2>
+  <div class="grid">
+    <a class="card" href="activity.html"><strong><span class="dot" style="background:#6A5AE0"></span>Activity</strong><p>Requests over time, what failed and why.</p></a>
+    <a class="card" href="usage.html"><strong><span class="dot" style="background:#7CB518"></span>Usage</strong><p>Usage and cost by service and by model.</p></a>
+  </div>
+
+  <h2>Set up</h2>
+  <div class="grid">
+    <a class="card" href="services.html"><strong><span class="dot" style="background:#22A06B"></span>Services</strong><p>Add Groq, Gemini or Deepgram in three steps.</p></a>
+    <a class="card" href="routes.html"><strong><span class="dot" style="background:#F0A020"></span>Routes and voices</strong><p>Which service to try first, and what to fall back to.</p></a>
+    <a class="card" href="health.html"><strong><span class="dot" style="background:#E64980"></span>Health check</strong><p>Problems in the settings, each with one fix.</p></a>
+  </div>
+
+  <h2>For designers and developers</h2>
+  <div class="grid">
+    <a class="card" href="building-blocks.html"><strong><span class="dot" style="background:#3A4156"></span>Building blocks</strong><p>Every button, field, loader, chart and state in one place.</p></a>
+  </div>
+</main>
+</body>
+</html>
