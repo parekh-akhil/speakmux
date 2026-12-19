@@ -33,8 +33,8 @@ use speakmux_core::config::{ChainKind, is_shown_name};
 use speakmux_core::speech::{ProviderContext, ProviderError, SttProvider, TtsProvider};
 use url::Url;
 
-use crate::groq;
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
+use crate::{deepgram, gemini, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{direct_models, lists, manifest, models};
@@ -92,6 +92,18 @@ struct Kind {
 
 /// Every kind, in the order [`kinds`] lists them.
 const TABLE: &[Kind] = &[
+    Kind {
+        name: "deepgram",
+        sides: Sides::BOTH,
+        manifest: include_str!("deepgram/provider.toml"),
+        builder: Builder::Fixed(|context| Ok(Built::both(deepgram::provider(context)?))),
+    },
+    Kind {
+        name: "gemini",
+        sides: Sides::BOTH,
+        manifest: include_str!("gemini/provider.toml"),
+        builder: Builder::Fixed(|context| Ok(Built::both(gemini::provider(context)?))),
+    },
     Kind {
         name: "groq",
         sides: Sides::BOTH,

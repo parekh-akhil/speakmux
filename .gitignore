@@ -8,3 +8,4 @@ secrets.toml
 .DS_Store
 
 /web/coverage
+__pycache__/

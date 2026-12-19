@@ -37,10 +37,10 @@ const UNKNOWN_LENGTH: u32 = u32::MAX;
 /// bytes, or there is no `fmt ` chunk or no `data` chunk.
 ///
 /// One length is not held to the file: a `data` chunk whose length is
-/// `0xFFFFFFFF`. Groq streams its answer and writes the length as unknown,
-/// so the samples run to the end of the file. Any other length that passes
+/// `0xFFFFFFFF`. A provider that streams its answer, as Groq does, writes the
+/// length as unknown, so the samples run to the end of the file. Any other length that passes
 /// the end of the file is not an unknown length, and the file is not read.
-pub(super) fn notes(body: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn notes(body: &[u8]) -> Option<Vec<u8>> {
     if body.get(..4)? != RIFF || body.get(8..12)? != WAVE {
         return None;
     }
@@ -78,18 +78,18 @@ pub(super) fn notes(body: &[u8]) -> Option<Vec<u8>> {
     (described && sampled).then_some(notes)
 }
 
-pub(super) mod tests {
+pub(crate) mod tests {
     //! What [`notes`] finds in a WAV file, and a WAV file to test with.
 
     use super::notes;
 
     /// The length a streamed WAV file gives for itself and for its samples:
     /// not known.
-    pub(in super::super) const STREAMED: Option<u32> = Some(u32::MAX);
+    pub(crate) const STREAMED: Option<u32> = Some(u32::MAX);
 
     /// A WAV file with `chunks`. With `said` the file and its `data` chunk
     /// give that as their length, and otherwise the real one.
-    pub(in super::super) fn wav(chunks: &[(&[u8; 4], &[u8])], said: Option<u32>) -> Vec<u8> {
+    pub(crate) fn wav(chunks: &[(&[u8; 4], &[u8])], said: Option<u32>) -> Vec<u8> {
         let mut rest = b"WAVE".to_vec();
         for (id, content) in chunks {
             let real = u32::try_from(content.len()).unwrap();

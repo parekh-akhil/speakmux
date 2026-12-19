@@ -343,8 +343,11 @@ Cost estimates come from prices recorded in each manifest with an "as of" date.
 | xAI | yes | yes | Paid |
 
 Known provider limits the adapters must handle: Sarvam and Gnani sync STT about 30 s; TTS input
-limits of 2,048 (Gnani) and 2,500 (Sarvam) characters; Gemini uses its Interactions endpoint and
-returns 24 kHz WAV; Cloudflare is not OpenAI-shaped; AssemblyAI async STT needs polling.
+limits of 2,048 (Gnani) and 2,500 (Sarvam) characters; Gemini uses its Interactions endpoint for
+both sides, with the clip inline as base64 and `"store": false`, and returns 24 kHz WAV or headerless
+PCM, base64 in JSON ([decision record 0008](adr/0008-deepgram-and-gemini.md)); Deepgram takes the
+clip as the raw body and its key as `Authorization: Token`, and has a 2,000-character speech limit;
+Cloudflare is not OpenAI-shaped; AssemblyAI async STT needs polling.
 
 ## 7. Provider manifests and status tracking
 
@@ -474,7 +477,10 @@ The implementation plan should be written per milestone; each ends with CI green
      [decision record 0007](adr/0007-voices-and-languages.md).
 3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
    OpenAI's and from each other, so they test the provider traits before the dashboard is built
-   on them.
+   on them. In progress: both adapters are built and tested offline, against answers written from
+   the providers' documentation and through the gateway end to end. Their capabilities stay
+   `planned` until the live runs record real answers. [Plan](plans/2026-12-18-m3-deepgram-and-gemini.md),
+   [decision record 0008](adr/0008-deepgram-and-gemini.md).
 4. Admin API and dashboard shell: providers, credentials, gateway keys, chains.
 5. STT and TTS playgrounds, usage log, cost estimates.
 6. The remaining cloud adapters, and the other vendors that use the OpenAI-compatible adapter.

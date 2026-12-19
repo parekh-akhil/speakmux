@@ -7,11 +7,34 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-There is no release yet. The gateway runs from source and has one provider, Groq. The dashboard is
-not built.
+There is no release yet. The gateway runs from source and has three providers: Groq, Deepgram and
+Gemini. Only Groq has been checked against the provider itself; every capability of Deepgram and
+Gemini is `planned` until their live run. The dashboard is not built.
 
 ### Added
 
+- The provider kind `deepgram`: Nova-3 for speech to text and Aura-2 for text to speech, with an
+  adapter of its own. A clip is sent as the raw body, the key as `Authorization: Token`. Without a
+  `language` Deepgram is asked to find it. A `prompt` is sent as key terms, which Deepgram bills as an
+  add-on. The 90 voices of Aura-2 are fixed in code, each named without its model (`thalia-en` for
+  `aura-2-thalia-en`) and with its language. Speech comes as WAV, PCM, MP3, Opus or FLAC, at a speed
+  from 0.7 to 1.5. Its limit of 2,000 characters lets the gateway speak longer text in pieces.
+  `mip_opt_out` is not sent yet. See `docs/providers/deepgram.md`.
+- The provider kind `gemini`: Gemini's transcription model and its two speech models, through the
+  Interactions endpoint, with the clip inline as base64 and `store` set to false. A `prompt` is sent
+  as a custom vocabulary, and word timings are given; segments, alone or together with words, and a prompt
+  together with word timings, are refused before a call. The 30 prebuilt voices are fixed in code. `instructions` are
+  sent as the style of the speech. Speech comes as WAV or PCM, with no speed. See
+  `docs/providers/gemini.md`.
+- Both adapters are tested against answers written from the providers' documentation, and through
+  the gateway end to end: chains that fall back from Groq to each of them, voice aliases and chains
+  for a language, and that no key, provider message or provider address reaches an answer, a header
+  or the log. Their live tests and recording scrubbers are written and have not run yet.
+- `scripts/e2e/openai_sdk.py --provider deepgram|gemini`, with a configuration for each in
+  `scripts/e2e/`, runs the OpenAI Python SDK through the gateway against Deepgram or Gemini. Its
+  README gives the steps and the number of requests each run makes.
+- The manifest's `auth` takes `token`, for `Authorization: Token <key>`.
+- Decision record 0008: the Deepgram and Gemini adapters. It is accepted.
 - Voice aliases, in `[voices]` and `[voices.aliases.<name>]`: one name with a voice for each provider
   entry or `provider/model`, and optionally for each language. An alias comes before a provider's own
   voice of the same name, so `alloy` can be one, and its name is never sent to a provider. A target
@@ -169,6 +192,10 @@ not built.
   Cargo, npm and the workflows, grouping minor and patch updates.
 
 ### Changed
+
+- `SttDetail` has a fourth value, `WordsAndSegments`, for a transcription that asks for word and
+  segment timings together; `Words` now means words alone. An adapter that gives no segments can
+  refuse the pair instead of answering it without segments.
 
 - A speech request whose language is known is refused by a model that lists its languages and not
   this one, with `unsupported_language`. Before, Hindi text sent to Groq's English model came back as

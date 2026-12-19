@@ -27,19 +27,26 @@ The last column says what each clip is meant for. Not every clip is used by a te
 
 ## Which clips the tests use
 
-Today the Groq tests send clips, in `crates/speakmux-providers/src/groq/tests.rs`. The live
-tests send the same clips as the recorded tests. The routing test in
+The Groq tests send clips, in `crates/speakmux-providers/src/groq/tests.rs`. The live tests send the
+same clips as the recorded tests. The routing test in
 `crates/speakmux-providers/tests/routing_groq.rs` sends `en-weather.wav` through a chain.
+
+The live tests of Deepgram and Gemini, in `crates/speakmux-providers/src/deepgram/tests.rs` and
+`crates/speakmux-providers/src/gemini/tests.rs`, send the clips below and `gu-weather.wav` too. Their
+answers become recordings once the live tests have run with recording on; until then no recorded test
+of these two providers sends a clip. The live script of the gateway, `scripts/e2e/openai_sdk.py`,
+sends clips of this table through the gateway to each of the three providers.
 
 | File             | Used by the checks for                                             |
 | ---------------- | ------------------------------------------------------------------ |
 | `en-weather.wav` | Plain transcription, the English language hint, the error answers  |
 | `hi-weather.wav` | The Hindi language hint                                            |
+| `gu-weather.wav` | The Gujarati language hint (Deepgram and Gemini)                   |
 | `en-names.wav`   | The prompt                                                         |
 | `en-long.wav`    | Segment timings and word timings                                   |
 
-No test uses `en-numbers.wav`, `hi-numbers.wav`, `hi-mixed.wav`, `gu-weather.wav`,
-`gu-reminder.wav` or `gu-mixed.wav` yet.
+No test uses `en-numbers.wav`, `hi-numbers.wav`, `hi-mixed.wav`, `gu-reminder.wav` or
+`gu-mixed.wav` yet.
 
 ## Adding a clip
 
