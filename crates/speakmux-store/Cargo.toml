@@ -1,0 +1,18 @@
+[package]
+name = "speakmux-store"
+description = "The SQLite file of speakmux: the admin password hash and the sessions of the web page."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
