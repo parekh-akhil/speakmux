@@ -58,3 +58,19 @@ export function languageName(language: string): string {
     return language;
   }
 }
+
+/** A time of day in the language's way, such as "14:05" or "2:05 PM". */
+export function timeOfDay(unixSeconds: number): string {
+  return new Intl.DateTimeFormat(i18n.locale, { timeStyle: 'short' }).format(
+    new Date(unixSeconds * 1000),
+  );
+}
+
+/** How far away a time is, from now, such as "in 3 minutes". */
+export function fromNow(unixSeconds: number, nowSeconds: number): string {
+  const left = unixSeconds - nowSeconds;
+  const format = new Intl.RelativeTimeFormat(i18n.locale, { numeric: 'auto' });
+  if (Math.abs(left) < 60) return format.format(Math.round(left), 'second');
+  if (Math.abs(left) < 3600) return format.format(Math.round(left / 60), 'minute');
+  return format.format(Math.round(left / 3600), 'hour');
+}

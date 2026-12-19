@@ -1,17 +1,20 @@
 /**
- * Home: whether the gateway runs, the way to try it, and how to connect an
- * app. The setup checklist and today's numbers join when the gateway can
- * report them (stages 4b and 4c).
+ * Home: whether the gateway runs and whether anything needs a look, the
+ * setup steps still left, the way to try it, and how to connect an app.
+ * Today's numbers join when the gateway records them (stage 4c).
  */
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, House, Mic, Volume2 } from 'lucide-react';
+import { ArrowRight, CircleCheck, Circle, House, Mic, Volume2 } from 'lucide-react';
+import { healthQuery, problemsQuery, statusQuery, type Status } from '../../api/admin';
 import { useHealth } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
 import { CodeBlock } from '../../ui/CodeBlock';
 import { CopyButton } from '../../ui/CopyButton';
 import { Disclosure } from '../../ui/Disclosure';
 import { PageHeader } from '../../ui/PageHeader';
+import { Notice } from '../../ui/Notice';
 import { Panel } from '../../ui/Panel';
 import { cn } from '../../ui/cn';
 
@@ -19,7 +22,9 @@ export function HomePage() {
   const { t } = useLingui();
   useTitle(t`Home`);
   const health = useHealth();
+  const status = useQuery(statusQuery);
   const base = `${window.location.origin}/v1`;
+  const keyed = status.data?.authentication ?? true;
   const title =
     health.data === false ? (
       <Trans>Your speech gateway is not answering</Trans>
@@ -37,6 +42,9 @@ export function HomePage() {
           </Trans>
         )}
       </PageHeader>
+
+      {health.data === false ? null : <NeedsALook />}
+      {status.data ? <Checklist status={status.data} /> : null}
 
       <div className="grid gap-6 tablet:grid-cols-2">
         <TryCard
@@ -64,10 +72,17 @@ export function HomePage() {
           <Trans>Connect an app</Trans>
         </h2>
         <p className="text-text-2">
-          <Trans>
-            Any app that works with OpenAI's speech API works here. Give it this address, and one of
-            the gateway keys of your settings file as its API key.
-          </Trans>
+          {keyed ? (
+            <Trans>
+              Any app that works with OpenAI's speech API works here. Give it this address, and one
+              of the gateway keys of your settings file as its API key.
+            </Trans>
+          ) : (
+            <Trans>
+              Any app that works with OpenAI's speech API works here. Give it this address. This
+              gateway takes requests without a key, so any API key the app asks for will do.
+            </Trans>
+          )}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <code className="rounded-xl bg-subtle px-3.5 py-2.5 text-base shadow-well">{base}</code>
@@ -91,6 +106,120 @@ export function HomePage() {
       </Panel>
     </>
   );
+}
+
+/** One line when the file or a service needs attention, and nothing otherwise. */
+function NeedsALook() {
+  const problems = useQuery(problemsQuery);
+  const health = useQuery(healthQuery);
+  const found = problems.data;
+  const resting =
+    health.data?.routes.reduce(
+      (sum, route) => sum + route.targets.filter((target) => target.state === 'resting').length,
+      0,
+    ) ?? 0;
+  const fileTrouble = found ? found.problems.length + found.unset.length : 0;
+  if (fileTrouble === 0 && resting === 0) return null;
+  return (
+    <Notice
+      tone="warn"
+      title={<Trans>Something needs a look</Trans>}
+      action={
+        <Link
+          to="/health-check"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 font-semibold text-link no-underline hover:text-link-strong"
+        >
+          <Trans>Open Health check</Trans>
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      }
+    >
+      {fileTrouble > 0 && resting > 0 ? (
+        <Trans>The settings file has problems, and some services are resting.</Trans>
+      ) : fileTrouble > 0 ? (
+        <Trans>The settings file has problems.</Trans>
+      ) : (
+        <Trans>Some services are resting after failing.</Trans>
+      )}
+    </Notice>
+  );
+}
+
+/** The setup steps, while any is left. */
+function Checklist({ status }: { status: Status }) {
+  const left = status.checklist.filter((step) => !step.done).length;
+  if (left === 0) return null;
+  return (
+    <Panel aria-labelledby="setup-steps">
+      <h2 id="setup-steps" className="m-0 text-xl">
+        <Trans>Finish setting up</Trans>
+      </h2>
+      <ol className="m-0 flex list-none flex-col gap-3 p-0">
+        {status.checklist.map((step) => (
+          <li key={step.id} className="flex items-start gap-3">
+            {step.done ? (
+              <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ok" />
+            ) : (
+              <Circle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-text-2" />
+            )}
+            <div className="flex flex-col gap-0.5">
+              <p className={cn('font-semibold', step.done && 'text-text-2 line-through')}>
+                <StepTitle id={step.id} />
+                <span className="sr-only">
+                  {step.done ? <Trans>(done)</Trans> : <Trans>(not done yet)</Trans>}
+                </span>
+              </p>
+              {step.done ? null : <StepHelp id={step.id} />}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+function StepTitle({ id }: { id: string }) {
+  switch (id) {
+    case 'add_service':
+      return <Trans>Add a speech service</Trans>;
+    case 'add_route':
+      return <Trans>Add a route with a fallback</Trans>;
+    default:
+      return <Trans>Protect the gateway with a key</Trans>;
+  }
+}
+
+function StepHelp({ id }: { id: string }) {
+  const link =
+    'inline-flex items-center gap-1 font-semibold text-link no-underline hover:text-link-strong';
+  switch (id) {
+    case 'add_service':
+      return (
+        <p className="text-sm text-text-2">
+          <Trans>A service is a provider such as Groq, with your key for it.</Trans>{' '}
+          <Link to="/services" className={link}>
+            <Trans>See how</Trans>
+          </Link>
+        </p>
+      );
+    case 'add_route':
+      return (
+        <p className="text-sm text-text-2">
+          <Trans>A route tries a second service when the first one fails.</Trans>{' '}
+          <Link to="/routes" className={link}>
+            <Trans>See how</Trans>
+          </Link>
+        </p>
+      );
+    default:
+      return (
+        <p className="text-sm text-text-2">
+          <Trans>
+            Add a gateway key to the settings file, so only your apps can use the gateway.
+          </Trans>
+        </p>
+      );
+  }
 }
 
 function TryCard({

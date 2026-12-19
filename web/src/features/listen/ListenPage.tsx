@@ -7,8 +7,7 @@ import { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { FileText, Mic, Plus, X } from 'lucide-react';
 import { Form, Radio, RadioGroup, Label } from 'react-aria-components';
-import { needsKey, type TranscriptionRequest } from '../../api/gateway';
-import { useGatewayKey } from '../../api/key';
+import type { TranscriptionRequest } from '../../api/gateway';
 import { useModels } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
 import { Button } from '../../ui/Button';
@@ -23,7 +22,6 @@ import { Skeleton } from '../../ui/Skeleton';
 import { Spinner } from '../../ui/Spinner';
 import { Switch } from '../../ui/Switch';
 import { Player } from '../shared/Player';
-import { KeyPrompt } from '../shared/KeyPrompt';
 import { RequestError } from '../shared/RequestError';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { ClipPicker, type Clip } from './ClipPicker';
@@ -35,7 +33,6 @@ const MAX_CHOICES = 3;
 export function ListenPage() {
   const { t, i18n } = useLingui();
   useTitle(t`Listen`);
-  const { key } = useGatewayKey();
   const models = useModels('stt');
   const [clip, setClip] = useState<Clip | null>(null);
   const [languageMode, setLanguageMode] = useState<'find' | 'choose'>('find');
@@ -48,18 +45,9 @@ export function ListenPage() {
   ]);
   const [reference, setReference] = useState('');
   const [needsClip, setNeedsClip] = useState(false);
-  const { run, start } = useListenRun(key);
+  const { run, start } = useListenRun();
 
   const fallback = models.data ? defaultModel(models.data) : null;
-
-  if (models.isError && needsKey(models.error)) {
-    return (
-      <>
-        <Header />
-        <KeyPrompt rejected={key !== null} />
-      </>
-    );
-  }
 
   const shown = (compare ? choices : choices.slice(0, 1)).map((choice) => ({
     ...choice,

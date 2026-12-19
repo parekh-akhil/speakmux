@@ -30,6 +30,8 @@ export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | '
   className?: string;
   boxClassName?: string;
   errorMessage?: string;
+  /** A control inside the end of a one-line box, such as Show password. */
+  trailing?: ReactNode;
 }
 
 /** A labelled text box, one line or several. */
@@ -44,6 +46,7 @@ export function TextField({
   className,
   boxClassName,
   errorMessage,
+  trailing,
   ...props
 }: TextFieldProps) {
   return (
@@ -60,11 +63,16 @@ export function TextField({
           className={cn(boxClass, 'min-h-32 resize-y text-lg', boxClassName)}
         />
       ) : (
-        <Input
-          lang={inputLang}
-          placeholder={placeholder}
-          className={cn(boxClass, 'min-h-11.5', boxClassName)}
-        />
+        <div className="relative">
+          <Input
+            lang={inputLang}
+            placeholder={placeholder}
+            className={cn(boxClass, 'min-h-11.5', trailing ? 'pe-14' : null, boxClassName)}
+          />
+          {trailing ? (
+            <div className="absolute inset-y-0 end-1 flex items-center">{trailing}</div>
+          ) : null}
+        </div>
       )}
       {hint ? (
         <Text slot="description" className="text-sm text-text-2">

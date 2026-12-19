@@ -3,16 +3,19 @@
  * concern the whole page. On a desktop the menu is a sidebar, on a tablet a
  * rail of icons, on a phone a bar at the top and a tab bar at the bottom.
  */
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
 import { Trans } from '@lingui/react/macro';
-import { AudioLines } from 'lucide-react';
+import { AudioLines, Menu } from 'lucide-react';
 import { useHealth } from '../api/queries';
+import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import { MAIN_HEADING_ID } from '../ui/PageHeader';
 import { cn } from '../ui/cn';
 import { NAV } from './nav';
+import { SignOutButton, SignOutIconButton } from './SignOut';
 import { ThemeCycleButton, ThemeSwitch } from './ThemeSwitch';
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -157,14 +160,16 @@ function Sidebar() {
             );
           })}
         </nav>
-        <div className="mt-auto hidden desktop:block">
-          <p className="mb-2 px-3 text-sm font-semibold text-text-2">
+        <div className="mt-auto hidden flex-col gap-2 desktop:flex">
+          <p className="mb-0 px-3 text-sm font-semibold text-text-2">
             <Trans>Look</Trans>
           </p>
           <ThemeSwitch />
+          <SignOutButton />
         </div>
-        <div className="mt-auto grid place-items-center desktop:hidden">
+        <div className="mt-auto grid place-items-center gap-2 desktop:hidden">
           <ThemeCycleButton />
+          <SignOutIconButton />
         </div>
       </div>
     </aside>
@@ -188,7 +193,7 @@ function TabBar() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur tablet:hidden"
     >
       <ul className="m-0 flex list-none justify-around p-1">
-        {NAV.map((item) => {
+        {NAV.filter((item) => item.tab).map((item) => {
           const Icon = item.icon;
           return (
             <li key={item.to} className="flex-1">
@@ -206,8 +211,63 @@ function TabBar() {
             </li>
           );
         })}
+        <li className="flex-1">
+          <MoreButton />
+        </li>
       </ul>
     </nav>
+  );
+}
+
+/** The pages the tab bar has no room for, the theme and Sign out, in a sheet. */
+function MoreButton() {
+  const { t, i18n } = useLingui();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <AriaButton
+        onPress={() => setOpen(true)}
+        className="flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold text-nav"
+      >
+        <Menu aria-hidden="true" className="size-5" />
+        <Trans>More</Trans>
+      </AriaButton>
+      <Dialog title={t`More`} isOpen={open} onOpenChange={setOpen}>
+        {(close) => (
+          <div className="flex flex-col gap-4">
+            <nav aria-label={t`More pages`}>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {NAV.filter((item) => !item.tab).map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.to}>
+                      <Link
+                        to={item.to}
+                        onClick={close}
+                        className={cn(
+                          `area-${item.area}`,
+                          'flex min-h-12 items-center gap-3 rounded-2xl px-2.5 font-semibold text-nav no-underline hover:bg-hover aria-[current=page]:bg-(--area-soft) aria-[current=page]:text-(--area-ink)',
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="grid size-8 place-items-center rounded-[10px] bg-(--area-soft) text-(--area-ink)"
+                        >
+                          <Icon className="size-4.5" />
+                        </span>
+                        {i18n._(item.label)}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+            <ThemeSwitch />
+            <SignOutButton />
+          </div>
+        )}
+      </Dialog>
+    </>
   );
 }
 
