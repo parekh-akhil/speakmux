@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use toml::Spanned;
 
 use super::error::Findings;
-use super::names::{MAX_MODEL_LENGTH, entry_name, is_entry_name, is_shown_name, quoted, shown};
+use super::names::{
+    MAX_MODEL_LENGTH, display_name, entry_name, is_entry_name, is_shown_name, quoted, shown,
+};
 use super::raw::{RawChain, RawStep};
 use super::values::{DOUBLE_SHARE, millis, no_duplicates, strategy};
 use super::{ChainConfig, ChainKind, ConfigErrorKind, Effective, StepConfig, TargetRef, sections};
@@ -55,6 +57,7 @@ pub(super) fn chain(
     // checked even when it is absent or wrong; any kind will do for that.
     let chain = ChainConfig {
         kind: kind.unwrap_or(ChainKind::Stt),
+        display_name: display_name(raw.display_name.as_ref(), out),
         deadline_ms: deadline_ms?,
         steps,
         retry,

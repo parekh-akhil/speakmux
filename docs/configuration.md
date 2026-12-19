@@ -45,6 +45,7 @@ One table per provider entry. A chain refers to an entry by its name.
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
 | `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
+| `display_name` | None | 1 to 60 characters in any script, not only spaces, without control or invisible characters (the zero-width joiner and non-joiner are allowed) | The name the web page shows for the entry. The file and requests keep using the entry's name |
 
 ```toml
 [providers.groq]
@@ -109,6 +110,7 @@ steps run. A chain needs at least one step.
 | --- | --- | --- | --- |
 | `kind` | None; required | `"stt"` or `"tts"` | Whether the chain serves speech to text or text to speech |
 | `deadline_ms` | None; required | 1 to 86400000 (24 hours) | The time one request may take over all steps, in milliseconds |
+| `display_name` | None | As for a provider entry | The name the web page shows for the chain. Requests keep using the chain's name |
 
 Each step:
 
@@ -258,9 +260,9 @@ The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 
 ## The gateway's own settings
 
-Three sections hold for the whole gateway. A chain has no table of them.
+Five sections hold for the whole gateway. A chain has no table of them.
 
-The first two columns of the three tables below are checked by a test against the defaults in the
+The first two columns of the five tables below are checked by a test against the defaults in the
 code, as those of the routing sections are.
 
 ### `[server]`
@@ -354,6 +356,22 @@ whole text, with the time the target had when its first piece started, so a targ
 long text is set aside like one too slow for a single call. If the target gives up on a piece, the
 next target is sent the whole text.
 
+### `[admin]`
+
+Who may use the web page's admin API: signing in, seeing the gateway, Speak and Listen.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `allow_remote` | `false` | `true`, `false` | With `false`, the admin API answers only requests from this computer (a loopback peer address), whatever `listen` is. With `true`, it answers other computers too, and the session cookie travels over HTTPS only, so a proxy with HTTPS must stand in front of the gateway |
+
+### `[store]`
+
+The file that keeps the admin password, as an Argon2id hash, and the admin's sessions.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `path` | `"speakmux.db"` | 1 to 1024 characters without control characters | The SQLite file. A relative path starts at the folder of the configuration file, not at the current directory. It is made, with access for its owner only, when it does not exist |
+
 ## Before you expose the gateway to a network
 
 By default the gateway listens on `127.0.0.1`, and only programs on the same machine reach it. Before
@@ -416,6 +434,7 @@ Providers (2)
 
   groq
     kind = "groq"
+    display_name = "Groq"
     strategy = "round_robin"
     credentials (2):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
@@ -450,6 +469,7 @@ Chains (2)
 
   default-stt
     kind = "stt"
+    display_name = "Everyday listening"
     deadline_ms = 20000
     step 1
       strategy = "latency"
@@ -484,7 +504,8 @@ What the report shows:
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
-- Under "Gateway settings": every field of `[server]`, `[server.auth]` and `[chunking]`, marked
+- Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`, `[admin]` and
+  `[store]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its

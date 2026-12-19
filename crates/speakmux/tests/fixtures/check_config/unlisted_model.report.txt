@@ -118,6 +118,10 @@ Gateway settings
   [chunking]
     enabled = true
     max_pieces = 32
+  [admin]
+    allow_remote = false
+  [store]
+    path = "speakmux.db"
 
 Warning: chain `listen`: the target `groq/whisper-larg-v3` names a model that the manifest of kind `groq` does not list for speech to text. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.
 Warning: chain `speak`: the target `groq/whisper-large-v3` names a model that the manifest of kind `groq` does not list for text to speech. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.

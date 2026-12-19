@@ -4,7 +4,7 @@ use toml::Spanned;
 use url::Url;
 
 use super::error::Findings;
-use super::names::{MAX_MODEL_LENGTH, entry_name, is_model};
+use super::names::{MAX_MODEL_LENGTH, display_name, entry_name, is_model};
 use super::raw::RawProvider;
 use super::values::{DOUBLE_SHARE, no_duplicates, strategy};
 use super::{ChainKind, ConfigErrorKind, ProviderEntry, SecretRef};
@@ -29,6 +29,7 @@ pub(super) fn provider(
         strategy: strategy(raw.strategy.as_ref(), out),
         stt_models: models(raw, ChainKind::Stt, out),
         tts_models: models(raw, ChainKind::Tts, out),
+        display_name: display_name(raw.display_name.as_ref(), out),
     }
 }
 

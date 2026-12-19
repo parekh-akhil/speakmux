@@ -23,9 +23,13 @@ pub(super) fn provider(
         strategy,
         stt_models,
         tts_models,
+        display_name,
     } = entry;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
+    if let Some(display_name) = display_name {
+        lines.add(2, &format!("display_name = {display_name:?}"));
+    }
     if let Some(base_url) = base_url {
         lines.add(2, &format!("base_url = \"{base_url}\""));
     }

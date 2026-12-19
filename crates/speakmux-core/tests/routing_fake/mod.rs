@@ -236,6 +236,7 @@ pub fn ordered(targets: &[&str]) -> StepConfig {
 pub fn chain_config(kind: ChainKind, deadline_ms: u64, steps: Vec<StepConfig>) -> ChainConfig {
     ChainConfig {
         kind,
+        display_name: None,
         deadline_ms,
         steps,
         retry: RetryOverride::default(),

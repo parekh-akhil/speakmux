@@ -142,6 +142,7 @@ fn knowing(providers: &Providers, models: &BTreeMap<String, Vec<ModelInfo>>) -> 
 fn table(kind: ChainKind, deadline_ms: u64, target: TargetRef) -> ChainConfig {
     ChainConfig {
         kind,
+        display_name: None,
         deadline_ms,
         steps: vec![StepConfig {
             targets: vec![target],
