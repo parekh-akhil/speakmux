@@ -28,6 +28,24 @@ pub enum RegistryErrorKind {
     UnknownModel,
 }
 
+impl RegistryErrorKind {
+    /// A stable name for the kind in lowercase with underscores, for output
+    /// that a program reads, such as the problems the web page shows.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::UnknownKind => "unknown_kind",
+            Self::BaseUrlMissing => "base_url_missing",
+            Self::BaseUrlNotAllowed => "base_url_not_allowed",
+            Self::SecretNotSet => "secret_not_set",
+            Self::HttpClient => "http_client",
+            Self::Adapter => "adapter",
+            Self::Manifest => "manifest",
+            Self::UnknownModel => "unknown_model",
+        }
+    }
+}
+
 /// One problem found while a provider was built.
 ///
 /// It prints as `` provider `<entry>`: <message> ``, or as the message alone

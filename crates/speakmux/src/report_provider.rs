@@ -1,7 +1,8 @@
 //! One provider entry in the report of `speakmux check-config`.
 
-use speakmux_core::config::{ProviderEntry, SecretSource, is_shown_model};
+use speakmux_core::config::{ProviderEntry, SecretSource};
 use speakmux_core::routing::chain::ModelInfo;
+use speakmux_providers::check;
 
 use super::is_set;
 use super::section::Lines;
@@ -48,17 +49,9 @@ pub(super) fn provider(
     }
 }
 
-/// What a report prints in place of a model that may be a secret.
-const HIDDEN_MODEL: &str = "(a model not shown because it may be a secret)";
-
-/// `model` as the report prints it: as written when it may be shown
-/// ([`is_shown_model`]), else [`HIDDEN_MODEL`].
+/// `model` as the report prints it: [`check::shown`].
 pub(super) fn shown(model: &str) -> &str {
-    if is_shown_model(model) {
-        model
-    } else {
-        HIDDEN_MODEL
-    }
+    check::shown(model)
 }
 
 /// A heading and the models under it, each [`shown`]; the heading alone,
