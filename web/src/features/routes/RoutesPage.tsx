@@ -5,7 +5,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, Mic, Route as RouteIcon, Volume2 } from 'lucide-react';
-import { routesQuery, type Route } from '../../api/admin';
+import { routesQuery, type Route, useSignedIn } from '../../api/admin';
 import { splitTarget } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
 import { seconds } from '../../i18n/format';
@@ -30,7 +30,8 @@ const FIRST_ROUTE = [
 export function RoutesPage() {
   const { t } = useLingui();
   useTitle(t`Routes`);
-  const routes = useQuery(routesQuery);
+  const signedIn = useSignedIn();
+  const routes = useQuery({ ...routesQuery, enabled: signedIn });
   return (
     <>
       <PageHeader

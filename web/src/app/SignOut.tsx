@@ -4,7 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
-import { signOut } from '../api/admin';
+import { sessionQuery, signOut } from '../api/admin';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { useToast } from '../ui/Toast';
@@ -19,10 +19,21 @@ function useSignOut() {
   const run = async () => {
     setBusy(true);
     try {
-      await signOut();
-      queryClient.removeQueries({ queryKey: ['admin'] });
-      queryClient.setQueryData(['session'], { set_up: true, signed_in: false });
+      // Marking the session ended first stops every admin query, so none
+      // asks the gateway once it has ended.
+      await queryClient.cancelQueries({ queryKey: ['admin'] });
+      const before = queryClient.getQueryData(sessionQuery.queryKey);
+      queryClient.setQueryData(sessionQuery.queryKey, { set_up: true, signed_in: false });
+      try {
+        await signOut();
+      } catch (error) {
+        queryClient.setQueryData(sessionQuery.queryKey, before);
+        throw error;
+      }
       await navigate({ to: '/sign-in' });
+      for (const queryKey of [['admin'], ['models'], ['voices']]) {
+        queryClient.removeQueries({ queryKey });
+      }
     } catch {
       toast.show(t`Signing out did not work. Try again.`, 'bad');
     } finally {

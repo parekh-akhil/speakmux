@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { ADMIN_PASSWORD, SIGNED_IN } from './e2e/admin';
 
 /**
  * End-to-end tests: the real gateway binary, with the web page built into
@@ -6,6 +7,10 @@ import { defineConfig, devices } from '@playwright/test';
  * key or calls a real service. Build first: `npm run build`, then
  * `cargo build --release -p speakmux` at the root. SPEAKMUX_BIN names
  * another binary.
+ *
+ * The gateway starts with a fresh store and a known admin password; the
+ * `admin-session` project signs in once and the others start from its
+ * cookie.
  */
 const bin = process.env.SPEAKMUX_BIN ?? '../target/release/speakmux';
 
@@ -27,11 +32,26 @@ export default defineConfig({
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /visual/ },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /visual/ },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /visual/ },
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: /visual/ },
-    { name: 'visual', use: { ...devices['Desktop Chrome'] }, testMatch: /visual/ },
+    { name: 'admin-session', testMatch: /auth\.setup\.ts/ },
+    ...(
+      [
+        ['chromium', devices['Desktop Chrome']],
+        ['firefox', devices['Desktop Firefox']],
+        ['webkit', devices['Desktop Safari']],
+        ['phone', devices['Pixel 7']],
+      ] as const
+    ).map(([name, device]) => ({
+      name,
+      use: { ...device, storageState: SIGNED_IN },
+      testIgnore: /visual/,
+      dependencies: ['admin-session'],
+    })),
+    {
+      name: 'visual',
+      use: { ...devices['Desktop Chrome'], storageState: SIGNED_IN },
+      testMatch: /visual/,
+      dependencies: ['admin-session'],
+    },
   ],
   webServer: [
     {
@@ -40,9 +60,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: `${bin} serve --config e2e/gateway.toml`,
+      command: [
+        'rm -f e2e/speakmux.db e2e/speakmux.db-wal e2e/speakmux.db-shm',
+        `printf '%s\\n' "$SPEAKMUX_E2E_ADMIN" | ${bin} admin reset-password --config e2e/gateway.toml`,
+        `${bin} serve --config e2e/gateway.toml`,
+      ].join(' && '),
       url: 'http://127.0.0.1:18080/health',
-      env: { SPEAKMUX_E2E_KEY: 'fake' },
+      env: { SPEAKMUX_E2E_KEY: 'fake', SPEAKMUX_E2E_ADMIN: ADMIN_PASSWORD },
       reuseExistingServer: !process.env.CI,
     },
   ],

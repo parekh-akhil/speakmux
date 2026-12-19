@@ -6,8 +6,8 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Boxes, KeyRound } from 'lucide-react';
-import { servicesQuery, type Service } from '../../api/admin';
-import { serviceName } from '../../api/names';
+import { servicesQuery, type Service, useSignedIn } from '../../api/admin';
+import { serviceName, serviceOf } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
 import { Badge } from '../../ui/Badge';
 import { CodeBlock } from '../../ui/CodeBlock';
@@ -23,7 +23,8 @@ const FIRST_SERVICE = ['[providers.groq]', 'credentials = ["env:GROQ_API_KEY"]']
 export function ServicesPage() {
   const { t } = useLingui();
   useTitle(t`Services`);
-  const services = useQuery(servicesQuery);
+  const signedIn = useSignedIn();
+  const services = useQuery({ ...servicesQuery, enabled: signedIn });
   return (
     <>
       <PageHeader
@@ -71,7 +72,7 @@ function ServiceCard({ service }: { service: Service }) {
   return (
     <Panel aria-labelledby={headingId} className="h-full gap-4">
       <div className="flex items-start gap-3">
-        <ServiceBadge entry={service.kind} />
+        <ServiceBadge entry={serviceOf(service.kind) ? service.kind : service.name} />
         <div className="flex min-w-0 flex-col">
           <h2 id={headingId} className="m-0 text-xl">
             {shown}

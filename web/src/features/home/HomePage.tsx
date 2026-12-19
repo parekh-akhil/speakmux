@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, CircleCheck, Circle, House, Mic, Volume2 } from 'lucide-react';
-import { healthQuery, problemsQuery, statusQuery, type Status } from '../../api/admin';
+import { healthQuery, problemsQuery, statusQuery, type Status, useSignedIn } from '../../api/admin';
 import { useHealth } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
 import { CodeBlock } from '../../ui/CodeBlock';
@@ -22,7 +22,8 @@ export function HomePage() {
   const { t } = useLingui();
   useTitle(t`Home`);
   const health = useHealth();
-  const status = useQuery(statusQuery);
+  const signedIn = useSignedIn();
+  const status = useQuery({ ...statusQuery, enabled: signedIn });
   const base = `${window.location.origin}/v1`;
   const keyed = status.data?.authentication ?? true;
   const title =
@@ -110,8 +111,9 @@ export function HomePage() {
 
 /** One line when the file or a service needs attention, and nothing otherwise. */
 function NeedsALook() {
-  const problems = useQuery(problemsQuery);
-  const health = useQuery(healthQuery);
+  const signedIn = useSignedIn();
+  const problems = useQuery({ ...problemsQuery, enabled: signedIn });
+  const health = useQuery({ ...healthQuery, enabled: signedIn });
   const found = problems.data;
   const resting =
     health.data?.routes.reduce(

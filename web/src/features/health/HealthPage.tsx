@@ -12,6 +12,7 @@ import {
   type Health,
   type Problems,
   type TargetHealth,
+  useSignedIn,
 } from '../../api/admin';
 import { useTitle } from '../../app/useTitle';
 import { fromNow, timeOfDay } from '../../i18n/format';
@@ -26,8 +27,9 @@ import { problemFix, restCause, warningFix } from './fixes';
 export function HealthPage() {
   const { t } = useLingui();
   useTitle(t`Health check`);
-  const problems = useQuery(problemsQuery);
-  const health = useQuery(healthQuery);
+  const signedIn = useSignedIn();
+  const problems = useQuery({ ...problemsQuery, enabled: signedIn });
+  const health = useQuery({ ...healthQuery, enabled: signedIn });
   return (
     <>
       <PageHeader

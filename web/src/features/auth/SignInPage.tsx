@@ -87,8 +87,9 @@ export function SignInPage({ redirect }: { redirect: string | undefined }) {
       </form>
       <p className="text-sm text-text-2">
         <Trans>
-          Lost the password? On the computer that runs the gateway, run speakmux admin
-          reset-password and type a new one.
+          Lost the password? On the computer that runs the gateway, run{' '}
+          <code className="whitespace-nowrap">speakmux admin reset-password</code> and type a new
+          one.
         </Trans>
       </p>
     </Panel>

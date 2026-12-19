@@ -6,7 +6,7 @@
  * change. A failure becomes a `GatewayError` with the gateway's code.
  */
 import createClient from 'openapi-fetch';
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { components, paths } from './admin.d';
 import { GatewayError } from './gateway';
 
@@ -139,3 +139,11 @@ export const problemsQuery = queryOptions({
   refetchInterval: LIVE_MS * 3,
   refetchIntervalInBackground: false,
 });
+
+/**
+ * Whether this browser is signed in, as last read. Admin queries pass it as
+ * `enabled`, so none asks the gateway once the session has ended.
+ */
+export function useSignedIn(): boolean {
+  return useQuery(sessionQuery).data?.signed_in === true;
+}

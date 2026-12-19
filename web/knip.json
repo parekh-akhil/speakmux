@@ -4,5 +4,6 @@
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true
-  }
+  },
+  "entry": ["e2e/auth.setup.ts"]
 }

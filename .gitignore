@@ -11,3 +11,5 @@ secrets.toml
 /web/test-results
 /web/playwright-report
 /web/storybook-static
+/web/e2e/.auth
+/web/e2e/speakmux.db*
