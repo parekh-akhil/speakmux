@@ -1,5 +1,22 @@
 # speakmux Milestone 4a (Web Foundation and Playground) Implementation Plan
 
+## Outcome: what differs from this plan
+
+The plan below is kept as it was written. These things were built differently:
+
+- The embedded files use rust-embed, which passes `cargo deny check`. A Vite plugin writes a Brotli copy of each text file that compresses, and the gateway sends it when the browser takes Brotli. No gzip copy is kept.
+- The page is answered for `GET` and `HEAD` of `/`, of an embedded file, and of any other path outside `/v1` and `/health` whose `Accept` asks for HTML. Other paths keep the `not_found` error of the API, so a mistyped API path still gets JSON. The page and its files are served without a gateway key; the API still needs one.
+- The Content Security Policy allows one inline style by its hash: the rule React Aria Components adds for touch input. The same rule is also in `app.css`.
+- The Host check accepts loopback names and addresses only, with no setting for other names. A request with two `Host` headers is refused too. `forbidden_host` is the seventeenth code.
+- eslint-plugin-jsx-a11y does not support ESLint 10, so it is not used. axe on every page and every story covers what it would have caught.
+- The Storybook accessibility add-on shows axe while a story is open. The check of every story is a Playwright run of axe over the built Storybook, in light and dark (`npm run test:stories`), not the add-on's test runner. The building blocks have no screenshots of their own; the twelve page screenshots show most of them.
+- Component tests are on the Speak and Listen pages, by role and label, with MSW in place of the gateway. The building blocks have no separate tests.
+- The end-to-end tests run the gateway against a small fake provider of the OpenAI audio format (`web/e2e/fake-provider.mjs`), not the Rust tests' recordings, which the binary cannot replay. Health cooldowns are off in its configuration, so the fallback tests do not depend on order. They run in a fourth project, a phone, besides the three browsers. In WebKit the keyboard tests and the skip link are skipped, because Safari moves focus with Tab only to fields unless the user changes a setting.
+- `npm run build` extracts the messages first, so a new string never ships as its message id. CI checks that the catalogues and the route tree are committed.
+- The size budgets are measured Brotli compressed, as the gateway serves the files. On the last build the first page script is 127.5 kB, Speak 3.8 kB, Listen 22.5 kB, the styles 8.5 kB and the Latin fonts 117.3 kB.
+- `@testing-library/user-event` was added for the component tests.
+- The embedded files add 1.76 MB to the release binary on Linux x86_64 (11.74 MB with `web-ui`, 9.98 MB without), over the 1.5 MB of the milestone plan. The three sample clips are 0.41 MB of it, the fonts 0.35 MB and the Brotli copies 0.22 MB. The budget is now 2 MB; a smaller format for the sample clips would bring it back under 1.5 MB.
+
 **Goal:** `speakmux serve` serves the web app at `/`. Its first two pages, Speak and Listen, try voices and transcription with up to three services side by side, on the public API that exists today. Everything later stages build on is in place: design tokens, themes, fonts, building blocks, the shell, routing, translation, the embedded files with their security headers, and tests in three browsers against the real binary.
 
 **Architecture:** `web/` gains Tailwind 4 over the tokens of the design, React Aria Components under `src/ui/`, TanStack Router (file routes in `src/pages/`) and TanStack Query, Lingui, and a typed client of the public API. `speakmux-server` gains a `web` module, behind the feature `web-ui`, that serves the files built into `web/dist` with security headers and falls back to `index.html`, and a check of the `Host` and the browser's `Sec-Fetch-Site` while authentication is off. `xtask` gains `web`, which builds the web app.

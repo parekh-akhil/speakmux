@@ -7,10 +7,25 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-There is no release yet. The gateway runs from source and has one provider, Groq. The dashboard is
-not built.
+There is no release yet. The gateway runs from source and has one provider, Groq. The web page has
+Speak and Listen; the dashboard is not built.
 
 ### Added
+
+- The web page, served by the gateway at its own address. **Home** shows whether the gateway runs
+  and how to connect an app, **Speak** turns text into speech with a chosen route or service and
+  voice, and **Listen** turns a recording, a file or a sample into text, with a check of its accuracy
+  against the expected words. Each result shows which service answered, how long it took and what
+  was tried before. Built with React 19, React Aria Components, TanStack Router and Query, Tailwind
+  4 over the design tokens, and Lingui. `cargo xtask web` builds it; the feature `web-ui`, on by
+  default, embeds it in the binary.
+- Security headers on the page: a Content Security Policy with no inline script,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and the cross-origin opener and
+  resource policies. Files are served Brotli compressed when the browser takes it, with an `ETag`,
+  and hashed assets are cached for a year.
+- Web tests: Playwright in Chromium, Firefox, WebKit and a phone against the real gateway and a fake
+  provider, axe checks for WCAG 2.2 AA on every page and every Storybook story, screenshots in light
+  and dark on three screen sizes, size budgets and a check for unused code. CI runs them all.
 
 - The gateway server, the crate `speakmux-server`, and the command `speakmux serve` that runs it. It
   answers `POST /v1/audio/transcriptions`, `POST /v1/audio/speech`, `GET /v1/models`,
@@ -149,6 +164,9 @@ not built.
 
 ### Changed
 
+- While authentication is off, the gateway answers only requests addressed to this computer's own
+  names (`localhost` and loopback addresses) and refuses requests a browser marks as cross-site,
+  with `403 forbidden_host`. A web page elsewhere could otherwise reach it through the browser.
 - Running `speakmux` without a command prints the help and exits with code 2. It used to print
   nothing and exit with 0.
 - `cargo xtask check-manifests` takes its evidence from the list of tests compiled into

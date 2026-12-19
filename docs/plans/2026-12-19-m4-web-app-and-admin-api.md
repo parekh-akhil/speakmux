@@ -1,5 +1,15 @@
 # speakmux Milestone 4 (Web App and Admin API) Implementation Plan
 
+## Outcome so far: what differs from this plan
+
+The plan below is kept as it was written. Stage 4a changed these things for the stages after it; the [4a plan](2026-12-19-m4a-web-foundation-and-playground.md) has the rest.
+
+- **Host check:** the gateway answers only loopback names while authentication is off, with no `[server] allowed_hosts`. With authentication on, any `Host` is answered, since a key is needed anyway. A setting for other names waits until someone needs one.
+- **Binary size:** the budget is 2 MB, not 1.5 MB. Stage 4a measured 1.76 MB.
+- **End-to-end tests** run against a fake provider of the OpenAI audio format, not recordings, and in a fourth project, a phone.
+- **Storybook tests** are a Playwright run of axe over the built Storybook.
+- **Not yet done:** Lighthouse CI, the licence check of npm packages, and `cargo xtask gen-api --check`, which comes with the admin API in 4b. eslint-plugin-jsx-a11y does not support ESLint 10 and is left out.
+
 **Goal:** The approved frontend design becomes the real page of the gateway. `speakmux serve` serves it at `/`. Someone with no technical background can try voices and transcription (Speak, Listen), see what the gateway did and what it cost (Activity, Usage), and set it up (Services, Routes and voices, Health check, access keys for apps) without editing a file or restarting anything. The page is accessible, fast, works on a phone, a tablet and a desktop, in light and dark, and holds no secret it does not need.
 
 **Architecture:** `web/` grows from the shell into a React single-page app, built by Vite into static files. `speakmux-server` embeds those files behind a feature, serves them with strict security headers, and gains an admin API under `/admin/api/` that only a signed-in admin can call. A new crate, `speakmux-store`, keeps the SQLite file that holds the usage log, admin sessions and access keys. `speakmux-core` gains comment-preserving edits of `config.toml`, a secrets file, and a reload that swaps the running chains without a restart. The admin API describes itself as OpenAPI, and the page's API types are generated from that description, so the two cannot drift.

@@ -1,25 +1,118 @@
 # speakmux web
 
-The React and TypeScript dashboard for speakmux. This folder currently holds the toolchain and a
-minimal shell; the dashboard itself arrives in milestone 4.
+The web page of speakmux: a place to try the gateway by hand, and later its dashboard and settings.
+The gateway serves it at its own address, so opening `http://127.0.0.1:8080` in a browser shows it.
+Today it has three pages: **Home**, **Speak** (text to speech) and **Listen** (speech to text).
+
+[Decision record 0009](../docs/adr/0009-web-app-and-admin-api.md) explains the choices, and
+[the milestone 4 plan](../docs/plans/2026-12-19-m4-web-app-and-admin-api.md) lists what comes next.
 
 ## Requirements
 
 Node.js `^22.22.2`, `^24.15.0` or `>=26.0.0` (the `engines` field in `package.json`), and npm.
 CI runs Node 22, the lowest supported major version.
 
+## Build it into the gateway
+
+From the root of the repository:
+
+```sh
+cargo xtask web                 # npm ci and npm run build, into web/dist
+cargo run -p speakmux -- serve  # embeds web/dist when it is built
+```
+
+The feature `web-ui` of the `speakmux` crate, on by default, embeds `web/dist` in the binary. A
+binary built before `web/dist` exists serves a short page that says how to build it. The API works
+either way.
+
+## Work on it
+
+```sh
+npm ci
+npm run dev
+```
+
+The dev server sends `/v1` and `/health` to a gateway at `http://127.0.0.1:8080`, or at the address
+in `SPEAKMUX_URL`. Run that gateway with authentication off, or paste a gateway key when the page
+asks for one. The page keeps the key in memory only, never in storage.
+
 ## Scripts
 
-Run these from this folder after `npm ci`.
+| Script                    | What it does                                                             |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`             | Start the Vite dev server                                                |
+| `npm run build`           | Extract messages, type-check, then build to `dist`, with Brotli copies   |
+| `npm run lint`            | ESLint, with zero warnings allowed                                       |
+| `npm run format:check`    | Check formatting with Prettier                                           |
+| `npm run format`          | Format all files with Prettier                                           |
+| `npm run typecheck`       | Run the TypeScript compiler without emitting files                       |
+| `npm test`                | Run the Vitest suite once                                                |
+| `npm run knip`            | Find unused files, exports and dependencies                              |
+| `npm run size`            | Check the size budgets in `.size-limit.json` (run after `build`)         |
+| `npm run extract`         | Update the message catalogues in `src/i18n/locales`                      |
+| `npm run storybook`       | Show the building blocks on their own, in light, dark and pseudo text    |
+| `npm run build-storybook` | Build Storybook to `storybook-static`                                    |
+| `npm run test:e2e`        | Playwright in Chromium, Firefox, WebKit and a phone, against the gateway |
+| `npm run test:visual`     | Compare screenshots with `e2e/__screenshots__`                           |
+| `npm run test:stories`    | Run axe on every Storybook story in light and dark                       |
 
-| Script                 | What it does                                           |
-| ---------------------- | ------------------------------------------------------ |
-| `npm run dev`          | Start the Vite dev server                              |
-| `npm run build`        | Type-check, then build the production bundle to `dist` |
-| `npm run lint`         | ESLint, with zero warnings allowed                     |
-| `npm run format:check` | Check formatting with Prettier                         |
-| `npm run format`       | Format all files with Prettier                         |
-| `npm run typecheck`    | Run the TypeScript compiler without emitting files     |
-| `npm test`             | Run the Vitest suite once                              |
+Every change must pass `lint`, `format:check`, `typecheck`, `test`, `knip`, `build` and `size`, and
+must leave the message catalogues and `src/routeTree.gen.ts` as the build writes them. CI checks all
+of these, then runs the end-to-end tests.
 
-Every change must pass `lint`, `format:check`, `typecheck`, `test` and `build`.
+## Layout
+
+| Folder         | What it holds                                                                    |
+| -------------- | -------------------------------------------------------------------------------- |
+| `src/pages`    | One file per address, read by TanStack Router; `src/routeTree.gen.ts` is written |
+| `src/app`      | The frame of every page: menu, theme, providers, error pages                     |
+| `src/features` | What each page does, with its own parts                                          |
+| `src/ui`       | The building blocks, on React Aria Components, each with its stories             |
+| `src/api`      | Calls to the gateway, their types, and the TanStack Query hooks                  |
+| `src/audio`    | Recording in the browser, WAV files and word error rate                          |
+| `src/i18n`     | Lingui setup, catalogues and number, time and language formats                   |
+| `src/styles`   | The colour, type, shadow and motion tokens, and Tailwind's theme over them       |
+| `e2e`          | Playwright tests, the fake provider and the gateway settings they use            |
+| `e2e-stories`  | The axe check of every Storybook story                                           |
+| `public`       | Files served as they are: the theme script, the recorder worklet, sample clips   |
+
+## How it is built
+
+- **Accessible by default.** Every control comes from React Aria Components, so keyboard use, focus
+  and screen reader names are handled the same way everywhere. Each page and each story is checked
+  with axe for WCAG 2.2 A and AA, in light and dark. Colour pairs are checked for contrast in a unit
+  test. Focus moves to the heading of a new page, and a skip link leads past the menu.
+- **Safe to serve.** The gateway sends a strict Content Security Policy with no inline script; the
+  only inline style allowed is React Aria's one rule, by its hash. The page sets no
+  `dangerouslySetInnerHTML`, and ESLint forbids it and `eval`. The gateway key lives in memory, is
+  sent only in the `Authorization` header, and never goes in a URL or in storage. An end-to-end test
+  fails on any console error or blocked resource.
+- **Fast.** Each page is its own chunk, loaded when it is opened. The first page script is held under
+  150 kB and each page under 60 kB, Brotli compressed. Fonts are self-hosted, only the subsets used
+  (Latin, Devanagari, Gujarati), and assets are cached for a year by their hashed names.
+- **Every language the gateway speaks.** All text goes through Lingui. `npm run storybook` has a
+  pseudo language that shows any text left out. Text in Hindi and Gujarati gets its `lang` and the
+  right font and line height.
+- **Light, dark or the system's.** The choice is applied before the page paints, so it never
+  flashes. Motion follows the system setting to reduce it.
+
+## End-to-end tests
+
+The tests run the real gateway binary, with this page built in, in front of a small fake provider
+(`e2e/fake-provider.mjs`), so no test needs a key or calls a real service. Build both first:
+
+```sh
+npm run build
+cargo build --release -p speakmux   # at the root
+npm run test:e2e
+```
+
+Screenshots depend on the browser and its fonts, so CI runs Playwright in its own image. Run them the
+same way to compare with, or to update, the committed screenshots:
+
+```sh
+docker run --rm --network host -v "$PWD/..:$PWD/.." -w "$PWD" \
+  mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test --project visual
+```
+
+Add `--update-snapshots` to write new ones, and look at each changed picture before you commit it.
