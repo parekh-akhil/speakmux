@@ -257,8 +257,10 @@ the gateway does not split it. A 413 from Google is reported as
 Google's [errors page](https://ai.google.dev/gemini-api/docs/api-errors) gives
 the Interactions endpoint's errors as `{"error": {"code": "<code>",
 "message": "..."}}`. The older `generateContent` endpoint answers a wrong key
-with status 400 and the reason `API_KEY_INVALID`; speakmux reads that form
-too. speakmux maps errors by status:
+with status 400 and the reason `API_KEY_INVALID`. A call made on 2026-12-19
+with a key that does not exist got that older form from the Interactions
+endpoint too, inside a JSON array of one element; speakmux reads both. speakmux
+maps errors by status:
 
 | Status | Google's meaning | speakmux reports |
 | --- | --- | --- |
@@ -352,8 +354,11 @@ Besides [which form Google takes](#which-form-google-takes), the live run
 shows what the documentation leaves open:
 
 - Whether the transcription model takes audio inline, as speakmux sends it.
-- How Google answers a key it does not know: 401 `authentication`, or the
-  older 400 naming `API_KEY_INVALID`. Both are read as `provider_auth`.
+- How Google answers a key it does not know. A call with a key that does not
+  exist, made on 2026-12-19 without the live tests, got the older 400 naming
+  `API_KEY_INVALID`, inside a JSON array of one element; speakmux reads it as
+  `provider_auth`, as it would 401 `authentication`. The live run confirms it
+  with a real account.
 - What a clip of silence gives. An answer with a text part whose text is
   empty is an empty transcript; an answer with no text part at all is
   `provider_error`. If Google answers silence with no text part, the adapter

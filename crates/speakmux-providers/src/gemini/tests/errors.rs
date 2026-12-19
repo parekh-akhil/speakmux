@@ -58,6 +58,50 @@ async fn the_older_form_of_a_wrong_key_is_an_auth_error_too() {
     );
 }
 
+/// The answer a key that does not exist got from the Interactions endpoint on
+/// 2026-12-19: the older form inside a JSON array of one element.
+#[tokio::test]
+async fn a_wrong_key_inside_an_array_is_an_auth_error() {
+    let body = json!([{ "error": {
+        "code": 400,
+        "message": "API key not valid. Please pass a valid API key.",
+        "status": "INVALID_ARGUMENT",
+        "details": [
+            {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                "reason": "API_KEY_INVALID",
+                "domain": "googleapis.com",
+                "metadata": { "service": "generativelanguage.googleapis.com" },
+            },
+            {
+                "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+                "locale": "en-US",
+                "message": "API key not valid. Please pass a valid API key.",
+            },
+        ],
+    } }]);
+
+    let error = transcription_error(&json_answer(400, &body)).await;
+
+    assert_eq!(error.kind(), ErrorKind::Auth);
+    assert_eq!(
+        error.to_string(),
+        "API key not valid. Please pass a valid API key."
+    );
+}
+
+/// An array of more than one element is not read as an error object.
+#[tokio::test]
+async fn an_array_of_two_errors_is_not_read() {
+    let one = json!({ "error": { "code": "authentication", "message": "no" } });
+    let body = json!([one.clone(), one]);
+
+    let error = transcription_error(&json_answer(400, &body)).await;
+
+    assert_eq!(error.kind(), ErrorKind::InvalidRequest);
+    assert_eq!(error.to_string(), "HTTP 400");
+}
+
 #[tokio::test]
 async fn payment_required_and_each_rate_limit_are_quota_errors() {
     let cases = [

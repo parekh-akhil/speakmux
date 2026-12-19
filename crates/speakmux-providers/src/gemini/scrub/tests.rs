@@ -99,6 +99,16 @@ fn an_error_answer_without_ids_is_kept_as_it_is() {
     assert_eq!(fit_to_save(invalid_key.clone()), Ok(invalid_key));
 }
 
+/// Google sent its answer to a wrong key inside a JSON array of one element.
+#[test]
+fn an_error_answer_inside_an_array_is_kept_as_it_is() {
+    let invalid_key = json_answer(
+        r#"[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID","domain":"googleapis.com","metadata":{"service":"generativelanguage.googleapis.com"}}]}}]"#,
+    );
+
+    assert_eq!(fit_to_save(invalid_key.clone()), Ok(invalid_key));
+}
+
 #[test]
 fn an_id_that_is_not_a_string_is_refused() {
     let refusal = fit_to_save(json_answer(r#"{"id":7,"status":"completed"}"#)).unwrap_err();

@@ -6,8 +6,10 @@
 //! `generateContent` endpoint answered a wrong key with 400 and an
 //! `ErrorInfo` whose `reason` is `API_KEY_INVALID`
 //! (<https://ai.google.dev/gemini-api/docs/generate-content/api-errors>);
-//! that form is still read as a rejected key until a live call shows which
-//! one the Interactions endpoint sends.
+//! A call made on 2026-12-19 with a key that does not exist showed that the
+//! Interactions endpoint answers a wrong key in that older form, inside a JSON
+//! array of one element: `[{"error": {...}}]`. Such an array is read as the
+//! object it holds.
 
 use reqwest::header::HeaderMap;
 use serde_json::Value;
@@ -69,7 +71,7 @@ pub(super) fn from_status(
     body: &[u8],
     credential: &str,
 ) -> ProviderError {
-    let parsed: Option<Value> = serde_json::from_slice(body).ok();
+    let parsed: Option<Value> = serde_json::from_slice(body).ok().map(unwrapped);
     let message = parsed
         .as_ref()
         .and_then(|parsed| parsed.pointer("/error/message")?.as_str())
@@ -81,6 +83,16 @@ pub(super) fn from_status(
     match retry_after(headers) {
         Some(wait) => error.with_retry_after(wait),
         None => error,
+    }
+}
+
+/// The object of a body that is a JSON array of one element, which is how
+/// Google sent its answer to a wrong key on the live call; any other body as
+/// it is.
+fn unwrapped(body: Value) -> Value {
+    match body {
+        Value::Array(mut items) if items.len() == 1 => items.remove(0),
+        other => other,
     }
 }
 
