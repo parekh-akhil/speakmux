@@ -105,7 +105,6 @@ export function SpeakPage() {
             <Trans>What should it say?</Trans>
           </h2>
           <TextField
-            aria-labelledby="speak-text"
             label={<span className="sr-only">{t`Text to speak`}</span>}
             multiline
             rows={4}

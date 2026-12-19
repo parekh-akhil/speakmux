@@ -3,8 +3,8 @@
  * concern the whole page. On a desktop the menu is a sidebar, on a tablet a
  * rail of icons, on a phone a bar at the top and a tab bar at the bottom.
  */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { useEffect, type ReactNode } from 'react';
+import { Link, useRouter } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
 import { Trans } from '@lingui/react/macro';
 import { AudioLines } from 'lucide-react';
@@ -37,6 +37,10 @@ function SkipLink() {
   return (
     <a
       href="#main"
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById('main')?.focus();
+      }}
       className="sr-only rounded-full bg-panel px-5 py-3 font-semibold shadow-overlay focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
     >
       <Trans>Skip to the page</Trans>
@@ -44,17 +48,21 @@ function SkipLink() {
   );
 }
 
-/** Moves focus to the page heading after each navigation, not on the first load. */
+/**
+ * Moves focus to the new page's heading after each navigation, once the
+ * page has rendered, so a screen reader starts there. Not on the first load.
+ */
 function useFocusOnNavigation() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    document.getElementById(MAIN_HEADING_ID)?.focus();
-  }, [pathname]);
+  const router = useRouter();
+  useEffect(
+    () =>
+      router.subscribe('onRendered', (event) => {
+        if (event.fromLocation && event.fromLocation.pathname !== event.toLocation.pathname) {
+          requestAnimationFrame(() => document.getElementById(MAIN_HEADING_ID)?.focus());
+        }
+      }),
+    [router],
+  );
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
