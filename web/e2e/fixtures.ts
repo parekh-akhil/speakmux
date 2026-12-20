@@ -40,6 +40,9 @@ export const test = base.extend<Fixtures>({
     await use(async () => {
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        // React Aria's own announcer: for a few seconds after a pending
+        // button goes away, it holds a node that names that button by id.
+        .exclude('[data-live-announcer]')
         .analyze();
       const found = results.violations.map(
         (violation) =>

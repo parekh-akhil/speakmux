@@ -115,9 +115,10 @@ export function ClipPicker({ onClip }: { onClip: (clip: Clip) => void }) {
     return (
       <div className="flex flex-col items-center gap-4 py-6 text-center">
         <span className="relative grid size-28 place-items-center text-(--area)">
+          {/* The pulsing ring is drawn over the button, so it must let presses through. */}
           <span
             aria-hidden="true"
-            className="sm-ring absolute inset-0 rounded-full border-[3px] border-current"
+            className="sm-ring pointer-events-none absolute inset-0 rounded-full border-[3px] border-current"
           />
           <Button
             variant="primary"

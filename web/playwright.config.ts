@@ -20,6 +20,9 @@ import { ADMIN_PASSWORD, SIGNED_IN } from './e2e/admin';
  */
 const bin = process.env.SPEAKMUX_BIN ?? '../target/release/speakmux';
 
+/** Chromium plays a tone as the microphone and grants it without asking. */
+const FAKE_MICROPHONE = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
+
 export default defineConfig({
   testDir: './e2e',
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
@@ -48,7 +51,14 @@ export default defineConfig({
       ] as const
     ).map(([name, device]) => ({
       name,
-      use: { ...device, storageState: SIGNED_IN },
+      use: {
+        ...device,
+        storageState: SIGNED_IN,
+        // Chromium's fake microphone, for the recording tests.
+        ...(device.defaultBrowserType === 'chromium' && {
+          launchOptions: { args: FAKE_MICROPHONE },
+        }),
+      },
       testIgnore: /visual/,
       dependencies: ['admin-session'],
     })),
