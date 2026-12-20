@@ -2,8 +2,8 @@
 //! page's Activity and Usage, in the store, without ever slowing a request.
 //!
 //! The endpoint of a speech request notes its side and size on its answer
-//! ([`note`]). Once the answer is ready, the log layer ([`log`](crate::log))
-//! builds the row ([`entry`]) and hands it to [`UsageLog::send`], which puts
+//! (`note`). Once the answer is ready, the log layer ([`log`](crate::log))
+//! builds the row (`entry`) and hands it to the [`UsageLog`], which puts
 //! it on a queue of [`QUEUE`] rows and returns at once: when the queue is
 //! full the row is dropped and counted. One writer takes up to [`BATCH`]
 //! rows, or what arrives within [`BATCH_WINDOW`] of the first, and keeps

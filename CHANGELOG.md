@@ -8,8 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 There is no release yet. The gateway runs from source and has one provider, Groq. The web page has
-Speak, Listen, and read-only Services, Routes and Health check; settings and usage pages are not
-built.
+Speak, Listen, Activity, Usage, and read-only Services, Routes and Health check; settings cannot be
+changed from it yet.
 
 ### Added
 
@@ -27,6 +27,13 @@ built.
   note when something needs a look. Health check gives a plain fix for each problem of the file and
   says when a resting service is back.
 - `display_name` on a provider entry and a chain, shown by the web page.
+- The usage log, `[usage]`: a row in the store for each speech request and each of its attempts,
+  with no text, audio, key or header, written in batches so that it never slows a request, and kept
+  `retention_days` (90 by default). **Activity** lists the requests with who answered and what was
+  tried, **Usage** sums them by service, model and day with a CSV export, **Home** shows today's
+  numbers, and **Speak** and **Listen** show the estimated cost of each result.
+- Estimated costs, from each model's price in its manifest. A price now names the page it was read
+  from (`source`), and `check-manifests` refuses one without it. Groq's `cost_estimate` is `partial`.
 - The web page, served by the gateway at its own address. **Home** shows whether the gateway runs
   and how to connect an app, **Speak** turns text into speech with a chosen route or service and
   voice, and **Listen** turns a recording, a file or a sample into text, with a check of its accuracy

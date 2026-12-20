@@ -22,7 +22,7 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | ✅ |
+| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
@@ -36,7 +36,7 @@
 
 ## Notes
 
-- groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
+- groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A minimum billed length per request is not modelled, and no estimate has been compared with an invoice.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.
 - groq · common.outbound_proxy: Built in the gateway, in a later milestone.

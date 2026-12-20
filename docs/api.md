@@ -429,7 +429,33 @@ Every request to it is refused unless all of these hold:
 | `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits. |
 | `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when. |
 | `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset key variables, and whether it changed since the start. |
-| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. |
+| `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. |
+| `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
+| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used and how many requests were not kept. |
+| `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
+| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. |
+
+A value of a query that an endpoint does not take is refused with 400 `invalid_request`, and `param`
+names the field.
+
+### The usage log
+
+With `[usage] enabled` (the default; see [`[usage]`](configuration.md#usage)), the gateway keeps a row
+for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and their two playground paths,
+once the request names a model. A request refused before that, such as one without a valid gateway
+key, is not kept. A row holds the time, whether an app or the playground sent it, the model as named
+(or `(model not shown)` when it may be a key), the route, the service and model that answered, the
+outcome code and status, the time taken, the audio seconds or the characters, the language, and the
+estimated cost. It never holds the text, the audio, the prompt, the voice, a key or a header.
+
+The cost is estimated for the attempt that answered, from the price of its model in its provider's
+manifest: audio hours or millions of characters times the price. Failed attempts are not priced, a
+minimum billed length per request is not modelled, and a model without a price has no cost. Treat
+it as an estimate, as of the date of the price.
+
+Logging never slows a request: a row waits in a queue of 1024, and when the queue is full it is
+dropped and counted. Rows are written in batches, and rows older than `retention_days` are removed
+at the start and every hour.
 
 A password has 12 to 256 characters. One that is common, one character repeated, or that contains
 `speakmux` is refused with 400 `weak_password`.
