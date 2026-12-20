@@ -344,3 +344,38 @@ fn a_change_has_a_kind_and_its_debug_shows_no_name() {
     assert_eq!(change.kind(), "add_key");
     assert_eq!(format!("{change:?}"), "add_key");
 }
+
+#[test]
+fn keys_are_required_or_not_in_server_auth_and_its_comments_stay() {
+    let on = edited(&[Change::RequireKeys { on: true }]);
+    assert!(on.contains("[server.auth]\nenabled = true\n"), "{on}");
+    assert_eq!(
+        apply(&on, &[Change::RequireKeys { on: false }]).unwrap(),
+        FILE
+    );
+
+    let commented = "[server.auth]\nenabled = false # for now\nkeys = []\n";
+    assert_eq!(
+        apply(commented, &[Change::RequireKeys { on: true }]).unwrap(),
+        "[server.auth]\nenabled = true # for now\nkeys = []\n"
+    );
+}
+
+#[test]
+fn requiring_keys_makes_server_auth_when_the_file_has_none() {
+    let text = "[providers.groq]\ncredentials = [\"env:A\"]\n";
+
+    let on = apply(text, &[Change::RequireKeys { on: false }]).unwrap();
+
+    assert_eq!(
+        on,
+        "[providers.groq]\ncredentials = [\"env:A\"]\n\n[server.auth]\nenabled = false\n"
+    );
+    load(&on, "config.toml").expect("the edited file loads");
+
+    let dotted = "[server]\nauth.enabled = true\n";
+    assert_eq!(
+        apply(dotted, &[Change::RequireKeys { on: false }]).unwrap(),
+        "[server]\nauth.enabled = false\n"
+    );
+}
