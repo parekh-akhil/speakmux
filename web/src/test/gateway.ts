@@ -223,6 +223,7 @@ function initialAdmin() {
     config: {
       file: '/srv/speakmux/config.toml',
       version: 'v1',
+      running_version: 'v1',
       applied: true,
       can_change: true,
       backups: 0,
@@ -255,7 +256,13 @@ export let admin = initialAdmin();
 /** The answer of a save, undo or reload: a new version, as the gateway gives it. */
 function applied(backups: number) {
   const number = Number(admin.config.version.slice(1)) + 1;
-  admin.config = { ...admin.config, version: `v${number}`, applied: true, backups };
+  admin.config = {
+    ...admin.config,
+    version: `v${number}`,
+    running_version: `v${number}`,
+    applied: true,
+    backups,
+  };
   return HttpResponse.json({ version: admin.config.version, restart_needed: [], backups });
 }
 
@@ -390,7 +397,7 @@ const handlers = [
       version: string;
       changes: Record<string, unknown>[];
     };
-    if (body.version !== admin.config.version) {
+    if (body.version !== admin.config.running_version) {
       return HttpResponse.json(
         {
           error: {

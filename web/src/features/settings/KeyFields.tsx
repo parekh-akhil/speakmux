@@ -144,8 +144,7 @@ export function KeyTest({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
-        isDisabled={toTest === null}
-        isPending={test.isPending}
+        isDisabled={toTest === null || test.isPending}
         onPress={() => {
           if (toTest) test.mutate(toTest);
         }}

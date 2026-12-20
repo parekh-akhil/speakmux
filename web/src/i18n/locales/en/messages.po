@@ -237,7 +237,7 @@ msgstr "Add one with its key, and the gateway can call it at once."
 msgid "Add the key"
 msgstr "Add the key"
 
-#: src/features/services/AddService.tsx:175
+#: src/features/services/AddService.tsx:174
 msgid "Add the service"
 msgstr "Add the service"
 
@@ -350,7 +350,7 @@ msgstr "Back"
 msgid "Back {0}, at {1}. Route {route}, key {2}."
 msgstr "Back {0}, at {1}. Route {route}, key {2}."
 
-#: src/features/settings/useSettings.tsx:214
+#: src/features/settings/useSettings.tsx:218
 msgid "Back to the settings before"
 msgstr "Back to the settings before"
 
@@ -468,7 +468,7 @@ msgstr "Copy text"
 msgid "Cost"
 msgstr "Cost"
 
-#: src/features/settings/KeyFields.tsx:203
+#: src/features/settings/KeyFields.tsx:202
 msgid "Could not tell"
 msgstr "Could not tell"
 
@@ -1016,8 +1016,8 @@ msgstr "Nothing to check yet."
 msgid "Nothing used yet"
 msgstr "Nothing used yet"
 
-#: src/features/settings/useSettings.tsx:189
-#: src/features/settings/useSettings.tsx:202
+#: src/features/settings/useSettings.tsx:193
+#: src/features/settings/useSettings.tsx:206
 msgid "Nothing was changed"
 msgstr "Nothing was changed"
 
@@ -1025,7 +1025,7 @@ msgstr "Nothing was changed"
 msgid "Nothing was lost. Try again, or open another page from the menu."
 msgstr "Nothing was lost. Try again, or open another page from the menu."
 
-#: src/features/settings/useSettings.tsx:180
+#: src/features/settings/useSettings.tsx:184
 msgid "Nothing was saved"
 msgstr "Nothing was saved"
 
@@ -1151,18 +1151,18 @@ msgstr "Recording did not start"
 msgid "Recording needs the page to be opened on this computer, or over HTTPS."
 msgstr "Recording needs the page to be opened on this computer, or over HTTPS."
 
-#: src/features/settings/KeyFields.tsx:188
+#: src/features/settings/KeyFields.tsx:187
 msgid "Rejected"
 msgstr "Rejected"
 
 #: src/features/health/HealthPage.tsx:76
-#: src/features/settings/useSettings.tsx:114
-#: src/features/settings/useSettings.tsx:140
+#: src/features/settings/useSettings.tsx:118
+#: src/features/settings/useSettings.tsx:144
 msgid "Reload from file"
 msgstr "Reload from file"
 
 #: src/features/health/HealthPage.tsx:95
-#: src/features/settings/useSettings.tsx:216
+#: src/features/settings/useSettings.tsx:220
 msgid "Reloaded from the file"
 msgstr "Reloaded from the file"
 
@@ -1216,7 +1216,7 @@ msgid "Requests show up here a moment after they end. Try Speak or Listen, or wi
 msgstr "Requests show up here a moment after they end. Try Speak or Listen, or widen the range."
 
 #. placeholder {0}: outcome.applied.restart_needed.join(', ')
-#: src/features/settings/useSettings.tsx:168
+#: src/features/settings/useSettings.tsx:172
 msgid "Restart the gateway for these to take effect: {0}."
 msgstr "Restart the gateway for these to take effect: {0}."
 
@@ -1278,7 +1278,7 @@ msgstr "Save"
 msgid "Save and sign in"
 msgstr "Save and sign in"
 
-#: src/features/settings/useSettings.tsx:212
+#: src/features/settings/useSettings.tsx:216
 msgid "Saved and in use"
 msgstr "Saved and in use"
 
@@ -1460,7 +1460,7 @@ msgstr "Takes turns: each request starts one further along."
 msgid "Test"
 msgstr "Test"
 
-#: src/features/settings/KeyFields.tsx:153
+#: src/features/settings/KeyFields.tsx:152
 msgid "Test the key"
 msgstr "Test the key"
 
@@ -1553,7 +1553,7 @@ msgstr "The gateway says {why}."
 msgid "The gateway skips a service that keeps failing for a while, and tries the next one."
 msgstr "The gateway skips a service that keeps failing for a while, and tries the next one."
 
-#: src/features/settings/useSettings.tsx:125
+#: src/features/settings/useSettings.tsx:129
 msgid "The gateway still runs the settings from before. Reload to use the file."
 msgstr "The gateway still runs the settings from before. Reload to use the file."
 
@@ -1566,7 +1566,7 @@ msgid "The mean time an answer took"
 msgstr "The mean time an answer took"
 
 #: src/features/health/HealthPage.tsx:96
-#: src/features/settings/useSettings.tsx:173
+#: src/features/settings/useSettings.tsx:177
 msgid "The next request uses it."
 msgstr "The next request uses it."
 
@@ -1620,15 +1620,15 @@ msgstr "The settings file names it secret:{0}."
 msgid "The settings file turns the usage log off. To keep requests, set:"
 msgstr "The settings file turns the usage log off. To keep requests, set:"
 
-#: src/features/settings/useSettings.tsx:122
+#: src/features/settings/useSettings.tsx:126
 msgid "The settings file was changed by hand"
 msgstr "The settings file was changed by hand"
 
-#: src/features/settings/useSettings.tsx:181
+#: src/features/settings/useSettings.tsx:185
 msgid "The settings file was changed by hand after this page read it. Reload it, then make the change again."
 msgstr "The settings file was changed by hand after this page read it. Reload it, then make the change again."
 
-#: src/features/settings/useSettings.tsx:191
+#: src/features/settings/useSettings.tsx:195
 msgid "The settings would have these problems:"
 msgstr "The settings would have these problems:"
 
@@ -1702,7 +1702,7 @@ msgstr "This request is no longer kept."
 msgid "this route is for the other direction"
 msgstr "this route is for the other direction"
 
-#: src/features/settings/KeyFields.tsx:196
+#: src/features/settings/KeyFields.tsx:195
 msgid "This service has no free test"
 msgstr "This service has no free test"
 
@@ -1817,7 +1817,7 @@ msgstr "Type something to speak."
 msgid "Typical answer"
 msgstr "Typical answer"
 
-#: src/features/settings/useSettings.tsx:162
+#: src/features/settings/useSettings.tsx:166
 msgid "Undo"
 msgstr "Undo"
 
@@ -1963,7 +1963,7 @@ msgstr "Word error rate {0}: {1} of {2} words differ from what was said."
 msgid "Words to listen for"
 msgstr "Words to listen for"
 
-#: src/features/settings/KeyFields.tsx:180
+#: src/features/settings/KeyFields.tsx:179
 msgid "Works"
 msgstr "Works"
 

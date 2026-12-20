@@ -152,8 +152,7 @@ export function AddService({
         ) : (
           <Button
             variant="primary"
-            isDisabled={!nameReady || kind === null}
-            isPending={settings.busy}
+            isDisabled={!nameReady || kind === null || settings.busy}
             onPress={() => {
               if (!kind) return;
               void settings

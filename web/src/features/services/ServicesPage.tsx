@@ -299,7 +299,7 @@ function Rename({
           <Button variant="quiet" onPress={onClose}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button variant="primary" type="submit" isPending={settings.busy}>
+          <Button variant="primary" type="submit" isDisabled={settings.busy}>
             <Trans>Save</Trans>
           </Button>
         </div>
@@ -360,7 +360,7 @@ function AddKey({
           <Button variant="quiet" onPress={onClose}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button variant="primary" type="submit" isDisabled={!complete} isPending={settings.busy}>
+          <Button variant="primary" type="submit" isDisabled={!complete || settings.busy}>
             <Trans>Add the key</Trans>
           </Button>
         </div>
@@ -393,7 +393,7 @@ function Remove({
         </Button>
         <Button
           variant="danger"
-          isPending={settings.busy}
+          isDisabled={settings.busy}
           onPress={() =>
             void settings.save([{ op: 'remove_service', name: service.name }]).then(onClose)
           }

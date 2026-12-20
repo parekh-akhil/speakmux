@@ -72,7 +72,7 @@ function FileCheck({ found, settings }: { found: Problems; settings: Settings })
           title={<Trans>The file changed since the gateway read it</Trans>}
           action={
             settings.canChange && found.problems.length === 0 ? (
-              <Button isPending={settings.busy} onPress={() => void settings.reload()}>
+              <Button isDisabled={settings.busy} onPress={() => void settings.reload()}>
                 <Trans>Reload from file</Trans>
               </Button>
             ) : undefined

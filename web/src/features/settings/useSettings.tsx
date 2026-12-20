@@ -53,9 +53,13 @@ export function useSettings(): Settings {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  /** The version of the file now, read again. */
+  /**
+   * The version of the settings the gateway runs, which the page shows. A
+   * file changed by hand since has another version, so a save is refused
+   * until it is reloaded, and the hand edit is never mixed in unseen.
+   */
   const version = async () =>
-    (await client.fetchQuery({ ...configQuery, staleTime: 0 })).version ?? '';
+    (await client.fetchQuery({ ...configQuery, staleTime: 0 })).running_version;
 
   const run = async (
     call: () => Promise<Applied>,
@@ -110,7 +114,7 @@ function failure(error: unknown): Outcome {
 export function SettingsOutcome({ settings }: { settings: Settings }) {
   const { outcome } = settings;
   const reload = (
-    <Button isPending={settings.busy} onPress={() => void settings.reload()}>
+    <Button isDisabled={settings.busy} onPress={() => void settings.reload()}>
       <Trans>Reload from file</Trans>
     </Button>
   );
@@ -136,7 +140,7 @@ export function Refused({ settings }: { settings: Settings }) {
   if (outcome === null || outcome.kind === 'saved' || outcome.kind === 'undone') return null;
   if (outcome.kind === 'reloaded') return null;
   const reload = (
-    <Button isPending={settings.busy} onPress={() => void settings.reload()}>
+    <Button isDisabled={settings.busy} onPress={() => void settings.reload()}>
       <Trans>Reload from file</Trans>
     </Button>
   );
@@ -158,7 +162,7 @@ function Shown({
     case 'reloaded': {
       const undo =
         outcome.applied.backups > 0 ? (
-          <Button isPending={settings.busy} onPress={() => void settings.undo()}>
+          <Button isDisabled={settings.busy} onPress={() => void settings.undo()}>
             <Trans>Undo</Trans>
           </Button>
         ) : null;

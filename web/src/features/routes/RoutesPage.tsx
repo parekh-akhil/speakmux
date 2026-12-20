@@ -130,7 +130,7 @@ function SaveBar({
         <Button variant="quiet" onPress={onDiscard} isDisabled={settings.busy}>
           <Trans>Discard</Trans>
         </Button>
-        <Button variant="primary" onPress={onSave} isPending={settings.busy}>
+        <Button variant="primary" onPress={onSave} isDisabled={settings.busy}>
           <Trans>Save</Trans>
         </Button>
       </div>
