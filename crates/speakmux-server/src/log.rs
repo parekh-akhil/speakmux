@@ -8,10 +8,13 @@
 //! ([`OTHER`] for a path no route has; a client can write anything in
 //! either place, a key included), the status of the answer, the
 //! time the answer took in milliseconds (`latency_ms`), the `model` the
-//! request named and the number of `attempts`:
+//! request named and the number of `attempts`. Between these two it holds the
+//! `language` of a request whose language is known, and the `chain` that
+//! runs it when the language chose another than the one the request named:
 //!
 //! ```text
 //! INFO speakmux::request: request method=POST path=/v1/audio/transcriptions status=429 latency_ms=12 model="listen" attempts=2
+//! INFO speakmux::request: request method=POST path=/v1/audio/speech status=200 latency_ms=930 model="speak" language="ar" chain="speak-arabic" attempts=1
 //! ```
 //!
 //! An attempt line follows for each attempt, in order: the target `tried`
@@ -39,8 +42,10 @@
 //!
 //! A model that may not be shown, because it could be a key sent where a
 //! model belongs, is written as
-//! [`HIDDEN_MODEL`], and `model` is `"-"` for a
-//! request that names none or was refused before its model was read. No line holds the query of the URL, a header,
+//! [`HIDDEN_MODEL`], and so is such a `chain`; `model` is `"-"` for a
+//! request that names none or was refused before its model was read. A
+//! `language` the client sent that has not the form of a language code is
+//! written as [`HIDDEN_LANGUAGE`]. No line holds the query of the URL, a header,
 //! a key, the body of a request or of an answer, audio, a prompt, a voice
 //! or the text to speak.
 
@@ -70,21 +75,38 @@ const ONE_MODEL_LOGGED: &str = "/v1/models/{model}";
 /// no route of the server has.
 pub const OTHER: &str = "(other)";
 
-/// What a request was routed to, kept with its answer for the log: the
-/// model the request named and the attempts.
+/// What a request line writes for a language the client sent that may not
+/// be shown.
+pub const HIDDEN_LANGUAGE: &str = "(language not shown)";
+
+/// What a request was routed to, kept with its answer for the log.
 #[derive(Clone)]
 pub(crate) struct Routing {
-    model: String,
-    attempts: Vec<Attempt>,
+    /// The model the request named.
+    pub(crate) model: String,
+    /// The language of the request, as a line may show it.
+    pub(crate) language: Option<String>,
+    /// The chain that runs the request, when it is not the one named.
+    pub(crate) chain: Option<String>,
+    /// The attempts made for the request.
+    pub(crate) attempts: Vec<Attempt>,
 }
 
-/// Keeps with `response`, for the log, the `model` the request named and
-/// the `attempts` made for it.
-pub(crate) fn keep(response: &mut Response, model: &str, attempts: &[Attempt]) {
-    response.extensions_mut().insert(Routing {
-        model: model.to_owned(),
-        attempts: attempts.to_vec(),
-    });
+impl Routing {
+    /// That of a request that named `model` and was given to no chain.
+    pub(crate) fn of(model: &str) -> Self {
+        Self {
+            model: model.to_owned(),
+            language: None,
+            chain: None,
+            attempts: Vec::new(),
+        }
+    }
+}
+
+/// Keeps `routing` with `response`, for the log.
+pub(crate) fn keep(response: &mut Response, routing: Routing) {
+    response.extensions_mut().insert(routing);
 }
 
 /// Runs `request` and writes its line and those of its attempts once the
@@ -105,20 +127,24 @@ pub(crate) async fn log_request(
     let mut response = next.run(request).await;
     let latency_ms = millis(began.elapsed());
     let routing = response.extensions_mut().remove::<Routing>();
-    let (model, attempts) = match &routing {
-        Some(routing) if state.shows(&routing.model) => {
-            (routing.model.as_str(), routing.attempts.as_slice())
+    let routing = routing.as_ref();
+    let shown = |name| {
+        if state.shows(name) {
+            name
+        } else {
+            HIDDEN_MODEL
         }
-        Some(routing) => (HIDDEN_MODEL, routing.attempts.as_slice()),
-        None => ("-", [].as_slice()),
     };
+    let attempts = routing.map_or([].as_slice(), |routing| routing.attempts.as_slice());
     tracing::info!(
         target: TARGET,
         method = %method,
         path = %path,
         status = response.status().as_u16(),
         latency_ms,
-        model,
+        model = routing.map_or("-", |routing| shown(&routing.model)),
+        language = routing.and_then(|routing| routing.language.as_deref()),
+        chain = routing.and_then(|routing| routing.chain.as_deref()).map(shown),
         attempts = attempts.len(),
         "request"
     );

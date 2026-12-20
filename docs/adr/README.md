@@ -45,4 +45,6 @@ the two.
 | [0004](0004-provider-layout-and-capability-evidence.md) | One folder per vendor, per-model status, and evidence from the compiled test list |
 | [0005](0005-routing-retries-and-health.md) | Retries with backoff, fallback rules, round-robin and latency selection, and health cooldowns |
 | [0006](0006-http-server-and-public-api.md) | The HTTP server and public API: gateway keys, error answers, limits and splitting text |
+| [0007](0007-voices-and-languages.md) | Voice aliases, a default voice, language detection and checks, and a chain for each language |
+| [0008](0008-deepgram-and-gemini.md) | The Deepgram and Gemini adapters: wire forms, models, voices, prompts as terms, and what a live run sends |
 | [0009](0009-web-app-and-admin-api.md) | The web app and admin API: playground first, styling, components, sign-in, storage, secrets and changes without a restart |

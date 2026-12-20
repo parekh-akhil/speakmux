@@ -6,6 +6,7 @@
 mod routing_fake;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -14,7 +15,7 @@ use routing_fake::{
     tts_request,
 };
 use speakmux_core::config::{ChainKind, ChunkingConfig, FallbackConfig, load};
-use speakmux_core::routing::chain::{Chain, ModelInfo, build_direct};
+use speakmux_core::routing::chain::{Chain, GatewaySettings, ModelInfo, build_direct};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::trace::ChainError;
@@ -297,10 +298,13 @@ async fn chunking_comes_from_the_configuration() {
         table,
         &effective,
         &built,
-        ChunkingConfig {
-            enabled: false,
-            ..ChunkingConfig::default()
-        },
+        Arc::new(GatewaySettings {
+            chunking: ChunkingConfig {
+                enabled: false,
+                ..ChunkingConfig::default()
+            },
+            ..GatewaySettings::default()
+        }),
     )
     .unwrap();
     let error = alone.synthesize(tts_request(), &FULL).await.unwrap_err();

@@ -94,6 +94,8 @@ pub enum Auth {
     Bearer,
     /// An API key in a custom header.
     HeaderKey,
+    /// `Authorization: Token <key>`, the form Deepgram uses.
+    Token,
     /// HTTP basic authentication.
     Basic,
     /// Request signing.

@@ -11,3 +11,4 @@ secrets.toml
 /web/test-results
 /web/playwright-report
 /web/storybook-static
+__pycache__/

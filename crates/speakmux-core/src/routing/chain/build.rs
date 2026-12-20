@@ -90,6 +90,7 @@ impl Build<'_> {
             ChainKind::Tts => self.providers.voices(&target.provider, &target.model),
         };
         Ok(Written {
+            target: target.clone(),
             selector: Selector::new(entry.strategy, self.latency),
             ids: expand(target, providers.len()),
             providers,

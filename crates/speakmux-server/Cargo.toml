@@ -21,6 +21,7 @@ bytes.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 rust-embed = { workspace = true, optional = true }
+serde.workspace = true
 serde_json.workspace = true
 speakmux-core = { path = "../speakmux-core" }
 speakmux-providers = { path = "../speakmux-providers" }
@@ -31,6 +32,11 @@ url.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+# Writes and reads the base64 of the Gemini API's answers and requests.
+base64.workspace = true
+
+# Counts the memory a request takes, in a test binary of its own.
+peak_alloc = "0.3.0"
 reqwest.workspace = true
 # The recordings of the providers and the server that replays them.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
