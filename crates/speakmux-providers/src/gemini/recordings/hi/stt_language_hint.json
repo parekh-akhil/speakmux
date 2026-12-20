@@ -1,0 +1,11 @@
+{
+  "name": "stt_language_hint",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "stt_language_hint.body"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "tts_format_mp3",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "audio/mpeg"
+    ]
+  ],
+  "body_file": "tts_format_mp3.body"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "stt_sync",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "stt_sync.body"
+}

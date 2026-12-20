@@ -1,0 +1,12 @@
+{
+  "name": "error_quota",
+  "status": 429,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "error_quota.body",
+  "note": "Not captured: built from the error shape and the code `rate_limit_exceeded` of the 429 answer on Google's errors page (https://ai.google.dev/gemini-api/docs/api-errors). The message is written for this recording, not quoted from Google. Google documents no retry-after header."
+}
