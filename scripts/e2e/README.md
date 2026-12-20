@@ -74,3 +74,49 @@ python scripts/e2e/openai_sdk.py
 
 The script first checks that the server at the base URL is speakmux, and stops
 if it is not. Stop the gateway with Ctrl+C when the run is over.
+
+# The web page's playground and usage log
+
+`dashboard.py` checks, on a live gateway, what the web page does with each
+route: it signs in with the admin password, speaks a sentence through every
+text-to-speech route and transcribes `testdata/audio/en-weather.wav` through
+every speech-to-text route, all through the page's playground
+(`/admin/api/playground/`). Then it checks that **Activity** shows each
+request as answered, by the same service that answered, with an estimated
+cost, and that **Usage** adds them up. A model with no price listed passes
+and says so.
+
+It uses the Python standard library only, so it needs no virtual environment,
+and prints one line per check, `PASS` or `FAIL`, with no key, password or
+cookie. It exits with 0 when every check passed and with 1 otherwise. One run
+makes one request per route to the services those routes name.
+
+## Run it
+
+1. Start the gateway as above, built with the web page (`cargo xtask web`
+   once). The first time, `serve` prints a setup link: open it and choose an
+   admin password. The store, `scripts/e2e/speakmux.db`, is ignored by git.
+2. In a second terminal, set the password and run the script:
+
+   ```sh
+   export SPEAKMUX_E2E_ADMIN_PASSWORD='the admin password'
+   python scripts/e2e/dashboard.py
+   ```
+
+| Variable | Value |
+| --- | --- |
+| `SPEAKMUX_E2E_ADMIN_PASSWORD` | The admin password you chose. Required |
+| `SPEAKMUX_E2E_ADMIN_URL` | Only when the gateway is not at `http://127.0.0.1:8471` |
+| `SPEAKMUX_E2E_VOICE` | A voice to use for a route whose services list none |
+
+## What to check by hand
+
+After the script passes, open the page at `http://127.0.0.1:8471` and check:
+
+- [ ] **Activity** lists the script's requests under **This page**, newest
+      first, with the service, the model and a cost.
+- [ ] **Usage** shows the same requests by service, by model and by day, and
+      **Download as CSV** saves them.
+- [ ] **Speak** plays a sentence through `speak`, and **Listen** returns the
+      words of a sample clip through `listen`.
+- [ ] **Health check** shows no problem with `gateway.toml`.
