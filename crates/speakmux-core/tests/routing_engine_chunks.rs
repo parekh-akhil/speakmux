@@ -13,7 +13,7 @@ use routing_fake::{
 };
 use routing_speaker::{Speaker, built, request, samples, wav};
 use speakmux_core::config::{ChainKind, ChunkingConfig, Effective, Strategy};
-use speakmux_core::routing::chain::{Chain, Provider, Providers};
+use speakmux_core::routing::chain::{Chain, GatewaySettings, Provider, Providers};
 use speakmux_core::routing::health::State;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{
@@ -22,14 +22,7 @@ use speakmux_core::speech::{
 
 fn chain(targets: &[&str], effective: &Effective, providers: &Providers) -> Chain {
     let config = chain_config(ChainKind::Tts, 60_000, vec![ordered(targets)]);
-    Chain::new(
-        "speak",
-        &config,
-        effective,
-        providers,
-        ChunkingConfig::default(),
-    )
-    .unwrap()
+    Chain::new("speak", &config, effective, providers, Arc::default()).unwrap()
 }
 
 /// Three sentences of ten characters each.
@@ -132,14 +125,7 @@ async fn the_deadline_covers_all_pieces_together() {
         ordered(&["b/v"]),
     ];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    let chain = Chain::new(
-        "speak",
-        &config,
-        &effective(),
-        &providers,
-        ChunkingConfig::default(),
-    )
-    .unwrap();
+    let chain = Chain::new("speak", &config, &effective(), &providers, Arc::default()).unwrap();
     let start = tokio::time::Instant::now();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
@@ -173,14 +159,7 @@ async fn no_piece_starts_once_the_step_is_over() {
         ordered(&["b/v"]),
     ];
     let config = chain_config(ChainKind::Tts, 60_000, steps);
-    let chain = Chain::new(
-        "speak",
-        &config,
-        &effective(),
-        &providers,
-        ChunkingConfig::default(),
-    )
-    .unwrap();
+    let chain = Chain::new("speak", &config, &effective(), &providers, Arc::default()).unwrap();
 
     let routed = chain.synthesize(request(THREE), &FULL).await.unwrap();
 
@@ -223,10 +202,13 @@ async fn with_chunking_off_text_over_the_limit_is_refused() {
         &config,
         &effective(),
         &providers,
-        ChunkingConfig {
-            enabled: false,
-            ..ChunkingConfig::default()
-        },
+        Arc::new(GatewaySettings {
+            chunking: ChunkingConfig {
+                enabled: false,
+                ..ChunkingConfig::default()
+            },
+            ..GatewaySettings::default()
+        }),
     )
     .unwrap();
 

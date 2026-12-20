@@ -1,9 +1,10 @@
 //! Checks of the `[chains.<name>]` tables.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use toml::Spanned;
 
+use super::chain_languages::{self, Facts};
 use super::error::Findings;
 use super::names::{MAX_MODEL_LENGTH, entry_name, is_entry_name, is_shown_name, quoted, shown};
 use super::raw::{RawChain, RawStep};
@@ -16,6 +17,9 @@ pub(super) struct Context<'a> {
     pub providers: &'a BTreeSet<&'a str>,
     /// The gateway's routing sections, which the chain's tables are laid over.
     pub gateway: &'a Effective,
+    /// What the chains of the file say of themselves, for a chain that names
+    /// another.
+    pub chains: &'a BTreeMap<&'a str, Facts>,
 }
 
 /// Checks one chain. `None` when a key the chain cannot do without is absent
@@ -51,6 +55,8 @@ pub(super) fn chain(
     let retry = sections::retry(&raw.retry, &gateway.retry, out);
     let health = sections::health(&raw.health, &gateway.health, out);
     let latency = sections::latency(&raw.latency, out);
+    let defaults = chain_languages::defaults(raw, kind, out);
+    let languages = chain_languages::languages(name.get_ref(), kind, raw, context.chains, out);
     // The kind plays no part in the deadlines, so the steps' deadlines are
     // checked even when it is absent or wrong; any kind will do for that.
     let chain = ChainConfig {
@@ -61,6 +67,9 @@ pub(super) fn chain(
         fallback: sections::fallback(&raw.fallback),
         health,
         latency,
+        default_voice: defaults.voice,
+        default_language: defaults.language,
+        languages,
     };
     step_deadlines(raw, &chain, out);
     kind.map(|kind| ChainConfig { kind, ..chain })
@@ -143,7 +152,7 @@ fn step(raw: &Spanned<RawStep>, context: &Context<'_>, out: &mut Findings) -> St
 
 /// A target. No finding repeats what is written unless it is an ordinary,
 /// short name, because anything else may be a secret.
-fn target(
+pub(super) fn target(
     raw: &Spanned<String>,
     providers: &BTreeSet<&str>,
     out: &mut Findings,
@@ -161,24 +170,40 @@ fn target(
         );
         return None;
     };
-    if !providers.contains(target.provider.as_str()) {
-        out.push(
-            raw.span().start,
-            ConfigErrorKind::UnknownProvider,
-            unknown_provider(&target.provider, providers),
-        );
-        return None;
-    }
-    Some(target)
+    let part = "the provider part of this target";
+    known_provider(raw.span().start, &target.provider, part, providers, out).then_some(target)
 }
 
-/// The message for a target whose provider part names no provider entry.
-fn unknown_provider(name: &str, providers: &BTreeSet<&str>) -> String {
+/// Whether `name`, written at byte `at`, names a provider entry of the file;
+/// if not, a finding says so. `what` says what the name is, for the finding
+/// that does not show it.
+pub(super) fn known_provider(
+    at: usize,
+    name: &str,
+    what: &str,
+    providers: &BTreeSet<&str>,
+    out: &mut Findings,
+) -> bool {
+    let known = providers.contains(name);
+    if !known {
+        out.push(
+            at,
+            ConfigErrorKind::UnknownProvider,
+            unknown_provider(name, what, providers),
+        );
+    }
+    known
+}
+
+/// The message for a name that names no provider entry. `what` says what the
+/// name is, such as `the provider part of this target`.
+fn unknown_provider(name: &str, what: &str, providers: &BTreeSet<&str>) -> String {
     let named = shown(name).map_or_else(
         || {
-            "the provider part of this target, which is not shown because it may be a secret, \
-             names no configured provider"
-                .to_owned()
+            format!(
+                "{what}, which is not shown because it may be a secret, names no configured \
+                 provider"
+            )
         },
         |name| format!("no provider named {name} is configured"),
     );

@@ -257,13 +257,13 @@ async fn lists_match_the_configuration(gateway: &Gateway) {
     ];
     assert_eq!(listed, expected);
 
-    // A server of this kind names no voices.
+    // A server of this kind names no voices, and there are no aliases.
     assert_eq!(
         gateway.get("/v1/audio/voices?model=speak").await,
         json!({ "object": "list", "data": [
             { "target": format!("first/{TTS_MODEL}"), "voices": [] },
             { "target": format!("second/{TTS_MODEL}"), "voices": [] },
-        ] })
+        ], "aliases": [] })
     );
 }
 

@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use serde::de::{Deserializer, Visitor};
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, de};
 use toml::Spanned;
 
@@ -60,6 +61,8 @@ pub(super) struct RawConfig {
     pub latency: RawLatency,
     pub server: RawServer,
     pub chunking: RawChunking,
+    pub voices: RawVoices,
+    pub language: RawLanguage,
 }
 
 /// `[providers.<name>]`.
@@ -95,6 +98,9 @@ pub(super) struct RawChain {
     pub fallback: RawFallback,
     pub health: RawHealth,
     pub latency: RawLatency,
+    pub default_voice: Option<Spanned<String>>,
+    pub default_language: Option<Spanned<String>>,
+    pub languages: BTreeMap<Spanned<String>, Spanned<String>>,
 }
 
 /// `[[chains.<name>.steps]]`.
@@ -180,4 +186,69 @@ pub(super) struct RawAuth {
 pub(super) struct RawChunking {
     pub enabled: Option<bool>,
     pub max_pieces: Option<Spanned<Whole>>,
+}
+
+/// `[voices]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawVoices {
+    pub enabled: Option<bool>,
+    pub aliases: BTreeMap<Spanned<String>, BTreeMap<Spanned<String>, Spanned<RawVoice>>>,
+}
+
+/// What an alias gives for one target: a voice, or a table of voices.
+#[derive(Debug)]
+pub(super) enum RawVoice {
+    /// `key = "voice"`.
+    Plain(String),
+    /// `key = { default = "voice", hi = "voice" }`.
+    ByLanguage(BTreeMap<Spanned<String>, Spanned<String>>),
+}
+
+impl<'de> Deserialize<'de> for RawVoice {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(RawVoiceVisitor)
+    }
+}
+
+/// What the parser says when a table it reads is a date, whose table has a key
+/// no schema has.
+const DATE_MARK: &str = "expected a spanned value";
+
+struct RawVoiceVisitor;
+
+impl<'de> Visitor<'de> for RawVoiceVisitor {
+    type Value = RawVoice;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a voice, or a table of voices")
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<RawVoice, E> {
+        Ok(RawVoice::Plain(value.to_owned()))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<RawVoice, A::Error> {
+        // A date reaches here as a table with a key of the parser's own. It is
+        // a wrong type like any other, and is said so in plain words.
+        BTreeMap::deserialize(MapAccessDeserializer::new(map))
+            .map(RawVoice::ByLanguage)
+            .map_err(|error| {
+                if error.to_string().contains(DATE_MARK) {
+                    de::Error::invalid_type(de::Unexpected::Other("a date or time"), &self)
+                } else {
+                    error
+                }
+            })
+    }
+}
+
+/// `[language]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawLanguage {
+    pub detect: Option<bool>,
+    pub enforce: Option<bool>,
+    pub min_share_percent: Option<Spanned<Whole>>,
+    pub scripts: Option<BTreeMap<Spanned<String>, Spanned<String>>>,
 }

@@ -12,6 +12,27 @@ not built.
 
 ### Added
 
+- Voice aliases, in `[voices]` and `[voices.aliases.<name>]`: one name with a voice for each provider
+  entry or `provider/model`, and optionally for each language. An alias comes before a provider's own
+  voice of the same name, so `alloy` can be one, and its name is never sent to a provider. A target
+  the alias has no voice for is refused before a call. `GET /v1/audio/voices` lists the aliases of a
+  chain in `aliases`.
+- `default_voice` and `default_language` on a speech chain, and `languages` on a chain of either
+  kind, which hands a language to another chain of the same kind. A speech request may leave out
+  `voice` when its chain has a default one.
+- The language of a request, in `[language]` and `[language.scripts]`: the `language` the client
+  sends, else for speech the script of the text (Devanagari is Hindi and Gujarati script is Gujarati
+  by default; Arabic, Bengali, Gurmukhi, Kannada, Malayalam, Odia, Tamil and Telugu can be named),
+  else the chain's `default_language`. A target whose model lists its languages and not this one is
+  refused with `unsupported_language` before a call. The answer names the language in
+  `X-Speakmux-Language`, and the log line names it and the chain that ran when another chain than
+  the one in the request ran it.
+- `speakmux check-config` shows the aliases, the language settings and each chain's defaults and
+  `languages`. It warns of a `default_voice` alias with no voice for a target of its chain, of a
+  `default_voice` that names an alias while aliases are off, and of a chain or a `default_language`
+  whose models list no fitting language. `speakmux serve` warns at start of a voice an alias names
+  that its target's provider does not list.
+- Decision record 0007: voices and languages. It is accepted, and states the rules as they are built.
 - The gateway server, the crate `speakmux-server`, and the command `speakmux serve` that runs it. It
   answers `POST /v1/audio/transcriptions`, `POST /v1/audio/speech`, `GET /v1/models`,
   `GET /v1/models/{model}`, `GET /v1/audio/voices` and `GET /health` in the format of the OpenAI API
@@ -149,6 +170,13 @@ not built.
 
 ### Changed
 
+- A speech request whose language is known is refused by a model that lists its languages and not
+  this one, with `unsupported_language`. Before, Hindi text sent to Groq's English model came back as
+  audio that did not speak it, with status 200. `enforce = false` in `[language]` turns the check off.
+- The language of a text to speak is found from its script by default. `detect = false` in
+  `[language]` turns it off.
+- `X-Speakmux-Ignored` names `language` only when the client sent it, not when it was found or came
+  from the chain.
 - Running `speakmux` without a command prints the help and exits with code 2. It used to print
   nothing and exit with 0.
 - `cargo xtask check-manifests` takes its evidence from the list of tests compiled into
@@ -159,6 +187,18 @@ not built.
 - A provider id is a snake_case Rust identifier: a lowercase ASCII letter, then lowercase ASCII
   letters, digits and `_`. A `-` is no longer allowed, because each provider folder is also a Rust
   module. The generic adapter's id is `openai_compatible`.
+
+### Fixed
+
+- The JSON body of a speech request is read without making a tree of values of it. A body made of
+  long lists of small objects or of numbers took 39 to 87 times its size in memory; it now takes
+  at most about 6 times, which is also the most measured for any other shape, such as one long text
+  or a long member name with escapes (5 MiB bodies, in one piece and in pieces). A request that
+  was accepted is read as before and gives the same answer, and a wrong field gets the same
+  error. The one difference is in what is skipped: a member the gateway does not read, or a part
+  of a wrong field, is now checked for its JSON structure alone, so nesting past 128 levels, an
+  invalid escape such as a lone surrogate, or a number out of range inside it no longer makes the
+  body invalid.
 
 ### Planned
 

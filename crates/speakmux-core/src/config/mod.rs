@@ -13,9 +13,13 @@
 #[macro_use]
 mod section;
 
+mod chain_languages;
 mod chains;
+mod code;
 mod error;
 mod gateway;
+mod language;
+mod language_check;
 mod load;
 mod names;
 mod providers;
@@ -27,12 +31,16 @@ mod server;
 mod serving;
 mod types;
 mod values;
+mod voices;
+mod voices_check;
 
+pub use code::{ByLanguage, MAX_LANGUAGE_CODE_LENGTH, is_language_code, same_language};
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
+pub use language::{LanguageConfig, Script};
 pub use load::{load, model_positions, provider_positions, target_positions};
 pub use names::{
-    MAX_MODEL_LENGTH, MAX_NAME_LENGTH, MAX_SHOWN_NAME_LENGTH, is_entry_name, is_shown_model,
-    is_shown_name,
+    HIDDEN_NAME, HIDDEN_VOICE, MAX_MODEL_LENGTH, MAX_NAME_LENGTH, MAX_SHOWN_NAME_LENGTH,
+    MAX_VOICE_LENGTH, is_entry_name, is_shown_model, is_shown_name, is_shown_voice,
 };
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
@@ -47,3 +55,4 @@ pub use values::{
     MAX_CONNECTIONS, MAX_COUNT, MAX_MILLIS, MAX_REQUEST_BYTES, MIN_EXPLORE_ONE_IN,
     MIN_REQUEST_BYTES,
 };
+pub use voices::{AliasTarget, VoiceAlias, Voices, VoicesConfig};

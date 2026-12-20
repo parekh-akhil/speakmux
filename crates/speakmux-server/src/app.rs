@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
-use speakmux_core::config::{ServerConfig, is_shown_model, is_shown_name};
+use speakmux_core::config::{Config, ServerConfig, is_shown_model, is_shown_name};
 use speakmux_core::routing::chain::{Chain, Direct};
 
 use crate::auth::{Door, GatewayKeys, require_key};
@@ -28,8 +28,8 @@ use crate::voices::{VOICES, voices};
 pub const HEALTH: &str = "/health";
 
 /// What every request of a running server shares: the chains built at
-/// start, the gateway keys and the server settings. Cloning it is cheap:
-/// the clones share one value.
+/// start, the gateway keys and the configuration. Cloning it is cheap: the
+/// clones share one value.
 #[derive(Clone)]
 pub struct AppState(Arc<Shared>);
 
@@ -37,7 +37,7 @@ struct Shared {
     chains: BTreeMap<String, Chain>,
     direct: BTreeMap<String, Direct>,
     keys: Option<Arc<GatewayKeys>>,
-    server: ServerConfig,
+    config: Config,
     max_body: usize,
     /// When the state was made, in seconds since 1970.
     started: u64,
@@ -46,20 +46,20 @@ struct Shared {
 impl AppState {
     /// A state with the configured `chains` by name, the `direct` chains by
     /// `provider/model`, the gateway `keys` (`None` while authentication is
-    /// off), the `server` settings, and `max_body`, `max_request_bytes` of
-    /// `server` as a size this platform can hold.
+    /// off), the `config` they came from, and `max_body`, its
+    /// `max_request_bytes` as a size this platform can hold.
     pub(crate) fn new(
         chains: BTreeMap<String, Chain>,
         direct: BTreeMap<String, Direct>,
         keys: Option<GatewayKeys>,
-        server: ServerConfig,
+        config: Config,
         max_body: usize,
     ) -> Self {
         Self(Arc::new(Shared {
             chains,
             direct,
             keys: keys.map(Arc::new),
-            server,
+            config,
             max_body,
             started: unix_now(),
         }))
@@ -97,7 +97,13 @@ impl AppState {
     /// The settings of `[server]`.
     #[must_use]
     pub fn server(&self) -> &ServerConfig {
-        &self.0.server
+        &self.0.config.server
+    }
+
+    /// The configuration the chains were built from, by which the language
+    /// and the chain of a request are chosen.
+    pub(crate) fn config(&self) -> &Config {
+        &self.0.config
     }
 
     /// How long the rest of a body nobody wants is read for, before its
@@ -137,7 +143,7 @@ impl std::fmt::Debug for AppState {
             .field("chains", &self.0.chains.keys().collect::<Vec<_>>())
             .field("direct", &self.0.direct.keys().collect::<Vec<_>>())
             .field("keys", &self.0.keys)
-            .field("server", &self.0.server)
+            .field("server", self.server())
             .finish()
     }
 }

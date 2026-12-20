@@ -22,6 +22,21 @@ const MAX_SHOWN_PART_LENGTH: usize = 64;
 /// and the random part of a key is longer.
 const MAX_SHOWN_RUN_LENGTH: usize = 20;
 
+/// What a report or a log line writes in place of a name that may be a
+/// secret: one that is not [shown](is_shown_name).
+pub const HIDDEN_NAME: &str = "(a name not shown because it may be a secret)";
+
+/// What a report or a log line writes in place of a voice that may be a
+/// secret: one that is not [shown](is_shown_voice).
+pub const HIDDEN_VOICE: &str = "(a voice not shown because it may be a secret)";
+
+/// The most characters a voice may have to be repeated in a message.
+const MAX_SHOWN_VOICE_LENGTH: usize = 64;
+
+/// The most words, which a space separates, a voice may have to be repeated
+/// in a message.
+const MAX_SHOWN_VOICE_WORDS: usize = 4;
+
 /// How the keys of providers start, in the letter case they are written in.
 /// A part of a model that starts so is taken for a key, even one whose
 /// letters and digits come only in short runs:
@@ -44,6 +59,10 @@ const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
 
 /// The most characters the model part of a target may have.
 pub const MAX_MODEL_LENGTH: usize = 200;
+
+/// The most characters a voice may have, as an alias gives it or as a chain
+/// names it in `default_voice`.
+pub const MAX_VOICE_LENGTH: usize = 200;
 
 /// Whether `text` is an ordinary name: 1 to [`MAX_NAME_LENGTH`] characters,
 /// each a lowercase ASCII letter, a digit, `-` or `_`.
@@ -91,6 +110,29 @@ pub fn is_shown_model(text: &str) -> bool {
     text.split('/').all(is_shown_part)
 }
 
+/// Whether a voice may be repeated in a message, a report or a log line,
+/// such as `troy`, `en-US-AvaNeural`, `hi-IN-SwaraNeural` or `Jenny Neural`.
+///
+/// A voice is a few words with one space between two of them: 1 to 4 words,
+/// 64 characters in all, each word shown by the rule of one part of a model
+/// ([`is_shown_model`]: ASCII letters, digits, `-`, `_`, `.` and `:`, no run
+/// of more than 20 letters and digits, no start of a known key, no UUID).
+/// Any other voice may be a key pasted where a voice belongs, so it is
+/// described and not shown.
+///
+/// Like [`is_shown_model`], this is a guess from the shape of the text, not a
+/// proof that it is no key. A random token with none of the known starts and
+/// made only of runs of 20 or fewer letters and digits, joined by `-`, `_`,
+/// `.` or `:`, passes and is shown. The other way round, a real voice with a
+/// word of more than 20 letters, such as `en-US-AvaMultilingualNeural`, is
+/// not shown.
+#[must_use]
+pub fn is_shown_voice(text: &str) -> bool {
+    text.len() <= MAX_SHOWN_VOICE_LENGTH
+        && text.split(' ').count() <= MAX_SHOWN_VOICE_WORDS
+        && text.split(' ').all(is_shown_part)
+}
+
 /// Whether `part`, the text of a model between two `/`, may be shown.
 fn is_shown_part(part: &str) -> bool {
     let separator = |character: char| matches!(character, '-' | '_' | '.' | ':');
@@ -135,6 +177,35 @@ pub(super) fn is_model(text: &str) -> bool {
     text.chars().count() <= MAX_MODEL_LENGTH
         && !text.chars().any(hidden)
         && text.split('/').all(|part| !part.is_empty())
+}
+
+/// Whether `text` can be a voice: 1 to [`MAX_VOICE_LENGTH`] characters, at
+/// least one of them not whitespace, none a control character or an
+/// invisible format character (see [`is_format`]). Whitespace between other
+/// characters is allowed.
+fn is_voice(text: &str) -> bool {
+    let hidden = |character: char| character.is_control() || is_format(character);
+    text.chars().count() <= MAX_VOICE_LENGTH
+        && text.chars().any(|character| !character.is_whitespace())
+        && !text.chars().any(hidden)
+}
+
+/// Checks the voice `text` written at byte `at`. The finding does not repeat
+/// it, because a voice may be a secret written in the wrong place.
+pub(super) fn voice(at: usize, text: &str, out: &mut Findings) -> Option<String> {
+    if is_voice(text) {
+        return Some(text.to_owned());
+    }
+    out.push(
+        at,
+        ConfigErrorKind::InvalidVoice,
+        format!(
+            "a voice must have 1 to {MAX_VOICE_LENGTH} characters, at least one that is not \
+             whitespace, and no control characters or invisible format characters; what is \
+             written here is not shown"
+        ),
+    );
+    None
 }
 
 /// Whether `character` is an invisible format character: one that takes no
