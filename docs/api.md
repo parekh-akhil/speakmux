@@ -508,8 +508,9 @@ Every request to it is refused unless all of these hold:
 | `POST /admin/api/sign-in` | Signs in: `{"password"}`. 401 `wrong_password`; 409 `not_set_up` before setup. |
 | `POST /admin/api/sign-out` | Ends this browser's session. |
 | `GET /admin/api/status` | The version, the address, how many services, routes and gateway keys, whether apps need a key, and the setup steps done. |
-| `GET /admin/api/services` | Each provider entry: kind, address, models, and its keys: each by its reference (`env:NAME` or `secret:NAME`), whether it is on and set, its last four characters, when it was added and its last test. Never a key. |
-| `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits. |
+| `GET /admin/api/services` | Each provider entry: kind, address, models (each with the speech formats it makes, empty when any may be asked for), and its keys: each by its reference (`env:NAME` or `secret:NAME`), whether it is on and set, its last four characters, when it was added and its last test. Never a key. |
+| `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits; for speech, its `default_voice`, `default_language`, routes for each language (`languages`) and the speech `formats` its services make together, empty when any may be asked for. |
+| `GET /admin/api/voices` | The voice aliases, each with its display name and its voice for each target and language; whether `[voices]` is on; and `[language]`: `detect`, `enforce`, `min_share_percent` and the scripts it finds. |
 | `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when. |
 | `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset keys, and whether it differs from the settings the gateway runs. |
 | `GET /admin/api/config` | The configuration file: the `version` on disk, the `running_version` the gateway runs, whether they are the same (`applied`), whether the page may change settings (`can_change`) and how many earlier versions Undo can go back to (`backups`). |
@@ -546,6 +547,13 @@ changes, each an object with an `op`:
 | `move_step` | `route`, `from`, `to` | Moves a step of a route, counted from 0 |
 | `move_target` | `route`, `step`, `from`, `to` | Moves a target within a step |
 | `switch` | `route`, `switch` (`retry`, `fallback`, `health`), `on` | Writes `enabled` in that section of the route |
+| `add_alias` | `name`, `display_name`, `voices` (each `{"target", "voice"}`, at least one) | Adds a voice alias |
+| `remove_alias` | `name` | Removes an alias. Refused while a route's `default_voice` names it |
+| `rename_alias` | `from`, `to` | Renames an alias, with its display name and every `default_voice` that names it |
+| `alias_voice` | `alias`, `target`, `voice` | Sets an alias's voice for a target, or removes it with `null`. For a target with voices for each language it sets `default` |
+| `alias_display_name` | `alias`, `display_name` | Sets the name the page shows, or removes it with `null` |
+| `route_voice`, `route_language` | `route`, `voice` or `language` | Sets a speech route's `default_voice` or `default_language`, or removes it with `null` |
+| `language` | `switch` (`detect`, `enforce`), `on` | Writes that field of `[language]` |
 | `require_keys` | `on` | Writes `enabled` in `[server.auth]`: whether apps need a key. Turning it off is refused unless `listen` is a loopback address |
 
 A `key` is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or

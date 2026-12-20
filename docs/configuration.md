@@ -529,6 +529,18 @@ my_server = { default = "anna", hi = "asha" }
 - A name that is no alias is passed on as written.
 - Every alias is checked while `enabled` is `false`.
 
+### `[voices.display_names]`
+
+The name the web page shows for an alias, by the alias's name. The file and requests keep using the
+alias's name. Each key is the name of an alias of `[voices.aliases]`, and each value follows the rule
+for a provider entry's `display_name`. It is a table of its own, not a field of the alias, because
+every key of an alias's table is a provider entry.
+
+```toml
+[voices.display_names]
+narrator = "Narrator"
+```
+
 ### `[language]`
 
 Finding the language of a text to speak, and holding a model to the languages it lists.

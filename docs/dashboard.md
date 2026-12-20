@@ -39,8 +39,10 @@ Python, JavaScript or the command line, with the gateway's own address filled in
 ## Speak and Listen
 
 **Speak** turns text into speech. Type something or pick a sample, choose a route and a voice, and
-hear it. The answer plays on the page and can be downloaded; the page says which service answered and
-how long it took.
+hear it. The voice names of the settings file come first, then each service's own voices with their
+languages. Only the file types the chosen routes make are offered. The answer plays on the page and
+can be downloaded; the page says which service answered, how long it took and which language the text
+was spoken in.
 
 **Listen** turns speech into text. Record with the microphone, add a recording or use a sample clip,
 and the words come back, with when each word was said if you ask for it and the service gives it. If
@@ -73,11 +75,21 @@ changes that, or turns the log off.
 ## Services and Routes
 
 **Services** lists each speech service the gateway knows, with its models and whether a key is set.
-Add a service, paste its key, or turn a key off. A key typed here is saved in `secrets.toml`, next to
+Add a service (Groq, Deepgram, Gemini or a server of your own), paste its key and test it with a call
+that costs nothing, or turn a key off. A key typed here is saved in `secrets.toml`, next to
 `config.toml`, readable by its owner only, and is never shown again.
 
 **Routes** are the names apps ask for. Each route lists services in order; the gateway tries them in
-that order and moves on when one fails. The buttons next to each step move it up or down.
+that order and moves on when one fails. The buttons next to each step move it up or down. A speech
+route also has a voice and a language for a request that names none.
+
+**Voices** gives a voice one name that stands for a voice on each service, so an app can send
+`narrator` and every service of a route answers with its own matching voice. The page says when a
+voice name has no voice on a service a route uses, because a request for it skips that service.
+
+**Languages** has two switches: finding the language of a text from its letters, and using only the
+services that say they handle the language. The alphabets it looks for and the routes for each
+language are shown as the settings file has them, and are changed in the file.
 
 Every change is checked first, saved to `config.toml` with its comments kept, and used by the next
 request, with no restart. The last ten changes can be undone. If the file was changed by hand since

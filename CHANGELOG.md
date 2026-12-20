@@ -14,6 +14,17 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 
 ### Added
 
+- Voices and languages on the web page. **Routes** lists each voice alias with its voice on each
+  service, says where a route has a service with no voice for one, and adds, renames, names and
+  removes them; sets a speech route's default voice and language; and switches `[language]`
+  `detect` and `enforce`. `[voices.display_names]` gives an alias a name for the page.
+  `GET /admin/api/voices` reads them, and new changes of `POST /admin/api/config/changes` make
+  them.
+- Deepgram and Gemini on the web page: **Add a service** offers them and tests their keys with a
+  call that costs nothing (Deepgram's list of projects, Gemini's list of models). **Speak** lists
+  voice names first, then each service's voices with their languages, offers only the file types
+  the chosen routes make, and says which language a text was spoken in. The admin API gives the
+  speech `formats` of each route and model.
 - A guide to the web page, `docs/dashboard.md`, with the pictures the visual tests take, an
   accessibility statement and a checklist for testing with screen readers.
 - Release checks for the web page in CI: Lighthouse on every page, signed in, held to 95 in
