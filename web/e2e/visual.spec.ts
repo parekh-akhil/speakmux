@@ -4,7 +4,7 @@
  * are the same on every machine: `npm run test:visual` runs it there.
  */
 import { expect, ready, test } from './fixtures';
-import { ACTIVITY, TODAY, USAGE } from './usage-data';
+import { ACCESS_KEYS, ACTIVITY, TODAY, USAGE } from './usage-data';
 
 const PAGES = [
   '/',
@@ -14,6 +14,7 @@ const PAGES = [
   '/usage',
   '/services',
   '/routes',
+  '/access-keys',
   '/health-check',
   '/sign-in',
 ];
@@ -40,6 +41,9 @@ for (const scheme of ['light', 'dark'] as const) {
           route.fulfill({ json: path === '/' ? TODAY : USAGE }),
         );
         await page.route('**/admin/api/activity?*', (route) => route.fulfill({ json: ACTIVITY }));
+        await page.route('**/admin/api/access-keys', (route) =>
+          route.fulfill({ json: ACCESS_KEYS }),
+        );
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto(path);
@@ -47,6 +51,9 @@ for (const scheme of ['light', 'dark'] as const) {
         // The editing controls come once the page knows it may change settings.
         if (path === '/services') {
           await expect(page.getByRole('button', { name: 'Add a service' })).toBeVisible();
+        }
+        if (path === '/access-keys') {
+          await expect(page.getByRole('switch', { name: 'Require a key from apps' })).toBeVisible();
         }
         if (path === '/routes') {
           await expect(page.getByRole('button', { name: 'Rename' }).first()).toBeVisible();

@@ -1,6 +1,6 @@
 /**
- * Fixed answers of Activity and Usage for the screenshots, so that what
- * other tests send never changes a picture.
+ * Fixed answers of Activity, Usage and Access keys for the screenshots, so
+ * that what other tests send never changes a picture.
  */
 const sums = (requests: number, failures: number, cost: number) => ({
   requests,
@@ -36,6 +36,11 @@ export const USAGE = {
     },
     { service: 'local', model: 'piper-en', side: 'tts', sums: sums(20, 0, 0.0119) },
   ],
+  by_app: [
+    { source: 'app', app: 'Kitchen radio', sums: sums(84, 2, 0.0574) },
+    { source: 'playground', app: null, sums: sums(30, 0, 0.0219) },
+    { source: 'app', app: 'Old website', sums: sums(6, 4, 0.0028) },
+  ],
   by_day: [12, 18, 9, 22, 25, 14, 20].map((requests, index) => ({
     start: START + index * DAY,
     sums: sums(requests, index % 3 === 0 ? 1 : 0, requests * 0.0007),
@@ -44,7 +49,14 @@ export const USAGE = {
   dropped: 0,
 };
 
-export const TODAY = { ...USAGE, total: sums(0, 0, 0), by_service: [], by_model: [], by_day: [] };
+export const TODAY = {
+  ...USAGE,
+  total: sums(0, 0, 0),
+  by_service: [],
+  by_model: [],
+  by_app: [],
+  by_day: [],
+};
 
 const item = (id: number, side: 'stt' | 'tts', ok: boolean, minutesAgo: number) => ({
   id,
@@ -64,6 +76,7 @@ const item = (id: number, side: 'stt' | 'tts', ok: boolean, minutesAgo: number) 
   cost_usd: ok ? 0.00079 : null,
   price_as_of: ok ? '2026-12-11' : null,
   attempts: ok ? 1 : 2,
+  app: id % 2 === 0 ? null : 'Kitchen radio',
 });
 
 export const ACTIVITY = {
@@ -75,5 +88,30 @@ export const ACTIVITY = {
     item(6, 'stt', false, 15),
     item(5, 'tts', true, 31),
     item(4, 'stt', true, 64),
+  ],
+};
+
+/** The access keys the pictures show: one in use, one turned off. */
+export const ACCESS_KEYS = {
+  required: false,
+  may_turn_off: true,
+  file_keys: [],
+  keys: [
+    {
+      id: 1,
+      name: 'Kitchen radio',
+      last_four: '7f3a',
+      created_at: 1_766_000_000,
+      last_used_at: 1_766_150_000,
+      on: true,
+    },
+    {
+      id: 2,
+      name: 'Old website',
+      last_four: 'c41d',
+      created_at: 1_765_000_000,
+      last_used_at: null,
+      on: false,
+    },
   ],
 };

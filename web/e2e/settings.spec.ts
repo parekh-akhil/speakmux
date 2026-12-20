@@ -120,3 +120,63 @@ test('a hand edit is noticed, never overwritten, and reloaded', async ({ page })
   await expect(page.getByText('Reloaded from the file')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Voice, edited by hand' })).toBeVisible();
 });
+
+test('an app gets its own key, is named in Activity, and is refused once the key is off', async ({
+  page,
+  request,
+  checkA11y,
+}) => {
+  const app = `Kitchen radio ${Date.now()}`;
+  const transcribe = async (key: string | null) => {
+    const answer = await request.post(`${GATEWAY}/v1/audio/transcriptions`, {
+      headers: key ? { authorization: `Bearer ${key}` } : {},
+      multipart: {
+        model: 'everyday-listening',
+        file: {
+          name: 'en-weather.wav',
+          mimeType: 'audio/wav',
+          buffer: readFileSync('public/samples/en-weather.wav'),
+        },
+      },
+    });
+    return answer.status();
+  };
+
+  await page.goto(`${GATEWAY}/access-keys`);
+  await page.getByRole('button', { name: 'Make a key' }).click();
+  await page.getByRole('textbox', { name: /Which app/ }).fill(app);
+  await page.getByRole('button', { name: 'Make the key' }).click();
+  const shown = page.getByRole('dialog', { name: `The key for ${app}` });
+  const key = (await shown.getByTestId('new-key').textContent()) ?? '';
+  expect(key).toMatch(/^smx_[0-9a-f]{64}$/);
+  await checkA11y();
+  await shown.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText(key)).toHaveCount(0);
+  const card = page.getByRole('region', { name: app });
+  await expect(card.getByText(`smx_…${key.slice(-4)}`)).toBeVisible();
+
+  // A switch is clicked by its words: its input is hidden.
+  await page.getByText('Require a key from apps').click();
+  await expect(page.getByText('Saved and in use')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Require a key from apps' })).toBeChecked();
+  expect(readFileSync(CONFIG, 'utf8')).toContain('[server.auth]\nenabled = true');
+  expect(await transcribe(null)).toBe(401);
+  expect(await transcribe(key)).toBe(200);
+
+  // The usage log writes in batches, a second apart at most.
+  await expect(async () => {
+    await page.goto(`${GATEWAY}/activity`);
+    await expect(page.getByText(`from ${app}`).first()).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+
+  await page.goto(`${GATEWAY}/access-keys`);
+  await page.getByRole('region', { name: app }).getByText('On', { exact: true }).click();
+  await expect(page.getByText(`${app} is off. Apps that use it are refused.`)).toBeVisible();
+  expect(await transcribe(key)).toBe(401);
+  await checkA11y();
+
+  // The other journeys of this gateway call it without a key.
+  await page.getByText('Require a key from apps').click();
+  await expect(page.getByRole('switch', { name: 'Require a key from apps' })).not.toBeChecked();
+  expect(await transcribe(null)).toBe(200);
+});
