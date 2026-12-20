@@ -1,0 +1,38 @@
+# The gateway configuration of the end-to-end run in front of Deepgram. See
+# README.md in this folder. Run the checks with
+# `python scripts/e2e/openai_sdk.py --provider deepgram`.
+
+[server]
+listen = "127.0.0.1:8471"
+
+[server.auth]
+keys = ["env:SPEAKMUX_E2E_GATEWAY_KEY"]
+
+[providers.deepgram]
+credentials = ["env:DEEPGRAM_API_KEY"]
+
+# The same service with a key it rejects, to show the fallback.
+[providers.deepgram-rejected]
+kind = "deepgram"
+credentials = ["env:SPEAKMUX_E2E_REJECTED_KEY"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen.steps]]
+targets = ["deepgram-rejected/nova-3", "deepgram/nova-3"]
+
+# Deepgram names a voice inside its model: the alias gives the voice
+# `thalia-en` of `aura-2`, which the adapter sends as `aura-2-thalia-en`.
+[voices.aliases.narrator]
+"deepgram/aura-2" = "thalia-en"
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 60000
+default_voice = "narrator"
+default_language = "en"
+
+[[chains.speak.steps]]
+targets = ["deepgram/aura-2"]

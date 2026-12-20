@@ -41,6 +41,33 @@ credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
 attempts inside the gateway uses this form. An answer and the log show only `provider/model`, for
 every key alike. A key itself is never shown.
 
+## Which chain runs a request
+
+Before a request is given to a chain, its language and the chain that runs it are settled, by one
+rule, in this order:
+
+1. The language is the `language` the client sent; an empty one counts as not sent.
+2. For speech, if the client sent none and `detect` of `[language]` is on, it is the language found
+   from the script of the text (see [configuration.md](configuration.md#voices-and-languages)).
+3. Otherwise it is the `default_language` of the chain the request named.
+4. Otherwise it is not known.
+
+The chain that runs is the one the `languages` of the named chain gives for that language: the key
+equal to the whole code (`hi-IN`), else the key equal to its first part (`hi`), case never counting.
+So `hi-IN` finds a key `hi`, but `hi` does not find a key `hi-IN`. A language that is not known, or
+that has no key, runs the chain the request named. This is one hop: the chain found is not asked for
+its own `languages`. It runs alone, with its own steps, deadline and health. If it fails, the chain
+that was named is not tried.
+
+The voice used when the request names none is the `default_voice` of the chain that runs, else that
+of the chain that was named, else there is none and the request is refused as a request with no
+`voice`.
+
+Speech to text has only the language the client sent. A model named as `provider/model` has the
+language sent or found, no chain to choose and no default voice. The language that was used is in the
+answer's `X-Speakmux-Language` header and in the log line. The log line names the chain that ran
+only when it is another chain than the one the request named.
+
 ## One request, step by step
 
 1. The request is given to a chain. A speech-to-text request to a text-to-speech chain, or the
@@ -280,9 +307,9 @@ the request that found the keys rejected. A target that refuses the request by i
 ## Limits and refusals
 
 A provider's manifest gives the limits of each of its models: the largest file, the longest clip, the
-longest text, and the audio formats it takes or gives. Before a target is called, the request is
-checked against them. A request over a limit is refused for that target. Nothing is sent, and the
-chain moves on if the fallback rule lets it.
+longest text, the audio formats it takes or gives, and the languages it speaks. Before a target is
+called, the request is checked against them. A request over a limit is refused for that target.
+Nothing is sent, and the chain moves on if the fallback rule lets it.
 
 | What is checked | Code of the refusal | Switch of `[fallback]` |
 | --- | --- | --- |
@@ -290,7 +317,8 @@ chain moves on if the fallback rule lets it.
 | The length of the clip in seconds, for WAV only | `input_too_large` | `on_too_large` |
 | The format of the clip, and whether the length of a WAV clip can be read when the model has a longest clip | `unsupported_format` | `on_unsupported` |
 | The format of the speech | `unsupported_format` | `on_unsupported` |
-| The voice, when the target lists its voices | `unsupported_capability` | `on_unsupported` |
+| The language of the request, when the target lists its languages and `enforce` of `[language]` is on | `unsupported_language` | `on_unsupported` |
+| The voice: that a [voice alias](configuration.md#voices) has one for the target, and, when the target lists its voices, that it is one of them | `unsupported_capability` | `on_unsupported` |
 | The length of the text, when it cannot be [spoken in pieces](#long-text) | `input_too_large` | `on_too_large` |
 
 Say a chain has the targets `groq/whisper-large-v3` and `backup/whisper-1`, and a clip has 26,000,000
@@ -310,7 +338,17 @@ larger body gets 413 before any chain is asked.
   for example 413 `input_too_large`. When the others are set aside for a rejected key, it is
   `provider_auth`.
 - The line of the refusal in the log says which limit it was.
-- The languages a model knows are not checked.
+- The language is checked after the format of the speech and before the voice, so text in a language a
+  model does not speak is refused for the language. For a clip it is checked first. Only a request
+  whose language is known is checked, a model that lists no languages is not, and with `enforce` off
+  nothing is. Two codes match when their first parts are equal without regard to case: `hi-IN` is
+  accepted by a model that lists `hi`. The refusal does not repeat the language.
+- A `voice` that is the name of a voice alias is replaced for each target by the voice the alias has
+  there: that of the `provider/model` before that of the provider entry, and of those the voice for the
+  language of the request before the `default`. That voice is what is checked and sent, also for a
+  retry and for each piece of a long text. The next target gets its own. A target that the alias has no
+  voice for refuses the request, even when it lists no voices. Any other name is checked and sent as
+  written.
 
 ## Long text
 
@@ -347,6 +385,7 @@ What else follows:
 | `[fallback] on_auth`, `on_quota`, `on_too_large`, `on_unsupported`, `on_provider_error` | An error of that group ends the request, and the provider's error is returned. A status of 404 is in the group of `on_unsupported` |
 | `[health] enabled` | No target is ever skipped and nothing is remembered. Every request tries the targets in the order of the strategy |
 | `[chunking] enabled` | Text over a target's limit is not split. That target refuses it with `input_too_large` |
+| `[voices] enabled` | No name is an alias. The voice of a request is checked and sent as written |
 | `strategy` left out | It is `ordered`: targets are tried as written, nothing is spread and nothing is measured |
 
 A part that is off does nothing at all: it does not wait, keep anything or skip a call. With

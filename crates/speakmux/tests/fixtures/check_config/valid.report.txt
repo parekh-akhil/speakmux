@@ -133,6 +133,16 @@ Gateway settings
   [usage]
     enabled = true
     retention_days = 90
+  [voices]
+    enabled = true
+    aliases (0)
+  [language]
+    detect = true
+    enforce = true
+    min_share_percent = 20
+    scripts (2):
+      devanagari = "hi"
+      gujarati = "gu"
 
 Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_CHECK_FIXTURE_KEY_3
 `serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.

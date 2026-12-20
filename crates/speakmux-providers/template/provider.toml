@@ -61,7 +61,9 @@ name = "Template Speech"
 homepage = "https://example.com"
 docs = "https://example.com/docs/api"
 terms = "https://example.com/terms"
-# One of: none, bearer, header-key, basic, signed, token-exchange.
+# One of: none, bearer (Authorization: Bearer <key>), header-key (the key in
+# a header of its own), token (Authorization: Token <key>), basic, signed,
+# token-exchange.
 auth = "bearer"
 # Number of the provider's GitHub tracking issue. Once the issue exists,
 # uncomment the line below and set the number.

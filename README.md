@@ -9,7 +9,9 @@ text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Swi
 changing configuration, not code.
 
 > **Status: early development.** The gateway runs from source and routes requests to
-> [Groq](docs/providers/groq.md). There is no release yet, and the configuration and the API may
+> [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md) and
+> [Gemini](docs/providers/gemini.md). Only Groq has been checked against the provider itself so far.
+> There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
 
@@ -136,9 +138,20 @@ What works today:
   that keeps failing. Each has its own switch. See [docs/routing.md](docs/routing.md).
 - **Limits and long text**: a request over a model's limit is refused before it is sent, and text
   longer than a model accepts is spoken in pieces and joined, for WAV and PCM.
+- **Voices and languages**: voice aliases, one name with a voice for each provider and model, so a
+  client names one voice whatever answers; a default voice for a chain; the language of a text to
+  speak found from its script (Hindi and Gujarati by default, eight more scripts to choose from); a
+  model refused for a language it does not list; and a chain that hands a language to another chain.
+  See [docs/configuration.md](docs/configuration.md#voices-and-languages).
 - **One provider, [Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and
   word timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
   2026-12-15, called with the OpenAI Python SDK.
+- **Two more providers, built and not yet run live**: [Deepgram](docs/providers/deepgram.md)
+  (Nova-3 and Aura-2) and [Gemini](docs/providers/gemini.md) (its transcription and speech models),
+  each with an adapter of its own. Both are tested against answers written from the providers'
+  documentation, and through the gateway with a fallback from Groq. Their capabilities stay `planned`
+  until a run against the providers themselves, except those Gemini refuses before sending, which
+  are `unsupported`; [scripts/e2e](scripts/e2e/README.md) has that run.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
@@ -162,7 +175,12 @@ What does not exist yet:
 - Access keys for each app. Requests are kept without the app that sent them.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
-- Voice aliases, chains for one language, and language detection.
+- Speech in Hindi or Gujarati that has been heard. Gemini's speech models list both languages, and
+  the gateway sends such text to them, but no run against Gemini has checked the result yet. Groq's
+  speech models list English and Arabic, so they refuse such text with `unsupported_language`. Aura-2
+  of Deepgram has no voice for either.
+- Finding a language from words rather than from the script, and choosing a language for each
+  sentence of a text. Hindi written in Latin letters is not found.
 - Streaming, outbound proxies and pass-through of provider-native APIs.
 - Reloading the configuration. A change needs a restart.
 
@@ -212,6 +230,8 @@ Streaming, WebSocket and realtime voice are planned after v1.
 - [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
 - [docs/providers/](docs/providers/): one page for each provider.
 - [docs/adr/README.md](docs/adr/README.md): the decision records.
+- [KNOWN_ISSUES.md](KNOWN_ISSUES.md): limits we know of, and what a fix would need. A good place
+  to start contributing.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we expect people to treat each other.
 - [SECURITY.md](SECURITY.md): how to report a security problem.
 

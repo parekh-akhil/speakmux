@@ -39,7 +39,7 @@ use speakmux_core::config::ChainKind;
 
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::log;
+use crate::log::{self, Routing};
 use crate::model::MODEL;
 
 /// The path of the list.
@@ -114,7 +114,7 @@ pub(crate) async fn one(
             .into_response();
     };
     let mut response = Json(entry.json(state.started())).into_response();
-    log::keep(&mut response, entry.id, &[]);
+    log::keep(&mut response, Routing::of(entry.id));
     response
 }
 

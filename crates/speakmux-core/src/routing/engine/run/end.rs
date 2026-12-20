@@ -1,7 +1,10 @@
 //! The end of a run that got no answer and was not stopped: the one try
 //! when every target is cooling down, and the error the request ends with.
 
+use std::sync::Arc;
+
 use super::Run;
+use crate::routing::call::Ready;
 use crate::routing::health::{Cause, State};
 use crate::routing::pick::Pick;
 use crate::routing::trace::{ChainError, Routed};
@@ -75,10 +78,10 @@ impl<'a, P, T> Run<'a, P, T> {
     pub(super) async fn after_the_last_step(mut self) -> Result<Routed<T>, ChainError> {
         if !self.called
             && self.now < self.end
-            && let Some(pick) = self.soonest()
+            && let Some((pick, call)) = self.soonest()
         {
             let window = self.window(pick.step);
-            if let Some(routed) = self.attempt(pick, window).await? {
+            if let Some(routed) = self.attempt(pick, window, call.as_ref()).await? {
                 return Ok(routed);
             }
         }
@@ -87,13 +90,13 @@ impl<'a, P, T> Run<'a, P, T> {
 
     /// Among the skipped targets that the health tracker holds to be worth
     /// a try, the one whose cooldown ends soonest; the earliest in the
-    /// chain when two end together.
-    fn soonest(&self) -> Option<Pick<'a, P>> {
+    /// chain when two end together. With it, what is sent to it.
+    fn soonest(&self) -> Option<(Pick<'a, P>, Ready<'a, P, T>)> {
         self.skipped
             .iter()
             .filter(|skipped| skipped.state.worth_a_try())
             .min_by_key(|skipped| skipped.until)
-            .map(|skipped| skipped.pick)
+            .map(|skipped| (skipped.pick, Arc::clone(&skipped.call)))
     }
 
     /// Whether no call was made because the key of every target that could

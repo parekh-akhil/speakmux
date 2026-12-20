@@ -32,8 +32,8 @@ use crate::web;
 pub const HEALTH: &str = "/health";
 
 /// What every request of a running server shares: the chains built at
-/// start, the gateway keys and the server settings. Cloning it is cheap:
-/// the clones share one value.
+/// start, the gateway keys and the configuration. Cloning it is cheap: the
+/// clones share one value.
 #[derive(Clone)]
 pub struct AppState(Arc<Shared>);
 
@@ -41,7 +41,6 @@ struct Shared {
     chains: BTreeMap<String, Chain>,
     direct: BTreeMap<String, Direct>,
     keys: Option<Arc<GatewayKeys>>,
-    server: ServerConfig,
     max_body: usize,
     /// When the state was made, in seconds since 1970.
     started: u64,
@@ -89,7 +88,6 @@ impl AppState {
             chains,
             direct,
             keys: keys.map(Arc::new),
-            server: config.server.clone(),
             max_body,
             started: unix_now(),
             config: Arc::new(config),
@@ -160,7 +158,7 @@ impl AppState {
     /// The settings of `[server]`.
     #[must_use]
     pub fn server(&self) -> &ServerConfig {
-        &self.0.server
+        &self.0.config.server
     }
 
     /// How long the rest of a body nobody wants is read for, before its
@@ -200,7 +198,7 @@ impl std::fmt::Debug for AppState {
             .field("chains", &self.0.chains.keys().collect::<Vec<_>>())
             .field("direct", &self.0.direct.keys().collect::<Vec<_>>())
             .field("keys", &self.0.keys)
-            .field("server", &self.0.server)
+            .field("server", self.server())
             .field("admin", &self.0.admin)
             .finish()
     }
