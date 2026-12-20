@@ -1,18 +1,20 @@
 /**
  * Routes: each chain of the settings file, which apps name as their model,
- * with its steps and the services each step tries. While the gateway runs
- * from a settings file, steps and services move up and down, switches turn
- * on and off and a route gets a name; the changes wait in a bar with Save
- * and Discard, and Save applies them to the next request.
+ * with its steps and the services each step tries, then the voice names
+ * and the language settings. While the gateway runs from a settings file,
+ * steps and services move up and down, switches turn on and off, a route
+ * gets a name and a speech route its default voice and language, and voice
+ * names are added and changed; the changes wait in a bar with Save and
+ * Discard, and Save applies them to the next request.
  */
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Mic, Route as RouteIcon, Volume2 } from 'lucide-react';
 import { useState } from 'react';
-import { type Route, routesQuery, useSignedIn } from '../../api/admin';
+import { type AliasItem, type Route, routesQuery, useSignedIn, voicesQuery } from '../../api/admin';
 import { splitTarget } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
-import { seconds } from '../../i18n/format';
+import { languageName, seconds } from '../../i18n/format';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { CodeBlock } from '../../ui/CodeBlock';
@@ -20,6 +22,7 @@ import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { TextField } from '../../ui/Field';
 import { IconButton } from '../../ui/IconButton';
+import { Select } from '../../ui/Select';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { ServiceBadge } from '../../ui/ServiceBadge';
@@ -27,7 +30,9 @@ import { Switch } from '../../ui/Switch';
 import { StrategyText } from '../services/ServicesPage';
 import { type Settings, SettingsOutcome, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
-import { type RouteChange, add, preview } from './edits';
+import { LanguageSection } from './LanguageSection';
+import { VoicesSection, aliasName } from './VoicesSection';
+import { type PageChange, type RouteChange, add, preview, previewVoices } from './edits';
 
 const FIRST_ROUTE = [
   '[chains.everyday-listening]',
@@ -43,12 +48,16 @@ export function RoutesPage() {
   useTitle(t`Routes`);
   const signedIn = useSignedIn();
   const routes = useQuery({ ...routesQuery, enabled: signedIn });
+  const voices = useQuery({ ...voicesQuery, enabled: signedIn });
   const settings = useSettings();
-  const [changes, setChanges] = useState<RouteChange[]>([]);
-  const change = (next: RouteChange) => {
+  const [changes, setChanges] = useState<PageChange[]>([]);
+  const change = (next: PageChange[]) => {
     settings.dismiss();
-    setChanges((before) => add(routes.data ?? [], before, next));
+    setChanges((before) =>
+      next.reduce((list, one) => add(routes.data ?? [], voices.data, list, one), before),
+    );
   };
+  const shownVoices = voices.data ? previewVoices(voices.data, changes) : undefined;
   return (
     <>
       <PageHeader
@@ -81,13 +90,34 @@ export function RoutesPage() {
             <ul className="m-0 grid list-none gap-5 p-0">
               {preview(list, changes).map((route) => (
                 <li key={route.name}>
-                  <RouteCard route={route} editable={settings.canChange} onChange={change} />
+                  <RouteCard
+                    route={route}
+                    aliases={shownVoices?.aliases ?? []}
+                    editable={settings.canChange}
+                    onChange={(one) => change([one])}
+                  />
                 </li>
               ))}
             </ul>
           )
         }
       </LoadState>
+      {shownVoices && routes.data ? (
+        <div className="mt-5 grid gap-5">
+          <VoicesSection
+            voices={shownVoices}
+            routes={preview(routes.data, changes)}
+            editable={settings.canChange}
+            onChange={change}
+          />
+          <LanguageSection
+            language={shownVoices.language}
+            routes={routes.data}
+            editable={settings.canChange}
+            onChange={change}
+          />
+        </div>
+      ) : null}
       {changes.length > 0 ? (
         <SaveBar
           count={changes.length}
@@ -140,10 +170,12 @@ function SaveBar({
 
 function RouteCard({
   route,
+  aliases,
   editable,
   onChange,
 }: {
   route: Route;
+  aliases: AliasItem[];
   editable: boolean;
   onChange: (change: RouteChange) => void;
 }) {
@@ -151,6 +183,7 @@ function RouteCard({
   const headingId = `route-${route.name}`;
   const speaks = route.kind === 'tts';
   const [renaming, setRenaming] = useState(false);
+  const [defaults, setDefaults] = useState(false);
   const shownName = route.display_name ?? route.name;
   return (
     <Panel aria-labelledby={headingId} className="gap-4">
@@ -278,8 +311,47 @@ function RouteCard({
       <p className="text-sm text-text-2">
         <Trans>Gives up after {seconds(route.deadline_ms / 1000)} in all.</Trans>
       </p>
+      {speaks ? (
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-subtle p-3">
+          <dl className="m-0 grid gap-1 text-sm">
+            <div className="flex flex-wrap gap-1">
+              <dt className="font-semibold">
+                <Trans>Voice when the app names none:</Trans>
+              </dt>
+              <dd className="m-0">
+                <VoiceText voice={route.default_voice ?? null} aliases={aliases} />
+              </dd>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <dt className="font-semibold">
+                <Trans>Language when none is found:</Trans>
+              </dt>
+              <dd className="m-0">
+                {route.default_language ? (
+                  languageName(route.default_language)
+                ) : (
+                  <Trans>left to the service</Trans>
+                )}
+              </dd>
+            </div>
+          </dl>
+          {editable ? (
+            <Button variant="quiet" onPress={() => setDefaults(true)}>
+              <Trans>Change defaults</Trans>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {renaming ? (
         <Rename route={route} onChange={onChange} onClose={() => setRenaming(false)} />
+      ) : null}
+      {defaults ? (
+        <Defaults
+          route={route}
+          aliases={aliases}
+          onChange={onChange}
+          onClose={() => setDefaults(false)}
+        />
       ) : null}
     </Panel>
   );
@@ -372,6 +444,105 @@ function Rename({
           value={name}
           onChange={setName}
           hint={<Trans>Apps still send {route.name}. Leave it empty to show that.</Trans>}
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="quiet" onPress={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button variant="primary" type="submit">
+            <Trans>Done</Trans>
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** A route's default voice: an alias by its name, or a service's own voice. */
+function VoiceText({ voice, aliases }: { voice: string | null; aliases: AliasItem[] }) {
+  if (voice === null) return <Trans>none, so the app must name one</Trans>;
+  const alias = aliases.find((found) => found.name === voice);
+  return alias ? <>{aliasName(alias)}</> : <code>{voice}</code>;
+}
+
+const OTHER = 'other-voice';
+const NONE = 'no-voice';
+
+/** Changes the default voice and the default language of a speech route. */
+function Defaults({
+  route,
+  aliases,
+  onChange,
+  onClose,
+}: {
+  route: Route;
+  aliases: AliasItem[];
+  onChange: (change: RouteChange) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const current = route.default_voice ?? null;
+  const isAlias = current !== null && aliases.some((alias) => alias.name === current);
+  const [picked, setPicked] = useState(
+    current === null ? NONE : isAlias ? `alias:${current}` : OTHER,
+  );
+  const [other, setOther] = useState(isAlias ? '' : (current ?? ''));
+  const [language, setLanguage] = useState(route.default_language ?? '');
+  const options = [
+    { id: NONE, label: t`None: apps must name a voice` },
+    ...aliases.map((alias) => ({
+      id: `alias:${alias.name}`,
+      label: aliasName(alias),
+      detail: alias.name,
+      group: t`Voice names`,
+    })),
+    { id: OTHER, label: t`A service's own voice` },
+  ];
+  const voice =
+    picked === NONE
+      ? null
+      : picked === OTHER
+        ? other.trim() || null
+        : picked.slice('alias:'.length);
+  return (
+    <Dialog
+      title={<Trans>Defaults of {route.display_name ?? route.name}</Trans>}
+      isOpen
+      onOpenChange={onClose}
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onChange({ op: 'route_voice', route: route.name, voice });
+          const code = language.trim();
+          onChange({
+            op: 'route_language',
+            route: route.name,
+            language: code === '' ? null : code,
+          });
+          onClose();
+        }}
+      >
+        <Select
+          label={t`Voice when the app names none`}
+          options={options}
+          value={picked}
+          onChange={setPicked}
+        />
+        {picked === OTHER ? (
+          <TextField
+            label={t`Voice`}
+            value={other}
+            onChange={setOther}
+            hint={<Trans>The name the services of this route give the voice.</Trans>}
+          />
+        ) : null}
+        <TextField
+          label={t`Language when none is found`}
+          value={language}
+          onChange={setLanguage}
+          hint={<Trans>A code such as hi or en-GB. Empty to leave it to the service.</Trans>}
         />
         <div className="flex justify-end gap-2">
           <Button variant="quiet" onPress={onClose}>

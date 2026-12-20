@@ -42,6 +42,14 @@ msgstr "{0} characters"
 msgid "{0} failed"
 msgstr "{0} failed"
 
+#. placeholder {0}: aliasName(alias)
+#. placeholder {1}: targets.map(targetLabel).join(', ')
+#. placeholder {2}: route.display_name ?? route.name
+#. placeholder {3}: aliasName(alias)
+#: src/features/routes/VoicesSection.tsx:206
+msgid "{0} has no voice for {1}, which {2} uses. A request for {3} skips it there."
+msgstr "{0} has no voice for {1}, which {2} uses. A request for {3} skips it there."
+
 #. placeholder {0}: key.name
 #: src/features/access-keys/AccessKeysPage.tsx:177
 msgid "{0} is off. Apps that use it are refused."
@@ -68,11 +76,21 @@ msgstr "{0} requests came faster than the gateway could write them down since it
 msgid "{0} requests, {1}"
 msgstr "{0} requests, {1}"
 
+#. placeholder {0}: languageName(code)
+#: src/features/routes/LanguageSection.tsx:53
+msgid "{0}, from {script} letters"
+msgstr "{0}, from {script} letters"
+
+#. placeholder {0}: languageName(code)
+#: src/features/routes/VoicesSection.tsx:168
+msgid "{0}: {name}"
+msgstr "{0}: {name}"
+
 #: src/features/activity/ActivityPage.tsx:263
 msgid "{answered} answered"
 msgstr "{answered} answered"
 
-#: src/features/routes/RoutesPage.tsx:127
+#: src/features/routes/RoutesPage.tsx:157
 msgid "{count, plural, one {# change not saved yet} other {# changes not saved yet}}"
 msgstr "{count, plural, one {# change not saved yet} other {# changes not saved yet}}"
 
@@ -133,6 +151,10 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
+#: src/features/routes/RoutesPage.tsx:545
+msgid "A code such as hi or en-GB. Empty to leave it to the service."
+msgstr "A code such as hi or en-GB. Empty to leave it to the service."
+
 #: src/features/speak/samples.ts:24
 msgid "A Gujarati greeting"
 msgstr "A Gujarati greeting"
@@ -149,11 +171,19 @@ msgstr "A key the file needs is not set. Set its environment variable, then star
 msgid "A long message"
 msgstr "A long message"
 
+#: src/features/routes/LanguageSection.tsx:70
+msgid "A model that lists its languages is skipped for any other, so an English voice does not read Hindi."
+msgstr "A model that lists its languages is skipped for any other, so an English voice does not read Hindi."
+
 #: src/features/health/fixes.tsx:24
 msgid "A required setting is missing here. Add it."
 msgstr "A required setting is missing here. Add it."
 
-#: src/features/routes/RoutesPage.tsx:59
+#: src/features/routes/LanguageSection.tsx:79
+msgid "A route for each language"
+msgstr "A route for each language"
+
+#: src/features/routes/RoutesPage.tsx:68
 msgid "A route is a name an app asks for. The gateway tries its services in order and moves on when one fails."
 msgstr "A route is a name an app asks for. The gateway tries its services in order and moves on when one fails."
 
@@ -172,6 +202,10 @@ msgstr "A service is a provider such as Groq, with your key for it."
 #: src/features/services/ServicesPage.tsx:251
 msgid "A service needs one key on. Remove the service instead."
 msgstr "A service needs one key on. Remove the service instead."
+
+#: src/features/routes/RoutesPage.tsx:499
+msgid "A service's own voice"
+msgstr "A service's own voice"
 
 #: src/features/shared/CostLine.tsx:18
 msgid "About {amount}, at the service's published price as of {asOf}."
@@ -223,6 +257,10 @@ msgstr "Add a route with a fallback"
 msgid "Add a service"
 msgstr "Add a service"
 
+#: src/features/routes/VoicesSection.tsx:337
+msgid "Add a speech route first, so the page knows the services that speak."
+msgstr "Add a speech route first, so the page knows the services that speak."
+
 #: src/features/home/HomePage.tsx:202
 msgid "Add a speech service"
 msgstr "Add a speech service"
@@ -230,6 +268,11 @@ msgstr "Add a speech service"
 #: src/features/speak/SpeakPage.tsx:146
 msgid "Add a text-to-speech service to the settings file of the gateway, then open this page again."
 msgstr "Add a text-to-speech service to the settings file of the gateway, then open this page again."
+
+#: src/features/routes/VoicesSection.tsx:105
+#: src/features/routes/VoicesSection.tsx:304
+msgid "Add a voice"
+msgstr "Add a voice"
 
 #: src/features/listen/ListenPage.tsx:186
 #: src/features/speak/SpeakPage.tsx:202
@@ -301,6 +344,10 @@ msgstr "Another key has this name."
 msgid "Another service has this name."
 msgstr "Another service has this name."
 
+#: src/features/routes/VoicesSection.tsx:264
+msgid "Another voice has this name."
+msgstr "Another voice has this name."
+
 #: src/features/activity/ActivityPage.tsx:114
 #: src/features/activity/ActivityPage.tsx:263
 msgid "Answered"
@@ -323,17 +370,17 @@ msgstr "App"
 msgid "Apps can send it text to speak and recordings to write down. Try it here first."
 msgstr "Apps can send it text to speak and recordings to write down. Try it here first."
 
-#: src/features/routes/RoutesPage.tsx:73
+#: src/features/routes/RoutesPage.tsx:82
 msgid "Apps can still name a service and model directly, such as groq/whisper-large-v3-turbo. A route adds a fallback."
 msgstr "Apps can still name a service and model directly, such as groq/whisper-large-v3-turbo. A route adds a fallback."
 
 #. placeholder {0}: route.name
-#: src/features/routes/RoutesPage.tsx:163
+#: src/features/routes/RoutesPage.tsx:196
 msgid "Apps send <0>{0}</0> as the model."
 msgstr "Apps send <0>{0}</0> as the model."
 
 #. placeholder {0}: route.name
-#: src/features/routes/RoutesPage.tsx:374
+#: src/features/routes/RoutesPage.tsx:446
 msgid "Apps still send {0}. Leave it empty to show that."
 msgstr "Apps still send {0}. Leave it empty to show that."
 
@@ -401,7 +448,9 @@ msgstr "By service"
 #: src/features/access-keys/AccessKeysPage.tsx:339
 #: src/features/access-keys/AccessKeysPage.tsx:385
 #: src/features/access-keys/AccessKeysPage.tsx:414
-#: src/features/routes/RoutesPage.tsx:378
+#: src/features/routes/RoutesPage.tsx:450
+#: src/features/routes/RoutesPage.tsx:549
+#: src/features/routes/VoicesSection.tsx:388
 #: src/features/services/AddService.tsx:141
 #: src/features/services/ServicesPage.tsx:300
 #: src/features/services/ServicesPage.tsx:361
@@ -409,7 +458,22 @@ msgstr "By service"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/features/routes/RoutesPage.tsx:123
+#: src/features/routes/VoicesSection.tsx:137
+#: src/features/routes/VoicesSection.tsx:189
+msgid "Change"
+msgstr "Change"
+
+#. placeholder {0}: aliasName(alias)
+#: src/features/routes/VoicesSection.tsx:186
+#: src/features/routes/VoicesSection.tsx:304
+msgid "Change {0}"
+msgstr "Change {0}"
+
+#: src/features/routes/RoutesPage.tsx:340
+msgid "Change defaults"
+msgstr "Change defaults"
+
+#: src/features/routes/RoutesPage.tsx:153
 msgid "Changes not saved"
 msgstr "Changes not saved"
 
@@ -521,6 +585,16 @@ msgstr "Dark"
 msgid "Day"
 msgstr "Day"
 
+#. placeholder {0}: route.display_name ?? route.name
+#: src/features/routes/VoicesSection.tsx:154
+msgid "Default of {0}"
+msgstr "Default of {0}"
+
+#. placeholder {0}: route.display_name ?? route.name
+#: src/features/routes/RoutesPage.tsx:509
+msgid "Defaults of {0}"
+msgstr "Defaults of {0}"
+
 #: src/features/access-keys/AccessKeysPage.tsx:217
 #: src/features/access-keys/AccessKeysPage.tsx:430
 msgid "Delete"
@@ -544,12 +618,14 @@ msgstr "Details for developers"
 msgid "Details of {what}, {when}"
 msgstr "Details of {what}, {when}"
 
-#: src/features/routes/RoutesPage.tsx:131
+#: src/features/routes/RoutesPage.tsx:161
 msgid "Discard"
 msgstr "Discard"
 
 #: src/features/access-keys/AccessKeysPage.tsx:309
-#: src/features/routes/RoutesPage.tsx:381
+#: src/features/routes/RoutesPage.tsx:453
+#: src/features/routes/RoutesPage.tsx:552
+#: src/features/routes/VoicesSection.tsx:391
 msgid "Done"
 msgstr "Done"
 
@@ -639,6 +715,10 @@ msgstr "File type"
 msgid "Find it for me"
 msgstr "Find it for me"
 
+#: src/features/routes/LanguageSection.tsx:40
+msgid "Find the language from the text"
+msgstr "Find the language from the text"
+
 #: src/features/home/HomePage.tsx:173
 msgid "Finish setting up"
 msgstr "Finish setting up"
@@ -669,18 +749,30 @@ msgstr "from this page"
 msgid "Get the words"
 msgstr "Get the words"
 
+#: src/features/routes/VoicesSection.tsx:96
+msgid "Give a voice one name, and choose what it sounds like on each service. Apps send that name as their voice, and whichever service answers uses its own matching voice."
+msgstr "Give a voice one name, and choose what it sounds like on each service. Apps send that name as their voice, and whichever service answers uses its own matching voice."
+
 #: src/features/access-keys/AccessKeysPage.tsx:69
 msgid "Give each app its own key, so you can see what it does and turn it off on its own."
 msgstr "Give each app its own key, so you can see what it does and turn it off on its own."
+
+#: src/features/routes/VoicesSection.tsx:267
+msgid "Give it a voice on at least one service."
+msgstr "Give it a voice on at least one service."
 
 #: src/features/access-keys/AccessKeysPage.tsx:302
 msgid "Give it to the app as its API key, with the address on Home under Connect an app."
 msgstr "Give it to the app as its API key, with the address on Home under Connect an app."
 
 #. placeholder {0}: seconds(route.deadline_ms / 1000)
-#: src/features/routes/RoutesPage.tsx:279
+#: src/features/routes/RoutesPage.tsx:312
 msgid "Gives up after {0} in all."
 msgstr "Gives up after {0} in all."
+
+#: src/features/routes/LanguageSection.tsx:89
+msgid "goes to"
+msgstr "goes to"
 
 #: src/features/listen/ListenPage.tsx:218
 #: src/features/speak/SpeakOptions.tsx:81
@@ -740,7 +832,7 @@ msgstr "How to say it"
 msgid "I'll choose"
 msgstr "I'll choose"
 
-#: src/features/routes/RoutesPage.tsx:195
+#: src/features/routes/RoutesPage.tsx:228
 msgid "If every service above fails"
 msgstr "If every service above fails"
 
@@ -749,7 +841,7 @@ msgid "In a terminal"
 msgstr "In a terminal"
 
 #: src/features/activity/ActivityPage.tsx:137
-#: src/features/routes/RoutesPage.tsx:78
+#: src/features/routes/RoutesPage.tsx:87
 #: src/features/services/ServicesPage.tsx:88
 #: src/features/usage/UsagePage.tsx:90
 msgid "In config.toml"
@@ -807,6 +899,11 @@ msgstr "it is out of quota for now"
 msgid "It is shown only this once. If it is lost, make a new key and delete this one."
 msgstr "It is shown only this once. If it is lost, make a new key and delete this one."
 
+#. placeholder {0}: usedBy.map((route) => route.display_name ?? route.name).join(', ')
+#: src/features/routes/VoicesSection.tsx:375
+msgid "It is the default of {0}. Change that first."
+msgstr "It is the default of {0}. Change that first."
+
 #: src/features/services/ServicesPage.tsx:356
 msgid "It is tried after the keys the service has."
 msgstr "It is tried after the keys the service has."
@@ -838,6 +935,10 @@ msgstr "It was answered."
 #: src/features/auth/SetupPage.tsx:123
 msgid "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
 msgstr "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
+
+#: src/features/routes/VoicesSection.tsx:333
+msgid "Its voice on each service"
+msgstr "Its voice on each service"
 
 #: src/app/nav.ts:48
 #: src/app/nav.ts:56
@@ -896,15 +997,35 @@ msgstr "Language of the example"
 msgid "Language of the recording"
 msgstr "Language of the recording"
 
+#: src/features/routes/RoutesPage.tsx:542
+msgid "Language when none is found"
+msgstr "Language when none is found"
+
+#: src/features/routes/RoutesPage.tsx:327
+msgid "Language when none is found:"
+msgstr "Language when none is found:"
+
 #. placeholder {0}: languageName(result.language)
 #: src/features/listen/ListenResult.tsx:84
 msgid "Language: {0}."
 msgstr "Language: {0}."
 
+#: src/features/routes/LanguageSection.tsx:34
+msgid "Languages"
+msgstr "Languages"
+
 #. placeholder {0}: serviceName(service.name)
 #: src/features/services/ServicesPage.tsx:296
 msgid "Leave it empty to show {0}."
 msgstr "Leave it empty to show {0}."
+
+#: src/features/routes/VoicesSection.tsx:329
+msgid "Leave it empty to show the name apps send."
+msgstr "Leave it empty to show the name apps send."
+
+#: src/features/routes/RoutesPage.tsx:333
+msgid "left to the service"
+msgstr "left to the service"
 
 #: src/features/speak/SpeakOptions.tsx:78
 msgid "Let the service decide"
@@ -970,6 +1091,10 @@ msgstr "Lost the link, or is it more than an hour old? Start the gateway again:"
 msgid "Lost the password? On the computer that runs the gateway, run <0>speakmux admin reset-password</0> and type a new one."
 msgstr "Lost the password? On the computer that runs the gateway, run <0>speakmux admin reset-password</0> and type a new one."
 
+#: src/features/routes/VoicesSection.tsx:323
+msgid "Lowercase letters, digits, - and _, such as narrator."
+msgstr "Lowercase letters, digits, - and _, such as narrator."
+
 #. placeholder {0}: shortDay(key.created_at)
 #. placeholder {1}: moment(key.last_used_at)
 #: src/features/access-keys/AccessKeysPage.tsx:204
@@ -1034,23 +1159,27 @@ msgid "Most services find the language from the text."
 msgstr "Most services find the language from the text."
 
 #. placeholder {0}: index + 1
-#: src/features/routes/RoutesPage.tsx:208
+#: src/features/routes/RoutesPage.tsx:241
 msgid "Move step {0} of {shownName} down"
 msgstr "Move step {0} of {shownName} down"
 
 #. placeholder {0}: index + 1
-#: src/features/routes/RoutesPage.tsx:207
+#: src/features/routes/RoutesPage.tsx:240
 msgid "Move step {0} of {shownName} up"
 msgstr "Move step {0} of {shownName} up"
 
-#: src/features/routes/RoutesPage.tsx:265
-#: src/features/routes/RoutesPage.tsx:274
+#: src/features/routes/RoutesPage.tsx:298
+#: src/features/routes/RoutesPage.tsx:307
 msgid "Moves on when a service fails"
 msgstr "Moves on when a service fails"
 
 #: src/features/access-keys/AccessKeysPage.tsx:375
 msgid "Name"
 msgstr "Name"
+
+#: src/features/routes/VoicesSection.tsx:317
+msgid "Name apps send"
+msgstr "Name apps send"
 
 #: src/features/services/AddService.tsx:120
 msgid "Name in the settings file"
@@ -1060,7 +1189,8 @@ msgstr "Name in the settings file"
 msgid "Name it"
 msgstr "Name it"
 
-#: src/features/routes/RoutesPage.tsx:371
+#: src/features/routes/RoutesPage.tsx:443
+#: src/features/routes/VoicesSection.tsx:326
 #: src/features/services/AddService.tsx:118
 #: src/features/services/ServicesPage.tsx:293
 msgid "Name on this page"
@@ -1110,7 +1240,7 @@ msgstr "No problems found."
 msgid "No requests here yet"
 msgstr "No requests here yet"
 
-#: src/features/routes/RoutesPage.tsx:70
+#: src/features/routes/RoutesPage.tsx:79
 msgid "No routes yet"
 msgstr "No routes yet"
 
@@ -1134,9 +1264,25 @@ msgstr "No speech-to-text service is set up yet"
 msgid "No voice is set up yet"
 msgstr "No voice is set up yet"
 
+#: src/features/routes/VoicesSection.tsx:119
+msgid "No voice names yet. Apps send each service's own voice."
+msgstr "No voice names yet. Apps send each service's own voice."
+
+#: src/features/routes/VoicesSection.tsx:176
+msgid "None"
+msgstr "None"
+
 #: src/features/usage/UsagePage.tsx:114
 msgid "None failed"
 msgstr "None failed"
+
+#: src/features/routes/RoutesPage.tsx:463
+msgid "none, so the app must name one"
+msgstr "none, so the app must name one"
+
+#: src/features/routes/RoutesPage.tsx:492
+msgid "None: apps must name a voice"
+msgstr "None: apps must name a voice"
 
 #: src/features/speak/SpeakOptions.tsx:55
 msgid "Normal"
@@ -1183,7 +1329,8 @@ msgstr "Nothing, it failed"
 msgid "Of them failed"
 msgstr "Of them failed"
 
-#: src/features/routes/RoutesPage.tsx:393
+#: src/features/routes/LanguageSection.tsx:128
+#: src/features/routes/RoutesPage.tsx:564
 msgid "off"
 msgstr "off"
 
@@ -1192,7 +1339,8 @@ msgstr "off"
 msgid "Off"
 msgstr "Off"
 
-#: src/features/routes/RoutesPage.tsx:393
+#: src/features/routes/LanguageSection.tsx:128
+#: src/features/routes/RoutesPage.tsx:564
 msgid "on"
 msgstr "on"
 
@@ -1212,6 +1360,10 @@ msgstr "One request"
 #: src/features/shared/modelOptions.ts:26
 msgid "Only {0} is asked, with no backup"
 msgstr "Only {0} is asked, with no backup"
+
+#: src/features/routes/LanguageSection.tsx:66
+msgid "Only use services that say they handle the language"
+msgstr "Only use services that say they handle the language"
 
 #: src/features/home/ConnectApp.tsx:59
 #: src/features/home/HomePage.tsx:237
@@ -1318,6 +1470,7 @@ msgstr "Reload from file"
 msgid "Reloaded from the file"
 msgstr "Reloaded from the file"
 
+#: src/features/routes/VoicesSection.tsx:371
 #: src/features/services/ServicesPage.tsx:179
 #: src/features/services/ServicesPage.tsx:401
 msgid "Remove"
@@ -1334,7 +1487,7 @@ msgid "Remove choice {0}"
 msgstr "Remove choice {0}"
 
 #: src/features/access-keys/AccessKeysPage.tsx:214
-#: src/features/routes/RoutesPage.tsx:184
+#: src/features/routes/RoutesPage.tsx:217
 #: src/features/services/ServicesPage.tsx:176
 msgid "Rename"
 msgstr "Rename"
@@ -1343,7 +1496,7 @@ msgstr "Rename"
 #. placeholder {0}: route.name
 #. placeholder {0}: service.name
 #: src/features/access-keys/AccessKeysPage.tsx:358
-#: src/features/routes/RoutesPage.tsx:357
+#: src/features/routes/RoutesPage.tsx:429
 #: src/features/services/ServicesPage.tsx:276
 msgid "Rename {0}"
 msgstr "Rename {0}"
@@ -1384,8 +1537,8 @@ msgstr "Restart the gateway for these to take effect: {0}."
 msgid "Resting"
 msgstr "Resting"
 
-#: src/features/routes/RoutesPage.tsx:268
-#: src/features/routes/RoutesPage.tsx:275
+#: src/features/routes/RoutesPage.tsx:301
+#: src/features/routes/RoutesPage.tsx:308
 msgid "Rests a service that keeps failing"
 msgstr "Rests a service that keeps failing"
 
@@ -1414,8 +1567,8 @@ msgid "Route or service"
 msgstr "Route or service"
 
 #: src/app/nav.ts:69
-#: src/features/routes/RoutesPage.tsx:43
-#: src/features/routes/RoutesPage.tsx:57
+#: src/features/routes/RoutesPage.tsx:48
+#: src/features/routes/RoutesPage.tsx:66
 #: src/features/shared/modelOptions.ts:19
 msgid "Routes"
 msgstr "Routes"
@@ -1430,7 +1583,7 @@ msgid "Running"
 msgstr "Running"
 
 #: src/features/access-keys/AccessKeysPage.tsx:388
-#: src/features/routes/RoutesPage.tsx:134
+#: src/features/routes/RoutesPage.tsx:164
 #: src/features/services/ServicesPage.tsx:303
 msgid "Save"
 msgstr "Save"
@@ -1580,7 +1733,7 @@ msgstr "Speaks with"
 msgid "speech from {answered}"
 msgstr "speech from {answered}"
 
-#: src/features/routes/RoutesPage.tsx:178
+#: src/features/routes/RoutesPage.tsx:211
 msgid "Speech to text"
 msgstr "Speech to text"
 
@@ -1602,7 +1755,7 @@ msgstr "Start with http:// or https://, then the host."
 
 #. placeholder {0}: index + 1
 #. placeholder {1}: seconds(step.deadline_ms / 1000)
-#: src/features/routes/RoutesPage.tsx:201
+#: src/features/routes/RoutesPage.tsx:234
 msgid "Step {0}, up to {1}"
 msgstr "Step {0}, up to {1}"
 
@@ -1621,6 +1774,10 @@ msgstr "Table of use by app"
 #: src/features/usage/UsagePage.tsx:245
 msgid "Table of use by model"
 msgstr "Table of use by model"
+
+#: src/features/routes/VoicesSection.tsx:122
+msgid "Table of voices"
+msgstr "Table of voices"
 
 #: src/features/services/ServicesPage.tsx:428
 msgid "Takes turns: each request starts one further along."
@@ -1642,7 +1799,7 @@ msgstr "Text copied"
 msgid "Text to speak"
 msgstr "Text to speak"
 
-#: src/features/routes/RoutesPage.tsx:173
+#: src/features/routes/RoutesPage.tsx:206
 msgid "Text to speech"
 msgstr "Text to speech"
 
@@ -1657,6 +1814,10 @@ msgstr "That is not the admin password."
 #: src/app/RouteError.tsx:46
 msgid "The address may be mistyped, or the page may have moved. The menu has every page."
 msgstr "The address may be mistyped, or the page may have moved. The menu has every page."
+
+#: src/features/routes/LanguageSection.tsx:99
+msgid "The alphabets and the routes for each language are changed in the settings file."
+msgstr "The alphabets and the routes for each language are changed in the settings file."
 
 #: src/features/access-keys/AccessKeysPage.tsx:405
 msgid "The app is refused from its next request on, and this cannot be undone. Turn the key off instead if the app may come back."
@@ -1748,6 +1909,10 @@ msgstr "The key for {0}"
 msgid "The mean time an answer took"
 msgstr "The mean time an answer took"
 
+#: src/features/routes/RoutesPage.tsx:538
+msgid "The name the services of this route give the voice."
+msgstr "The name the services of this route give the voice."
+
 #: src/features/health/HealthPage.tsx:96
 #: src/features/settings/useSettings.tsx:177
 msgid "The next request uses it."
@@ -1785,6 +1950,10 @@ msgstr "The service says its limit is used up."
 msgid "The service turned the key down. Check the key."
 msgstr "The service turned the key down. Check the key."
 
+#: src/features/routes/VoicesSection.tsx:346
+msgid "The service's own name for the voice. Empty for none."
+msgstr "The service's own name for the voice. Empty for none."
+
 #: src/features/home/HomePage.tsx:110
 msgid "The settings file has problems, and some services are resting."
 msgstr "The settings file has problems, and some services are resting."
@@ -1802,6 +1971,10 @@ msgstr "The settings file names it secret:{0}."
 #: src/features/usage/UsagePage.tsx:88
 msgid "The settings file turns the usage log off. To keep requests, set:"
 msgstr "The settings file turns the usage log off. To keep requests, set:"
+
+#: src/features/routes/VoicesSection.tsx:111
+msgid "The settings file turns them off, so every voice an app sends goes to the service as written. They are still checked."
+msgstr "The settings file turns them off, so every voice an app sends goes to the service as written. They are still checked."
 
 #: src/features/settings/useSettings.tsx:126
 msgid "The settings file was changed by hand"
@@ -1923,8 +2096,8 @@ msgstr "Took"
 msgid "Totals"
 msgstr "Totals"
 
-#: src/features/routes/RoutesPage.tsx:262
-#: src/features/routes/RoutesPage.tsx:273
+#: src/features/routes/RoutesPage.tsx:295
+#: src/features/routes/RoutesPage.tsx:306
 msgid "Tries a failed service again"
 msgstr "Tries a failed service again"
 
@@ -1932,11 +2105,11 @@ msgstr "Tries a failed service again"
 msgid "Tries its services in order, with backups"
 msgstr "Tries its services in order, with backups"
 
-#: src/features/routes/RoutesPage.tsx:231
+#: src/features/routes/RoutesPage.tsx:264
 msgid "Try {target} earlier"
 msgstr "Try {target} earlier"
 
-#: src/features/routes/RoutesPage.tsx:232
+#: src/features/routes/RoutesPage.tsx:265
 msgid "Try {target} later"
 msgstr "Try {target} later"
 
@@ -2037,6 +2210,10 @@ msgstr "Use letters, digits and _, not starting with a digit."
 msgid "Use letters, digits, _ and -."
 msgstr "Use letters, digits, _ and -."
 
+#: src/features/routes/VoicesSection.tsx:262
+msgid "Use lowercase letters, digits, - and _."
+msgstr "Use lowercase letters, digits, - and _."
+
 #: src/features/auth/SignInPage.tsx:54
 msgid "Use the admin password of this gateway."
 msgstr "Use the admin password of this gateway."
@@ -2053,6 +2230,7 @@ msgstr "Used"
 msgid "Variable"
 msgstr "Variable"
 
+#: src/features/routes/RoutesPage.tsx:535
 #: src/features/speak/VoicePicker.tsx:61
 #: src/features/speak/VoicePicker.tsx:70
 msgid "Voice"
@@ -2062,6 +2240,34 @@ msgstr "Voice"
 #: src/features/speak/SpeakResult.tsx:41
 msgid "Voice {0}"
 msgstr "Voice {0}"
+
+#: src/features/routes/VoicesSection.tsx:127
+msgid "Voice name"
+msgstr "Voice name"
+
+#: src/features/routes/RoutesPage.tsx:497
+msgid "Voice names"
+msgstr "Voice names"
+
+#: src/features/routes/VoicesSection.tsx:110
+msgid "Voice names are switched off"
+msgstr "Voice names are switched off"
+
+#: src/features/routes/RoutesPage.tsx:528
+msgid "Voice when the app names none"
+msgstr "Voice when the app names none"
+
+#: src/features/routes/RoutesPage.tsx:319
+msgid "Voice when the app names none:"
+msgstr "Voice when the app names none:"
+
+#: src/features/routes/VoicesSection.tsx:93
+msgid "Voices"
+msgstr "Voices"
+
+#: src/features/routes/VoicesSection.tsx:357
+msgid "Voices for each language stay as the settings file has them."
+msgstr "Voices for each language stay as the settings file has them."
 
 #: src/features/auth/SetupPage.tsx:131
 #: src/features/auth/SignInPage.tsx:71
@@ -2103,6 +2309,10 @@ msgstr "What you see here is the file as it is now. Start the gateway again to u
 #: src/features/activity/ActivityPage.tsx:300
 msgid "When"
 msgstr "When"
+
+#: src/features/routes/LanguageSection.tsx:44
+msgid "When an app names no language, the gateway looks at the letters of the text to speak."
+msgstr "When an app names no language, the gateway looks at the letters of the text to speak."
 
 #: src/features/listen/ListenResult.tsx:96
 msgid "When each word was said"

@@ -97,8 +97,52 @@ function initialAdmin() {
             targets: ['groq/whisper-large-v3-turbo', 'groq/whisper-large-v3'],
           },
         ],
+        default_voice: null as string | null,
+        default_language: null as string | null,
+        languages: {} as Record<string, string>,
+      },
+      {
+        name: 'everyday-voice',
+        display_name: null as string | null,
+        kind: 'tts',
+        deadline_ms: 30_000,
+        retry: true,
+        fallback: true,
+        health: true,
+        steps: [
+          {
+            deadline_ms: 20_000,
+            strategy: 'ordered',
+            targets: ['groq/canopylabs/orpheus-v1-english', 'deepgram/aura-2'],
+          },
+        ],
+        default_voice: 'narrator' as string | null,
+        default_language: 'en' as string | null,
+        languages: { hi: 'indian-voice' } as Record<string, string>,
       },
     ],
+    voices: {
+      enabled: true,
+      aliases: [
+        {
+          name: 'narrator',
+          display_name: 'Narrator' as string | null,
+          voices: [
+            {
+              target: 'groq/canopylabs/orpheus-v1-english',
+              voice: 'troy',
+              languages: {} as Record<string, string>,
+            },
+          ],
+        },
+      ],
+      language: {
+        detect: true,
+        enforce: false,
+        min_share_percent: 60,
+        scripts: { Devanagari: 'hi', Gujarati: 'gu' } as Record<string, string>,
+      },
+    },
     health: { read_at: 1_766_160_600, routes: [] as unknown[] },
     activity: {
       enabled: true,
@@ -341,6 +385,51 @@ function make(change: Record<string, unknown>) {
     case 'route_display_name':
       if (route) route.display_name = change.display_name as string;
       break;
+    case 'route_voice':
+      if (route) route.default_voice = (change.voice as string | null) ?? null;
+      break;
+    case 'route_language':
+      if (route) route.default_language = (change.language as string | null) ?? null;
+      break;
+    case 'add_alias':
+      admin.voices.aliases.push({
+        name: change.name as string,
+        display_name: (change.display_name as string | null) ?? null,
+        voices: (change.voices as { target: string; voice: string }[]).map((voice) => ({
+          ...voice,
+          languages: {},
+        })),
+      });
+      break;
+    case 'remove_alias':
+      admin.voices.aliases = admin.voices.aliases.filter((alias) => alias.name !== change.name);
+      break;
+    case 'rename_alias': {
+      const alias = admin.voices.aliases.find((found) => found.name === change.from);
+      if (alias) alias.name = change.to as string;
+      for (const each of admin.routes) {
+        if (each.default_voice === change.from) each.default_voice = change.to as string;
+      }
+      break;
+    }
+    case 'alias_display_name': {
+      const alias = admin.voices.aliases.find((found) => found.name === change.alias);
+      if (alias) alias.display_name = (change.display_name as string | null) ?? null;
+      break;
+    }
+    case 'alias_voice': {
+      const alias = admin.voices.aliases.find((found) => found.name === change.alias);
+      if (!alias) break;
+      const voice = (change.voice as string | null) ?? null;
+      alias.voices = alias.voices.filter((entry) => entry.target !== change.target);
+      if (voice !== null) {
+        alias.voices.push({ target: change.target as string, voice, languages: {} });
+      }
+      break;
+    }
+    case 'language':
+      admin.voices.language[change.switch as 'detect' | 'enforce'] = change.on as boolean;
+      break;
     case 'require_keys':
       access.required = change.on as boolean;
       admin.status.authentication = change.on as boolean;
@@ -385,6 +474,7 @@ const handlers = [
   http.get('*/admin/api/status', () => HttpResponse.json(admin.status)),
   http.get('*/admin/api/services', () => HttpResponse.json(admin.services)),
   http.get('*/admin/api/routes', () => HttpResponse.json(admin.routes)),
+  http.get('*/admin/api/voices', () => HttpResponse.json(admin.voices)),
   http.get('*/admin/api/health', () => HttpResponse.json(admin.health)),
   http.get('*/admin/api/problems', () => HttpResponse.json(admin.problems)),
   http.get('*/admin/api/config', () => HttpResponse.json(admin.config)),
