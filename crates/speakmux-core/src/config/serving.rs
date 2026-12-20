@@ -98,9 +98,9 @@ fn no_keys() -> String {
 /// The message for a gateway key whose variable is not set.
 fn key_not_set(key: &SecretRef) -> String {
     format!(
-        "gateway key `{key}` in `[server.auth]`: environment variable `{}` is not set or is \
-         empty; authentication is on, so the server could not start",
-        key.name()
+        "gateway key `{key}` in `[server.auth]`: {}; authentication is on, so the server could \
+         not start",
+        key.missing()
     )
 }
 
@@ -108,8 +108,7 @@ fn key_not_set(key: &SecretRef) -> String {
 /// set.
 fn credential_not_set(entry: &str, credential: &SecretRef) -> String {
     format!(
-        "provider `{entry}`: credential `{credential}`: environment variable `{}` is not set or \
-         is empty, so the server could not start",
-        credential.name()
+        "provider `{entry}`: credential `{credential}`: {}, so the server could not start",
+        credential.missing()
     )
 }

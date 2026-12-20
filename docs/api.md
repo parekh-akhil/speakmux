@@ -508,10 +508,16 @@ Every request to it is refused unless all of these hold:
 | `POST /admin/api/sign-in` | Signs in: `{"password"}`. 401 `wrong_password`; 409 `not_set_up` before setup. |
 | `POST /admin/api/sign-out` | Ends this browser's session. |
 | `GET /admin/api/status` | The version, the address, how many services, routes and gateway keys, whether apps need a key, and the setup steps done. |
-| `GET /admin/api/services` | Each provider entry: kind, address, keys by the name of their variable, and models. |
+| `GET /admin/api/services` | Each provider entry: kind, address, models, and its keys: each by its reference (`env:NAME` or `secret:NAME`), whether it is on and set, its last four characters, when it was added and its last test. Never a key. |
 | `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits. |
 | `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when. |
-| `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset key variables, and whether it changed since the start. |
+| `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset keys, and whether it differs from the settings the gateway runs. |
+| `GET /admin/api/config` | The configuration file: the `version` on disk, the `running_version` the gateway runs, whether they are the same (`applied`), whether the page may change settings (`can_change`) and how many earlier versions Undo can go back to (`backups`). |
+| `POST /admin/api/config/changes` | Makes a batch of changes, saves it and applies it: `{"version", "changes"}`, `version` being the `running_version`. See [Changing settings](#changing-settings). |
+| `POST /admin/api/config/reload` | Applies the file as it is on disk, after a hand edit. |
+| `POST /admin/api/config/undo` | Goes back to the file before the last save or undo: `{"version"}`. 404 `no_backup` when there is none. |
+| `POST /admin/api/keys/test` | Tests a key with a call that costs nothing: `{"service", "key"}` for a key of a service, or `{"kind", "base_url", "key"}` for one not saved yet. The result is `works`, `rejected`, `unknown` or `not_offered`; a saved key's result is kept. |
+| `GET /admin/api/kinds` | The kinds of service the gateway can add, with their names, sides and whether they need a `base_url`. |
 | `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. |
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
 | `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used and how many requests were not kept. |
@@ -520,6 +526,43 @@ Every request to it is refused unless all of these hold:
 
 A value of a query that an endpoint does not take is refused with 400 `invalid_request`, and `param`
 names the field.
+
+### Changing settings
+
+`POST /admin/api/config/changes` takes the version of the settings the gateway runs and a list of
+changes, each an object with an `op`:
+
+| `op` | Fields | What it does |
+| --- | --- | --- |
+| `add_service` | `name`, `kind`, `base_url`, `display_name`, `key` | Adds a provider entry with one key, after the last one |
+| `remove_service` | `name` | Removes a provider entry |
+| `add_key` | `service`, `key` | Adds a key at the end of a service's `credentials`, or turns one on again |
+| `remove_key` | `service`, `key` (`env:NAME` or `secret:NAME`) | Turns a key off: it leaves `credentials`; a key of the secrets file stays there |
+| `service_display_name`, `route_display_name` | `service` or `route`, `display_name` | Sets the name the page shows, or removes it with `null` |
+| `move_step` | `route`, `from`, `to` | Moves a step of a route, counted from 0 |
+| `move_target` | `route`, `step`, `from`, `to` | Moves a target within a step |
+| `switch` | `route`, `switch` (`retry`, `fallback`, `health`), `on` | Writes `enabled` in that section of the route |
+
+A `key` is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or
+`{"new_secret": {"name": "NAME", "value": "..."}}` for a key pasted on the page, which goes to the
+secrets file. A value is never sent back.
+
+The changes are made in order to the text of the file, which keeps its comments; the result is
+checked and built as `speakmux serve` does, and only then written and applied. The answer gives the
+new `version`, the settings that changed but need a restart (`restart_needed`) and how many earlier
+versions are kept (`backups`). Nothing is written when:
+
+- the file is not at `version`, because it was changed by hand: 409 `config_changed`, with the
+  file's `version` now;
+- a change finds nothing to change, such as a route that does not exist: 422 `invalid_change`;
+- the result has problems, such as a service without a key or a route that names a service removed:
+  422 `config_has_problems`, with each problem in `problems`, one line each as `check-config` prints
+  it;
+- the gateway does not run from a file it can reload: 409 `not_reloadable`.
+
+A request in progress finishes with the settings it began with; the next one uses the new ones. The
+health of a target carries over when its route, service, kind, address, key and model stay the
+same. Each save, reload and undo logs one line with the kinds of change and the new version.
 
 ### The usage log
 

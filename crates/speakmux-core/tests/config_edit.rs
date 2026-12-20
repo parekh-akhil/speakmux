@@ -1,0 +1,346 @@
+//! Changes to the text of a configuration keep its comments and layout.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use speakmux_core::config::edit::{Change, RouteSwitch, apply};
+use speakmux_core::config::{SecretRef, load};
+
+const FILE: &str = r#"# My gateway. Comments stay.
+
+[providers.groq]
+kind = "groq"   # the fast one
+credentials = ["env:GROQ_KEY"]
+
+[providers.other]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:9000/v1"
+credentials = ["env:OTHER_KEY"]
+
+# Transcription, fastest first.
+[chains.fast]
+kind = "stt"
+deadline_ms = 30000
+
+# First step.
+[[chains.fast.steps]]
+targets = ["groq/whisper-large-v3-turbo", "other/whisper-1"]
+
+# Second step.
+[[chains.fast.steps]]
+targets = ["groq/whisper-large-v3"]
+
+[server.auth]
+enabled = false
+"#;
+
+fn key(text: &str) -> SecretRef {
+    SecretRef::parse(text).unwrap()
+}
+
+fn edited(changes: &[Change]) -> String {
+    let text = apply(FILE, changes).unwrap();
+    load(&text, "config.toml").expect("the edited file loads");
+    text
+}
+
+#[test]
+fn nothing_changed_gives_the_same_text() {
+    assert_eq!(apply(FILE, &[]).unwrap(), FILE);
+}
+
+#[test]
+fn a_key_is_added_and_removed_and_every_comment_stays() {
+    let text = edited(&[Change::AddKey {
+        service: "groq".into(),
+        key: key("secret:GROQ_KEY_2"),
+    }]);
+    assert!(
+        text.contains(r#"credentials = ["env:GROQ_KEY", "secret:GROQ_KEY_2"]"#),
+        "{text}"
+    );
+    assert!(text.contains("kind = \"groq\"   # the fast one"));
+    assert!(text.contains("# My gateway. Comments stay."));
+    let back = apply(
+        &text,
+        &[Change::RemoveKey {
+            service: "groq".into(),
+            key: key("secret:GROQ_KEY_2"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(back, FILE);
+}
+
+#[test]
+fn a_key_listed_twice_or_not_listed_is_refused() {
+    let twice = apply(
+        FILE,
+        &[Change::AddKey {
+            service: "groq".into(),
+            key: key("env:GROQ_KEY"),
+        }],
+    );
+    assert_eq!(
+        twice.unwrap_err().to_string(),
+        "service `groq` already has the key `env:GROQ_KEY`"
+    );
+    let missing = apply(
+        FILE,
+        &[Change::RemoveKey {
+            service: "groq".into(),
+            key: key("env:NOPE"),
+        }],
+    );
+    assert_eq!(
+        missing.unwrap_err().to_string(),
+        "service `groq` has no key `env:NOPE`"
+    );
+    let no_service = apply(
+        FILE,
+        &[Change::AddKey {
+            service: "nope".into(),
+            key: key("env:NOPE"),
+        }],
+    );
+    assert_eq!(
+        no_service.unwrap_err().to_string(),
+        "there is no service `nope`"
+    );
+}
+
+#[test]
+fn a_new_service_comes_after_the_last_one() {
+    let text = edited(&[Change::AddService {
+        name: "groq_2".into(),
+        kind: "groq".into(),
+        base_url: None,
+        display_name: Some("Groq, second account".into()),
+        key: key("secret:GROQ_2"),
+    }]);
+    let service = text.find("[providers.groq_2]").unwrap();
+    let other = text.find("[providers.other]").unwrap();
+    let chains = text.find("# Transcription, fastest first.").unwrap();
+    assert!(other < service && service < chains, "{text}");
+    assert!(text.contains(
+        "[providers.groq_2]\ndisplay_name = \"Groq, second account\"\nkind = \"groq\"\ncredentials = [\"secret:GROQ_2\"]\n"
+    ), "{text}");
+    let config = load(&text, "config.toml").unwrap();
+    assert_eq!(config.providers["groq_2"].kind, "groq");
+}
+
+#[test]
+fn a_service_is_added_to_a_file_without_any() {
+    let text = apply(
+        "[server]\nlisten = \"127.0.0.1:8080\"\n",
+        &[Change::AddService {
+            name: "groq".into(),
+            kind: "groq".into(),
+            base_url: None,
+            display_name: None,
+            key: key("env:GROQ_KEY"),
+        }],
+    )
+    .unwrap();
+    let config = load(&text, "config.toml").unwrap();
+    assert_eq!(
+        config.providers["groq"].credentials,
+        vec![key("env:GROQ_KEY")]
+    );
+}
+
+#[test]
+fn a_service_that_exists_is_not_added_again_and_one_is_removed() {
+    let again = apply(
+        FILE,
+        &[Change::AddService {
+            name: "groq".into(),
+            kind: "groq".into(),
+            base_url: None,
+            display_name: None,
+            key: key("env:X"),
+        }],
+    );
+    assert_eq!(
+        again.unwrap_err().to_string(),
+        "there is already a service `groq`"
+    );
+    let text = apply(
+        FILE,
+        &[Change::RemoveService {
+            name: "other".into(),
+        }],
+    )
+    .unwrap();
+    assert!(!text.contains("[providers.other]"));
+    assert!(text.contains("[providers.groq]"));
+}
+
+#[test]
+fn display_names_are_set_and_removed() {
+    let text = edited(&[
+        Change::ServiceDisplayName {
+            service: "groq".into(),
+            display_name: Some("Groq \"work\"".into()),
+        },
+        Change::RouteDisplayName {
+            route: "fast".into(),
+            display_name: Some("Fast transcription".into()),
+        },
+    ]);
+    let config = load(&text, "config.toml").unwrap();
+    assert_eq!(
+        config.providers["groq"].display_name.as_deref(),
+        Some("Groq \"work\"")
+    );
+    let back = apply(
+        &text,
+        &[
+            Change::ServiceDisplayName {
+                service: "groq".into(),
+                display_name: Some("  ".into()),
+            },
+            Change::RouteDisplayName {
+                route: "fast".into(),
+                display_name: None,
+            },
+        ],
+    )
+    .unwrap();
+    assert_eq!(back, FILE);
+}
+
+#[test]
+fn steps_move_with_their_comments() {
+    let text = edited(&[Change::MoveStep {
+        route: "fast".into(),
+        from: 1,
+        to: 0,
+    }]);
+    let second = text
+        .find("# Second step.\n[[chains.fast.steps]]\ntargets = [\"groq/whisper-large-v3\"]")
+        .unwrap();
+    let first = text.find("# First step.").unwrap();
+    assert!(second < first, "{text}");
+    let back = apply(
+        &text,
+        &[Change::MoveStep {
+            route: "fast".into(),
+            from: 1,
+            to: 0,
+        }],
+    )
+    .unwrap();
+    assert_eq!(back, FILE);
+}
+
+#[test]
+fn targets_move_within_a_step() {
+    let text = edited(&[Change::MoveTarget {
+        route: "fast".into(),
+        step: 0,
+        from: 1,
+        to: 0,
+    }]);
+    assert!(
+        text.contains(r#"targets = ["other/whisper-1", "groq/whisper-large-v3-turbo"]"#),
+        "{text}"
+    );
+    let out = apply(
+        FILE,
+        &[Change::MoveTarget {
+            route: "fast".into(),
+            step: 1,
+            from: 0,
+            to: 1,
+        }],
+    );
+    assert_eq!(
+        out.unwrap_err().to_string(),
+        "step 2 of route `fast` has no target 2"
+    );
+    let no_step = apply(
+        FILE,
+        &[Change::MoveStep {
+            route: "fast".into(),
+            from: 0,
+            to: 2,
+        }],
+    );
+    assert_eq!(
+        no_step.unwrap_err().to_string(),
+        "route `fast` has 2 steps, so it has no step 3"
+    );
+}
+
+#[test]
+fn inline_steps_move_too() {
+    let file = "[providers.groq]\nkind = \"groq\"\ncredentials = [\"env:K\"]\n\n[chains.a]\nkind = \"stt\"\ndeadline_ms = 30000\nsteps = [{ targets = [\"groq/whisper-large-v3\"] }, { targets = [\"groq/whisper-large-v3-turbo\"] }]\n";
+    let text = apply(
+        file,
+        &[Change::MoveStep {
+            route: "a".into(),
+            from: 0,
+            to: 1,
+        }],
+    )
+    .unwrap();
+    let config = load(&text, "config.toml").unwrap();
+    let first = &config.chains["a"].steps[0].targets[0];
+    assert_eq!(first.model, "whisper-large-v3-turbo");
+}
+
+#[test]
+fn a_switch_is_written_in_the_route_or_in_its_own_table() {
+    let text = edited(&[Change::Switch {
+        route: "fast".into(),
+        switch: RouteSwitch::Retry,
+        on: false,
+    }]);
+    assert!(
+        text.contains("deadline_ms = 30000\nretry.enabled = false\n"),
+        "{text}"
+    );
+    let config = load(&text, "config.toml").unwrap();
+    assert!(!config.effective("fast").unwrap().retry.enabled);
+    let file =
+        "[chains.a]\nkind = \"stt\"\nsteps = []\n\n[chains.a.health]\nenabled = true # keep\n";
+    let text = apply(
+        file,
+        &[Change::Switch {
+            route: "a".into(),
+            switch: RouteSwitch::Health,
+            on: false,
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        text,
+        "[chains.a]\nkind = \"stt\"\nsteps = []\n\n[chains.a.health]\nenabled = false # keep\n"
+    );
+}
+
+#[test]
+fn a_file_that_is_not_toml_or_a_route_that_does_not_exist_is_refused() {
+    assert_eq!(
+        apply("[oops", &[]).unwrap_err().to_string(),
+        "the configuration is not TOML"
+    );
+    let out = apply(
+        FILE,
+        &[Change::RouteDisplayName {
+            route: "slow".into(),
+            display_name: None,
+        }],
+    );
+    assert_eq!(out.unwrap_err().to_string(), "there is no route `slow`");
+}
+
+#[test]
+fn a_change_has_a_kind_and_its_debug_shows_no_name() {
+    let change = Change::AddKey {
+        service: "groq".into(),
+        key: key("secret:PRIVATE_NAME"),
+    };
+    assert_eq!(change.kind(), "add_key");
+    assert_eq!(format!("{change:?}"), "add_key");
+}

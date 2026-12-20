@@ -16,6 +16,7 @@ workspace = true
 web-ui = ["dep:rust-embed"]
 
 [dependencies]
+arc-swap.workspace = true
 argon2.workspace = true
 axum.workspace = true
 bytes.workspace = true

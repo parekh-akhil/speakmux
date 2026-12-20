@@ -161,6 +161,14 @@ pub fn sides(kind: &str) -> Option<Sides> {
     Some(found.sides)
 }
 
+/// Whether `kind` needs a `base_url` (`true`) or has a fixed address
+/// (`false`), or `None` when no adapter has that kind.
+#[must_use]
+pub fn needs_base_url(kind: &str) -> Option<bool> {
+    let found = TABLE.iter().find(|known| known.name == kind)?;
+    Some(matches!(found.builder, Builder::AtBaseUrl(_)))
+}
+
 /// One built provider: what it can do, each side behind the trait the
 /// routing code calls. A side the adapter does not serve is `None`.
 ///
@@ -298,4 +306,47 @@ fn unknown_kind(kind: &str) -> RegistryError {
         )
     };
     RegistryError::new(RegistryErrorKind::UnknownKind, message)
+}
+
+/// What a test of a key found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyTest {
+    /// The provider accepted the key.
+    Works,
+    /// The provider rejected the key; its message, which holds no key.
+    Rejected(String),
+    /// The call did not say whether the key works: the provider could not
+    /// be reached, or answered with another error. Its message.
+    Unknown(String),
+    /// The kind has no call that tests a key without a cost.
+    NotOffered,
+}
+
+/// Tests `credential` for an entry of `kind` at `base_url` with a call
+/// that costs nothing, such as the list of models; never a paid call.
+///
+/// # Errors
+///
+/// What [`build`] refuses of the kind and base URL.
+pub async fn test_key(
+    kind: &str,
+    base_url: Option<&Url>,
+    credential: speakmux_core::speech::Credential,
+) -> Result<KeyTest, RegistryError> {
+    let http = speakmux_core::speech::http_client()
+        .map_err(|error| RegistryError::new(RegistryErrorKind::HttpClient, error.to_string()))?;
+    let built = build(kind, base_url, ProviderContext::new(http, credential))?;
+    let checked = match (&built.stt, &built.tts) {
+        (Some(stt), _) => stt.check_key().await,
+        (None, Some(tts)) => tts.check_key().await,
+        (None, None) => None,
+    };
+    Ok(match checked {
+        None => KeyTest::NotOffered,
+        Some(Ok(())) => KeyTest::Works,
+        Some(Err(error)) if error.kind() == speakmux_core::speech::ErrorKind::Auth => {
+            KeyTest::Rejected(error.to_string())
+        }
+        Some(Err(error)) => KeyTest::Unknown(error.to_string()),
+    })
 }

@@ -159,7 +159,12 @@ impl WithAdmin {
         let allow_remote = checked.config().admin.allow_remote;
         let opened =
             speakmux_server::admin::Admin::open(store, allow_remote, Some(config.clone())).unwrap();
-        let state = checked.with_admin(opened.admin).ready().await.unwrap();
+        let state = checked
+            .with_admin(opened.admin)
+            .reloads_with(std::sync::Arc::new(env.clone()))
+            .ready()
+            .await
+            .unwrap();
         let server = Running::serve(&state, app(state.clone())).await;
         Self {
             server,

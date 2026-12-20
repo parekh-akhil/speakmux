@@ -4,12 +4,13 @@
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 
-use speakmux_core::config::ProcessEnv;
+use speakmux_core::config::{ProcessEnv, WithSecrets};
 use speakmux_server::admin::{Admin, Opened, setup_link};
 use speakmux_server::{ConfigFile, ServeError, check, serve_checked};
 
-use crate::check_config::read;
+use crate::check_config::{read, secrets};
 use crate::store;
 
 /// The exit code of a process ended by a second Ctrl+C: 128 plus the number
@@ -41,7 +42,12 @@ pub fn run(path: &Path) -> ExitCode {
 /// is opened, and while no admin password is set the setup link is
 /// printed to standard error.
 fn serve_text(text: &str, path: &Path, file: &str) -> Result<(), Vec<String>> {
-    let checked = check(ConfigFile { text, name: file }, &ProcessEnv).map_err(lines)?;
+    let secrets = secrets(path)?;
+    let env = WithSecrets {
+        env: &ProcessEnv,
+        secrets: &secrets,
+    };
+    let checked = check(ConfigFile { text, name: file }, &env).map_err(lines)?;
     let config = checked.config();
     let store = store::open(config, path, file).map_err(|problem| vec![problem])?;
     let Opened { admin, setup_code } =
@@ -64,7 +70,10 @@ fn serve_text(text: &str, path: &Path, file: &str) -> Result<(), Vec<String>> {
     // log then goes there.
     let _ = tracing_subscriber::fmt().with_writer(io::stderr).try_init();
     runtime
-        .block_on(serve_checked(checked.with_admin(admin), ctrl_c()))
+        .block_on(serve_checked(
+            checked.with_admin(admin).reloads_with(Arc::new(ProcessEnv)),
+            ctrl_c(),
+        ))
         .map_err(lines)
 }
 

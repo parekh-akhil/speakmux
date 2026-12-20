@@ -38,6 +38,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The configuration file: its version, whether it is applied and whether
+         *     the page may change it.
+         */
+        get: operations["config_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/config/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes a batch of changes, saves them and applies them. */
+        post: operations["save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/config/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reloads the configuration file, after a hand edit: checked and built as
+         *     `serve` does, and applied only when it has no problem.
+         */
+        post: operations["reload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/config/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goes back to the version of the file before the last save or undo. */
+        post: operations["undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/health": {
         parameters: {
             query?: never;
@@ -47,6 +121,43 @@ export interface paths {
         };
         /** The health of the targets of every route, as the routes see it now. */
         get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/keys/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tests a key with a call that costs nothing, such as the list of models.
+         *     The result of a saved key is kept, and the page shows it with the key.
+         */
+        post: operations["test_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The kinds of service the gateway can add. */
+        get: operations["kinds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -335,12 +446,133 @@ export interface components {
              */
             status: number;
         };
+        /** @description What a save, a reload or an undo applied. */
+        Applied: {
+            /** @description How many earlier versions Undo can go back to. */
+            backups: number;
+            /**
+             * @description Settings that changed but take effect only when the gateway is
+             *     restarted, such as `listen`.
+             */
+            restart_needed: string[];
+            /** @description The version of the file now. */
+            version: string;
+        };
+        /** @description One change. */
+        ChangeBody: {
+            /** @description Its address, for a kind that needs one. */
+            base_url?: string | null;
+            /** @description The name the page shows. */
+            display_name?: string | null;
+            /** @description Its key. */
+            key: components["schemas"]["KeyBody"];
+            /** @description Its kind, one of `GET /kinds`. */
+            kind: string;
+            /** @description Its name in the file: letters, digits, `_` and `-`. */
+            name: string;
+            /** @enum {string} */
+            op: "add_service";
+        } | {
+            /** @description The service. */
+            name: string;
+            /** @enum {string} */
+            op: "remove_service";
+        } | {
+            /** @description The key. */
+            key: components["schemas"]["KeyBody"];
+            /** @enum {string} */
+            op: "add_key";
+            /** @description The service. */
+            service: string;
+        } | {
+            /** @description The key, `env:NAME` or `secret:NAME`. */
+            key: string;
+            /** @enum {string} */
+            op: "remove_key";
+            /** @description The service. */
+            service: string;
+        } | {
+            /** @description The name, or none to remove it. */
+            display_name?: string | null;
+            /** @enum {string} */
+            op: "service_display_name";
+            /** @description The service. */
+            service: string;
+        } | {
+            /** @description The name, or none to remove it. */
+            display_name?: string | null;
+            /** @enum {string} */
+            op: "route_display_name";
+            /** @description The route. */
+            route: string;
+        } | {
+            /** @description Where the step is, from 0. */
+            from: number;
+            /** @enum {string} */
+            op: "move_step";
+            /** @description The route. */
+            route: string;
+            /** @description Where it goes, from 0. */
+            to: number;
+        } | {
+            /** @description Where the target is, from 0. */
+            from: number;
+            /** @enum {string} */
+            op: "move_target";
+            /** @description The route. */
+            route: string;
+            /** @description The step, from 0. */
+            step: number;
+            /** @description Where it goes, from 0. */
+            to: number;
+        } | {
+            /** @description On or off. */
+            on: boolean;
+            /** @enum {string} */
+            op: "switch";
+            /** @description The route. */
+            route: string;
+            /** @description `retry`, `fallback` or `health`. */
+            switch: components["schemas"]["SwitchName"];
+        };
+        /** @description A batch of changes, made in order, saved and applied together. */
+        Changes: {
+            /** @description The changes. */
+            changes: components["schemas"]["ChangeBody"][];
+            /** @description The version of the file the changes start from. */
+            version: string;
+        };
         /** @description One step of setting the gateway up. */
         ChecklistStep: {
             /** @description Whether it is done. */
             done: boolean;
             /** @description Which step: `add_service`, `add_route` or `protect_gateway`. */
             id: string;
+        };
+        /** @description The configuration file as the page may change it. */
+        ConfigState: {
+            /**
+             * @description Whether the gateway runs the file as it is on disk now. After a hand
+             *     edit it does not, until the file is reloaded.
+             */
+            applied: boolean;
+            /** @description How many earlier versions Undo can go back to. */
+            backups: number;
+            /**
+             * @description Whether the page may change settings: the gateway runs from a file
+             *     it can reload.
+             */
+            can_change: boolean;
+            /** @description The file, as the gateway was started with it. */
+            file: string;
+            /**
+             * @description The version of the settings the gateway runs, which the page shows:
+             *     what a change names, so that a change is refused while the file
+             *     holds a hand edit the gateway does not run yet.
+             */
+            running_version: string;
+            /** @description The version of the file on disk now. */
+            version?: string | null;
         };
         /** @description The health of the targets of every route. */
         Health: {
@@ -355,6 +587,85 @@ export interface components {
              *     resting.
              */
             routes: components["schemas"]["RouteHealth"][];
+        };
+        /** @description A key, as the page gives it. */
+        KeyBody: {
+            /** @description An environment variable the gateway reads, `env:NAME`. */
+            env: string;
+        } | {
+            /** @description A key already in the secrets file, `secret:NAME`. */
+            secret: string;
+        } | {
+            /**
+             * @description A key pasted on the page, to be kept in the secrets file under
+             *     `name`.
+             */
+            new_secret: {
+                /**
+                 * @description Its name in the secrets file: letters, digits and `_`, not
+                 *     starting with a digit.
+                 */
+                name: string;
+                /** @description The key. It is never sent back. */
+                value: string;
+            };
+        };
+        /** @description The last test of a key. */
+        KeyTestNote: {
+            /** @description The provider's message, which holds no key. */
+            message?: string | null;
+            /** @description `works`, `rejected`, `unknown` or `not_offered`. */
+            result: string;
+            /**
+             * Format: int64
+             * @description When, in seconds since 1970.
+             */
+            tested_at: number;
+        };
+        /** @description What a test of a key found. */
+        KeyTested: {
+            /** @description The provider's message, which holds no key. */
+            message?: string | null;
+            /**
+             * @description `works`, `rejected`, `unknown` (the test could not tell) or
+             *     `not_offered` (the service has no test that costs nothing).
+             */
+            result: string;
+            /**
+             * Format: int64
+             * @description When it was tested, in seconds since 1970.
+             */
+            tested_at: number;
+        };
+        /**
+         * @description A key to test: one of a service, by its reference, or one not saved
+         *     yet, with the kind and address it is for.
+         */
+        KeyToTest: {
+            /** @description The key, `env:NAME` or `secret:NAME`. */
+            key: string;
+            /** @description The service. */
+            service: string;
+        } | {
+            /** @description The address, for a kind that needs one. */
+            base_url?: string | null;
+            /** @description The key. */
+            key: components["schemas"]["KeyBody"];
+            /** @description The kind of service. */
+            kind: string;
+        };
+        /** @description A kind of service the gateway can add. */
+        Kind: {
+            /** @description The kind, as `kind` writes it. */
+            kind: string;
+            /** @description Its name, from its manifest. */
+            name: string;
+            /** @description Whether it needs a `base_url`. */
+            needs_base_url: boolean;
+            /** @description Whether it serves speech to text. */
+            stt: boolean;
+            /** @description Whether it serves text to speech. */
+            tts: boolean;
         };
         /** @description One problem of the file. */
         ProblemItem: {
@@ -373,8 +684,8 @@ export interface components {
         /** @description The problems of the configuration file as it is now. */
         Problems: {
             /**
-             * @description Whether the file differs from the one the gateway runs with: a
-             *     change takes effect after a restart.
+             * @description Whether the file differs from the one the gateway runs with: Reload
+             *     from file applies it.
              */
             changed: boolean;
             /** @description The file, as the gateway was started with it. */
@@ -385,8 +696,9 @@ export interface components {
              */
             problems: components["schemas"]["ProblemItem"][];
             /**
-             * @description The environment variables of keys that the file names and this
-             *     process does not have.
+             * @description The keys that the file names and the gateway does not have: the
+             *     name of an environment variable, or `secret:NAME` for a key missing
+             *     from the secrets file.
              */
             unset: string[];
             /** @description What is valid and may still be a mistake. */
@@ -441,8 +753,11 @@ export interface components {
             base_url?: string | null;
             /** @description The name the page shows, when the file gives one. */
             display_name?: string | null;
-            /** @description Its keys, each by the name of its environment variable. */
-            keys: string[];
+            /**
+             * @description Its keys: those it uses, in the order they are tried, then those
+             *     turned off on the page.
+             */
+            keys: components["schemas"]["ServiceKey"][];
             /** @description Which adapter serves it, such as `groq` or `openai_compatible`. */
             kind: string;
             /** @description The models a request may name directly, as `name/model`. */
@@ -454,6 +769,33 @@ export interface components {
              *     `latency`.
              */
             strategy: string;
+        };
+        /** @description A key of a service. Never the key itself. */
+        ServiceKey: {
+            /**
+             * Format: int64
+             * @description When it was added on the page, in seconds since 1970.
+             */
+            added_at?: number | null;
+            /** @description How the configuration names it: `env:NAME` or `secret:NAME`. */
+            key: string;
+            /** @description Its last four characters, for a key of at least 12. */
+            last_four?: string | null;
+            /**
+             * @description The name of its environment variable or of its key in the secrets
+             *     file.
+             */
+            name: string;
+            /**
+             * @description Whether the service uses it. A key turned off on the page is listed
+             *     until it is removed from the secrets file.
+             */
+            on: boolean;
+            /** @description Whether the gateway has its value. */
+            set: boolean;
+            /** @description `env` for an environment variable, `secret` for the secrets file. */
+            source: string;
+            test?: components["schemas"]["KeyTestNote"] | null;
         };
         /** @description A model a service serves directly. */
         ServiceModel: {
@@ -506,6 +848,11 @@ export interface components {
             /** @description The version of speakmux. */
             version: string;
         };
+        /**
+         * @description A switch of a route.
+         * @enum {string}
+         */
+        SwitchName: "retry" | "fallback" | "health";
         /** @description The health of one target: one key of one `service/model`. */
         TargetHealth: {
             /** @description While resting: why, `quota`, `rejected_key` or `failures`. */
@@ -523,6 +870,11 @@ export interface components {
              * @description While resting: until when, in seconds since 1970.
              */
             until?: number | null;
+        };
+        /** @description The version an undo starts from. */
+        Undo: {
+            /** @description The version of the file now. */
+            version: string;
         };
         /** @description The sums of a range. */
         Usage: {
@@ -717,6 +1069,143 @@ export interface operations {
             };
         };
     };
+    config_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The configuration file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigState"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Changes"];
+            };
+        };
+        responses: {
+            /** @description Saved and applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description The file changed since the page read it (`config_changed`), or the gateway cannot reload (`not_reloadable`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A change finds nothing to change (`invalid_change`), or the result has problems (`config_has_problems`); nothing was written */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reloaded and applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description The gateway cannot reload (`not_reloadable`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file has problems (`config_has_problems`); nothing changed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Undo"];
+            };
+        };
+        responses: {
+            /** @description Gone back and applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description There is no earlier version (`no_backup`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file changed since the page read it (`config_changed`), or the gateway cannot reload (`not_reloadable`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The earlier version has problems now (`config_has_problems`); nothing changed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -733,6 +1222,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    test_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyToTest"];
+            };
+        };
+        responses: {
+            /** @description What the test found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyTested"];
+                };
+            };
+            /** @description No such service or key, or a key that is not set (`invalid_change`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    kinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every kind, in the order of their names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Kind"][];
                 };
             };
         };
@@ -786,7 +1326,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every service, in the order of their names */
+            /** @description Every service, in the order of their names, with its keys */
             200: {
                 headers: {
                     [name: string]: unknown;

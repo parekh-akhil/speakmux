@@ -1,10 +1,11 @@
 # speakmux web
 
-The web page of speakmux: a place to try the gateway by hand, and later its dashboard and settings.
+The web page of speakmux: a place to try the gateway by hand, see what it did, and change its settings.
 The gateway serves it at its own address, so opening `http://127.0.0.1:8080` in a browser shows it.
 It asks for the admin password first. Its pages: **Home**, **Speak** (text to speech), **Listen**
-(speech to text), **Activity** (each request kept), **Usage** (the sums and estimated costs), and,
-read-only for now, **Services**, **Routes** and **Health check**.
+(speech to text), **Activity** (each request kept), **Usage** (the sums and estimated costs),
+**Services** and **Routes** (added to and changed without a restart, with Undo), and **Health
+check**.
 
 [Decision record 0009](../docs/adr/0009-web-app-and-admin-api.md) explains the choices, and
 [the milestone 4 plan](../docs/plans/2026-12-19-m4-web-app-and-admin-api.md) lists what comes next.
@@ -109,7 +110,9 @@ The tests run the real gateway binary, with this page built in, in front of a sm
 (`e2e/fake-provider.mjs`), so no test needs a key or calls a real service. Each run starts the
 gateway with a fresh store (`e2e/speakmux.db`, not committed) and a known admin password, set with
 `speakmux admin reset-password`; the project `admin-session` signs in once and the other tests start
-from its cookie. Build both first:
+from its cookie. The tests that change settings run in Chromium only, against a second gateway on
+port 18082 that runs from a copy of the settings in `e2e/settings/` (not committed), so no other
+test sees their changes. Build both first:
 
 ```sh
 npm run build

@@ -7,7 +7,8 @@
 //! ([`Store::password`], [`Store::set_password`]), the admin's sessions,
 //! each by the hash of its identifier, never the identifier itself
 //! ([`Store::create_session`], [`Store::session`]), and the usage log of
-//! speech requests ([`usage`]).
+//! speech requests ([`usage`]), and what the web page knows of each key,
+//! never the key itself ([`Store::keys`]).
 //!
 //! Every call is synchronous and may wait for the disk; an async caller
 //! runs it on a blocking thread. One [`Store`] may be shared by many
@@ -16,6 +17,7 @@
 //! Times are whole seconds since 1970, given by the caller, so that a test
 //! can set the clock.
 
+mod keys;
 mod migrations;
 mod open;
 mod sessions;
@@ -26,6 +28,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+pub use keys::{KeyNote, Test};
 pub use sessions::{SESSION_HASH_BYTES, Session, SessionLimits};
 
 /// Why a call to the store failed.
@@ -139,6 +142,6 @@ impl Store {
 
 /// `now` as SQLite stores a whole number. A time past the year 292 billion
 /// is held at the largest one.
-fn seconds(now: u64) -> i64 {
+pub(crate) fn seconds(now: u64) -> i64 {
     i64::try_from(now).unwrap_or(i64::MAX)
 }

@@ -150,6 +150,131 @@
         }
       }
     },
+    "/admin/api/config": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "The configuration file: its version, whether it is applied and whether\nthe page may change it.",
+        "operationId": "config_state",
+        "responses": {
+          "200": {
+            "description": "The configuration file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/config/changes": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Makes a batch of changes, saves them and applies them.",
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Changes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved and applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Applied"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The file changed since the page read it (`config_changed`), or the gateway cannot reload (`not_reloadable`)"
+          },
+          "422": {
+            "description": "A change finds nothing to change (`invalid_change`), or the result has problems (`config_has_problems`); nothing was written"
+          }
+        }
+      }
+    },
+    "/admin/api/config/reload": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Reloads the configuration file, after a hand edit: checked and built as\n`serve` does, and applied only when it has no problem.",
+        "operationId": "reload",
+        "responses": {
+          "200": {
+            "description": "Reloaded and applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Applied"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The gateway cannot reload (`not_reloadable`)"
+          },
+          "422": {
+            "description": "The file has problems (`config_has_problems`); nothing changed"
+          }
+        }
+      }
+    },
+    "/admin/api/config/undo": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Goes back to the version of the file before the last save or undo.",
+        "operationId": "undo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Undo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Gone back and applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Applied"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no earlier version (`no_backup`)"
+          },
+          "409": {
+            "description": "The file changed since the page read it (`config_changed`), or the gateway cannot reload (`not_reloadable`)"
+          },
+          "422": {
+            "description": "The earlier version has problems now (`config_has_problems`); nothing changed"
+          }
+        }
+      }
+    },
     "/admin/api/health": {
       "get": {
         "tags": [
@@ -164,6 +289,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/keys/test": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Tests a key with a call that costs nothing, such as the list of models.\nThe result of a saved key is kept, and the page shows it with the key.",
+        "operationId": "test_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyToTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the test found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyTested"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No such service or key, or a key that is not set (`invalid_change`)"
+          }
+        }
+      }
+    },
+    "/admin/api/kinds": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "The kinds of service the gateway can add.",
+        "operationId": "kinds",
+        "responses": {
+          "200": {
+            "description": "Every kind, in the order of their names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Kind"
+                  }
                 }
               }
             }
@@ -225,7 +408,7 @@
         "operationId": "services",
         "responses": {
           "200": {
-            "description": "Every service, in the order of their names",
+            "description": "Every service, in the order of their names, with its keys",
             "content": {
               "application/json": {
                 "schema": {
@@ -686,6 +869,327 @@
           }
         }
       },
+      "Applied": {
+        "type": "object",
+        "description": "What a save, a reload or an undo applied.",
+        "required": [
+          "version",
+          "restart_needed",
+          "backups"
+        ],
+        "properties": {
+          "backups": {
+            "type": "integer",
+            "description": "How many earlier versions Undo can go back to.",
+            "minimum": 0
+          },
+          "restart_needed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings that changed but take effect only when the gateway is\nrestarted, such as `listen`."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the file now."
+          }
+        }
+      },
+      "ChangeBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Adds a service with one key.",
+            "required": [
+              "name",
+              "kind",
+              "key",
+              "op"
+            ],
+            "properties": {
+              "base_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Its address, for a kind that needs one."
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name the page shows."
+              },
+              "key": {
+                "$ref": "#/components/schemas/KeyBody",
+                "description": "Its key."
+              },
+              "kind": {
+                "type": "string",
+                "description": "Its kind, one of `GET /kinds`."
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name in the file: letters, digits, `_` and `-`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_service"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Removes a service.",
+            "required": [
+              "name",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The service."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "remove_service"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Adds a key to a service, or turns on one that was turned off.",
+            "required": [
+              "service",
+              "key",
+              "op"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/components/schemas/KeyBody",
+                "description": "The key."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_key"
+                ]
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turns a key off: it leaves the service's list. A key of the secrets\nfile stays there.",
+            "required": [
+              "service",
+              "key",
+              "op"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key, `env:NAME` or `secret:NAME`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "remove_key"
+                ]
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets or removes the name the page shows for a service.",
+            "required": [
+              "service",
+              "op"
+            ],
+            "properties": {
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name, or none to remove it."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "service_display_name"
+                ]
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets or removes the name the page shows for a route.",
+            "required": [
+              "route",
+              "op"
+            ],
+            "properties": {
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name, or none to remove it."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "route_display_name"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Moves a step of a route.",
+            "required": [
+              "route",
+              "from",
+              "to",
+              "op"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer",
+                "description": "Where the step is, from 0.",
+                "minimum": 0
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "move_step"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              },
+              "to": {
+                "type": "integer",
+                "description": "Where it goes, from 0.",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Moves a target within a step.",
+            "required": [
+              "route",
+              "step",
+              "from",
+              "to",
+              "op"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer",
+                "description": "Where the target is, from 0.",
+                "minimum": 0
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "move_target"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              },
+              "step": {
+                "type": "integer",
+                "description": "The step, from 0.",
+                "minimum": 0
+              },
+              "to": {
+                "type": "integer",
+                "description": "Where it goes, from 0.",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turns a switch of a route on or off.",
+            "required": [
+              "route",
+              "switch",
+              "on",
+              "op"
+            ],
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "On or off."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "switch"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              },
+              "switch": {
+                "$ref": "#/components/schemas/SwitchName",
+                "description": "`retry`, `fallback` or `health`."
+              }
+            }
+          }
+        ],
+        "description": "One change."
+      },
+      "Changes": {
+        "type": "object",
+        "description": "A batch of changes, made in order, saved and applied together.",
+        "required": [
+          "version",
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeBody"
+            },
+            "description": "The changes."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the file the changes start from."
+          }
+        }
+      },
       "ChecklistStep": {
         "type": "object",
         "description": "One step of setting the gateway up.",
@@ -701,6 +1205,47 @@
           "id": {
             "type": "string",
             "description": "Which step: `add_service`, `add_route` or `protect_gateway`."
+          }
+        }
+      },
+      "ConfigState": {
+        "type": "object",
+        "description": "The configuration file as the page may change it.",
+        "required": [
+          "file",
+          "running_version",
+          "applied",
+          "can_change",
+          "backups"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "Whether the gateway runs the file as it is on disk now. After a hand\nedit it does not, until the file is reloaded."
+          },
+          "backups": {
+            "type": "integer",
+            "description": "How many earlier versions Undo can go back to.",
+            "minimum": 0
+          },
+          "can_change": {
+            "type": "boolean",
+            "description": "Whether the page may change settings: the gateway runs from a file\nit can reload."
+          },
+          "file": {
+            "type": "string",
+            "description": "The file, as the gateway was started with it."
+          },
+          "running_version": {
+            "type": "string",
+            "description": "The version of the settings the gateway runs, which the page shows:\nwhat a change names, so that a change is refused while the file\nholds a hand edit the gateway does not run yet."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version of the file on disk now."
           }
         }
       },
@@ -724,6 +1269,199 @@
               "$ref": "#/components/schemas/RouteHealth"
             },
             "description": "Each route with its targets, the routes of the file first, then the\n`service/model` names a request may use directly that have a target\nresting."
+          }
+        }
+      },
+      "KeyBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "An environment variable the gateway reads, `env:NAME`.",
+            "required": [
+              "env"
+            ],
+            "properties": {
+              "env": {
+                "type": "string",
+                "description": "An environment variable the gateway reads, `env:NAME`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A key already in the secrets file, `secret:NAME`.",
+            "required": [
+              "secret"
+            ],
+            "properties": {
+              "secret": {
+                "type": "string",
+                "description": "A key already in the secrets file, `secret:NAME`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A key pasted on the page, to be kept in the secrets file under\n`name`.",
+            "required": [
+              "new_secret"
+            ],
+            "properties": {
+              "new_secret": {
+                "type": "object",
+                "description": "A key pasted on the page, to be kept in the secrets file under\n`name`.",
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Its name in the secrets file: letters, digits and `_`, not\nstarting with a digit."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "The key. It is never sent back."
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "A key, as the page gives it."
+      },
+      "KeyTestNote": {
+        "type": "object",
+        "description": "The last test of a key.",
+        "required": [
+          "result",
+          "tested_at"
+        ],
+        "properties": {
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider's message, which holds no key."
+          },
+          "result": {
+            "type": "string",
+            "description": "`works`, `rejected`, `unknown` or `not_offered`."
+          },
+          "tested_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When, in seconds since 1970.",
+            "minimum": 0
+          }
+        }
+      },
+      "KeyTested": {
+        "type": "object",
+        "description": "What a test of a key found.",
+        "required": [
+          "result",
+          "tested_at"
+        ],
+        "properties": {
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider's message, which holds no key."
+          },
+          "result": {
+            "type": "string",
+            "description": "`works`, `rejected`, `unknown` (the test could not tell) or\n`not_offered` (the service has no test that costs nothing)."
+          },
+          "tested_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it was tested, in seconds since 1970.",
+            "minimum": 0
+          }
+        }
+      },
+      "KeyToTest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A key of a service, on or off.",
+            "required": [
+              "service",
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key, `env:NAME` or `secret:NAME`."
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A key not saved yet.",
+            "required": [
+              "kind",
+              "key"
+            ],
+            "properties": {
+              "base_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The address, for a kind that needs one."
+              },
+              "key": {
+                "$ref": "#/components/schemas/KeyBody",
+                "description": "The key."
+              },
+              "kind": {
+                "type": "string",
+                "description": "The kind of service."
+              }
+            }
+          }
+        ],
+        "description": "A key to test: one of a service, by its reference, or one not saved\nyet, with the kind and address it is for."
+      },
+      "Kind": {
+        "type": "object",
+        "description": "A kind of service the gateway can add.",
+        "required": [
+          "kind",
+          "name",
+          "needs_base_url",
+          "stt",
+          "tts"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "The kind, as `kind` writes it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, from its manifest."
+          },
+          "needs_base_url": {
+            "type": "boolean",
+            "description": "Whether it needs a `base_url`."
+          },
+          "stt": {
+            "type": "boolean",
+            "description": "Whether it serves speech to text."
+          },
+          "tts": {
+            "type": "boolean",
+            "description": "Whether it serves text to speech."
           }
         }
       },
@@ -774,7 +1512,7 @@
         "properties": {
           "changed": {
             "type": "boolean",
-            "description": "Whether the file differs from the one the gateway runs with: a\nchange takes effect after a restart."
+            "description": "Whether the file differs from the one the gateway runs with: Reload\nfrom file applies it."
           },
           "file": {
             "type": "string",
@@ -792,7 +1530,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The environment variables of keys that the file names and this\nprocess does not have."
+            "description": "The keys that the file names and the gateway does not have: the\nname of an environment variable, or `secret:NAME` for a key missing\nfrom the secrets file."
           },
           "warnings": {
             "type": "array",
@@ -940,9 +1678,9 @@
           "keys": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ServiceKey"
             },
-            "description": "Its keys, each by the name of its environment variable."
+            "description": "Its keys: those it uses, in the order they are tried, then those\nturned off on the page."
           },
           "kind": {
             "type": "string",
@@ -962,6 +1700,66 @@
           "strategy": {
             "type": "string",
             "description": "The order its keys are tried in: `ordered`, `round_robin` or\n`latency`."
+          }
+        }
+      },
+      "ServiceKey": {
+        "type": "object",
+        "description": "A key of a service. Never the key itself.",
+        "required": [
+          "key",
+          "name",
+          "source",
+          "on",
+          "set"
+        ],
+        "properties": {
+          "added_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When it was added on the page, in seconds since 1970.",
+            "minimum": 0
+          },
+          "key": {
+            "type": "string",
+            "description": "How the configuration names it: `env:NAME` or `secret:NAME`."
+          },
+          "last_four": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its last four characters, for a key of at least 12."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of its environment variable or of its key in the secrets\nfile."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether the service uses it. A key turned off on the page is listed\nuntil it is removed from the secrets file."
+          },
+          "set": {
+            "type": "boolean",
+            "description": "Whether the gateway has its value."
+          },
+          "source": {
+            "type": "string",
+            "description": "`env` for an environment variable, `secret` for the secrets file."
+          },
+          "test": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KeyTestNote",
+                "description": "Its last test."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1088,6 +1886,15 @@
           }
         }
       },
+      "SwitchName": {
+        "type": "string",
+        "description": "A switch of a route.",
+        "enum": [
+          "retry",
+          "fallback",
+          "health"
+        ]
+      },
       "TargetHealth": {
         "type": "object",
         "description": "The health of one target: one key of one `service/model`.",
@@ -1129,6 +1936,19 @@
             "format": "int64",
             "description": "While resting: until when, in seconds since 1970.",
             "minimum": 0
+          }
+        }
+      },
+      "Undo": {
+        "type": "object",
+        "description": "The version an undo starts from.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the file now."
           }
         }
       },
@@ -1355,6 +2175,10 @@
     {
       "name": "usage",
       "description": "The speech requests the usage log keeps, and their sums"
+    },
+    {
+      "name": "settings",
+      "description": "Changing the configuration: services, keys and routes, saved to the file and applied without a restart"
     }
   ]
 }

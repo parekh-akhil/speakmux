@@ -121,6 +121,18 @@ pub trait SttProvider: Send + Sync {
     /// cannot be reached, answers too slowly, or returns a response the adapter
     /// cannot read. The error's kind says which.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError>;
+
+    /// Checks the credential with a call that costs nothing, such as a list
+    /// of models: `None` when the provider has no such call, `Ok` when the
+    /// provider accepted the credential.
+    ///
+    /// # Errors
+    ///
+    /// The [`ProviderError`] of the call: of kind `Auth` when the provider
+    /// rejected the credential.
+    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+        None
+    }
 }
 
 #[cfg(test)]

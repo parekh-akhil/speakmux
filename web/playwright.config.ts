@@ -10,7 +10,9 @@ import { ADMIN_PASSWORD, SIGNED_IN } from './e2e/admin';
  *
  * The gateway starts with a fresh store and a known admin password; the
  * `admin-session` project signs in once and the others start from its
- * cookie.
+ * cookie. A second gateway (port 18082) runs from a copy of the same
+ * settings in `e2e/settings/`, for the journey that changes them, so that
+ * no other test sees its changes.
  */
 const bin = process.env.SPEAKMUX_BIN ?? '../target/release/speakmux';
 
@@ -66,6 +68,18 @@ export default defineConfig({
         `${bin} serve --config e2e/gateway.toml`,
       ].join(' && '),
       url: 'http://127.0.0.1:18080/health',
+      env: { SPEAKMUX_E2E_KEY: 'fake', SPEAKMUX_E2E_ADMIN: ADMIN_PASSWORD },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: [
+        'rm -rf e2e/settings',
+        'mkdir -p e2e/settings',
+        'sed -e s/18080/18082/ e2e/gateway.toml > e2e/settings/config.toml',
+        `printf '%s\\n' "$SPEAKMUX_E2E_ADMIN" | ${bin} admin reset-password --config e2e/settings/config.toml`,
+        `${bin} serve --config e2e/settings/config.toml`,
+      ].join(' && '),
+      url: 'http://127.0.0.1:18082/health',
       env: { SPEAKMUX_E2E_KEY: 'fake', SPEAKMUX_E2E_ADMIN: ADMIN_PASSWORD },
       reuseExistingServer: !process.env.CI,
     },

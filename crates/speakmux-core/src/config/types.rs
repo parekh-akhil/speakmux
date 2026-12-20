@@ -46,6 +46,22 @@ pub struct Config {
 }
 
 impl Config {
+    /// Where a key of `earlier`, a provider entry and the place of a
+    /// credential in its list, is in this configuration: `None` when the
+    /// entry is gone, its kind or base URL changed, or it no longer lists
+    /// that reference. What a reload uses to carry health over
+    /// ([`Chain::carry_health_from`](crate::routing::chain::Chain::carry_health_from)).
+    #[must_use]
+    pub fn key_place(&self, earlier: &Self, entry: &str, place: usize) -> Option<usize> {
+        let before = earlier.providers.get(entry)?;
+        let now = self.providers.get(entry)?;
+        if before.kind != now.kind || before.base_url != now.base_url {
+            return None;
+        }
+        let reference = before.credentials.get(place)?;
+        now.credentials.iter().position(|key| key == reference)
+    }
+
     /// The routing sections as they apply to the chain named `chain`: each
     /// field from the chain's own table where the chain sets it, and from the
     /// gateway's section otherwise. `None` when there is no such chain.

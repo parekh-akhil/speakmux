@@ -1,7 +1,8 @@
 //! The admin API of the web page, under `/admin/api/`: setup, sign-in and
 //! sign-out (module `auth`), what the page shows of the running gateway
 //! (module `read`), the requests of the usage log and their sums (module
-//! `usage`), and the playground, which runs Speak and Listen for a
+//! `usage`), changes to the configuration, saved to the file and applied
+//! without a restart (module `config`), and the playground, which runs Speak and Listen for a
 //! signed-in admin: the same handlers as `/v1/audio/speech`,
 //! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
 //! `/admin/api/playground/`. A playground answer with a known price
@@ -26,6 +27,7 @@
 //! endpoint.
 
 mod auth;
+mod config;
 mod error;
 mod guard;
 pub mod password;
@@ -91,6 +93,7 @@ pub const PLAYGROUND_VOICES: &str = "/playground/voices";
         (name = "session", description = "Setup, sign-in and sign-out"),
         (name = "gateway", description = "What the page shows of the running gateway"),
         (name = "usage", description = "The speech requests the usage log keeps, and their sums"),
+        (name = "settings", description = "Changing the configuration: services, keys and routes, saved to the file and applied without a restart"),
     )
 )]
 struct AdminApi;
@@ -112,7 +115,13 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(usage::activity))
         .routes(routes!(usage::activity_detail))
         .routes(routes!(usage::usage))
-        .routes(routes!(usage::usage_csv));
+        .routes(routes!(usage::usage_csv))
+        .routes(routes!(config::config_state))
+        .routes(routes!(config::save))
+        .routes(routes!(config::reload))
+        .routes(routes!(config::undo))
+        .routes(routes!(config::test_key))
+        .routes(routes!(config::kinds));
     let (open, mut api) = OpenApiRouter::with_openapi(AdminApi::openapi())
         .nest(ADMIN_API, open)
         .split_for_parts();

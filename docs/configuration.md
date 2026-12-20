@@ -41,7 +41,7 @@ One table per provider entry. A chain refers to an entry by its name.
 | --- | --- | --- | --- |
 | `kind` | The entry's name | `deepgram`, `gemini`, `groq` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
 | `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini` and `groq`, whose addresses are fixed |
-| `credentials` | None; required | A list of at least one `env:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
+| `credentials` | None; required | A list of at least one `env:NAME` or `secret:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
 | `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini` and `groq`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
@@ -101,9 +101,34 @@ cannot be configured yet.
 
 ## Secrets
 
-A credential is written `env:NAME`. `NAME` is the name of an environment variable: letters, digits
-and `_`, not starting with a digit. The key is the value of that variable in the environment of
-the process that runs the gateway.
+A credential is written `env:NAME` or `secret:NAME`. `NAME` is letters, digits and `_`, not
+starting with a digit. With `env:NAME` the key is the value of the environment variable `NAME` of
+the process that runs the gateway. With `secret:NAME` it is the key `NAME` of the secrets file.
+
+### The secrets file
+
+A key pasted on the web page is kept in `secrets.toml`, next to the configuration file, and the
+configuration names it `secret:NAME`, so that `config.toml` can be shared or committed without
+keys. The file holds one `NAME = "value"` line per key. The gateway writes it with permissions for
+its owner only (mode `0600`) and, on Unix, refuses to start while anyone else may read or change it,
+with the `chmod` that fixes it. On Windows its permissions are not checked. The page never shows a
+key again: it shows the key's name, its last four characters (for a key of 12 or more), when it
+was added, and its last test. A key turned off on the page stays in the file; delete its line by
+hand to remove it.
+
+`speakmux check-config` and `speakmux serve` read the secrets file. A `secret:NAME` the file does
+not have is reported as an unset variable is.
+
+### Changing the file from the web page
+
+The web page changes `config.toml` in place and keeps its comments and layout. Each change is
+checked as `serve` checks the file and applied without a restart, or not written at all. Before it
+writes, the gateway keeps the file as it was in the folder `backups`, next to it, as
+`config-NUMBER.toml`; the last 10 are kept, and Undo on the page goes back one at a time. A change
+starts from the version of the file the gateway runs: when the file was changed by hand and not
+reloaded yet, the change is refused, and the page offers to reload the file first. These settings
+take effect only at the next start: `listen`, `max_connections`, `header_read_timeout_ms`,
+`write_timeout_ms`, `shutdown_grace_ms`, `[admin]`, `[store]` and `retention_days`.
 
 - A key written in the file in place of a reference is refused, and the error does not repeat it.
 - A `base_url` with a user name, a password, a query or a fragment is refused, because any of them
@@ -372,7 +397,7 @@ The keys a client sends as `Authorization: Bearer <key>`.
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`; an IPv4 address written as IPv6, such as `[::ffff:127.0.0.1]`, counts as that IPv4 address (though not every system can listen on such an address: write `127.0.0.1` instead). `0.0.0.0` and `::` are not |
-| `keys` | `[]` | A list of `env:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
+| `keys` | `[]` | A list of `env:NAME` or `secret:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
 
 ```toml
 [server]

@@ -98,6 +98,11 @@ struct TimedWord {
 
 #[async_trait]
 impl SttProvider for OpenAiCompatible {
+    /// Checks the key with the list of models ([`OpenAiCompatible::check_key`]).
+    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+        Some(OpenAiCompatible::check_key(self).await)
+    }
+
     /// Transcribes one clip.
     ///
     /// The clip goes up as the form's `file`, named `audio.<extension>` with

@@ -60,8 +60,19 @@ function initialAdmin() {
         name: 'groq',
         kind: 'groq',
         display_name: 'Groq',
-        base_url: null,
-        keys: ['GROQ_API_KEY'],
+        base_url: null as string | null,
+        keys: [
+          {
+            key: 'env:GROQ_API_KEY',
+            name: 'GROQ_API_KEY',
+            source: 'env',
+            on: true,
+            set: true,
+            last_four: 'k9Qz',
+            added_at: null,
+            test: { result: 'works', message: null, tested_at: 1_766_160_000 },
+          },
+        ] as ServiceKeyShape[],
         strategy: 'ordered',
         models: [
           { id: 'groq/whisper-large-v3-turbo', side: 'stt' },
@@ -209,6 +220,16 @@ function initialAdmin() {
       prices_as_of: '2026-12-11' as string | null,
       dropped: 0,
     },
+    config: {
+      file: '/srv/speakmux/config.toml',
+      version: 'v1',
+      running_version: 'v1',
+      applied: true,
+      can_change: true,
+      backups: 0,
+    },
+    /** Every batch of changes saved, in order. */
+    saved: [] as unknown[][],
     problems: {
       file: '/srv/speakmux/config.toml',
       changed: false,
@@ -219,7 +240,107 @@ function initialAdmin() {
   };
 }
 
+interface ServiceKeyShape {
+  key: string;
+  name: string;
+  source: string;
+  on: boolean;
+  set: boolean;
+  last_four: string | null;
+  added_at: number | null;
+  test: { result: string; message: string | null; tested_at: number } | null;
+}
+
 export let admin = initialAdmin();
+
+/** The answer of a save, undo or reload: a new version, as the gateway gives it. */
+function applied(backups: number) {
+  const number = Number(admin.config.version.slice(1)) + 1;
+  admin.config = {
+    ...admin.config,
+    version: `v${number}`,
+    running_version: `v${number}`,
+    applied: true,
+    backups,
+  };
+  return HttpResponse.json({ version: admin.config.version, restart_needed: [], backups });
+}
+
+/** Makes one change to `admin`, as the gateway would to its file. */
+function make(change: Record<string, unknown>) {
+  const service = admin.services.find((found) => found.name === change.service);
+  const route = admin.routes.find((found) => found.name === change.route);
+  switch (change.op) {
+    case 'add_service': {
+      const key = change.key as Record<string, unknown>;
+      const secret = key.new_secret as { name: string } | undefined;
+      const name = secret?.name ?? (key.env as string);
+      admin.services.push({
+        name: change.name as string,
+        kind: change.kind as string,
+        display_name: (change.display_name as string | null) ?? (change.name as string),
+        base_url: (change.base_url as string | null) ?? null,
+        keys: [
+          {
+            key: `${secret ? 'secret' : 'env'}:${name}`,
+            name,
+            source: secret ? 'secret' : 'env',
+            on: true,
+            set: true,
+            last_four: null,
+            added_at: 1_766_160_000,
+            test: null,
+          },
+        ],
+        strategy: 'ordered',
+        models: [],
+      });
+      break;
+    }
+    case 'add_key': {
+      const key = change.key as Record<string, unknown>;
+      const secret = key.new_secret as { name: string } | undefined;
+      const name = secret?.name ?? (key.secret as string | undefined) ?? (key.env as string);
+      const source = key.env ? 'env' : 'secret';
+      const existing = service?.keys.find((found) => found.name === name);
+      if (existing) existing.on = true;
+      else
+        service?.keys.push({
+          key: `${source}:${name}`,
+          name,
+          source,
+          on: true,
+          set: true,
+          last_four: secret ? 'zq42' : null,
+          added_at: 1_766_160_000,
+          test: null,
+        });
+      break;
+    }
+    case 'remove_key': {
+      const key = service?.keys.find((found) => found.key === change.key);
+      if (key) key.on = false;
+      break;
+    }
+    case 'service_display_name':
+      if (service) service.display_name = change.display_name as string;
+      break;
+    case 'switch':
+      if (route) (route as Record<string, unknown>)[change.switch as string] = change.on;
+      break;
+    case 'move_target': {
+      const targets = route?.steps[change.step as number]?.targets;
+      if (targets) {
+        const [moved] = targets.splice(change.from as number, 1);
+        if (moved) targets.splice(change.to as number, 0, moved);
+      }
+      break;
+    }
+    case 'route_display_name':
+      if (route) route.display_name = change.display_name as string;
+      break;
+  }
+}
 
 export function resetAdmin() {
   admin = initialAdmin();
@@ -258,6 +379,78 @@ const handlers = [
   http.get('*/admin/api/routes', () => HttpResponse.json(admin.routes)),
   http.get('*/admin/api/health', () => HttpResponse.json(admin.health)),
   http.get('*/admin/api/problems', () => HttpResponse.json(admin.problems)),
+  http.get('*/admin/api/config', () => HttpResponse.json(admin.config)),
+  http.get('*/admin/api/kinds', () =>
+    HttpResponse.json([
+      { kind: 'groq', name: 'Groq', needs_base_url: false, stt: true, tts: true },
+      {
+        kind: 'openai_compatible',
+        name: 'An OpenAI-compatible server',
+        needs_base_url: true,
+        stt: true,
+        tts: true,
+      },
+    ]),
+  ),
+  http.post('*/admin/api/config/changes', async ({ request }) => {
+    const body = (await request.json()) as {
+      version: string;
+      changes: Record<string, unknown>[];
+    };
+    if (body.version !== admin.config.running_version) {
+      return HttpResponse.json(
+        {
+          error: {
+            message: 'the configuration file has changed since the page read it',
+            type: 'invalid_request_error',
+            param: null,
+            code: 'config_changed',
+          },
+          version: admin.config.version,
+        },
+        { status: 409 },
+      );
+    }
+    const removesLast = body.changes.some(
+      (change) =>
+        change.op === 'remove_service' &&
+        admin.routes.some((route) =>
+          route.steps.some((step) =>
+            step.targets.some((target) => target.startsWith(`${change.name as string}/`)),
+          ),
+        ),
+    );
+    if (removesLast) {
+      return HttpResponse.json(
+        {
+          error: {
+            message:
+              'config.toml: chain `everyday-listening` names provider `groq`, which is not configured',
+            type: 'invalid_request_error',
+            param: null,
+            code: 'config_has_problems',
+          },
+          problems: [
+            'config.toml: chain `everyday-listening` names provider `groq`, which is not configured',
+          ],
+        },
+        { status: 422 },
+      );
+    }
+    admin.saved.push(body.changes);
+    body.changes.forEach(make);
+    return applied(admin.config.backups + 1);
+  }),
+  http.post('*/admin/api/config/undo', () => applied(Math.max(admin.config.backups - 1, 0))),
+  http.post('*/admin/api/config/reload', () => applied(admin.config.backups)),
+  http.post('*/admin/api/keys/test', async ({ request }) => {
+    const body = JSON.stringify(await request.json());
+    return HttpResponse.json({
+      result: body.includes('bad') ? 'rejected' : 'works',
+      message: body.includes('bad') ? 'Invalid API Key' : null,
+      tested_at: 1_766_160_600,
+    });
+  }),
   http.get('*/admin/api/activity', () => HttpResponse.json(admin.activity)),
   http.get('*/admin/api/activity/:id', ({ params }) =>
     HttpResponse.json({

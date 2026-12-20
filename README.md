@@ -96,9 +96,10 @@ cargo run -p speakmux -- serve
 ```
 
 The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
-password; after that the page asks for that password. Then use **Speak** and **Listen**, and see your
-services, routes and anything wrong with the settings file on **Services**, **Routes** and **Health
-check**. Forgot the password? `speakmux admin reset-password --config config.toml` sets a new one.
+password; after that the page asks for that password. Then use **Speak** and **Listen**, add and
+change services, keys and routes on **Services** and **Routes**, and see anything wrong with the
+settings file on **Health check**. A change is saved to `config.toml` with its comments, used by the
+next request, and can be undone. Forgot the password? `speakmux admin reset-password --config config.toml` sets a new one.
 
 Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
 and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.
@@ -158,9 +159,10 @@ What works today:
 - **A web page to try and check it**, served by the gateway at its own address behind an admin
   password: **Speak** turns text into speech and **Listen** turns a recording, a file or your
   microphone into text, each showing which service answered and what was tried first. **Activity**
-  and **Usage** show each request and what each service may have cost. **Services**,
-  **Routes** and **Health check** show what the settings file sets up, what is wrong with it in plain
-  words, and which services rest after failing. It works by keyboard and screen reader, in light and
+  and **Usage** show each request and what each service may have cost. **Services** and **Routes**
+  add services and keys, test a key for free and reorder routes without a restart, with Undo, and
+  **Health check** says what is wrong with the settings file in plain words and which services rest
+  after failing. It works by keyboard and screen reader, in light and
   dark, on a phone too. See [web/README.md](web/README.md).
 - **`speakmux check-config`**, which checks a configuration file and prints what it will do. See
   [docs/configuration.md](docs/configuration.md).
@@ -170,8 +172,6 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- Changing settings from the web page. Services and routes are read-only there; they are set in the
-  settings file.
 - Access keys for each app. Requests are kept without the app that sent them.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
@@ -182,7 +182,8 @@ What does not exist yet:
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
 - Streaming, outbound proxies and pass-through of provider-native APIs.
-- Reloading the configuration. A change needs a restart.
+- Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
+  file, and `listen`, the connection limits, `[admin]` and `[store]` take effect at the next start.
 
 What is not verified:
 

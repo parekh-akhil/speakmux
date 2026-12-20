@@ -87,7 +87,7 @@ impl Cooldown {
 }
 
 /// What the tracker remembers about one target.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Copy)]
 struct Count {
     /// Counted failures since the last success.
     failures: u32,
@@ -215,6 +215,38 @@ impl Records {
     }
 
     /// How many records are held: one for each key, and one for each target.
+    /// The records of the keys and targets that `key` finds again: it
+    /// gives the place in its entry's list a key of an entry has now, or
+    /// `None` for a key that is gone or changed. Every other record is
+    /// left out.
+    pub(super) fn carried(&self, key: &dyn Fn(&str, usize) -> Option<usize>) -> Self {
+        let keys = self
+            .keys
+            .iter()
+            .map(|(provider, places)| {
+                let places = places
+                    .iter()
+                    .filter_map(|(place, cooldown)| Some((key(provider, *place)?, *cooldown)))
+                    .collect();
+                (provider.clone(), places)
+            })
+            .filter(|(_, places): &(String, HashMap<usize, Cooldown>)| !places.is_empty())
+            .collect();
+        let targets = self
+            .targets
+            .iter()
+            .filter_map(|(target, count)| {
+                let credential = key(&target.provider, target.credential)?;
+                let moved = TargetId {
+                    credential,
+                    ..target.clone()
+                };
+                Some((moved, *count))
+            })
+            .collect();
+        Self { keys, targets }
+    }
+
     pub(super) fn len(&self) -> usize {
         let keys: usize = self.keys.values().map(HashMap::len).sum();
         keys + self.targets.len()

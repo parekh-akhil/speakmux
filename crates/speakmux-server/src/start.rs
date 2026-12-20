@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Display};
+use std::sync::Arc;
 
 use speakmux_core::config::{Config, ConfigError, Position, SecretSource, ServerConfig, load};
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
@@ -13,6 +14,7 @@ use tokio::net::TcpListener;
 use crate::admin::Admin;
 use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
+use crate::live::{ProviderHook, Reload};
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
@@ -31,6 +33,10 @@ pub struct Checked {
     providers: Providers,
     direct: BTreeMap<String, Vec<ModelInfo>>,
     keys: Option<GatewayKeys>,
+    env: Option<Arc<dyn SecretSource + Send + Sync>>,
+    hook: Option<ProviderHook>,
+    /// The usage log of the state this one comes after, on a reload.
+    usage: Option<UsageLog>,
 }
 
 /// Checks the configuration `file`, with the secrets of `env`, in this
@@ -70,6 +76,9 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         providers,
         direct,
         keys,
+        env: None,
+        hook: None,
+        usage: None,
     })
 }
 
@@ -118,6 +127,49 @@ impl Checked {
         }
     }
 
+    /// The same configuration with its providers changed by `hook`, now and
+    /// at every reload: [`with_providers`](Self::with_providers) for a hook
+    /// that a reload applies again.
+    #[must_use]
+    pub fn with_provider_hook(self, hook: ProviderHook) -> Self {
+        let providers = hook(self.providers);
+        Self {
+            providers,
+            hook: Some(hook),
+            ..self
+        }
+    }
+
+    /// The same configuration, able to reload: with the admin API of a
+    /// gateway started from a configuration file, [`app`](crate::app)
+    /// serves each request with the newest state, and the web page may save
+    /// settings and reload the file. `env` is where `env:NAME` is read at
+    /// each reload; the secrets file next to the configuration is read
+    /// again each time.
+    #[must_use]
+    pub fn reloads_with(self, env: Arc<dyn SecretSource + Send + Sync>) -> Self {
+        Self {
+            env: Some(env),
+            ..self
+        }
+    }
+
+    /// The same configuration as the one to follow `now` on a reload: with
+    /// its usage log and with `reload`, whose hook changes the providers.
+    pub(crate) fn after(self, now: &AppState, reload: Reload) -> Self {
+        let providers = match &reload.hook {
+            Some(hook) => hook(self.providers),
+            None => self.providers,
+        };
+        Self {
+            providers,
+            env: Some(reload.env),
+            hook: reload.hook,
+            usage: now.usage().cloned(),
+            ..self
+        }
+    }
+
     /// Opens the listener on the address of `listen`. A port of 0 lets the
     /// system choose one; the listener's `local_addr` says which. No
     /// connection is taken until the listener is [`run`](crate::run).
@@ -156,6 +208,9 @@ impl Checked {
             providers,
             direct,
             keys,
+            env,
+            hook,
+            usage,
         } = self;
         let providers = providers.load_voices(&config, &direct).await;
         let chains = build_all(&config, &providers).map_err(|errors| refused(&file, errors))?;
@@ -173,13 +228,17 @@ impl Checked {
         let usage = admin
             .as_ref()
             .filter(|_| config.usage.enabled)
-            .map(|admin| UsageLog::start(admin.store(), config.usage.retention_days));
+            .map(|admin| {
+                usage.unwrap_or_else(|| UsageLog::start(admin.store(), config.usage.retention_days))
+            });
+        let reload = env.map(|env| Reload { env, hook });
         let source = Source {
             config,
             text,
             file,
             admin,
             usage,
+            reload,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

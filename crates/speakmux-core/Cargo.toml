@@ -25,9 +25,12 @@ rustls.workspace = true
 secrecy.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
+sha2.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
 toml.workspace = true
+toml_edit.workspace = true
 url.workspace = true
 wiremock = { workspace = true, optional = true }
 

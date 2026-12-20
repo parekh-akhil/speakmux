@@ -23,7 +23,19 @@ describe('Services', () => {
     admin.services = [];
     renderAt('/services');
     await screen.findByText('No services yet');
-    expect(screen.getByText(/\[providers\.groq\]/)).toBeVisible();
+    expect(
+      await screen.findByText('Add one with its key, and the gateway can call it at once.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add a service' })).toBeVisible();
+  });
+
+  it('shows the lines of the file when the page cannot change settings', async () => {
+    admin.services = [];
+    admin.config = { ...admin.config, can_change: false };
+    renderAt('/services');
+    await screen.findByText('No services yet');
+    expect(await screen.findByText(/\[providers\.groq\]/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add a service' })).toBeNull();
   });
 });
 
@@ -70,7 +82,7 @@ describe('Health check', () => {
     expect(problem).toHaveTextContent('Line 4, column 1');
     expect(problem).toHaveTextContent('This setting is not one speakmux knows.');
     expect(problem).toHaveTextContent('unknown key `stratgy`');
-    expect(screen.getByText('The file changed since the gateway started')).toBeVisible();
+    expect(screen.getByText('The file changed since the gateway read it')).toBeVisible();
     expect(screen.getByText('GROQ_API_KEY')).toBeVisible();
     expect(screen.getByText(/does not list this model/)).toBeVisible();
   });

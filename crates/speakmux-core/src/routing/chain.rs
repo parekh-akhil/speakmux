@@ -316,6 +316,13 @@ impl Chain {
         }
     }
 
+    /// Takes over the health of `old`, the same chain in an earlier
+    /// configuration, for the keys `key` finds again
+    /// ([`HealthTracker::carry_from`]).
+    pub fn carry_health_from(&self, old: &Self, key: &dyn Fn(&str, usize) -> Option<usize>) {
+        self.health.carry_from(&old.health, key);
+    }
+
     /// Whether the chain would call `target` at `now` or skip it because it
     /// is cooling down. Always [`State::Available`] when `[health]` is off
     /// for the chain, and for a target whose key the chain does not have.

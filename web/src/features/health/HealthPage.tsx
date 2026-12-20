@@ -17,10 +17,12 @@ import {
 import { useTitle } from '../../app/useTitle';
 import { fromNow, timeOfDay } from '../../i18n/format';
 import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { ServiceBadge } from '../../ui/ServiceBadge';
+import { Refused, type Settings, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
 import { problemFix, restCause, warningFix } from './fixes';
 
@@ -30,6 +32,7 @@ export function HealthPage() {
   const signedIn = useSignedIn();
   const problems = useQuery({ ...problemsQuery, enabled: signedIn });
   const health = useQuery({ ...healthQuery, enabled: signedIn });
+  const settings = useSettings();
   return (
     <>
       <PageHeader
@@ -43,7 +46,7 @@ export function HealthPage() {
         </Trans>
       </PageHeader>
       <LoadState query={problems} rows={1}>
-        {(found) => <FileCheck found={found} />}
+        {(found) => <FileCheck found={found} settings={settings} />}
       </LoadState>
       <LoadState query={health} rows={2}>
         {(read) => <Resting health={read} />}
@@ -52,7 +55,7 @@ export function HealthPage() {
   );
 }
 
-function FileCheck({ found }: { found: Problems }) {
+function FileCheck({ found, settings }: { found: Problems; settings: Settings }) {
   const clean =
     found.problems.length === 0 && found.warnings.length === 0 && found.unset.length === 0;
   return (
@@ -64,10 +67,33 @@ function FileCheck({ found }: { found: Problems }) {
         <code>{found.file}</code>
       </p>
       {found.changed ? (
-        <Notice tone="info" title={<Trans>The file changed since the gateway started</Trans>}>
-          <Trans>
-            What you see here is the file as it is now. Start the gateway again to use it.
-          </Trans>
+        <Notice
+          tone="info"
+          title={<Trans>The file changed since the gateway read it</Trans>}
+          action={
+            settings.canChange && found.problems.length === 0 ? (
+              <Button isDisabled={settings.busy} onPress={() => void settings.reload()}>
+                <Trans>Reload from file</Trans>
+              </Button>
+            ) : undefined
+          }
+        >
+          {settings.canChange ? (
+            <Trans>
+              What you see here is the file as it is now. Reload it to use it; a file with problems
+              is not used.
+            </Trans>
+          ) : (
+            <Trans>
+              What you see here is the file as it is now. Start the gateway again to use it.
+            </Trans>
+          )}
+        </Notice>
+      ) : null}
+      <Refused settings={settings} />
+      {settings.outcome?.kind === 'reloaded' ? (
+        <Notice tone="ok" title={<Trans>Reloaded from the file</Trans>}>
+          <Trans>The next request uses it.</Trans>
         </Notice>
       ) : null}
       {clean ? (
