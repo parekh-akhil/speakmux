@@ -4,14 +4,23 @@ The client is used as an OpenAI user would use it: only the base URL and the
 key differ. Each check prints one line. The script stops at the first
 rate-limit answer and exits with 1 if any check failed. No key is printed.
 
+The checks of the gateway in front of Groq are in this file; those of the
+gateway in front of Deepgram and of the Gemini API are in checks_deepgram.py
+and checks_gemini.py, which use the helpers of this file. `--provider` says
+which set to run, and must match the configuration the gateway was started
+with (gateway.toml, deepgram.toml or gemini.toml).
+
 Environment:
   SPEAKMUX_E2E_BASE_URL     default http://127.0.0.1:8471/v1
   SPEAKMUX_E2E_GATEWAY_KEY  a gateway key, required
 """
 
+import argparse
+import importlib
 import os
 import struct
 import sys
+import time
 from pathlib import Path
 
 import openai
@@ -28,6 +37,9 @@ LONG_TEXT = (
     "The third sentence brings the text over the limit of a single request. "
     "The last sentence ends it."
 )
+ENGLISH = "This is a test of the narrator."
+ARABIC = "\u0647\u0630\u0627 \u0627\u062e\u062a\u0628\u0627\u0631 \u0644\u0644\u0631\u0627\u0648\u064a."
+HINDI = "\u092f\u0939 \u090f\u0915 \u092a\u0930\u0940\u0915\u094d\u0937\u0923 \u0939\u0948\u0964"
 
 
 class Failed(Exception):
@@ -37,6 +49,11 @@ class Failed(Exception):
 def require(condition, what):
     if not condition:
         raise Failed(what)
+
+
+def has_letters(text, first, last):
+    """Whether `text` has a letter from `first` to `last`, such as a Devanagari one."""
+    return any(first <= letter <= last for letter in text)
 
 
 def wav(data):
@@ -84,12 +101,18 @@ def voices(client):
     return f"{len(ids)} voices"
 
 
+def answered_by(raw, model):
+    """Whether `model`, a `provider/model`, answered: the header names the model alone."""
+    provider = raw.headers.get("x-speakmux-provider")
+    return f"{provider}/{raw.headers.get('x-speakmux-model')}" == model
+
+
 def weather(model):
     def check(client):
         raw = transcribe(client, model, "en-weather.wav")
         text = raw.parse().text
         require("mumbai" in text.lower(), "the transcript does not name the city")
-        require(raw.headers["x-speakmux-model"] in model, "another model answered")
+        require(answered_by(raw, model), "another model answered")
         return text.strip()
 
     return check
@@ -104,7 +127,7 @@ def as_text(client):
 
 def language_hint(client):
     text = transcribe(client, WHISPER, "hi-weather.wav", language="hi").parse().text
-    require(any("\u0900" <= letter <= "\u097f" for letter in text), "not in Devanagari")
+    require(has_letters(text, "\u0900", "\u097f"), "not in Devanagari")
     return f"{len(text)} characters in Devanagari"
 
 
@@ -159,6 +182,26 @@ def long_text(client):
     return f"{len(LONG_TEXT)} characters, {seconds:.1f} s, {attempts}"
 
 
+def voiced(voice, text, model, language):
+    """Speech from the chain `speak`: only `voice` and `input` are chosen."""
+
+    def check(client):
+        raw = speak(client, "speak", voice, text)
+        _, _, _, seconds = wav(raw.content)
+        require(answered_by(raw, model), "another model answered")
+        require(raw.headers["x-speakmux-language"] == language, "another language was used")
+        require(seconds > 0.5, "the audio is too short")
+        return f"{raw.headers['x-speakmux-attempts']}, {seconds:.1f} s"
+
+    return check
+
+
+def aliases(client):
+    answer = client.get("/audio/voices", cast_to=object, options={"params": {"model": "speak"}})
+    require(answer["aliases"] == ["alloy", "narrator"], "the aliases are not listed")
+    return ", ".join(answer["aliases"])
+
+
 def instructions(client):
     raw = speak(client, ORPHEUS, "troy", "This is a test.", instructions="Speak slowly.")
     require(raw.headers.get("x-speakmux-ignored") == "instructions", "not reported as ignored")
@@ -183,6 +226,15 @@ def wrong_key(client):
 
 def rejected_key(client):
     transcribe(client, "groq-rejected/whisper-large-v3-turbo", "en-weather.wav")
+
+
+def hindi(client):
+    speak(client, "speak", "narrator", HINDI)
+
+
+def language_sent(client):
+    # `language` is no field of the SDK: it goes in the body through extra_body.
+    speak(client, "speak", "narrator", ENGLISH, extra_body={"language": "hi"})
 
 
 CHECKS = [
@@ -220,6 +272,17 @@ CHECKS = [
     ("speech, Arabic model", speech(ORPHEUS_ARABIC, "abdullah")),
     ("long text in pieces", long_text),
     ("instructions", instructions),
+    ("aliases listed", aliases),
+    ("alias narrator, English", voiced("narrator", ENGLISH, ORPHEUS, "en")),
+    ("alias narrator, Arabic", voiced("narrator", ARABIC, ORPHEUS_ARABIC, "ar")),
+    # The SDK requires `voice`; `openai.omit` leaves it out of the body.
+    ("no voice, the chain's default", voiced(openai.omit, ENGLISH, ORPHEUS, "en")),
+    ("alloy as an alias", voiced("alloy", ENGLISH, ORPHEUS, "en")),
+    ("Hindi text", refused(openai.BadRequestError, "unsupported_language", hindi)),
+    (
+        "language in extra_body",
+        refused(openai.BadRequestError, "unsupported_language", language_sent),
+    ),
 ]
 
 
@@ -252,17 +315,48 @@ def require_gateway(client):
         sys.exit("the server at the base URL is not speakmux")
 
 
+def checks_of(provider):
+    """The checks for the gateway in front of `provider`."""
+    if provider == "groq":
+        return CHECKS
+    module = importlib.import_module(f"checks_{provider}")
+    # The checks use the helpers of this file, which is passed to them.
+    return module.checks(sys.modules[__name__])
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument(
+        "--provider",
+        choices=["groq", "deepgram", "gemini"],
+        default="groq",
+        help="the provider the gateway was started for (default: groq)",
+    )
+    parser.add_argument(
+        "--pause",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="a wait before each check, to stay under a rate limit (default: 0)",
+    )
+    return parser.parse_args()
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    options = arguments()
     key = os.environ.get("SPEAKMUX_E2E_GATEWAY_KEY")
     if not key:
         sys.exit("SPEAKMUX_E2E_GATEWAY_KEY is not set")
     base_url = os.environ.get("SPEAKMUX_E2E_BASE_URL", "http://127.0.0.1:8471/v1")
     # No automatic retry: a check is one request, and a rate limit stops the run.
     client = OpenAI(base_url=base_url, api_key=key, max_retries=0, timeout=90)
-    print(f"openai {openai.__version__}, {base_url}")
+    print(f"openai {openai.__version__}, {base_url}, {options.provider}")
     require_gateway(client)
-    results = [run(client, name, check) for name, check in CHECKS]
+    results = []
+    for name, check in checks_of(options.provider):
+        time.sleep(options.pause)
+        results.append(run(client, name, check))
     print(f"{sum(results)} of {len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
 

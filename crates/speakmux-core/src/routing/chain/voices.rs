@@ -1,0 +1,46 @@
+//! What a chain says about voices: those its targets list, and the aliases
+//! that have one there.
+
+use std::collections::BTreeSet;
+
+use super::{Chain, Steps};
+use crate::routing::target::TargetId;
+use crate::routing::voices::names_with_a_voice;
+use crate::speech::Voice;
+
+impl Chain {
+    /// The voices of each written target of a text-to-speech chain, in the
+    /// order of the configuration, each target once, under its first
+    /// credential: the lists a request's voice is checked against. A list is
+    /// empty when none is known, and then the voice is not checked. A
+    /// speech-to-text chain gives nothing.
+    #[must_use]
+    pub fn voices(&self) -> Vec<(&TargetId, &[Voice])> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Vec::new();
+        };
+        let mut seen = BTreeSet::new();
+        steps
+            .iter()
+            .flat_map(|step| step.keys.iter().zip(&step.written))
+            .filter(|(key, _)| seen.insert((&key.provider, &key.model)))
+            .map(|(key, written)| (key, written.voices.as_slice()))
+            .collect()
+    }
+
+    /// The names of the voice aliases that have a voice, for any language,
+    /// on at least one target of a text-to-speech chain, sorted. Empty when
+    /// `[voices]` has `enabled` off, and for a speech-to-text chain.
+    #[must_use]
+    pub fn aliases(&self) -> Vec<&str> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Vec::new();
+        };
+        let targets: Vec<_> = steps
+            .iter()
+            .flat_map(|step| &step.written)
+            .map(|written| &written.target)
+            .collect();
+        names_with_a_voice(&self.settings.voices, &targets)
+    }
+}

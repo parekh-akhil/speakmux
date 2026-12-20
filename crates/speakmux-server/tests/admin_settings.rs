@@ -606,9 +606,20 @@ async fn a_gateway_that_cannot_reload_says_so() {
     let refused = gateway.save(json!([])).await;
     error_answer(refused, 409, "not_reloadable").await;
     let kinds = gateway.get("/kinds").await;
-    assert_eq!(kinds[0]["kind"], "groq");
-    assert_eq!(kinds[0]["name"], "Groq");
-    assert_eq!(kinds[0]["needs_base_url"], false);
-    assert_eq!(kinds[1]["kind"], "openai_compatible");
-    assert_eq!(kinds[1]["needs_base_url"], true);
+    let listed: Vec<_> = kinds
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| (kind["kind"].clone(), kind["needs_base_url"].clone()))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (json!("deepgram"), json!(false)),
+            (json!("gemini"), json!(false)),
+            (json!("groq"), json!(false)),
+            (json!("openai_compatible"), json!(true)),
+        ]
+    );
+    assert_eq!(kinds[2]["name"], "Groq");
 }

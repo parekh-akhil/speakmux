@@ -233,7 +233,10 @@ async fn a_direct_model_lists_its_voices() {
         json!({ "id": "troy", "name": "Troy", "languages": ["en"] })
     );
     assert_eq!(same, english);
-    assert_eq!(unknown, json!({ "object": "list", "data": [] }));
+    assert_eq!(
+        unknown,
+        json!({ "object": "list", "data": [], "aliases": [] })
+    );
     gateway.stop().await.unwrap();
 }
 

@@ -39,11 +39,11 @@ One table per provider entry. A chain refers to an entry by its name.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `kind` | The entry's name | `groq` or `openai_compatible` | Which adapter serves the entry. Follows the rule for names |
-| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `groq`, whose address is fixed |
+| `kind` | The entry's name | `deepgram`, `gemini`, `groq` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
+| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini` and `groq`, whose addresses are fixed |
 | `credentials` | None; required | A list of at least one `env:NAME` or `secret:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
-| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `groq`, whose manifest lists its models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
+| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini` and `groq`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
 | `display_name` | None | 1 to 60 characters in any script, not only spaces, without control or invisible characters (the zero-width joiner and non-joiner are allowed) | The name the web page shows for the entry. The file and requests keep using the entry's name |
 
@@ -63,6 +63,20 @@ tts_models = ["piper-en"]
 The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
 give each a name of its own and set `kind`.
 
+The kinds, and where each sends its requests:
+
+| Kind | Address | Models of its manifest | Page |
+| --- | --- | --- | --- |
+| `deepgram` | `https://api.deepgram.com/v1`, fixed | `nova-3` (speech to text), `aura-2` (text to speech) | [Deepgram](providers/deepgram.md) |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
+| `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
+| `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
+
+The Deepgram and Gemini adapters are built and tested against answers written from the providers'
+documentation; their capabilities stay `planned` in their manifests until a live run has recorded
+real answers, except those Gemini refuses before sending (segments, a speaking speed, MP3 and Opus),
+which are `unsupported`.
+
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
 the side's list (see the table above). A model is served on a side only when the manifest or the
@@ -78,7 +92,7 @@ The limits of a model, such as its longest text, come from the manifest of its k
 `openai_compatible` entry has none, so its server is sent every request and judges it itself. See
 [Limits and refusals](routing.md#limits-and-refusals).
 
-Both kinds serve speech to text and text to speech. A server of the kind `openai_compatible` may
+Every kind serves speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
 checked.
 
@@ -136,6 +150,8 @@ steps run. A chain needs at least one step.
 | `kind` | None; required | `"stt"` or `"tts"` | Whether the chain serves speech to text or text to speech |
 | `deadline_ms` | None; required | 1 to 86400000 (24 hours) | The time one request may take over all steps, in milliseconds |
 | `display_name` | None | As for a provider entry | The name the web page shows for the chain. Requests keep using the chain's name |
+| `default_voice` | None | A voice: an alias or a provider's own voice, 1 to 200 characters, not only whitespace, no control or invisible characters. Only for `"tts"` | The voice used when a request names none. Without it, a request with no `voice` is refused with 400 `invalid_request` |
+| `default_language` | None | A language code (see [Language codes](#language-codes)). Only for `"tts"` | The language used when the request names none and none is found in the text |
 
 Each step:
 
@@ -170,6 +186,45 @@ targets = ["groq/canopylabs/orpheus-arabic-saudi"]
 ```
 
 The second step sets no deadline, so it may take what is left of the chain's 30 seconds.
+
+### A chain for each language: `[chains.<name>.languages]`
+
+A chain of either kind may map language codes to other chains. A request whose language is known
+and matches a code runs through the chain named there, and through that chain alone: if it fails,
+the first chain is not tried. The code is found by the whole code first (`hi-IN`), then by its first
+part (`hi`); case does not count. A language with no match runs the chain the request named.
+
+The chain named must exist, have the same `kind`, and have no `languages` of its own, and it may not
+be the chain itself. Two codes that differ only in case are refused, and so is the key `default`, in
+any case: the chain itself serves every other language. An empty table is the same as none. The named chain's own `default_language` is
+not looked at. Its `default_voice` is used, or the first chain's when it has none.
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 30000
+default_voice = "narrator"
+default_language = "en"
+
+[[chains.speak.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english"]
+
+[chains.speak.languages]
+ar = "speak-arabic"
+
+[chains.speak-arabic]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak-arabic.steps]]
+targets = ["groq/canopylabs/orpheus-arabic-saudi"]
+```
+
+A request for Arabic speech runs through `speak-arabic`. A request in any other language, or in
+none, runs through `speak`.
 
 ## Routing sections
 
@@ -409,6 +464,109 @@ text, the audio, the prompt, the voice, a key or a header.
 | `enabled` | `true` | `true`, `false` | Whether speech requests are logged. With `false` nothing is logged and the pages say so |
 | `retention_days` | `90` | 1 to 3650 | How many days a request is kept. Older rows are removed at the start and once an hour |
 
+## Voices and languages
+
+Two sections hold the settings for voices and languages. Like the sections above they hold for the
+whole gateway. A chain has no table of them, apart from the keys in
+[Chains](#chains-chainsname).
+
+The first two columns of the two tables below are checked by a test against the defaults in the
+code, as those of the routing sections are.
+
+### `[voices]`
+
+Voice aliases. An alias is a name that stands for one voice of each target.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether a voice that is the name of an alias is replaced by the alias's voice for the target. With `false` no name is an alias: every voice, and every `default_voice`, is passed on as written. The aliases are checked all the same |
+
+### `[voices.aliases.<name>]`
+
+One table per alias. The name follows the rule for names of chains: lowercase letters, digits, `-` and
+`_`. A voice is matched to an alias by its exact name, so `Alloy` is not the alias `alloy`. The table has at least one key,
+and each key is a provider entry of this file (`my_server`) or a `provider/model`
+(`groq/canopylabs/orpheus-v1-english`), split at the first `/`. Whether the model exists is not
+checked. When both are written, the `provider/model` wins.
+
+Each value is a voice, or a table with a `default` voice and one voice for each language code
+(see [Language codes](#language-codes)):
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[providers.my_server]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:MY_SERVER_KEY"]
+tts_models = ["piper-en"]
+
+[voices.aliases.narrator]
+"groq/canopylabs/orpheus-v1-english" = "troy"
+"groq/canopylabs/orpheus-arabic-saudi" = "abdullah"
+my_server = { default = "anna", hi = "asha" }
+```
+
+- A voice has 1 to 200 characters, at least one that is not whitespace, and no control or invisible
+  characters.
+- `default` is required, and it is a key of its own, not a language.
+- The voice for a language is that of the key equal to the whole code of the request's language, else
+  of the key equal to its first part, else `default`. Case does not count. Two keys that differ only
+  in case are refused.
+- An alias is looked up before a provider's own voice of the same name, so `alloy` can be an alias and
+  a client written for OpenAI works unchanged. The name of an alias is never sent to a provider.
+- A target that the alias has no key for is refused before a call, as an unknown voice is, and the
+  chain moves on if `on_unsupported` of `[fallback]` is on, as for an unknown voice.
+- A name that is no alias is passed on as written.
+- Every alias is checked while `enabled` is `false`.
+
+### `[language]`
+
+Finding the language of a text to speak, and holding a model to the languages it lists.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `detect` | `true` | `true`, `false` | Whether the language of a text to speak is found from its script. With `false`, the `language` of a request, `default_language` and `languages` of a chain still work |
+| `enforce` | `true` | `true`, `false` | Whether a target whose model lists its languages is refused when the language of the request is known and not in the list. Only the first parts of two codes are compared, without regard to case: a model that lists `en` accepts `en-GB`, and a model that lists `en-GB` accepts `en-US`. The chain moves on if `on_unsupported` of `[fallback]` is on. A model with no list, or an empty one, is not checked |
+| `min_share_percent` | `20` | 1 to 100 | The least share of the letters of the text that one script needs for the text to count as written in it. A low share keeps a Hindi text with English product names Hindi |
+
+The language of a request is the first of these that gives one: the `language` of the request; for
+speech, the language of the script found in the text; the chain's `default_language`; none.
+
+### `[language.scripts]`
+
+The scripts that detection looks for, each with the language it stands for. The names are `arabic`,
+`bengali`, `devanagari`, `gujarati`, `gurmukhi`, `kannada`, `malayalam`, `odia`, `tamil` and
+`telugu`. By default two are known:
+
+```toml
+[language.scripts]
+devanagari = "hi"
+gujarati = "gu"
+```
+
+A table written in the file replaces this one. Written empty, no script is known. Of the scripts in
+the table, the one with the most letters wins if it reaches `min_share_percent` of all the letters
+of the text. A script is not a language: Marathi and Nepali are written in Devanagari too, and Hindi
+written in Latin letters is not found. A client that knows the language sends `language`.
+
+```toml
+[language]
+min_share_percent = 30
+
+[language.scripts]
+devanagari = "hi"
+arabic = "ar"
+```
+
+### Language codes
+
+A language code is parts joined by a single `-`, at most 35 characters in all. The first part is 2
+to 8 letters. Each later part is 1 to 8 letters or digits. `hi`, `hi-IN` and `zh-Hans-CN` are codes;
+`h`, `hi_IN`, `hi-` and `-hi` are not. A file with another code does not load. A code keeps the case
+it is written in, and codes are compared without regard to case.
+
 ## Before you expose the gateway to a network
 
 By default the gateway listens on `127.0.0.1`, and only programs on the same machine reach it. Before
@@ -429,10 +587,20 @@ you set `listen` to another address:
    not count what a client uses.
 4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
    the bodies of forms can take about `max_connections` times that size, and more while a form is read.
-   The JSON body of a speech request can take far more, because reading it makes a value of each of its
-   parts: a body made for it, such as a long list of small objects, was measured to take about 100 times
-   its size, and a plain list of numbers 30 to 50 times. With the default of 25 MiB one such request needs
-   about 2.5 GB. Clients without a key cannot use this: their bodies are not kept.
+   The JSON body of a speech request is not made into a tree of values: the gateway keeps the few fields
+   it reads and skips the rest as it reads it, so a long list of small objects or numbers no longer
+   takes many times the size of its body. It still takes several times that size. Bodies of 5 MiB were
+   measured in many shapes (lists, deeply nested lists and objects, one long text to speak, a long text
+   in a field the gateway does not read, a long `language` or `voice`, a long member name, with and without escapes such as `\n`),
+   each sent in one piece and in pieces of about 10 KB. The worst took about 6 times the size of the
+   body: a long member name with escapes, sent in pieces. A long text to speak that is spoken took 5
+   times, and every other shape less. With the default of 25 MiB that is about 150 MiB for one such
+   request, and with `max_connections` clients doing it at once, `max_connections` times that. Clients
+   without a key cannot use this: their bodies are not kept. Finding the language of a text to speak reads
+   the whole text once, so its time grows with the length of the text: 25 MiB of Hindi text took
+   about a tenth of a second in a release build when it was measured, and Latin text less. That
+   time is spent on one of the server's worker threads, which answers no other request meanwhile;
+   a lower `max_request_bytes` bounds it too.
 5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
 
@@ -541,16 +709,63 @@ What the report shows:
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
+- For a chain of text to speech, its `default_voice` and `default_language`, and for a chain of
+  either kind, its `languages` with the chain each language names, as far as the chain sets them.
 - Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`, `[admin]`,
   `[store]` and `[usage]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
+- Then `[voices]` and `[language]`, marked the same way. Under `[voices]` each alias is listed by
+  name, with, for each key, its default voice and its voices for languages. An alias is listed when
+  `[voices]` is switched off too, and the heading says it is not used. Under `[language]` each
+  script is listed with its language; when the table differs from the default one, the default one
+  is shown beside the heading. With `detect = false` the heading of `[language]` says that
+  `min_share_percent` and the scripts are not used.
+- The names of provider entries and chains are printed as written, wherever they stand, because the
+  report must name them: a key written as the name of such a table is printed too. An alias name or
+  a voice that may be a secret is not printed, and the line says so in its place. An alias name is
+  printed when it has at most 32 characters. A voice is printed when it looks like `troy`,
+  `en-US-AvaNeural` or `Jenny Neural`: up to four words of letters, digits, `-`, `_`, `.` and `:`,
+  with one space between words, no run of more than 20 letters and digits, and no start of a known
+  key. This is a guess from the shape of the text: a random key made of short runs joined by `-` or
+  `_` is printed all the same, and a real voice with a long word, such as
+  `en-US-AvaMultilingualNeural`, is not. A chain's `default_voice` that is an alias follows the rule
+  for an alias name. A language code is printed as written, because the file is checked for its
+  form.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its
   provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
   a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
   and knows no limits of it. A kind that lists no models, `openai_compatible`, gives no warning.
+- A "Warning:" line for each of these likely mistakes. None of them is an error, and none changes
+  the exit code:
+  - A chain's `default_voice` is an alias that has no voice for one of its targets. The line names
+    the chain and the target. A chain of its `languages` that has no `default_voice` of its own is
+    spoken with this one, so its targets are checked too. A `default_voice` that is no alias is
+    taken for a voice of the provider and is not checked. While `[voices]` is switched off no alias
+    is checked; a `default_voice` that names an alias is warned of instead, because a request with
+    no `voice` then sends that name to the providers as a voice.
+  - A chain named in the `languages` of another chain, whose models all list languages and none of
+    them fits the language it is named for. The chain would refuse every request in that language.
+  - The same for a chain's own `default_language`, when its `languages` name no chain for that
+    language.
+  - These two are not made while `enforce` of `[language]` is off, and not for a model whose
+    manifest lists no languages, such as the transcription models of Groq.
+  - One chain with a `default_voice` beside a chain of its `languages` without one, or the other
+    way round, is allowed and has no warning.
 - The line after that lists the variables that are not set. When `serve` would need any of them,
   a last line says it will refuse to start, and for how many gateway keys and credentials.
+
+`check-config` calls no provider. `speakmux serve` does: at the start it asks each provider for the
+voices of every model that a chain or a model named directly uses. For each voice that an alias
+names for such a target and the list lacks, it logs one warning line, with the alias, the voice
+and the target, once however many chains, steps or keys hold the target. For a target of a chain,
+the voices of the alias are those of its key for the model, else those of its key for the provider
+entry, as a request gets them. A model named directly is checked only against a key that names
+that model: a key for the provider entry is meant for the models of the chains, and is not held
+against every model the entry serves. A target whose list is empty, or could not be had, is not
+checked. The start goes on: the target refuses a request that is asked for that voice. The provider
+entry is named as written; an alias name or a voice that may be a secret is hidden by the same
+rules as in the report.
 
 A credential or a gateway key whose variable is not set is reported and is not an error: the file
 may be checked on another machine than the one that will run the gateway. The report of the file

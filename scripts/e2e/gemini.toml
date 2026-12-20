@@ -1,0 +1,58 @@
+# The gateway configuration of the end-to-end run in front of the Gemini API.
+# See README.md in this folder. Run the checks with
+# `python scripts/e2e/openai_sdk.py --provider gemini`.
+
+[server]
+listen = "127.0.0.1:8471"
+
+[server.auth]
+keys = ["env:SPEAKMUX_E2E_GATEWAY_KEY"]
+
+[providers.gemini]
+credentials = ["env:GEMINI_API_KEY"]
+
+# The same service with a key it rejects, to show the fallback.
+[providers.gemini-rejected]
+kind = "gemini"
+credentials = ["env:SPEAKMUX_E2E_REJECTED_KEY"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 60000
+
+[[chains.listen.steps]]
+targets = ["gemini-rejected/gemini-3.5-transcribe", "gemini/gemini-3.5-transcribe"]
+
+# One name for a voice on each speech model.
+[voices.aliases.narrator]
+"gemini/gemini-3.8-flash-tts" = "Kore"
+"gemini/gemini-3.8-flash-lite-tts" = "Puck"
+
+# Hindi and Gujarati text is found from its script, by the default
+# `[language.scripts]`, and spoken by the chain for its language.
+[chains.speak]
+kind = "tts"
+deadline_ms = 60000
+default_voice = "narrator"
+default_language = "en"
+
+[chains.speak.languages]
+hi = "speak-hindi"
+gu = "speak-gujarati"
+
+[[chains.speak.steps]]
+targets = ["gemini/gemini-3.8-flash-tts"]
+
+[chains.speak-hindi]
+kind = "tts"
+deadline_ms = 60000
+
+[[chains.speak-hindi.steps]]
+targets = ["gemini/gemini-3.8-flash-tts"]
+
+[chains.speak-gujarati]
+kind = "tts"
+deadline_ms = 60000
+
+[[chains.speak-gujarati.steps]]
+targets = ["gemini/gemini-3.8-flash-lite-tts"]

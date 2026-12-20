@@ -1,0 +1,95 @@
+# Deepgram, through an adapter of its own: speech to text with Nova-3 and
+# speech with Aura-2, over Deepgram's REST API. Nothing has been called live
+# yet, so every capability is "planned" and its note says what is built. The
+# live tests are written (live.rs). After their first run with recording on,
+# the conformance tests that replay the recordings are added and the statuses
+# of what passed change.
+
+schema = 1
+id = "deepgram"
+name = "Deepgram"
+homepage = "https://deepgram.com"
+docs = "https://developers.deepgram.com/reference/speech-to-text/listen-pre-recorded"
+terms = "https://deepgram.com/terms"
+auth = "token"
+
+[stt.capabilities]
+sync = { status = "planned", note = "Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made." }
+language_hint = { status = "planned", note = "Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made." }
+language_detect = { status = "planned", note = "Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made." }
+prompt = { status = "planned", note = "Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. Deepgram takes at most 500 tokens of terms per request; the terms are not counted, and a refusal of more is not a fallback. No live call has been made." }
+word_timestamps = { status = "planned", note = "Built: words come from the alternative's words, each as its punctuated_word. No live call has been made." }
+verbose = { status = "planned", note = "Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made." }
+confidence = { status = "planned", note = "Built: the confidence of the first alternative, from 0 to 1. No live call has been made." }
+max_clip = { status = "planned", note = "Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies." }
+
+[tts.capabilities]
+synthesis = { status = "planned", note = "Built: POST /v1/speak with {\"text\": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Checked against hand-written answers only; no live call has been made." }
+voices = { status = "planned", note = "Built: the 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. No live call has been made." }
+speed = { status = "planned", note = "Built: a speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Deepgram says speed is not yet supported in all languages. No live call has been made." }
+format_wav = { status = "planned", note = "Built: encoding=linear16&container=wav, 24000 Hz by Deepgram's default. No live call has been made." }
+format_pcm = { status = "planned", note = "Built: encoding=linear16&container=none&sample_rate=<rate>, at 8000, 16000, 24000, 32000 or 48000 Hz; any other rate is refused before anything is sent. No live call has been made." }
+format_mp3 = { status = "planned", note = "Built: encoding=mp3, at Deepgram's fixed 22050 Hz. No live call has been made." }
+format_opus = { status = "planned", note = "Built: encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. No live call has been made." }
+chunking = { status = "planned", note = "The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram." }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made." }
+quota_detection = { status = "planned", note = "Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none." }
+multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
+passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice." }
+recorded_tests = { status = "planned", note = "No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call." }
+live_test = { status = "planned", note = "Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it." }
+docs_page = { status = "done" }
+
+# Languages are Nova-3's monolingual list on
+# https://developers.deepgram.com/docs/models-languages-overview, read on
+# 2026-12-18. Deepgram takes up to 2 GB per request; no max_bytes is set, so
+# the gateway's own body limit applies. The price is from
+# https://deepgram.com/pricing, read on 2026-12-18 and again on 2026-12-20: $0.0048 a minute for
+# monolingual Nova-3 ($0.0058 multilingual), which the page may give for
+# streaming ("pre-recorded runs lower"). Keyterm prompting costs $0.0013 a
+# minute more. New accounts get a $200 credit, with no card and no expiry.
+
+[[models]]
+id = "nova-3"
+kind = "stt"
+group = "free"
+badge = "Signup credit"
+languages = [
+  "ab", "ady", "af", "af-ZA", "ak", "sq", "am", "ar", "ar-AE", "ar-SA", "ar-QA", "ar-KW",
+  "ar-SY", "ar-LB", "ar-PS", "ar-JO", "ar-EG", "ar-SD", "ar-TD", "ar-MA", "ar-DZ", "ar-TN",
+  "ar-IQ", "ar-IR", "hy", "as", "as-IN", "az", "eu", "be", "bn", "brx", "bs", "bg", "ca",
+  "ckb", "zh-HK", "zh", "zh-CN", "zh-Hans", "zh-TW", "zh-Hant", "hr", "cs", "cs-CZ", "da",
+  "da-DK", "dv", "nl", "mhr", "en", "en-US", "en-AU", "en-GB", "en-IN", "en-NZ", "et", "fi",
+  "nl-BE", "fr", "fr-CA", "gl", "ka", "ka-GE", "de", "de-DE", "de-AT", "de-CH", "el", "gu",
+  "gu-IN", "ha", "he", "hi", "hu", "is", "is-IS", "id", "it", "ja", "kbd", "kab", "kln", "kn",
+  "ks", "kk", "kk-KZ", "rw", "kok", "ko", "ko-KR", "ky", "lv", "lt", "lg", "luo", "mk", "ms",
+  "ml", "mr", "mn", "ne", "kmr", "no", "or", "ps", "ps-AF", "fa", "pl", "pt", "pt-BR",
+  "pt-PT", "pa", "pa-IN", "ro", "ru", "sat", "sr", "sd", "si", "sk", "sl", "nr", "es",
+  "es-419", "sw", "sv", "sv-SE", "tl", "dav", "ta", "te", "th", "th-TH", "tn", "tr", "tr-TR",
+  "uk", "ur", "ug", "uz", "uz-UZ", "ve", "vi", "cy", "fy", "yo", "zu",
+]
+price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-20", source = "https://deepgram.com/pricing" }
+
+# Aura-2's languages are those of its voices on
+# https://developers.deepgram.com/docs/tts-models, read on 2026-12-18; each
+# voice speaks one. max_chars is the limit of
+# https://developers.deepgram.com/reference/text-to-speech/speak-request.
+# output_formats is what the adapter asks Deepgram for; no live call has
+# returned any of them yet. The price is from https://deepgram.com/pricing,
+# read on 2026-12-18 and again on 2026-12-20: $0.030 per 1,000 characters.
+
+[[models]]
+id = "aura-2"
+kind = "tts"
+group = "free"
+badge = "Signup credit"
+languages = ["en", "es", "nl", "fr", "de", "it", "ja"]
+max_chars = 2000
+# FLAC has no live test of the adapter; only the live-run script
+# (scripts/e2e) asks for it.
+output_formats = ["wav", "pcm", "mp3", "opus", "flac"]
+price = { amount = 30.0, unit = "usd_per_million_chars", as_of = "2026-12-20", source = "https://deepgram.com/pricing" }

@@ -108,8 +108,8 @@ impl SttProvider for OpenAiCompatible {
     /// The clip goes up as the form's `file`, named `audio.<extension>` with
     /// the format's media type, beside `model`, and `language` and `prompt`
     /// when set. `SttDetail::Text` asks for the `json` response format and
-    /// the other two for `verbose_json`; `SttDetail::Words` also asks for the
-    /// `word` and `segment` timestamp granularities. The format has no
+    /// the other two for `verbose_json`; a detail with words also asks for
+    /// the `word` and `segment` timestamp granularities. The format has no
     /// confidence score, so `confidence` is always `None`. A segment keeps
     /// the Whisper fields the provider sent (`seek`, `tokens`, `temperature`,
     /// `avg_logprob`, `compression_ratio`, `no_speech_prob`); one that is
@@ -155,7 +155,9 @@ fn needed(request: &SttRequest) -> Vec<Capability> {
     match request.detail {
         SttDetail::Text => {}
         SttDetail::Segments => needed.push(Capability::Segments),
-        SttDetail::Words => needed.extend([Capability::Segments, Capability::WordTimestamps]),
+        SttDetail::Words | SttDetail::WordsAndSegments => {
+            needed.extend([Capability::Segments, Capability::WordTimestamps]);
+        }
     }
     needed
 }
@@ -175,7 +177,7 @@ fn form(request: SttRequest) -> Result<Form, ProviderError> {
         })?;
     let response_format = match request.detail {
         SttDetail::Text => "json",
-        SttDetail::Segments | SttDetail::Words => "verbose_json",
+        SttDetail::Segments | SttDetail::Words | SttDetail::WordsAndSegments => "verbose_json",
     };
     let mut form = Form::new()
         .part("file", file)
@@ -187,7 +189,7 @@ fn form(request: SttRequest) -> Result<Form, ProviderError> {
     if let Some(prompt) = request.prompt {
         form = form.text("prompt", prompt);
     }
-    if request.detail == SttDetail::Words {
+    if request.detail.words() {
         form = form
             .text("timestamp_granularities[]", "word")
             .text("timestamp_granularities[]", "segment");

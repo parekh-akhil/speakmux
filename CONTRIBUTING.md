@@ -25,6 +25,8 @@ The status section of [README.md](README.md) says what is built. Read
   [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md).
   You need your own account with the provider to run its live tests.
 - Fix a bug or improve the documentation.
+- Fix one of the limits in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Each entry says
+  what a fix would need.
 
 For a large change, open an issue first so we can agree on the approach before
 you write code.

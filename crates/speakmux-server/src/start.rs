@@ -18,6 +18,9 @@ use crate::live::{ProviderHook, Reload};
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
+#[path = "start_voices.rs"]
+mod voices;
+
 /// A configuration that passed every check that needs no network, with a
 /// provider built for every credential: what is left to start a server is
 /// to [`bind`](Checked::bind) its address and make it
@@ -188,7 +191,9 @@ impl Checked {
 
     /// The state of the server: the voices of every text-to-speech model
     /// are asked for once, over the network, then every chain of the
-    /// configuration and every direct chain is built.
+    /// configuration and every direct chain is built. A voice that an alias
+    /// names for a target and the provider's list lacks is a warning in the
+    /// log, one line for each, and the start goes on.
     ///
     /// # Errors
     ///
@@ -211,6 +216,9 @@ impl Checked {
         let chains = build_all(&config, &providers).map_err(|errors| refused(&file, errors))?;
         let direct =
             build_direct(&config, &providers, &direct).map_err(|errors| refused(&file, errors))?;
+        for warning in voices::unlisted(&config, &chains, &direct) {
+            tracing::warn!("{warning}");
+        }
         // `max_request_bytes` is at most 1 GiB (`MAX_REQUEST_BYTES`), which
         // fits the `usize` of every platform Rust supports with a network,
         // so the fallback is never taken.
