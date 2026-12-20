@@ -1,4 +1,5 @@
-//! The settings of the web page's admin, `[admin]` and `[store]`, and the
+//! The settings of the web page's admin, `[admin]`, `[store]` and
+//! `[usage]`, and the
 //! display names of provider entries and chains.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -8,8 +9,8 @@ use std::path::Path;
 
 use config_common::{CHAIN_BODY, PROVIDER, STEP, single};
 use speakmux_core::config::{
-    AdminConfig, Config, ConfigErrorKind, MAX_DISPLAY_NAME_LENGTH, MAX_PATH_LENGTH, StoreConfig,
-    load,
+    AdminConfig, Config, ConfigErrorKind, MAX_DISPLAY_NAME_LENGTH, MAX_PATH_LENGTH,
+    MAX_RETENTION_DAYS, StoreConfig, UsageConfig, load,
 };
 
 fn loaded(text: &str) -> Config {
@@ -77,6 +78,49 @@ fn a_store_path_that_is_empty_too_long_or_holds_a_control_character_is_refused()
 fn an_unknown_key_in_either_table_is_refused() {
     single("[admin]\nremote = true\n", ConfigErrorKind::UnknownKey, 2);
     single("[store]\nfile = \"x.db\"\n", ConfigErrorKind::UnknownKey, 2);
+}
+
+#[test]
+fn the_usage_log_is_on_and_keeps_90_days_by_default() {
+    let config = loaded("");
+
+    assert_eq!(config.usage, UsageConfig::default());
+    assert!(config.usage.enabled);
+    assert_eq!(config.usage.retention_days, 90);
+    assert_eq!(
+        config.usage.fields(),
+        [
+            ("enabled", "true".to_owned()),
+            ("retention_days", "90".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn the_usage_table_is_read() {
+    let config = loaded("[usage]\nenabled = false\nretention_days = 7\n");
+
+    assert!(!config.usage.enabled);
+    assert_eq!(config.usage.retention_days, 7);
+}
+
+#[test]
+fn a_retention_outside_1_to_ten_years_is_refused() {
+    for days in [
+        "0".to_owned(),
+        (MAX_RETENTION_DAYS + 1).to_string(),
+        "-3".to_owned(),
+    ] {
+        let text = format!("[usage]\nretention_days = {days}\n");
+        let error = single(&text, ConfigErrorKind::OutOfRange, 2);
+        assert!(
+            error.message.contains("`retention_days` of `[usage]`"),
+            "{error}"
+        );
+    }
+    let longest = format!("[usage]\nretention_days = {MAX_RETENTION_DAYS}\n");
+    assert_eq!(loaded(&longest).usage.retention_days, MAX_RETENTION_DAYS);
+    single("[usage]\nkeep_days = 3\n", ConfigErrorKind::UnknownKey, 2);
 }
 
 #[test]

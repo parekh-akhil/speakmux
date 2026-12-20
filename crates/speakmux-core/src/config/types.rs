@@ -10,7 +10,7 @@ use super::names::is_model;
 use super::{
     AdminConfig, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig, HealthOverride,
     LatencyConfig, LatencyOverride, RetryConfig, RetryOverride, SecretRef, ServerConfig,
-    StoreConfig,
+    StoreConfig, UsageConfig,
 };
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
@@ -37,6 +37,8 @@ pub struct Config {
     pub admin: AdminConfig,
     /// `[store]`.
     pub store: StoreConfig,
+    /// `[usage]`.
+    pub usage: UsageConfig,
 }
 
 impl Config {

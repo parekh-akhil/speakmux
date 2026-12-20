@@ -260,9 +260,9 @@ The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 
 ## The gateway's own settings
 
-Five sections hold for the whole gateway. A chain has no table of them.
+Six sections hold for the whole gateway. A chain has no table of them.
 
-The first two columns of the five tables below are checked by a test against the defaults in the
+The first two columns of the six tables below are checked by a test against the defaults in the
 code, as those of the routing sections are.
 
 ### `[server]`
@@ -371,6 +371,18 @@ The file that keeps the admin password, as an Argon2id hash, and the admin's ses
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `path` | `"speakmux.db"` | 1 to 1024 characters without control characters | The SQLite file. A relative path starts at the folder of the configuration file, not at the current directory. It is made, with access for its owner only, when it does not exist |
+
+### `[usage]`
+
+The log of speech requests that the web page's **Activity** and **Usage** read, kept in the store. A
+row holds the time, the route or model asked, the service and model that answered, the outcome, the
+time taken, the audio seconds or characters, the language and an estimated cost. It never holds the
+text, the audio, the prompt, the voice, a key or a header.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether speech requests are logged. With `false` nothing is logged and the pages say so |
+| `retention_days` | `90` | 1 to 3650 | How many days a request is kept. Older rows are removed at the start and once an hour |
 
 ## Before you expose the gateway to a network
 
@@ -504,8 +516,8 @@ What the report shows:
 - A mark on a value says where it comes from, as the lines under "Marks on a value" explain.
 - A section that is switched off is marked `(disabled: its other fields are not used)`, and
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
-- Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`, `[admin]` and
-  `[store]`, marked
+- Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`, `[admin]`,
+  `[store]` and `[usage]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
 - A line that starts with "Warning:" for each target of a chain whose model the manifest of its
