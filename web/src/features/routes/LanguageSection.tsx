@@ -51,7 +51,7 @@ export function LanguageSection({
               <li key={script}>
                 <Badge tone="neutral">
                   <Trans>
-                    {languageName(code)}, from {script} letters
+                    {languageName(code)}, from {scriptName(script)} letters
                   </Trans>
                 </Badge>
               </li>
@@ -102,6 +102,11 @@ export function LanguageSection({
       </p>
     </Panel>
   );
+}
+
+/** A script's name as the file writes it, with a capital first letter. */
+function scriptName(script: string): string {
+  return script.charAt(0).toUpperCase() + script.slice(1);
 }
 
 function Setting({

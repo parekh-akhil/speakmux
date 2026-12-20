@@ -77,9 +77,10 @@ msgid "{0} requests, {1}"
 msgstr "{0} requests, {1}"
 
 #. placeholder {0}: languageName(code)
+#. placeholder {1}: scriptName(script)
 #: src/features/routes/LanguageSection.tsx:53
-msgid "{0}, from {script} letters"
-msgstr "{0}, from {script} letters"
+msgid "{0}, from {1} letters"
+msgstr "{0}, from {1} letters"
 
 #. placeholder {0}: languageName(code)
 #: src/features/routes/VoicesSection.tsx:168
@@ -1329,7 +1330,7 @@ msgstr "Nothing, it failed"
 msgid "Of them failed"
 msgstr "Of them failed"
 
-#: src/features/routes/LanguageSection.tsx:128
+#: src/features/routes/LanguageSection.tsx:133
 #: src/features/routes/RoutesPage.tsx:564
 msgid "off"
 msgstr "off"
@@ -1339,7 +1340,7 @@ msgstr "off"
 msgid "Off"
 msgstr "Off"
 
-#: src/features/routes/LanguageSection.tsx:128
+#: src/features/routes/LanguageSection.tsx:133
 #: src/features/routes/RoutesPage.tsx:564
 msgid "on"
 msgstr "on"
