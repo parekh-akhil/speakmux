@@ -4,7 +4,8 @@
 //! A vendor module builds [`OpenAiCompatible`] with its own base URL and
 //! [`VendorOptions`]. The adapter sends `POST <base URL>/audio/transcriptions`
 //! as a multipart form and `POST <base URL>/audio/speech` as JSON, both with
-//! the credential as a bearer token.
+//! the credential as a bearer token. A key is checked with `GET <base
+//! URL>/models`.
 
 mod error;
 mod options;
@@ -23,6 +24,7 @@ pub use options::{Capability, VendorOptions};
 /// A speech-to-text and text-to-speech provider that speaks the OpenAI audio
 /// format.
 pub struct OpenAiCompatible {
+    models: Url,
     transcriptions: Url,
     speech: Url,
     context: ProviderContext,
@@ -44,11 +46,24 @@ impl OpenAiCompatible {
     /// no voices.
     pub fn new(base_url: Url, context: ProviderContext, options: VendorOptions) -> Self {
         Self {
+            models: endpoint(&base_url, "models"),
             transcriptions: endpoint(&base_url, "audio/transcriptions"),
             speech: endpoint(&base_url, "audio/speech"),
             context,
             options,
         }
+    }
+
+    /// Checks the credential with `GET <base URL>/models`, the list of
+    /// models, which costs nothing.
+    ///
+    /// # Errors
+    ///
+    /// The error of the call, as [`send`](Self::send) gives it: of kind
+    /// `Auth` when the server rejected the credential.
+    pub async fn check_key(&self) -> Result<(), ProviderError> {
+        let request = self.context.http.get(self.models.clone());
+        self.send(request).await.map(|_| ())
     }
 
     /// Sends `request` with the credential and reads the whole answer.

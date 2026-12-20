@@ -22,6 +22,11 @@ struct SpeechBody<'a> {
 
 #[async_trait]
 impl TtsProvider for OpenAiCompatible {
+    /// Checks the key with the list of models ([`OpenAiCompatible::check_key`]).
+    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+        Some(OpenAiCompatible::check_key(self).await)
+    }
+
     /// Synthesizes speech for one request.
     ///
     /// The body is JSON with `model`, `input`, `voice`, `response_format`

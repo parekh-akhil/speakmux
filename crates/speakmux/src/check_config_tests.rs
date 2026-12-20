@@ -350,5 +350,8 @@ fn a_key_of_the_secrets_file_is_reported_as_there_or_missing() {
         secrets: &secrets,
     };
     let report = check(text, "c.toml", &with).unwrap();
-    assert!(report.contains("Keys of the secrets file: all 2 are there"), "{report}");
+    assert!(
+        report.contains("Keys of the secrets file: all 2 are there"),
+        "{report}"
+    );
 }

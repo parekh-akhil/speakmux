@@ -130,4 +130,14 @@ pub trait TtsProvider: Send + Sync {
     /// also refuse the call because it offers no voice list at all; the
     /// error's kind says which.
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError>;
+
+    /// Checks the credential with a call that costs nothing, as
+    /// [`SttProvider::check_key`](super::SttProvider::check_key) does.
+    ///
+    /// # Errors
+    ///
+    /// The [`ProviderError`] of the call.
+    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+        None
+    }
 }
