@@ -13,6 +13,13 @@ keys and routes without a restart.
 
 ### Added
 
+- A guide to the web page, `docs/dashboard.md`, with the pictures the visual tests take, an
+  accessibility statement and a checklist for testing with screen readers.
+- Release checks for the web page in CI: Lighthouse on every page, signed in, held to 95 in
+  performance, accessibility and best practices and to the speed budgets; a licence check of every
+  npm package the built page ships; and a browser test that opens every page in a test language and
+  at 320 and 640 pixels wide. `localStorage["speakmux.language"] = "pseudo"` shows the test
+  language.
 - Access keys for apps, made on the web page's **Access keys**: one per app, shown once with Copy,
   kept by the store as a SHA-256 only, and turned off, renamed or deleted from the page. A key
   turned off is refused from the next request on. Activity names the app of each request and filters
@@ -206,6 +213,8 @@ keys and routes without a restart.
 
 ### Changed
 
+- The sample clips of Listen are about a third smaller: the silence at their ends is cut.
+- The wide tables of Usage scroll inside an area that the keyboard can reach.
 - With authentication on, a file that lists no gateway key is served: apps then need an access key
   made on the web page. `check-config` notes it instead of refusing the file. A program that builds
   the gateway without a store still refuses it.

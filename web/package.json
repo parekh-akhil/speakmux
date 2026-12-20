@@ -20,6 +20,7 @@
     "test:visual": "playwright test --project=visual",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet",
+    "test:lighthouse": "playwright test --config playwright.lighthouse.config.ts",
     "test:stories": "playwright test --config playwright.stories.config.ts",
     "knip": "knip",
     "size": "size-limit",

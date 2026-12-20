@@ -7,6 +7,7 @@ It asks for the admin password first. Its pages: **Home**, **Speak** (text to sp
 **Services** and **Routes** (added to and changed without a restart, with Undo), **Access keys**
 (a key for each app, shown once), and **Health check**.
 
+[The guide to the page](../docs/dashboard.md) shows each page and says what it does.
 [Decision record 0009](../docs/adr/0009-web-app-and-admin-api.md) explains the choices, and
 [the milestone 4 plan](../docs/plans/2026-12-19-m4-web-app-and-admin-api.md) lists what comes next.
 
@@ -62,8 +63,11 @@ The page talks to the admin API, described in `src/api/openapi.json`. After a ch
 | `npm run test:e2e`        | Playwright in Chromium, Firefox, WebKit and a phone, against the gateway |
 | `npm run test:visual`     | Compare screenshots with `e2e/__screenshots__`                           |
 | `npm run test:stories`    | Run axe on every Storybook story in light and dark                       |
+| `npm run test:lighthouse` | Lighthouse on every page, signed in, against the budgets                 |
+| `npm run licences`        | Check the licence of every package the built page ships (after `build`)  |
 
-Every change must pass `lint`, `format:check`, `typecheck`, `test`, `knip`, `build` and `size`, and
+Every change must pass `lint`, `format:check`, `typecheck`, `test`, `knip`, `build`, `size` and
+`licences`, and
 must leave the message catalogues and `src/routeTree.gen.ts` as the build writes them. CI checks all
 of these, then runs the end-to-end tests.
 
