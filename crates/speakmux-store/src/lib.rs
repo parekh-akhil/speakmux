@@ -3,10 +3,11 @@
 //!
 //! [`Store::open`] opens the file, or makes it with access for its owner
 //! only, and brings its tables up to date, one numbered migration at a
-//! time. The file holds the admin password, as a hash made by the caller ([`Store::password`],
-//! [`Store::set_password`]), and the admin's sessions, each by the hash of
-//! its identifier, never the identifier itself ([`Store::create_session`],
-//! [`Store::session`]).
+//! time. The file holds the admin password, as a hash made by the caller
+//! ([`Store::password`], [`Store::set_password`]), the admin's sessions,
+//! each by the hash of its identifier, never the identifier itself
+//! ([`Store::create_session`], [`Store::session`]), and the usage log of
+//! speech requests ([`usage`]).
 //!
 //! Every call is synchronous and may wait for the disk; an async caller
 //! runs it on a blocking thread. One [`Store`] may be shared by many
@@ -18,6 +19,7 @@
 mod migrations;
 mod open;
 mod sessions;
+pub mod usage;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};

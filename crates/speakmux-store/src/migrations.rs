@@ -26,6 +26,35 @@ const MIGRATIONS: &[&str] = &[
          last_seen_at INTEGER NOT NULL
      ) STRICT;
      CREATE INDEX sessions_by_last_seen ON sessions (last_seen_at);",
+    // 2: the usage log, with no text, audio, key or header of a request.
+    "CREATE TABLE requests (
+         id INTEGER PRIMARY KEY,
+         at INTEGER NOT NULL,
+         source TEXT NOT NULL CHECK (source IN ('app', 'playground')),
+         side TEXT NOT NULL CHECK (side IN ('stt', 'tts')),
+         model TEXT NOT NULL,
+         route TEXT,
+         service TEXT,
+         answered_model TEXT,
+         outcome TEXT NOT NULL,
+         status INTEGER NOT NULL,
+         latency_ms INTEGER NOT NULL,
+         audio_seconds REAL,
+         characters INTEGER,
+         language TEXT,
+         cost_usd REAL,
+         price_as_of TEXT
+     ) STRICT;
+     CREATE INDEX requests_by_time ON requests (at);
+     CREATE TABLE attempts (
+         request_id INTEGER NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+         position INTEGER NOT NULL,
+         target TEXT NOT NULL,
+         outcome TEXT NOT NULL,
+         latency_ms INTEGER NOT NULL,
+         provider_status INTEGER,
+         PRIMARY KEY (request_id, position)
+     ) STRICT, WITHOUT ROWID;",
 ];
 
 /// The newest version of the tables this speakmux knows.
