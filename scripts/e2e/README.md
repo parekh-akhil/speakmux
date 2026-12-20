@@ -102,6 +102,7 @@ The SDK has no `language` field for speech: the Groq run sends it with
 SDK requires `voice` as an argument; `voice=openai.omit` leaves it out of the
 body, and `voice=None` sends `null`, which the gateway takes as not sent.
 
+
 ## Before the first run
 
 For Groq, accept the terms of both Orpheus models in the Groq console, as
@@ -180,7 +181,7 @@ makes one request per route to the services those routes name.
 
 ## Run it
 
-1. Start the gateway with one of the configurations above, built with the web page (`cargo xtask web`
+1. Start the gateway as above, built with the web page (`cargo xtask web`
    once). The first time, `serve` prints a setup link: open it and choose an
    admin password. The store, `scripts/e2e/speakmux.db`, is ignored by git.
 2. In a second terminal, set the password and run the script:
@@ -206,4 +207,4 @@ After the script passes, open the page at `http://127.0.0.1:8471` and check:
       **Download as CSV** saves them.
 - [ ] **Speak** plays a sentence through `speak`, and **Listen** returns the
       words of a sample clip through `listen`.
-- [ ] **Health check** shows no problem with the configuration you started.
+- [ ] **Health check** shows no problem with `gateway.toml`.

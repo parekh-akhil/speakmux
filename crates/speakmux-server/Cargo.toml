@@ -43,6 +43,7 @@ utoipa-axum.workspace = true
 async-trait.workspace = true
 # Writes and reads the base64 of the Gemini API's answers and requests.
 base64.workspace = true
+
 # Counts the memory a request takes, in a test binary of its own.
 peak_alloc = "0.3.0"
 reqwest = { workspace = true, features = ["cookies"] }
