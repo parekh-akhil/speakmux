@@ -40,8 +40,12 @@ const MAX_KEY_BYTES: usize = 4_096;
 pub struct ConfigState {
     /// The file, as the gateway was started with it.
     pub file: String,
-    /// The version of the file on disk now: what a change names.
+    /// The version of the file on disk now.
     pub version: Option<String>,
+    /// The version of the settings the gateway runs, which the page shows:
+    /// what a change names, so that a change is refused while the file
+    /// holds a hand edit the gateway does not run yet.
+    pub running_version: String,
     /// Whether the gateway runs the file as it is on disk now. After a hand
     /// edit it does not, until the file is reloaded.
     pub applied: bool,
@@ -270,6 +274,7 @@ pub(crate) async fn config_state(
         return Ok(Json(ConfigState {
             file,
             version: None,
+            running_version: edit_version(state.config_text()),
             applied: true,
             can_change: false,
             backups: 0,
@@ -280,6 +285,7 @@ pub(crate) async fn config_state(
     Ok(Json(ConfigState {
         file,
         applied: current.as_ref().is_some_and(|now| now.version == running),
+        running_version: running,
         version: current.map(|now| now.version),
         can_change: live.is_some(),
         backups,

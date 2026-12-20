@@ -235,6 +235,7 @@ async fn a_reordered_route_is_saved_with_its_comments_and_the_next_request_uses_
         before["version"],
         speakmux_core::config::version(&gateway.file())
     );
+    assert_eq!(before["running_version"], before["version"]);
     assert_eq!(gateway.heard().await, "alpha");
 
     let saved = gateway
@@ -289,6 +290,8 @@ async fn a_change_from_an_older_version_is_refused_and_the_hand_edit_stays() {
     let state = gateway.get("/config").await;
     assert_eq!(state["applied"], false);
     assert_eq!(state["backups"], 0);
+    assert_eq!(state["running_version"], old);
+    assert_ne!(state["version"], old);
 }
 
 #[tokio::test]

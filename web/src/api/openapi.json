@@ -1213,6 +1213,7 @@
         "description": "The configuration file as the page may change it.",
         "required": [
           "file",
+          "running_version",
           "applied",
           "can_change",
           "backups"
@@ -1235,12 +1236,16 @@
             "type": "string",
             "description": "The file, as the gateway was started with it."
           },
+          "running_version": {
+            "type": "string",
+            "description": "The version of the settings the gateway runs, which the page shows:\nwhat a change names, so that a change is refused while the file\nholds a hand edit the gateway does not run yet."
+          },
           "version": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The version of the file on disk now: what a change names."
+            "description": "The version of the file on disk now."
           }
         }
       },

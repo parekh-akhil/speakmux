@@ -565,7 +565,13 @@ export interface components {
             can_change: boolean;
             /** @description The file, as the gateway was started with it. */
             file: string;
-            /** @description The version of the file on disk now: what a change names. */
+            /**
+             * @description The version of the settings the gateway runs, which the page shows:
+             *     what a change names, so that a change is refused while the file
+             *     holds a hand edit the gateway does not run yet.
+             */
+            running_version: string;
+            /** @description The version of the file on disk now. */
             version?: string | null;
         };
         /** @description The health of the targets of every route. */
