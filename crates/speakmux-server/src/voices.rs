@@ -6,7 +6,7 @@
 //! ```json
 //! {"object": "list", "data": [
 //!   {"id": "troy", "name": "Troy", "languages": ["en"]}
-//! ]}
+//! ], "aliases": ["narrator"]}
 //! ```
 //!
 //! For a text-to-speech chain, the voices of each of its targets, in the
@@ -17,14 +17,22 @@
 //!   {"target": "groq/canopylabs/orpheus-v1-english", "voices": [
 //!     {"id": "troy", "name": "Troy", "languages": ["en"]}
 //!   ]}
-//! ]}
+//! ], "aliases": ["narrator"]}
 //! ```
 //!
-//! `id` is what a request sends as its `voice`. `languages` is empty when
+//! `aliases` holds, sorted, the names of the voice aliases of the
+//! configuration that have a voice, for any language, on a target a request
+//! to `model` can reach. For a chain those are its own targets and those of
+//! the chains in its `languages`, while `data` has its own only. It is empty
+//! when no alias applies and while `[voices]` has `enabled` off.
+//!
+//! The `id` of a voice, or the name of an alias, is what a request sends as
+//! its `voice`. `languages` is empty when
 //! the provider does not say. The lists are those the server asked the
 //! providers for when it started; a target with an empty list names no
-//! voices, or could not be asked, and its voice is not checked. The model of
-//! a target that may not be shown is written as
+//! voices, or could not be asked, and a voice sent to it is not checked; an
+//! alias without a voice for it is refused all the same. The model of a
+//! target that may not be shown is written as
 //! [`HIDDEN_MODEL`](crate::headers::HIDDEN_MODEL).
 //!
 //! # Errors
@@ -35,6 +43,9 @@
 //!   speech to text only.
 //!
 //! Each names `model` as its param.
+
+use std::collections::BTreeSet;
+use std::iter;
 
 use axum::Json;
 use axum::extract::{RawQuery, State};
@@ -48,8 +59,9 @@ use url::form_urlencoded;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
 use crate::headers::shown_model;
+use crate::log::{self, Routing};
 use crate::model::MODEL;
-use crate::{log, model, routed};
+use crate::{model, routed};
 
 /// The path of the endpoint.
 pub const VOICES: &str = "/v1/audio/voices";
@@ -74,8 +86,10 @@ pub(crate) async fn voices(State(state): State<AppState>, RawQuery(query): RawQu
         let listed = chain.voices().into_iter().flat_map(|(_, voices)| voices);
         listed.map(voice).collect()
     };
-    let mut response = Json(json!({ "object": "list", "data": data })).into_response();
-    log::keep(&mut response, &model, &[]);
+    let aliases = aliases(&state, &model, chain);
+    let list = json!({ "object": "list", "data": data, "aliases": aliases });
+    let mut response = Json(list).into_response();
+    log::keep(&mut response, Routing::of(&model));
     response
 }
 
@@ -103,6 +117,21 @@ fn speaking<'s>(state: &'s AppState, model: &str) -> Result<&'s Chain, ApiError>
             error
         }
     })
+}
+
+/// The names of the aliases a request to `model` may send, sorted, each
+/// once: those of `chain`, which speaks for `model`, and of the chains its
+/// `languages` names.
+fn aliases<'s>(state: &'s AppState, model: &str, chain: &'s Chain) -> BTreeSet<&'s str> {
+    let named = state.config().chains.get(model);
+    let others = named
+        .into_iter()
+        .flat_map(|settings| settings.languages.iter())
+        .filter_map(|(_, name)| state.chain(name));
+    iter::once(chain)
+        .chain(others)
+        .flat_map(Chain::aliases)
+        .collect()
 }
 
 /// The voices of `chain`, grouped by target.

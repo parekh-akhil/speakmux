@@ -98,7 +98,7 @@ fn assert_both_sides(built: &Built) {
 
 #[test]
 fn kinds_lists_the_table() {
-    assert_eq!(kinds(), ["groq", "openai_compatible"]);
+    assert_eq!(kinds(), ["deepgram", "gemini", "groq", "openai_compatible"]);
 }
 
 #[test]
@@ -107,15 +107,17 @@ fn each_kind_builds() {
 
     assert_both_sides(&build("groq", None, context()).unwrap());
     assert_both_sides(&build("openai_compatible", Some(&base_url), context()).unwrap());
+    assert_both_sides(&build("deepgram", None, context()).unwrap());
+    assert_both_sides(&build("gemini", None, context()).unwrap());
 }
 
 #[test]
 fn an_unknown_kind_is_an_error_that_lists_the_known_kinds() {
-    let error = build("deepgram", None, context()).unwrap_err();
+    let error = build("no_such_kind", None, context()).unwrap_err();
 
     assert_eq!(error.kind(), RegistryErrorKind::UnknownKind);
     assert_eq!(error.entry(), None);
-    assert!(error.message().contains("`deepgram`"), "{error}");
+    assert!(error.message().contains("`no_such_kind`"), "{error}");
     for known in kinds() {
         assert!(error.message().contains(&format!("`{known}`")), "{error}");
     }
@@ -151,7 +153,7 @@ fn a_base_url_is_needed_by_one_kind_and_refused_by_the_other() {
 #[test]
 fn an_error_never_shows_the_credential_of_the_context() {
     for error in [
-        build("deepgram", None, context()).unwrap_err(),
+        build("no_such_kind", None, context()).unwrap_err(),
         build("openai_compatible", None, context()).unwrap_err(),
     ] {
         assert!(!format!("{error} {error:?}").contains("zq-context-key"));

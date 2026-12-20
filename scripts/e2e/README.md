@@ -2,10 +2,29 @@
 
 `openai_sdk.py` calls a running speakmux gateway with the official OpenAI
 Python SDK, as any OpenAI user would: only the base URL and the key differ.
-The gateway passes the calls on to Groq, so the run needs a Groq key and uses
-some of its quota. It is started by hand and never in CI.
+The gateway passes the calls on to one provider, so a run needs that
+provider's key and uses some of its quota or credit. It is started by hand and
+never in CI.
 
-The script checks:
+There is one run for each of three providers. Each has its gateway
+configuration in this folder and its checks:
+
+| `--provider` | Configuration | Checks | Key |
+| --- | --- | --- | --- |
+| `groq` (the default) | `gateway.toml` | in `openai_sdk.py` | `GROQ_API_KEY` |
+| `deepgram` | `deepgram.toml` | `checks_deepgram.py` | `DEEPGRAM_API_KEY` |
+| `gemini` | `gemini.toml` | `checks_gemini.py` | `GEMINI_API_KEY` |
+
+The script prints one line per check, `PASS` or `FAIL`, and no key. It exits
+with 0 when every check passed and with 1 otherwise. It stops at the first
+rate-limit answer: wait before you start it again. The gateway calls a target
+once more after a failure that may not happen twice, such as a timeout (see
+`[retry]` in [the configuration guide](../../docs/configuration.md)), so a
+run that meets such failures sends more requests than the counts below.
+
+## What each run checks
+
+### Groq
 
 - the lists of models and voices;
 - the errors for a wrong gateway key, an unknown model and a format Groq does
@@ -15,20 +34,81 @@ The script checks:
 - the fallback of a chain whose first target has a key Groq rejects, and the
   error when there is no other target;
 - speech with both Orpheus models, text long enough to be spoken in two
-  pieces, and the report of a field Groq ignores.
+  pieces, and the report of a field Groq ignores;
+- voices and languages: the alias `narrator` speaks English text through the
+  chain `speak` and Arabic text through `speak-arabic`, with only `input`
+  changed; a request with no `voice` gets the chain's `default_voice`;
+  `alloy` is an alias; Hindi text, which no model of `gateway.toml` speaks,
+  is refused with `unsupported_language`, and so is a `language` sent through
+  the SDK's `extra_body`. Neither refusal reaches Groq.
 
-It prints one line per check, `PASS` or `FAIL`, and no key. It exits with 0 when
-every check passed and with 1 otherwise.
+One run makes about eighteen requests to Groq, two of them with the rejected
+key.
 
-One run makes about a dozen requests to Groq, two of them with the rejected
-key. The script stops at the first rate-limit answer. Wait before you start it
-again.
+### Deepgram
+
+- the lists of models and of Aura-2's voices, with the language of each;
+- Nova-3 transcription of the English, Hindi and Gujarati weather clips, each
+  with its language;
+- the language found by Deepgram for the English and the Hindi clip, sent
+  without a language;
+- the prompt `Priya Deshmukh, Ahmedabad`, sent as two key terms;
+- segment and word timings of `en-long.wav`;
+- the fallback of the chain `listen`, whose first target has a key Deepgram
+  rejects;
+- Aura-2 speech with the voice `thalia-en` in WAV, PCM, MP3, Opus and FLAC,
+  and in WAV at a speed of 1.25;
+- the alias `narrator` through the chain `speak`;
+- a voice that is not one of Aura-2's (`troy`) and a speed of 2.0, both
+  refused by the gateway without a request to Deepgram.
+
+One run makes 16 requests to Deepgram: 9 transcriptions, one of them with the
+rejected key, and 7 speech requests of 31 characters each. The 15 with your
+key are billed against the signup credit: 44 seconds of Nova-3 audio, with the
+key-term add-on on the 5 seconds of `en-names.wav`, and 217 characters of
+Aura-2, about one cent in all at the prices of
+[the page about Deepgram](../../docs/providers/deepgram.md).
+
+### Gemini
+
+- the lists of models and of the voices of the speech models;
+- transcription of the English, Hindi and Gujarati weather clips, each with
+  its language sent as a bare code (`en`, `hi`, `gu`);
+- the prompt `Priya Deshmukh, Ahmedabad`, sent as custom vocabulary;
+- word timings of `en-long.wav`;
+- the fallback of the chain `listen`, whose first target has a key Google
+  rejects;
+- the alias `narrator` speaking English and Hindi text through
+  `gemini-3.8-flash-tts`, and Gujarati text with no `voice` through
+  `gemini-3.8-flash-lite-tts`: the script of the text chooses the chain;
+- speech in PCM, and speech with instructions, which Gemini takes as a style;
+- segments, a prompt with word timings, a speed and MP3, each refused without
+  a request to Google.
+
+One run makes 12 requests to Google: 7 transcriptions, one of them with the
+rejected key, and 5 speech requests. On a key without billing they are free and
+count against the free tier's rate limits, which Google sets for each model;
+see the rate-limit page of AI Studio before the run. A rate-limit answer stops
+the run: start it again with a wait before each check, such as
+`--pause 20`. Google may use what a free key sends to improve its products
+(see [the page about Gemini](../../docs/providers/gemini.md#free-tier-and-your-data)):
+the run sends only the clips of `testdata/audio/` and the fixed sentences of
+`checks_gemini.py`, which are public in this repository.
+
+## Notes on the SDK
+
+The SDK has no `language` field for speech: the Groq run sends it with
+`extra_body={"language": "hi"}`, which the SDK merges into the JSON body. The
+SDK requires `voice` as an argument; `voice=openai.omit` leaves it out of the
+body, and `voice=None` sends `null`, which the gateway takes as not sent.
 
 ## Before the first run
 
-Accept the terms of both Orpheus models in the Groq console, as
+For Groq, accept the terms of both Orpheus models in the Groq console, as
 [the page about Groq](../../docs/providers/groq.md#accept-the-model-terms-first)
-says.
+says. For Deepgram and Gemini, get a key as
+[the page about Deepgram](../../docs/providers/deepgram.md#get-a-key) and
+[the page about Gemini](../../docs/providers/gemini.md#get-a-key) say.
 
 Create a virtual environment outside the repository and install the SDK in it.
 Run every command on this page in the root of the repository:
@@ -46,34 +126,41 @@ On Windows, in PowerShell, the second line is
 
 | Variable | Needed by | Value |
 | --- | --- | --- |
-| `GROQ_API_KEY` | The gateway | Your Groq key |
-| `SPEAKMUX_E2E_REJECTED_KEY` | The gateway | Any text that is not a Groq key, such as `not-a-groq-key`. Groq must reject it |
+| `GROQ_API_KEY`, `DEEPGRAM_API_KEY` or `GEMINI_API_KEY` | The gateway | Your key of the provider of the run |
+| `SPEAKMUX_E2E_REJECTED_KEY` | The gateway | Any text that is not a key of that provider, such as `not-a-real-key`. The provider must reject it |
 | `SPEAKMUX_E2E_GATEWAY_KEY` | The gateway and the script | A key you make up for this run. Both need the same value |
-| `SPEAKMUX_E2E_BASE_URL` | The script | Only when the gateway is not at `http://127.0.0.1:8471/v1`, the address `gateway.toml` sets |
+| `SPEAKMUX_E2E_BASE_URL` | The script | Only when the gateway is not at `http://127.0.0.1:8471/v1`, the address every configuration of this folder sets |
 
 Set them in the shell. Do not write a key in a file of the repository.
 
 ## Run it
 
-Start the gateway in one terminal, with its three variables set:
+Start the gateway in one terminal, with its three variables set and the
+configuration of the provider:
 
 ```sh
 cargo run -p speakmux -- serve --config scripts/e2e/gateway.toml
+cargo run -p speakmux -- serve --config scripts/e2e/deepgram.toml
+cargo run -p speakmux -- serve --config scripts/e2e/gemini.toml
 ```
 
 It logs `speakmux is listening` with its address. If the port is taken, the
-gateway says so and stops: change `listen` in `gateway.toml`, and set
+gateway says so and stops: change `listen` in the configuration, and set
 `SPEAKMUX_E2E_BASE_URL` to match.
 
 Then run the script in a second terminal, with the virtual environment active
-and `SPEAKMUX_E2E_GATEWAY_KEY` set:
+and `SPEAKMUX_E2E_GATEWAY_KEY` set, naming the same provider:
 
 ```sh
 python scripts/e2e/openai_sdk.py
+python scripts/e2e/openai_sdk.py --provider deepgram
+python scripts/e2e/openai_sdk.py --provider gemini
 ```
 
 The script first checks that the server at the base URL is speakmux, and stops
-if it is not. Stop the gateway with Ctrl+C when the run is over.
+if it is not. `--pause SECONDS` waits that long before each check. Stop the
+gateway with Ctrl+C when the run is over. Run one provider at a time: every
+configuration listens on the same address.
 
 # The web page's playground and usage log
 
@@ -93,7 +180,7 @@ makes one request per route to the services those routes name.
 
 ## Run it
 
-1. Start the gateway as above, built with the web page (`cargo xtask web`
+1. Start the gateway with one of the configurations above, built with the web page (`cargo xtask web`
    once). The first time, `serve` prints a setup link: open it and choose an
    admin password. The store, `scripts/e2e/speakmux.db`, is ignored by git.
 2. In a second terminal, set the password and run the script:
@@ -119,4 +206,4 @@ After the script passes, open the page at `http://127.0.0.1:8471` and check:
       **Download as CSV** saves them.
 - [ ] **Speak** plays a sentence through `speak`, and **Listen** returns the
       words of a sample clip through `listen`.
-- [ ] **Health check** shows no problem with `gateway.toml`.
+- [ ] **Health check** shows no problem with the configuration you started.

@@ -60,7 +60,7 @@ Turns a clip into text. The body is `multipart/form-data`.
 | --- | --- | --- | --- |
 | `file` | Yes | | The clip, once and not empty |
 | `model` | Yes | | A speech-to-text chain or `provider/model` |
-| `language` | No | Not sent | The language of the clip, such as `en`. Passed to the provider |
+| `language` | No | Not sent | The language of the clip, such as `en`. Passed to the provider. It also chooses the chain: when the chain you name has another for this language in its [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages), that one runs the request. A target whose model lists its languages and not this one is refused with `unsupported_language` |
 | `prompt` | No | Not sent | Text that guides the transcription. Passed to the provider |
 | `response_format` | No | `json` | `json`, `text` or `verbose_json` |
 | `timestamp_granularities[]` | No | `segment`, with `verbose_json` | `word`, `segment` or both, each as a field of its own. Only with `verbose_json` |
@@ -71,7 +71,18 @@ Turns a clip into text. The body is `multipart/form-data`.
   these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
   not help either, the answer is 400 `unsupported_format`.
 - A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
-  target that does not take its format refuses it.
+  target that does not take its format refuses it. Deepgram and Gemini refuse raw `pcm`, which has no
+  header to give its rate.
+- Providers differ in what they do with the fields. Deepgram finds the language itself when none is
+  sent. Deepgram and Gemini take no free-text `prompt`: each splits it at commas and line ends into
+  words to expect, such as names. Gemini gives word timings but no segments, and does not take a
+  `prompt` together with word timings. A target that cannot do what the request asks refuses it with
+  `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
+  for segments, alone or together with words; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a
+  fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  refusal, a 400, is `invalid_request`, which does not fall back. The pages of
+  [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text) and
+  [Groq](providers/groq.md#speech-to-text) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
   ignored. A field written twice gets 400, except `timestamp_granularities[]`, which may be repeated,
@@ -163,21 +174,44 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | --- | --- | --- | --- |
 | `model` | Yes | | A text-to-speech chain or `provider/model` |
 | `input` | Yes | | The text to speak. Not only whitespace |
-| `voice` | Yes | | A voice of the provider, as a string, or as an object `{"id": "<voice>"}` |
+| `voice` | Unless the chain has a default voice | `default_voice` of the chain | A voice of the provider or the name of a [voice alias](configuration.md#voices), as a string, or as an object `{"id": "<voice>"}` |
 | `response_format` | No | `default_speech_format` of `[server]`, which is `wav` unless the configuration changes it | A format of the table below |
 | `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
 | `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
-| `language` | No | Not sent | The language of the text. A field of speakmux, not of OpenAI. It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so it has no effect yet, and the answer says so in `X-Speakmux-Ignored` |
+| `language` | No | Found from the script of `input`, else `default_language` of the chain | The language of the text. A field of speakmux, not of OpenAI. It also chooses the voice of an alias, and the chain: when the chain you name has another for this language in its [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages), that one runs the request. A target whose model lists its languages and not this one is refused with `unsupported_language`, and the chain moves on; a model with no list is called (`enforce` of `[language]` turns the check off). It is handed to the provider's adapter. No adapter today has a place for it in its requests, so none sends it, and the answer says so in `X-Speakmux-Ignored` when you sent one |
 | `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
 
 - The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
-  `alloy`. `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have
-  the one you name refuses the request with `unsupported_capability`. When that ends the request, `param`
-  is `voice`.
+  `alloy`, or where the configuration has a voice alias of that name. An alias stands for a voice of
+  each target, and of each language where the configuration says so.
+- Deepgram names a voice inside its model, as `aura-2-thalia-en`. Here the model is `aura-2` and the
+  voice is `thalia-en`: the gateway joins them for Deepgram. A voice of Gemini is a name such as
+  `Kore`.
+- Without `voice` the voice is the `default_voice` of the chain that runs the request, else that of the
+  chain you named. When neither has one, and for a `provider/model`, the answer is 400
+  `invalid_request` with `param` `voice`. An error of any other field, or of `model`, comes before this
+  one. An empty or blank `voice` is always an error.
+- Without `language` the gateway looks at the letters of the text. By default it finds Hindi and
+  Gujarati, from their scripts. When it finds none, the language is the `default_language` of the chain
+  you named, if it has one. A language the gateway found or took from the chain counts like one you
+  send. [configuration.md](configuration.md#voices-and-languages) has the settings. The answer says
+  which language was used in `X-Speakmux-Language`.
+- `GET /v1/audio/voices` lists the voices. A target that lists its voices and does not have the one you
+  name, or that your alias has no voice for, refuses the request with `unsupported_capability`. When
+  that ends the request, `param` is `voice`, and when you sent no `voice` the message says that the
+  `default_voice` of the chain was refused, without naming it.
+- When the language of the request chooses another chain of the [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages)
+  of the chain you name, the voices are those of that chain's targets: ask `GET /v1/audio/voices` with
+  its name to see them. The `data` of the chain you name lists its own targets only.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
-- A model may have fewer formats than the gateway knows. Groq gives only `wav`. A target that does
-  not have the format refuses the request with `unsupported_format`.
+- A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
+  and `pcm`, and Deepgram also `mp3`, `opus` and `flac`. A target that does not have the format
+  refuses the request with `unsupported_format` or `unsupported_capability`.
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Groq and Gemini none.
+  A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
+  nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format) and
+  [Gemini](providers/gemini.md#output-format) say which `pcm` rates each one gives.
 - OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
   the format when your code depends on it.
 - Text longer than a target takes is spoken in pieces, and the pieces are joined, for `wav` and `pcm`.
@@ -218,6 +252,36 @@ speech = client.audio.speech.create(
 )
 speech.write_to_file("speech.wav")
 ```
+
+A chain with a `default_voice` needs no `voice`. With a chain `speak` whose `default_voice` is an
+alias, and whose [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages) hand
+Arabic to another chain, the same request speaks English text and Arabic text, each with the alias's
+voice for the model that speaks it:
+
+```sh
+curl http://127.0.0.1:8080/v1/audio/speech \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "speak", "input": "This is a test."}' \
+  --fail-with-body -o speech.wav
+```
+
+The OpenAI Python SDK requires `voice` as an argument and has no `language` field for speech.
+`openai.omit` leaves `voice` out of the body, and `extra_body` adds `language` to it:
+
+```python
+import openai
+
+speech = client.audio.speech.create(
+    model="speak",
+    voice=openai.omit,
+    input="This is a test.",
+    extra_body={"language": "en"},
+)
+speech.write_to_file("speech.wav")
+```
+
+`voice=None` works too: the SDK sends `null`, which counts as not sent.
 
 The answer is the audio itself. It is sent when all of it is there, not while the provider speaks.
 Audio that came from one call is passed on as the provider sent it. The WAV files of Groq do not say
@@ -272,7 +336,11 @@ curl "http://127.0.0.1:8080/v1/audio/voices?model=groq/canopylabs/orpheus-v1-eng
 For a `provider/model` the list holds its voices. This answer is shortened:
 
 ```json
-{"object": "list", "data": [{"id": "troy", "name": "Troy", "languages": ["en"]}]}
+{
+  "object": "list",
+  "data": [{"id": "troy", "name": "Troy", "languages": ["en"]}],
+  "aliases": ["narrator"]
+}
 ```
 
 For a chain it holds the voices of each target:
@@ -285,15 +353,23 @@ For a chain it holds the voices of each target:
       "target": "groq/canopylabs/orpheus-v1-english",
       "voices": [{"id": "troy", "name": "Troy", "languages": ["en"]}]
     }
-  ]
+  ],
+  "aliases": ["narrator"]
 }
 ```
 
-- `id` is what a speech request sends as its `voice`. `languages` is empty when the provider does not
-  say.
+- The `id` of a voice, or a name in `aliases`, is what a speech request sends as its `voice`.
+  `languages` is empty when the provider does not say.
+- `aliases` holds the names of the [voice aliases](configuration.md#voices) that have a voice, for any
+  language, on at least one target a request to the model can reach, in the order of the names. For a
+  chain that includes the targets of the chains in its `languages`, which `data` does not list. It is
+  empty when there is none, and while `[voices]` has `enabled = false`. Every client with a gateway
+  key can read these names, so an alias name is not a place for a secret; `speakmux check-config`
+  hides a name that looks like one only because its report may be shared.
 - The lists are read once, when the gateway starts. An empty list means that the provider names no
   voices, or could not be asked. The gateway then does not check the voice of a request, and the
-  provider decides.
+  provider decides. An alias that has no voice for such a target is still refused there, because the
+  gateway never sends the name of an alias to a provider.
 - A query without exactly one `model` gets 400 `invalid_request`. A speech-to-text model gets 400
   `chain_kind_mismatch`.
 
@@ -326,7 +402,8 @@ bare 431. Such an answer has no body and none of these headers, and is not in th
 | `X-Speakmux-Provider` | An answer from a provider | The provider entry that answered |
 | `X-Speakmux-Model` | An answer from a provider | Its model |
 | `X-Speakmux-Latency-Ms` | An answer from a provider | How long the call that answered took, in milliseconds. For text in pieces, the sum of the pieces |
-| `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, separated by commas: `instructions`, then `language`. Absent when there are none |
+| `X-Speakmux-Language` | Every answer, also an error, to a request whose chain was chosen and whose language is known | The language of the request: as you sent it, or as the configuration writes the one that was found or is the default. Absent when the `language` you sent does not have the form of a language code |
+| `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, separated by commas: `instructions`, then `language`. `language` is named only when you sent it. Absent when there are none |
 | `Retry-After` | 429 and 503 | The seconds until a key that is out of quota is tried again. Absent when the gateway does not know |
 | `X-Should-Retry` | 502 `provider_auth` | `false`: the same request will fail again |
 | `WWW-Authenticate` | 401 | `Bearer` |
@@ -354,6 +431,11 @@ X-Speakmux-Attempts: first/whisper-large-v3 provider_auth, groq/whisper-large-v3
   not in the list.
 - The value is at most 1024 bytes. When there is more, it ends with `, +N more`.
 - The number of a key is not shown. A model that could be a key is written as `(model not shown)`.
+- When the language chose another chain than the one you named, the attempts and `Retry-After` are those
+  of the chain that ran.
+- A `language` has the form of a code when it is at most 35 characters: 2 to 8 letters, then any number
+  of parts of 1 to 8 letters or digits, each after a `-`, such as `hi` or `zh-Hans-CN`. Any other value is
+  used as it is, but it is not repeated: it could be a secret sent in the wrong field.
 
 To read a header with the OpenAI Python SDK, ask for the raw response:
 
@@ -546,13 +628,17 @@ example, the line says why. What a provider said is in the log only while the op
 [`log_provider_messages = true`](configuration.md#server). To find the cause of a provider's refusal,
 turn that on, start the gateway again, and send the request again.
 
+The line of the request has the `model` you named, the `language` when it is known, and the `chain` that
+ran when the language chose another. A `language` without the form of a code is written as
+`(language not shown)`.
+
 | Code | Status | `type` | What it means | What to do |
 | --- | --- | --- | --- | --- |
 | `invalid_api_key` | 401 | `authentication_error` | The request has no valid gateway key | Send one of the gateway's keys, not a provider's |
 | `model_not_found` | 404 | `invalid_request_error` | `model` is neither a chain nor a `provider/model` this endpoint serves | Take a name from `GET /v1/models`, and look at its `kinds` |
 | `invalid_request` | 400 | `invalid_request_error` | A field is missing or has a value the endpoint does not take, the body cannot be read, or a provider refused the request as invalid | Correct the field in `param`. When `param` is `null` and `X-Speakmux-Attempts` is not empty, a provider refused it: the operator finds its reason in the log with `log_provider_messages` on |
 | `unsupported_format` | 400 | `invalid_request_error` | The audio format is not known, or no target takes or gives it | Send or ask for another format |
-| `unsupported_language` | 400 | `invalid_request_error` | No target supports the language | Use another language or model |
+| `unsupported_language` | 400 | `invalid_request_error` | No target supports the language of the request. The message says when you did not send that language: it was found from the script of the text, or is the default of the chain | Use another language or model, or send `language` when the gateway took the wrong one |
 | `unsupported_capability` | 400 | `invalid_request_error` | No target has what the request asks for, such as the voice or a speed | When `param` is `voice`, take one from `GET /v1/audio/voices`. Otherwise `param` is `null`: leave out what the model lacks, such as the speed |
 | `chain_kind_mismatch` | 400 | `invalid_request_error` | `model` is a chain for the other direction, such as a text-to-speech chain in a transcription. In those requests a `provider/model` for the other direction gets `model_not_found`; only `GET /v1/audio/voices` gives this code for it too | Use a chain of the right kind |
 | `input_too_large` | 413 | `invalid_request_error` | The body is over `max_request_bytes`, or the clip or the text is over the limit of every target | Send less |
@@ -599,9 +685,8 @@ This was checked with version 3.69.1 of the SDK.
 
 - **Streaming.** A transcript and speech come as one answer. There are no server-sent events, no
   WebSocket and no realtime API. `stream` in a transcription request is ignored.
-- **Voice aliases.** One name that stands for a voice of each provider does not exist yet. In a chain
-  with two providers, the voice of a request fits only the targets that have a voice of that name.
-- **Language detection** by the gateway. Without `language`, the provider decides.
+- **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
+  the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.
 - **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`.
 - **Calls from a web page of another origin.** The gateway sends no CORS headers.

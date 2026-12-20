@@ -28,7 +28,7 @@
 //! - `GET /v1/models` lists the chains and every `provider/model`, and
 //!   `GET /v1/models/{model}` gives one of them ([`models`]).
 //! - `GET /v1/audio/voices?model=` lists the voices of a text-to-speech
-//!   model ([`voices`]).
+//!   model and the voice aliases a request to it may name ([`voices`]).
 //! - Every request but `/health` needs a gateway key while authentication is on
 //!   ([`auth`]), except the web page: a `GET` outside `/v1` that the page has
 //!   or that a browser opens ([`web`]). While authentication is off, a
