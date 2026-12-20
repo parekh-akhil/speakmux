@@ -116,11 +116,13 @@ gateway with a fresh store (`e2e/speakmux.db`, not committed) and a known admin 
 `speakmux admin reset-password`; the project `admin-session` signs in once and the other tests start
 from its cookie. The tests that change settings run in Chromium only, against a second gateway on
 port 18082 that runs from a copy of the settings in `e2e/settings/` (not committed), so no other
-test sees their changes. Build both first:
+test sees their changes. A third gateway on port 18083 runs `e2e/services.toml`, whose Deepgram and
+Gemini entries are sent to the fake provider; only a binary built with the `fake-addresses` feature
+lets those two kinds take a `base_url`, and no release is built with it. Build both first:
 
 ```sh
 npm run build
-cargo build --release -p speakmux   # at the root
+cargo build --release -p speakmux --features fake-addresses   # at the root
 npm run test:e2e
 ```
 

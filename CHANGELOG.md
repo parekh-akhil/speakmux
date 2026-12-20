@@ -23,8 +23,13 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 - Deepgram and Gemini on the web page: **Add a service** offers them and tests their keys with a
   call that costs nothing (Deepgram's list of projects, Gemini's list of models). **Speak** lists
   voice names first, then each service's voices with their languages, offers only the file types
-  the chosen routes make, and says which language a text was spoken in. The admin API gives the
-  speech `formats` of each route and model.
+  the chosen routes make, and says which language a text was spoken in. **Listen** asks a route
+  that gives no timed segments, such as Gemini, for word timings instead, or for the text alone
+  with a prompt. The admin API gives the speech `formats` of each route and model and whether it
+  gives `segments`.
+- Browser tests of Deepgram and Gemini against a fake service: a key test, speech and a
+  transcription each. The `fake-addresses` feature, which only these tests build with, lets those
+  two kinds take a `base_url`.
 - A guide to the web page, `docs/dashboard.md`, with the pictures the visual tests take, an
   accessibility statement and a checklist for testing with screen readers.
 - Release checks for the web page in CI: Lighthouse on every page, signed in, held to 95 in

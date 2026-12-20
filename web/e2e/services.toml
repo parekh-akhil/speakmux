@@ -1,0 +1,49 @@
+# The third gateway of the end-to-end tests (port 18083): Deepgram and
+# Gemini, sent to the fake provider (e2e/fake-provider.mjs). A `base_url` on
+# these two kinds is taken only by a build with the `fake-addresses`
+# feature, which the browser tests use and no release has.
+
+[server]
+listen = "127.0.0.1:18083"
+
+[server.auth]
+enabled = false
+
+[health]
+enabled = false
+
+[providers.deepgram]
+base_url = "http://127.0.0.1:18081/deepgram/v1/"
+credentials = ["env:SPEAKMUX_E2E_KEY"]
+
+[providers.gemini]
+base_url = "http://127.0.0.1:18081/gemini/v1beta"
+credentials = ["env:SPEAKMUX_E2E_KEY"]
+
+[chains.deepgram-voice]
+kind = "tts"
+deadline_ms = 20000
+
+[[chains.deepgram-voice.steps]]
+targets = ["deepgram/aura-2"]
+
+[chains.deepgram-listening]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.deepgram-listening.steps]]
+targets = ["deepgram/nova-3"]
+
+[chains.gemini-voice]
+kind = "tts"
+deadline_ms = 20000
+
+[[chains.gemini-voice.steps]]
+targets = ["gemini/gemini-3.8-flash-tts"]
+
+[chains.gemini-listening]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.gemini-listening.steps]]
+targets = ["gemini/gemini-3.5-transcribe"]
