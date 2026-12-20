@@ -333,6 +333,21 @@ impl HealthTracker {
         self.lock().len()
     }
 
+    /// Takes over the records of `old`, the tracker of the same chain in an
+    /// earlier configuration, for the keys and targets that `key` finds
+    /// again: given a provider entry and the place of a key in its list in
+    /// the earlier configuration, it gives the key's place now, or `None`
+    /// when the key is gone or anything of its entry changed. A cooldown
+    /// keeps its end, and a failure count its doubling. Every other record
+    /// starts fresh. A disabled tracker takes nothing.
+    pub fn carry_from(&self, old: &Self, key: &dyn Fn(&str, usize) -> Option<usize>) {
+        if !self.enabled || std::ptr::eq(self, old) {
+            return;
+        }
+        let carried = old.lock().carried(key);
+        *self.lock() = carried;
+    }
+
     /// Counts one failure at `now` of a call to `target` that began at
     /// `started`, and starts a failure cooldown when the count has reached
     /// the threshold. Nothing changes when the target's own failure cooldown
