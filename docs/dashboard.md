@@ -182,7 +182,7 @@ change, in CI, signed in as the admin, with the desktop settings. It must score 
 performance, accessibility and best practices, paint its largest element within 1.5 s, shift its
 layout by no more than 0.05, and block the main thread for no more than 200 ms.
 
-On 2026-12-20 every page scored 100 in all three, with its largest paint between 0.36 and 0.42 s,
+On 2026-12-20 every page scored 100 in all three, with its largest paint under 0.45 s,
 no layout shift, and at most 13 ms of blocking time. The CI job's summary shows the numbers of each
 run.
 
