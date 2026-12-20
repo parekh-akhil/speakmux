@@ -8,8 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 There is no release yet. The gateway runs from source and has one provider, Groq. The web page has
-Speak, Listen, Activity, Usage, and read-only Services, Routes and Health check; settings cannot be
-changed from it yet.
+Speak, Listen, Activity, Usage, Services, Routes and Health check, and changes services, keys and
+routes without a restart.
 
 ### Added
 
@@ -32,6 +32,20 @@ changed from it yet.
   `retention_days` (90 by default). **Activity** lists the requests with who answered and what was
   tried, **Usage** sums them by service, model and day with a CSV export, **Home** shows today's
   numbers, and **Speak** and **Listen** show the estimated cost of each result.
+- Changing settings from the web page, applied to the next request without a restart. **Services**
+  adds a service in three steps, tests a key with a call that costs nothing (the list of models),
+  adds keys and turns them off and on, renames and removes services. **Routes** moves steps and
+  services up and down, turns retry, fallback and health on and off, and renames routes, with the
+  changes waiting in a bar with Save and Discard. Every save can be undone, and **Health check**
+  reloads a file changed by hand.
+- The gateway changes `config.toml` in place and keeps its comments. A change is checked and built
+  as `serve` does before anything is written, starts from the version the gateway runs so that a
+  hand edit is never overwritten, and keeps the file before it in `backups` (the last 10). The
+  health of targets that did not change carries over.
+- `secret:NAME` keys, next to `env:NAME`: a key pasted on the page goes to `secrets.toml` next to
+  the configuration, readable by its owner only; `serve` refuses to start while others may read it.
+  The page shows a key's name, last four characters, when it was added and its last test, never
+  the key.
 - Estimated costs, from each model's price in its manifest. A price now names the page it was read
   from (`source`), and `check-manifests` refuses one without it. Groq's `cost_estimate` is `partial`.
 - The web page, served by the gateway at its own address. **Home** shows whether the gateway runs
