@@ -320,3 +320,35 @@ fn a_model_that_may_be_a_secret_is_not_shown() {
     );
     assert!(!problems[0].contains("gsk_"), "{problems:?}");
 }
+
+/// A key of the secrets file is reported with the file's own line.
+#[test]
+fn a_key_of_the_secrets_file_is_reported_as_there_or_missing() {
+    use speakmux_core::config::{SecretsFile, WithSecrets};
+    let text = "[providers.groq]\ncredentials = [\"env:CRED_A\", \"secret:GROQ_2\", \
+                \"secret:GROQ_3\"]\n\n[server.auth]\nenabled = false\n";
+    let mut secrets = SecretsFile::default();
+    secrets.set("GROQ_2", "gsk_from_the_secrets_file");
+    let env = set(&["CRED_A"]);
+    let with = WithSecrets {
+        env: &env,
+        secrets: &secrets,
+    };
+
+    let report = check(text, "c.toml", &with).unwrap();
+
+    assert!(report.contains("secret:GROQ_2 is set"), "{report}");
+    assert!(report.contains("secret:GROQ_3 is not set"), "{report}");
+    assert!(report.contains(
+        "Environment variables: all 1 are set\nKeys missing from the secrets file (1 of 2): \
+         GROQ_3\n"
+    ));
+    assert!(!report.contains("gsk_from"));
+    secrets.set("GROQ_3", "gsk_another_key_value");
+    let with = WithSecrets {
+        env: &env,
+        secrets: &secrets,
+    };
+    let report = check(text, "c.toml", &with).unwrap();
+    assert!(report.contains("Keys of the secrets file: all 2 are there"), "{report}");
+}

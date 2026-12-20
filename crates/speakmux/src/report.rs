@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AdminConfig, AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig,
-    HealthConfig, LatencyConfig, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig,
-    StoreConfig, Strategy, TargetRef, UsageConfig,
+    HealthConfig, LatencyConfig, Origin, RetryConfig, SecretRef, SecretSource, ServerConfig,
+    StepConfig, StoreConfig, Strategy, TargetRef, UsageConfig,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -339,22 +339,28 @@ fn refused_start(refusing: usize) -> String {
 }
 
 /// The line on the variables: which of the variables the file refers to, for a
-/// credential or a gateway key, are not set.
+/// credential or a gateway key, are not set. When the file refers to keys of
+/// the secrets file, a second line says which of them it does not have.
 fn variables(config: &Config, env: &dyn SecretSource) -> String {
     let credentials = config
         .providers
         .values()
         .flat_map(|entry| entry.credentials.iter());
-    let all: BTreeSet<&str> = credentials
-        .chain(&config.server.auth.keys)
-        .map(SecretRef::name)
-        .collect();
+    let references: BTreeSet<&SecretRef> = credentials.chain(&config.server.auth.keys).collect();
+    let names = |origin: Origin| -> BTreeSet<&SecretRef> {
+        references
+            .iter()
+            .copied()
+            .filter(|reference| reference.origin() == origin)
+            .collect()
+    };
+    let all = names(Origin::Env);
     let missing: Vec<&str> = all
         .iter()
-        .copied()
-        .filter(|name| !env.is_set(name))
+        .filter(|reference| !reference.is_set(env))
+        .map(|reference| reference.name())
         .collect();
-    if all.is_empty() {
+    let line = if all.is_empty() {
         "Environment variables: none referenced".to_owned()
     } else if missing.is_empty() {
         format!("Environment variables: all {} are set", all.len())
@@ -365,7 +371,27 @@ fn variables(config: &Config, env: &dyn SecretSource) -> String {
             all.len(),
             missing.join(", ")
         )
+    };
+    let secrets = names(Origin::SecretsFile);
+    if secrets.is_empty() {
+        return line;
     }
+    let missing: Vec<&str> = secrets
+        .iter()
+        .filter(|reference| !reference.is_set(env))
+        .map(|reference| reference.name())
+        .collect();
+    let second = if missing.is_empty() {
+        format!("Keys of the secrets file: all {} are there", secrets.len())
+    } else {
+        format!(
+            "Keys missing from the secrets file ({} of {}): {}",
+            missing.len(),
+            secrets.len(),
+            missing.join(", ")
+        )
+    };
+    format!("{line}\n{second}")
 }
 
 #[cfg(test)]

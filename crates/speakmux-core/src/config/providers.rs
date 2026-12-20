@@ -69,7 +69,8 @@ fn credentials(name: &Spanned<String>, raw: &RawProvider, out: &mut Findings) ->
         out.push(
             written.map_or(name.span().start, |credentials| credentials.span().start),
             ConfigErrorKind::NoCredentials,
-            "a provider needs `credentials` with at least one `env:NAME`".to_owned(),
+            "a provider needs `credentials` with at least one `env:NAME` or `secret:NAME`"
+                .to_owned(),
         );
     }
     let found: Vec<(usize, SecretRef)> = written
@@ -97,8 +98,9 @@ pub(super) fn reference(
             ConfigErrorKind::InvalidSecretRef,
             format!(
                 "each entry of {list} must be written `env:NAME`, where NAME is an environment \
-                 variable (letters, digits and `_`, not starting with a digit); what is written \
-                 here is not shown because it may be a secret"
+                 variable, or `secret:NAME`, where NAME is a key of the secrets file (letters, \
+                 digits and `_`, not starting with a digit); what is written here is not shown \
+                 because it may be a secret"
             ),
         );
     }

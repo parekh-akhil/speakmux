@@ -141,10 +141,9 @@ fn entry_targets(
             report(RegistryError::new(
                 RegistryErrorKind::SecretNotSet,
                 format!(
-                    "environment variable `{}`, credential {} of the entry, is not set or is \
-                     empty",
-                    reference.name(),
-                    index + 1
+                    "credential {} of the entry: {}",
+                    index + 1,
+                    reference.missing()
                 ),
             ));
             continue;

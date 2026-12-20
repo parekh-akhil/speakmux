@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use speakmux_core::config::{ProcessEnv, SecretSource};
+use speakmux_core::config::{ConfigFiles, ProcessEnv, SecretSource, SecretsFile, WithSecrets};
 #[cfg(test)]
 use speakmux_providers::check::Problem;
 use speakmux_providers::check::{self, Checked};
@@ -22,7 +22,14 @@ pub const DEFAULT_PATH: &str = "config.toml";
 /// and exit code 1. The path is printed as it was given.
 pub fn run(path: &Path) -> ExitCode {
     let shown = path.display().to_string();
-    let outcome = read(path, &shown).and_then(|text| check(&text, &shown, &ProcessEnv));
+    let outcome = read(path, &shown).and_then(|text| {
+        let secrets = secrets(path)?;
+        let env = WithSecrets {
+            env: &ProcessEnv,
+            secrets: &secrets,
+        };
+        check(&text, &shown, &env)
+    });
     let printed = match &outcome {
         Ok(report) => io::stdout().lock().write_all(report.as_bytes()),
         Err(problems) => {
@@ -51,6 +58,14 @@ pub(crate) fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
         return Err(vec![problem]);
     }
     std::fs::read_to_string(path).map_err(|error| vec![unreadable(shown, &error)])
+}
+
+/// The secrets file next to the configuration at `path` (none is an empty
+/// one), or the one problem that it could not be read or is not private.
+pub(crate) fn secrets(path: &Path) -> Result<SecretsFile, Vec<String>> {
+    ConfigFiles::at(path)
+        .secrets()
+        .map_err(|error| vec![error.to_string()])
 }
 
 /// Checks `text`, the content of the file shown as `file`. The report says

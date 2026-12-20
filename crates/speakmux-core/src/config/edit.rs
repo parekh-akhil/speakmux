@@ -1,0 +1,529 @@
+//! Changes to the text of a configuration, made with `toml_edit` so that
+//! the comments and the layout of a hand-written file stay.
+//!
+//! [`apply`] makes a list of [`Change`]s to a text. It checks only that
+//! each change finds what it changes; whether the result is a configuration
+//! that can be served is for [`load`](super::load) and the checks of
+//! `serve` to say.
+
+use std::fmt;
+
+use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
+
+use super::SecretRef;
+
+/// A change to a configuration.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Change {
+    /// Adds the service `name` of `kind`, with one key.
+    AddService {
+        /// The name of the new `[providers.NAME]` table.
+        name: String,
+        /// Its `kind`.
+        kind: String,
+        /// Its `base_url`, for a kind that takes one.
+        base_url: Option<String>,
+        /// Its `display_name`.
+        display_name: Option<String>,
+        /// Its one key.
+        key: SecretRef,
+    },
+    /// Removes the service `name`.
+    RemoveService {
+        /// The service.
+        name: String,
+    },
+    /// Adds a key at the end of a service's `credentials`.
+    AddKey {
+        /// The service.
+        service: String,
+        /// The key.
+        key: SecretRef,
+    },
+    /// Removes a key from a service's `credentials`.
+    RemoveKey {
+        /// The service.
+        service: String,
+        /// The key.
+        key: SecretRef,
+    },
+    /// Sets or, with `None`, removes the `display_name` of a service.
+    ServiceDisplayName {
+        /// The service.
+        service: String,
+        /// The name.
+        display_name: Option<String>,
+    },
+    /// Sets or, with `None`, removes the `display_name` of a route.
+    RouteDisplayName {
+        /// The route.
+        route: String,
+        /// The name.
+        display_name: Option<String>,
+    },
+    /// Moves the step at `from` of a route to `to`, both from 0.
+    MoveStep {
+        /// The route.
+        route: String,
+        /// Where the step is.
+        from: usize,
+        /// Where it goes.
+        to: usize,
+    },
+    /// Moves the target at `from` of a step to `to`, both from 0.
+    MoveTarget {
+        /// The route.
+        route: String,
+        /// The step, from 0.
+        step: usize,
+        /// Where the target is.
+        from: usize,
+        /// Where it goes.
+        to: usize,
+    },
+    /// Turns one of a route's switches on or off.
+    Switch {
+        /// The route.
+        route: String,
+        /// The switch.
+        switch: RouteSwitch,
+        /// On or off.
+        on: bool,
+    },
+}
+
+/// A switch of a route: the `enabled` of one of its sections.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RouteSwitch {
+    /// `[chains.NAME.retry]`.
+    Retry,
+    /// `[chains.NAME.fallback]`.
+    Fallback,
+    /// `[chains.NAME.health]`.
+    Health,
+}
+
+impl RouteSwitch {
+    /// The name of its section.
+    #[must_use]
+    pub fn section(self) -> &'static str {
+        match self {
+            Self::Retry => "retry",
+            Self::Fallback => "fallback",
+            Self::Health => "health",
+        }
+    }
+}
+
+impl Change {
+    /// The kind of the change, for a log line: it holds no name or value.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::AddService { .. } => "add_service",
+            Self::RemoveService { .. } => "remove_service",
+            Self::AddKey { .. } => "add_key",
+            Self::RemoveKey { .. } => "remove_key",
+            Self::ServiceDisplayName { .. } => "service_display_name",
+            Self::RouteDisplayName { .. } => "route_display_name",
+            Self::MoveStep { .. } => "move_step",
+            Self::MoveTarget { .. } => "move_target",
+            Self::Switch { .. } => "switch",
+        }
+    }
+}
+
+impl fmt::Debug for Change {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind())
+    }
+}
+
+/// Why a change could not be made. The message names what was looked for,
+/// never a value of the file.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct EditError(String);
+
+impl EditError {
+    fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+/// Makes `changes` to `text`, in order, and gives the new text.
+///
+/// # Errors
+///
+/// [`EditError`] when the text is not TOML, or a change does not find what
+/// it changes: a service or a route that does not exist, a service that
+/// already does, a key already listed or not listed, a step or a target out
+/// of range, or a table written in a form this cannot change (such as a
+/// service written inline).
+pub fn apply(text: &str, changes: &[Change]) -> Result<String, EditError> {
+    let mut document: DocumentMut = text
+        .parse()
+        .map_err(|_| EditError::new("the configuration is not TOML"))?;
+    for change in changes {
+        make(&mut document, change)?;
+    }
+    Ok(document.to_string())
+}
+
+fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
+    match change {
+        Change::AddService {
+            name,
+            kind,
+            base_url,
+            display_name,
+            key,
+        } => add_service(
+            document,
+            name,
+            kind,
+            base_url.as_deref(),
+            display_name.as_deref(),
+            key,
+        ),
+        Change::RemoveService { name } => {
+            let providers = section(document, "providers")?;
+            providers
+                .remove(name)
+                .map(|_| ())
+                .ok_or_else(|| no_service(name))
+        }
+        Change::AddKey { service, key } => {
+            let credentials = credentials(document, service)?;
+            if listed(credentials, key).is_some() {
+                return Err(EditError::new(format!(
+                    "service `{service}` already has the key `{key}`"
+                )));
+            }
+            credentials.push(key.to_string());
+            Ok(())
+        }
+        Change::RemoveKey { service, key } => {
+            let credentials = credentials(document, service)?;
+            let place = listed(credentials, key)
+                .ok_or_else(|| EditError::new(format!("service `{service}` has no key `{key}`")))?;
+            credentials.remove(place);
+            Ok(())
+        }
+        Change::ServiceDisplayName {
+            service,
+            display_name,
+        } => {
+            let table = service_table(document, service)?;
+            set_name(table, display_name.as_deref());
+            Ok(())
+        }
+        Change::RouteDisplayName {
+            route,
+            display_name,
+        } => {
+            let table = route_table(document, route)?;
+            set_name(table, display_name.as_deref());
+            Ok(())
+        }
+        Change::MoveStep { route, from, to } => move_step(document, route, *from, *to),
+        Change::MoveTarget {
+            route,
+            step,
+            from,
+            to,
+        } => {
+            let targets = targets(document, route, *step)?;
+            let (from, to) = (*from, *to);
+            if from >= targets.len() || to >= targets.len() {
+                return Err(EditError::new(format!(
+                    "step {} of route `{route}` has no target {}",
+                    step + 1,
+                    from.max(to) + 1
+                )));
+            }
+            let target = targets.remove(from);
+            targets.insert_formatted(to, target);
+            targets.fmt();
+            Ok(())
+        }
+        Change::Switch { route, switch, on } => {
+            let table = route_table(document, route)?;
+            let section = switch.section();
+            match table.get_mut(section) {
+                Some(item) => {
+                    let inner = item.as_table_like_mut().ok_or_else(|| {
+                        EditError::new(format!(
+                            "`{section}` of route `{route}` is not a table, so it cannot be \
+                             switched here"
+                        ))
+                    })?;
+                    keep_decor(inner, "enabled", Value::from(*on));
+                }
+                None => {
+                    let mut inner = Table::new();
+                    inner.set_dotted(true);
+                    inner.insert("enabled", value(*on));
+                    table.insert(section, Item::Table(inner));
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+fn add_service(
+    document: &mut DocumentMut,
+    name: &str,
+    kind: &str,
+    base_url: Option<&str>,
+    display_name: Option<&str>,
+    key: &SecretRef,
+) -> Result<(), EditError> {
+    let last = last_position(document, "providers");
+    let root = document.as_table_mut();
+    if !root.contains_key("providers") {
+        let mut providers = Table::new();
+        providers.set_implicit(true);
+        root.insert("providers", Item::Table(providers));
+    }
+    if section(document, "providers")?.contains_key(name) {
+        return Err(EditError::new(format!(
+            "there is already a service `{name}`"
+        )));
+    }
+    let mut table = Table::new();
+    if let Some(display_name) = display_name {
+        table.insert("display_name", value(display_name));
+    }
+    table.insert("kind", value(kind));
+    if let Some(base_url) = base_url {
+        table.insert("base_url", value(base_url));
+    }
+    let mut keys = Array::new();
+    keys.push(key.to_string());
+    table.insert("credentials", value(keys));
+    if let Some(last) = last {
+        shift_after(document.as_table_mut(), last);
+        table.set_position(Some(last + 1));
+    }
+    section(document, "providers")?.insert(name, Item::Table(table));
+    Ok(())
+}
+
+/// The position of the last table under the top-level table `name`.
+fn last_position(document: &DocumentMut, name: &str) -> Option<isize> {
+    let mut last = None;
+    if let Some(table) = document.get(name).and_then(Item::as_table) {
+        positions(table, &mut |position| {
+            last = last.max(Some(position));
+        });
+    }
+    last
+}
+
+/// Calls `found` with the position of every table under `table`.
+fn positions(table: &Table, found: &mut dyn FnMut(isize)) {
+    if let Some(position) = table.position() {
+        found(position);
+    }
+    for (_, item) in table {
+        match item {
+            Item::Table(inner) => positions(inner, found),
+            Item::ArrayOfTables(array) => {
+                for inner in array {
+                    positions(inner, found);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Moves one place down every table after position `after`, to make room
+/// for a new one.
+fn shift_after(table: &mut Table, after: isize) {
+    if let Some(position) = table.position()
+        && position > after
+    {
+        table.set_position(Some(position + 1));
+    }
+    for (_, item) in table.iter_mut() {
+        match item {
+            Item::Table(inner) => shift_after(inner, after),
+            Item::ArrayOfTables(array) => {
+                for inner in array.iter_mut() {
+                    shift_after(inner, after);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn move_step(
+    document: &mut DocumentMut,
+    route: &str,
+    from: usize,
+    to: usize,
+) -> Result<(), EditError> {
+    let table = route_table(document, route)?;
+    let out_of_range = |count: usize| {
+        EditError::new(format!(
+            "route `{route}` has {count} steps, so it has no step {}",
+            from.max(to) + 1
+        ))
+    };
+    match table.get_mut("steps") {
+        Some(Item::ArrayOfTables(steps)) => {
+            let count = steps.len();
+            if from >= count || to >= count {
+                return Err(out_of_range(count));
+            }
+            let places: Vec<Option<isize>> = steps.iter().map(Table::position).collect();
+            let mut tables: Vec<Table> = steps.iter().cloned().collect();
+            let moved = tables.remove(from);
+            tables.insert(to, moved);
+            let mut reordered = ArrayOfTables::new();
+            for (mut table, place) in tables.into_iter().zip(places) {
+                table.set_position(place);
+                reordered.push(table);
+            }
+            *steps = reordered;
+            Ok(())
+        }
+        Some(Item::Value(Value::Array(steps))) => {
+            let count = steps.len();
+            if from >= count || to >= count {
+                return Err(out_of_range(count));
+            }
+            let step = steps.remove(from);
+            steps.insert_formatted(to, step);
+            Ok(())
+        }
+        _ => Err(EditError::new(format!(
+            "route `{route}` has no steps to move"
+        ))),
+    }
+}
+
+/// The `targets` of step `step` of a route.
+fn targets<'a>(
+    document: &'a mut DocumentMut,
+    route: &str,
+    step: usize,
+) -> Result<&'a mut Array, EditError> {
+    let table = route_table(document, route)?;
+    let missing = || EditError::new(format!("route `{route}` has no step {}", step + 1));
+    let step_table: &mut dyn toml_edit::TableLike = match table.get_mut("steps") {
+        Some(Item::ArrayOfTables(steps)) => steps.get_mut(step).ok_or_else(missing)?,
+        Some(Item::Value(Value::Array(steps))) => steps
+            .get_mut(step)
+            .and_then(Value::as_inline_table_mut)
+            .ok_or_else(missing)?,
+        _ => return Err(missing()),
+    };
+    step_table
+        .get_mut("targets")
+        .and_then(Item::as_array_mut)
+        .ok_or_else(|| {
+            EditError::new(format!(
+                "step {} of route `{route}` has no list of targets",
+                step + 1
+            ))
+        })
+}
+
+/// The top-level table `name`.
+fn section<'a>(document: &'a mut DocumentMut, name: &str) -> Result<&'a mut Table, EditError> {
+    document
+        .get_mut(name)
+        .and_then(Item::as_table_mut)
+        .ok_or_else(|| EditError::new(format!("the configuration has no `[{name}]` tables")))
+}
+
+fn service_table<'a>(
+    document: &'a mut DocumentMut,
+    name: &str,
+) -> Result<&'a mut Table, EditError> {
+    section(document, "providers")
+        .map_err(|_| no_service(name))?
+        .get_mut(name)
+        .and_then(Item::as_table_mut)
+        .ok_or_else(|| no_service(name))
+}
+
+fn route_table<'a>(document: &'a mut DocumentMut, name: &str) -> Result<&'a mut Table, EditError> {
+    section(document, "chains")
+        .map_err(|_| no_route(name))?
+        .get_mut(name)
+        .and_then(Item::as_table_mut)
+        .ok_or_else(|| no_route(name))
+}
+
+/// The `credentials` of a service, which is made when it has none.
+fn credentials<'a>(
+    document: &'a mut DocumentMut,
+    service: &str,
+) -> Result<&'a mut Array, EditError> {
+    let table = service_table(document, service)?;
+    if !table.contains_key("credentials") {
+        table.insert("credentials", value(Array::new()));
+    }
+    table
+        .get_mut("credentials")
+        .and_then(Item::as_array_mut)
+        .ok_or_else(|| {
+            EditError::new(format!(
+                "`credentials` of service `{service}` is not a list, so it cannot be changed here"
+            ))
+        })
+}
+
+/// Where `key` is in `credentials`.
+fn listed(credentials: &Array, key: &SecretRef) -> Option<usize> {
+    let written = key.to_string();
+    credentials
+        .iter()
+        .position(|entry| entry.as_str() == Some(written.as_str()))
+}
+
+fn set_name(table: &mut Table, name: Option<&str>) {
+    match name.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => keep_decor(table, "display_name", Value::from(name)),
+        None => {
+            table.remove("display_name");
+        }
+    }
+}
+
+/// Sets `key` of `table` to `new`, with the comment and spacing around the
+/// value it replaces.
+fn keep_decor(table: &mut dyn toml_edit::TableLike, key: &str, new: Value) {
+    let new = match table.get(key).and_then(Item::as_value) {
+        Some(old) => {
+            let decor = old.decor();
+            let prefix = decor
+                .prefix()
+                .and_then(|raw| raw.as_str())
+                .unwrap_or(" ")
+                .to_owned();
+            let suffix = decor
+                .suffix()
+                .and_then(|raw| raw.as_str())
+                .unwrap_or("")
+                .to_owned();
+            new.decorated(prefix, suffix)
+        }
+        None => new,
+    };
+    table.insert(key, Item::Value(new));
+}
+
+fn no_service(name: &str) -> EditError {
+    EditError::new(format!("there is no service `{name}`"))
+}
+
+fn no_route(name: &str) -> EditError {
+    EditError::new(format!("there is no route `{name}`"))
+}
