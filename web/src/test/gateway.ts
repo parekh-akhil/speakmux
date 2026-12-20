@@ -7,6 +7,7 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { encodeWav } from '../audio/wav';
+import { access, accessHandlers, resetAccess } from './access';
 
 const MODELS = {
   object: 'list',
@@ -203,6 +204,7 @@ function initialAdmin() {
           },
         },
       ] as unknown[],
+      by_app: [] as unknown[],
       by_day: [
         {
           start: 1_766_082_600,
@@ -339,14 +341,20 @@ function make(change: Record<string, unknown>) {
     case 'route_display_name':
       if (route) route.display_name = change.display_name as string;
       break;
+    case 'require_keys':
+      access.required = change.on as boolean;
+      admin.status.authentication = change.on as boolean;
+      break;
   }
 }
 
 export function resetAdmin() {
   admin = initialAdmin();
+  resetAccess();
 }
 
 const handlers = [
+  ...accessHandlers,
   http.get('*/admin/api/session', () => HttpResponse.json(admin.session)),
   http.post('*/admin/api/sign-in', async ({ request }) => {
     const body = (await request.json()) as { password: string };

@@ -21,6 +21,7 @@ export type Problems = Schemas['Problems'];
 export type ActivityItem = Schemas['ActivityItem'];
 export type Usage = Schemas['Usage'];
 export type UsageGroup = Schemas['UsageGroup'];
+export type UsageApp = Schemas['UsageApp'];
 export type UsageSums = Schemas['UsageSums'];
 export type ServiceKey = Schemas['ServiceKey'];
 export type Change = Schemas['ChangeBody'];
@@ -181,6 +182,8 @@ export interface ActivityFilters {
   range: number;
   side: 'stt' | 'tts' | null;
   outcome: 'ok' | 'failed' | null;
+  /** Only the requests of the app of this name. */
+  app: string | null;
 }
 
 /** Activity, a page of 50 at a time, the newest first. */
@@ -195,6 +198,7 @@ export function activityQuery(filters: ActivityFilters) {
               from: now() - filters.range,
               ...(filters.side ? { side: filters.side } : {}),
               ...(filters.outcome ? { outcome: filters.outcome } : {}),
+              ...(filters.app ? { app: filters.app } : {}),
               ...(pageParam === null ? {} : { cursor: pageParam }),
             },
           },
@@ -290,4 +294,38 @@ export function undoSettings(version: string): Promise<Applied> {
 /** Tests a key with a call that costs nothing. */
 export function testKey(key: KeyToTest): Promise<KeyTested> {
   return unwrap(client.POST('/admin/api/keys/test', { body: key }));
+}
+
+export type AccessKeyItem = Schemas['AccessKeyItem'];
+export type AccessKeyList = Schemas['AccessKeyList'];
+export type MadeKey = Schemas['MadeKey'];
+
+/** The access keys of apps, and whether apps need a key. */
+export const accessKeysQuery = queryOptions({
+  queryKey: ['admin', 'access-keys'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/access-keys', { signal })),
+  staleTime: 10_000,
+});
+
+/**
+ * Makes a key for the app `name`. The answer is the only place the key is:
+ * keep it in the dialog that shows it, never in a query or storage.
+ */
+export function makeAccessKey(name: string): Promise<MadeKey> {
+  return unwrap(client.POST('/admin/api/access-keys', { body: { name } }));
+}
+
+/** Renames a key, or turns it on or off. */
+export function editAccessKey(
+  id: number,
+  change: { name?: string; on?: boolean },
+): Promise<AccessKeyItem> {
+  return unwrap(
+    client.PATCH('/admin/api/access-keys/{id}', { params: { path: { id } }, body: change }),
+  );
+}
+
+/** Deletes a key. */
+export async function deleteAccessKey(id: number): Promise<void> {
+  await unwrapEmpty(client.DELETE('/admin/api/access-keys/{id}', { params: { path: { id } } }));
 }

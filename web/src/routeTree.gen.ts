@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './pages/__root'
 import { Route as IndexRouteImport } from './pages/index'
+import { Route as AccessKeysRouteImport } from './pages/access-keys'
 import { Route as ActivityRouteImport } from './pages/activity'
 import { Route as HealthCheckRouteImport } from './pages/health-check'
 import { Route as ListenRouteImport } from './pages/listen'
@@ -23,6 +24,11 @@ import { Route as UsageRouteImport } from './pages/usage'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessKeysRoute = AccessKeysRouteImport.update({
+  id: '/access-keys',
+  path: '/access-keys',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ActivityRoute = ActivityRouteImport.update({
@@ -73,6 +79,7 @@ const UsageRoute = UsageRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/access-keys': typeof AccessKeysRoute
   '/activity': typeof ActivityRoute
   '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/access-keys': typeof AccessKeysRoute
   '/activity': typeof ActivityRoute
   '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
@@ -98,6 +106,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/access-keys': typeof AccessKeysRoute
   '/activity': typeof ActivityRoute
   '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
@@ -112,6 +121,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/access-keys'
     | '/activity'
     | '/health-check'
     | '/listen'
@@ -124,6 +134,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/access-keys'
     | '/activity'
     | '/health-check'
     | '/listen'
@@ -136,6 +147,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/access-keys'
     | '/activity'
     | '/health-check'
     | '/listen'
@@ -149,6 +161,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccessKeysRoute: typeof AccessKeysRoute
   ActivityRoute: typeof ActivityRoute
   HealthCheckRoute: typeof HealthCheckRoute
   ListenRoute: typeof ListenRoute
@@ -167,6 +180,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/access-keys': {
+      id: '/access-keys'
+      path: '/access-keys'
+      fullPath: '/access-keys'
+      preLoaderRoute: typeof AccessKeysRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/activity': {
@@ -237,6 +257,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccessKeysRoute: AccessKeysRoute,
   ActivityRoute: ActivityRoute,
   HealthCheckRoute: HealthCheckRoute,
   ListenRoute: ListenRoute,

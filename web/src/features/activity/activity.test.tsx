@@ -66,6 +66,29 @@ describe('Activity', () => {
     });
   });
 
+  it('names the app of a request and filters by app', async () => {
+    (admin.activity.items[0] as { app: string | null }).app = 'Kitchen radio';
+    const asked: URL[] = [];
+    gateway.use(
+      http.get('*/admin/api/activity', ({ request }) => {
+        asked.push(new URL(request.url));
+        return HttpResponse.json(admin.activity);
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/activity');
+    expect(await screen.findByText(/from Kitchen radio/)).toBeVisible();
+
+    await act(() => user.click(screen.getByRole('button', { name: /App/ })));
+    await act(async () =>
+      user.click(await screen.findByRole('option', { name: 'SPEAKMUX_GATEWAY_KEY' })),
+    );
+
+    await vi.waitFor(() => {
+      expect(asked[asked.length - 1]!.searchParams.get('app')).toBe('SPEAKMUX_GATEWAY_KEY');
+    });
+  });
+
   it('shows more with the cursor of the last page', async () => {
     admin.activity.next_cursor = 6;
     const cursors: (string | null)[] = [];

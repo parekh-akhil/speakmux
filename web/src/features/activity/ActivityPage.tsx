@@ -8,6 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleX, History, Mic, Volume2 } from 'lucide-react';
 import {
+  accessKeysQuery,
   activityDetailQuery,
   activityQuery,
   useSignedIn,
@@ -26,6 +27,7 @@ import { Notice } from '../../ui/Notice';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { SegmentedControl } from '../../ui/SegmentedControl';
+import { Select } from '../../ui/Select';
 import { Skeleton } from '../../ui/Skeleton';
 import { reason } from '../shared/explain';
 
@@ -35,19 +37,34 @@ type Range = '1' | '7' | '30';
 type Side = 'all' | 'stt' | 'tts';
 type Outcome = 'all' | 'ok' | 'failed';
 
+/** The choice of the app filter that lets every app through. */
+const ALL_APPS = '\u0000all';
+
+/** The name Activity gives a key of the settings file: its variable. */
+function variableOf(reference: string): string {
+  return reference.replace(/^(env|secret):/, '');
+}
+
 export function ActivityPage() {
   const { t } = useLingui();
   useTitle(t`Activity`);
   const [range, setRange] = useState<Range>('1');
   const [side, setSide] = useState<Side>('all');
   const [outcome, setOutcome] = useState<Outcome>('all');
+  const [app, setApp] = useState<string>(ALL_APPS);
   const [open, setOpen] = useState<number | null>(null);
   const filters: ActivityFilters = {
     range: Number(range) * DAY,
     side: side === 'all' ? null : side,
     outcome: outcome === 'all' ? null : outcome,
+    app: app === ALL_APPS ? null : app,
   };
   const signedIn = useSignedIn();
+  const keys = useQuery({ ...accessKeysQuery, enabled: signedIn });
+  const apps = [
+    ...(keys.data?.keys.map((key) => key.name) ?? []),
+    ...(keys.data?.file_keys.map(variableOf) ?? []),
+  ];
   const pages = useInfiniteQuery({ ...activityQuery(filters), enabled: signedIn });
   const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const enabled = pages.data?.pages[0]?.enabled ?? true;
@@ -99,6 +116,18 @@ export function ActivityPage() {
             ]}
           />
         </div>
+        {apps.length > 0 ? (
+          <Select
+            label={t`App`}
+            className="max-w-sm"
+            value={app}
+            onChange={setApp}
+            options={[
+              { id: ALL_APPS, label: t`Every app` },
+              ...apps.map((name) => ({ id: name, label: name })),
+            ]}
+          />
+        ) : null}
       </Panel>
       {!enabled ? (
         <Notice tone="info" title={<Trans>Requests are not kept</Trans>}>
@@ -219,6 +248,11 @@ function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
               {' · '}
               {t`from this page`}
             </>
+          ) : item.app ? (
+            <>
+              {' · '}
+              {t`from ${item.app}`}
+            </>
           ) : null}
         </p>
       </div>
@@ -265,7 +299,10 @@ function Detail({ id }: { id: number }) {
   const facts: [string, string][] = [
     [t`When`, moment(request.at)],
     [t`Asked for`, asked(request)],
-    [t`From`, request.source === 'playground' ? t`This page` : t`An app`],
+    [
+      t`From`,
+      request.source === 'playground' ? t`This page` : (request.app ?? t`An app, without a key`),
+    ],
     [t`Took`, took(request.latency_ms)],
   ];
   if (request.audio_seconds != null) facts.push([t`Audio`, seconds(request.audio_seconds)]);
