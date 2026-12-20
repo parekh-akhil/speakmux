@@ -14,27 +14,23 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod tests;
-mod wav;
 
 use std::borrow::Cow;
 use std::fmt;
 
 use bytes::Bytes;
-use serde_json::Value;
 use speakmux_core::testkit::Recording;
+
+use crate::recording_check::{
+    self, FieldRefusal, NotJson, PLACEHOLDER, places_of, says_json, says_wav, wav,
+};
 
 /// How a request id in an answer starts. The prefix is kept when the id is
 /// replaced, so a reader can still see what the field held.
 const REQUEST_ID_PREFIX: &[u8] = b"req_";
 
-/// What every character of a replaced request id becomes.
-const PLACEHOLDER: u8 = b'0';
-
 /// How an organisation id in an answer starts.
 const ORGANISATION_ID_PREFIX: &[u8] = b"org_";
-
-/// The content types that say an answer is a WAV file.
-const WAV_TYPES: [&str; 4] = ["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"];
 
 /// The note of a recording whose request id was replaced.
 pub(super) const EDITED_NOTE: &str = "Edited after capture: the request id in `x_groq.id` was \
@@ -136,48 +132,42 @@ fn refuse_what_remains(recording: &Recording) -> Result<(), Refusal> {
 /// Returns [`Refusal::NotWav`] when the content type says WAV and the body
 /// is not a WAV file whose chunks can all be read.
 pub(super) fn searched(recording: &Recording) -> Result<Cow<'_, [u8]>, Refusal> {
-    if says_wav(recording) {
-        let notes = wav::notes(&recording.body).ok_or(Refusal::NotWav)?;
-        return Ok(Cow::Owned(notes));
-    }
-    Ok(Cow::Borrowed(&recording.body))
+    recording_check::searched(recording).ok_or(Refusal::NotWav)
 }
 
 /// `recording` with the id at `x_groq.id` replaced, when its body is JSON
 /// and has one.
 fn without_request_id(recording: Recording) -> Result<Recording, Refusal> {
-    let answer = match serde_json::from_slice::<Value>(&recording.body) {
-        Ok(answer) => answer,
-        Err(_) if says_json(&recording) => return Err(Refusal::NotJson),
-        Err(_) => return Ok(recording),
+    let Some(answer) = recording_check::json_of(&recording)? else {
+        return Ok(recording);
     };
-    let id = match answer
+    let Some(id) = answer
         .get("x_groq")
         .and_then(|extension| extension.get("id"))
-    {
-        None => return Ok(recording),
-        Some(Value::String(id)) => id.as_bytes(),
-        Some(_) => return Err(Refusal::IdNotAString),
+    else {
+        return Ok(recording);
     };
-    if id.is_empty() {
-        return Err(Refusal::IdNotFoundOnce(0));
-    }
-    let places: Vec<usize> = places_of(&recording.body, id).collect();
-    let [start] = places[..] else {
-        return Err(Refusal::IdNotFoundOnce(places.len()));
-    };
-    let kept = if id.starts_with(REQUEST_ID_PREFIX) {
-        REQUEST_ID_PREFIX.len()
-    } else {
-        0
-    };
-    let mut body = recording.body.to_vec();
-    body[start + kept..start + id.len()].fill(PLACEHOLDER);
+    let body = recording_check::replace_with_zeros(&recording.body, id, REQUEST_ID_PREFIX)?;
     Ok(Recording {
         body: Bytes::from(body),
         note: Some(EDITED_NOTE.to_owned()),
         ..recording
     })
+}
+
+impl From<NotJson> for Refusal {
+    fn from(_: NotJson) -> Self {
+        Self::NotJson
+    }
+}
+
+impl From<FieldRefusal> for Refusal {
+    fn from(refusal: FieldRefusal) -> Self {
+        match refusal {
+            FieldRefusal::NotAString => Self::IdNotAString,
+            FieldRefusal::NotFoundOnce(found) => Self::IdNotFoundOnce(found),
+        }
+    }
 }
 
 /// Whether `body` holds `req_` followed by anything but zeros.
@@ -194,35 +184,4 @@ fn holds_a_request_id(body: &[u8]) -> bool {
             .unwrap_or(rest.len());
         end == 0 || rest[..end].iter().any(|byte| *byte != PLACEHOLDER)
     })
-}
-
-/// Where `needle` starts in `body`, for every occurrence.
-fn places_of<'a>(body: &'a [u8], needle: &'a [u8]) -> impl Iterator<Item = usize> + 'a {
-    body.windows(needle.len())
-        .enumerate()
-        .filter(move |(_, window)| *window == needle)
-        .map(|(start, _)| start)
-}
-
-/// Whether the content type of `recording` is JSON.
-fn says_json(recording: &Recording) -> bool {
-    content_types(recording).any(|said| said.starts_with("application/json"))
-}
-
-/// Whether the content type of `recording` is WAV audio.
-fn says_wav(recording: &Recording) -> bool {
-    content_types(recording).any(|said| {
-        let media_type = said.split(';').next().unwrap_or_default().trim_end();
-        WAV_TYPES.contains(&media_type)
-    })
-}
-
-/// What `recording` gives as its content type, in lower case and without
-/// leading spaces.
-fn content_types(recording: &Recording) -> impl Iterator<Item = String> + '_ {
-    recording
-        .headers
-        .iter()
-        .filter(|(name, _)| name.eq_ignore_ascii_case("content-type"))
-        .map(|(_, value)| value.trim_start().to_ascii_lowercase())
 }

@@ -70,7 +70,18 @@ Turns a clip into text. The body is `multipart/form-data`.
   these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
   not help either, the answer is 400 `unsupported_format`.
 - A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
-  target that does not take its format refuses it.
+  target that does not take its format refuses it. Deepgram and Gemini refuse raw `pcm`, which has no
+  header to give its rate.
+- Providers differ in what they do with the fields. Deepgram finds the language itself when none is
+  sent. Deepgram and Gemini take no free-text `prompt`: each splits it at commas and line ends into
+  words to expect, such as names. Gemini gives word timings but no segments, and does not take a
+  `prompt` together with word timings. A target that cannot do what the request asks refuses it with
+  `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
+  for segments, alone or together with words; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a
+  fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  refusal, a 400, is `invalid_request`, which does not fall back. The pages of
+  [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text) and
+  [Groq](providers/groq.md#speech-to-text) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
   ignored. A field written twice gets 400, except `timestamp_granularities[]`, which may be repeated,
@@ -166,12 +177,16 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | `response_format` | No | `default_speech_format` of `[server]`, which is `wav` unless the configuration changes it | A format of the table below |
 | `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
 | `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
-| `language` | No | Found from the script of `input`, else `default_language` of the chain | The language of the text. A field of speakmux, not of OpenAI. It also chooses the voice of an alias, and the chain: when the chain you name has another for this language in its [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages), that one runs the request. A target whose model lists its languages and not this one is refused with `unsupported_language`, and the chain moves on; a model with no list is called (`enforce` of `[language]` turns the check off). It is handed to the provider's adapter. The two adapters that exist today have no place for it in their requests, so they do not send it, and the answer says so in `X-Speakmux-Ignored` when you sent one |
+| `language` | No | Found from the script of `input`, else `default_language` of the chain | The language of the text. A field of speakmux, not of OpenAI. It also chooses the voice of an alias, and the chain: when the chain you name has another for this language in its [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages), that one runs the request. A target whose model lists its languages and not this one is refused with `unsupported_language`, and the chain moves on; a model with no list is called (`enforce` of `[language]` turns the check off). It is handed to the provider's adapter. No adapter today has a place for it in its requests, so none sends it, and the answer says so in `X-Speakmux-Ignored` when you sent one |
 | `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
 
 - The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
   `alloy`, or where the configuration has a voice alias of that name. An alias stands for a voice of
   each target, and of each language where the configuration says so.
+- Deepgram names a voice inside its model, as `aura-2-thalia-en`. Here the model is `aura-2` and the
+  voice is `thalia-en`: the gateway joins them for Deepgram. A voice of Gemini is a name such as
+  `Kore`.
+
 - Without `voice` the voice is the `default_voice` of the chain that runs the request, else that of the
   chain you named. When neither has one, and for a `provider/model`, the answer is 400
   `invalid_request` with `param` `voice`. An error of any other field, or of `model`, comes before this
@@ -190,8 +205,13 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
   its name to see them. The `data` of the chain you name lists its own targets only.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
-- A model may have fewer formats than the gateway knows. Groq gives only `wav`. A target that does
-  not have the format refuses the request with `unsupported_format`.
+- A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
+  and `pcm`, and Deepgram also `mp3`, `opus` and `flac`. A target that does not have the format
+  refuses the request with `unsupported_format` or `unsupported_capability`.
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Groq and Gemini none.
+  A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
+  nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format) and
+  [Gemini](providers/gemini.md#output-format) say which `pcm` rates each one gives.
 - OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
   the format when your code depends on it.
 - Text longer than a target takes is spoken in pieces, and the pieces are joined, for `wav` and `pcm`.
