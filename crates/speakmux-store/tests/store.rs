@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use speakmux_store::{SESSION_HASH_BYTES, Session, SessionLimits, Store, StoreError};
+use speakmux_store::{
+    KeyNote, SESSION_HASH_BYTES, Session, SessionLimits, Store, StoreError, Test,
+};
 
 const LIMITS: SessionLimits = SessionLimits {
     idle: 100,
@@ -217,4 +219,46 @@ fn rusqlite_set_version(path: &std::path::Path, version: i64) -> rusqlite::Conne
         .pragma_update(None, "user_version", version)
         .unwrap();
     connection
+}
+
+#[test]
+fn a_key_is_noted_with_its_service_and_its_last_test_never_its_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("speakmux.db")).unwrap();
+    assert_eq!(store.keys().unwrap(), []);
+    store.key_added("secret:GROQ_2", "groq", 100).unwrap();
+    store
+        .key_tested(
+            "secret:GROQ_2",
+            Test::Rejected,
+            Some("Invalid API key"),
+            120,
+        )
+        .unwrap();
+    store
+        .key_tested("env:GROQ_KEY", Test::Works, None, 130)
+        .unwrap();
+    store.key_added("secret:GROQ_2", "groq", 140).unwrap();
+    let notes = store.keys().unwrap();
+    assert_eq!(
+        notes,
+        [
+            KeyNote {
+                reference: "env:GROQ_KEY".into(),
+                service: None,
+                added_at: None,
+                tested: Some((130, Test::Works, None)),
+            },
+            KeyNote {
+                reference: "secret:GROQ_2".into(),
+                service: Some("groq".into()),
+                added_at: Some(140),
+                tested: Some((120, Test::Rejected, Some("Invalid API key".into()))),
+            },
+        ]
+    );
+    assert_eq!(store.key("env:GROQ_KEY").unwrap(), Some(notes[0].clone()));
+    store.forget_key("env:GROQ_KEY").unwrap();
+    assert_eq!(store.key("env:GROQ_KEY").unwrap(), None);
+    assert_eq!(Test::NotOffered.name(), "not_offered");
 }

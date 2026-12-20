@@ -55,6 +55,15 @@ const MIGRATIONS: &[&str] = &[
          provider_status INTEGER,
          PRIMARY KEY (request_id, position)
      ) STRICT, WITHOUT ROWID;",
+    // 3: what the page knows of each key: never the key itself.
+    "CREATE TABLE keys (
+         reference TEXT PRIMARY KEY,
+         service TEXT,
+         added_at INTEGER,
+         tested_at INTEGER,
+         test TEXT CHECK (test IN ('works', 'rejected', 'unknown', 'not_offered')),
+         note TEXT
+     ) STRICT, WITHOUT ROWID;",
 ];
 
 /// The newest version of the tables this speakmux knows.
