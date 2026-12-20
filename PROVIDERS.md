@@ -8,8 +8,8 @@
 
 | Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| [Gemini API](https://ai.google.dev) | Free (Free tier) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ⏳ | ⏳ |
+| [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ |
+| [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -17,8 +17,8 @@
 
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| [Gemini API](https://ai.google.dev) | Free (Free tier) | ⏳ | ⏳ | ➖ | ⏳ | ⏳ | ➖ | ➖ | ⏳ |
+| [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ |
+| [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -26,8 +26,8 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | ⏳ | ⏳ | ✅ |
-| [Gemini API](https://ai.google.dev) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
+| [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ✅ | ✅ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
@@ -48,53 +48,25 @@
 ## Notes
 
 - deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice.
-- deepgram · common.error_mapping: Built from Deepgram's errors page: 401 is an auth error, 402 and 429 quota, 413 too large, 400, 403 and 404 invalid requests (Deepgram answered a model it does not have with 403 in a live run on 2026-12-20), and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
-- deepgram · common.live_test: Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it.
 - deepgram · common.multi_credential: Built in the gateway, in a later milestone.
 - deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
 - deepgram · common.passthrough: Built in the gateway, in a later milestone.
-- deepgram · common.quota_detection: Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
-- deepgram · common.recorded_tests: No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call.
-- deepgram · stt.confidence: Built: the confidence of the first alternative, from 0 to 1. No live call has been made.
-- deepgram · stt.language_detect: Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made.
-- deepgram · stt.language_hint: Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made.
+- deepgram · common.quota_detection: The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
 - deepgram · stt.max_clip: Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies.
-- deepgram · stt.prompt: Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. Deepgram takes at most 500 tokens of terms per request; the terms are not counted, and a refusal of more is not a fallback. No live call has been made.
-- deepgram · stt.sync: Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made.
-- deepgram · stt.verbose: Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made.
-- deepgram · stt.word_timestamps: Built: words come from the alternative's words, each as its punctuated_word. No live call has been made.
 - deepgram · tts.chunking: The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram.
-- deepgram · tts.format_mp3: Built: encoding=mp3, at Deepgram's fixed 22050 Hz. No live call has been made.
-- deepgram · tts.format_opus: Built: encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. No live call has been made.
-- deepgram · tts.format_pcm: Built: encoding=linear16&container=none&sample_rate=<rate>, at 8000, 16000, 24000, 32000 or 48000 Hz; any other rate is refused before anything is sent. No live call has been made.
-- deepgram · tts.format_wav: Built: encoding=linear16&container=wav, 24000 Hz by Deepgram's default. No live call has been made.
-- deepgram · tts.speed: Built: a speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Deepgram says speed is not yet supported in all languages. No live call has been made.
-- deepgram · tts.synthesis: Built: POST /v1/speak with {"text": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Checked against hand-written answers only; no live call has been made.
-- deepgram · tts.voices: Built: the 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. No live call has been made.
 - gemini · common.cost_estimate: Google prices speech per million audio tokens, a unit the manifest has no field for yet; decided in milestone 5.
-- gemini · common.error_mapping: Built from Google's errors page for the Interactions endpoint: 401 and 403 are auth errors, as is a 400 that names API_KEY_INVALID (the older endpoint's form); 402 and 429 quota; 413 too large; other 400, 404 and 422 invalid requests; the rest upstream errors. No live call has been made.
-- gemini · common.live_test: Written, one live_ test per capability, and three that show which form of a field Google takes; not run yet.
 - gemini · common.multi_credential: Built in the gateway, in a later milestone.
 - gemini · common.outbound_proxy: Built in the gateway, in a later milestone.
 - gemini · common.passthrough: Built in the gateway, in a later milestone.
-- gemini · common.quota_detection: Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none.
-- gemini · common.recorded_tests: No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call, project numbers and keys.
+- gemini · common.quota_detection: The recorded check passes. Its recording is built from the error shape and the code rate_limit_exceeded of Google's errors page, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none.
 - gemini · stt.confidence: Google's documentation shows no confidence in the answer, so none is returned.
 - gemini · stt.language_detect: Gemini finds the language when none is sent, but its documentation shows no detected language in the answer, so none is returned.
-- gemini · stt.language_hint: Built: the request's language is sent unchanged in transcription_config.language_codes. Google lists region tags such as hi-IN; whether a bare code such as hi is taken is to be seen on the live run.
 - gemini · stt.max_clip: Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies.
-- gemini · stt.prompt: Built: the prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. Google takes up to 1,000 terms; the terms are not counted, and a refusal of more is not a fallback. No live call has been made.
-- gemini · stt.sync: Built: one clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Checked against hand-written answers only; no live call has been made, and Google's transcription page shows the Files API only.
 - gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments, alone or together with words, is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
-- gemini · stt.word_timestamps: Built: mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows (its API reference puts the field beside mode); words come from the word_info annotations. No live call has been made.
 - gemini · tts.chunking: Google states no limit on the text, so no max_chars is set and the gateway does not split it.
 - gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.
 - gemini · tts.format_opus: Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent.
-- gemini · tts.format_pcm: Built: response_format audio/l16 with sample_rate, at 8000, 16000 or 24000 Hz, the rates Google's speech page shows; any other rate is refused before anything is sent. No live call has been made.
-- gemini · tts.format_wav: Built: response_format audio/wav, which Google gives as RIFF, 24000 Hz, mono, 16-bit. No live call has been made.
 - gemini · tts.speed: Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent.
-- gemini · tts.synthesis: Built: POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows (its API reference names the field structured_speech_config), store set to false; the audio is the base64 of the answer's last audio part. Checked against hand-written answers only; no live call has been made.
-- gemini · tts.voices: Built: the 30 prebuilt voices of Google's speech page, read on 2026-12-18, fixed in code, for both speech models; a voice carries no language, which the model finds from the text. A voice not in the list is refused before anything is sent. No live call has been made.
 - groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A minimum billed length per request is not modelled, and no estimate has been compared with an invoice.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.

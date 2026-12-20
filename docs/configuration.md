@@ -72,10 +72,9 @@ The kinds, and where each sends its requests:
 | `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
 | `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
 
-The Deepgram and Gemini adapters are built and tested against answers written from the providers'
-documentation; their capabilities stay `planned` in their manifests until a live run has recorded
-real answers, except those Gemini refuses before sending (segments, a speaking speed, MP3 and Opus),
-which are `unsupported`.
+The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
+suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
+status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of

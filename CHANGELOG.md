@@ -8,9 +8,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 There is no release yet. The gateway runs from source and has three providers: Groq, Deepgram and
-Gemini. Only Groq has been checked against the provider itself; every capability of Deepgram and
-Gemini is `planned` until their live run. The web page has Speak, Listen, Activity, Usage, Services,
-Routes, Access keys and Health check, and changes services, keys and routes without a restart.
+Gemini, each checked against the provider itself. The web page has Speak, Listen, Activity, Usage,
+Services, Routes, Access keys and Health check, and changes services, keys and routes without a
+restart.
 
 ### Added
 
@@ -30,6 +30,10 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 - Deepgram's answer 403, which it gives for a model the project has no access to and for one it
   does not have, is `invalid_request`, not `provider_auth`: a wrong model fails that request and the
   key stays in use for every other model. Seen in the live run of 2026-12-20.
+- Deepgram and Gemini checked against the providers on 2026-12-20: their live tests passed with
+  recording on (Deepgram 16, Gemini 13), and the test suite replays the recorded answers, in
+  English, Hindi and Gujarati. What passed is `done` in `PROVIDERS.md`; Deepgram's speed and its
+  four speech formats, and Gemini's bare language codes and inline audio, among them.
 - Browser tests of Deepgram and Gemini against a fake service: a key test, speech and a
   transcription each. The `fake-addresses` feature, which only these tests build with, lets those
   two kinds take a `base_url`.

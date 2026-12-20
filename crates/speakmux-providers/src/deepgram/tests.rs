@@ -236,6 +236,90 @@ pub(super) fn documented_quota() -> Recording {
     }
 }
 
+/// The capabilities checked with the short English clip, and the error
+/// answers.
+mod short {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::short_case(),
+        cap: [
+            stt.sync,
+            stt.language_hint,
+            stt.language_detect,
+            stt.confidence,
+            common.error_mapping,
+            common.quota_detection,
+        ],
+        unsupported: [],
+    }
+}
+
+/// The language hint and detection again, with the Hindi clip.
+mod hindi {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::hindi_recordings(),
+        stt: super::hindi_case(),
+        cap: [stt.language_hint, stt.language_detect],
+        unsupported: [],
+    }
+}
+
+/// The language hint again, with the Gujarati clip. Deepgram does not detect
+/// Gujarati, so detection has no Gujarati recording.
+mod gujarati {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::gujarati_recordings(),
+        stt: super::gujarati_case(),
+        cap: [stt.language_hint],
+        unsupported: [],
+    }
+}
+
+/// The prompt, sent as a key term, with the clip that holds names.
+mod names {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::names_case(),
+        cap: [stt.prompt],
+        unsupported: [],
+    }
+}
+
+/// Segment and word timings, with the long clip.
+mod long {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::long_case(),
+        cap: [stt.verbose, stt.word_timestamps],
+        unsupported: [],
+    }
+}
+
+/// Speech: synthesis, the four formats, the voice list and the speaking
+/// speed, all with the first English voice of Aura-2.
+mod speech {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        tts: super::speech_case(),
+        cap: [
+            tts.synthesis,
+            tts.format_wav,
+            tts.format_pcm,
+            tts.format_mp3,
+            tts.format_opus,
+            tts.voices,
+            tts.speed,
+        ],
+        unsupported: [],
+    }
+}
+
 /// Every model has a price the gateway can estimate a cost from: in US
 /// dollars, per audio hour for speech to text and per million characters
 /// for text to speech, with the page it was read from.

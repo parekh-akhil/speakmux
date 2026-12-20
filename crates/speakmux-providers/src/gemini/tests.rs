@@ -272,14 +272,102 @@ pub(super) fn documented_quota() -> Recording {
     }
 }
 
-/// What the adapter refuses before sending anything. They need no recording.
+/// The capabilities checked with the short English clip and the English
+/// sentence on the first speech model, the error answers, and what the
+/// adapter refuses before sending anything, which needs no recording.
 mod conformance {
     speakmux_core::provider_conformance! {
         provider: super::super::provider_at,
-        recordings: concat!(env!("CARGO_MANIFEST_DIR"), "/src/gemini/recordings"),
+        recordings: super::recordings(),
         stt: super::short_case(),
         tts: super::speech_case(),
-        cap: [],
+        cap: [
+            stt.sync,
+            stt.language_hint,
+            tts.synthesis,
+            tts.format_wav,
+            tts.format_pcm,
+            tts.voices,
+            common.error_mapping,
+            common.quota_detection,
+        ],
         unsupported: [stt.verbose, tts.speed, tts.format_mp3, tts.format_opus],
     }
+}
+
+/// A plain transcription and the language hint, with the Hindi clip.
+mod hindi {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings().join("hi"),
+        stt: super::hindi_case(),
+        cap: [stt.sync, stt.language_hint],
+        unsupported: [],
+    }
+}
+
+/// A plain transcription and the language hint, with the Gujarati clip.
+mod gujarati {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings().join("gu"),
+        stt: super::gujarati_case(),
+        cap: [stt.sync, stt.language_hint],
+        unsupported: [],
+    }
+}
+
+/// The prompt, sent as custom vocabulary, with the clip that holds names.
+mod names {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::names_case(),
+        cap: [stt.prompt],
+        unsupported: [],
+    }
+}
+
+/// Word timings, with the long clip.
+mod long {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::long_case(),
+        cap: [stt.word_timestamps],
+        unsupported: [],
+    }
+}
+
+/// The case of [`speech_cases`] at `index`, with the folder of its
+/// recordings.
+fn speech_at(index: usize) -> (TtsCase, PathBuf) {
+    speech_cases().swap_remove(index)
+}
+
+/// WAV and PCM of the other five sentences of [`speech_cases`]: Hindi and
+/// Gujarati on the first speech model, and all three on the lite model.
+macro_rules! formats_of {
+    ($($name:ident => $index:literal: $doc:literal),* $(,)?) => {
+        $(
+            #[doc = $doc]
+            mod $name {
+                speakmux_core::provider_conformance! {
+                    provider: super::super::provider_at,
+                    recordings: super::speech_at($index).1,
+                    tts: super::speech_at($index).0,
+                    cap: [tts.format_wav, tts.format_pcm],
+                    unsupported: [],
+                }
+            }
+        )*
+    };
+}
+
+formats_of! {
+    hindi_speech => 1: "The Hindi sentence on the first speech model.",
+    gujarati_speech => 2: "The Gujarati sentence on the first speech model.",
+    lite_speech => 3: "The English sentence on the lite speech model.",
+    lite_hindi_speech => 4: "The Hindi sentence on the lite speech model.",
+    lite_gujarati_speech => 5: "The Gujarati sentence on the lite speech model.",
 }
