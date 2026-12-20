@@ -88,7 +88,16 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
             "kind": "openai_compatible",
             "base_url": format!("{}/v1", provider.uri()),
             "strategy": "ordered",
-            "keys": [PROVIDER_VARIABLE],
+            "keys": [{
+                "key": format!("env:{PROVIDER_VARIABLE}"),
+                "name": PROVIDER_VARIABLE,
+                "source": "env",
+                "on": true,
+                "set": true,
+                "last_four": "0123",
+                "added_at": null,
+                "test": null,
+            }],
             "models": [
                 { "id": "voice-model", "side": "tts" },
                 { "id": STT_MODEL, "side": "stt" },

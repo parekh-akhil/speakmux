@@ -7,18 +7,27 @@
 
 use std::collections::BTreeSet;
 
-use axum::Json;
+use std::sync::Arc;
+
 use axum::extract::State;
+use axum::{Extension, Json};
 use serde::Serialize;
-use speakmux_core::config::{ChainKind, Config, ProcessEnv, SecretRef, SecretSource, TargetRef};
+use speakmux_core::config::{
+    ChainKind, Config, Origin, ProcessEnv, SecretRef, SecretSource, SecretsFile, TargetRef,
+    WithSecrets, last_four,
+};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State as TargetState};
 use speakmux_providers::check::{self, shown};
+use speakmux_store::KeyNote;
 use tokio::time::Instant;
 use utoipa::ToSchema;
 
 use super::AdminError;
+use super::config::files_of;
+use super::session::blocking;
 use crate::app::AppState;
+use crate::live::Live;
 use crate::models::unix_now;
 
 /// The state of the gateway and what is left to set up.
@@ -101,10 +110,45 @@ pub struct Service {
     /// The order its keys are tried in: `ordered`, `round_robin` or
     /// `latency`.
     pub strategy: &'static str,
-    /// Its keys, each by the name of its environment variable.
-    pub keys: Vec<String>,
+    /// Its keys: those it uses, in the order they are tried, then those
+    /// turned off on the page.
+    pub keys: Vec<ServiceKey>,
     /// The models a request may name directly, as `name/model`.
     pub models: Vec<ServiceModel>,
+}
+
+/// A key of a service. Never the key itself.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ServiceKey {
+    /// How the configuration names it: `env:NAME` or `secret:NAME`.
+    pub key: String,
+    /// The name of its environment variable or of its key in the secrets
+    /// file.
+    pub name: String,
+    /// `env` for an environment variable, `secret` for the secrets file.
+    pub source: &'static str,
+    /// Whether the service uses it. A key turned off on the page is listed
+    /// until it is removed from the secrets file.
+    pub on: bool,
+    /// Whether the gateway has its value.
+    pub set: bool,
+    /// Its last four characters, for a key of at least 12.
+    pub last_four: Option<String>,
+    /// When it was added on the page, in seconds since 1970.
+    pub added_at: Option<u64>,
+    /// Its last test.
+    pub test: Option<KeyTestNote>,
+}
+
+/// The last test of a key.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct KeyTestNote {
+    /// `works`, `rejected`, `unknown` or `not_offered`.
+    pub result: &'static str,
+    /// The provider's message, which holds no key.
+    pub message: Option<String>,
+    /// When, in seconds since 1970.
+    pub tested_at: u64,
 }
 
 /// A model a service serves directly.
@@ -121,9 +165,31 @@ pub struct ServiceModel {
     get,
     path = "/services",
     tag = "gateway",
-    responses((status = 200, description = "Every service, in the order of their names", body = [Service]))
+    responses((status = 200, description = "Every service, in the order of their names, with its keys", body = [Service]))
 )]
-pub(crate) async fn services(State(state): State<AppState>) -> Json<Vec<Service>> {
+pub(crate) async fn services(
+    State(state): State<AppState>,
+    live: Option<Extension<Arc<Live>>>,
+) -> Result<Json<Vec<Service>>, AdminError> {
+    let live = live.map(|Extension(live)| live);
+    let secrets = match files_of(&state, live.as_ref()) {
+        Some(files) => tokio::task::spawn_blocking(move || files.secrets().unwrap_or_default())
+            .await
+            .map_err(|_| AdminError::Store)?,
+        None => SecretsFile::default(),
+    };
+    let notes = match state.admin() {
+        Some(admin) => blocking(admin, |store| store.keys()).await?,
+        None => Vec::new(),
+    };
+    let env: &(dyn SecretSource + Send + Sync) = match &live {
+        Some(live) => live.env(),
+        None => &ProcessEnv,
+    };
+    let source = WithSecrets {
+        env,
+        secrets: &secrets,
+    };
     let config = state.config();
     let services = config
         .providers
@@ -143,18 +209,61 @@ pub(crate) async fn services(State(state): State<AppState>) -> Json<Vec<Service>
                         })
                 })
                 .collect();
+            let off = notes
+                .iter()
+                .filter(|note| note.service.as_deref() == Some(name.as_str()))
+                .filter_map(|note| SecretRef::parse(&note.reference))
+                .filter(|key| !entry.credentials.contains(key) && key.is_set(&source));
+            let keys = entry
+                .credentials
+                .iter()
+                .map(|key| (key.clone(), true))
+                .chain(off.map(|key| (key, false)))
+                .map(|(key, on)| service_key(&key, on, &source, &notes))
+                .collect();
             Service {
                 name: name.clone(),
                 display_name: entry.display_name.clone(),
                 kind: entry.kind.clone(),
                 base_url: entry.base_url.as_ref().map(ToString::to_string),
                 strategy: entry.strategy.name(),
-                keys: names(&entry.credentials),
+                keys,
                 models,
             }
         })
         .collect();
-    Json(services)
+    Ok(Json(services))
+}
+
+/// What the page shows of `key`.
+fn service_key(
+    key: &SecretRef,
+    on: bool,
+    source: &WithSecrets<'_>,
+    notes: &[KeyNote],
+) -> ServiceKey {
+    let reference = key.to_string();
+    let note = notes.iter().find(|note| note.reference == reference);
+    let value = key.resolve(source).ok();
+    ServiceKey {
+        name: key.name().to_owned(),
+        source: match key.origin() {
+            Origin::Env => "env",
+            Origin::SecretsFile => "secret",
+        },
+        on,
+        set: value.is_some(),
+        last_four: value.and_then(|value| last_four(value.expose())),
+        added_at: note.and_then(|note| note.added_at),
+        test: note
+            .and_then(|note| note.tested.clone())
+            .map(|(tested_at, test, message)| KeyTestNote {
+                result: test.name(),
+                message,
+                tested_at,
+            }),
+        key: reference,
+    }
 }
 
 /// One route: a chain of the configuration.
@@ -353,16 +462,17 @@ fn route_health(
 pub struct Problems {
     /// The file, as the gateway was started with it.
     pub file: String,
-    /// Whether the file differs from the one the gateway runs with: a
-    /// change takes effect after a restart.
+    /// Whether the file differs from the one the gateway runs with: Reload
+    /// from file applies it.
     pub changed: bool,
     /// What is wrong, in file order. The gateway would not start with
     /// these.
     pub problems: Vec<ProblemItem>,
     /// What is valid and may still be a mistake.
     pub warnings: Vec<WarningItem>,
-    /// The environment variables of keys that the file names and this
-    /// process does not have.
+    /// The keys that the file names and the gateway does not have: the
+    /// name of an environment variable, or `secret:NAME` for a key missing
+    /// from the secrets file.
     pub unset: Vec<String>,
 }
 
@@ -399,7 +509,17 @@ pub struct WarningItem {
     tag = "gateway",
     responses((status = 200, description = "The problems of the configuration file", body = Problems))
 )]
-pub(crate) async fn problems(State(state): State<AppState>) -> Result<Json<Problems>, AdminError> {
+pub(crate) async fn problems(
+    State(state): State<AppState>,
+    live: Option<Extension<Arc<Live>>>,
+) -> Result<Json<Problems>, AdminError> {
+    let live = live.map(|Extension(live)| live);
+    let secrets = match files_of(&state, live.as_ref()) {
+        Some(files) => tokio::task::spawn_blocking(move || files.secrets())
+            .await
+            .map_err(|_| AdminError::Store)?,
+        None => Ok(SecretsFile::default()),
+    };
     let running = state.config_text().to_owned();
     let file = state.config_name().to_owned();
     let path = state.admin().and_then(|admin| admin.config_path().cloned());
@@ -427,7 +547,32 @@ pub(crate) async fn problems(State(state): State<AppState>) -> Result<Json<Probl
         }
     };
     let changed = text != running;
-    let found = match check::check(&text, &file, &ProcessEnv) {
+    let secrets = match secrets {
+        Ok(secrets) => secrets,
+        Err(error) => {
+            return Ok(Json(Problems {
+                file,
+                changed,
+                problems: vec![ProblemItem {
+                    code: "secrets_file",
+                    message: error.to_string(),
+                    line: None,
+                    column: None,
+                }],
+                warnings: Vec::new(),
+                unset: Vec::new(),
+            }));
+        }
+    };
+    let env: &(dyn SecretSource + Send + Sync) = match &live {
+        Some(live) => live.env(),
+        None => &ProcessEnv,
+    };
+    let source = WithSecrets {
+        env,
+        secrets: &secrets,
+    };
+    let found = match check::check(&text, &file, &source) {
         Ok(checked) => Problems {
             file,
             changed,
@@ -440,7 +585,7 @@ pub(crate) async fn problems(State(state): State<AppState>) -> Result<Json<Probl
                     message: warning.message,
                 })
                 .collect(),
-            unset: unset(&checked.config, &ProcessEnv),
+            unset: unset(&checked.config, &source),
         },
         Err(problems) => Problems {
             file,
@@ -478,14 +623,12 @@ fn unset(config: &Config, env: &dyn SecretSource) -> Vec<String> {
     let missing: BTreeSet<String> = gateway
         .chain(credentials)
         .filter(|key| key.resolve(env).is_err())
-        .map(|key| key.name().to_owned())
+        .map(|key| match key.origin() {
+            Origin::Env => key.name().to_owned(),
+            Origin::SecretsFile => key.to_string(),
+        })
         .collect();
     missing.into_iter().collect()
-}
-
-/// The variable names of `keys`.
-fn names(keys: &[SecretRef]) -> Vec<String> {
-    keys.iter().map(|key| key.name().to_owned()).collect()
 }
 
 /// `target` as `service/model`, its model [`shown`].

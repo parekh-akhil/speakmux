@@ -40,6 +40,15 @@
 //!   its chain is cooling down for quota and the end of that cooldown is
 //!   known.
 //!
+//! # Changing the configuration while serving
+//!
+//! A gateway started from a file with the admin API
+//! ([`Checked::reloads_with`]) serves each request with its newest state:
+//! the web page saves changes to the file and applies them, and reloads the
+//! file after a hand edit, without a restart. A request in progress finishes
+//! on the state it began with; a configuration with a problem is never
+//! applied; the health of the targets that did not change carries over.
+//!
 //! One line is logged for each request and one for each of its attempts
 //! through `tracing` ([`log`]); the binary chooses where they go.
 //!
@@ -70,6 +79,7 @@ pub mod error;
 pub mod headers;
 mod host;
 mod listen;
+mod live;
 pub mod log;
 mod model;
 pub mod models;
@@ -90,6 +100,7 @@ use speakmux_core::config::SecretSource;
 
 pub use app::{AppState, HEALTH, app};
 pub use listen::run;
+pub use live::ProviderHook;
 pub use start::{Checked, check, prepare};
 
 /// The text of a configuration file and the name it is shown by in

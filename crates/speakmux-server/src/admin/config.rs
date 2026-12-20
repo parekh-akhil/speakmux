@@ -1,0 +1,757 @@
+//! Changing the configuration from the web page: a batch of changes, a
+//! reload of the file after a hand edit, an undo to the last backup, a test
+//! of a key and the kinds of service the gateway can add.
+//!
+//! A change names the version of the file it started from; a file that has
+//! another is never overwritten (409 `config_changed`). The new text is
+//! checked and built as `serve` does before anything is written, and a
+//! configuration with a problem is not applied (422 `config_has_problems`).
+//! Nothing here sends a key back: a key entered on the page goes to the
+//! secrets file and is named by `secret:NAME` from then on.
+
+use std::sync::Arc;
+
+use axum::Extension;
+use axum::Json;
+use axum::extract::State;
+use axum::extract::rejection::JsonRejection;
+use serde::{Deserialize, Serialize};
+use speakmux_core::config::edit::{self, Change, RouteSwitch};
+use speakmux_core::config::{
+    ConfigFiles, Current, FilesError, SecretRef, SecretsFile, WithSecrets, is_variable_name,
+};
+use speakmux_core::speech::Credential;
+use speakmux_providers::registry::{self, KeyTest};
+use speakmux_store::Test;
+use url::Url;
+use utoipa::ToSchema;
+
+use super::AdminError;
+use super::session::blocking;
+use crate::app::AppState;
+use crate::live::Live;
+use crate::models::unix_now;
+
+/// The longest key that may be entered on the page, in bytes.
+const MAX_KEY_BYTES: usize = 4_096;
+
+/// The configuration file as the page may change it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ConfigState {
+    /// The file, as the gateway was started with it.
+    pub file: String,
+    /// The version of the file on disk now: what a change names.
+    pub version: Option<String>,
+    /// Whether the gateway runs the file as it is on disk now. After a hand
+    /// edit it does not, until the file is reloaded.
+    pub applied: bool,
+    /// Whether the page may change settings: the gateway runs from a file
+    /// it can reload.
+    pub can_change: bool,
+    /// How many earlier versions Undo can go back to.
+    pub backups: usize,
+}
+
+/// A batch of changes, made in order, saved and applied together.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct Changes {
+    /// The version of the file the changes start from.
+    pub version: String,
+    /// The changes.
+    pub changes: Vec<ChangeBody>,
+}
+
+/// One change.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum ChangeBody {
+    /// Adds a service with one key.
+    AddService {
+        /// Its name in the file: letters, digits, `_` and `-`.
+        name: String,
+        /// Its kind, one of `GET /kinds`.
+        kind: String,
+        /// Its address, for a kind that needs one.
+        base_url: Option<String>,
+        /// The name the page shows.
+        display_name: Option<String>,
+        /// Its key.
+        key: KeyBody,
+    },
+    /// Removes a service.
+    RemoveService {
+        /// The service.
+        name: String,
+    },
+    /// Adds a key to a service, or turns on one that was turned off.
+    AddKey {
+        /// The service.
+        service: String,
+        /// The key.
+        key: KeyBody,
+    },
+    /// Turns a key off: it leaves the service's list. A key of the secrets
+    /// file stays there.
+    RemoveKey {
+        /// The service.
+        service: String,
+        /// The key, `env:NAME` or `secret:NAME`.
+        key: String,
+    },
+    /// Sets or removes the name the page shows for a service.
+    ServiceDisplayName {
+        /// The service.
+        service: String,
+        /// The name, or none to remove it.
+        display_name: Option<String>,
+    },
+    /// Sets or removes the name the page shows for a route.
+    RouteDisplayName {
+        /// The route.
+        route: String,
+        /// The name, or none to remove it.
+        display_name: Option<String>,
+    },
+    /// Moves a step of a route.
+    MoveStep {
+        /// The route.
+        route: String,
+        /// Where the step is, from 0.
+        from: usize,
+        /// Where it goes, from 0.
+        to: usize,
+    },
+    /// Moves a target within a step.
+    MoveTarget {
+        /// The route.
+        route: String,
+        /// The step, from 0.
+        step: usize,
+        /// Where the target is, from 0.
+        from: usize,
+        /// Where it goes, from 0.
+        to: usize,
+    },
+    /// Turns a switch of a route on or off.
+    Switch {
+        /// The route.
+        route: String,
+        /// `retry`, `fallback` or `health`.
+        switch: SwitchName,
+        /// On or off.
+        on: bool,
+    },
+}
+
+/// A switch of a route.
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SwitchName {
+    /// Retries of the same target.
+    Retry,
+    /// Going on to the next target.
+    Fallback,
+    /// Resting a target that keeps failing.
+    Health,
+}
+
+/// A key, as the page gives it.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyBody {
+    /// An environment variable the gateway reads, `env:NAME`.
+    Env(String),
+    /// A key already in the secrets file, `secret:NAME`.
+    Secret(String),
+    /// A key pasted on the page, to be kept in the secrets file under
+    /// `name`.
+    NewSecret {
+        /// Its name in the secrets file: letters, digits and `_`, not
+        /// starting with a digit.
+        name: String,
+        /// The key. It is never sent back.
+        value: String,
+    },
+}
+
+impl std::fmt::Debug for KeyBody {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Env(name) => write!(f, "env:{name}"),
+            Self::Secret(name) | Self::NewSecret { name, .. } => write!(f, "secret:{name}"),
+        }
+    }
+}
+
+/// The version an undo starts from.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct Undo {
+    /// The version of the file now.
+    pub version: String,
+}
+
+/// What a save, a reload or an undo applied.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Applied {
+    /// The version of the file now.
+    pub version: String,
+    /// Settings that changed but take effect only when the gateway is
+    /// restarted, such as `listen`.
+    pub restart_needed: Vec<&'static str>,
+    /// How many earlier versions Undo can go back to.
+    pub backups: usize,
+}
+
+/// A key to test: one of a service, by its reference, or one not saved
+/// yet, with the kind and address it is for.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(untagged)]
+pub enum KeyToTest {
+    /// A key of a service, on or off.
+    Saved {
+        /// The service.
+        service: String,
+        /// The key, `env:NAME` or `secret:NAME`.
+        key: String,
+    },
+    /// A key not saved yet.
+    New {
+        /// The kind of service.
+        kind: String,
+        /// The address, for a kind that needs one.
+        base_url: Option<String>,
+        /// The key.
+        key: KeyBody,
+    },
+}
+
+/// What a test of a key found.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct KeyTested {
+    /// `works`, `rejected`, `unknown` (the test could not tell) or
+    /// `not_offered` (the service has no test that costs nothing).
+    pub result: &'static str,
+    /// The provider's message, which holds no key.
+    pub message: Option<String>,
+    /// When it was tested, in seconds since 1970.
+    pub tested_at: u64,
+}
+
+/// A kind of service the gateway can add.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Kind {
+    /// The kind, as `kind` writes it.
+    pub kind: &'static str,
+    /// Its name, from its manifest.
+    pub name: String,
+    /// Whether it needs a `base_url`.
+    pub needs_base_url: bool,
+    /// Whether it serves speech to text.
+    pub stt: bool,
+    /// Whether it serves text to speech.
+    pub tts: bool,
+}
+
+/// The configuration file: its version, whether it is applied and whether
+/// the page may change it.
+#[utoipa::path(
+    get,
+    path = "/config",
+    tag = "settings",
+    responses((status = 200, description = "The configuration file", body = ConfigState))
+)]
+pub(crate) async fn config_state(
+    State(state): State<AppState>,
+    live: Option<Extension<Arc<Live>>>,
+) -> Result<Json<ConfigState>, AdminError> {
+    let live = live.map(|Extension(live)| live);
+    let file = state.config_name().to_owned();
+    let Some(files) = files_of(&state, live.as_ref()) else {
+        return Ok(Json(ConfigState {
+            file,
+            version: None,
+            applied: true,
+            can_change: false,
+            backups: 0,
+        }));
+    };
+    let running = edit_version(state.config_text());
+    let (current, backups) = read_files(files).await?;
+    Ok(Json(ConfigState {
+        file,
+        applied: current.as_ref().is_some_and(|now| now.version == running),
+        version: current.map(|now| now.version),
+        can_change: live.is_some(),
+        backups,
+    }))
+}
+
+/// Makes a batch of changes, saves them and applies them.
+#[utoipa::path(
+    post,
+    path = "/config/changes",
+    tag = "settings",
+    request_body = Changes,
+    responses(
+        (status = 200, description = "Saved and applied", body = Applied),
+        (status = 409, description = "The file changed since the page read it (`config_changed`), or the gateway cannot reload (`not_reloadable`)"),
+        (status = 422, description = "A change finds nothing to change (`invalid_change`), or the result has problems (`config_has_problems`); nothing was written"),
+    )
+)]
+pub(crate) async fn save(
+    State(state): State<AppState>,
+    live: Option<Extension<Arc<Live>>>,
+    body: Result<Json<Changes>, JsonRejection>,
+) -> Result<Json<Applied>, AdminError> {
+    let Extension(live) = live.ok_or(AdminError::NotReloadable)?;
+    let Json(body) = body.map_err(|_| AdminError::InvalidRequest)?;
+    let _turn = live.turn().await;
+    let files = live.files().clone();
+    let (current, mut secrets) = read_both(files.clone()).await?;
+    if current.version != body.version {
+        return Err(AdminError::ConfigChanged(current.version));
+    }
+    let mut added = Vec::new();
+    let mut changes = Vec::with_capacity(body.changes.len());
+    let mut wrote_secrets = false;
+    for change in body.changes {
+        changes.push(change_of(
+            change,
+            &mut secrets,
+            &mut added,
+            &mut wrote_secrets,
+        )?);
+    }
+    let text = edit::apply(&current.text, &changes)
+        .map_err(|error| AdminError::InvalidChange(error.to_string()))?;
+    let next = live
+        .build(&text, &secrets)
+        .await
+        .map_err(AdminError::ConfigProblems)?;
+    let new_version = speakmux_core::config::version(&text);
+    let version = body.version.clone();
+    let kept = secrets.clone();
+    let saved = on_disk(move || {
+        files.save(&version, &text, wrote_secrets.then_some(&kept))?;
+        files.backup_count()
+    })
+    .await?;
+    let restart_needed = live.switch(next);
+    if let Some(admin) = state.admin() {
+        let now = unix_now();
+        blocking(admin, move |store| {
+            added
+                .iter()
+                .try_for_each(|(reference, service)| store.key_added(reference, service, now))
+        })
+        .await?;
+    }
+    let kinds: Vec<&str> = changes.iter().map(Change::kind).collect();
+    tracing::info!(changes = ?kinds, version = %new_version, "settings saved from the web page and applied");
+    Ok(Json(Applied {
+        version: new_version,
+        restart_needed,
+        backups: saved,
+    }))
+}
+
+/// Reloads the configuration file, after a hand edit: checked and built as
+/// `serve` does, and applied only when it has no problem.
+#[utoipa::path(
+    post,
+    path = "/config/reload",
+    tag = "settings",
+    responses(
+        (status = 200, description = "Reloaded and applied", body = Applied),
+        (status = 409, description = "The gateway cannot reload (`not_reloadable`)"),
+        (status = 422, description = "The file has problems (`config_has_problems`); nothing changed"),
+    )
+)]
+pub(crate) async fn reload(
+    live: Option<Extension<Arc<Live>>>,
+) -> Result<Json<Applied>, AdminError> {
+    let Extension(live) = live.ok_or(AdminError::NotReloadable)?;
+    let _turn = live.turn().await;
+    let (current, secrets) = read_both(live.files().clone()).await?;
+    let next = live
+        .build(&current.text, &secrets)
+        .await
+        .map_err(AdminError::ConfigProblems)?;
+    let restart_needed = live.switch(next);
+    let backups = read_files(live.files().clone()).await?.1;
+    tracing::info!(version = %current.version, "configuration reloaded from the file");
+    Ok(Json(Applied {
+        version: current.version,
+        restart_needed,
+        backups,
+    }))
+}
+
+/// Goes back to the version of the file before the last save or undo.
+#[utoipa::path(
+    post,
+    path = "/config/undo",
+    tag = "settings",
+    request_body = Undo,
+    responses(
+        (status = 200, description = "Gone back and applied", body = Applied),
+        (status = 404, description = "There is no earlier version (`no_backup`)"),
+        (status = 409, description = "The file changed since the page read it (`config_changed`), or the gateway cannot reload (`not_reloadable`)"),
+        (status = 422, description = "The earlier version has problems now (`config_has_problems`); nothing changed"),
+    )
+)]
+pub(crate) async fn undo(
+    live: Option<Extension<Arc<Live>>>,
+    body: Result<Json<Undo>, JsonRejection>,
+) -> Result<Json<Applied>, AdminError> {
+    let Extension(live) = live.ok_or(AdminError::NotReloadable)?;
+    let Json(body) = body.map_err(|_| AdminError::InvalidRequest)?;
+    let _turn = live.turn().await;
+    let files = live.files().clone();
+    let (current, secrets) = read_both(files.clone()).await?;
+    if current.version != body.version {
+        return Err(AdminError::ConfigChanged(current.version));
+    }
+    let finding = files.clone();
+    let backup = on_disk(move || finding.newest_backup())
+        .await?
+        .ok_or(AdminError::NoBackup)?;
+    let next = live
+        .build(&backup.text, &secrets)
+        .await
+        .map_err(AdminError::ConfigProblems)?;
+    let (version, backups) = on_disk(move || {
+        let version = files.restore(&body.version, &backup)?;
+        Ok((version, files.backup_count()?))
+    })
+    .await?;
+    let restart_needed = live.switch(next);
+    tracing::info!(%version, "settings went back to the version before the last save");
+    Ok(Json(Applied {
+        version,
+        restart_needed,
+        backups,
+    }))
+}
+
+/// Tests a key with a call that costs nothing, such as the list of models.
+/// The result of a saved key is kept, and the page shows it with the key.
+#[utoipa::path(
+    post,
+    path = "/keys/test",
+    tag = "settings",
+    request_body = KeyToTest,
+    responses(
+        (status = 200, description = "What the test found", body = KeyTested),
+        (status = 422, description = "No such service or key, or a key that is not set (`invalid_change`)"),
+    )
+)]
+pub(crate) async fn test_key(
+    State(state): State<AppState>,
+    live: Option<Extension<Arc<Live>>>,
+    body: Result<Json<KeyToTest>, JsonRejection>,
+) -> Result<Json<KeyTested>, AdminError> {
+    let live = live.map(|Extension(live)| live);
+    let Json(body) = body.map_err(|_| AdminError::InvalidRequest)?;
+    let secrets = match files_of(&state, live.as_ref()) {
+        Some(files) => on_disk(move || Ok(files.secrets()?)).await?,
+        None => SecretsFile::default(),
+    };
+    let (kind, base_url, credential, saved) = {
+        let env: &(dyn speakmux_core::config::SecretSource + Send + Sync) = match &live {
+            Some(live) => live.env(),
+            None => &speakmux_core::config::ProcessEnv,
+        };
+        let source = WithSecrets {
+            env,
+            secrets: &secrets,
+        };
+        key_to_test(&state, body, &source)?
+    };
+    let tested = registry::test_key(&kind, base_url.as_ref(), credential)
+        .await
+        .map_err(|error| AdminError::InvalidChange(error.message().to_owned()))?;
+    let (test, message) = match tested {
+        KeyTest::Works => (Test::Works, None),
+        KeyTest::Rejected(message) => (Test::Rejected, Some(message)),
+        KeyTest::Unknown(message) => (Test::Unknown, Some(message)),
+        KeyTest::NotOffered => (Test::NotOffered, None),
+    };
+    let tested_at = unix_now();
+    if let (Some(reference), Some(admin)) = (saved, state.admin()) {
+        let note = message.clone();
+        blocking(admin, move |store| {
+            store.key_tested(&reference.to_string(), test, note.as_deref(), tested_at)
+        })
+        .await?;
+    }
+    Ok(Json(KeyTested {
+        result: test.name(),
+        message,
+        tested_at,
+    }))
+}
+
+/// The kinds of service the gateway can add.
+#[utoipa::path(
+    get,
+    path = "/kinds",
+    tag = "settings",
+    responses((status = 200, description = "Every kind, in the order of their names", body = [Kind]))
+)]
+pub(crate) async fn kinds() -> Json<Vec<Kind>> {
+    let kinds = registry::kinds()
+        .iter()
+        .filter_map(|kind| {
+            let sides = registry::sides(kind)?;
+            Some(Kind {
+                kind,
+                name: registry::manifest(kind)
+                    .map_or_else(|| (*kind).to_owned(), |m| m.name.clone()),
+                needs_base_url: registry::needs_base_url(kind)?,
+                stt: sides.stt,
+                tts: sides.tts,
+            })
+        })
+        .collect();
+    Json(kinds)
+}
+
+/// What a test needs of `body`: the kind, the address, the key and, for a
+/// saved key, its reference.
+fn key_to_test(
+    state: &AppState,
+    body: KeyToTest,
+    source: &WithSecrets<'_>,
+) -> Result<(String, Option<Url>, Credential, Option<SecretRef>), AdminError> {
+    Ok(match body {
+        KeyToTest::Saved { service, key } => {
+            let entry = state.config().providers.get(&service).ok_or_else(|| {
+                AdminError::InvalidChange(format!("there is no service `{service}`"))
+            })?;
+            let reference = reference(&key)?;
+            let credential = reference
+                .resolve(source)
+                .map_err(|error| AdminError::InvalidChange(error.message))?;
+            let base_url = entry.base_url.clone();
+            (entry.kind.clone(), base_url, credential, Some(reference))
+        }
+        KeyToTest::New {
+            kind,
+            base_url,
+            key,
+        } => {
+            let base_url = base_url
+                .map(|text| {
+                    Url::parse(&text).map_err(|_| {
+                        AdminError::InvalidChange(
+                            "the address is not a URL that starts with `http://` or `https://`"
+                                .to_owned(),
+                        )
+                    })
+                })
+                .transpose()?;
+            let credential = match key {
+                KeyBody::NewSecret { value, .. } => Credential::new(checked_value(&value)?),
+                KeyBody::Env(name) => env_ref(&name)?
+                    .resolve(source)
+                    .map_err(|error| AdminError::InvalidChange(error.message))?,
+                KeyBody::Secret(name) => secret_ref(&name)?
+                    .resolve(source)
+                    .map_err(|error| AdminError::InvalidChange(error.message))?,
+            };
+            (kind, base_url, credential, None)
+        }
+    })
+}
+
+/// The files of the configuration, when the gateway runs from one.
+pub(crate) fn files_of(state: &AppState, live: Option<&Arc<Live>>) -> Option<ConfigFiles> {
+    match live {
+        Some(live) => Some(live.files().clone()),
+        None => state
+            .admin()
+            .and_then(|admin| admin.config_path().cloned())
+            .map(ConfigFiles::at),
+    }
+}
+
+/// The version of `text`.
+fn edit_version(text: &str) -> String {
+    speakmux_core::config::version(text)
+}
+
+/// The configuration file and how many backups it has; `None` for a file
+/// that cannot be read.
+async fn read_files(files: ConfigFiles) -> Result<(Option<Current>, usize), AdminError> {
+    on_disk(move || Ok((files.read().ok(), files.backup_count()?))).await
+}
+
+/// The configuration file and the secrets file.
+async fn read_both(files: ConfigFiles) -> Result<(Current, SecretsFile), AdminError> {
+    let read = on_disk(move || Ok((files.read()?, files.secrets()))).await?;
+    let (current, secrets) = read;
+    let secrets = secrets.map_err(|error| AdminError::ConfigProblems(vec![error.to_string()]))?;
+    Ok((current, secrets))
+}
+
+/// Runs `call` on a blocking thread; an error of the files is logged and
+/// answered as such.
+async fn on_disk<T: Send + 'static>(
+    call: impl FnOnce() -> Result<T, FilesError> + Send + 'static,
+) -> Result<T, AdminError> {
+    match tokio::task::spawn_blocking(call).await {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(FilesError::Changed { version, .. })) => Err(AdminError::ConfigChanged(version)),
+        Ok(Err(FilesError::NoBackup { .. })) => Err(AdminError::NoBackup),
+        Ok(Err(error)) => {
+            tracing::error!(%error, "the configuration files could not be read or written");
+            Err(AdminError::Files)
+        }
+        Err(error) => {
+            tracing::error!(%error, "a task on the configuration files stopped");
+            Err(AdminError::Files)
+        }
+    }
+}
+
+/// The change of the core for `body`. A key pasted on the page goes into
+/// `secrets`, and every key added is noted in `added` with its service.
+fn change_of(
+    body: ChangeBody,
+    secrets: &mut SecretsFile,
+    added: &mut Vec<(String, String)>,
+    wrote_secrets: &mut bool,
+) -> Result<Change, AdminError> {
+    let mut key_of = |service: &str, key: KeyBody| -> Result<SecretRef, AdminError> {
+        let reference = match key {
+            KeyBody::Env(name) => env_ref(&name)?,
+            KeyBody::Secret(name) => {
+                let reference = secret_ref(&name)?;
+                if !secrets.has(&name) {
+                    return Err(AdminError::InvalidChange(format!(
+                        "the secrets file has no key `{name}`"
+                    )));
+                }
+                reference
+            }
+            KeyBody::NewSecret { name, value } => {
+                let reference = secret_ref(&name)?;
+                let value = checked_value(&value)?;
+                if secrets.get(&name).is_some_and(|kept| kept != value) {
+                    return Err(AdminError::InvalidChange(format!(
+                        "the secrets file already has a key `{name}`; choose another name"
+                    )));
+                }
+                secrets.set(&name, &value);
+                *wrote_secrets = true;
+                reference
+            }
+        };
+        added.push((reference.to_string(), service.to_owned()));
+        Ok(reference)
+    };
+    Ok(match body {
+        ChangeBody::AddService {
+            name,
+            kind,
+            base_url,
+            display_name,
+            key,
+        } => {
+            let key = key_of(&name, key)?;
+            Change::AddService {
+                name,
+                kind,
+                base_url,
+                display_name: display_name.filter(|text| !text.trim().is_empty()),
+                key,
+            }
+        }
+        ChangeBody::RemoveService { name } => Change::RemoveService { name },
+        ChangeBody::AddKey { service, key } => {
+            let key = key_of(&service, key)?;
+            Change::AddKey { service, key }
+        }
+        ChangeBody::RemoveKey { service, key } => Change::RemoveKey {
+            service,
+            key: reference(&key)?,
+        },
+        ChangeBody::ServiceDisplayName {
+            service,
+            display_name,
+        } => Change::ServiceDisplayName {
+            service,
+            display_name,
+        },
+        ChangeBody::RouteDisplayName {
+            route,
+            display_name,
+        } => Change::RouteDisplayName {
+            route,
+            display_name,
+        },
+        ChangeBody::MoveStep { route, from, to } => Change::MoveStep { route, from, to },
+        ChangeBody::MoveTarget {
+            route,
+            step,
+            from,
+            to,
+        } => Change::MoveTarget {
+            route,
+            step,
+            from,
+            to,
+        },
+        ChangeBody::Switch { route, switch, on } => Change::Switch {
+            route,
+            switch: match switch {
+                SwitchName::Retry => RouteSwitch::Retry,
+                SwitchName::Fallback => RouteSwitch::Fallback,
+                SwitchName::Health => RouteSwitch::Health,
+            },
+            on,
+        },
+    })
+}
+
+/// A reference written `env:NAME` or `secret:NAME`.
+fn reference(text: &str) -> Result<SecretRef, AdminError> {
+    SecretRef::parse(text).ok_or_else(|| {
+        AdminError::InvalidChange(
+            "a key is named `env:NAME` or `secret:NAME`, NAME being letters, digits and `_`, not \
+             starting with a digit"
+                .to_owned(),
+        )
+    })
+}
+
+fn env_ref(name: &str) -> Result<SecretRef, AdminError> {
+    if is_variable_name(name) {
+        reference(&format!("env:{name}"))
+    } else {
+        Err(bad_name())
+    }
+}
+
+fn secret_ref(name: &str) -> Result<SecretRef, AdminError> {
+    SecretRef::secret(name).ok_or_else(bad_name)
+}
+
+fn bad_name() -> AdminError {
+    AdminError::InvalidChange(
+        "a key's name is letters, digits and `_`, not starting with a digit".to_owned(),
+    )
+}
+
+/// A key pasted on the page, without the spaces around it: not empty, on
+/// one line, at most [`MAX_KEY_BYTES`].
+fn checked_value(value: &str) -> Result<String, AdminError> {
+    let value = value.trim();
+    if value.is_empty() || value.len() > MAX_KEY_BYTES || value.chars().any(char::is_control) {
+        return Err(AdminError::InvalidChange(format!(
+            "a key is one line of at most {MAX_KEY_BYTES} characters"
+        )));
+    }
+    Ok(value.to_owned())
+}

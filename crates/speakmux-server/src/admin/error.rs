@@ -7,6 +7,10 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 /// What went wrong with a request to the admin API.
+///
+/// A `config_changed` answer adds the file's version now, as `version`, and
+/// a `config_has_problems` answer every problem, one line each, as
+/// `problems`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminError {
     /// The request needs a signed-in admin and has no running session.
@@ -43,6 +47,21 @@ pub enum AdminError {
     NoSuchRequest,
     /// The store failed.
     Store,
+    /// The configuration file has changed since the page read it; its
+    /// version now.
+    ConfigChanged(String),
+    /// The configuration that a change, a reload or an undo would apply
+    /// has problems, one line each; nothing was applied.
+    ConfigProblems(Vec<String>),
+    /// A change finds nothing to change, or a key is not written as one;
+    /// the message says which.
+    InvalidChange(String),
+    /// The gateway does not run from a configuration file it can reload.
+    NotReloadable,
+    /// There is no earlier version to go back to.
+    NoBackup,
+    /// The configuration files could not be read or written.
+    Files,
 }
 
 impl AdminError {
@@ -134,6 +153,44 @@ impl AdminError {
                 "store_error",
                 "the gateway could not read or write its store; its log says why",
             ),
+            Self::ConfigChanged(_) => (
+                S::CONFLICT,
+                INVALID,
+                "config_changed",
+                "the configuration file has changed since the page read it; reload it from the \
+                 file, then make the change again",
+            ),
+            Self::ConfigProblems(_) => (
+                S::UNPROCESSABLE_ENTITY,
+                INVALID,
+                "config_has_problems",
+                "the configuration would have problems, so nothing was changed",
+            ),
+            Self::InvalidChange(_) => (
+                S::UNPROCESSABLE_ENTITY,
+                INVALID,
+                "invalid_change",
+                "the change cannot be made",
+            ),
+            Self::NotReloadable => (
+                S::CONFLICT,
+                INVALID,
+                "not_reloadable",
+                "settings can be changed here only while the gateway runs from a configuration \
+                 file",
+            ),
+            Self::NoBackup => (
+                S::NOT_FOUND,
+                INVALID,
+                "no_backup",
+                "there is no earlier version of the configuration to go back to",
+            ),
+            Self::Files => (
+                S::INTERNAL_SERVER_ERROR,
+                "api_error",
+                "config_write_failed",
+                "the gateway could not read or write its configuration files; its log says why",
+            ),
         }
     }
 
@@ -153,9 +210,19 @@ impl IntoResponse for AdminError {
             Self::InvalidQuery(param) => Some(param),
             _ => None,
         };
-        let body = json!({
+        let message = match &self {
+            Self::InvalidChange(message) => message.as_str(),
+            Self::ConfigProblems(problems) => problems.first().map_or(message, String::as_str),
+            _ => message,
+        };
+        let mut body = json!({
             "error": { "message": message, "type": kind, "param": param, "code": code }
         });
+        match &self {
+            Self::ConfigChanged(version) => body["version"] = json!(version),
+            Self::ConfigProblems(problems) => body["problems"] = json!(problems),
+            _ => {}
+        }
         let mut response = (status, Json(body)).into_response();
         if let Self::TooManyTries { retry_after } = self
             && let Ok(value) = HeaderValue::from_str(&retry_after.to_string())

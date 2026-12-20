@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
-use speakmux_core::config::{Config, ServerConfig, is_shown_model, is_shown_name};
+use speakmux_core::config::{Config, ConfigFiles, ServerConfig, is_shown_model, is_shown_name};
 use speakmux_core::routing::chain::{Chain, Direct};
 
 use crate::admin::{self, Admin};
@@ -20,6 +20,7 @@ use crate::body::{MAX_DRAIN_TIME, limit_length, read_whole, set_aside, unread};
 use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::host::{Gate, same_machine};
+use crate::live::{Live, Reload, Switched};
 use crate::log::log_request;
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
@@ -54,6 +55,8 @@ struct Shared {
     admin: Option<Admin>,
     /// The usage log, when the gateway has a store and `[usage]` is on.
     usage: Option<UsageLog>,
+    /// How to build the next state, when the gateway may reload.
+    reload: Option<Reload>,
 }
 
 /// What a state is built from besides its chains: the configuration, its
@@ -64,6 +67,7 @@ pub(crate) struct Source {
     pub file: String,
     pub admin: Option<Admin>,
     pub usage: Option<UsageLog>,
+    pub reload: Option<Reload>,
 }
 
 impl AppState {
@@ -84,6 +88,7 @@ impl AppState {
             file,
             admin,
             usage,
+            reload,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -97,6 +102,7 @@ impl AppState {
             file: file.into(),
             admin,
             usage,
+            reload,
         }))
     }
 
@@ -208,6 +214,25 @@ impl std::fmt::Debug for AppState {
 
 /// The application of `state`.
 ///
+/// When the gateway was started from a configuration file with the admin
+/// API and may reload ([`Checked::reloads_with`](crate::Checked::reloads_with)),
+/// each request is served by the newest state: saving settings on the web
+/// page, or reloading the file, switches to a new one without a restart.
+/// Otherwise `state` serves every request.
+pub fn app(state: AppState) -> Router {
+    let file = state.admin().and_then(|admin| admin.config_path().cloned());
+    match (state.0.reload.clone(), file) {
+        (Some(reload), Some(file)) => {
+            let shown = state.config_name().to_owned();
+            let live = Live::new(state, reload, ConfigFiles::at(file), shown);
+            Router::new().fallback_service(Switched(live))
+        }
+        _ => routes(state),
+    }
+}
+
+/// The routes of `state`.
+///
 /// A request goes through, in order: the log lines of the request and its
 /// attempts ([`log`](crate::log)), with the provider's own error text on
 /// the attempt lines only while `log_provider_messages` is on,
@@ -233,7 +258,7 @@ impl std::fmt::Debug for AppState {
 /// `GET /v1/models` and `GET /v1/models/{model}`
 /// ([`models`](crate::models)), and `GET /v1/audio/voices`
 /// ([`voices`](crate::voices)).
-pub fn app(state: AppState) -> Router {
+pub(crate) fn routes(state: AppState) -> Router {
     let with_body = Router::new()
         .route(TRANSCRIPTIONS, post(transcriptions))
         .route(SPEECH, post(speech))

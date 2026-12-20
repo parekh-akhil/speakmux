@@ -4,6 +4,7 @@
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use speakmux_core::config::{ProcessEnv, WithSecrets};
 use speakmux_server::admin::{Admin, Opened, setup_link};
@@ -69,7 +70,10 @@ fn serve_text(text: &str, path: &Path, file: &str) -> Result<(), Vec<String>> {
     // log then goes there.
     let _ = tracing_subscriber::fmt().with_writer(io::stderr).try_init();
     runtime
-        .block_on(serve_checked(checked.with_admin(admin), ctrl_c()))
+        .block_on(serve_checked(
+            checked.with_admin(admin).reloads_with(Arc::new(ProcessEnv)),
+            ctrl_c(),
+        ))
         .map_err(lines)
 }
 

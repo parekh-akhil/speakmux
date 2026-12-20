@@ -59,7 +59,7 @@ impl OpenAiCompatible {
     ///
     /// # Errors
     ///
-    /// The error of the call, as [`send`](Self::send) gives it: of kind
+    /// The error of the call, as for a request of speech: of kind
     /// `Auth` when the server rejected the credential.
     pub async fn check_key(&self) -> Result<(), ProviderError> {
         let request = self.context.http.get(self.models.clone());
