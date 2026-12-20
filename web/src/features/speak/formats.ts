@@ -9,7 +9,7 @@ import { splitTarget } from '../../api/names';
  * The formats `model` can answer in, or null when any may be asked of it:
  * its service lists none, or the page has not read the lists.
  */
-export function formatsOf(
+function formatsOf(
   model: string,
   routes: Route[] | undefined,
   services: Service[] | undefined,

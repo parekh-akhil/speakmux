@@ -24,7 +24,7 @@ import type { VoiceChange } from './edits';
 const ALIAS_NAME = /^[a-z0-9_-]{1,64}$/;
 
 /** The name to show for a target: its service, and its model when it names one. */
-export function targetLabel(target: string): string {
+function targetLabel(target: string): string {
   const { entry, model } = splitTarget(target);
   return model ? `${serviceName(entry)}, ${model}` : serviceName(entry);
 }

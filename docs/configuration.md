@@ -537,6 +537,12 @@ for a provider entry's `display_name`. It is a table of its own, not a field of 
 every key of an alias's table is a provider entry.
 
 ```toml
+[providers.groq]
+credentials = ["env:GROQ_KEY"]
+
+[voices.aliases.narrator]
+"groq/canopylabs/orpheus-v1-english" = "troy"
+
 [voices.display_names]
 narrator = "Narrator"
 ```
