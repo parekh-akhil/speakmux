@@ -14,6 +14,13 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 
 ### Added
 
+- A guide to the web page, `docs/dashboard.md`, with the pictures the visual tests take, an
+  accessibility statement and a checklist for testing with screen readers.
+- Release checks for the web page in CI: Lighthouse on every page, signed in, held to 95 in
+  performance, accessibility and best practices and to the speed budgets; a licence check of every
+  npm package the built page ships; and a browser test that opens every page in a test language and
+  at 320 and 640 pixels wide. `localStorage["speakmux.language"] = "pseudo"` shows the test
+  language.
 - Access keys for apps, made on the web page's **Access keys**: one per app, shown once with Copy,
   kept by the store as a SHA-256 only, and turned off, renamed or deleted from the page. A key
   turned off is refused from the next request on. Activity names the app of each request and filters
@@ -249,6 +256,8 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 
 ### Changed
 
+- The sample clips of Listen are about a third smaller: the silence at their ends is cut.
+- The wide tables of Usage scroll inside an area that the keyboard can reach.
 - With authentication on, a file that lists no gateway key is served: apps then need an access key
   made on the web page. `check-config` notes it instead of refusing the file. A program that builds
   the gateway without a store still refuses it.
@@ -260,7 +269,6 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 - `SttDetail` has a fourth value, `WordsAndSegments`, for a transcription that asks for word and
   segment timings together; `Words` now means words alone. An adapter that gives no segments can
   refuse the pair instead of answering it without segments.
-
 - A speech request whose language is known is refused by a model that lists its languages and not
   this one, with `unsupported_language`. Before, Hindi text sent to Groq's English model came back as
   audio that did not speak it, with status 200. `enforce = false` in `[language]` turns the check off.

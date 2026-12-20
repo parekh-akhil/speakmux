@@ -100,6 +100,7 @@ password; after that the page asks for that password. Then use **Speak** and **L
 change services, keys and routes on **Services** and **Routes**, and see anything wrong with the
 settings file on **Health check**. A change is saved to `config.toml` with its comments, used by the
 next request, and can be undone. Forgot the password? `speakmux admin reset-password --config config.toml` sets a new one.
+[docs/dashboard.md](docs/dashboard.md) shows every page and what it does.
 
 Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
 and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.

@@ -22,4 +22,20 @@ export async function activateLocale(locale: Locale): Promise<void> {
   document.documentElement.lang = locale === 'pseudo' ? 'en' : locale;
 }
 
+/** Where the page keeps the language it is shown in: a preference, not a secret. */
+export const LANGUAGE_KEY = 'speakmux.language';
+
+/**
+ * The language this browser asked for, or English. Only English and the
+ * made-up `pseudo` language exist for now; `pseudo` shows which text is not
+ * translated and which does not fit, and the tests use it.
+ */
+export function storedLocale(): Locale {
+  try {
+    return window.localStorage.getItem(LANGUAGE_KEY) === 'pseudo' ? 'pseudo' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 export { i18n };

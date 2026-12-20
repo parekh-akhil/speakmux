@@ -1,0 +1,190 @@
+# The web page
+
+speakmux serves a web page at its own address, so opening `http://127.0.0.1:8080` in a browser
+shows it. It is a place to try the gateway by hand, see what it did and what it cost, and change its
+settings without editing a file. Apps never need it: they keep using the API in [api.md](api.md).
+
+The pictures here are the ones the visual tests take, so they show the page as it is built. Each
+page has a phone layout too, and a dark theme; the pictures of both are in
+[`web/e2e/__screenshots__/visual.spec.ts`](../web/e2e/__screenshots__/visual.spec.ts).
+
+## Turn it on
+
+The page is built into the binary. From a copy of the repository, build it once, then start the
+gateway:
+
+```sh
+cargo xtask web
+cargo run -p speakmux -- serve
+```
+
+The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
+password. After that the page asks for that password, and a password manager may fill it in. If you
+forget it, `speakmux admin reset-password --config config.toml` sets a new one and signs out every
+browser.
+
+The admin pages answer only browsers on the same computer, unless `[admin] allow_remote` is on (see
+[configuration.md](configuration.md#admin)); then the gateway must stand behind a proxy with HTTPS.
+
+![The sign-in page](../web/e2e/__screenshots__/visual.spec.ts/sign-in-desktop-light.png)
+
+## Home
+
+Home says whether the gateway is running and what is left to set up: a service with a key, a route,
+and an access key for an app. **Connect an app** shows the few lines that call the gateway from
+Python, JavaScript or the command line, with the gateway's own address filled in.
+
+![Home](../web/e2e/__screenshots__/visual.spec.ts/home-desktop-light.png)
+
+## Speak and Listen
+
+**Speak** turns text into speech. Type something or pick a sample, choose a route and a voice, and
+hear it. The answer plays on the page and can be downloaded; the page says which service answered and
+how long it took.
+
+**Listen** turns speech into text. Record with the microphone, add a recording or use a sample clip,
+and the words come back, with when each word was said if you ask for it and the service gives it. If
+the browser did not allow the microphone, the page says how to allow it.
+
+Requests from these two pages count in Activity and Usage as **This page**.
+
+![Speak](../web/e2e/__screenshots__/visual.spec.ts/speak-desktop-light.png)
+
+![Listen](../web/e2e/__screenshots__/visual.spec.ts/listen-desktop-light.png)
+
+## Activity and Usage
+
+**Activity** lists each speech request: when it came, from which app, the route or model asked, the
+service and model that answered, whether it worked, how long it took and its estimated cost. It can
+be narrowed by time, by speech or text, by result and by app. The text and the audio of a request are
+never kept.
+
+**Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
+can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published
+prices; the service's own bill is what counts.
+
+Requests are kept for 90 days by default; `[usage]` in [configuration.md](configuration.md#usage)
+changes that, or turns the log off.
+
+![Activity](../web/e2e/__screenshots__/visual.spec.ts/activity-desktop-light.png)
+
+![Usage](../web/e2e/__screenshots__/visual.spec.ts/usage-desktop-light.png)
+
+## Services and Routes
+
+**Services** lists each speech service the gateway knows, with its models and whether a key is set.
+Add a service, paste its key, or turn a key off. A key typed here is saved in `secrets.toml`, next to
+`config.toml`, readable by its owner only, and is never shown again.
+
+**Routes** are the names apps ask for. Each route lists services in order; the gateway tries them in
+that order and moves on when one fails. The buttons next to each step move it up or down.
+
+Every change is checked first, saved to `config.toml` with its comments kept, and used by the next
+request, with no restart. The last ten changes can be undone. If the file was changed by hand since
+the page read it, the page says so and changes nothing; **Reload from file** reads it again.
+
+![Services](../web/e2e/__screenshots__/visual.spec.ts/services-desktop-light.png)
+
+![Routes](../web/e2e/__screenshots__/visual.spec.ts/routes-desktop-light.png)
+
+## Access keys
+
+An access key lets one app use the gateway. Make one for each app and give it the app's name, so
+Activity and Usage can say which app sent each request. The key is shown once, when it is made: copy
+it then. The gateway keeps only its fingerprint and last four characters. A key can be renamed,
+turned off and on, or deleted; an app with a key that is off or deleted is refused from its next
+request. Deleting cannot be undone, so turn a key off if the app may come back.
+
+While **Require a key from apps** is on, an app with no key is refused.
+
+![Access keys](../web/e2e/__screenshots__/visual.spec.ts/access-keys-desktop-light.png)
+
+## Health check
+
+Health check says whether the settings file is sound, lists each problem and how to fix it, and
+shows whether each service answers. It keeps itself up to date.
+
+![Health check](../web/e2e/__screenshots__/visual.spec.ts/health-check-desktop-light.png)
+
+## Theme, language and signing out
+
+The theme switch offers Light, Dark and Auto, which follows the device. The choice is kept in the
+browser. **Sign out** ends the session on this browser.
+
+The page is written in English. Every text it shows is in the message catalogue in
+`web/src/i18n/locales`, ready for Hindi and Gujarati. To check a page for text that is not in the
+catalogue, set the test language in the browser's console, then reload:
+
+```js
+localStorage.setItem('speakmux.language', 'pseudo');
+```
+
+`localStorage.removeItem('speakmux.language')` goes back to English.
+
+## Accessibility
+
+The page aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. What is checked on every
+change, in CI:
+
+- axe finds no problem on any page, in the light and dark themes, on a desktop and a phone, and in
+  every state of every building block.
+- Every page works with the keyboard alone, with a visible focus ring, a skip link, and focus
+  moved to the page's heading after each move. Every target is at least 44 by 44 pixels.
+- No page scrolls sideways at 320 pixels wide, or with the text at 200 %. A wide table scrolls
+  inside its own area, which the keyboard can reach.
+- Colour is never the only sign of a state, and every pair of colours meets 4.5 to 1 for text and
+  3 to 1 for shapes, in both themes.
+- Loading, saving and results are read out by screen readers. Notices that hold **Undo** stay until
+  they are closed. The page follows the device's setting for reduced motion.
+- Each chart has a table with the same numbers.
+
+What is not yet checked: the page has not been tried with a screen reader by a person. The checklist
+below is for that.
+
+If something in the page is hard to use, please open an issue and say which page, which browser and,
+if you use one, which screen reader or other tool.
+
+### Screen-reader checklist
+
+Run once before each release, and note the date and the versions in this table.
+
+| Screen reader | Browser | Done |
+| --- | --- | --- |
+| NVDA | Firefox, on Windows | Not yet |
+| VoiceOver | Safari, on macOS | Not yet |
+| VoiceOver | Safari, on iOS | Not yet |
+| TalkBack | Chrome, on Android | Not yet |
+
+With each one:
+
+1. Sign in. The password field is named, and a wrong password is read out.
+2. Move through Home by headings and by landmarks. Each page has one first-level heading, a
+   navigation landmark and a main landmark.
+3. Go to Speak from the menu. Focus lands on its heading, and the heading is read.
+4. Speak a sample. "Speaking" and then the result are read out without moving focus.
+5. On Listen, start and stop a recording. The state of the button and the words that come back are
+   read out.
+6. On Activity, open the details of a request and close them again. Focus returns to the button
+   that opened them.
+7. On Usage, reach the table under each chart, and read a row with its column names.
+8. On Routes, move a step up and down with its buttons. Each button names the step and the route,
+   and the new order can be read.
+9. On Access keys, make a key, copy it, and close the dialog. The dialog's name and the warning
+   that the key is shown once are read; focus returns to **Make a key**.
+10. On Services, make a change, then use **Undo** in the notice that follows. The notice is read,
+    and stays until it is closed.
+11. Switch the theme. The pressed option is read.
+
+## Speed
+
+Every page is measured with [Lighthouse](https://developer.chrome.com/docs/lighthouse) on each
+change, in CI, signed in as the admin, with the desktop settings. It must score at least 95 in
+performance, accessibility and best practices, paint its largest element within 1.5 s, shift its
+layout by no more than 0.05, and block the main thread for no more than 200 ms.
+
+On 2026-12-20 every page scored 100 in all three, with its largest paint under 0.45 s,
+no layout shift, and at most 13 ms of blocking time. The CI job's summary shows the numbers of each
+run.
+
+The page sends at most 150 KB of compressed JavaScript before it shows the first page (143.9 KB on
+2026-12-20), and loads the fonts for Hindi and Gujarati only when such text is on the page.

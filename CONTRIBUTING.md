@@ -78,6 +78,10 @@ Run these from `web/`. The full list is in [web/README.md](web/README.md).
 | `npm run typecheck` | Run the TypeScript compiler without emitting files. |
 | `npm test` | Run the Vitest suite once. |
 | `npm run build` | Type-check, then build the production bundle. |
+| `npm run size` | Check the size budgets, after `build`. |
+| `npm run licences` | Check the licence of every package the page ships, after `build`. |
+| `npm run test:e2e` | The browser tests, against the gateway built with the page. |
+| `npm run test:lighthouse` | Lighthouse on every page, against the speed and accessibility budgets. |
 
 ## Check your work before a pull request
 

@@ -129,6 +129,9 @@ jobs:
       - name: Admin API types are up to date
         run: git diff --exit-code -- src/api/admin.d.ts
       - run: npm run size
+      # The licence of each npm package the built page ships, against the
+      # allow list of deny.toml.
+      - run: npm run licences
       - run: npm run build-storybook
 
   # The real gateway with the page built in, in front of a fake provider,
@@ -171,6 +174,17 @@ jobs:
           docker run --rm --network host -e CI=1
           -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
           npx playwright test --config playwright.stories.config.ts
+      - name: Lighthouse on every page
+        run: >-
+          docker run --rm --network host -e CI=1
+          -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
+          npx playwright test --config playwright.lighthouse.config.ts
+      - name: Lighthouse numbers in the job summary
+        if: always()
+        run: |
+          if [ -f web/test-results/lighthouse.md ]; then
+            { echo '### Lighthouse'; echo; cat web/test-results/lighthouse.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
