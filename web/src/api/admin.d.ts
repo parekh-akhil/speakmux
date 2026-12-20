@@ -989,6 +989,11 @@ export interface components {
             name: string;
             /** @description Whether a failed target is called again. */
             retry: boolean;
+            /**
+             * @description Whether every service of a speech-to-text route gives a
+             *     transcription's timed segments. False for text to speech.
+             */
+            segments: boolean;
             /** @description The steps in the order they run. */
             steps: components["schemas"]["RouteStep"][];
         };
@@ -1073,6 +1078,12 @@ export interface components {
             formats: string[];
             /** @description The model, or a note in its place when it may be a secret. */
             id: string;
+            /**
+             * @description Whether it gives a transcription's timed segments: false for a
+             *     speech-to-text model whose service says it gives none, and for text
+             *     to speech.
+             */
+            segments: boolean;
             /** @description `stt` for speech to text, `tts` for text to speech. */
             side: string;
         };

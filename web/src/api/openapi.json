@@ -2214,7 +2214,8 @@
           "fallback",
           "health",
           "languages",
-          "formats"
+          "formats",
+          "segments"
         ],
         "properties": {
           "deadline_ms": {
@@ -2280,6 +2281,10 @@
           "retry": {
             "type": "boolean",
             "description": "Whether a failed target is called again."
+          },
+          "segments": {
+            "type": "boolean",
+            "description": "Whether every service of a speech-to-text route gives a\ntranscription's timed segments. False for text to speech."
           },
           "steps": {
             "type": "array",
@@ -2463,7 +2468,8 @@
         "required": [
           "id",
           "side",
-          "formats"
+          "formats",
+          "segments"
         ],
         "properties": {
           "formats": {
@@ -2476,6 +2482,10 @@
           "id": {
             "type": "string",
             "description": "The model, or a note in its place when it may be a secret."
+          },
+          "segments": {
+            "type": "boolean",
+            "description": "Whether it gives a transcription's timed segments: false for a\nspeech-to-text model whose service says it gives none, and for text\nto speech."
           },
           "side": {
             "type": "string",
