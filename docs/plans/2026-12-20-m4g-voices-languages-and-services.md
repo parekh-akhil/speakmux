@@ -15,7 +15,7 @@ main ── #13 4a ── #14 4b ── #15 4c ── #16 4d ── #17 4e ─�
 
 A trial merge of #11's branch (which holds #10) into the 4f branch, made and thrown away, clashes in 28 files: the configuration code (`raw`, `types`, `names`, `load`, `mod`, `error`), the routing chain, the server's start, log, speech and transcription handlers, the `check-config` report, `Cargo.lock`, `PROVIDERS.md`, and the docs.
 
-The branch `claude/m4g-voices-and-services` starts at the 4f tip, and its first commit is that merge, resolved once and on its own, before any new work. Its pull request goes into the 4f branch, as the stages before it.
+This stage's branch starts at the 4f tip, and its first commit is that merge, resolved once and on its own, before any new work. Its pull request goes into the 4f branch, as the stages before it.
 
 ## Choices for the owner
 
