@@ -54,6 +54,7 @@ use speakmux_core::routing::trace::Attempt;
 
 use crate::admin::PLAYGROUND;
 use crate::app::AppState;
+use crate::auth::AppSlot;
 use crate::error::Code;
 use crate::headers::{HIDDEN_MODEL, shown_model};
 use crate::models::ONE_MODEL;
@@ -105,6 +106,9 @@ pub(crate) async fn log_request(
         path => path,
     };
     let playground = path.starts_with(PLAYGROUND);
+    let slot = AppSlot::default();
+    let mut request = request;
+    request.extensions_mut().insert(slot.clone());
     let began = Instant::now();
     let mut response = next.run(request).await;
     let latency_ms = millis(began.elapsed());
@@ -119,6 +123,7 @@ pub(crate) async fn log_request(
             code,
             latency_ms,
             playground,
+            app: slot.take(),
         };
         let entry = usage::entry(&state, facts, &ended);
         if playground {

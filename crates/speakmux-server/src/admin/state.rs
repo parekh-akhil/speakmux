@@ -12,6 +12,7 @@ use tokio::time::Instant;
 
 use super::secret;
 use super::slow::Limiter;
+use crate::access::AccessKeys;
 
 /// How long a setup code may be used.
 pub const SETUP_CODE_LIFETIME: Duration = Duration::from_secs(3_600);
@@ -32,6 +33,7 @@ pub struct Admin(Arc<Shared>);
 
 struct Shared {
     store: Arc<Store>,
+    access_keys: AccessKeys,
     allow_remote: bool,
     config_path: Option<PathBuf>,
     setup: Mutex<Option<Setup>>,
@@ -63,7 +65,7 @@ impl Admin {
     /// # Errors
     ///
     /// Returns [`StoreError::Sqlite`] when the store cannot say whether a
-    /// password is set, and [`StoreError::Open`] when the system gives no
+    /// password is set or which access keys are on, and [`StoreError::Open`] when the system gives no
     /// random bytes for a setup code.
     pub fn open(
         store: Store,
@@ -83,8 +85,11 @@ impl Admin {
             hash: secret::hash(code),
             until: Instant::now() + SETUP_CODE_LIFETIME,
         });
+        let store = Arc::new(store);
+        let access_keys = AccessKeys::load(Arc::clone(&store))?;
         let admin = Self(Arc::new(Shared {
-            store: Arc::new(store),
+            store,
+            access_keys,
             allow_remote,
             config_path,
             setup: Mutex::new(setup),
@@ -96,6 +101,11 @@ impl Admin {
     /// The store.
     pub(crate) fn store(&self) -> Arc<Store> {
         Arc::clone(&self.0.store)
+    }
+
+    /// The access keys of apps.
+    pub(crate) fn access_keys(&self) -> &AccessKeys {
+        &self.0.access_keys
     }
 
     /// Whether the admin API answers other computers.

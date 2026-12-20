@@ -64,6 +64,11 @@ pub struct ActivityItem {
     pub price_as_of: Option<String>,
     /// How many attempts it took.
     pub attempts: u32,
+    /// The app whose key made it: the name its access key has now, or had
+    /// when it was deleted, or the name of the variable of a key of
+    /// `[server.auth]`. `null` while authentication is off, and for the
+    /// playground.
+    pub app: Option<String>,
 }
 
 /// A page of Activity.
@@ -131,6 +136,18 @@ pub struct UsageGroup {
     pub sums: UsageSums,
 }
 
+/// The sums of the requests of one app.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UsageApp {
+    /// `app` for the public API, `playground` for Speak and Listen.
+    pub source: String,
+    /// The app's name, as in Activity; `null` for the playground and for
+    /// requests made without a key.
+    pub app: Option<String>,
+    /// The sums.
+    pub sums: UsageSums,
+}
+
 /// The sums of one day.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct UsageDay {
@@ -157,6 +174,8 @@ pub struct Usage {
     pub by_service: Vec<UsageGroup>,
     /// By the service and model that answered, the most requests first.
     pub by_model: Vec<UsageGroup>,
+    /// By the app that made them, the most requests first.
+    pub by_app: Vec<UsageApp>,
     /// By day on the reader's clock, the earliest first; a day without
     /// requests is left out.
     pub by_day: Vec<UsageDay>,
@@ -185,6 +204,8 @@ pub struct ActivityQuery {
     service: Option<String>,
     /// `app` or `playground`.
     source: Option<String>,
+    /// The name of an app, as Activity shows it.
+    app: Option<String>,
     /// The `next_cursor` of the page before.
     cursor: Option<i64>,
     /// How many rows, from 1 to 200. Default 50.
@@ -232,6 +253,7 @@ pub(crate) async fn activity(
             .map(|outcome| outcome == "ok"),
         service: fields.text("service")?,
         source: fields.one_of("source", &["app", "playground"])?,
+        app: fields.text("app")?,
     };
     let cursor = fields.number::<i64>("cursor")?;
     let limit = fields.number::<u32>("limit")?.unwrap_or(DEFAULT_PAGE);
@@ -315,6 +337,15 @@ pub(crate) async fn usage(
         total: sums_of(sums.total),
         by_service: sums.by_service.into_iter().map(group).collect(),
         by_model: sums.by_model.into_iter().map(group).collect(),
+        by_app: sums
+            .by_app
+            .into_iter()
+            .map(|group| UsageApp {
+                source: group.source,
+                app: group.app,
+                sums: sums_of(group.sums),
+            })
+            .collect(),
         by_day: sums
             .by_day
             .into_iter()
@@ -367,7 +398,7 @@ pub(crate) async fn usage_csv(
 /// The first line of the export.
 const CSV_HEADER: &str = "id,time_utc,source,side,model,route,service,answered_model,outcome,\
                           status,latency_ms,audio_seconds,characters,language,cost_usd,\
-                          price_as_of,attempts\n";
+                          price_as_of,attempts,app\n";
 
 /// Adds the line of `row` to `text`.
 fn csv_line(text: &mut String, row: &Logged) {
@@ -402,6 +433,7 @@ fn csv_line(text: &mut String, row: &Logged) {
             .unwrap_or_default(),
         request.price_as_of.clone().unwrap_or_default(),
         row.attempts.to_string(),
+        request.app.clone().unwrap_or_default(),
     ];
     let line: Vec<String> = cells.iter().map(|cell| csv_cell(cell)).collect();
     text.push_str(&line.join(","));
@@ -451,6 +483,7 @@ fn item(row: Logged) -> ActivityItem {
         cost_usd: request.cost_usd,
         price_as_of: request.price_as_of,
         attempts: row.attempts,
+        app: request.app,
     }
 }
 

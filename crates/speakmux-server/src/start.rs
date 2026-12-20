@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 use std::sync::Arc;
 
-use speakmux_core::config::{Config, ConfigError, Position, SecretSource, ServerConfig, load};
+use speakmux_core::config::{
+    Config, ConfigError, ConfigErrorKind, Position, SecretSource, ServerConfig, load,
+};
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
 use speakmux_providers::registry::{direct_models, targets};
 use tokio::net::TcpListener;
@@ -34,6 +36,9 @@ pub struct Checked {
     hook: Option<ProviderHook>,
     /// The usage log of the state this one comes after, on a reload.
     usage: Option<UsageLog>,
+    /// Authentication on with no gateway key in the file: served only with
+    /// the access keys of an admin API's store.
+    no_keys: Option<ConfigError>,
 }
 
 /// Checks the configuration `file`, with the secrets of `env`, in this
@@ -50,13 +55,18 @@ pub struct Checked {
 ///
 /// Returns [`ServeError::Refused`] with one line per problem, each printed
 /// as `check-config` prints it: what [`load`] refuses; a gateway key or a
-/// credential whose variable is not set, and authentication on without a
-/// key; a provider entry the registry cannot build or a model it does not
-/// serve. A message names a variable, never its value.
+/// credential whose variable is not set; a provider entry the registry
+/// cannot build or a model it does not serve. A message names a variable,
+/// never its value. Authentication on with no key in the file is refused
+/// by [`Checked::ready`] when the state has no admin API, whose store keeps
+/// the access keys of apps.
 pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, ServeError> {
     let ConfigFile { text, name } = file;
     let config = load(text, name).map_err(|errors| refused_config(errors.into_iter().collect()))?;
-    let serving = config.serving_problems(text, name, env);
+    let (no_keys, serving): (Vec<_>, Vec<_>) = config
+        .serving_problems(text, name, env)
+        .into_iter()
+        .partition(|error| error.kind == ConfigErrorKind::NoKeys);
     if !serving.is_empty() {
         return Err(refused_config(serving));
     }
@@ -76,6 +86,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         env: None,
         hook: None,
         usage: None,
+        no_keys: no_keys.into_iter().next(),
     })
 }
 
@@ -206,7 +217,11 @@ impl Checked {
             env,
             hook,
             usage,
+            no_keys,
         } = self;
+        if let (None, Some(no_keys)) = (&admin, no_keys) {
+            return Err(refused_config(vec![no_keys]));
+        }
         let providers = providers.load_voices(&config, &direct).await;
         let chains = build_all(&config, &providers).map_err(|errors| refused(&file, errors))?;
         let direct =

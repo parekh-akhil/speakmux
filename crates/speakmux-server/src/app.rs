@@ -279,6 +279,7 @@ pub(crate) fn routes(state: AppState) -> Router {
     if let Some(keys) = &state.0.keys {
         let door = Door {
             keys: Arc::clone(keys),
+            access: state.admin().map(|admin| admin.access_keys().clone()),
             drain_time: state.drain_time(),
         };
         router = router.layer(middleware::from_fn_with_state(door, require_key));

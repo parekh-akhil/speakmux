@@ -62,6 +62,15 @@ pub enum AdminError {
     NoBackup,
     /// The configuration files could not be read or written.
     Files,
+    /// The name of an access key is empty, too long or has a control
+    /// character.
+    KeyName,
+    /// Another access key has the name, without regard to case.
+    KeyNameTaken,
+    /// The store keeps as many access keys as it may.
+    TooManyKeys,
+    /// No access key has the number.
+    NoSuchKey,
 }
 
 impl AdminError {
@@ -191,6 +200,30 @@ impl AdminError {
                 "config_write_failed",
                 "the gateway could not read or write its configuration files; its log says why",
             ),
+            Self::KeyName => (
+                S::BAD_REQUEST,
+                INVALID,
+                "invalid_name",
+                "a name has 1 to 60 characters, none of them a control character",
+            ),
+            Self::KeyNameTaken => (
+                S::CONFLICT,
+                INVALID,
+                "name_taken",
+                "another access key has this name; choose another",
+            ),
+            Self::TooManyKeys => (
+                S::CONFLICT,
+                INVALID,
+                "too_many_keys",
+                "there are 100 access keys already; delete one that is not used first",
+            ),
+            Self::NoSuchKey => (
+                S::NOT_FOUND,
+                INVALID,
+                "not_found",
+                "no access key has this number",
+            ),
         }
     }
 
@@ -208,6 +241,7 @@ impl IntoResponse for AdminError {
             Self::WeakPassword(_) | Self::WrongPassword => Some("password"),
             Self::SetupCodeInvalid => Some("code"),
             Self::InvalidQuery(param) => Some(param),
+            Self::KeyName | Self::KeyNameTaken => Some("name"),
             _ => None,
         };
         let message = match &self {

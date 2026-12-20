@@ -41,7 +41,8 @@ pub struct Status {
     pub listen: String,
     /// Whether a request to the public API needs a gateway key.
     pub authentication: bool,
-    /// How many gateway keys apps may use.
+    /// How many keys apps may use while authentication is on: the keys of
+    /// `[server.auth]` and the access keys that are on. 0 while it is off.
     pub gateway_keys: usize,
     /// How many services (provider entries) are configured.
     pub services: usize,
@@ -70,13 +71,19 @@ pub struct ChecklistStep {
 pub(crate) async fn status(State(state): State<AppState>) -> Json<Status> {
     let config = state.config();
     let auth = &config.server.auth;
-    let protected = auth.enabled && !auth.keys.is_empty();
+    let access = state.admin().map_or(0, |admin| admin.access_keys().count());
+    let gateway_keys = if auth.enabled {
+        auth.keys.len() + access
+    } else {
+        0
+    };
+    let protected = gateway_keys > 0;
     Json(Status {
         version: env!("CARGO_PKG_VERSION"),
         started_at: state.started(),
         listen: config.server.listen.to_string(),
         authentication: auth.enabled,
-        gateway_keys: if auth.enabled { auth.keys.len() } else { 0 },
+        gateway_keys,
         services: config.providers.len(),
         routes: config.chains.len(),
         checklist: vec![
