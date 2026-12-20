@@ -186,5 +186,5 @@ On 2026-12-20 every page scored 100 in all three, with its largest paint between
 no layout shift, and at most 13 ms of blocking time. The CI job's summary shows the numbers of each
 run.
 
-The page sends at most 150 KB of compressed JavaScript before it shows the first page (143.7 KB on
+The page sends at most 150 KB of compressed JavaScript before it shows the first page (143.9 KB on
 2026-12-20), and loads the fonts for Hindi and Gujarati only when such text is on the page.
