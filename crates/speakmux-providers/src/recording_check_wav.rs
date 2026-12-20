@@ -24,8 +24,11 @@ const CHUNK_HEADER: usize = 8;
 /// longer one could hold text, and the chunk is not searched.
 const LONGEST_FORMAT: u32 = 40;
 
-/// What a streamed file gives as the length of its samples: not known.
-const UNKNOWN_LENGTH: u32 = u32::MAX;
+/// What a streamed file gives as the length of its samples, when it is not
+/// known: `0xFFFFFFFF`, as Groq writes it, and `0x7FFF0000`, as Deepgram
+/// writes it (read from a live answer on 2026-12-20, whose `RIFF` length is
+/// `0x7FFF0024`).
+const UNKNOWN_LENGTHS: [u32; 2] = [u32::MAX, 0x7FFF_0000];
 
 /// Every chunk of the WAV file `body` but `fmt ` and `data`, one after the
 /// other, each with its id and its length. It is empty for a file that has
@@ -36,10 +39,11 @@ const UNKNOWN_LENGTH: u32 = u32::MAX;
 /// or says it is longer than the file, the `fmt ` chunk is longer than 40
 /// bytes, or there is no `fmt ` chunk or no `data` chunk.
 ///
-/// One length is not held to the file: a `data` chunk whose length is
-/// `0xFFFFFFFF`. A provider that streams its answer, as Groq does, writes the
-/// length as unknown, so the samples run to the end of the file. Any other length that passes
-/// the end of the file is not an unknown length, and the file is not read.
+/// Two lengths are not held to the file: a `data` chunk whose length is
+/// `0xFFFFFFFF` or `0x7FFF0000`. A provider that streams its answer, as Groq
+/// and Deepgram do, writes the length as unknown in one of these two ways, so
+/// the samples run to the end of the file. Any other length that passes the
+/// end of the file is not an unknown length, and the file is not read.
 pub(crate) fn notes(body: &[u8]) -> Option<Vec<u8>> {
     if body.get(..4)? != RIFF || body.get(8..12)? != WAVE {
         return None;
@@ -51,7 +55,7 @@ pub(crate) fn notes(body: &[u8]) -> Option<Vec<u8>> {
         let header = body.get(start..start + CHUNK_HEADER)?;
         let (id, length) = header.split_at(4);
         let length = u32::from_le_bytes(length.try_into().ok()?);
-        if id == SAMPLES && length == UNKNOWN_LENGTH {
+        if id == SAMPLES && UNKNOWN_LENGTHS.contains(&length) {
             sampled = true;
             break;
         }
@@ -145,6 +149,25 @@ pub(crate) mod tests {
         assert_eq!(found, b"LIST\x04\x00\x00\x00INFO");
     }
 
+    /// The first 48 bytes of a WAV file Deepgram streamed on 2026-12-20, for
+    /// `encoding=linear16&container=wav`: its own `RIFF` and `data` lengths,
+    /// 16-bit mono at 24000 Hz, then the start of the samples.
+    const DEEPGRAM_START: [u8; 48] = [
+        0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0xff, 0x7f, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74,
+        0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0xc0, 0x5d, 0x00, 0x00, 0x80, 0xbb,
+        0x00, 0x00, 0x02, 0x00, 0x10, 0x00, 0x64, 0x61, 0x74, 0x61, 0x00, 0x00, 0xff, 0x7f, 0xa1,
+        0xff, 0xa1, 0xff,
+    ];
+
+    #[test]
+    fn deepgram_streamed_samples_run_to_the_end_of_the_file() {
+        let mut file = DEEPGRAM_START.to_vec();
+        file.extend_from_slice(&[0x9f, 0xff, 0xa0, 0xff]);
+
+        assert_eq!(notes(&file), Some(Vec::new()));
+        assert_eq!(notes(&DEEPGRAM_START), Some(Vec::new()));
+    }
+
     #[test]
     fn a_format_chunk_longer_than_40_bytes_has_no_answer() {
         let samples: (&[u8; 4], &[u8]) = (b"data", &[1, 2]);
@@ -167,7 +190,7 @@ pub(crate) mod tests {
     fn samples_said_to_be_longer_than_the_file_have_no_answer() {
         let chunks: [(&[u8; 4], &[u8]); 2] = [FORMAT, (b"data", &[1, 2, 3, 4])];
 
-        for said in [5, 6, 1_000, u32::MAX - 1] {
+        for said in [5, 6, 1_000, 0x7FFE_FFFF, 0x7FFF_0001, u32::MAX - 1] {
             assert_eq!(notes(&wav(&chunks, Some(said))), None, "{said}");
         }
         for said in [None, Some(4), STREAMED] {
