@@ -14,6 +14,9 @@ workspace = true
 default = ["web-ui"]
 # Serves the web page from the binary.
 web-ui = ["speakmux-server/web-ui"]
+# Lets a `deepgram` or `gemini` entry set a `base_url`, for the browser
+# tests' fake service. No release is built with it.
+fake-addresses = ["speakmux-providers/fake-addresses"]
 
 [dependencies]
 clap.workspace = true
