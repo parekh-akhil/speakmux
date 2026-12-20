@@ -1,0 +1,255 @@
+//! Transcription: the request the adapter sends and the answer it reads.
+
+use bytes::Bytes;
+use serde_json::{Value, json};
+use speakmux_core::speech::{
+    AudioFormat, AudioInput, Credential, ErrorKind, ProviderContext, Segment, SttDetail,
+    SttProvider, SttRequest, Word, http_client,
+};
+use speakmux_core::testkit::{replay, silent, test_context};
+use url::Url;
+use wiremock::matchers::{body_bytes, header, method, path, query_param};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::super::{BASE_URL, provider_at};
+use super::{WAV, json_answer, listened, pairs, provider, stt_request, with_channel};
+
+/// The fields of the request the adapter sends for `request`, when the
+/// answer is `answer`: the query pairs, since the body is the clip.
+async fn sent(request: SttRequest, answer: &Value) -> Vec<(String, String)> {
+    let server = replay(&json_answer(200, answer)).await;
+    provider(&server).transcribe(request).await.unwrap();
+    server.last_request().unwrap().fields()
+}
+
+#[test]
+fn the_base_url_is_a_url_and_the_provider_builds() {
+    assert_eq!(Url::parse(BASE_URL).unwrap().as_str(), BASE_URL);
+    let context = test_context();
+    assert!(super::super::provider(context).is_ok());
+}
+
+#[tokio::test]
+async fn a_plain_transcription_sends_the_clip_as_the_body_and_the_options_in_the_query() {
+    let server = replay(&json_answer(200, &listened())).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    let seen = server.last_request().unwrap();
+    assert_eq!(seen.method, "POST");
+    assert_eq!(seen.path, "/v1/listen");
+    assert_eq!(
+        seen.query.as_deref(),
+        Some("model=nova-3&smart_format=true&detect_language=true")
+    );
+    assert!(seen.header_names.contains(&"authorization".to_owned()));
+    assert!(seen.header_names.contains(&"content-type".to_owned()));
+    assert_eq!(seen.body.as_ref(), WAV);
+    assert_eq!(transcript.text, "hello there");
+    assert_eq!(transcript.confidence, Some(0.98));
+    assert_eq!(transcript.duration_seconds, Some(2.5));
+    assert_eq!(transcript.language, None);
+    assert!(transcript.segments.is_empty());
+    assert!(transcript.words.is_empty());
+}
+
+#[tokio::test]
+async fn the_key_goes_as_a_token_and_the_clip_with_its_media_type() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/listen"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .and(header("content-type", "audio/mpeg"))
+        .and(query_param("model", "nova-3"))
+        .and(body_bytes(b"ID3".to_vec()))
+        .respond_with(ResponseTemplate::new(200).set_body_json(listened()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("key-abc.123_XYZ".to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1/", server.uri())).unwrap();
+    let request = SttRequest {
+        audio: AudioInput {
+            bytes: Bytes::from_static(b"ID3"),
+            format: AudioFormat::Mp3,
+        },
+        ..stt_request()
+    };
+
+    let transcript = provider_at(base_url, context).transcribe(request).await;
+
+    assert_eq!(transcript.unwrap().text, "hello there");
+}
+
+#[tokio::test]
+async fn an_empty_key_is_refused_and_nothing_is_sent() {
+    let server = silent().await;
+    let context = ProviderContext::new(http_client().unwrap(), Credential::new(String::new()));
+
+    let error = provider_at(server.url(), context)
+        .transcribe(stt_request())
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kind(), ErrorKind::Auth);
+    assert!(server.last_request().is_none());
+}
+
+#[tokio::test]
+async fn a_language_is_sent_in_place_of_detection_and_returned_when_none_is_detected() {
+    let server = replay(&json_answer(200, &listened())).await;
+    let request = SttRequest {
+        language: Some("hi".into()),
+        ..stt_request()
+    };
+
+    let transcript = provider(&server).transcribe(request).await.unwrap();
+
+    assert_eq!(
+        server.last_request().unwrap().fields(),
+        pairs(&[
+            ("model", "nova-3"),
+            ("smart_format", "true"),
+            ("language", "hi")
+        ])
+    );
+    assert_eq!(transcript.language.as_deref(), Some("hi"));
+}
+
+#[tokio::test]
+async fn an_empty_language_asks_for_detection() {
+    let request = SttRequest {
+        language: Some(" ".into()),
+        ..stt_request()
+    };
+
+    let fields = sent(request, &listened()).await;
+
+    assert!(fields.contains(&("detect_language".into(), "true".into())));
+    assert!(!fields.iter().any(|(name, _)| name == "language"));
+}
+
+#[tokio::test]
+async fn the_detected_language_is_returned() {
+    let server = replay(&json_answer(
+        200,
+        &with_channel("detected_language", json!("hi")),
+    ))
+    .await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(transcript.language.as_deref(), Some("hi"));
+}
+
+#[tokio::test]
+async fn a_prompt_of_three_terms_gives_three_keyterm_pairs() {
+    let request = SttRequest {
+        prompt: Some("Priya Deshmukh, Ahmedabad\nSurat".into()),
+        language: Some("en".into()),
+        ..stt_request()
+    };
+
+    let fields = sent(request, &listened()).await;
+
+    assert_eq!(
+        fields,
+        pairs(&[
+            ("model", "nova-3"),
+            ("smart_format", "true"),
+            ("language", "en"),
+            ("keyterm", "Priya Deshmukh"),
+            ("keyterm", "Ahmedabad"),
+            ("keyterm", "Surat"),
+        ])
+    );
+}
+
+#[tokio::test]
+async fn a_prompt_without_terms_sends_no_keyterm() {
+    let request = SttRequest {
+        prompt: Some(" , \n".into()),
+        ..stt_request()
+    };
+
+    let fields = sent(request, &listened()).await;
+
+    assert!(!fields.iter().any(|(name, _)| name == "keyterm"));
+}
+
+#[tokio::test]
+async fn segments_ask_for_utterances_and_read_them() {
+    let server = replay(&json_answer(200, &listened())).await;
+    let request = SttRequest {
+        detail: SttDetail::Segments,
+        ..stt_request()
+    };
+
+    let transcript = provider(&server).transcribe(request).await.unwrap();
+
+    let fields = server.last_request().unwrap().fields();
+    assert_eq!(fields.last(), Some(&("utterances".into(), "true".into())));
+    assert_eq!(
+        transcript.segments,
+        [Segment {
+            start: 0.1,
+            end: 0.9,
+            text: "Hello there.".into(),
+            ..Segment::default()
+        }]
+    );
+    assert!(transcript.words.is_empty());
+}
+
+#[tokio::test]
+async fn words_ask_for_utterances_and_read_the_punctuated_words() {
+    let server = replay(&json_answer(200, &listened())).await;
+    let request = SttRequest {
+        detail: SttDetail::Words,
+        ..stt_request()
+    };
+
+    let transcript = provider(&server).transcribe(request).await.unwrap();
+
+    let fields = server.last_request().unwrap().fields();
+    assert_eq!(fields.last(), Some(&("utterances".into(), "true".into())));
+    assert_eq!(transcript.segments.len(), 1);
+    assert_eq!(
+        transcript.words,
+        [
+            Word {
+                start: 0.1,
+                end: 0.5,
+                word: "Hello".into()
+            },
+            Word {
+                start: 0.5,
+                end: 0.9,
+                word: "there".into()
+            },
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_clip_of_raw_pcm_is_refused_and_nothing_is_sent() {
+    let server = silent().await;
+    let request = SttRequest {
+        audio: AudioInput {
+            bytes: Bytes::from_static(&[0, 0, 0, 0]),
+            format: AudioFormat::Pcm16 {
+                sample_rate: 16_000,
+            },
+        },
+        ..stt_request()
+    };
+
+    let error = provider(&server).transcribe(request).await.unwrap_err();
+
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    assert!(error.refusal().is_some());
+    assert!(server.last_request().is_none());
+}

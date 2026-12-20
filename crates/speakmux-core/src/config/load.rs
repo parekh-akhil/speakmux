@@ -8,12 +8,15 @@ use toml::Spanned;
 use toml::de::{DeTable, Deserializer};
 
 use super::admin;
+use super::chain_languages;
 use super::chains::{self, Context};
 use super::error::Findings;
 use super::gateway;
+use super::language_check::language;
 use super::names::is_shown_name;
 use super::providers::provider;
 use super::raw::{RawConfig, RawStep};
+use super::voices_check::voices;
 use super::{
     ChainKind, Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig,
     HealthConfig, LatencyConfig, Position, RetryConfig, sections,
@@ -291,9 +294,11 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         .keys()
         .map(|name| name.get_ref().as_str())
         .collect();
+    let facts = chain_languages::facts(&raw.chains);
     let context = Context {
         providers: &names,
         gateway: &gateway,
+        chains: &facts,
     };
     Config {
         providers: raw
@@ -318,5 +323,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         admin: admin::admin(&raw.admin),
         store: admin::store(&raw.store, out),
         usage: admin::usage(&raw.usage, out),
+        voices: voices(&raw.voices, &names, out),
+        language: language(&raw.language, out),
     }
 }

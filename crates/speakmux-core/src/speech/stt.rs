@@ -13,6 +13,16 @@ pub enum SttDetail {
     Segments,
     /// The text and per-word timings.
     Words,
+    /// The text, per-segment timings and per-word timings.
+    WordsAndSegments,
+}
+
+impl SttDetail {
+    /// Whether this detail asks for per-word timings.
+    #[must_use]
+    pub const fn words(self) -> bool {
+        matches!(self, Self::Words | Self::WordsAndSegments)
+    }
 }
 
 /// A request to transcribe one clip. Its `Debug` output gives the lengths of
@@ -122,5 +132,23 @@ pub trait SttProvider: Send + Sync {
     /// rejected the credential.
     async fn check_key(&self) -> Option<Result<(), ProviderError>> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SttDetail;
+
+    #[test]
+    fn only_the_details_with_words_ask_for_words() {
+        let asked = [
+            SttDetail::Text,
+            SttDetail::Segments,
+            SttDetail::Words,
+            SttDetail::WordsAndSegments,
+        ]
+        .map(SttDetail::words);
+
+        assert_eq!(asked, [false, false, true, true]);
     }
 }

@@ -1,39 +1,49 @@
 //! A request as the engine sees it: something that can be checked against
-//! the limits of any target of its kind and sent to it, with the model of
-//! that target. Both kinds of request go through the one loop of the
+//! what any target of its kind accepts ([`Request::for_target`]), which
+//! gives what is sent to that target ([`Call`]), with the model of that
+//! target. Both kinds of request go through the one loop of the
 //! [`engine`](super::engine) this way.
 //!
-//! A text-to-speech request whose text is longer than a target accepts is
-//! sent to that target in pieces ([`Call::pieces`]), each a request of its
-//! own, and the answers are joined.
+//! What is sent to a text-to-speech target holds the voice found for that
+//! target, so no call can be made with the name of a voice alias. A text
+//! longer than the target accepts is sent in pieces ([`Call::pieces`]), each
+//! a call of its own in the same voice, and the answers are joined.
 
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use super::chain::{GatewaySettings, Written};
 use super::limits::{Limits, Spoken, check_stt, check_tts, spoken};
+use super::voices::voice_for;
 use crate::config::ChunkingConfig;
 use crate::speech::{
     ErrorKind, ProviderError, Speech, SttProvider, SttRequest, Transcript, TtsProvider, TtsRequest,
-    Voice, join,
+    join,
 };
 
 /// A call to a provider that is under way.
 pub(super) type Calling<'a, T> =
     Pin<Box<dyn Future<Output = Result<T, ProviderError>> + Send + 'a>>;
 
-/// One request, as something that can be sent to any target of its kind.
-pub(super) trait Call<P, T>: Send + Sync {
-    /// Checks the request against what a target accepts: its `limits`, the
-    /// `voices` it offers (empty when not checked) and the settings of
-    /// `[chunking]`. The error is the refusal.
-    fn check(
-        &self,
-        limits: &Limits,
-        voices: &[Voice],
-        chunking: &ChunkingConfig,
-    ) -> Result<(), ProviderError>;
+/// One request, as something that can be made ready for any target of its
+/// kind.
+pub(super) trait Request<P, T>: Send + Sync {
+    /// What is sent to `target`, when the request passes the check of what
+    /// the target accepts under `settings`. The error is the refusal.
+    fn for_target<'r>(
+        &'r self,
+        target: &Written<P>,
+        settings: &'r GatewaySettings,
+    ) -> Result<Ready<'r, P, T>, ProviderError>;
+}
 
+/// A request that passed the check of one written target, shared by the
+/// credentials of that target.
+pub(super) type Ready<'r, P, T> = Arc<dyn Call<P, T> + 'r>;
+
+/// What is sent to one target.
+pub(super) trait Call<P, T>: Send + Sync {
     /// Sends the request to `provider`, asking for `model`.
     fn call<'a>(&self, provider: &'a P, model: &str) -> Calling<'a, T>;
 
@@ -54,11 +64,21 @@ pub(super) struct Pieces<'a, P, T> {
 /// A speech-to-text request.
 pub(super) struct Transcribe(pub(super) SttRequest);
 
-impl Call<Arc<dyn SttProvider>, Transcript> for Transcribe {
-    fn check(&self, limits: &Limits, _: &[Voice], _: &ChunkingConfig) -> Result<(), ProviderError> {
-        check_stt(limits, &self.0)
+impl Request<Arc<dyn SttProvider>, Transcript> for Transcribe {
+    fn for_target<'r>(
+        &'r self,
+        target: &Written<Arc<dyn SttProvider>>,
+        settings: &'r GatewaySettings,
+    ) -> Result<Ready<'r, Arc<dyn SttProvider>, Transcript>, ProviderError> {
+        check_stt(&target.limits, &self.0, &settings.language)?;
+        Ok(Arc::new(Clip(&self.0)))
     }
+}
 
+/// The clip of a speech-to-text request, which is the same for every target.
+struct Clip<'r>(&'r SttRequest);
+
+impl Call<Arc<dyn SttProvider>, Transcript> for Clip<'_> {
     fn call<'a>(&self, provider: &'a Arc<dyn SttProvider>, model: &str) -> Calling<'a, Transcript> {
         // The clip is shared, not copied, by the clone.
         provider.transcribe(SttRequest {
@@ -71,82 +91,88 @@ impl Call<Arc<dyn SttProvider>, Transcript> for Transcribe {
 /// A text-to-speech request.
 pub(super) struct Synthesize(pub(super) TtsRequest);
 
-impl Call<Arc<dyn TtsProvider>, Speech> for Synthesize {
-    fn check(
-        &self,
-        limits: &Limits,
-        voices: &[Voice],
-        chunking: &ChunkingConfig,
-    ) -> Result<(), ProviderError> {
-        check_tts(limits, &self.0, Some(voices), chunking)
+impl Request<Arc<dyn TtsProvider>, Speech> for Synthesize {
+    /// The voice for the target is found first and checked in its place
+    /// among the checks, as the target's voice and not as the request's.
+    fn for_target<'r>(
+        &'r self,
+        target: &Written<Arc<dyn TtsProvider>>,
+        settings: &'r GatewaySettings,
+    ) -> Result<Ready<'r, Arc<dyn TtsProvider>, Speech>, ProviderError> {
+        let request = &self.0;
+        let found = voice_for(
+            &settings.voices,
+            &request.voice,
+            &target.target,
+            request.language.as_deref(),
+        );
+        let voice = check_tts(
+            &target.limits,
+            request,
+            found,
+            Some(&target.voices),
+            &settings.chunking,
+            &settings.language,
+        )?;
+        Ok(Arc::new(Utterance {
+            request,
+            voice,
+            text: &request.input,
+        }))
     }
+}
 
+/// Text to be spoken by one target in `voice`: `text` is all of the text of
+/// `request`, or one piece of it.
+struct Utterance<'r> {
+    request: &'r TtsRequest,
+    voice: &'r str,
+    text: &'r str,
+}
+
+impl Call<Arc<dyn TtsProvider>, Speech> for Utterance<'_> {
+    /// Only the text spoken is copied: the text of the request is not cloned
+    /// for each piece. The voice is the target's, not the request's.
     fn call<'a>(&self, provider: &'a Arc<dyn TtsProvider>, model: &str) -> Calling<'a, Speech> {
-        provider.synthesize(with_text(&self.0, model, &self.0.input))
+        let TtsRequest {
+            model: _,
+            input: _,
+            voice: _,
+            language,
+            format,
+            speed,
+            instructions,
+        } = self.request;
+        provider.synthesize(TtsRequest {
+            model: model.to_owned(),
+            input: self.text.to_owned(),
+            voice: self.voice.to_owned(),
+            language: language.clone(),
+            format: *format,
+            speed: *speed,
+            instructions: instructions.clone(),
+        })
     }
 
-    /// The pieces [`spoken`] gives: each piece a request that borrows the
-    /// whole request and its own slice of the text, so building them copies
-    /// no text at all.
+    /// The pieces [`spoken`] gives for the text of the request: each borrows
+    /// the request and its own slice of the text, so building them copies no
+    /// text at all.
     fn pieces(
         &self,
         limits: &Limits,
         chunking: &ChunkingConfig,
     ) -> Option<Pieces<'_, Arc<dyn TtsProvider>, Speech>> {
-        let Ok(Spoken::InPieces(texts)) = spoken(limits, &self.0, chunking) else {
+        let Ok(Spoken::InPieces(texts)) = spoken(limits, self.request, chunking) else {
             return None;
         };
-        let whole = &self.0;
         let calls = texts
             .into_iter()
-            .map(|text| Box::new(Piece { whole, text }) as Box<dyn Call<_, _>>)
+            .map(|text| Box::new(Utterance { text, ..*self }) as Box<dyn Call<_, _>>)
             .collect();
         Some(Pieces {
             calls,
             join: joined,
         })
-    }
-}
-
-/// One piece of the text of a text-to-speech request: the request `whole`
-/// with `text` in place of its text.
-struct Piece<'r> {
-    whole: &'r TtsRequest,
-    text: &'r str,
-}
-
-impl Call<Arc<dyn TtsProvider>, Speech> for Piece<'_> {
-    /// A piece was cut from a request that passed the check: it is not
-    /// checked again.
-    fn check(&self, _: &Limits, _: &[Voice], _: &ChunkingConfig) -> Result<(), ProviderError> {
-        Ok(())
-    }
-
-    fn call<'a>(&self, provider: &'a Arc<dyn TtsProvider>, model: &str) -> Calling<'a, Speech> {
-        provider.synthesize(with_text(self.whole, model, self.text))
-    }
-}
-
-/// `request` asking for `model` and speaking `text`. Only `text` is copied
-/// of the text: the request's own is never cloned.
-fn with_text(request: &TtsRequest, model: &str, text: &str) -> TtsRequest {
-    let TtsRequest {
-        model: _,
-        input: _,
-        voice,
-        language,
-        format,
-        speed,
-        instructions,
-    } = request;
-    TtsRequest {
-        model: model.to_owned(),
-        input: text.to_owned(),
-        voice: voice.clone(),
-        language: language.clone(),
-        format: *format,
-        speed: *speed,
-        instructions: instructions.clone(),
     }
 }
 

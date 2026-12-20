@@ -1,0 +1,277 @@
+# Deepgram
+
+[Deepgram](https://deepgram.com) serves Nova-3 for speech to text and Aura-2
+for text to speech. Its API is not in the OpenAI audio format, so speakmux
+reaches it through an adapter of its own, the kind `deepgram`.
+
+The base URL is `https://api.deepgram.com/v1`. It is fixed: an entry of the
+kind `deepgram` refuses a `base_url`.
+
+**No live call has been made yet.** The adapter is built from Deepgram's
+documentation, read on 2026-12-17 and 2026-12-18, and checked against
+hand-written answers only. Every capability in
+[PROVIDERS.md](../../PROVIDERS.md) is therefore `planned`. The live tests are
+written; see [Run the live tests](#run-the-live-tests). Their answers will be
+recorded and replayed in the test suite, and the capabilities that pass will
+change status then. Until that run, the field names and answer shapes on this
+page are Deepgram's documented ones, not observed ones.
+
+## Get a key
+
+1. Create an account at <https://console.deepgram.com>. Deepgram's pricing
+   page, read on 2026-12-18, says a new account gets a $200 credit, with no
+   card and no expiry.
+2. Create an API key in the console.
+3. Give the key to speakmux as the credential of the entry:
+
+   ```toml
+   [providers.deepgram]
+   credentials = ["env:DEEPGRAM_API_KEY"]
+   ```
+
+   It is sent as `Authorization: Token <key>`, never in the URL.
+
+## Models
+
+Prices and limits were read from Deepgram's pages on 2026-12-18. They were
+not measured. Check Deepgram's pages for current values.
+
+| Model | Kind | Price | Limit |
+| --- | --- | --- | --- |
+| `nova-3` | Speech to text | $0.0048 a minute, $0.288 an hour | 2 GB per request; 10 minutes of processing |
+| `aura-2` | Text to speech | $0.030 per 1,000 characters | 2,000 characters per request |
+
+The Nova-3 price is for one language. Deepgram's table may give the price of
+streaming; it says pre-recorded audio costs less. Keyterm prompting costs
+$0.0013 a minute more; see [Prompt](#prompt). Smart formatting, which speakmux
+always asks for, costs nothing extra.
+
+Nova-3's languages are those of Deepgram's
+[models and languages page](https://developers.deepgram.com/docs/models-languages-overview),
+Hindi and Gujarati among them. The manifest lists them.
+
+## Speech to text
+
+A clip is sent in one request, `POST /v1/listen`, as the raw body with its
+type as `Content-Type` (`audio/wav` for WAV). The options go in the query:
+`model`, `smart_format=true`, and those below.
+
+A clip of raw 16-bit PCM is refused with `unsupported_format` before anything
+is sent, because Deepgram would need its rate and channels in the query. Send
+WAV or another container.
+
+What the answer gives:
+
+| Field | From Deepgram's answer |
+| --- | --- |
+| Text | `transcript` of the first alternative of the first channel |
+| Confidence | `confidence` of that alternative, from 0 to 1 |
+| Words, with times | `words` of that alternative, each as its `punctuated_word` when there is one |
+| Segments, with times | `results.utterances`, asked for with `utterances=true` only when segments or words are wanted |
+| Duration | `metadata.duration` |
+| Language | `detected_language` of the channel, else the language that was sent |
+
+An answer with status 200 and no channel, no alternative or no transcript is
+an answer that cannot be used: a client gets `provider_error`. A clip of silence, with an empty
+transcript, is a success with empty text.
+
+### Without a language
+
+Deepgram assumes English when a request names no language, so a Hindi clip
+would come back as English words. speakmux therefore sends
+`detect_language=true` when a request names no language, and the answer
+gives the language Deepgram found.
+
+Deepgram detects 35 languages; Hindi is one and Gujarati is not
+([language detection](https://developers.deepgram.com/docs/language-detection)).
+For a language Nova-3 lacks, Deepgram may fall back to an older model. To be
+sure of Gujarati, send `language=gu`.
+
+A request with a language sends `language=<code>` and no detection.
+
+### Prompt
+
+Nova-3 takes no free-text prompt. It takes key terms: words it should expect,
+such as names. speakmux splits the prompt at commas and line ends, trims each
+part, drops empty ones, and sends each as its own `keyterm`. The prompt
+`Priya Deshmukh, Ahmedabad` becomes two terms, `Priya Deshmukh` and
+`Ahmedabad`. A term of several words stays one term.
+
+**Keyterm prompting is a paid add-on at Deepgram**: a request with a prompt
+costs $0.0013 a minute more (pricing page, 2026-12-18). Leave the prompt out
+when you do not need it. Deepgram advises 20 to 50 terms, and takes at most
+500 tokens across all terms of a request
+([keyterm prompting](https://developers.deepgram.com/docs/keyterm)); a
+request over that is refused with "Keyterm limit exceeded", and the page
+gives no status. speakmux does not count the terms or their tokens: a longer
+prompt goes to Deepgram as it is. If Deepgram refuses it with a 400, a client
+gets `invalid_request`, which ends the request: a chain does not fall back on
+it.
+
+## Text to speech
+
+Speech is asked for with `POST /v1/speak`, the text as `{"text": ...}`.
+
+### Voices
+
+Deepgram names a voice inside its model: `aura-2-thalia-en`. speakmux keeps
+the two apart, as the OpenAI format does: the model is `aura-2` and the voice
+is `thalia-en`. The adapter joins them for Deepgram.
+
+The voice list is fixed in code, from Deepgram's
+[voices page](https://developers.deepgram.com/docs/tts-models), read on
+2026-12-18. It has 90 voices. Each voice speaks one language, which is the
+end of its id:
+
+| Language | Voices | First in the list |
+| --- | --- | --- |
+| English (`en`) | 41 | `amalthea-en` |
+| Spanish (`es`) | 17 | `sirio-es` |
+| Dutch (`nl`) | 9 | `beatrix-nl` |
+| French (`fr`) | 2 | `agathe-fr` |
+| German (`de`) | 7 | `elara-de` |
+| Italian (`it`) | 9 | `melia-it` |
+| Japanese (`ja`) | 5 | `uzume-ja` |
+
+`GET /v1/audio/voices?model=<entry>/aura-2` lists them all, each with its
+language. A voice that is not in the list is refused with
+`unsupported_capability` and nothing is sent; a chain moves on to its next
+target. For a model other than `aura-2` the list is empty and the voice is
+passed on as it is.
+
+The language of a request is not sent: the voice decides it. Instructions are
+not sent either. The answer names each of them that the client sent in
+`X-Speakmux-Ignored` (see the [API](../api.md)).
+
+### Output format
+
+| Format | Sent to Deepgram |
+| --- | --- |
+| WAV | `encoding=linear16&container=wav` (24000 Hz, Deepgram's default) |
+| PCM, 16-bit | `encoding=linear16&container=none&sample_rate=<rate>` |
+| MP3 | `encoding=mp3` (22050 Hz) |
+| Opus | `encoding=opus` (in an Ogg container, 48000 Hz) |
+| FLAC | `encoding=flac` (no live test; only the live-run script asks for it) |
+
+PCM is sent only at 8000, 16000, 24000, 32000 or 48000 Hz, the rates
+Deepgram takes for `linear16`; any other rate is refused with
+`unsupported_format`. Ogg Vorbis, WebM and MPEG-4 audio are refused with
+`unsupported_capability`. In each case nothing is sent.
+
+The answer must be the audio asked for: a JSON answer, an empty one, a WAV
+answer that is not a WAV file and a PCM answer that is one are each an answer
+that cannot be used, and a client gets `provider_error`.
+
+### Speaking speed
+
+A speed from 0.7 to 1.5 is sent as `speed`. A speed of exactly 1.0 is not
+sent. Any other speed is refused with `unsupported_capability` before
+anything is sent. Deepgram says speed is not yet supported in every language.
+
+### Long text
+
+Deepgram takes at most 2,000 characters per request. The gateway splits longer text into pieces within that limit
+and joins their audio; `[chunking]` in the
+[configuration](../configuration.md#chunking) holds its settings. With
+chunking off it refuses such text with `input_too_large`. The adapter alone
+does not split text or check its length; it reports a 413 from Deepgram as
+`input_too_large`.
+
+## `mip_opt_out`
+
+Deepgram's Model Improvement Partnership keeps "fractional increments" of
+what is sent to it, to improve its models
+([the program's page](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program)).
+A request can opt out with `mip_opt_out=true`, for speech to text and for
+speech alike. Deepgram's API reference points to its documentation for the
+effect of opting out on the price; the program's page, read on 2026-12-18,
+states none.
+
+speakmux does not send `mip_opt_out`, so Deepgram's default applies: the
+audio and text you send may be kept for model improvement. A switch for it is
+later work. Until then, do not send Deepgram anything you would not have it
+keep, or opt out under your own account's agreement with Deepgram.
+
+## Errors and rate limits
+
+Deepgram's errors carry `err_code`, `err_msg` and `request_id`, or, for some,
+`category`, `message`, `details` and `request_id`
+([errors](https://developers.deepgram.com/docs/errors)). speakmux maps them by
+status:
+
+| Status | Deepgram's meaning | speakmux reports |
+| --- | --- | --- |
+| 401, 403 | Key missing, wrong or without access to the model | `provider_auth` |
+| 402, 429 | Out of credit, or too many requests | `provider_quota` |
+| 413 | Text or upload too large | `input_too_large` |
+| 400, 404 | Bad request, unknown model or project | `invalid_request` |
+| 422 and any other | Among them an upload cut short | `provider_error` |
+
+A client gets the code and a fixed message, never Deepgram's text. The log has
+Deepgram's message, with the key removed, only with
+[`log_provider_messages = true`](../configuration.md#server) in `[server]`.
+
+Deepgram documents no `retry-after` header for a 429 and advises waiting with
+growing pauses. When one is sent, speakmux passes its wait on.
+
+## Not supported
+
+- Streaming, callbacks, diarization and Deepgram's audio intelligence options.
+- Models other than Nova-3 and Aura-2 in the manifest. A chain may still name
+  another model, such as `nova-2`, without limits from the manifest.
+- Raw PCM clips for speech to text, and Ogg Vorbis, WebM and MPEG-4 audio for
+  speech.
+- `mip_opt_out`, as above.
+
+## Run the live tests
+
+The live tests need a key in the environment variable `DEEPGRAM_API_KEY`.
+They are skipped by default and never run in CI.
+
+```sh
+cargo test -p speakmux-providers --lib deepgram::live -- --ignored --test-threads=1
+```
+
+One run makes 25 requests: ten for speech to text, thirteen for speech (seven
+of them speak with the first voice of each language) and two errors, a key
+Deepgram does not know and a model it does not have. No live test asks for
+FLAC; the live-run script in [scripts/e2e](../../scripts/e2e/README.md) does. The prompt test uses key
+terms, which cost extra. To run the speech tests alone, use
+`deepgram::live::live_tts` in place of `deepgram::live`.
+
+Set `SPEAKMUX_RECORD=1` to save the answers under
+`crates/speakmux-providers/src/deepgram/recordings/`, with those of the Hindi
+and Gujarati clips in `hi/` and `gu/`; any other value saves nothing. Before
+an answer is saved, the ids of the call are replaced with zeros:
+`metadata.request_id`, `metadata.sha256`, `metadata.transaction_key` unless it
+reads `deprecated`, the `id` of each utterance and the `request_id` of an
+error. The recording's note names what was replaced. An answer that cannot be
+cleaned with certainty, or that still holds a UUID other than a model's, is
+not saved and fails the test. A test checks every saved recording the same
+way on every run.
+
+### What the live run settles
+
+The live run shows what Deepgram's documentation leaves open:
+
+- The status of a model Deepgram does not have. The error test assumes a
+  400 (or a 404), which is `invalid_request`. Deepgram's errors page also gives 403 for
+  a model the key has no access to; a 403 is `provider_auth`, and the test
+  fails and says so, which would change how such a model is mapped.
+- That FLAC comes back as speakmux asks for it. Only the live-run script
+  checks this; no live test of the adapter does.
+
+The rate-limit answer, `error_quota`, is not provoked. It is built from
+Deepgram's documented 429 and says so in its note. It is written by the same
+command with `SPEAKMUX_RECORD=1`.
+
+Read every file under `recordings/` before you commit it.
+
+## Terms
+
+Use of Deepgram is subject to its [terms](https://deepgram.com/terms). They
+forbid reselling Deepgram's services or making them available on a
+stand-alone basis (section 2.4, read on 2026-12-18). speakmux is self-hosted
+and bring-your-own-key only, for this reason among others: each user calls
+Deepgram with their own key, under their own account. See
+[decision record 0003](../adr/0003-bring-your-own-key.md).

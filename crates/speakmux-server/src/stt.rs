@@ -9,13 +9,14 @@
 //! | --- | --- | --- |
 //! | `file` | yes, exactly one, not empty | The audio |
 //! | `model` | yes | A speech-to-text chain, or `provider/model` served on the speech-to-text side |
-//! | `language` | no | A language code, passed on to the provider |
+//! | `language` | no | A language code, passed on to the provider. It also chooses the chain that runs the request, when the chain named has one for it in its `languages` |
 //! | `prompt` | no | Text that guides the transcription, passed on to the provider |
 //! | `response_format` | no | `json` (the default), `text` or `verbose_json` |
 //! | `timestamp_granularities[]` | no, any number | `word` and `segment`; only with `verbose_json` |
 //! | `temperature` | no | Accepted and not used: it is not passed on |
 //!
-//! An empty `language` or `prompt` counts as not sent. Any other part is
+//! The language of a request is the one it sends; none is found from the
+//! clip. An empty `language` or `prompt` counts as not sent. Any other part is
 //! skipped, as OpenAI skips parts it does not know.
 //!
 //! The audio format is taken from the extension of the `file` part's file
@@ -58,6 +59,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 use speakmux_core::config::ChainKind;
+use speakmux_core::routing::language::Request;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{SttRequest, Transcript, wav_duration};
@@ -65,8 +67,8 @@ use speakmux_core::speech::{SttRequest, Transcript, wav_duration};
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
+use crate::routed::Route;
 use crate::usage::{Facts, note};
-use crate::{model, routed};
 
 /// The path of the endpoint.
 pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
@@ -81,38 +83,38 @@ pub(crate) async fn transcriptions(
         Err(error) => return error.into_response(),
     };
     let uploaded_seconds = wav_duration(&upload.audio.bytes).map(|length| length.as_secs_f64());
-    let facts = |transcript: Option<&Transcript>| Facts {
+    let facts = |language: Option<String>, transcript: Option<&Transcript>| Facts {
         side: ChainKind::Stt,
         audio_seconds: transcript
             .and_then(|transcript| transcript.duration_seconds)
             .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
             .or(uploaded_seconds),
         characters: None,
-        language: upload
-            .language
-            .clone()
+        language: language
             .or_else(|| transcript.and_then(|transcript| transcript.language.clone())),
     };
-    let chain = match model::chain(&state, &upload.model, ChainKind::Stt) {
-        Ok(chain) => chain,
-        Err(error) => return note(routed::unrouted(&upload.model, error), facts(None)),
+    let sent = upload.language.as_deref();
+    let route = match Route::find(&state, &upload.model, sent, Request::Transcription) {
+        Ok(route) => route,
+        Err(answer) => return note(answer, facts(upload.language.clone(), None)),
     };
     let request = SttRequest {
         model: upload.model.clone(),
         audio: upload.audio.clone(),
-        language: upload.language.clone(),
+        language: route.language().map(|language| language.code.to_owned()),
         prompt: upload.prompt.clone(),
         detail: upload.detail(),
     };
-    match chain.transcribe(request, &RandomJitter).await {
+    let language = route
+        .language()
+        .and_then(|language| language.shown())
+        .map(str::to_owned);
+    match route.chain().transcribe(request, &RandomJitter).await {
         Ok(routed) => note(
-            routed::answered(answer(&upload, &routed.value), &upload.model, &routed),
-            facts(Some(&routed.value)),
+            route.answered(answer(&upload, &routed.value), &routed),
+            facts(language, Some(&routed.value)),
         ),
-        Err(error) => note(
-            routed::failed(chain, &upload.model, &error, failed(&error)),
-            facts(None),
-        ),
+        Err(error) => note(route.failed(&error, failed(&error)), facts(language, None)),
     }
 }
 

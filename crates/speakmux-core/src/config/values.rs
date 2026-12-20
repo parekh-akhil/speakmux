@@ -126,6 +126,24 @@ pub(super) fn count_from(
     value
 }
 
+/// A share in percent, from 1 to 100.
+pub(super) fn percent(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u8> {
+    let raw = raw?;
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u8::try_from(value).ok())
+        .filter(|value| (1..=100).contains(value));
+    if value.is_none() {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::OutOfRange,
+            format!("`{name}` must be a whole number from 1 to 100"),
+        );
+    }
+    value
+}
+
 /// A weight, above 0 and at most 1.
 pub(super) fn weight(raw: Option<&Spanned<f64>>, name: &str, out: &mut Findings) -> Option<f64> {
     let raw = raw?;
