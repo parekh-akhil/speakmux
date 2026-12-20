@@ -20,7 +20,7 @@ msgstr "(done)"
 msgid "(not done yet)"
 msgstr "(not done yet)"
 
-#: src/features/listen/ListenPage.tsx:227
+#: src/features/listen/ListenPage.tsx:234
 #: src/features/speak/SpeakOptions.tsx:73
 msgid "(optional)"
 msgstr "(optional)"
@@ -245,7 +245,7 @@ msgstr "Add a key"
 msgid "Add a key to {0}"
 msgstr "Add a key to {0}"
 
-#: src/features/listen/ListenPage.tsx:255
+#: src/features/listen/ListenPage.tsx:262
 msgid "Add a recording first: record, choose a file or pick a sample."
 msgstr "Add a recording first: record, choose a file or pick a sample."
 
@@ -275,12 +275,12 @@ msgstr "Add a text-to-speech service to the settings file of the gateway, then o
 msgid "Add a voice"
 msgstr "Add a voice"
 
-#: src/features/listen/ListenPage.tsx:186
+#: src/features/listen/ListenPage.tsx:193
 #: src/features/speak/SpeakPage.tsx:214
 msgid "Add another"
 msgstr "Add another"
 
-#: src/features/listen/ListenPage.tsx:143
+#: src/features/listen/ListenPage.tsx:150
 msgid "Add one to the settings file of the gateway, then open this page again."
 msgstr "Add one to the settings file of the gateway, then open this page again."
 
@@ -389,7 +389,7 @@ msgstr "Apps still send {0}. Leave it empty to show that."
 msgid "Asked for"
 msgstr "Asked for"
 
-#: src/features/listen/ListenPage.tsx:251
+#: src/features/listen/ListenPage.tsx:258
 #: src/features/speak/SpeakPage.tsx:241
 msgid "Asking the gateway…"
 msgstr "Asking the gateway…"
@@ -482,7 +482,7 @@ msgstr "Changes not saved"
 msgid "Characters"
 msgstr "Characters"
 
-#: src/features/listen/ListenPage.tsx:280
+#: src/features/listen/ListenPage.tsx:287
 msgid "Check how accurate it was"
 msgstr "Check how accurate it was"
 
@@ -529,7 +529,7 @@ msgstr "Close"
 msgid "Code copied"
 msgstr "Code copied"
 
-#: src/features/listen/ListenPage.tsx:132
+#: src/features/listen/ListenPage.tsx:139
 #: src/features/speak/SpeakPage.tsx:142
 msgid "Compare services side by side"
 msgstr "Compare services side by side"
@@ -655,7 +655,7 @@ msgstr "Each one is asked once, side by side, so you hear what each really sound
 msgid "Each request apps and this page sent, which service answered and what it cost. The text and the audio are never kept."
 msgstr "Each request apps and this page sent, which service answered and what it cost. The text and the audio are never kept."
 
-#: src/features/listen/ListenPage.tsx:288
+#: src/features/listen/ListenPage.tsx:295
 msgid "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
 msgstr "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
 
@@ -665,7 +665,7 @@ msgstr "Each result then shows its word error rate: the share of words that diff
 msgid "ending in {0}"
 msgstr "ending in {0}"
 
-#: src/features/listen/ListenPage.tsx:216
+#: src/features/listen/ListenPage.tsx:223
 #: src/features/speak/SpeakOptions.tsx:92
 msgid "English"
 msgstr "English"
@@ -712,7 +712,7 @@ msgstr "Fastest first, by how long recent calls took."
 msgid "File type"
 msgstr "File type"
 
-#: src/features/listen/ListenPage.tsx:202
+#: src/features/listen/ListenPage.tsx:209
 msgid "Find it for me"
 msgstr "Find it for me"
 
@@ -746,7 +746,7 @@ msgstr "From the last"
 msgid "from this page"
 msgstr "from this page"
 
-#: src/features/listen/ListenPage.tsx:248
+#: src/features/listen/ListenPage.tsx:255
 msgid "Get the words"
 msgstr "Get the words"
 
@@ -775,7 +775,7 @@ msgstr "Gives up after {0} in all."
 msgid "goes to"
 msgstr "goes to"
 
-#: src/features/listen/ListenPage.tsx:218
+#: src/features/listen/ListenPage.tsx:225
 #: src/features/speak/SpeakOptions.tsx:94
 msgid "Gujarati"
 msgstr "Gujarati"
@@ -790,7 +790,7 @@ msgstr "Gujarati: the weather in Surat"
 msgid "Health check"
 msgstr "Health check"
 
-#: src/features/listen/ListenPage.tsx:230
+#: src/features/listen/ListenPage.tsx:237
 msgid "Helps the service spell names like Ahmedabad or speakmux."
 msgstr "Helps the service spell names like Ahmedabad or speakmux."
 
@@ -802,7 +802,7 @@ msgstr "Hide password"
 msgid "Hide the key"
 msgstr "Hide the key"
 
-#: src/features/listen/ListenPage.tsx:217
+#: src/features/listen/ListenPage.tsx:224
 #: src/features/speak/SpeakOptions.tsx:93
 msgid "Hindi"
 msgstr "Hindi"
@@ -820,7 +820,7 @@ msgstr "Home"
 msgid "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 msgstr "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 
-#: src/features/listen/ListenPage.tsx:129
+#: src/features/listen/ListenPage.tsx:136
 msgid "How to listen"
 msgstr "How to listen"
 
@@ -829,7 +829,7 @@ msgstr "How to listen"
 msgid "How to say it"
 msgstr "How to say it"
 
-#: src/features/listen/ListenPage.tsx:205
+#: src/features/listen/ListenPage.tsx:212
 msgid "I'll choose"
 msgstr "I'll choose"
 
@@ -984,7 +984,7 @@ msgid "Keys that are not set"
 msgstr "Keys that are not set"
 
 #: src/features/activity/ActivityPage.tsx:310
-#: src/features/listen/ListenPage.tsx:212
+#: src/features/listen/ListenPage.tsx:219
 #: src/features/speak/SpeakOptions.tsx:84
 #: src/features/speak/SpeakResult.tsx:92
 msgid "Language"
@@ -994,7 +994,7 @@ msgstr "Language"
 msgid "Language of the example"
 msgstr "Language of the example"
 
-#: src/features/listen/ListenPage.tsx:198
+#: src/features/listen/ListenPage.tsx:205
 msgid "Language of the recording"
 msgstr "Language of the recording"
 
@@ -1045,8 +1045,8 @@ msgstr "Line {0}, column {1}"
 
 #: src/app/nav.ts:42
 #: src/features/activity/ActivityPage.tsx:103
-#: src/features/listen/ListenPage.tsx:35
-#: src/features/listen/ListenPage.tsx:316
+#: src/features/listen/ListenPage.tsx:38
+#: src/features/listen/ListenPage.tsx:323
 msgid "Listen"
 msgstr "Listen"
 
@@ -1054,7 +1054,7 @@ msgstr "Listen"
 msgid "Listen:"
 msgstr "Listen:"
 
-#: src/features/listen/ListenPage.tsx:248
+#: src/features/listen/ListenPage.tsx:255
 msgid "Listening"
 msgstr "Listening"
 
@@ -1071,7 +1071,7 @@ msgstr "Listens with"
 msgid "Loading more…"
 msgstr "Loading more…"
 
-#: src/features/listen/ListenPage.tsx:136
+#: src/features/listen/ListenPage.tsx:143
 #: src/features/speak/SpeakPage.tsx:148
 msgid "Loading routes and services"
 msgstr "Loading routes and services"
@@ -1146,7 +1146,7 @@ msgstr "Model"
 msgid "More"
 msgstr "More"
 
-#: src/features/listen/ListenPage.tsx:223
+#: src/features/listen/ListenPage.tsx:230
 #: src/features/speak/SpeakOptions.tsx:39
 msgid "More options"
 msgstr "More options"
@@ -1257,7 +1257,7 @@ msgstr "no service of the route could answer"
 msgid "No services yet"
 msgstr "No services yet"
 
-#: src/features/listen/ListenPage.tsx:142
+#: src/features/listen/ListenPage.tsx:149
 msgid "No speech-to-text service is set up yet"
 msgstr "No speech-to-text service is set up yet"
 
@@ -1440,7 +1440,7 @@ msgstr "Read from the environment variable"
 msgid "Ready. {answered} answered in {0}."
 msgstr "Ready. {answered} answered in {0}."
 
-#: src/features/listen/ListenPage.tsx:317
+#: src/features/listen/ListenPage.tsx:324
 msgid "Record yourself or add a recording, and get the words back as text."
 msgstr "Record yourself or add a recording, and get the words back as text."
 
@@ -1486,7 +1486,7 @@ msgid "Remove {shown}?"
 msgstr "Remove {shown}?"
 
 #. placeholder {0}: index + 1
-#: src/features/listen/ListenPage.tsx:162
+#: src/features/listen/ListenPage.tsx:169
 #: src/features/speak/SpeakPage.tsx:184
 msgid "Remove choice {0}"
 msgstr "Remove choice {0}"
@@ -1551,7 +1551,7 @@ msgstr "Rests a service that keeps failing"
 msgid "Result"
 msgstr "Result"
 
-#: src/features/listen/ListenPage.tsx:262
+#: src/features/listen/ListenPage.tsx:269
 #: src/features/speak/SpeakPage.tsx:247
 msgid "Results"
 msgstr "Results"
@@ -1566,7 +1566,7 @@ msgstr "Route {0}"
 msgid "Route {route}, key {0}."
 msgstr "Route {route}, key {0}."
 
-#: src/features/listen/ListenPage.tsx:151
+#: src/features/listen/ListenPage.tsx:158
 #: src/features/speak/SpeakPage.tsx:172
 msgid "Route or service"
 msgstr "Route or service"
@@ -1611,7 +1611,7 @@ msgid "See how"
 msgstr "See how"
 
 #. placeholder {0}: index + 1
-#: src/features/listen/ListenPage.tsx:151
+#: src/features/listen/ListenPage.tsx:158
 #: src/features/speak/SpeakPage.tsx:172
 msgid "Service or route {0}"
 msgstr "Service or route {0}"
@@ -1663,7 +1663,7 @@ msgstr "Show password"
 msgid "Show the key"
 msgstr "Show the key"
 
-#: src/features/listen/ListenPage.tsx:233
+#: src/features/listen/ListenPage.tsx:240
 msgid "Show when each word was said"
 msgstr "Show when each word was said"
 
@@ -1937,7 +1937,7 @@ msgstr "The next request uses it."
 msgid "The part before /audio, such as https://api.example.com/v1."
 msgstr "The part before /audio, such as https://api.example.com/v1."
 
-#: src/features/listen/ListenPage.tsx:99
+#: src/features/listen/ListenPage.tsx:106
 msgid "The recording"
 msgstr "The recording"
 
@@ -2204,7 +2204,7 @@ msgstr "Undo"
 msgid "Usage"
 msgstr "Usage"
 
-#: src/features/listen/ListenPage.tsx:111
+#: src/features/listen/ListenPage.tsx:118
 msgid "Use a different recording"
 msgstr "Use a different recording"
 
@@ -2314,7 +2314,7 @@ msgstr "What happened"
 msgid "What should it say?"
 msgstr "What should it say?"
 
-#: src/features/listen/ListenPage.tsx:282
+#: src/features/listen/ListenPage.tsx:289
 msgid "What was really said"
 msgstr "What was really said"
 
@@ -2358,7 +2358,7 @@ msgstr "Which requests"
 msgid "Which service"
 msgstr "Which service"
 
-#: src/features/listen/ListenPage.tsx:129
+#: src/features/listen/ListenPage.tsx:136
 #: src/features/speak/SpeakPage.tsx:139
 msgid "Which services?"
 msgstr "Which services?"
@@ -2396,7 +2396,7 @@ msgstr "Without a key"
 msgid "Word error rate {0}: {1} of {2} words differ from what was said."
 msgstr "Word error rate {0}: {1} of {2} words differ from what was said."
 
-#: src/features/listen/ListenPage.tsx:226
+#: src/features/listen/ListenPage.tsx:233
 msgid "Words to listen for"
 msgstr "Words to listen for"
 

@@ -241,6 +241,12 @@ export interface TranscriptionRequest {
   language?: string;
   prompt?: string;
   words?: boolean;
+  /**
+   * Whether the model gives timed segments, which a detailed answer asks for
+   * unless it asks for words. False for a model that gives none: then the
+   * request asks for words, or, with a prompt, for the text alone.
+   */
+  segments?: boolean;
 }
 
 /** Transcribes a clip through the gateway, asking for the language and timings. */
@@ -251,10 +257,12 @@ export async function transcribe(
   const form = new FormData();
   form.append('file', request.file, request.fileName);
   form.append('model', request.model);
-  form.append('response_format', 'verbose_json');
+  const textOnly = request.segments === false && !request.words && !!request.prompt;
+  const words = request.words || (request.segments === false && !textOnly);
+  form.append('response_format', textOnly ? 'json' : 'verbose_json');
   if (request.language) form.append('language', request.language);
   if (request.prompt) form.append('prompt', request.prompt);
-  if (request.words) {
+  if (words) {
     form.append('timestamp_granularities[]', 'word');
   }
   const response = await send(`${PLAYGROUND}/transcriptions`, {
@@ -272,7 +280,7 @@ export async function transcribe(
     text: typeof body.text === 'string' ? body.text.trim() : '',
     language: typeof body.language === 'string' ? body.language : null,
     duration: typeof body.duration === 'number' ? body.duration : null,
-    words: Array.isArray(body.words) ? body.words.filter(isWord) : [],
+    words: request.words && Array.isArray(body.words) ? body.words.filter(isWord) : [],
     routing: parseRouting(response.headers),
   };
 }

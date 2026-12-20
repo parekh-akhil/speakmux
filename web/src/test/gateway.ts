@@ -76,8 +76,8 @@ function initialAdmin() {
         ] as ServiceKeyShape[],
         strategy: 'ordered',
         models: [
-          { id: 'whisper-large-v3-turbo', side: 'stt', formats: [] as string[] },
-          { id: 'canopylabs/orpheus-v1-english', side: 'tts', formats: ['wav'] },
+          { id: 'whisper-large-v3-turbo', side: 'stt', formats: [] as string[], segments: true },
+          { id: 'canopylabs/orpheus-v1-english', side: 'tts', formats: ['wav'], segments: false },
         ],
       },
     ],
@@ -101,6 +101,7 @@ function initialAdmin() {
         default_language: null as string | null,
         languages: {} as Record<string, string>,
         formats: [] as string[],
+        segments: true,
       },
       {
         name: 'everyday-voice',
@@ -121,6 +122,7 @@ function initialAdmin() {
         default_language: 'en' as string | null,
         languages: { hi: 'indian-voice' } as Record<string, string>,
         formats: [] as string[],
+        segments: false,
       },
     ],
     voices: {
