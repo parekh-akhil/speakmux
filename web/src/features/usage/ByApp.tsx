@@ -7,6 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import type { UsageApp } from '../../api/admin';
 import { count, dollars } from '../../i18n/format';
 import { Panel } from '../../ui/Panel';
+import { TableScroll } from '../../ui/TableScroll';
 
 export function ByApp({ groups }: { groups: UsageApp[] }) {
   const { t } = useLingui();
@@ -18,7 +19,7 @@ export function ByApp({ groups }: { groups: UsageApp[] }) {
       <h2 id="by-app" className="m-0 text-xl">
         <Trans>By app</Trans>
       </h2>
-      <div className="overflow-x-auto">
+      <TableScroll label={t`Table of use by app`}>
         <table className="w-full border-collapse text-start">
           <thead>
             <tr className="text-sm text-text-2">
@@ -49,7 +50,7 @@ export function ByApp({ groups }: { groups: UsageApp[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </Panel>
   );
 }

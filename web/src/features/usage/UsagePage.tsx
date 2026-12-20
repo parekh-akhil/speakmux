@@ -24,6 +24,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { Notice } from '../../ui/Notice';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
+import { TableScroll } from '../../ui/TableScroll';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { ByApp } from './ByApp';
 import { LoadState } from '../shared/LoadState';
@@ -241,7 +242,7 @@ function ByModel({ groups }: { groups: UsageGroup[] }) {
       <h2 id="by-model" className="m-0 text-xl">
         <Trans>By model</Trans>
       </h2>
-      <div className="overflow-x-auto">
+      <TableScroll label={t`Table of use by model`}>
         <table className="w-full border-collapse text-start">
           <thead>
             <tr className="text-sm text-text-2">
@@ -287,7 +288,7 @@ function ByModel({ groups }: { groups: UsageGroup[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </Panel>
   );
 }
