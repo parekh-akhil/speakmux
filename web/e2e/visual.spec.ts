@@ -44,6 +44,13 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto(path);
         if (path === '/speak' || path === '/listen') await ready(page);
+        // The editing controls come once the page knows it may change settings.
+        if (path === '/services') {
+          await expect(page.getByRole('button', { name: 'Add a service' })).toBeVisible();
+        }
+        if (path === '/routes') {
+          await expect(page.getByRole('button', { name: 'Rename' }).first()).toBeVisible();
+        }
         await page.evaluate(() => document.fonts.ready);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
@@ -55,4 +62,21 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     }
   }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  const name = `services-add-key-desktop-${scheme}.png`;
+  test(name, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/services');
+    await page.getByRole('button', { name: 'Add a service' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a service' });
+    await dialog.getByRole('button', { name: /Which service/ }).click();
+    await page.getByRole('option', { name: /Groq/ }).click();
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await expect(dialog.getByText('Step 2 of 3')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(name);
+  });
 }

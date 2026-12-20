@@ -4,6 +4,7 @@
 //
 // - POST /v1/audio/speech answers one second of a quiet tone as WAV.
 // - POST /v1/audio/transcriptions answers a fixed English sentence.
+// - GET /v1/models answers an empty list, so a key test passes.
 // - Any request under /busy/ answers 429, so a route can fall back.
 //
 // Run: node e2e/fake-provider.mjs [port]
@@ -43,6 +44,11 @@ const server = createServer((request, response) => {
     if (url.startsWith('/busy/')) {
       response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '30' });
       response.end(JSON.stringify({ error: { message: 'rate limited', type: 'rate_limit' } }));
+      return;
+    }
+    if (request.method === 'GET' && url.endsWith('/models')) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ object: 'list', data: [] }));
       return;
     }
     if (request.method === 'POST' && url.endsWith('/audio/speech')) {
