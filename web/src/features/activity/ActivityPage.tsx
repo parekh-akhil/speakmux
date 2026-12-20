@@ -207,7 +207,7 @@ function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
       >
         {item.side === 'tts' ? <Volume2 className="size-5" /> : <Mic className="size-5" />}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 basis-52 flex-col">
         <p className="truncate font-semibold">
           <span className="sr-only">{item.side === 'tts' ? t`Speak:` : t`Listen:`} </span>
           {what}

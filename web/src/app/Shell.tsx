@@ -117,7 +117,7 @@ function Sidebar() {
   const { t, i18n } = useLingui();
   return (
     <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] flex-col gap-4 self-start p-4 ps-4 tablet:flex desktop:ps-4">
-      <div className="flex h-full flex-col gap-4 rounded-panel bg-panel px-3 py-5 shadow-panel desktop:px-4">
+      <div className="flex h-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-panel bg-panel px-3 py-5 shadow-panel desktop:px-4">
         <div className="hidden desktop:block">
           <Brand />
         </div>

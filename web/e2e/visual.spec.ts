@@ -4,8 +4,19 @@
  * are the same on every machine: `npm run test:visual` runs it there.
  */
 import { expect, ready, test } from './fixtures';
+import { ACTIVITY, TODAY, USAGE } from './usage-data';
 
-const PAGES = ['/', '/speak', '/listen', '/services', '/routes', '/health-check', '/sign-in'];
+const PAGES = [
+  '/',
+  '/speak',
+  '/listen',
+  '/activity',
+  '/usage',
+  '/services',
+  '/routes',
+  '/health-check',
+  '/sign-in',
+];
 const SIZES = [
   { name: 'desktop', width: 1280, height: 900 },
   { name: 'phone', width: 390, height: 844 },
@@ -24,6 +35,11 @@ for (const scheme of ['light', 'dark'] as const) {
           });
           page = await context.newPage();
         }
+        // Requests other tests send must not change a picture.
+        await page.route('**/admin/api/usage?*', (route) =>
+          route.fulfill({ json: path === '/' ? TODAY : USAGE }),
+        );
+        await page.route('**/admin/api/activity?*', (route) => route.fulfill({ json: ACTIVITY }));
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto(path);
