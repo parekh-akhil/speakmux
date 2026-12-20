@@ -280,8 +280,14 @@ async fn the_key_check_reads_the_list_of_projects_with_the_key() {
 
 #[tokio::test]
 async fn a_rejected_key_fails_the_check_as_a_key_error() {
-    for status in [401, 403] {
-        let error = key_check(status).await.unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Auth, "{status}");
-    }
+    let error = key_check(401).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Auth);
+}
+
+/// A key that may not list projects gets 403, which says nothing against
+/// its speech requests: the check fails, but not as a rejected key.
+#[tokio::test]
+async fn a_key_that_may_not_list_projects_is_not_called_rejected() {
+    let error = key_check(403).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidRequest);
 }

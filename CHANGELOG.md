@@ -27,6 +27,9 @@ Routes, Access keys and Health check, and changes services, keys and routes with
   that gives no timed segments, such as Gemini, for word timings instead, or for the text alone
   with a prompt. The admin API gives the speech `formats` of each route and model and whether it
   gives `segments`.
+- Deepgram's answer 403, which it gives for a model the project has no access to and for one it
+  does not have, is `invalid_request`, not `provider_auth`: a wrong model fails that request and the
+  key stays in use for every other model. Seen in the live run of 2026-12-20.
 - Browser tests of Deepgram and Gemini against a fake service: a key test, speech and a
   transcription each. The `fake-addresses` feature, which only these tests build with, lets those
   two kinds take a `base_url`.

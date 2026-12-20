@@ -34,7 +34,7 @@ format_opus = { status = "planned", note = "Built: encoding=opus, in an Ogg cont
 chunking = { status = "planned", note = "The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram." }
 
 [common.capabilities]
-error_mapping = { status = "planned", note = "Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made." }
+error_mapping = { status = "planned", note = "Built from Deepgram's errors page: 401 is an auth error, 402 and 429 quota, 413 too large, 400, 403 and 404 invalid requests (Deepgram answered a model it does not have with 403 in a live run on 2026-12-20), and 422 (an upload cut short) and the rest upstream errors. No live call has been made." }
 quota_detection = { status = "planned", note = "Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none." }
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }

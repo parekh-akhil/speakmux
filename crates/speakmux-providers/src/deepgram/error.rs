@@ -18,17 +18,20 @@ const MESSAGE_FIELDS: [&str; 2] = ["err_msg", "message"];
 
 /// The kind of error for an answer with `status`, which is not a success.
 ///
-/// 401 (`INVALID_AUTH`, `INSUFFICIENT_PERMISSIONS`) and 403 (the project has
-/// no access to the model) are `Auth`; 402 (`ASR_PAYMENT_REQUIRED`) and 429
-/// are `Quota`; 413 is `InputTooLarge`; 400 and 404 are `InvalidRequest`.
+/// 401 (`INVALID_AUTH`, `INSUFFICIENT_PERMISSIONS`) is `Auth`; 402
+/// (`ASR_PAYMENT_REQUIRED`) and 429 are `Quota`; 413 is `InputTooLarge`; 400,
+/// 403 and 404 are `InvalidRequest`. Deepgram answers 403 for a model the
+/// project has no access to, which is also its answer to a model it does not
+/// have (seen live on 2026-12-20): that is about the request, not the key,
+/// so the key is not set aside for every other model.
 /// 422 means that the upload was cut short, which says nothing against the
 /// request, so it is `Upstream` with every other status.
 fn kind_of(status: u16) -> ErrorKind {
     match status {
-        401 | 403 => ErrorKind::Auth,
+        401 => ErrorKind::Auth,
         402 | 429 => ErrorKind::Quota,
         413 => ErrorKind::InputTooLarge,
-        400 | 404 => ErrorKind::InvalidRequest,
+        400 | 403 | 404 => ErrorKind::InvalidRequest,
         _ => ErrorKind::Upstream,
     }
 }

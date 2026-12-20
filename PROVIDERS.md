@@ -48,7 +48,7 @@
 ## Notes
 
 - deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice.
-- deepgram · common.error_mapping: Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
+- deepgram · common.error_mapping: Built from Deepgram's errors page: 401 is an auth error, 402 and 429 quota, 413 too large, 400, 403 and 404 invalid requests (Deepgram answered a model it does not have with 403 in a live run on 2026-12-20), and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
 - deepgram · common.live_test: Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it.
 - deepgram · common.multi_credential: Built in the gateway, in a later milestone.
 - deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
