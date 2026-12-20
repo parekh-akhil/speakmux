@@ -174,6 +174,17 @@ jobs:
           docker run --rm --network host -e CI=1
           -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
           npx playwright test --config playwright.stories.config.ts
+      - name: Lighthouse on every page
+        run: >-
+          docker run --rm --network host -e CI=1
+          -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
+          npx playwright test --config playwright.lighthouse.config.ts
+      - name: Lighthouse numbers in the job summary
+        if: always()
+        run: |
+          if [ -f web/test-results/lighthouse.md ]; then
+            { echo '### Lighthouse'; echo; cat web/test-results/lighthouse.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

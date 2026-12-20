@@ -5,5 +5,5 @@
     "interface": true,
     "type": true
   },
-  "entry": ["e2e/auth.setup.ts"]
+  "entry": ["e2e/auth.setup.ts", "e2e/lighthouse.ts", "playwright.lighthouse.config.ts"]
 }

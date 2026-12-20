@@ -8,19 +8,8 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { PAGES } from './pages';
 import { ACCESS_KEYS, ACTIVITY, USAGE } from './usage-data';
-
-const PAGES = [
-  '/',
-  '/speak',
-  '/listen',
-  '/activity',
-  '/usage',
-  '/services',
-  '/routes',
-  '/access-keys',
-  '/health-check',
-];
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'the layout rules are checked in one browser');
