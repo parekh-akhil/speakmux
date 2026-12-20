@@ -49,7 +49,8 @@ pub enum Rule {
     InvalidId,
     /// An `stt` or `tts` section is present but no model has that kind.
     SectionWithoutModel,
-    /// A price amount is NaN, infinite or negative.
+    /// A price amount is NaN, infinite or negative, or the price's `source`
+    /// is not an `https://` address.
     InvalidPrice,
     /// `name` is empty or only whitespace.
     EmptyName,
@@ -436,6 +437,18 @@ fn check_price_amount(key: &str, model: &Model, out: &mut Vec<Violation>) {
             format!(
                 "model {:?} has price {}, which is not a finite amount of zero or more",
                 model.id, price.amount
+            ),
+        ));
+    }
+    let after_scheme = price.source.strip_prefix("https://").unwrap_or_default();
+    if after_scheme.is_empty() || after_scheme.chars().any(char::is_whitespace) {
+        out.push(violation(
+            Rule::InvalidPrice,
+            format!("{key}.price.source"),
+            format!(
+                "model {:?} has a price whose source {:?} is not the https:// address of the \
+                 page it was read from",
+                model.id, price.source
             ),
         ));
     }

@@ -69,7 +69,7 @@ group = "free"
 live_verified = "2026-12-15"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
-price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 [[models]]
 id = "whisper-large-v3-turbo"
@@ -78,7 +78,7 @@ group = "free"
 live_verified = "2026-12-15"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
-price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 # output_formats is what Groq's Orpheus page says and what the live calls
 # returned. max_chars is what the page says; a longer request was not rejected,
@@ -92,7 +92,7 @@ live_verified = "2026-12-15"
 languages = ["en"]
 max_chars = 200
 output_formats = ["wav"]
-price = { amount = 22.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
+price = { amount = 22.0, unit = "usd_per_million_chars", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 [[models]]
 id = "canopylabs/orpheus-arabic-saudi"
@@ -102,4 +102,4 @@ live_verified = "2026-12-15"
 languages = ["ar"]
 max_chars = 200
 output_formats = ["wav"]
-price = { amount = 40.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
+price = { amount = 40.0, unit = "usd_per_million_chars", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }

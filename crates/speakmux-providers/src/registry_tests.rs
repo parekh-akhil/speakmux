@@ -184,3 +184,14 @@ fn every_embedded_manifest_is_the_file_the_checker_reads_and_parses() {
         assert_eq!(super::manifest(kind.name), Some(&parsed));
     }
 }
+
+#[test]
+fn a_listed_model_has_its_price_and_a_user_model_has_none() {
+    let price = super::price("groq", ChainKind::Stt, "whisper-large-v3-turbo").unwrap();
+    assert!(price.source.starts_with("https://"));
+    assert!(price.usd(Some(3_600.0), None).unwrap() > 0.0);
+
+    assert!(super::price("groq", ChainKind::Tts, "whisper-large-v3-turbo").is_none());
+    assert!(super::price("openai_compatible", ChainKind::Stt, "whisper-small").is_none());
+    assert!(super::price("no_such_kind", ChainKind::Stt, "whisper-small").is_none());
+}

@@ -46,7 +46,7 @@ badge = "$200 credit"
 languages = ["en", "hi", "gu"]
 max_clip_seconds = 30
 input_formats = ["wav", "aac", "mpga", "MP3"]
-price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10" }
+price = { amount = 0.26, unit = "usd_per_audio_hour", as_of = "2026-12-10", source = "https://example.com/pricing" }
 
 [[models]]
 id = "example-voice-1"
@@ -55,4 +55,4 @@ group = "paid"
 languages = ["en"]
 max_chars = 5000
 output_formats = ["wav", "mulaw"]
-price = { amount = 15.0, unit = "usd_per_million_chars", as_of = "2026-12-10" }
+price = { amount = 15.0, unit = "usd_per_million_chars", as_of = "2026-12-10", source = "https://example.com/pricing" }

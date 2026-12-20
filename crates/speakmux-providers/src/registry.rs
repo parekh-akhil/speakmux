@@ -37,7 +37,7 @@ use crate::groq;
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
-pub use models::{direct_models, lists, manifest, models};
+pub use models::{direct_models, lists, manifest, models, price};
 pub use targets::{Targets, targets};
 
 /// How the adapter of a kind is built, which is also what the kind makes of
