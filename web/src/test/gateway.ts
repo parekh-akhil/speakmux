@@ -76,8 +76,8 @@ function initialAdmin() {
         ] as ServiceKeyShape[],
         strategy: 'ordered',
         models: [
-          { id: 'groq/whisper-large-v3-turbo', side: 'stt' },
-          { id: 'groq/canopylabs/orpheus-v1-english', side: 'tts' },
+          { id: 'whisper-large-v3-turbo', side: 'stt', formats: [] as string[] },
+          { id: 'canopylabs/orpheus-v1-english', side: 'tts', formats: ['wav'] },
         ],
       },
     ],
@@ -100,6 +100,7 @@ function initialAdmin() {
         default_voice: null as string | null,
         default_language: null as string | null,
         languages: {} as Record<string, string>,
+        formats: [] as string[],
       },
       {
         name: 'everyday-voice',
@@ -119,6 +120,7 @@ function initialAdmin() {
         default_voice: 'narrator' as string | null,
         default_language: 'en' as string | null,
         languages: { hi: 'indian-voice' } as Record<string, string>,
+        formats: [] as string[],
       },
     ],
     voices: {
@@ -480,6 +482,8 @@ const handlers = [
   http.get('*/admin/api/config', () => HttpResponse.json(admin.config)),
   http.get('*/admin/api/kinds', () =>
     HttpResponse.json([
+      { kind: 'deepgram', name: 'Deepgram', needs_base_url: false, stt: true, tts: true },
+      { kind: 'gemini', name: 'Gemini API', needs_base_url: false, stt: true, tts: true },
       { kind: 'groq', name: 'Groq', needs_base_url: false, stt: true, tts: true },
       {
         kind: 'openai_compatible',

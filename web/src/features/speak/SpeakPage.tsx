@@ -6,7 +6,9 @@
 import { useId, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, Volume2, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { Form } from 'react-aria-components';
+import { routesQuery, servicesQuery, useSignedIn } from '../../api/admin';
 import type { SpeechRequest } from '../../api/gateway';
 import { useModels } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
@@ -26,6 +28,7 @@ import { RequestError } from '../shared/RequestError';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { SAMPLES } from './samples';
 import { SpeakOptions, DEFAULT_OPTIONS, type Options } from './SpeakOptions';
+import { sharedFormats } from './formats';
 import { SpeakResult } from './SpeakResult';
 import { useSpeakRun } from './useSpeakRun';
 import { VoicePicker } from './VoicePicker';
@@ -56,6 +59,15 @@ export function SpeakPage() {
     ...choice,
     model: choice.model ?? fallback,
   }));
+  const signedIn = useSignedIn();
+  const routes = useQuery({ ...routesQuery, enabled: signedIn });
+  const services = useQuery({ ...servicesQuery, enabled: signedIn });
+  const formats = sharedFormats(
+    shown.flatMap((choice) => (choice.model ? [choice.model] : [])),
+    routes.data,
+    services.data,
+  );
+  const format = formats === null || formats.includes(options.format) ? options.format : 'wav';
   const ready = text.trim() !== '' && shown.every((choice) => choice.model && choice.voice.trim());
   const pending = run?.states.some((state) => state.status === 'pending') ?? false;
 
@@ -65,7 +77,7 @@ export function SpeakPage() {
       model: choice.model ?? '',
       voice: choice.voice.trim(),
       input: text,
-      format: options.format,
+      format,
       speed: options.speed,
       instructions: options.instructions.trim() || undefined,
       language: options.language || undefined,
@@ -212,7 +224,7 @@ export function SpeakPage() {
           ) : null}
         </Panel>
 
-        <SpeakOptions value={options} onChange={setOptions} />
+        <SpeakOptions value={{ ...options, format }} formats={formats} onChange={setOptions} />
 
         <div className="flex flex-wrap items-center gap-4">
           <Button

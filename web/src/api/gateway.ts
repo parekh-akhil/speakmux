@@ -143,12 +143,21 @@ export async function listModels(signal?: AbortSignal): Promise<Model[]> {
   }));
 }
 
-/** The voices of the text-to-speech model `model`, one group per target. */
-export async function listVoices(model: string, signal?: AbortSignal): Promise<VoiceGroup[]> {
+/** What a speech request to a model may send as its voice. */
+export interface Voices {
+  /** The voices of each target: the model itself, or each target of a route. */
+  groups: VoiceGroup[];
+  /** The voice names of the settings file with a voice on a target the model reaches, sorted. */
+  aliases: string[];
+}
+
+/** The voices of the text-to-speech model `model`, one group per target, and its voice names. */
+export async function listVoices(model: string, signal?: AbortSignal): Promise<Voices> {
   const query = new URLSearchParams({ model });
   const response = await send(`${PLAYGROUND}/voices?${query.toString()}`, { signal });
   const body = (await response.json()) as {
     data: (Voice | { target: string; voices: Voice[] })[];
+    aliases?: unknown;
   };
   const groups: VoiceGroup[] = [];
   const direct: Voice[] = [];
@@ -159,7 +168,10 @@ export async function listVoices(model: string, signal?: AbortSignal): Promise<V
       direct.push(cleanVoice(entry));
     }
   }
-  return direct.length > 0 ? [{ target: model, voices: direct }] : groups;
+  const aliases = Array.isArray(body.aliases)
+    ? body.aliases.filter((name): name is string => typeof name === 'string')
+    : [];
+  return { groups: direct.length > 0 ? [{ target: model, voices: direct }] : groups, aliases };
 }
 
 function cleanVoice(voice: Voice): Voice {

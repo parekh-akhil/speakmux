@@ -2,7 +2,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { SpeechRequest } from '../../api/gateway';
 import { serviceName } from '../../api/names';
-import { took } from '../../i18n/format';
+import { languageName, took } from '../../i18n/format';
 import { CodeBlock } from '../../ui/CodeBlock';
 import { Disclosure } from '../../ui/Disclosure';
 import { Skeleton } from '../../ui/Skeleton';
@@ -91,6 +91,18 @@ export function SpeakResult({
         routing={result.routing}
         ignoredNames={{ instructions: t`How to say it`, language: t`Language` }}
       />
+      {result.routing.language ? (
+        <p className="text-sm text-text-2">
+          {request.language ? (
+            <Trans>Spoken as {languageName(result.routing.language)}.</Trans>
+          ) : (
+            <Trans>
+              Spoken as {languageName(result.routing.language)}, found from the text or the
+              route&apos;s default.
+            </Trans>
+          )}
+        </p>
+      ) : null}
       <CostLine cost={result.routing.cost} />
       <Disclosure title={<Trans>Use this in your own app</Trans>}>
         <CodeBlock

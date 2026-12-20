@@ -29,6 +29,11 @@ export interface Routing {
   ignored: string[];
   /** The estimated cost, which only the playground's answers carry. */
   cost: Cost | null;
+  /**
+   * The language a speech request was routed by: the one it named, the one
+   * found from its text, or the route's default. Null when none is known.
+   */
+  language: string | null;
 }
 
 /** An estimated cost, from the published price of the model that answered. */
@@ -101,5 +106,6 @@ export function parseRouting(headers: Headers): Routing {
             .map((field) => field.trim())
             .filter(Boolean),
     cost: parseCost(headers),
+    language: headers.get('x-speakmux-language'),
   };
 }

@@ -140,6 +140,37 @@ describe('Services', () => {
     ).toBeVisible();
   });
 
+  it('adds Deepgram with a pasted key it tests first', async () => {
+    const user = userEvent.setup();
+    renderAt('/services');
+    await screen.findByRole('region', { name: 'Groq' });
+    await act(() => user.click(screen.getByRole('button', { name: 'Add a service' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a service' });
+    await act(() => user.click(within(dialog).getByRole('button', { name: /Which service/ })));
+    expect(screen.getByRole('option', { name: /Gemini API/ })).toBeVisible();
+    await act(() => user.click(screen.getByRole('option', { name: /Deepgram/ })));
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Next' })));
+
+    await act(() => user.type(within(dialog).getByLabelText('Key'), 'dg-pasted-key-0042'));
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Test the key' })));
+    expect(await within(dialog).findByText('Works')).toBeVisible();
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Next' })));
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Add the service' })));
+
+    expect(await screen.findByText('Saved and in use')).toBeVisible();
+    expect(admin.saved[0]).toEqual([
+      {
+        op: 'add_service',
+        name: 'deepgram',
+        kind: 'deepgram',
+        base_url: null,
+        display_name: 'Deepgram',
+        key: { new_secret: { name: 'DEEPGRAM_KEY', value: 'dg-pasted-key-0042' } },
+      },
+    ]);
+    expect(await screen.findByRole('region', { name: 'Deepgram' })).toBeVisible();
+  });
+
   it('shows the problems a change would leave, and changes nothing', async () => {
     const user = userEvent.setup();
     renderAt('/services');

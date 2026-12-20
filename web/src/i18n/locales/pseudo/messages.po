@@ -21,7 +21,7 @@ msgid "(not done yet)"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:227
-#: src/features/speak/SpeakOptions.tsx:60
+#: src/features/speak/SpeakOptions.tsx:73
 msgid "(optional)"
 msgstr ""
 
@@ -31,7 +31,7 @@ msgid "{0} answered requests have no cost, because their service publishes no pr
 msgstr ""
 
 #. placeholder {0}: count([...text].length)
-#: src/features/speak/SpeakPage.tsx:119
+#: src/features/speak/SpeakPage.tsx:131
 msgid "{0} characters"
 msgstr ""
 
@@ -265,7 +265,7 @@ msgstr ""
 msgid "Add a speech service"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:146
+#: src/features/speak/SpeakPage.tsx:158
 msgid "Add a text-to-speech service to the settings file of the gateway, then open this page again."
 msgstr ""
 
@@ -275,7 +275,7 @@ msgid "Add a voice"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:186
-#: src/features/speak/SpeakPage.tsx:202
+#: src/features/speak/SpeakPage.tsx:214
 msgid "Add another"
 msgstr ""
 
@@ -389,7 +389,7 @@ msgid "Asked for"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:251
-#: src/features/speak/SpeakPage.tsx:229
+#: src/features/speak/SpeakPage.tsx:241
 msgid "Asking the gateway…"
 msgstr ""
 
@@ -495,7 +495,7 @@ msgid "Checking"
 msgstr ""
 
 #. placeholder {0}: index + 1
-#: src/features/speak/SpeakPage.tsx:157
+#: src/features/speak/SpeakPage.tsx:169
 msgid "Choice {0}"
 msgstr ""
 
@@ -529,7 +529,7 @@ msgid "Code copied"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:132
-#: src/features/speak/SpeakPage.tsx:130
+#: src/features/speak/SpeakPage.tsx:142
 msgid "Compare services side by side"
 msgstr ""
 
@@ -646,7 +646,7 @@ msgstr ""
 msgid "Drop a recording here"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:208
+#: src/features/speak/SpeakPage.tsx:220
 msgid "Each one is asked once, side by side, so you hear what each really sounds like."
 msgstr ""
 
@@ -665,7 +665,7 @@ msgid "ending in {0}"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:216
-#: src/features/speak/SpeakOptions.tsx:79
+#: src/features/speak/SpeakOptions.tsx:92
 msgid "English"
 msgstr ""
 
@@ -707,7 +707,7 @@ msgstr ""
 msgid "Fastest first, by how long recent calls took."
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:32
+#: src/features/speak/SpeakOptions.tsx:42
 msgid "File type"
 msgstr ""
 
@@ -723,7 +723,7 @@ msgstr ""
 msgid "Finish setting up"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:61
+#: src/features/speak/SpeakOptions.tsx:74
 msgid "For example: calm and friendly"
 msgstr ""
 
@@ -775,7 +775,7 @@ msgid "goes to"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:218
-#: src/features/speak/SpeakOptions.tsx:81
+#: src/features/speak/SpeakOptions.tsx:94
 msgid "Gujarati"
 msgstr ""
 
@@ -802,7 +802,7 @@ msgid "Hide the key"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:217
-#: src/features/speak/SpeakOptions.tsx:80
+#: src/features/speak/SpeakOptions.tsx:93
 msgid "Hindi"
 msgstr ""
 
@@ -823,7 +823,7 @@ msgstr ""
 msgid "How to listen"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:59
+#: src/features/speak/SpeakOptions.tsx:72
 #: src/features/speak/SpeakResult.tsx:92
 msgid "How to say it"
 msgstr ""
@@ -984,7 +984,7 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:310
 #: src/features/listen/ListenPage.tsx:212
-#: src/features/speak/SpeakOptions.tsx:71
+#: src/features/speak/SpeakOptions.tsx:84
 #: src/features/speak/SpeakResult.tsx:92
 msgid "Language"
 msgstr ""
@@ -1027,7 +1027,7 @@ msgstr ""
 msgid "left to the service"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:78
+#: src/features/speak/SpeakOptions.tsx:91
 msgid "Let the service decide"
 msgstr ""
 
@@ -1071,11 +1071,11 @@ msgid "Loading more…"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:136
-#: src/features/speak/SpeakPage.tsx:136
+#: src/features/speak/SpeakPage.tsx:148
 msgid "Loading routes and services"
 msgstr ""
 
-#: src/features/speak/VoicePicker.tsx:52
+#: src/features/speak/VoicePicker.tsx:67
 msgid "Loading voices"
 msgstr ""
 
@@ -1146,7 +1146,7 @@ msgid "More"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:223
-#: src/features/speak/SpeakOptions.tsx:29
+#: src/features/speak/SpeakOptions.tsx:39
 msgid "More options"
 msgstr ""
 
@@ -1154,7 +1154,7 @@ msgstr ""
 msgid "More pages"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:76
+#: src/features/speak/SpeakOptions.tsx:89
 msgid "Most services find the language from the text."
 msgstr ""
 
@@ -1260,7 +1260,7 @@ msgstr ""
 msgid "No speech-to-text service is set up yet"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:145
+#: src/features/speak/SpeakPage.tsx:157
 msgid "No voice is set up yet"
 msgstr ""
 
@@ -1284,7 +1284,7 @@ msgstr ""
 msgid "None: apps must name a voice"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:55
+#: src/features/speak/SpeakOptions.tsx:68
 msgid "Normal"
 msgstr ""
 
@@ -1292,7 +1292,7 @@ msgstr ""
 msgid "Not answering"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:51
+#: src/features/speak/SpeakOptions.tsx:64
 msgid "Not every service can change speed. The result says when one could not."
 msgstr ""
 
@@ -1359,6 +1359,10 @@ msgstr ""
 #. placeholder {0}: serviceName(entry)
 #: src/features/shared/modelOptions.ts:26
 msgid "Only {0} is asked, with no backup"
+msgstr ""
+
+#: src/features/speak/SpeakOptions.tsx:51
+msgid "Only the file types the chosen services make are listed."
 msgstr ""
 
 #: src/features/routes/LanguageSection.tsx:66
@@ -1482,7 +1486,7 @@ msgstr ""
 
 #. placeholder {0}: index + 1
 #: src/features/listen/ListenPage.tsx:162
-#: src/features/speak/SpeakPage.tsx:172
+#: src/features/speak/SpeakPage.tsx:184
 msgid "Remove choice {0}"
 msgstr ""
 
@@ -1547,7 +1551,7 @@ msgid "Result"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:262
-#: src/features/speak/SpeakPage.tsx:235
+#: src/features/speak/SpeakPage.tsx:247
 msgid "Results"
 msgstr ""
 
@@ -1562,7 +1566,7 @@ msgid "Route {route}, key {0}."
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:151
-#: src/features/speak/SpeakPage.tsx:160
+#: src/features/speak/SpeakPage.tsx:172
 msgid "Route or service"
 msgstr ""
 
@@ -1607,7 +1611,7 @@ msgstr ""
 
 #. placeholder {0}: index + 1
 #: src/features/listen/ListenPage.tsx:151
-#: src/features/speak/SpeakPage.tsx:160
+#: src/features/speak/SpeakPage.tsx:172
 msgid "Service or route {0}"
 msgstr ""
 
@@ -1618,7 +1622,7 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:65
+#: src/features/speak/SpeakOptions.tsx:78
 msgid "Services that can't follow this speak without it, and the result says so."
 msgstr ""
 
@@ -1703,12 +1707,12 @@ msgstr ""
 
 #: src/app/nav.ts:41
 #: src/features/activity/ActivityPage.tsx:104
-#: src/features/speak/SpeakPage.tsx:43
-#: src/features/speak/SpeakPage.tsx:265
+#: src/features/speak/SpeakPage.tsx:46
+#: src/features/speak/SpeakPage.tsx:277
 msgid "Speak"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:226
+#: src/features/speak/SpeakPage.tsx:238
 msgid "Speak it"
 msgstr ""
 
@@ -1716,7 +1720,7 @@ msgstr ""
 msgid "Speak:"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:226
+#: src/features/speak/SpeakPage.tsx:238
 msgid "Speaking"
 msgstr ""
 
@@ -1737,8 +1741,18 @@ msgstr ""
 msgid "Speech to text"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:47
+#: src/features/speak/SpeakOptions.tsx:60
 msgid "Speed"
+msgstr ""
+
+#. placeholder {0}: languageName(result.routing.language)
+#: src/features/speak/SpeakResult.tsx:99
+msgid "Spoken as {0}, found from the text or the route's default."
+msgstr ""
+
+#. placeholder {0}: languageName(result.routing.language)
+#: src/features/speak/SpeakResult.tsx:97
+msgid "Spoken as {0}."
 msgstr ""
 
 #: src/features/home/HomePage.tsx:44
@@ -1795,7 +1809,7 @@ msgstr ""
 msgid "Text copied"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:96
+#: src/features/speak/SpeakPage.tsx:108
 msgid "Text to speak"
 msgstr ""
 
@@ -2067,7 +2081,7 @@ msgstr ""
 msgid "This service has no free test"
 msgstr ""
 
-#: src/features/speak/VoicePicker.tsx:65
+#: src/features/speak/VoicePicker.tsx:80
 msgid "This service lists no voices. Type the name of a voice it has."
 msgstr ""
 
@@ -2129,7 +2143,7 @@ msgstr ""
 msgid "Try again, or choose a file instead."
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:107
+#: src/features/speak/SpeakPage.tsx:119
 msgid "Try an example:"
 msgstr ""
 
@@ -2162,15 +2176,15 @@ msgstr ""
 msgid "Type a sentence, pick a voice and hear it in a few seconds."
 msgstr ""
 
-#: src/features/speak/VoicePicker.tsx:66
+#: src/features/speak/VoicePicker.tsx:81
 msgid "Type a voice name."
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:266
+#: src/features/speak/SpeakPage.tsx:278
 msgid "Type something and hear it. A route picks the service for you and switches to a backup if the first one is busy."
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:103
+#: src/features/speak/SpeakPage.tsx:115
 msgid "Type something to speak."
 msgstr ""
 
@@ -2218,7 +2232,7 @@ msgstr ""
 msgid "Use the admin password of this gateway."
 msgstr ""
 
-#: src/features/speak/SpeakResult.tsx:95
+#: src/features/speak/SpeakResult.tsx:107
 msgid "Use this in your own app"
 msgstr ""
 
@@ -2231,8 +2245,8 @@ msgid "Variable"
 msgstr ""
 
 #: src/features/routes/RoutesPage.tsx:535
-#: src/features/speak/VoicePicker.tsx:61
-#: src/features/speak/VoicePicker.tsx:70
+#: src/features/speak/VoicePicker.tsx:76
+#: src/features/speak/VoicePicker.tsx:85
 msgid "Voice"
 msgstr ""
 
@@ -2245,7 +2259,12 @@ msgstr ""
 msgid "Voice name"
 msgstr ""
 
+#: src/features/speak/VoicePicker.tsx:37
+msgid "Voice name, a voice on each service"
+msgstr ""
+
 #: src/features/routes/RoutesPage.tsx:497
+#: src/features/speak/VoicePicker.tsx:38
 msgid "Voice names"
 msgstr ""
 
@@ -2274,11 +2293,11 @@ msgstr ""
 msgid "Wait {wait} seconds, then try again."
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:39
+#: src/features/speak/SpeakOptions.tsx:55
 msgid "WAV (works with every service)"
 msgstr ""
 
-#: src/features/speak/SpeakOptions.tsx:36
+#: src/features/speak/SpeakOptions.tsx:47
 msgid "WAV works with every service. Others only where the service makes them."
 msgstr ""
 
@@ -2290,7 +2309,7 @@ msgstr ""
 msgid "What happened"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:93
+#: src/features/speak/SpeakPage.tsx:105
 msgid "What should it say?"
 msgstr ""
 
@@ -2339,11 +2358,11 @@ msgid "Which service"
 msgstr ""
 
 #: src/features/listen/ListenPage.tsx:129
-#: src/features/speak/SpeakPage.tsx:127
+#: src/features/speak/SpeakPage.tsx:139
 msgid "Which services?"
 msgstr ""
 
-#: src/features/speak/SpeakPage.tsx:127
+#: src/features/speak/SpeakPage.tsx:139
 msgid "Which voice?"
 msgstr ""
 
@@ -2356,7 +2375,7 @@ msgid "Who can use the gateway"
 msgstr ""
 
 #: src/features/home/ConnectApp.tsx:83
-#: src/features/speak/SpeakResult.tsx:97
+#: src/features/speak/SpeakResult.tsx:109
 msgid "With curl"
 msgstr ""
 

@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { gateway, resetAdmin } from '../../test/gateway';
+import { encodeWav } from '../../audio/wav';
+import { admin, gateway, resetAdmin } from '../../test/gateway';
 import { renderAt } from '../../test/render';
 
 beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
@@ -85,6 +86,61 @@ describe('Speak', () => {
     expect(
       screen.getByText(
         /Groq could not answer with canopylabs\/orpheus-v1-english: it had a problem of its own. \(2 tries\)/,
+      ),
+    ).toBeVisible();
+  });
+
+  it('offers voice names first, only the file types the route makes, and says the language', async () => {
+    admin.routes[1]!.formats = ['wav', 'mp3'];
+    gateway.use(
+      http.get('*/admin/api/playground/voices', () =>
+        HttpResponse.json({
+          object: 'list',
+          data: [
+            {
+              target: 'groq/canopylabs/orpheus-v1-english',
+              voices: [{ id: 'troy', name: 'Troy', languages: ['en'] }],
+            },
+          ],
+          aliases: ['narrator'],
+        }),
+      ),
+      http.post(
+        '*/admin/api/playground/speech',
+        () =>
+          new HttpResponse(encodeWav(new Float32Array(24_000), 24_000), {
+            headers: {
+              'content-type': 'audio/wav',
+              'x-speakmux-provider': 'groq',
+              'x-speakmux-language': 'hi',
+            },
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt('/speak');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Narrator'),
+    );
+    await user.click(screen.getByRole('button', { name: /Voice/ }));
+    const voices = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(voices[0]).toMatch(/^Narrator/);
+    expect(voices[1]).toMatch(/^Troy/);
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'More options' }));
+    await user.click(screen.getByRole('button', { name: /File type/ }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'WAV (works with every service)',
+      'MP3',
+    ]);
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Speak it' }));
+    const results = await screen.findByRole('region', { name: 'Results' });
+    expect(
+      await within(results).findByText(
+        "Spoken as Hindi, found from the text or the route's default.",
       ),
     ).toBeVisible();
   });
