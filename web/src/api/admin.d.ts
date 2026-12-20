@@ -968,6 +968,12 @@ export interface components {
             display_name?: string | null;
             /** @description Whether the route moves on to the next target after a failure. */
             fallback: boolean;
+            /**
+             * @description The speech formats it can answer in, such as `wav` and `mp3`: those
+             *     of its services together. Empty when a service of it lists none, so
+             *     any may be asked for, and for speech to text.
+             */
+            formats: string[];
             /** @description Whether a target that keeps failing rests for a while. */
             health: boolean;
             /** @description `stt` for speech to text, `tts` for text to speech. */
@@ -1059,6 +1065,12 @@ export interface components {
         };
         /** @description A model a service serves directly. */
         ServiceModel: {
+            /**
+             * @description The speech formats it can answer in, such as `wav` and `mp3`.
+             *     Empty when its service lists none, so any may be asked for, and for
+             *     speech to text.
+             */
+            formats: string[];
             /** @description The model, or a note in its place when it may be a secret. */
             id: string;
             /** @description `stt` for speech to text, `tts` for text to speech. */

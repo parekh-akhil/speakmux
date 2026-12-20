@@ -43,4 +43,23 @@ impl Chain {
             .collect();
         names_with_a_voice(&self.settings.voices, &targets)
     }
+
+    /// The speech formats a text-to-speech chain can answer in: those its
+    /// targets' models list as their `output_formats`, together, sorted,
+    /// each once. Empty when a target's model lists none, because then any
+    /// format may be asked of it, and for a speech-to-text chain.
+    #[must_use]
+    pub fn speech_formats(&self) -> Vec<&str> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Vec::new();
+        };
+        let mut formats = BTreeSet::new();
+        for written in steps.iter().flat_map(|step| &step.written) {
+            if written.limits.output_formats.is_empty() {
+                return Vec::new();
+            }
+            formats.extend(written.limits.output_formats.iter().map(String::as_str));
+        }
+        formats.into_iter().collect()
+    }
 }

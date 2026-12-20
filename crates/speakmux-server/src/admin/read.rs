@@ -164,6 +164,10 @@ pub struct ServiceModel {
     pub id: String,
     /// `stt` for speech to text, `tts` for text to speech.
     pub side: &'static str,
+    /// The speech formats it can answer in, such as `wav` and `mp3`.
+    /// Empty when its service lists none, so any may be asked for, and for
+    /// speech to text.
+    pub formats: Vec<String>,
 }
 
 /// The services of the configuration.
@@ -209,9 +213,12 @@ pub(crate) async fn services(
                     ChainKind::ALL
                         .into_iter()
                         .filter(|kind| direct.get(*kind).is_some())
-                        .map(move |kind| ServiceModel {
-                            id: shown(model).to_owned(),
-                            side: kind.name(),
+                        .filter_map(move |kind| {
+                            Some(ServiceModel {
+                                id: shown(model).to_owned(),
+                                side: kind.name(),
+                                formats: formats(direct.get(kind)?),
+                            })
                         })
                 })
                 .collect();
@@ -300,6 +307,10 @@ pub struct Route {
     /// The route that runs a request in each language, by language code.
     /// Changed in the file only.
     pub languages: BTreeMap<String, String>,
+    /// The speech formats it can answer in, such as `wav` and `mp3`: those
+    /// of its services together. Empty when a service of it lists none, so
+    /// any may be asked for, and for speech to text.
+    pub formats: Vec<String>,
 }
 
 /// One step of a route.
@@ -351,10 +362,20 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
                     .iter()
                     .map(|(code, route)| (code.to_owned(), route.clone()))
                     .collect(),
+                formats: state.chain(name).map(formats).unwrap_or_default(),
             })
         })
         .collect();
     Json(routes)
+}
+
+/// The speech formats of `chain`, as [`Chain::speech_formats`] gives them.
+fn formats(chain: &Chain) -> Vec<String> {
+    chain
+        .speech_formats()
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The health of the targets of every route.

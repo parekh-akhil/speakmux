@@ -2213,7 +2213,8 @@
           "retry",
           "fallback",
           "health",
-          "languages"
+          "languages",
+          "formats"
         ],
         "properties": {
           "deadline_ms": {
@@ -2246,6 +2247,13 @@
           "fallback": {
             "type": "boolean",
             "description": "Whether the route moves on to the next target after a failure."
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The speech formats it can answer in, such as `wav` and `mp3`: those\nof its services together. Empty when a service of it lists none, so\nany may be asked for, and for speech to text."
           },
           "health": {
             "type": "boolean",
@@ -2454,9 +2462,17 @@
         "description": "A model a service serves directly.",
         "required": [
           "id",
-          "side"
+          "side",
+          "formats"
         ],
         "properties": {
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The speech formats it can answer in, such as `wav` and `mp3`.\nEmpty when its service lists none, so any may be asked for, and for\nspeech to text."
+          },
           "id": {
             "type": "string",
             "description": "The model, or a note in its place when it may be a secret."

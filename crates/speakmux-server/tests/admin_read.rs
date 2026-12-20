@@ -99,8 +99,8 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "test": null,
             }],
             "models": [
-                { "id": "voice-model", "side": "tts" },
-                { "id": STT_MODEL, "side": "stt" },
+                { "id": "voice-model", "side": "tts", "formats": [] },
+                { "id": STT_MODEL, "side": "stt", "formats": [] },
             ],
         }])
     );
@@ -129,10 +129,51 @@ async fn the_routes_give_their_steps_and_switches() {
             "retry": false,
             "fallback": true,
             "health": true,
+            "default_voice": null,
+            "default_language": null,
+            "languages": {},
+            "formats": [],
         })
     );
     assert_eq!(routes[1]["name"], "speak");
     assert_eq!(routes[1]["display_name"], Value::Null);
+    admin.server.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_speech_route_and_model_give_the_formats_their_service_makes() {
+    let provider = replaying("stt_sync").await;
+    // Nothing is called: the formats come from the service's own list.
+    let extra = format!(
+        "[providers.deepgram]\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\n\
+         [chains.deepgram-voice]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
+         [[chains.deepgram-voice.steps]]\ntargets = [\"deepgram/aura-2\"]\n"
+    );
+    let (admin, browser) = signed_in(&provider, &extra).await;
+    let made = json!(["flac", "mp3", "opus", "pcm", "wav"]);
+
+    let routes = read(&admin, &browser, "/routes").await;
+    let route = routes
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|route| route["name"] == "deepgram-voice")
+        .unwrap();
+    assert_eq!(route["formats"], made);
+    let services = read(&admin, &browser, "/services").await;
+    let deepgram = services
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|service| service["name"] == "deepgram")
+        .unwrap();
+    let aura = deepgram["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|model| model["id"] == "aura-2")
+        .unwrap();
+    assert_eq!(aura["formats"], made);
     admin.server.stop().await.unwrap();
 }
 
