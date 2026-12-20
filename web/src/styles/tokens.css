@@ -1,0 +1,291 @@
+/*
+ * The design tokens of speakmux: every colour, shadow, radius, font and
+ * timing the page uses. Components never write a raw value; they use these
+ * through the Tailwind theme in app.css.
+ *
+ * The light set is the default. The dark set applies when the root element
+ * has data-theme="dark", or data-theme="auto" and the device prefers dark.
+ * The values come from the design mockup in docs/frontend-design/.
+ */
+
+:root {
+  /* Surfaces and text */
+  --sm-page: #f3f5fa;
+  --sm-page-top: #f5f7fb;
+  --sm-page-bottom: #eef1f8;
+  --sm-panel: #ffffff;
+  --sm-subtle: #f7f8fc;
+  --sm-hover: #f1f3f9;
+  --sm-text: #1b1f2e;
+  --sm-text-2: #4e5569;
+  --sm-text-muted: #5e6479;
+  --sm-nav-text: #3a4156;
+  --sm-link: #2f51d6;
+  --sm-link-strong: #2443b8;
+  --sm-border: #d6dbe8;
+  --sm-field-border: #80879c;
+  --sm-field-focus: #3d63f2;
+  --sm-hairline: #edf0f6;
+  --sm-dashed: #8a91a6;
+  --sm-skeleton: #e9ecf4;
+  --sm-skeleton-shine: #f5f6fa;
+  --sm-focus: #c26a00;
+
+  /* The one blue of every main button */
+  --sm-primary-from: #4868f0;
+  --sm-primary-to: #3d63f2;
+  --sm-primary-hover-from: #3a5ce6;
+  --sm-primary-hover-to: #2f51d6;
+  --sm-primary-border: #3558e0;
+  --sm-on-primary: #ffffff;
+  --sm-primary-glow: rgb(61 99 242 / 0.55);
+  --sm-accent-soft: #eaf0ff;
+
+  /* States */
+  --sm-ok: #156e48;
+  --sm-ok-soft: #e2f5eb;
+  --sm-warn: #7a4a00;
+  --sm-warn-soft: #fff1d6;
+  --sm-bad: #a3241a;
+  --sm-bad-soft: #fde7e5;
+  --sm-danger: #b3261e;
+  --sm-danger-soft: #fdecea;
+
+  /* Areas: each page has its colour on its menu icon and header */
+  --sm-home: #3d63f2;
+  --sm-home-soft: #eaf0ff;
+  --sm-home-ink: #2443b8;
+  --sm-speak: #f2664b;
+  --sm-speak-soft: #ffede8;
+  --sm-speak-ink: #a8361f;
+  --sm-listen: #12a3a3;
+  --sm-listen-soft: #e0f5f4;
+  --sm-listen-ink: #0b6b6b;
+  --sm-activity: #6a5ae0;
+  --sm-activity-soft: #efedff;
+  --sm-activity-ink: #4b3cc0;
+  --sm-usage: #7cb518;
+  --sm-usage-soft: #eef7dc;
+  --sm-usage-ink: #4a6e0c;
+  --sm-services: #22a06b;
+  --sm-services-soft: #e2f5eb;
+  --sm-services-ink: #156e48;
+  --sm-routes: #f0a020;
+  --sm-routes-soft: #fff3dc;
+  --sm-routes-ink: #7a4a00;
+  --sm-health: #e64980;
+  --sm-health-soft: #fde7ef;
+  --sm-health-ink: #a3214f;
+
+  /* Services: each one's letter badge */
+  --sm-groq: #a84300;
+  --sm-groq-soft: #ffe6d6;
+  --sm-gemini: #5236c2;
+  --sm-gemini-soft: #eee9ff;
+  --sm-deepgram: #1c5da8;
+  --sm-deepgram-soft: #dff1ff;
+  --sm-other: #3a4156;
+  --sm-other-soft: #eef1f7;
+
+  /* The dark band of a hero header */
+  --sm-hero-from: #2a3050;
+  --sm-hero-to: #1b1f2e;
+  --sm-hero-text-2: #c9cedc;
+
+  /* Depth */
+  --sm-hl: inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --sm-rim: 0 0 0 1px rgb(23 27 45 / 0.04);
+  --sm-e1:
+    0 1px 1px rgb(23 27 45 / 0.04), 0 3px 8px -2px rgb(23 27 45 / 0.06),
+    0 14px 30px -10px rgb(23 27 45 / 0.14);
+  --sm-e2:
+    0 2px 4px rgb(23 27 45 / 0.05), 0 10px 20px -6px rgb(23 27 45 / 0.12),
+    0 26px 48px -12px rgb(23 27 45 / 0.22);
+  --sm-e3:
+    0 4px 10px rgb(23 27 45 / 0.08), 0 22px 44px -10px rgb(23 27 45 / 0.24),
+    0 44px 80px -20px rgb(23 27 45 / 0.3);
+  --sm-well: inset 0 2px 4px rgb(23 27 45 / 0.07), inset 0 0 0 1px rgb(23 27 45 / 0.05);
+
+  /* Shape, type and motion */
+  --sm-radius-panel: 24px;
+  --sm-radius-header: 30px;
+  --sm-radius-field: 14px;
+  --sm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sm-font-text:
+    'Figtree Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Gujarati Variable', system-ui,
+    'Segoe UI', sans-serif;
+  --sm-font-heading:
+    'Gabarito Variable', 'Figtree Variable', 'Noto Sans Devanagari Variable',
+    'Noto Sans Gujarati Variable', system-ui, sans-serif;
+  --sm-font-code: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
+
+  color-scheme: light;
+}
+
+/* The dark set. Written twice: once for a chosen dark theme, once for Auto
+   on a device that prefers dark. A test holds the two copies equal. */
+:root[data-theme='dark'] {
+  --sm-page: #0e111c;
+  --sm-page-top: #121626;
+  --sm-page-bottom: #0e111c;
+  --sm-panel: #191d2e;
+  --sm-subtle: #212536;
+  --sm-hover: #212636;
+  --sm-text: #dee1ec;
+  --sm-text-2: #b1b5c4;
+  --sm-text-muted: #a3a8b8;
+  --sm-nav-text: #bcc1d2;
+  --sm-link: #9fb0ef;
+  --sm-link-strong: #b6c3f4;
+  --sm-border: #3a4052;
+  --sm-field-border: #737c96;
+  --sm-field-focus: #839bf7;
+  --sm-hairline: #2b3040;
+  --sm-dashed: #7d86a0;
+  --sm-skeleton: #212636;
+  --sm-skeleton-shine: #2a3042;
+  --sm-focus: #f2a33a;
+  --sm-primary-from: #4868f0;
+  --sm-primary-to: #3d63f2;
+  --sm-primary-hover-from: #3a5ce6;
+  --sm-primary-hover-to: #2f51d6;
+  --sm-primary-border: #3558e0;
+  --sm-on-primary: #ffffff;
+  --sm-primary-glow: rgb(61 99 242 / 0.45);
+  --sm-accent-soft: #1c2845;
+  --sm-ok: #a6f2d2;
+  --sm-ok-soft: #21362b;
+  --sm-warn: #ffd799;
+  --sm-warn-soft: #45371c;
+  --sm-bad: #f2aba6;
+  --sm-bad-soft: #451f1c;
+  --sm-danger: #f2aaa6;
+  --sm-danger-soft: #362321;
+  --sm-home: #5a7cf6;
+  --sm-home-soft: #1c2645;
+  --sm-home-ink: #a6baf2;
+  --sm-speak: #f2664b;
+  --sm-speak-soft: #45251c;
+  --sm-speak-ink: #ffb8a6;
+  --sm-listen: #12a3a3;
+  --sm-listen-soft: #1c4543;
+  --sm-listen-ink: #8fe3e0;
+  --sm-activity: #6a5ae0;
+  --sm-activity-soft: #232136;
+  --sm-activity-ink: #aea6f2;
+  --sm-usage: #7cb518;
+  --sm-usage-soft: #37451c;
+  --sm-usage-ink: #c8ec8a;
+  --sm-services: #22a06b;
+  --sm-services-soft: #21362b;
+  --sm-services-ink: #a6f2d2;
+  --sm-routes: #f0a020;
+  --sm-routes-soft: #45371c;
+  --sm-routes-ink: #ffd399;
+  --sm-health: #e64980;
+  --sm-health-soft: #451c2b;
+  --sm-health-ink: #f7a6c3;
+  --sm-groq: #ffc299;
+  --sm-groq-soft: #452c1c;
+  --sm-gemini: #b5a6f2;
+  --sm-gemini-soft: #251c45;
+  --sm-deepgram: #a6c9f2;
+  --sm-deepgram-soft: #1c3345;
+  --sm-other: #bcc1d2;
+  --sm-other-soft: #212836;
+  --sm-hero-from: #3c4466;
+  --sm-hero-to: #2e3552;
+  --sm-hero-text-2: #c9cedc;
+  --sm-hl: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --sm-rim: 0 0 0 1px rgb(255 255 255 / 0.05);
+  --sm-e1: 0 1px 1px rgb(0 0 0 / 0.35), 0 12px 28px -10px rgb(0 0 0 / 0.65);
+  --sm-e2: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 48px -12px rgb(0 0 0 / 0.75);
+  --sm-e3: 0 6px 14px rgb(0 0 0 / 0.45), 0 40px 80px -20px rgb(0 0 0 / 0.85);
+  --sm-well: inset 0 2px 5px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.03);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    --sm-page: #0e111c;
+    --sm-page-top: #121626;
+    --sm-page-bottom: #0e111c;
+    --sm-panel: #191d2e;
+    --sm-subtle: #212536;
+    --sm-hover: #212636;
+    --sm-text: #dee1ec;
+    --sm-text-2: #b1b5c4;
+    --sm-text-muted: #a3a8b8;
+    --sm-nav-text: #bcc1d2;
+    --sm-link: #9fb0ef;
+    --sm-link-strong: #b6c3f4;
+    --sm-border: #3a4052;
+    --sm-field-border: #737c96;
+    --sm-field-focus: #839bf7;
+    --sm-hairline: #2b3040;
+    --sm-dashed: #7d86a0;
+    --sm-skeleton: #212636;
+    --sm-skeleton-shine: #2a3042;
+    --sm-focus: #f2a33a;
+    --sm-primary-from: #4868f0;
+    --sm-primary-to: #3d63f2;
+    --sm-primary-hover-from: #3a5ce6;
+    --sm-primary-hover-to: #2f51d6;
+    --sm-primary-border: #3558e0;
+    --sm-on-primary: #ffffff;
+    --sm-primary-glow: rgb(61 99 242 / 0.45);
+    --sm-accent-soft: #1c2845;
+    --sm-ok: #a6f2d2;
+    --sm-ok-soft: #21362b;
+    --sm-warn: #ffd799;
+    --sm-warn-soft: #45371c;
+    --sm-bad: #f2aba6;
+    --sm-bad-soft: #451f1c;
+    --sm-danger: #f2aaa6;
+    --sm-danger-soft: #362321;
+    --sm-home: #5a7cf6;
+    --sm-home-soft: #1c2645;
+    --sm-home-ink: #a6baf2;
+    --sm-speak: #f2664b;
+    --sm-speak-soft: #45251c;
+    --sm-speak-ink: #ffb8a6;
+    --sm-listen: #12a3a3;
+    --sm-listen-soft: #1c4543;
+    --sm-listen-ink: #8fe3e0;
+    --sm-activity: #6a5ae0;
+    --sm-activity-soft: #232136;
+    --sm-activity-ink: #aea6f2;
+    --sm-usage: #7cb518;
+    --sm-usage-soft: #37451c;
+    --sm-usage-ink: #c8ec8a;
+    --sm-services: #22a06b;
+    --sm-services-soft: #21362b;
+    --sm-services-ink: #a6f2d2;
+    --sm-routes: #f0a020;
+    --sm-routes-soft: #45371c;
+    --sm-routes-ink: #ffd399;
+    --sm-health: #e64980;
+    --sm-health-soft: #451c2b;
+    --sm-health-ink: #f7a6c3;
+    --sm-groq: #ffc299;
+    --sm-groq-soft: #452c1c;
+    --sm-gemini: #b5a6f2;
+    --sm-gemini-soft: #251c45;
+    --sm-deepgram: #a6c9f2;
+    --sm-deepgram-soft: #1c3345;
+    --sm-other: #bcc1d2;
+    --sm-other-soft: #212836;
+    --sm-hero-from: #3c4466;
+    --sm-hero-to: #2e3552;
+    --sm-hero-text-2: #c9cedc;
+    --sm-hl: inset 0 1px 0 rgb(255 255 255 / 0.07);
+    --sm-rim: 0 0 0 1px rgb(255 255 255 / 0.05);
+    --sm-e1: 0 1px 1px rgb(0 0 0 / 0.35), 0 12px 28px -10px rgb(0 0 0 / 0.65);
+    --sm-e2: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 48px -12px rgb(0 0 0 / 0.75);
+    --sm-e3: 0 6px 14px rgb(0 0 0 / 0.45), 0 40px 80px -20px rgb(0 0 0 / 0.85);
+    --sm-well: inset 0 2px 5px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.03);
+
+    color-scheme: dark;
+  }
+}

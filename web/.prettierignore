@@ -1,3 +1,9 @@
 dist
 coverage
 package-lock.json
+src/routeTree.gen.ts
+src/i18n/locales
+storybook-static
+test-results
+playwright-report
+e2e/__screenshots__

@@ -1,0 +1,101 @@
+/** One result of Speak: the player, what happened, and how to do it from an app. */
+import { Trans, useLingui } from '@lingui/react/macro';
+import type { SpeechRequest } from '../../api/gateway';
+import { serviceName } from '../../api/names';
+import { took } from '../../i18n/format';
+import { CodeBlock } from '../../ui/CodeBlock';
+import { Disclosure } from '../../ui/Disclosure';
+import { Skeleton } from '../../ui/Skeleton';
+import { ServiceBadge } from '../../ui/ServiceBadge';
+import { Player } from '../shared/Player';
+import { RequestError } from '../shared/RequestError';
+import { WhatHappened } from '../shared/WhatHappened';
+import { speechSnippet } from './snippet';
+import type { RunState } from './useSpeakRun';
+
+const EXTENSIONS: Record<string, string> = {
+  pcm: 'pcm',
+  mp3: 'mp3',
+  flac: 'flac',
+  ogg: 'ogg',
+  opus: 'opus',
+};
+
+export function SpeakResult({
+  request,
+  state,
+  showTitle,
+}: {
+  request: SpeechRequest;
+  state: RunState;
+  showTitle: boolean;
+}) {
+  const { t } = useLingui();
+  const title = (
+    <div className="flex items-center gap-3">
+      <ServiceBadge entry={request.model} />
+      <div className="flex min-w-0 flex-col">
+        <h3 className="m-0 truncate text-lg">{request.model}</h3>
+        <span className="text-sm text-text-2">
+          <Trans>Voice {request.voice}</Trans>
+        </span>
+      </div>
+    </div>
+  );
+  if (state.status === 'pending') {
+    return (
+      <article
+        aria-busy="true"
+        aria-label={t`Speaking with ${request.model}`}
+        className="flex flex-col gap-4"
+      >
+        {showTitle ? title : null}
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-14 rounded-full" />
+          <Skeleton className="h-10 flex-1" />
+        </div>
+        <Skeleton className="h-5 w-2/3" />
+      </article>
+    );
+  }
+  if (state.status === 'error') {
+    return (
+      <article className="flex flex-col gap-4">
+        {showTitle ? title : null}
+        <RequestError error={state.error} />
+      </article>
+    );
+  }
+  const { result, duration } = state;
+  const answered = result.routing.provider ? serviceName(result.routing.provider) : request.model;
+  const extension = EXTENSIONS[request.format ?? 'wav'] ?? 'wav';
+  return (
+    <article className="sm-reveal flex flex-col gap-4">
+      {showTitle ? title : null}
+      <Player
+        area="speak"
+        audio={result.audio}
+        name={t`speech from ${answered}`}
+        duration={duration}
+        fileName={`speakmux-${answered.toLowerCase()}.${extension}`}
+      />
+      {result.routing.latencyMs !== null ? (
+        <p className="sr-only">
+          <Trans>
+            Ready. {answered} answered in {took(result.routing.latencyMs)}.
+          </Trans>
+        </p>
+      ) : null}
+      <WhatHappened
+        routing={result.routing}
+        ignoredNames={{ instructions: t`How to say it`, language: t`Language` }}
+      />
+      <Disclosure title={<Trans>Use this in your own app</Trans>}>
+        <CodeBlock
+          label={t`With curl`}
+          code={speechSnippet(window.location.origin, request.model, request.voice, request.input)}
+        />
+      </Disclosure>
+    </article>
+  );
+}

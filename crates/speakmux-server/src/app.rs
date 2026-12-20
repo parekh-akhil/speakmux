@@ -18,11 +18,13 @@ use crate::auth::{Door, GatewayKeys, require_key};
 use crate::body::{MAX_DRAIN_TIME, limit_length, read_whole, set_aside, unread};
 use crate::error::{ApiError, Code};
 use crate::headers;
+use crate::host::{Gate, same_machine};
 use crate::log::log_request;
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
 use crate::voices::{VOICES, voices};
+use crate::web;
 
 /// The path of the health check, which needs no key.
 pub const HEALTH: &str = "/health";
@@ -164,6 +166,12 @@ impl std::fmt::Debug for AppState {
 /// gets 404 and a method its route does not answer 405, both in the OpenAI
 /// error shape, and what comes of the body is thrown away.
 ///
+/// While authentication is off, every request but `/health` must name this
+/// computer as its host and must not be a browser's request from another
+/// site. A `GET` of a path outside `/v1` that the web page has, or that a
+/// browser opens, is answered by the page ([`web`](crate::web)) and needs no
+/// key.
+///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),
 /// `GET /v1/models` and `GET /v1/models/{model}`
@@ -183,7 +191,7 @@ pub fn app(state: AppState) -> Router {
         .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
     let mut router = with_body
         .merge(without_body)
-        .fallback(not_found)
+        .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn_with_state(state.clone(), limit_length));
     if let Some(keys) = &state.0.keys {
@@ -192,6 +200,11 @@ pub fn app(state: AppState) -> Router {
             drain_time: state.drain_time(),
         };
         router = router.layer(middleware::from_fn_with_state(door, require_key));
+    } else {
+        let gate = Gate {
+            drain_time: state.drain_time(),
+        };
+        router = router.layer(middleware::from_fn_with_state(gate, same_machine));
     }
     router
         .layer(middleware::map_response(headers::always))
@@ -201,6 +214,15 @@ pub fn app(state: AppState) -> Router {
 
 async fn health() -> Json<Value> {
     Json(json!({ "status": "ok" }))
+}
+
+/// A request no route has: the web page's, or 404 in the OpenAI shape.
+async fn fallback(State(state): State<AppState>, request: Request) -> Response {
+    if web::is_page(&request) {
+        web::answer(&request)
+    } else {
+        not_found(State(state), request).await
+    }
 }
 
 async fn not_found(State(state): State<AppState>, request: Request) -> Response {

@@ -1,0 +1,279 @@
+/**
+ * The client of the gateway's public API, the same one apps call: models,
+ * voices, speech and transcription. The page is served by the gateway, so
+ * every request goes to its own origin.
+ *
+ * A gateway key, when the page has one, is sent as `Authorization: Bearer`
+ * and nowhere else. It is never stored: the caller holds it in memory.
+ */
+import { parseRouting, type Routing } from './routing';
+
+/** A model a request may name: a route (chain) or a `provider/model`. */
+export interface Model {
+  /** What a request sends as `model`. */
+  id: string;
+  /** `speakmux` for a route, otherwise the provider entry. */
+  ownedBy: string;
+  /** Whether it is a route of the configuration. */
+  isRoute: boolean;
+  /** Whether it turns speech into text, text into speech, or both. */
+  kinds: ('stt' | 'tts')[];
+}
+
+/** A voice of a text-to-speech model. */
+export interface Voice {
+  id: string;
+  name: string;
+  languages: string[];
+}
+
+/** The voices of one target: the model itself, or one target of a route. */
+export interface VoiceGroup {
+  target: string;
+  voices: Voice[];
+}
+
+/** An error answer of the gateway, in the OpenAI shape, or a network failure. */
+export class GatewayError extends Error {
+  /** The HTTP status, or 0 when the gateway did not answer. */
+  readonly status: number;
+  /** The gateway's code, such as `invalid_api_key`, or `network` without an answer. */
+  readonly code: string;
+  /** The field the error is about, when the gateway names one. */
+  readonly param: string | null;
+  /** How the request was routed, when the answer says. */
+  readonly routing: Routing | null;
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    param: string | null = null,
+    routing: Routing | null = null,
+  ) {
+    super(message);
+    this.name = 'GatewayError';
+    this.status = status;
+    this.code = code;
+    this.param = param;
+    this.routing = routing;
+  }
+}
+
+/** Whether `error` says that the request needs a (different) gateway key. */
+export function needsKey(error: unknown): boolean {
+  return error instanceof GatewayError && error.code === 'invalid_api_key';
+}
+
+async function send(path: string, init: RequestInit, key: string | null): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (key !== null) {
+    headers.set('Authorization', `Bearer ${key}`);
+  }
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') {
+      throw cause;
+    }
+    throw new GatewayError(0, 'network', 'The gateway did not answer.');
+  }
+  if (!response.ok) {
+    throw await toError(response);
+  }
+  return response;
+}
+
+async function toError(response: Response): Promise<GatewayError> {
+  const routing = parseRouting(response.headers);
+  try {
+    const body = (await response.json()) as {
+      error?: { code?: unknown; message?: unknown; param?: unknown };
+    };
+    const error = body.error ?? {};
+    return new GatewayError(
+      response.status,
+      typeof error.code === 'string' ? error.code : 'unknown',
+      typeof error.message === 'string' ? error.message : response.statusText,
+      typeof error.param === 'string' ? error.param : null,
+      routing,
+    );
+  } catch {
+    return new GatewayError(response.status, 'unknown', response.statusText, null, routing);
+  }
+}
+
+/** Whether the gateway answers `/health`. */
+export async function health(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch('/health', { signal, cache: 'no-store' });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Every model a request may name, routes first. */
+export async function listModels(key: string | null, signal?: AbortSignal): Promise<Model[]> {
+  const response = await send('/v1/models', { signal }, key);
+  const body = (await response.json()) as {
+    data: { id: string; owned_by: string; speakmux?: { kinds?: string[] } }[];
+  };
+  return body.data.map((entry) => ({
+    id: entry.id,
+    ownedBy: entry.owned_by,
+    isRoute: entry.owned_by === 'speakmux' && !entry.id.includes('/'),
+    kinds: (entry.speakmux?.kinds ?? []).filter(
+      (kind): kind is 'stt' | 'tts' => kind === 'stt' || kind === 'tts',
+    ),
+  }));
+}
+
+/** The voices of the text-to-speech model `model`, one group per target. */
+export async function listVoices(
+  model: string,
+  key: string | null,
+  signal?: AbortSignal,
+): Promise<VoiceGroup[]> {
+  const query = new URLSearchParams({ model });
+  const response = await send(`/v1/audio/voices?${query.toString()}`, { signal }, key);
+  const body = (await response.json()) as {
+    data: (Voice | { target: string; voices: Voice[] })[];
+  };
+  const groups: VoiceGroup[] = [];
+  const direct: Voice[] = [];
+  for (const entry of body.data) {
+    if ('target' in entry) {
+      groups.push({ target: entry.target, voices: entry.voices.map(cleanVoice) });
+    } else {
+      direct.push(cleanVoice(entry));
+    }
+  }
+  return direct.length > 0 ? [{ target: model, voices: direct }] : groups;
+}
+
+function cleanVoice(voice: Voice): Voice {
+  return { id: voice.id, name: voice.name || voice.id, languages: voice.languages ?? [] };
+}
+
+/** What a speech request sends. */
+export interface SpeechRequest {
+  model: string;
+  input: string;
+  voice: string;
+  format?: string;
+  speed?: number;
+  instructions?: string;
+  language?: string;
+}
+
+/** Speech and how it was routed. */
+export interface SpeechResult {
+  audio: Blob;
+  routing: Routing;
+}
+
+/** Speaks `request` through the gateway. */
+export async function speak(
+  request: SpeechRequest,
+  key: string | null,
+  signal?: AbortSignal,
+): Promise<SpeechResult> {
+  const body: Record<string, unknown> = {
+    model: request.model,
+    input: request.input,
+    voice: request.voice,
+  };
+  if (request.format) body.response_format = request.format;
+  if (request.speed !== undefined && request.speed !== 1) body.speed = request.speed;
+  if (request.instructions) body.instructions = request.instructions;
+  if (request.language) body.language = request.language;
+  const response = await send(
+    '/v1/audio/speech',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    },
+    key,
+  );
+  return { audio: await response.blob(), routing: parseRouting(response.headers) };
+}
+
+/** A word with its time in the clip. */
+export interface Word {
+  word: string;
+  start: number;
+  end: number;
+}
+
+/** A transcript and how it was routed. */
+export interface TranscriptResult {
+  text: string;
+  /** The language the service gave, as it wrote it, or null. */
+  language: string | null;
+  /** The length of the clip in seconds, when the service said. */
+  duration: number | null;
+  words: Word[];
+  routing: Routing;
+}
+
+/** What a transcription request sends. */
+export interface TranscriptionRequest {
+  model: string;
+  file: Blob;
+  fileName: string;
+  language?: string;
+  prompt?: string;
+  words?: boolean;
+}
+
+/** Transcribes a clip through the gateway, asking for the language and timings. */
+export async function transcribe(
+  request: TranscriptionRequest,
+  key: string | null,
+  signal?: AbortSignal,
+): Promise<TranscriptResult> {
+  const form = new FormData();
+  form.append('file', request.file, request.fileName);
+  form.append('model', request.model);
+  form.append('response_format', 'verbose_json');
+  if (request.language) form.append('language', request.language);
+  if (request.prompt) form.append('prompt', request.prompt);
+  if (request.words) {
+    form.append('timestamp_granularities[]', 'word');
+  }
+  const response = await send(
+    '/v1/audio/transcriptions',
+    { method: 'POST', body: form, signal },
+    key,
+  );
+  const body = (await response.json()) as {
+    text?: unknown;
+    language?: unknown;
+    duration?: unknown;
+    words?: unknown;
+  };
+  return {
+    text: typeof body.text === 'string' ? body.text.trim() : '',
+    language: typeof body.language === 'string' ? body.language : null,
+    duration: typeof body.duration === 'number' ? body.duration : null,
+    words: Array.isArray(body.words) ? body.words.filter(isWord) : [],
+    routing: parseRouting(response.headers),
+  };
+}
+
+function isWord(value: unknown): value is Word {
+  if (typeof value !== 'object' || value === null) return false;
+  const word = value as Record<string, unknown>;
+  return (
+    typeof word.word === 'string' && typeof word.start === 'number' && typeof word.end === 'number'
+  );
+}

@@ -409,6 +409,16 @@ bare 431. Such an answer has no body and none of these headers, and is not in th
 | `WWW-Authenticate` | 401 | `Bearer` |
 | `Allow` | 405 | The methods the endpoint answers |
 | `Connection` | An answer given before the request body was read whole | `close`: the connection ends after this answer |
+| `Content-Security-Policy` | The web page | What the page may load and talk to: only its own origin |
+| `X-Content-Type-Options` | The web page | `nosniff` |
+| `Referrer-Policy` | The web page | `no-referrer` |
+| `Permissions-Policy` | The web page | The microphone for the page itself, and nothing else |
+| `Cross-Origin-Opener-Policy` | The web page | `same-origin` |
+| `Cross-Origin-Resource-Policy` | The web page | `same-origin` |
+| `Cache-Control` | The web page | A year for a file under `/assets/`, whose name holds its hash; `no-cache` for every other file |
+| `ETag` | The web page | A hash of the file. A request with a matching `If-None-Match` gets 304 |
+| `Content-Encoding` | The web page | `br` when the browser takes Brotli and the file has a Brotli copy |
+| `Vary` | The web page | `Accept-Encoding`, for a file with a Brotli copy |
 
 A request that fell back to a second provider has this header:
 
@@ -438,6 +448,24 @@ with open("testdata/audio/en-weather.wav", "rb") as audio:
 print(raw.headers["x-speakmux-attempts"])
 print(raw.parse().text)
 ```
+
+## The web page
+
+The gateway serves its web page, the playground, at `/`: open the address of `listen` in a browser,
+such as `http://127.0.0.1:8080`. A `GET` of a path outside `/v1` is the page's when the page has a
+file at that path, when the path is `/`, or when a browser asks for HTML, as it does when it opens a
+page. Every other request goes to the API, so a mistyped path of an API client still gets 404
+`not_found`. The page needs no key: it holds no secret, and when authentication is on it asks for a
+gateway key and keeps it only in that browser tab while the tab is open.
+
+A build without the web app, made without running `cargo xtask web` first or without the feature
+`web-ui`, answers `/` with a short page that says so. The API works the same either way.
+
+While authentication is off, which is allowed only on a loopback address, the gateway answers only
+requests that name this computer in `Host` (`localhost`, a name under `.localhost`, or a loopback
+address, with any port), and refuses a browser's request marked `Sec-Fetch-Site: cross-site`, both with
+403 `forbidden_host`. Without this, a web page of another site, open in a browser on the same computer,
+could use the gateway through DNS rebinding or a form. `GET /health` is not checked.
 
 ## Errors
 
@@ -486,6 +514,7 @@ ran when the language chose another. A `language` without the form of a code is 
 | `not_found` | 404 | `invalid_request_error` | No endpoint has this path | Check the base URL: it ends with `/v1` |
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
 | `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
+| `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
 
 A 4xx from the table can come from the request itself, before any provider is called, or from the
 targets. `X-Speakmux-Attempts` tells the two apart: it is empty for the first.

@@ -30,7 +30,10 @@
 //! - `GET /v1/audio/voices?model=` lists the voices of a text-to-speech
 //!   model and the voice aliases a request to it may name ([`voices`]).
 //! - Every request but `/health` needs a gateway key while authentication is on
-//!   ([`auth`]).
+//!   ([`auth`]), except the web page: a `GET` outside `/v1` that the page has
+//!   or that a browser opens ([`web`]). While authentication is off, a
+//!   request must name this computer as its host and must not come from a
+//!   page of another site (`host`).
 //! - A body over `max_request_bytes`, a path no endpoint has and a method
 //!   the endpoint of a path does not answer get error answers in the OpenAI
 //!   shape ([`error`]). A 429 or 503 carries `Retry-After` when a target of
@@ -64,6 +67,7 @@ pub mod auth;
 mod body;
 pub mod error;
 pub mod headers;
+mod host;
 mod listen;
 pub mod log;
 mod model;
@@ -73,6 +77,7 @@ mod start;
 pub mod stt;
 pub mod tts;
 pub mod voices;
+pub mod web;
 mod write_timeout;
 
 use std::fmt;

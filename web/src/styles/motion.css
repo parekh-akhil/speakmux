@@ -1,0 +1,135 @@
+/*
+ * Motion: one easing curve, no bounce. Everything here stops when the device
+ * asks for reduced motion; the last rule of this file says so for the whole
+ * page.
+ */
+
+@keyframes sm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes sm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sm-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes sm-wave {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes sm-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes sm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+@keyframes sm-dot {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.55);
+    opacity: 0.35;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Sections of a page ease in one after another. */
+.sm-stage > * {
+  animation: sm-rise 0.6s var(--sm-ease) backwards;
+}
+.sm-stage > *:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.sm-stage > *:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.sm-stage > *:nth-child(4) {
+  animation-delay: 0.21s;
+}
+.sm-stage > *:nth-child(n + 5) {
+  animation-delay: 0.28s;
+}
+
+.sm-reveal {
+  animation: sm-rise 0.45s var(--sm-ease) backwards;
+}
+
+.sm-pop {
+  animation: sm-pop 0.35s var(--sm-ease) backwards;
+}
+
+.sm-spin {
+  animation: sm-spin 0.8s linear infinite;
+}
+
+.sm-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--sm-skeleton) 25%,
+    var(--sm-skeleton-shine) 37%,
+    var(--sm-skeleton) 63%
+  );
+  background-size: 200% 100%;
+  animation: sm-shimmer 1.4s ease infinite;
+}
+
+.sm-wave {
+  transform-origin: center;
+  animation: sm-wave 0.75s ease-in-out infinite alternate;
+}
+
+.sm-ring {
+  animation: sm-ring 1.6s var(--sm-ease) infinite;
+}
+
+.sm-dots > span {
+  animation: sm-dot 1.2s ease-in-out infinite;
+}
+.sm-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.sm-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

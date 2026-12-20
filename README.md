@@ -87,6 +87,17 @@ Windows too.
 
    If `curl` ends with an error, `speech.wav` holds the error as text, not audio.
 
+To try it in a browser instead, build the web page into the gateway once. This needs
+[Node.js](https://nodejs.org) 22 or newer:
+
+```sh
+cargo xtask web
+cargo run -p speakmux -- serve
+```
+
+Then open `http://127.0.0.1:8080`, paste the gateway key when the page asks, and use **Speak** and
+**Listen**. The page keeps the key only while it is open.
+
 Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
 and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.
 
@@ -142,6 +153,10 @@ What works today:
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
+- **A web page to try it**, served by the gateway at its own address: **Speak** turns text into
+  speech and **Listen** turns a recording, a file or your microphone into text, each showing which
+  service answered and what was tried first. It works by keyboard and screen reader, in light and
+  dark, on a phone too. See [web/README.md](web/README.md).
 - **`speakmux check-config`**, which checks a configuration file and prints what it will do. See
   [docs/configuration.md](docs/configuration.md).
 
@@ -150,7 +165,7 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- The dashboard and the playground. `web/` holds only the toolchain and a minimal shell.
+- The dashboard and the settings pages. The web page has Speak and Listen only.
 - The usage log and cost estimates. The gateway writes a line for each request to standard error and
   keeps nothing.
 - Every other provider, and the local engines. A provider without a key cannot be configured.

@@ -33,6 +33,8 @@ pub enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Build the web page into web/dist, for the gateway to embed (needs Node.js and npm).
+    Web,
 }
 
 /// The repository this xtask was built from: the parent of the `xtask` crate.
@@ -80,6 +82,10 @@ where
     let result = match command {
         Command::CheckManifests => check_manifests(repo_root, out, load_tests),
         Command::GenProviders { check } => gen_providers(repo_root, check, out, err),
+        Command::Web => crate::web::build(repo_root, out, err).or_else(|error| {
+            writeln!(err, "npm could not be started: {error}")?;
+            Ok(false)
+        }),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

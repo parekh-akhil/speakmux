@@ -1,0 +1,163 @@
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+@import './motion.css';
+
+/*
+ * The Tailwind theme reads the tokens, so a class such as bg-panel or
+ * shadow-raised is the token and nothing else. Tailwind's own palette is
+ * switched off: a raw colour class does not exist here.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-page: var(--sm-page);
+  --color-panel: var(--sm-panel);
+  --color-subtle: var(--sm-subtle);
+  --color-hover: var(--sm-hover);
+  --color-text: var(--sm-text);
+  --color-text-2: var(--sm-text-2);
+  --color-muted: var(--sm-text-muted);
+  --color-nav: var(--sm-nav-text);
+  --color-link: var(--sm-link);
+  --color-link-strong: var(--sm-link-strong);
+  --color-border: var(--sm-border);
+  --color-field-border: var(--sm-field-border);
+  --color-field-focus: var(--sm-field-focus);
+  --color-hairline: var(--sm-hairline);
+  --color-dash: var(--sm-dashed);
+  --color-focus: var(--sm-focus);
+  --color-on-primary: var(--sm-on-primary);
+  --color-primary: var(--sm-primary-to);
+  --color-accent-soft: var(--sm-accent-soft);
+  --color-ok: var(--sm-ok);
+  --color-ok-soft: var(--sm-ok-soft);
+  --color-warn: var(--sm-warn);
+  --color-warn-soft: var(--sm-warn-soft);
+  --color-bad: var(--sm-bad);
+  --color-bad-soft: var(--sm-bad-soft);
+  --color-danger: var(--sm-danger);
+  --color-danger-soft: var(--sm-danger-soft);
+  --color-hero-text-2: var(--sm-hero-text-2);
+
+  --font-sans: var(--sm-font-text);
+  --font-heading: var(--sm-font-heading);
+  --font-mono: var(--sm-font-code);
+
+  --radius-panel: var(--sm-radius-panel);
+  --radius-header: var(--sm-radius-header);
+  --radius-field: var(--sm-radius-field);
+
+  --shadow-panel: var(--sm-hl), var(--sm-rim), var(--sm-e1);
+  --shadow-raised: var(--sm-hl), var(--sm-rim), var(--sm-e2);
+  --shadow-overlay: var(--sm-hl), var(--sm-rim), var(--sm-e3);
+  --shadow-well: var(--sm-well);
+
+  --ease-sm: var(--sm-ease);
+
+  --breakpoint-tablet: 761px;
+  --breakpoint-desktop: 1101px;
+}
+
+@layer base {
+  html {
+    background: var(--sm-page);
+    color: var(--sm-text);
+    font-family: var(--sm-font-text);
+    font-size: 100%;
+    line-height: 1.55;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: linear-gradient(180deg, var(--sm-page-top) 0%, var(--sm-page-bottom) 100%);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--sm-font-heading);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    font-weight: 700;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a {
+    color: var(--sm-link);
+  }
+
+  a:hover {
+    color: var(--sm-link-strong);
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--sm-font-code);
+  }
+
+  /* One focus ring for everything, never clipped by a rounded parent. */
+  :focus-visible,
+  [data-focus-visible] {
+    outline: 3px solid var(--sm-focus);
+    outline-offset: 2px;
+  }
+
+  /* React Aria adds this rule itself, as an inline style the page's policy
+     allows by its hash; it is here too so touch screens scroll the same if
+     that changes. */
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  /* Text in Devanagari or Gujarati script reads better a little larger. */
+  :lang(hi),
+  :lang(gu) {
+    line-height: 1.75;
+  }
+}
+
+/*
+ * An area sets --area, --area-soft and --area-ink for what is inside it: a
+ * page header, a menu icon. Classes use them as bg-(--area) and the like.
+ */
+@layer base {
+  .area-home {
+    --area: var(--sm-home);
+    --area-soft: var(--sm-home-soft);
+    --area-ink: var(--sm-home-ink);
+  }
+  .area-speak {
+    --area: var(--sm-speak);
+    --area-soft: var(--sm-speak-soft);
+    --area-ink: var(--sm-speak-ink);
+  }
+  .area-listen {
+    --area: var(--sm-listen);
+    --area-soft: var(--sm-listen-soft);
+    --area-ink: var(--sm-listen-ink);
+  }
+  .service-groq {
+    --service: var(--sm-groq);
+    --service-soft: var(--sm-groq-soft);
+  }
+  .service-gemini {
+    --service: var(--sm-gemini);
+    --service-soft: var(--sm-gemini-soft);
+  }
+  .service-deepgram {
+    --service: var(--sm-deepgram);
+    --service-soft: var(--sm-deepgram-soft);
+  }
+  .service-other {
+    --service: var(--sm-other);
+    --service-soft: var(--sm-other-soft);
+  }
+}

@@ -117,4 +117,60 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - run: npm run knip
       - run: npm run build
+      # The build extracts the messages and writes the route tree; both are
+      # committed, so a change here means someone forgot to commit them.
+      - name: Message catalogues and route tree are committed
+        run: git diff --exit-code -- src/i18n/locales src/routeTree.gen.ts
+      - run: npm run size
+      - run: npm run build-storybook
+
+  # The real gateway with the page built in, in front of a fake provider,
+  # driven by Playwright in Chromium, Firefox, WebKit and a phone, plus the
+  # screenshots and an axe check of every Storybook story. Playwright runs in
+  # its own image, so the browsers match the screenshots exactly.
+  web-e2e:
+    name: web-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npm run build-storybook
+        working-directory: web
+      - run: cargo build --release --locked -p speakmux
+      - name: Pages in four browsers, and the screenshots
+        run: >-
+          docker run --rm --network host -e CI=1
+          -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
+          npx playwright test
+      - name: Every Storybook story
+        run: >-
+          docker run --rm --network host -e CI=1
+          -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
+          npx playwright test --config playwright.stories.config.ts
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7

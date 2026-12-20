@@ -42,6 +42,7 @@ use subtle::{Choice, ConstantTimeEq};
 use crate::app::HEALTH;
 use crate::body::unread;
 use crate::error::{ApiError, Code};
+use crate::web::is_page;
 
 /// The message of a request without a valid key.
 const NO_VALID_KEY: &str =
@@ -142,7 +143,7 @@ pub(crate) struct Door {
 }
 
 /// The middleware that lets a request through only with one of the keys, or
-/// when it asks for `/health`. With authentication off the application
+/// when it asks for `/health` or the web page ([`crate::web`]). With authentication off the application
 /// does not have it. The body of a refused request is not read; what comes
 /// of it is thrown away as [`unread`] says, so that a client that sends its
 /// body first still sees the 401.
@@ -151,7 +152,7 @@ pub(crate) async fn require_key(
     request: Request,
     next: Next,
 ) -> Response {
-    if request.uri().path() == HEALTH {
+    if request.uri().path() == HEALTH || is_page(&request) {
         return next.run(request).await;
     }
     let mut values = request.headers().get_all(header::AUTHORIZATION).iter();

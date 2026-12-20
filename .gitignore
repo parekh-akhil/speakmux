@@ -8,4 +8,7 @@ secrets.toml
 .DS_Store
 
 /web/coverage
+/web/test-results
+/web/playwright-report
+/web/storybook-static
 __pycache__/
