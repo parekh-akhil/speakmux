@@ -16,6 +16,11 @@ use crate::key_terms;
 
 #[async_trait]
 impl SttProvider for Deepgram {
+    /// Checks the key with the list of projects ([`Deepgram::check_key`]).
+    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+        Some(Deepgram::check_key(self).await)
+    }
+
     /// Transcribes one clip.
     ///
     /// The clip goes up as the raw body, with its format's media type as

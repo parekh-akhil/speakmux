@@ -253,3 +253,35 @@ async fn a_clip_of_raw_pcm_is_refused_and_nothing_is_sent() {
     assert!(error.refusal().is_some());
     assert!(server.last_request().is_none());
 }
+
+/// A key check against a fake Deepgram that answers the list of projects
+/// with `status`.
+async fn key_check(status: u16) -> Result<(), speakmux_core::speech::ProviderError> {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .respond_with(ResponseTemplate::new(status).set_body_json(json!({ "projects": [] })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("key-abc.123_XYZ".to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1/", server.uri())).unwrap();
+    provider_at(base_url, context).check_key().await
+}
+
+#[tokio::test]
+async fn the_key_check_reads_the_list_of_projects_with_the_key() {
+    assert!(key_check(200).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_rejected_key_fails_the_check_as_a_key_error() {
+    for status in [401, 403] {
+        let error = key_check(status).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Auth, "{status}");
+    }
+}

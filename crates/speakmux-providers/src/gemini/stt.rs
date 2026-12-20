@@ -88,6 +88,11 @@ const WORD_TIMINGS: Mode = Mode {
 
 #[async_trait]
 impl SttProvider for Gemini {
+    /// Checks the key with the list of models ([`Gemini::check_key`]).
+    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+        Some(Gemini::check_key(self).await)
+    }
+
     /// Transcribes one clip.
     ///
     /// The body is `{"model", "store": false, "input": [{"type": "audio",

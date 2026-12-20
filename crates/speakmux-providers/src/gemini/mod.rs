@@ -46,6 +46,7 @@ const JSON: &str = "application/json";
 /// A provider that talks to the Gemini API.
 pub struct Gemini {
     interactions: Url,
+    models: Url,
     context: ProviderContext,
 }
 
@@ -82,13 +83,28 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> Gemini {
     let mut interactions = base_url.clone();
     let base = base_url.path().trim_end_matches('/');
     interactions.set_path(&format!("{base}/interactions"));
+    let mut models = base_url.clone();
+    models.set_path(&format!("{base}/models"));
     Gemini {
         interactions,
+        models,
         context,
     }
 }
 
 impl Gemini {
+    /// Checks the key with the list of models, `GET <base URL>/models`,
+    /// which costs nothing.
+    ///
+    /// # Errors
+    ///
+    /// The error of the call, as for a request of speech: of kind `Auth`
+    /// when Google rejected the key.
+    pub async fn check_key(&self) -> Result<(), ProviderError> {
+        let request = self.context.http.get(self.models.clone());
+        self.answer(request).await.map(|_| ())
+    }
+
     /// Sends `body`, a JSON document, to the Interactions endpoint with the
     /// key, and reads the whole answer.
     ///
@@ -99,15 +115,22 @@ impl Gemini {
     /// when no answer arrives or it cannot be read, and the error for its
     /// status when the answer is not a success.
     async fn send(&self, body: Vec<u8>) -> Result<Answer, ProviderError> {
-        let credential = self.context.credential.expose();
-        let key = upstream::header_value("", credential)?;
-        let response = self
+        let request = self
             .context
             .http
             .post(self.interactions.clone())
-            .header(KEY_HEADER, key)
             .header(CONTENT_TYPE, JSON)
-            .body(body)
+            .body(body);
+        self.answer(request).await
+    }
+
+    /// Sends `request` with the key in its header, never in the address,
+    /// and reads the whole answer; the errors are those of [`send`](Self::send).
+    async fn answer(&self, request: reqwest::RequestBuilder) -> Result<Answer, ProviderError> {
+        let credential = self.context.credential.expose();
+        let key = upstream::header_value("", credential)?;
+        let response = request
+            .header(KEY_HEADER, key)
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;

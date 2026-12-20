@@ -41,6 +41,7 @@ const AUTH_SCHEME: &str = "Token ";
 pub struct Deepgram {
     listen: Url,
     speak: Url,
+    projects: Url,
     context: ProviderContext,
 }
 
@@ -77,11 +78,24 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> Deepgram {
     Deepgram {
         listen: endpoint(&base_url, "listen"),
         speak: endpoint(&base_url, "speak"),
+        projects: endpoint(&base_url, "projects"),
         context,
     }
 }
 
 impl Deepgram {
+    /// Checks the key with the list of the key's projects,
+    /// `GET <base URL>/projects`, which costs nothing.
+    ///
+    /// # Errors
+    ///
+    /// The error of the call, as for a request of speech: of kind `Auth`
+    /// when Deepgram rejected the key.
+    pub async fn check_key(&self) -> Result<(), ProviderError> {
+        let request = self.context.http.get(self.projects.clone());
+        self.send(request).await.map(|_| ())
+    }
+
     /// Sends `request` with the key and reads the whole answer.
     ///
     /// # Errors
