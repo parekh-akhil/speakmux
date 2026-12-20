@@ -39,6 +39,7 @@ mod session;
 mod slow;
 mod state;
 mod usage;
+mod voice_settings;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -95,7 +96,7 @@ pub const PLAYGROUND_VOICES: &str = "/playground/voices";
         (name = "session", description = "Setup, sign-in and sign-out"),
         (name = "gateway", description = "What the page shows of the running gateway"),
         (name = "usage", description = "The speech requests the usage log keeps, and their sums"),
-        (name = "settings", description = "Changing the configuration: services, keys and routes, saved to the file and applied without a restart"),
+        (name = "settings", description = "Changing the configuration: services, keys, routes, voices and languages, saved to the file and applied without a restart"),
         (name = "access", description = "Access keys for apps: made, renamed, turned off and on, and deleted"),
     )
 )]
@@ -113,6 +114,7 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(read::status))
         .routes(routes!(read::services))
         .routes(routes!(read::routes))
+        .routes(routes!(voice_settings::voice_settings))
         .routes(routes!(read::health))
         .routes(routes!(read::problems))
         .routes(routes!(usage::activity))

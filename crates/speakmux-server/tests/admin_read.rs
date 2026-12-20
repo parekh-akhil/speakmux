@@ -99,8 +99,8 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "test": null,
             }],
             "models": [
-                { "id": "voice-model", "side": "tts" },
-                { "id": STT_MODEL, "side": "stt" },
+                { "id": "voice-model", "side": "tts", "formats": [], "segments": false },
+                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true },
             ],
         }])
     );
@@ -129,10 +129,68 @@ async fn the_routes_give_their_steps_and_switches() {
             "retry": false,
             "fallback": true,
             "health": true,
+            "default_voice": null,
+            "default_language": null,
+            "languages": {},
+            "formats": [],
+            "segments": true,
         })
     );
     assert_eq!(routes[1]["name"], "speak");
     assert_eq!(routes[1]["display_name"], Value::Null);
+    admin.server.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn routes_and_models_give_the_formats_and_timings_their_services_make() {
+    let provider = replaying("stt_sync").await;
+    // Nothing is called: the formats come from the service's own list.
+    let extra = format!(
+        "[providers.deepgram]\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\n\
+         [chains.deepgram-voice]\nkind = \"tts\"\ndeadline_ms = 1000\n\n\
+         [[chains.deepgram-voice.steps]]\ntargets = [\"deepgram/aura-2\"]\n\n\
+         [providers.gemini]\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\n\
+         [chains.gemini-listening]\nkind = \"stt\"\ndeadline_ms = 1000\n\n\
+         [[chains.gemini-listening.steps]]\ntargets = [\"gemini/gemini-3.5-transcribe\"]\n"
+    );
+    let (admin, browser) = signed_in(&provider, &extra).await;
+    let made = json!(["flac", "mp3", "opus", "pcm", "wav"]);
+
+    let routes = read(&admin, &browser, "/routes").await;
+    let route = routes
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|route| route["name"] == "deepgram-voice")
+        .unwrap();
+    assert_eq!(route["formats"], made);
+    assert_eq!(route["segments"], false);
+    // Gemini gives word timings and no segments.
+    let named = |name: &str| {
+        routes
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|route| route["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(named("gemini-listening")["segments"], false);
+    assert_eq!(named("listen")["segments"], true);
+    let services = read(&admin, &browser, "/services").await;
+    let deepgram = services
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|service| service["name"] == "deepgram")
+        .unwrap();
+    let aura = deepgram["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|model| model["id"] == "aura-2")
+        .unwrap();
+    assert_eq!(aura["formats"], made);
     admin.server.stop().await.unwrap();
 }
 

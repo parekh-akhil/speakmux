@@ -16,6 +16,11 @@ pub struct VoicesConfig {
     /// chain (see [`is_entry_name`](super::is_entry_name)). The name is looked
     /// up as written. Default none.
     pub aliases: BTreeMap<String, VoiceAlias>,
+    /// `[voices.display_names]`: the name the web page shows for an alias,
+    /// by the alias's name. Each is an alias of [`aliases`](Self::aliases),
+    /// and follows the rule for a `display_name`. Requests keep using the
+    /// alias's own name. Default none.
+    pub display_names: BTreeMap<String, String>,
 }
 
 impl Default for VoicesConfig {
@@ -23,6 +28,7 @@ impl Default for VoicesConfig {
         Self {
             enabled: true,
             aliases: BTreeMap::new(),
+            display_names: BTreeMap::new(),
         }
     }
 }
@@ -30,13 +36,14 @@ impl Default for VoicesConfig {
 impl VoicesConfig {
     /// Every field of `[voices]` that is a value of its own, in the order of
     /// the declaration: its name as the file writes it, and its value as the
-    /// file would write it. The aliases are tables of their own and are not
-    /// among them.
+    /// file would write it. The aliases and their display names are tables
+    /// of their own and are not among them.
     #[must_use]
     pub fn fields(&self) -> Vec<(&'static str, String)> {
         let Self {
             enabled,
             aliases: _,
+            display_names: _,
         } = self;
         vec![("enabled", enabled.to_string())]
     }

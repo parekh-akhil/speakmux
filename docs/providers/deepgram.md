@@ -7,14 +7,12 @@ reaches it through an adapter of its own, the kind `deepgram`.
 The base URL is `https://api.deepgram.com/v1`. It is fixed: an entry of the
 kind `deepgram` refuses a `base_url`.
 
-**No live call has been made yet.** The adapter is built from Deepgram's
-documentation, read on 2026-12-17 and 2026-12-18, and checked against
-hand-written answers only. Every capability in
-[PROVIDERS.md](../../PROVIDERS.md) is therefore `planned`. The live tests are
-written; see [Run the live tests](#run-the-live-tests). Their answers will be
-recorded and replayed in the test suite, and the capabilities that pass will
-change status then. Until that run, the field names and answer shapes on this
-page are Deepgram's documented ones, not observed ones.
+The adapter is built from Deepgram's documentation, read on 2026-12-17 and
+2026-12-18, and was checked against Deepgram itself on 2026-12-20: the 16
+live tests passed with recording on, and the test suite replays what they
+saved. The same day the OpenAI Python SDK passed 18 checks through a running
+gateway. [PROVIDERS.md](../../PROVIDERS.md) gives each capability's status;
+see [Run the live tests](#run-the-live-tests).
 
 ## Get a key
 
@@ -201,10 +199,10 @@ status:
 
 | Status | Deepgram's meaning | speakmux reports |
 | --- | --- | --- |
-| 401, 403 | Key missing, wrong or without access to the model | `provider_auth` |
+| 401 | Key missing or wrong | `provider_auth` |
 | 402, 429 | Out of credit, or too many requests | `provider_quota` |
 | 413 | Text or upload too large | `input_too_large` |
-| 400, 404 | Bad request, unknown model or project | `invalid_request` |
+| 400, 403, 404 | Bad request, a model the project has no access to or does not exist, unknown project | `invalid_request` |
 | 422 and any other | Among them an upload cut short | `provider_error` |
 
 A client gets the code and a fixed message, never Deepgram's text. The log has
@@ -250,16 +248,19 @@ cleaned with certainty, or that still holds a UUID other than a model's, is
 not saved and fails the test. A test checks every saved recording the same
 way on every run.
 
-### What the live run settles
+### What the live run settled
 
-The live run shows what Deepgram's documentation leaves open:
+The live run of 2026-12-20 showed what Deepgram's documentation leaves open:
 
-- The status of a model Deepgram does not have. The error test assumes a
-  400 (or a 404), which is `invalid_request`. Deepgram's errors page also gives 403 for
-  a model the key has no access to; a 403 is `provider_auth`, and the test
-  fails and says so, which would change how such a model is mapped.
-- That FLAC comes back as speakmux asks for it. Only the live-run script
-  checks this; no live test of the adapter does.
+- The status of a model Deepgram does not have: a 403, "Project does not have
+  access to the requested model". A 403 is therefore `invalid_request`, not
+  `provider_auth`: a wrong model name fails that request and leaves the key in
+  use for every other model.
+- The WAV file of a speech answer is streamed, so its two length fields hold
+  a placeholder, `0x7FFF0000` for the samples, not the length. speakmux reads
+  such a file to its end.
+- FLAC comes back as speakmux asks for it. Only the live-run script checks
+  this; no live test of the adapter does.
 
 The rate-limit answer, `error_quota`, is not provoked. It is built from
 Deepgram's documented 429 and says so in its note. It is written by the same

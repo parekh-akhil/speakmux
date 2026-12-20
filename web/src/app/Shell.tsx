@@ -1,31 +1,37 @@
 /**
  * The frame of every page: the menu, the main area and the messages that
- * concern the whole page. On a desktop the menu is a sidebar, on a tablet a
- * rail of icons, on a phone a bar at the top and a tab bar at the bottom.
+ * concern the whole page. On a desktop the menu is a sidebar, which can be
+ * collapsed to a rail of icons; on a tablet it is that rail, and on a phone a
+ * bar at the top and a tab bar at the bottom. The theme is at the top right.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useLingui } from '@lingui/react/macro';
 import { Trans } from '@lingui/react/macro';
-import { AudioLines, Menu } from 'lucide-react';
+import { AudioLines, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useHealth } from '../api/queries';
 import { Dialog } from '../ui/Dialog';
+import { IconButton } from '../ui/IconButton';
 import { Notice } from '../ui/Notice';
 import { MAIN_HEADING_ID } from '../ui/PageHeader';
 import { cn } from '../ui/cn';
 import { NAV } from './nav';
 import { SignOutButton, SignOutIconButton } from './SignOut';
-import { ThemeCycleButton, ThemeSwitch } from './ThemeSwitch';
+import { useSidebarCollapsed } from './sidebar';
+import { ThemeCycleButton } from './ThemeSwitch';
 
 export function Shell({ children }: { children: ReactNode }) {
   useFocusOnNavigation();
   return (
-    <div className="min-h-dvh tablet:grid tablet:grid-cols-[96px_minmax(0,1fr)] desktop:grid-cols-[272px_minmax(0,1fr)]">
+    <div className="min-h-dvh tablet:grid tablet:grid-cols-[96px_minmax(0,1fr)] wide:grid-cols-[272px_minmax(0,1fr)]">
       <SkipLink />
       <TopBar />
       <Sidebar />
       <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-6 px-4 pt-4 pb-28 tablet:px-[clamp(16px,3vw,40px)] tablet:pt-4 tablet:pb-16">
+        <div className="-mb-2 hidden justify-end tablet:flex">
+          <ThemeCycleButton />
+        </div>
         <GatewayBanner />
         <main id="main" className="sm-stage flex flex-col gap-6 outline-none" tabIndex={-1}>
           {children}
@@ -113,16 +119,24 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+const SIDEBAR_ID = 'sidebar';
+
 function Sidebar() {
   const { t, i18n } = useLingui();
   return (
-    <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] flex-col gap-4 self-start p-4 ps-4 tablet:flex desktop:ps-4">
-      <div className="flex h-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-panel bg-panel px-3 py-5 shadow-panel desktop:px-4">
-        <div className="hidden desktop:block">
-          <Brand />
-        </div>
-        <div className="desktop:hidden">
-          <Brand compact />
+    <aside
+      id={SIDEBAR_ID}
+      className="sticky top-4 hidden h-[calc(100dvh-2rem)] flex-col gap-4 self-start p-4 tablet:flex"
+    >
+      <div className="scrollbar-none flex h-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-panel bg-panel px-3 py-5 shadow-panel wide:px-4">
+        <div className="flex items-start justify-between gap-2 rail:flex-col rail:items-center">
+          <div className="hidden wide:block">
+            <Brand />
+          </div>
+          <div className="wide:hidden">
+            <Brand compact />
+          </div>
+          <CollapseButton />
         </div>
         <nav aria-label={t`Main`} className="flex flex-col gap-1">
           {NAV.map((item, index) => {
@@ -132,7 +146,7 @@ function Sidebar() {
             const group = previous ? i18n._(previous) : null;
             const heading =
               groupLabel !== null && groupLabel !== group ? (
-                <p className="mt-4 mb-1 hidden px-3 text-sm font-semibold text-text-2 desktop:block">
+                <p className="mt-4 mb-1 hidden px-3 text-sm font-semibold text-text-2 wide:block">
                   {groupLabel}
                 </p>
               ) : null;
@@ -145,7 +159,7 @@ function Sidebar() {
                   activeOptions={{ exact: item.to === '/' }}
                   className={cn(
                     `area-${item.area}`,
-                    'group flex min-h-12 items-center gap-3 rounded-2xl px-2.5 font-semibold text-nav no-underline transition-[background,color] duration-200 hover:bg-hover hover:text-text aria-[current=page]:bg-(--area-soft) aria-[current=page]:text-(--area-ink) max-desktop:justify-center',
+                    'group flex min-h-12 items-center gap-3 rounded-2xl px-2.5 font-semibold text-nav no-underline transition-[background,color] duration-200 hover:bg-hover hover:text-text aria-[current=page]:bg-(--area-soft) aria-[current=page]:text-(--area-ink) rail:justify-center',
                   )}
                 >
                   <span
@@ -154,25 +168,44 @@ function Sidebar() {
                   >
                     <Icon className="size-4.5" />
                   </span>
-                  <span className="max-desktop:sr-only">{label}</span>
+                  <span className="rail:sr-only">{label}</span>
                 </Link>
               </div>
             );
           })}
         </nav>
-        <div className="mt-auto hidden flex-col gap-2 desktop:flex">
-          <p className="mb-0 px-3 text-sm font-semibold text-text-2">
-            <Trans>Look</Trans>
-          </p>
-          <ThemeSwitch />
-          <SignOutButton />
-        </div>
-        <div className="mt-auto grid place-items-center gap-2 desktop:hidden">
-          <ThemeCycleButton />
-          <SignOutIconButton />
+        <div className="mt-auto flex flex-col gap-2 rail:items-center">
+          <div className="hidden wide:flex wide:flex-col">
+            <SignOutButton />
+          </div>
+          <div className="wide:hidden">
+            <SignOutIconButton />
+          </div>
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * Collapses the desktop sidebar to a rail of icons, or widens it again. The
+ * choice is kept for the next visit. A tablet always has the rail, so the
+ * button is on a desktop only.
+ */
+function CollapseButton() {
+  const { t } = useLingui();
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <IconButton
+      label={t`Full menu`}
+      aria-expanded={!collapsed}
+      aria-controls={SIDEBAR_ID}
+      onPress={() => setCollapsed(!collapsed)}
+      className="hidden desktop:inline-grid"
+    >
+      <Icon aria-hidden="true" className="size-5" />
+    </IconButton>
   );
 }
 
@@ -219,7 +252,7 @@ function TabBar() {
   );
 }
 
-/** The pages the tab bar has no room for, the theme and Sign out, in a sheet. */
+/** The pages the tab bar has no room for, and Sign out, in a sheet. */
 function MoreButton() {
   const { t, i18n } = useLingui();
   const [open, setOpen] = useState(false);
@@ -262,7 +295,6 @@ function MoreButton() {
                 })}
               </ul>
             </nav>
-            <ThemeSwitch />
             <SignOutButton />
           </div>
         )}

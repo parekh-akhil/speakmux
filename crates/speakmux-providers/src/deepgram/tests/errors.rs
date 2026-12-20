@@ -28,10 +28,15 @@ async fn error_for(status: u16) -> ProviderError {
 }
 
 #[tokio::test]
-async fn a_rejected_key_or_a_model_out_of_reach_is_an_auth_error() {
-    for status in [401, 403] {
-        assert_eq!(error_for(status).await.kind(), ErrorKind::Auth, "{status}");
-    }
+async fn a_rejected_key_is_an_auth_error() {
+    assert_eq!(error_for(401).await.kind(), ErrorKind::Auth);
+}
+
+/// Deepgram answers 403 for a model the project cannot use, and for one it
+/// does not have: the request is wrong, and the key still works for others.
+#[tokio::test]
+async fn a_model_out_of_reach_is_an_invalid_request() {
+    assert_eq!(error_for(403).await.kind(), ErrorKind::InvalidRequest);
 }
 
 #[tokio::test]

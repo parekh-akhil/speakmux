@@ -40,15 +40,24 @@ pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{direct_models, lists, manifest, models, price};
 pub use targets::{Targets, targets};
 
+/// Builds an adapter at a base URL.
+type BuildAt = fn(Url, ProviderContext) -> Result<Built, ProviderError>;
+
 /// How the adapter of a kind is built, which is also what the kind makes of
 /// a base URL.
 enum Builder {
     /// The adapter knows its address. An entry of the kind must not set a
-    /// base URL.
-    Fixed(fn(ProviderContext) -> Result<Built, ProviderError>),
+    /// base URL. The second function, when there is one, builds the adapter
+    /// at another address: only a build with the `fake-addresses` feature,
+    /// which the browser tests use and no release has, takes a base URL for
+    /// the kind and builds it there.
+    Fixed(
+        fn(ProviderContext) -> Result<Built, ProviderError>,
+        Option<BuildAt>,
+    ),
     /// The adapter is told its address. An entry of the kind must set a base
     /// URL.
-    AtBaseUrl(fn(Url, ProviderContext) -> Result<Built, ProviderError>),
+    AtBaseUrl(BuildAt),
 }
 
 /// Which sides a provider kind serves: what a chain may ask of a provider
@@ -96,19 +105,25 @@ const TABLE: &[Kind] = &[
         name: "deepgram",
         sides: Sides::BOTH,
         manifest: include_str!("deepgram/provider.toml"),
-        builder: Builder::Fixed(|context| Ok(Built::both(deepgram::provider(context)?))),
+        builder: Builder::Fixed(
+            |context| Ok(Built::both(deepgram::provider(context)?)),
+            Some(|base_url, context| Ok(Built::both(deepgram::provider_at(base_url, context)))),
+        ),
     },
     Kind {
         name: "gemini",
         sides: Sides::BOTH,
         manifest: include_str!("gemini/provider.toml"),
-        builder: Builder::Fixed(|context| Ok(Built::both(gemini::provider(context)?))),
+        builder: Builder::Fixed(
+            |context| Ok(Built::both(gemini::provider(context)?)),
+            Some(|base_url, context| Ok(Built::both(gemini::provider_at(base_url, context)))),
+        ),
     },
     Kind {
         name: "groq",
         sides: Sides::BOTH,
         manifest: include_str!("groq/provider.toml"),
-        builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?))),
+        builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?)), None),
     },
     // A server that speaks the OpenAI API may offer either side or both,
     // and which it does cannot be known without calling it. The kind is
@@ -260,9 +275,12 @@ impl<'a> Ready<'a> {
             return Err(unknown_kind(kind));
         };
         match (&found.builder, base_url) {
-            (Builder::Fixed(build), None) => Ok(Self::Fixed(*build)),
+            (Builder::Fixed(build, _), None) => Ok(Self::Fixed(*build)),
             (Builder::AtBaseUrl(build), Some(base_url)) => Ok(Self::AtBaseUrl(*build, base_url)),
-            (Builder::Fixed(_), Some(_)) => Err(RegistryError::new(
+            (Builder::Fixed(_, Some(at)), Some(base_url)) if cfg!(feature = "fake-addresses") => {
+                Ok(Self::AtBaseUrl(*at, base_url))
+            }
+            (Builder::Fixed(..), Some(_)) => Err(RegistryError::new(
                 RegistryErrorKind::BaseUrlNotAllowed,
                 format!(
                     "kind `{}` has a fixed address and takes no `base_url`",

@@ -16,7 +16,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 use serde::{Deserialize, Serialize};
-use speakmux_core::config::edit::{self, Change, RouteSwitch};
+use speakmux_core::config::edit::{self, Change, LanguageSwitch, RouteSwitch};
 use speakmux_core::config::{
     ConfigFiles, Current, FilesError, SecretRef, SecretsFile, WithSecrets, is_variable_name,
 };
@@ -151,6 +151,85 @@ pub enum ChangeBody {
         /// On or off.
         on: bool,
     },
+    /// Adds a voice alias with a voice for each target.
+    AddAlias {
+        /// Its name: lowercase letters, digits, `_` and `-`.
+        name: String,
+        /// The name the page shows.
+        display_name: Option<String>,
+        /// Its voices, at least one.
+        voices: Vec<AliasVoiceBody>,
+    },
+    /// Removes a voice alias. Refused while a route uses it as its default
+    /// voice.
+    RemoveAlias {
+        /// The alias.
+        name: String,
+    },
+    /// Renames a voice alias, and every route's default voice that names
+    /// it.
+    RenameAlias {
+        /// The alias.
+        from: String,
+        /// Its new name.
+        to: String,
+    },
+    /// Sets or removes an alias's voice for one target.
+    AliasVoice {
+        /// The alias.
+        alias: String,
+        /// `service` or `service/model`.
+        target: String,
+        /// The voice, or none to remove it.
+        voice: Option<String>,
+    },
+    /// Sets or removes the name the page shows for an alias.
+    AliasDisplayName {
+        /// The alias.
+        alias: String,
+        /// The name, or none to remove it.
+        display_name: Option<String>,
+    },
+    /// Sets or removes a speech route's default voice.
+    RouteVoice {
+        /// The route.
+        route: String,
+        /// An alias or a service's own voice, or none to remove it.
+        voice: Option<String>,
+    },
+    /// Sets or removes a speech route's default language.
+    RouteLanguage {
+        /// The route.
+        route: String,
+        /// A language code such as `hi` or `en-GB`, or none to remove it.
+        language: Option<String>,
+    },
+    /// Turns a switch of `[language]` on or off.
+    Language {
+        /// `detect` or `enforce`.
+        switch: LanguageSwitchName,
+        /// On or off.
+        on: bool,
+    },
+}
+
+/// The voice of a new alias for one target.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AliasVoiceBody {
+    /// `service` or `service/model`.
+    pub target: String,
+    /// The voice.
+    pub voice: String,
+}
+
+/// A switch of `[language]`.
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LanguageSwitchName {
+    /// Find the language of a text to speak from its script.
+    Detect,
+    /// Hold a model that lists its languages to them.
+    Enforce,
 }
 
 /// A switch of a route.
@@ -327,7 +406,7 @@ pub(crate) async fn save(
     let mut changes = Vec::with_capacity(body.changes.len());
     let mut wrote_secrets = false;
     for change in body.changes {
-        changes.push(change_of(
+        changes.extend(change_of(
             change,
             &mut secrets,
             &mut added,
@@ -627,14 +706,15 @@ async fn on_disk<T: Send + 'static>(
     }
 }
 
-/// The change of the core for `body`. A key pasted on the page goes into
-/// `secrets`, and every key added is noted in `added` with its service.
+/// The changes of the core for `body`: one, or two for an alias added with
+/// a display name. A key pasted on the page goes into `secrets`, and every
+/// key added is noted in `added` with its service.
 fn change_of(
     body: ChangeBody,
     secrets: &mut SecretsFile,
     added: &mut Vec<(String, String)>,
     wrote_secrets: &mut bool,
-) -> Result<Change, AdminError> {
+) -> Result<Vec<Change>, AdminError> {
     let mut key_of = |service: &str, key: KeyBody| -> Result<SecretRef, AdminError> {
         let reference = match key {
             KeyBody::Env(name) => env_ref(&name)?,
@@ -663,7 +743,7 @@ fn change_of(
         added.push((reference.to_string(), service.to_owned()));
         Ok(reference)
     };
-    Ok(match body {
+    Ok(vec![match body {
         ChangeBody::AddService {
             name,
             kind,
@@ -725,7 +805,59 @@ fn change_of(
             on,
         },
         ChangeBody::RequireKeys { on } => Change::RequireKeys { on },
-    })
+        ChangeBody::AddAlias {
+            name,
+            display_name,
+            voices,
+        } => {
+            let display_name = display_name.filter(|text| !text.trim().is_empty());
+            let voices = voices
+                .into_iter()
+                .map(|voice| (voice.target, voice.voice))
+                .collect();
+            let add = Change::AddAlias {
+                name: name.clone(),
+                voices,
+            };
+            return Ok(match display_name {
+                Some(display_name) => vec![
+                    add,
+                    Change::AliasDisplayName {
+                        alias: name,
+                        display_name: Some(display_name),
+                    },
+                ],
+                None => vec![add],
+            });
+        }
+        ChangeBody::RemoveAlias { name } => Change::RemoveAlias { name },
+        ChangeBody::RenameAlias { from, to } => Change::RenameAlias { from, to },
+        ChangeBody::AliasVoice {
+            alias,
+            target,
+            voice,
+        } => Change::AliasVoice {
+            alias,
+            target,
+            voice,
+        },
+        ChangeBody::AliasDisplayName {
+            alias,
+            display_name,
+        } => Change::AliasDisplayName {
+            alias,
+            display_name,
+        },
+        ChangeBody::RouteVoice { route, voice } => Change::RouteVoice { route, voice },
+        ChangeBody::RouteLanguage { route, language } => Change::RouteLanguage { route, language },
+        ChangeBody::Language { switch, on } => Change::Language {
+            switch: match switch {
+                LanguageSwitchName::Detect => LanguageSwitch::Detect,
+                LanguageSwitchName::Enforce => LanguageSwitch::Enforce,
+            },
+            on,
+        },
+    }])
 }
 
 /// A reference written `env:NAME` or `secret:NAME`.

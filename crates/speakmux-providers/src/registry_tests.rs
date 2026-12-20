@@ -46,7 +46,7 @@ fn every_kind_declares_the_sides_its_adapter_is_built_with() {
     assert!(!TABLE.is_empty());
     for kind in TABLE {
         let base_url = match kind.builder {
-            Builder::Fixed(_) => None,
+            Builder::Fixed(..) => None,
             Builder::AtBaseUrl(_) => Some(base_url()),
         };
 
@@ -100,17 +100,24 @@ fn check_reports_what_build_reports() {
             Some(&base_url),
             RegistryErrorKind::BaseUrlNotAllowed,
         ),
-        (
-            "deepgram",
-            Some(&base_url),
-            RegistryErrorKind::BaseUrlNotAllowed,
-        ),
-        (
-            "gemini",
-            Some(&base_url),
-            RegistryErrorKind::BaseUrlNotAllowed,
-        ),
     ];
+    #[cfg(not(feature = "fake-addresses"))]
+    let cases = [
+        cases.as_slice(),
+        &[
+            (
+                "deepgram",
+                Some(&base_url),
+                RegistryErrorKind::BaseUrlNotAllowed,
+            ),
+            (
+                "gemini",
+                Some(&base_url),
+                RegistryErrorKind::BaseUrlNotAllowed,
+            ),
+        ],
+    ]
+    .concat();
     for (kind, base_url, expected) in cases {
         let checked = check(kind, base_url).unwrap_err();
 
@@ -209,4 +216,20 @@ fn a_listed_model_has_its_price_and_a_user_model_has_none() {
     assert!(super::price("groq", ChainKind::Tts, "whisper-large-v3-turbo").is_none());
     assert!(super::price("openai_compatible", ChainKind::Stt, "whisper-small").is_none());
     assert!(super::price("no_such_kind", ChainKind::Stt, "whisper-small").is_none());
+}
+
+/// A build with `fake-addresses` builds Deepgram and Gemini at a base URL,
+/// for the browser tests' fake service; Groq still has a fixed address.
+#[cfg(feature = "fake-addresses")]
+#[test]
+fn a_fake_address_is_taken_by_deepgram_and_gemini_only_with_the_feature() {
+    let base_url = base_url();
+    for kind in ["deepgram", "gemini"] {
+        assert!(check(kind, Some(&base_url)).is_ok(), "{kind}");
+        assert!(build(kind, Some(&base_url), context()).is_ok(), "{kind}");
+    }
+    assert_eq!(
+        check("groq", Some(&base_url)).unwrap_err().kind(),
+        RegistryErrorKind::BaseUrlNotAllowed
+    );
 }

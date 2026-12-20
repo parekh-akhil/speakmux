@@ -163,7 +163,9 @@ jobs:
         working-directory: web
       - run: npm run build-storybook
         working-directory: web
-      - run: cargo build --release --locked -p speakmux
+      # fake-addresses lets the third test gateway send Deepgram and Gemini to
+      # the fake provider; no release is built with it.
+      - run: cargo build --release --locked -p speakmux --features fake-addresses
       - name: Pages in four browsers, and the screenshots
         run: >-
           docker run --rm --network host -e CI=1

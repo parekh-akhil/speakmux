@@ -16,11 +16,21 @@ export const DEFAULT_OPTIONS: Options = { format: 'wav', speed: 1, instructions:
 
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 
+const FORMATS = [
+  { id: 'mp3', label: 'MP3' },
+  { id: 'flac', label: 'FLAC' },
+  { id: 'ogg', label: 'OGG' },
+  { id: 'opus', label: 'Opus' },
+];
+
 export function SpeakOptions({
   value,
+  formats,
   onChange,
 }: {
   value: Options;
+  /** The formats the chosen models make, or null when any may be asked for. */
+  formats: string[] | null;
   onChange: (value: Options) => void;
 }) {
   const { t } = useLingui();
@@ -33,14 +43,17 @@ export function SpeakOptions({
             value={value.format}
             onChange={(format) => onChange({ ...value, format })}
             hint={
-              <Trans>WAV works with every service. Others only where the service makes them.</Trans>
+              formats === null ? (
+                <Trans>
+                  WAV works with every service. Others only where the service makes them.
+                </Trans>
+              ) : (
+                <Trans>Only the file types the chosen services make are listed.</Trans>
+              )
             }
             options={[
               { id: 'wav', label: t`WAV (works with every service)` },
-              { id: 'mp3', label: 'MP3' },
-              { id: 'flac', label: 'FLAC' },
-              { id: 'ogg', label: 'OGG' },
-              { id: 'opus', label: 'Opus' },
+              ...FORMATS.filter((format) => formats === null || formats.includes(format.id)),
             ]}
           />
           <Select

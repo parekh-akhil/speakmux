@@ -1,0 +1,12 @@
+{
+  "name": "error_quota",
+  "status": 429,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "error_quota.body",
+  "note": "Not captured: built from the 429 answer of Deepgram's errors page (https://developers.deepgram.com/docs/errors), its `err_code` and `err_msg` as given there and its `request_id` as zeros. Deepgram documents no retry-after header."
+}

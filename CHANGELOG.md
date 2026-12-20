@@ -8,12 +8,35 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 There is no release yet. The gateway runs from source and has three providers: Groq, Deepgram and
-Gemini. Only Groq has been checked against the provider itself; every capability of Deepgram and
-Gemini is `planned` until their live run. The web page has Speak, Listen, Activity, Usage, Services,
-Routes, Access keys and Health check, and changes services, keys and routes without a restart.
+Gemini, each checked against the provider itself. The web page has Speak, Listen, Activity, Usage,
+Services, Routes, Access keys and Health check, and changes services, keys and routes without a
+restart.
 
 ### Added
 
+- Voices and languages on the web page. **Routes** lists each voice alias with its voice on each
+  service, says where a route has a service with no voice for one, and adds, renames, names and
+  removes them; sets a speech route's default voice and language; and switches `[language]`
+  `detect` and `enforce`. `[voices.display_names]` gives an alias a name for the page.
+  `GET /admin/api/voices` reads them, and new changes of `POST /admin/api/config/changes` make
+  them.
+- Deepgram and Gemini on the web page: **Add a service** offers them and tests their keys with a
+  call that costs nothing (Deepgram's list of projects, Gemini's list of models). **Speak** lists
+  voice names first, then each service's voices with their languages, offers only the file types
+  the chosen routes make, and says which language a text was spoken in. **Listen** asks a route
+  that gives no timed segments, such as Gemini, for word timings instead, or for the text alone
+  with a prompt. The admin API gives the speech `formats` of each route and model and whether it
+  gives `segments`.
+- Deepgram's answer 403, which it gives for a model the project has no access to and for one it
+  does not have, is `invalid_request`, not `provider_auth`: a wrong model fails that request and the
+  key stays in use for every other model. Seen in the live run of 2026-12-20.
+- Deepgram and Gemini checked against the providers on 2026-12-20: their live tests passed with
+  recording on (Deepgram 16, Gemini 13), and the test suite replays the recorded answers, in
+  English, Hindi and Gujarati. What passed is `done` in `PROVIDERS.md`; Deepgram's speed and its
+  four speech formats, and Gemini's bare language codes and inline audio, among them.
+- Browser tests of Deepgram and Gemini against a fake service: a key test, speech and a
+  transcription each. The `fake-addresses` feature, which only these tests build with, lets those
+  two kinds take a `base_url`.
 - A guide to the web page, `docs/dashboard.md`, with the pictures the visual tests take, an
   accessibility statement and a checklist for testing with screen readers.
 - Release checks for the web page in CI: Lighthouse on every page, signed in, held to 95 in
@@ -256,6 +279,9 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 
 ### Changed
 
+- The sidebar of the web page shows no scrollbar, and on a desktop it collapses to its icons with
+  the button beside the name; the choice is kept in the browser and set before the page draws.
+  The theme button is at the top right of every page, in place of the switch in the sidebar.
 - The sample clips of Listen are about a third smaller: the silence at their ends is cut.
 - The wide tables of Usage scroll inside an area that the keyboard can reach.
 - With authentication on, a file that lists no gateway key is served: apps then need an access key
@@ -289,6 +315,8 @@ Routes, Access keys and Health check, and changes services, keys and routes with
 
 ### Fixed
 
+- **Stop recording** on Listen did nothing when clicked or tapped: the ring that pulses around it
+  was drawn over the button and took the press. Only the keyboard could stop a recording.
 - The JSON body of a speech request is read without making a tree of values of it. A body made of
   long lists of small objects or of numbers took 39 to 87 times its size in memory; it now takes
   at most about 6 times, which is also the most measured for any other shape, such as one long text

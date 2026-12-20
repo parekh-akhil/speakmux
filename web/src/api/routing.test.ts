@@ -43,6 +43,7 @@ describe('parseRouting', () => {
       more: 0,
       ignored: ['instructions', 'language'],
       cost: null,
+      language: null,
     });
   });
 

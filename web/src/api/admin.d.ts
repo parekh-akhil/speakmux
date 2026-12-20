@@ -381,6 +381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The voice aliases and the language settings. */
+        get: operations["voice_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -536,6 +553,33 @@ export interface components {
              */
             status: number;
         };
+        /** @description One voice alias: a name that stands for one voice of each service. */
+        AliasItem: {
+            /** @description The name the page shows, when the file gives one. */
+            display_name?: string | null;
+            /** @description Its name, which requests send as their voice. */
+            name: string;
+            /** @description Its voice for each target, a service before its models. */
+            voices: components["schemas"]["AliasVoice"][];
+        };
+        /** @description The voice of an alias for one target. */
+        AliasVoice: {
+            /** @description The voice for each language the file names, by language code. */
+            languages: {
+                [key: string]: string;
+            };
+            /** @description The target as the file writes it: `service` or `service/model`. */
+            target: string;
+            /** @description The voice for any language without one of its own. */
+            voice: string;
+        };
+        /** @description The voice of a new alias for one target. */
+        AliasVoiceBody: {
+            /** @description `service` or `service/model`. */
+            target: string;
+            /** @description The voice. */
+            voice: string;
+        };
         /** @description What a save, a reload or an undo applied. */
         Applied: {
             /** @description How many earlier versions Undo can go back to. */
@@ -629,6 +673,64 @@ export interface components {
             on: boolean;
             /** @enum {string} */
             op: "require_keys";
+        } | {
+            /** @description The name the page shows. */
+            display_name?: string | null;
+            /** @description Its name: lowercase letters, digits, `_` and `-`. */
+            name: string;
+            /** @enum {string} */
+            op: "add_alias";
+            /** @description Its voices, at least one. */
+            voices: components["schemas"]["AliasVoiceBody"][];
+        } | {
+            /** @description The alias. */
+            name: string;
+            /** @enum {string} */
+            op: "remove_alias";
+        } | {
+            /** @description The alias. */
+            from: string;
+            /** @enum {string} */
+            op: "rename_alias";
+            /** @description Its new name. */
+            to: string;
+        } | {
+            /** @description The alias. */
+            alias: string;
+            /** @enum {string} */
+            op: "alias_voice";
+            /** @description `service` or `service/model`. */
+            target: string;
+            /** @description The voice, or none to remove it. */
+            voice?: string | null;
+        } | {
+            /** @description The alias. */
+            alias: string;
+            /** @description The name, or none to remove it. */
+            display_name?: string | null;
+            /** @enum {string} */
+            op: "alias_display_name";
+        } | {
+            /** @enum {string} */
+            op: "route_voice";
+            /** @description The route. */
+            route: string;
+            /** @description An alias or a service's own voice, or none to remove it. */
+            voice?: string | null;
+        } | {
+            /** @description A language code such as `hi` or `en-GB`, or none to remove it. */
+            language?: string | null;
+            /** @enum {string} */
+            op: "route_language";
+            /** @description The route. */
+            route: string;
+        } | {
+            /** @description On or off. */
+            on: boolean;
+            /** @enum {string} */
+            op: "language";
+            /** @description `detect` or `enforce`. */
+            switch: components["schemas"]["LanguageSwitchName"];
         };
         /** @description A batch of changes, made in order, saved and applied together. */
         Changes: {
@@ -777,6 +879,30 @@ export interface components {
             /** @description Whether it serves text to speech. */
             tts: boolean;
         };
+        /** @description `[language]` and `[language.scripts]`. */
+        LanguageSettings: {
+            /** @description Whether the language of a text to speak is found from its script. */
+            detect: boolean;
+            /** @description Whether a model that lists its languages is held to them. */
+            enforce: boolean;
+            /**
+             * Format: int32
+             * @description The least share of letters, in percent, a script needs.
+             */
+            min_share_percent: number;
+            /**
+             * @description Each script detection looks for, with its language, by the script's
+             *     name.
+             */
+            scripts: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description A switch of `[language]`.
+         * @enum {string}
+         */
+        LanguageSwitchName: "detect" | "enforce";
         /** @description A key just made: the only answer that holds the key. */
         MadeKey: {
             /** @description The key, as made. */
@@ -828,18 +954,46 @@ export interface components {
              * @description The time one request may take over all steps, in milliseconds.
              */
             deadline_ms: number;
+            /**
+             * @description The language used when a request names none and none is found in its
+             *     text. Speech routes only.
+             */
+            default_language?: string | null;
+            /**
+             * @description The voice used when a request names none: an alias or a service's
+             *     own voice. Speech routes only.
+             */
+            default_voice?: string | null;
             /** @description The name the page shows, when the file gives one. */
             display_name?: string | null;
             /** @description Whether the route moves on to the next target after a failure. */
             fallback: boolean;
+            /**
+             * @description The speech formats it can answer in, such as `wav` and `mp3`: those
+             *     of its services together. Empty when a service of it lists none, so
+             *     any may be asked for, and for speech to text.
+             */
+            formats: string[];
             /** @description Whether a target that keeps failing rests for a while. */
             health: boolean;
             /** @description `stt` for speech to text, `tts` for text to speech. */
             kind: string;
+            /**
+             * @description The route that runs a request in each language, by language code.
+             *     Changed in the file only.
+             */
+            languages: {
+                [key: string]: string;
+            };
             /** @description The name of the chain, which requests name as their model. */
             name: string;
             /** @description Whether a failed target is called again. */
             retry: boolean;
+            /**
+             * @description Whether every service of a speech-to-text route gives a
+             *     transcription's timed segments. False for text to speech.
+             */
+            segments: boolean;
             /** @description The steps in the order they run. */
             steps: components["schemas"]["RouteStep"][];
         };
@@ -916,8 +1070,20 @@ export interface components {
         };
         /** @description A model a service serves directly. */
         ServiceModel: {
+            /**
+             * @description The speech formats it can answer in, such as `wav` and `mp3`.
+             *     Empty when its service lists none, so any may be asked for, and for
+             *     speech to text.
+             */
+            formats: string[];
             /** @description The model, or a note in its place when it may be a secret. */
             id: string;
+            /**
+             * @description Whether it gives a transcription's timed segments: false for a
+             *     speech-to-text model whose service says it gives none, and for text
+             *     to speech.
+             */
+            segments: boolean;
             /** @description `stt` for speech to text, `tts` for text to speech. */
             side: string;
         };
@@ -1107,6 +1273,18 @@ export interface components {
              * @description How many requests that answered have no known cost.
              */
             unpriced: number;
+        };
+        /** @description The voice and language settings of the configuration. */
+        VoiceSettings: {
+            /** @description The aliases, in the order of their names. */
+            aliases: components["schemas"]["AliasItem"][];
+            /**
+             * @description `enabled` of `[voices]`: whether a voice named like an alias is
+             *     replaced by the alias's voice for the service.
+             */
+            enabled: boolean;
+            /** @description `[language]`. */
+            language: components["schemas"]["LanguageSettings"];
         };
         /** @description One warning about the file. */
         WarningItem: {
@@ -1835,6 +2013,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    voice_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The voice aliases and the language settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettings"];
+                };
             };
         };
     };

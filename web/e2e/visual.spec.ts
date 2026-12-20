@@ -87,3 +87,21 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page).toHaveScreenshot(name);
   });
 }
+
+for (const scheme of ['light', 'dark'] as const) {
+  const name = `home-desktop-collapsed-${scheme}.png`;
+  test(name, async ({ page }) => {
+    await page.route('**/admin/api/usage?*', (route) => route.fulfill({ json: TODAY }));
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Full menu' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-sidebar', 'collapsed');
+    // Off the button, so its tooltip is not in the picture.
+    await page.mouse.move(640, 880);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page).toHaveScreenshot(name);
+  });
+}

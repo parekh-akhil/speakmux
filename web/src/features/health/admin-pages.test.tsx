@@ -15,7 +15,7 @@ describe('Services', () => {
     renderAt('/services');
     const card = await screen.findByRole('region', { name: 'Groq' });
     expect(within(card).getByText('GROQ_API_KEY')).toBeVisible();
-    expect(within(card).getByText('groq/whisper-large-v3-turbo')).toBeVisible();
+    expect(within(card).getByText('whisper-large-v3-turbo')).toBeVisible();
     expect(within(card).getByRole('heading', { name: 'Speaks with' })).toBeVisible();
   });
 

@@ -1,0 +1,12 @@
+{
+  "name": "stt_confidence",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "stt_confidence.body",
+  "note": "Edited after capture: `metadata.request_id`, `metadata.sha256` replaced with zeros, because they belong to the call that was made. Nothing else was changed."
+}

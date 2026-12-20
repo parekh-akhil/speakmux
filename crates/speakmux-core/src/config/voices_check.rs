@@ -10,7 +10,7 @@ use toml::Spanned;
 use super::chains::{known_provider, target};
 use super::error::Findings;
 use super::language_check::coded;
-use super::names::{entry_name, voice};
+use super::names::{display_name, entry_name, voice};
 use super::raw::{RawVoice, RawVoices};
 use super::{AliasTarget, ByLanguage, ConfigErrorKind, VoiceAlias, Voices, VoicesConfig};
 
@@ -32,6 +32,27 @@ pub(super) fn voices(
             .aliases
             .iter()
             .map(|(name, written)| (name.get_ref().clone(), alias(name, written, providers, out)))
+            .collect(),
+        display_names: raw
+            .display_names
+            .iter()
+            .filter_map(|(name, shown)| {
+                let known = raw
+                    .aliases
+                    .keys()
+                    .any(|alias| alias.get_ref() == name.get_ref());
+                if !known {
+                    out.push(
+                        name.span().start,
+                        ConfigErrorKind::UnknownAlias,
+                        "a key of `[voices.display_names]` must be the name of an alias of \
+                         `[voices.aliases]`"
+                            .to_owned(),
+                    );
+                }
+                let shown = display_name(Some(shown), out)?;
+                known.then(|| (name.get_ref().clone(), shown))
+            })
             .collect(),
     }
 }

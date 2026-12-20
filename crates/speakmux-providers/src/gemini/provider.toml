@@ -1,12 +1,15 @@
 # Gemini, through an adapter of its own: speech to text with
 # gemini-3.5-transcribe and speech with the two Gemini speech models, over the
-# Gemini API's Interactions endpoint. Nothing has been called live yet, so
-# every capability is "planned", except what the adapter refuses before
-# sending, and its note says what is built. The live tests are written
-# (live.rs). After their first run with recording on, the conformance tests
-# that replay the recordings are added and the statuses of what passed
-# change.
-
+# Gemini API's Interactions endpoint. The statuses below come from two live
+# runs on 2026-12-20.
+#
+# The live tests (live.rs) called Google with recording on, and all 13
+# passed, the three that show which form of a field Google takes among them;
+# the conformance tests replay what they saved. The OpenAI Python SDK called
+# Google through a running gateway, with the script in scripts/e2e, and its
+# 16 checks passed. A capability that passed in the live tests is "done", and
+# its note says whether the gateway run checked it too. What the adapter
+# refuses before sending is "unsupported".
 schema = 1
 id = "gemini"
 name = "Gemini API"
@@ -16,34 +19,34 @@ terms = "https://ai.google.dev/gemini-api/terms"
 auth = "header-key"
 
 [stt.capabilities]
-sync = { status = "planned", note = "Built: one clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Checked against hand-written answers only; no live call has been made, and Google's transcription page shows the Files API only." }
-language_hint = { status = "planned", note = "Built: the request's language is sent unchanged in transcription_config.language_codes. Google lists region tags such as hi-IN; whether a bare code such as hi is taken is to be seen on the live run." }
+sync = { status = "done", live_verified = "2026-12-20", note = "One clip in one request to POST /v1beta/interactions, inline in base64, with store set to false. Passed the live test with the English, Hindi and Gujarati clips, and the gateway run." }
+language_hint = { status = "done", live_verified = "2026-12-20", note = "The request's language is sent unchanged in transcription_config.language_codes. Google took the bare codes en, hi and gu: the live test and the gateway run passed with the English, Hindi and Gujarati clips, each in its own script." }
 language_detect = { status = "planned", note = "Gemini finds the language when none is sent, but its documentation shows no detected language in the answer, so none is returned." }
-prompt = { status = "planned", note = "Built: the prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. Google takes up to 1,000 terms; the terms are not counted, and a refusal of more is not a fallback. No live call has been made." }
-word_timestamps = { status = "planned", note = "Built: mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows (its API reference puts the field beside mode); words come from the word_info annotations. No live call has been made." }
+prompt = { status = "done", live_verified = "2026-12-20", note = "The prompt is split at commas and line ends, and the terms are sent as transcription_config.custom_vocabulary. Passed the live test and the gateway run with en-names.wav. Google says the terms cannot be combined with word timings, so a prompt with a request for words is refused before anything is sent. Google takes up to 1,000 terms; the terms are not counted, and a refusal of more is not a fallback." }
+word_timestamps = { status = "done", live_verified = "2026-12-20", note = "mode {type verbatim, timestamp_granularities [word]} inside transcription_config, as Google's transcription page shows; words come from the word_info annotations. Passed the live test and the gateway run with en-long.wav." }
 verbose = { status = "unsupported", note = "Gemini documents word timings and no segments, so a request for segments, alone or together with words, is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 confidence = { status = "planned", note = "Google's documentation shows no confidence in the answer, so none is returned." }
 max_clip = { status = "planned", note = "Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies." }
 
 [tts.capabilities]
-synthesis = { status = "planned", note = "Built: POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows (its API reference names the field structured_speech_config), store set to false; the audio is the base64 of the answer's last audio part. Checked against hand-written answers only; no live call has been made." }
-voices = { status = "planned", note = "Built: the 30 prebuilt voices of Google's speech page, read on 2026-12-18, fixed in code, for both speech models; a voice carries no language, which the model finds from the text. A voice not in the list is refused before anything is sent. No live call has been made." }
+synthesis = { status = "done", live_verified = "2026-12-20", note = "POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows, store set to false; the audio is the base64 of the answer's last audio part. Passed the live test on gemini-3.8-flash-tts with Kore, and the gateway run on gemini-3.8-flash-tts in English and Hindi and on the lite model in Gujarati." }
+voices = { status = "done", live_verified = "2026-12-20", note = "The 30 prebuilt voices of Google's speech page, read on 2026-12-18, fixed in code, for both speech models; a voice carries no language, which the model finds from the text. A voice not in the list is refused before anything is sent. The live test spoke with Kore and Vindemiatrix, the last listed voice; the gateway run listed them and spoke through an alias." }
 speed = { status = "unsupported", note = "Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent." }
-format_wav = { status = "planned", note = "Built: response_format audio/wav, which Google gives as RIFF, 24000 Hz, mono, 16-bit. No live call has been made." }
-format_pcm = { status = "planned", note = "Built: response_format audio/l16 with sample_rate, at 8000, 16000 or 24000 Hz, the rates Google's speech page shows; any other rate is refused before anything is sent. No live call has been made." }
+format_wav = { status = "done", live_verified = "2026-12-20", note = "response_format audio/wav: RIFF, 24000 Hz, mono, 16-bit. Passed the live test on both speech models in English, Hindi and Gujarati, and the gateway run." }
+format_pcm = { status = "done", live_verified = "2026-12-20", note = "response_format audio/l16 with sample_rate, at 8000, 16000 or 24000 Hz, the rates Google's speech page shows; any other rate is refused before anything is sent. Passed the live test at 24000 Hz on both speech models in English, Hindi and Gujarati, and the gateway run." }
 format_mp3 = { status = "unsupported", note = "Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent." }
 format_opus = { status = "unsupported", note = "Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent." }
 chunking = { status = "planned", note = "Google states no limit on the text, so no max_chars is set and the gateway does not split it." }
 
 [common.capabilities]
-error_mapping = { status = "planned", note = "Built from Google's errors page for the Interactions endpoint: 401 and 403 are auth errors, as is a 400 that names API_KEY_INVALID (the older endpoint's form); 402 and 429 quota; 413 too large; other 400, 404 and 422 invalid requests; the rest upstream errors. No live call has been made." }
-quota_detection = { status = "planned", note = "Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none." }
+error_mapping = { status = "done", live_verified = "2026-12-20", note = "Built from Google's errors page for the Interactions endpoint: 401 and 403 are auth errors, as is a 400 that names API_KEY_INVALID; 402 and 429 quota; 413 too large; other 400, 404 and 422 invalid requests; the rest upstream errors. Passed the live test: a key Google does not know got the 400 naming API_KEY_INVALID, inside a JSON array of one element, and a model it does not have got 404. Passed the gateway run for a rejected key: the chain went on to its next target." }
+quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from the error shape and the code rate_limit_exceeded of Google's errors page, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none." }
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "planned", note = "Google prices speech per million audio tokens, a unit the manifest has no field for yet; decided in milestone 5." }
-recorded_tests = { status = "planned", note = "No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call, project numbers and keys." }
-live_test = { status = "planned", note = "Written, one live_ test per capability, and three that show which form of a field Google takes; not run yet." }
+recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-20: the Hindi and Gujarati clips and sentences in hi/ and gu/, the lite speech model in lite/. error_quota is built from Google's documentation and says so in its note. A test checks every saved recording for ids of the call, project numbers and keys." }
+live_test = { status = "done", live_verified = "2026-12-20", note = "One live_ test per capability, and three that show which form of a field Google takes. All 13 passed on 2026-12-20 with recording on. The free tier allows few speech requests a day, so a second run on the same day can fail with 429." }
 docs_page = { status = "done" }
 
 # Languages are the codes of the table on
@@ -95,8 +98,8 @@ input_formats = ["wav", "mp3", "flac", "ogg", "opus", "webm", "m4a"]
 # model lacks the 29 languages listed last for the other.
 #
 # No max_chars: Google states no limit on the text. No price, as above.
-# output_formats is what the adapter asks Gemini for; no live call has
-# returned either yet.
+# output_formats is what the adapter asks Gemini for; both came back in the
+# live runs of 2026-12-20.
 
 [[models]]
 id = "gemini-3.8-flash-tts"

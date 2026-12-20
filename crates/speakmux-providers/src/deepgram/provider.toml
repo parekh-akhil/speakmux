@@ -1,9 +1,12 @@
 # Deepgram, through an adapter of its own: speech to text with Nova-3 and
-# speech with Aura-2, over Deepgram's REST API. Nothing has been called live
-# yet, so every capability is "planned" and its note says what is built. The
-# live tests are written (live.rs). After their first run with recording on,
-# the conformance tests that replay the recordings are added and the statuses
-# of what passed change.
+# speech with Aura-2, over Deepgram's REST API. The statuses below come from
+# two live runs on 2026-12-20.
+#
+# The live tests (live.rs) called Deepgram with recording on, and all 16
+# passed; the conformance tests replay what they saved. The OpenAI Python SDK
+# called Deepgram through a running gateway, with the script in scripts/e2e,
+# and its 18 checks passed. A capability that passed in the live tests is
+# "done", and its note says whether the gateway run checked it too.
 
 schema = 1
 id = "deepgram"
@@ -14,34 +17,34 @@ terms = "https://deepgram.com/terms"
 auth = "token"
 
 [stt.capabilities]
-sync = { status = "planned", note = "Built: one clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Checked against hand-written answers only; no live call has been made." }
-language_hint = { status = "planned", note = "Built: the request's language is sent as language=<code>, and no detection is asked for. No live call has been made." }
-language_detect = { status = "planned", note = "Built: a request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Deepgram detects 35 languages, Hindi among them and Gujarati not; for a language Nova-3 lacks it may fall back to an older model. No live call has been made." }
-prompt = { status = "planned", note = "Built: the prompt is split at commas and line ends, and each term is sent as a keyterm. Keyterm prompting is a paid add-on at Deepgram. Deepgram takes at most 500 tokens of terms per request; the terms are not counted, and a refusal of more is not a fallback. No live call has been made." }
-word_timestamps = { status = "planned", note = "Built: words come from the alternative's words, each as its punctuated_word. No live call has been made." }
-verbose = { status = "planned", note = "Built: utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. No live call has been made." }
-confidence = { status = "planned", note = "Built: the confidence of the first alternative, from 0 to 1. No live call has been made." }
+sync = { status = "done", live_verified = "2026-12-20", note = "One clip in one request to POST /v1/listen, the clip as the raw body, with smart_format=true. Passed the live test on nova-3 with the English clip, and the gateway run with the English, Hindi and Gujarati clips." }
+language_hint = { status = "done", live_verified = "2026-12-20", note = "The request's language is sent as language=<code>, and no detection is asked for. Passed the live test and the gateway run with the English, Hindi and Gujarati clips: each came back in its own script." }
+language_detect = { status = "done", live_verified = "2026-12-20", note = "A request without a language sends detect_language=true, and the transcript carries the channel's detected_language. Passed the live test and the gateway run with the English and Hindi clips. Deepgram detects 35 languages, Hindi among them and Gujarati not, so no Gujarati clip is sent without a language; for a language Nova-3 lacks it may fall back to an older model." }
+prompt = { status = "done", live_verified = "2026-12-20", note = "The prompt is split at commas and line ends, and each term is sent as a keyterm. Passed the live test and the gateway run with en-names.wav. Keyterm prompting is a paid add-on at Deepgram. Deepgram takes at most 500 tokens of terms per request; the terms are not counted, and a refusal of more is not a fallback." }
+word_timestamps = { status = "done", live_verified = "2026-12-20", note = "Words come from the alternative's words, each as its punctuated_word. Passed the live test and the gateway run with en-long.wav." }
+verbose = { status = "done", live_verified = "2026-12-20", note = "utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. Passed the live test and the gateway run with en-long.wav." }
+confidence = { status = "done", live_verified = "2026-12-20", note = "The confidence of the first alternative, from 0 to 1. Passed the live test with the English clip; the gateway run does not check it." }
 max_clip = { status = "planned", note = "Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies." }
 
 [tts.capabilities]
-synthesis = { status = "planned", note = "Built: POST /v1/speak with {\"text\": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Checked against hand-written answers only; no live call has been made." }
-voices = { status = "planned", note = "Built: the 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. No live call has been made." }
-speed = { status = "planned", note = "Built: a speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Deepgram says speed is not yet supported in all languages. No live call has been made." }
-format_wav = { status = "planned", note = "Built: encoding=linear16&container=wav, 24000 Hz by Deepgram's default. No live call has been made." }
-format_pcm = { status = "planned", note = "Built: encoding=linear16&container=none&sample_rate=<rate>, at 8000, 16000, 24000, 32000 or 48000 Hz; any other rate is refused before anything is sent. No live call has been made." }
-format_mp3 = { status = "planned", note = "Built: encoding=mp3, at Deepgram's fixed 22050 Hz. No live call has been made." }
-format_opus = { status = "planned", note = "Built: encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. No live call has been made." }
+synthesis = { status = "done", live_verified = "2026-12-20", note = "POST /v1/speak with {\"text\": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Passed the live test and the gateway run with thalia-en." }
+voices = { status = "done", live_verified = "2026-12-20", note = "The 90 Aura-2 voices of Deepgram's voices page, read on 2026-12-18, fixed in code, each with its language; no request is sent for the list. A voice not in the list is refused before anything is sent. The live test spoke with the first listed voice of each of the seven languages, and the gateway run listed them." }
+speed = { status = "done", live_verified = "2026-12-20", note = "A speed from 0.7 to 1.5 is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Passed the live test and the gateway run at 1.25 in English. Deepgram says speed is not yet supported in all languages." }
+format_wav = { status = "done", live_verified = "2026-12-20", note = "encoding=linear16&container=wav: 16-bit PCM, mono, 24000 Hz. Passed the live test and the gateway run. Deepgram streams the file, so its two length fields hold a placeholder (0x7FFF0000 for the samples), not the length." }
+format_pcm = { status = "done", live_verified = "2026-12-20", note = "encoding=linear16&container=none&sample_rate=<rate>, at 8000, 16000, 24000, 32000 or 48000 Hz; any other rate is refused before anything is sent. Passed the live test and the gateway run at 24000 Hz." }
+format_mp3 = { status = "done", live_verified = "2026-12-20", note = "encoding=mp3, at Deepgram's fixed 22050 Hz. Passed the live test and the gateway run." }
+format_opus = { status = "done", live_verified = "2026-12-20", note = "encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. Passed the live test and the gateway run." }
 chunking = { status = "planned", note = "The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram." }
 
 [common.capabilities]
-error_mapping = { status = "planned", note = "Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made." }
-quota_detection = { status = "planned", note = "Built: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none." }
+error_mapping = { status = "done", live_verified = "2026-12-20", note = "Built from Deepgram's errors page: 401 is an auth error, 402 and 429 quota, 413 too large, 400, 403 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. Passed the live test: a key Deepgram does not know got 401, and a model it does not have got 403, \"Project does not have access to the requested model\". Passed the gateway run for a rejected key: the chain went on to its next target." }
+quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none." }
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice." }
-recorded_tests = { status = "planned", note = "No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call." }
-live_test = { status = "planned", note = "Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it." }
+recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-20, with the Hindi and Gujarati clips in hi/ and gu/, except error_quota, which is built from Deepgram's documentation and says so in its note. A test checks every saved recording for ids of the call." }
+live_test = { status = "done", live_verified = "2026-12-20", note = "One live_ test per capability. All 16 passed on 2026-12-20 with recording on. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it, and it passed there." }
 docs_page = { status = "done" }
 
 # Languages are Nova-3's monolingual list on
@@ -78,8 +81,8 @@ price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-20", sou
 # https://developers.deepgram.com/docs/tts-models, read on 2026-12-18; each
 # voice speaks one. max_chars is the limit of
 # https://developers.deepgram.com/reference/text-to-speech/speak-request.
-# output_formats is what the adapter asks Deepgram for; no live call has
-# returned any of them yet. The price is from https://deepgram.com/pricing,
+# output_formats is what the adapter asks Deepgram for; each came back in the
+# live runs of 2026-12-20. The price is from https://deepgram.com/pricing,
 # read on 2026-12-18 and again on 2026-12-20: $0.030 per 1,000 characters.
 
 [[models]]

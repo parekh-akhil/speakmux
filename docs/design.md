@@ -485,11 +485,12 @@ The implementation plan should be written per milestone; each ends with CI green
    the providers' documentation and through the gateway end to end. Their capabilities stay
    `planned` until the live runs record real answers. [Plan](plans/2026-12-18-m3-deepgram-and-gemini.md),
    [decision record 0008](adr/0008-deepgram-and-gemini.md).
-4. The web app and the admin API, joined into one milestone and built in six stages, playground
+4. The web app and the admin API, joined into one milestone and built in seven stages, playground
    first: 4a the web foundation with the Speak and Listen playgrounds on the public API, 4b admin
    sign-in and reading the gateway, 4c the usage log and cost estimates, 4d changing settings
-   without a restart, 4e access keys for apps, 4f release quality.
-   [Plan](plans/2026-12-19-m4-web-app-and-admin-api.md),
+   without a restart, 4e access keys for apps, 4f release quality, 4g voices, languages, Deepgram
+   and Gemini on the page. [Plan](plans/2026-12-19-m4-web-app-and-admin-api.md),
+   [stage 4g](plans/2026-12-20-m4g-voices-languages-and-services.md),
    [decision record 0009](adr/0009-web-app-and-admin-api.md).
 5. (Joined into milestone 4.)
 6. The remaining cloud adapters, and the other vendors that use the OpenAI-compatible adapter.

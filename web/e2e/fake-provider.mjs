@@ -6,6 +6,11 @@
 // - POST /v1/audio/transcriptions answers a fixed English sentence.
 // - GET /v1/models answers an empty list, so a key test passes.
 // - Any request under /busy/ answers 429, so a route can fall back.
+// - Under /deepgram/v1/, Deepgram's API: POST listen answers the same
+//   sentence, POST speak the tone, GET projects an empty list.
+// - Under /gemini/v1beta/, Gemini's API: POST interactions answers the tone
+//   when the request asks for audio and the sentence otherwise, GET models
+//   an empty list.
 //
 // Run: node e2e/fake-provider.mjs [port]
 import { createServer } from 'node:http';
@@ -35,12 +40,88 @@ function tone(seconds = 1, rate = 24000) {
 }
 
 const SPEECH = tone();
+const SENTENCE = 'What is the weather in Mumbai today?';
+
+/** Answers `body` as JSON with `status`. */
+function json(response, body, status = 200) {
+  response.writeHead(status, { 'content-type': 'application/json' });
+  response.end(JSON.stringify(body));
+}
+
+/** Deepgram's answer to a transcription, as its documentation shows it. */
+function deepgramListened() {
+  const words = SENTENCE.split(' ').map((word, index) => ({
+    word: word.toLowerCase().replace(/[^a-z]/g, ''),
+    punctuated_word: word,
+    start: index * 0.5,
+    end: index * 0.5 + 0.4,
+    confidence: 0.98,
+  }));
+  return {
+    metadata: { request_id: '00000000-0000-4000-8000-000000000001', duration: 3.6 },
+    results: {
+      channels: [
+        {
+          detected_language: 'en',
+          alternatives: [{ transcript: SENTENCE, confidence: 0.98, words }],
+        },
+      ],
+    },
+  };
+}
+
+/** A completed Gemini interaction whose output is `content`. */
+function geminiInteraction(content) {
+  return {
+    id: 'interactions/fake',
+    status: 'completed',
+    steps: [{ id: 'step_001', type: 'model_output', content }],
+  };
+}
+
+/** Answers a request under /deepgram/ or /gemini/; whether it did. */
+function service(request, response, url, body) {
+  const path = url.split('?')[0];
+  if (path.startsWith('/deepgram/v1/')) {
+    if (request.method === 'GET' && path.endsWith('/projects')) {
+      json(response, { projects: [] });
+    } else if (request.method === 'POST' && path.endsWith('/listen')) {
+      json(response, deepgramListened());
+    } else if (request.method === 'POST' && path.endsWith('/speak')) {
+      response.writeHead(200, { 'content-type': 'audio/wav' });
+      response.end(SPEECH);
+    } else {
+      json(response, { err_code: 'NOT_FOUND', err_msg: 'not found' }, 404);
+    }
+    return true;
+  }
+  if (path.startsWith('/gemini/v1beta/')) {
+    if (request.method === 'GET' && path.endsWith('/models')) {
+      json(response, { models: [] });
+    } else if (request.method === 'POST' && path.endsWith('/interactions')) {
+      const asked = body.toString('utf8');
+      json(
+        response,
+        asked.includes('"response_format"')
+          ? geminiInteraction([
+              { type: 'audio', data: SPEECH.toString('base64'), mime_type: 'audio/wav' },
+            ])
+          : geminiInteraction([{ type: 'text', text: SENTENCE }]),
+      );
+    } else {
+      json(response, { error: { code: 404, message: 'not found', status: 'NOT_FOUND' } }, 404);
+    }
+    return true;
+  }
+  return false;
+}
 
 const server = createServer((request, response) => {
   const chunks = [];
   request.on('data', (chunk) => chunks.push(chunk));
   request.on('end', () => {
     const url = request.url ?? '/';
+    if (service(request, response, url, Buffer.concat(chunks))) return;
     if (url.startsWith('/busy/')) {
       response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '30' });
       response.end(JSON.stringify({ error: { message: 'rate limited', type: 'rate_limit' } }));

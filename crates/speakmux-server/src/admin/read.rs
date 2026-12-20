@@ -5,8 +5,7 @@
 //! Nothing here holds a secret: a key is named by its variable, and a model
 //! that may be a key written in the wrong place is not shown.
 
-use std::collections::BTreeSet;
-
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -16,6 +15,7 @@ use speakmux_core::config::{
     ChainKind, Config, Origin, ProcessEnv, SecretRef, SecretSource, SecretsFile, TargetRef,
     WithSecrets, last_four,
 };
+use speakmux_core::manifest::{Capability, Kind as ManifestKind, Status as CapabilityStatus};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State as TargetState};
 use speakmux_providers::check::{self, shown};
@@ -165,6 +165,14 @@ pub struct ServiceModel {
     pub id: String,
     /// `stt` for speech to text, `tts` for text to speech.
     pub side: &'static str,
+    /// The speech formats it can answer in, such as `wav` and `mp3`.
+    /// Empty when its service lists none, so any may be asked for, and for
+    /// speech to text.
+    pub formats: Vec<String>,
+    /// Whether it gives a transcription's timed segments: false for a
+    /// speech-to-text model whose service says it gives none, and for text
+    /// to speech.
+    pub segments: bool,
 }
 
 /// The services of the configuration.
@@ -210,9 +218,14 @@ pub(crate) async fn services(
                     ChainKind::ALL
                         .into_iter()
                         .filter(|kind| direct.get(*kind).is_some())
-                        .map(move |kind| ServiceModel {
-                            id: shown(model).to_owned(),
-                            side: kind.name(),
+                        .filter_map(move |kind| {
+                            Some(ServiceModel {
+                                id: shown(model).to_owned(),
+                                side: kind.name(),
+                                formats: formats(direct.get(kind)?),
+                                segments: kind == ChainKind::Stt
+                                    && gives_segments(&entry.kind, model),
+                            })
                         })
                 })
                 .collect();
@@ -292,6 +305,22 @@ pub struct Route {
     pub fallback: bool,
     /// Whether a target that keeps failing rests for a while.
     pub health: bool,
+    /// The voice used when a request names none: an alias or a service's
+    /// own voice. Speech routes only.
+    pub default_voice: Option<String>,
+    /// The language used when a request names none and none is found in its
+    /// text. Speech routes only.
+    pub default_language: Option<String>,
+    /// The route that runs a request in each language, by language code.
+    /// Changed in the file only.
+    pub languages: BTreeMap<String, String>,
+    /// The speech formats it can answer in, such as `wav` and `mp3`: those
+    /// of its services together. Empty when a service of it lists none, so
+    /// any may be asked for, and for speech to text.
+    pub formats: Vec<String>,
+    /// Whether every service of a speech-to-text route gives a
+    /// transcription's timed segments. False for text to speech.
+    pub segments: bool,
 }
 
 /// One step of a route.
@@ -336,10 +365,62 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
                 retry: effective.retry.enabled,
                 fallback: effective.fallback.enabled,
                 health: effective.health.enabled,
+                default_voice: chain.default_voice.clone(),
+                default_language: chain.default_language.clone(),
+                languages: chain
+                    .languages
+                    .iter()
+                    .map(|(code, route)| (code.to_owned(), route.clone()))
+                    .collect(),
+                formats: state.chain(name).map(formats).unwrap_or_default(),
+                segments: chain.kind == ChainKind::Stt
+                    && chain
+                        .steps
+                        .iter()
+                        .flat_map(|step| &step.targets)
+                        .all(|target| {
+                            config
+                                .providers
+                                .get(&target.provider)
+                                .is_some_and(|entry| gives_segments(&entry.kind, &target.model))
+                        }),
             })
         })
         .collect();
     Json(routes)
+}
+
+/// Whether the manifest of `kind` says `model`, or else the kind's speech
+/// to text, gives timed segments: not when it marks `verbose` unsupported.
+/// A kind or model the manifest does not list is taken to give them.
+fn gives_segments(kind: &str, model: &str) -> bool {
+    let Some(manifest) = speakmux_providers::registry::manifest(kind) else {
+        return true;
+    };
+    let unsupported = |capabilities: &BTreeMap<String, Capability>| {
+        capabilities
+            .get("verbose")
+            .map(|capability| capability.status == CapabilityStatus::Unsupported)
+    };
+    let of_model = manifest
+        .models
+        .iter()
+        .find(|found| found.id == model && found.kind == ManifestKind::Stt)
+        .and_then(|found| unsupported(&found.capabilities));
+    let of_side = manifest
+        .stt
+        .as_ref()
+        .and_then(|section| unsupported(&section.capabilities));
+    !of_model.or(of_side).unwrap_or(false)
+}
+
+/// The speech formats of `chain`, as [`Chain::speech_formats`] gives them.
+fn formats(chain: &Chain) -> Vec<String> {
+    chain
+        .speech_formats()
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The health of the targets of every route.

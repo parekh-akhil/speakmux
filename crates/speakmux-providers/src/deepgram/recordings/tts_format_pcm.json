@@ -1,0 +1,11 @@
+{
+  "name": "tts_format_pcm",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "audio/l16;rate=24000"
+    ]
+  ],
+  "body_file": "tts_format_pcm.body"
+}

@@ -10,6 +10,11 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Lets a `deepgram` or `gemini` entry set a `base_url`, so that the browser
+# tests can send them to a fake service. No release is built with it.
+fake-addresses = []
+
 [dependencies]
 async-trait.workspace = true
 base64.workspace = true

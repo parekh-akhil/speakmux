@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { FileText, Mic, Plus, X } from 'lucide-react';
 import { Form, Radio, RadioGroup, Label } from 'react-aria-components';
+import { useQuery } from '@tanstack/react-query';
+import { routesQuery, servicesQuery, useSignedIn } from '../../api/admin';
 import type { TranscriptionRequest } from '../../api/gateway';
 import { useModels } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
@@ -26,6 +28,7 @@ import { RequestError } from '../shared/RequestError';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { ClipPicker, type Clip } from './ClipPicker';
 import { ListenResult } from './ListenResult';
+import { givesSegments } from './segments';
 import { useListenRun } from './useListenRun';
 
 const MAX_CHOICES = 3;
@@ -46,6 +49,9 @@ export function ListenPage() {
   const [reference, setReference] = useState('');
   const [needsClip, setNeedsClip] = useState(false);
   const { run, start } = useListenRun();
+  const signedIn = useSignedIn();
+  const routes = useQuery({ ...routesQuery, enabled: signedIn });
+  const services = useQuery({ ...servicesQuery, enabled: signedIn });
 
   const fallback = models.data ? defaultModel(models.data) : null;
 
@@ -80,6 +86,7 @@ export function ListenPage() {
       language: languageMode === 'choose' ? language : undefined,
       prompt: prompt.trim() || undefined,
       words: timings,
+      segments: givesSegments(choice.model ?? '', routes.data, services.data),
     }));
     start(requests);
   };

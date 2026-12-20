@@ -141,6 +141,9 @@ kinds! {
     /// A chain in `languages` that is the chain itself or has `languages` of
     /// its own: a language names one other chain, and that is the end.
     NestedLanguageChain => "nested_language_chain",
+    /// A name in `[voices.display_names]` that is not an alias of
+    /// `[voices.aliases]`.
+    UnknownAlias => "unknown_alias",
 }
 
 /// One problem with a configuration.

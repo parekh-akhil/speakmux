@@ -30,6 +30,9 @@ export type KeyToTest = Schemas['KeyToTest'];
 export type KeyTested = Schemas['KeyTested'];
 export type Applied = Schemas['Applied'];
 export type Kind = Schemas['Kind'];
+export type VoiceSettings = Schemas['VoiceSettings'];
+export type AliasItem = Schemas['AliasItem'];
+export type LanguageSettings = Schemas['LanguageSettings'];
 
 const client = createClient<paths>({
   baseUrl: typeof window === 'undefined' ? '' : window.location.origin,
@@ -142,6 +145,13 @@ export const servicesQuery = queryOptions({
 export const routesQuery = queryOptions({
   queryKey: ['admin', 'routes'],
   queryFn: ({ signal }) => unwrap(client.GET('/admin/api/routes', { signal })),
+  staleTime: 30_000,
+});
+
+/** The voice aliases and the language settings. */
+export const voicesQuery = queryOptions({
+  queryKey: ['admin', 'voices'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/voices', { signal })),
   staleTime: 30_000,
 });
 

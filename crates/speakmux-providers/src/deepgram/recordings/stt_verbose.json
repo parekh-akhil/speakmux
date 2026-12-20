@@ -1,0 +1,12 @@
+{
+  "name": "stt_verbose",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "stt_verbose.body",
+  "note": "Edited after capture: `metadata.request_id`, `metadata.sha256`, `results.utterances[].id` replaced with zeros, because they belong to the call that was made. Nothing else was changed."
+}

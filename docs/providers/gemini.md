@@ -9,15 +9,12 @@ own, the kind `gemini`. Both sides use one endpoint,
 The base URL is `https://generativelanguage.googleapis.com/v1beta`. It is
 fixed: an entry of the kind `gemini` refuses a `base_url`.
 
-**No live call has been made yet.** The adapter is built from Google's
-documentation, read on 2026-12-18, and checked against hand-written answers
-only. Every capability in [PROVIDERS.md](../../PROVIDERS.md) is therefore
-`planned`, except those the adapter refuses before sending, which are
-`unsupported`. The live tests are written; see
-[Run the live tests](#run-the-live-tests). Their answers will be recorded and
-replayed in the test suite, and the capabilities that pass will change status
-then. Until that run, the field names and answer shapes on this page are
-Google's documented ones, not observed ones.
+The adapter is built from Google's documentation, read on 2026-12-18, and was
+checked against Google itself on 2026-12-20: the 13 live tests passed with
+recording on, and the test suite replays what they saved. The same day the
+OpenAI Python SDK passed 16 checks through a running gateway.
+[PROVIDERS.md](../../PROVIDERS.md) gives each capability's status; see
+[Run the live tests](#run-the-live-tests).
 
 ## Get a key
 
@@ -108,8 +105,8 @@ request for word timings.
 
 Google's transcription page shows the Files API only, and advises it for
 anything longer than a few seconds; its API reference and audio page allow
-audio inline. speakmux sends it inline, in one call. The live run will show
-whether the transcription model takes it.
+audio inline. speakmux sends it inline, in one call, and the transcription
+model took it in the live run of 2026-12-20.
 
 A clip of raw 16-bit PCM is refused with `unsupported_format` before anything
 is sent, because Gemini would need its rate in the request. Send WAV, MP3,
@@ -129,13 +126,13 @@ answer that cannot be read, has no status, or has no text part at all: an
 empty transcript is never returned in its place. An answer whose text parts
 hold empty text, as a clip of silence may give, is a success with empty text.
 Google documents neither for silence; see
-[What the live run settles](#what-the-live-run-settles).
+[What the live run settled](#what-the-live-run-settled).
 
 ### Language
 
 The language of a request is sent as it is, in `language_codes`. The gateway
 works with bare codes such as `hi`, and Google's page lists region tags such
-as `hi-IN`; whether Google takes a bare code is to be seen on the live run
+as `hi-IN`; Google took the bare codes `en`, `hi` and `gu` in the live run
 (see [Which form Google takes](#which-form-google-takes)). With no language,
 nothing is sent and Gemini finds it.
 
@@ -286,8 +283,8 @@ pauses. When one is sent, speakmux passes its wait on.
 ## Which form Google takes
 
 Google's guide pages and its API reference disagree in three places. speakmux
-follows the guide pages, and each choice is one field in the adapter, so it
-can be switched once the live run shows which form Google takes:
+follows the guide pages, and each choice is one field in the adapter. The live
+run of 2026-12-20 showed that Google takes speakmux's form of all three:
 
 | What | speakmux sends (guide page) | The other form |
 | --- | --- | --- |
@@ -297,7 +294,7 @@ can be switched once the live run shows which form Google takes:
 
 Three live tests, `gemini::live::forms`, send both forms of each and print
 what Google made of them. Each fails when speakmux's form is not taken, and
-says whether the other one was.
+says whether the other one was; all three passed.
 
 ## Not supported
 
@@ -348,17 +345,20 @@ number or what starts as a Google API key. The base64 audio of a speech
 answer is decoded and its WAV notes are searched the same way; the samples
 are not. A test checks every saved recording the same way on every run.
 
-### What the live run settles
+### What the live run settled
 
-Besides [which form Google takes](#which-form-google-takes), the live run
-shows what the documentation leaves open:
+Besides [which form Google takes](#which-form-google-takes), the live run of
+2026-12-20 showed what the documentation leaves open:
 
-- Whether the transcription model takes audio inline, as speakmux sends it.
-- How Google answers a key it does not know. A call with a key that does not
-  exist, made on 2026-12-19 without the live tests, got the older 400 naming
-  `API_KEY_INVALID`, inside a JSON array of one element; speakmux reads it as
-  `provider_auth`, as it would 401 `authentication`. The live run confirms it
-  with a real account.
+- The transcription model takes audio inline, as speakmux sends it.
+- A key Google does not know gets the older 400 naming `API_KEY_INVALID`,
+  inside a JSON array of one element; speakmux reads it as `provider_auth`, as
+  it would 401 `authentication`. A model Google does not have gets 404.
+- The bare language codes `en`, `hi` and `gu` are taken, and each clip comes
+  back in its own script.
+
+Two things are still open:
+
 - What a clip of silence gives. An answer with a text part whose text is
   empty is an empty transcript; an answer with no text part at all is
   `provider_error`. If Google answers silence with no text part, the adapter
@@ -368,7 +368,10 @@ shows what the documentation leaves open:
   it, saves nothing, and the test that got it fails. The failure names the
   recording and the reason, never the answer, so such an answer has to be
   read by hand, by making that request again outside the tests, before the
-  scrubber is taught to clean it.
+  scrubber is taught to clean it. None came up on 2026-12-20.
+
+The free tier allows few speech requests a day, so a second run on the same
+day can fail its speech tests with 429. That is the rate limit, not a fault.
 
 The rate-limit answer, `error_quota`, is not provoked. It is built from the
 error shape and the code `rate_limit_exceeded` of Google's errors page, with

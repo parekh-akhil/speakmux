@@ -346,3 +346,41 @@ fn a_large_clip_is_written_once_into_a_buffer_that_does_not_grow() {
     let data = parsed["input"][0]["data"].as_str().unwrap();
     assert_eq!(STANDARD.decode(data).unwrap(), request.audio.bytes);
 }
+
+/// A key check against a fake Gemini that answers the list of models
+/// with `status`.
+async fn key_check(status: u16) -> Result<(), speakmux_core::speech::ProviderError> {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1beta/models"))
+        .and(header("x-goog-api-key", "key-abc.123_XYZ"))
+        .respond_with(ResponseTemplate::new(status).set_body_json(json!({ "models": [] })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("key-abc.123_XYZ".to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1beta", server.uri())).unwrap();
+    let checked = provider_at(base_url, context).check_key().await;
+    let seen = &server.received_requests().await.unwrap()[0];
+    assert!(
+        seen.url.query().is_none(),
+        "the key stays out of the address"
+    );
+    checked
+}
+
+#[tokio::test]
+async fn the_key_check_reads_the_list_of_models_with_the_key_in_a_header() {
+    assert!(key_check(200).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_rejected_key_fails_the_check_as_a_key_error() {
+    for status in [401, 403] {
+        let error = key_check(status).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Auth, "{status}");
+    }
+}
