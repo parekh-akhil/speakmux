@@ -1,0 +1,327 @@
+//! The usage log: what the server keeps of each speech request for the web
+//! page's Activity and Usage, in the store, without ever slowing a request.
+//!
+//! The endpoint of a speech request notes its side and size on its answer
+//! ([`note`]). Once the answer is ready, the log layer ([`log`](crate::log))
+//! builds the row ([`entry`]) and hands it to [`UsageLog::send`], which puts
+//! it on a queue of [`QUEUE`] rows and returns at once: when the queue is
+//! full the row is dropped and counted. One writer takes up to [`BATCH`]
+//! rows, or what arrives within [`BATCH_WINDOW`] of the first, and keeps
+//! them in one transaction on a blocking thread. Rows older than the
+//! retention are removed at the start and then every [`PRUNE_EVERY`].
+//!
+//! A row holds the model as the log line shows it, so a model that may be
+//! a key is never kept; it holds no text, audio, prompt, voice, key or
+//! header.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use axum::http::{HeaderValue, StatusCode};
+use axum::response::Response;
+use speakmux_core::config::ChainKind;
+use speakmux_core::routing::trace::Attempt;
+use speakmux_providers::registry;
+use speakmux_store::Store;
+use speakmux_store::usage::{self, Entry, OK, Request};
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+
+use crate::app::AppState;
+use crate::error::Code;
+use crate::headers::shown_model;
+use crate::models::unix_now;
+
+/// The rows the queue holds before a new one is dropped.
+pub const QUEUE: usize = 1_024;
+
+/// The most rows written in one transaction.
+pub const BATCH: usize = 256;
+
+/// How long the writer waits for more rows after the first of a batch.
+pub const BATCH_WINDOW: Duration = Duration::from_secs(1);
+
+/// How often rows past the retention are removed.
+pub const PRUNE_EVERY: Duration = Duration::from_secs(3_600);
+
+/// The header of a playground answer that holds its estimated cost in US
+/// dollars.
+pub const COST_HEADER: &str = "x-speakmux-cost-usd";
+
+/// The header of a playground answer that holds the date of the price its
+/// cost comes from.
+pub const PRICE_AS_OF_HEADER: &str = "x-speakmux-price-as-of";
+
+/// The length of a day, in seconds.
+const DAY: u64 = 86_400;
+
+/// What the endpoint of a speech request knows of it that the log layer
+/// does not: its side, its size and its language.
+#[derive(Debug, Clone)]
+pub(crate) struct Facts {
+    /// Which way the request went.
+    pub side: ChainKind,
+    /// The length of the audio, when it is known.
+    pub audio_seconds: Option<f64>,
+    /// The characters of the text of a synthesis.
+    pub characters: Option<u64>,
+    /// The language the request named or the answer reported.
+    pub language: Option<String>,
+}
+
+/// Notes `facts` on `response`, the answer of a speech request, for the
+/// usage log.
+pub(crate) fn note(mut response: Response, facts: Facts) -> Response {
+    response.extensions_mut().insert(facts);
+    response
+}
+
+/// The usage log of a running server.
+#[derive(Debug, Clone)]
+pub struct UsageLog {
+    sender: mpsc::Sender<Entry>,
+    dropped: Arc<AtomicU64>,
+}
+
+impl UsageLog {
+    /// Starts the writer, and the removal of rows older than
+    /// `retention_days`, on the running Tokio runtime.
+    #[must_use]
+    pub fn start(store: Arc<Store>, retention_days: u32) -> Self {
+        let (sender, receiver) = mpsc::channel(QUEUE);
+        tokio::spawn(write(Arc::clone(&store), receiver));
+        tokio::spawn(prune(store, retention_days));
+        Self {
+            sender,
+            dropped: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    /// Queues `entry` without waiting; a full queue drops it and counts it.
+    pub(crate) fn send(&self, entry: Entry) {
+        if let Err(mpsc::error::TrySendError::Full(_)) = self.sender.try_send(entry) {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// How many rows were dropped since the start because the queue was
+    /// full.
+    #[must_use]
+    pub fn dropped(&self) -> u64 {
+        self.dropped.load(Ordering::Relaxed)
+    }
+}
+
+/// Writes the rows of `receiver` in batches until every sender is gone.
+async fn write(store: Arc<Store>, mut receiver: mpsc::Receiver<Entry>) {
+    while let Some(first) = receiver.recv().await {
+        let mut batch = vec![first];
+        let until = Instant::now() + BATCH_WINDOW;
+        while batch.len() < BATCH {
+            match tokio::time::timeout_at(until, receiver.recv()).await {
+                Ok(Some(entry)) => batch.push(entry),
+                Ok(None) | Err(_) => break,
+            }
+        }
+        let store = Arc::clone(&store);
+        let count = batch.len();
+        let written = tokio::task::spawn_blocking(move || store.record(&batch)).await;
+        match written {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                tracing::warn!(
+                    rows = count,
+                    "the usage log could not keep requests: {error}"
+                );
+            }
+            Err(error) => {
+                tracing::warn!(
+                    rows = count,
+                    "the usage log could not keep requests: {error}"
+                );
+            }
+        }
+    }
+}
+
+/// Removes rows older than `retention_days`, now and then every
+/// [`PRUNE_EVERY`].
+async fn prune(store: Arc<Store>, retention_days: u32) {
+    let mut every = tokio::time::interval(PRUNE_EVERY);
+    loop {
+        every.tick().await;
+        let before = unix_now().saturating_sub(u64::from(retention_days) * DAY);
+        let store = Arc::clone(&store);
+        let removed = tokio::task::spawn_blocking(move || store.prune_usage(before)).await;
+        if let Ok(Err(error)) = removed {
+            tracing::warn!("the usage log could not remove old requests: {error}");
+        }
+    }
+}
+
+/// What the log layer knows of a finished request.
+pub(crate) struct Ended<'a> {
+    /// The model the request named.
+    pub model: &'a str,
+    /// Its attempts.
+    pub attempts: &'a [Attempt],
+    /// The status of its answer.
+    pub status: StatusCode,
+    /// The code of its error answer, when it has one.
+    pub code: Option<Code>,
+    /// The time the answer took, in milliseconds.
+    pub latency_ms: u64,
+    /// Whether it came from the web page's playground.
+    pub playground: bool,
+}
+
+/// The row of a speech request that ended as `ended`, with what its
+/// endpoint noted.
+pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry {
+    let shows = state.shows(ended.model);
+    let model = if shows {
+        ended.model.to_owned()
+    } else {
+        crate::headers::HIDDEN_MODEL.to_owned()
+    };
+    let route = (shows && state.chain(ended.model).is_some()).then(|| ended.model.to_owned());
+    let answered = ended
+        .attempts
+        .iter()
+        .rev()
+        .find(|attempt| attempt.outcome.is_ok())
+        .filter(|_| ended.status.is_success());
+    let price = answered.and_then(|attempt| {
+        let entry = state.config().providers.get(&attempt.target.provider)?;
+        registry::price(&entry.kind, facts.side, &attempt.target.model)
+    });
+    let cost_usd = price.and_then(|price| price.usd(facts.audio_seconds, facts.characters));
+    let price_as_of = cost_usd.and(price).map(|price| price.as_of.to_string());
+    let outcome = if ended.status.is_success() {
+        OK.to_owned()
+    } else {
+        ended.code.map_or_else(
+            || format!("status_{}", ended.status.as_u16()),
+            |code| code.as_str().to_owned(),
+        )
+    };
+    Entry {
+        request: Request {
+            at: unix_now(),
+            source: if ended.playground {
+                "playground"
+            } else {
+                "app"
+            }
+            .to_owned(),
+            side: side(facts.side).to_owned(),
+            model,
+            route,
+            service: answered.map(|attempt| attempt.target.provider.clone()),
+            answered_model: answered.map(|attempt| shown_model(&attempt.target.model).to_owned()),
+            outcome,
+            status: ended.status.as_u16(),
+            latency_ms: ended.latency_ms,
+            audio_seconds: facts.audio_seconds,
+            characters: facts.characters,
+            language: facts.language.clone(),
+            cost_usd,
+            price_as_of,
+        },
+        attempts: ended
+            .attempts
+            .iter()
+            .map(|attempt| usage::Attempt {
+                target: format!(
+                    "{}/{}",
+                    attempt.target.provider,
+                    shown_model(&attempt.target.model)
+                ),
+                outcome: attempt.outcome.err().unwrap_or(OK).to_owned(),
+                latency_ms: u64::try_from(attempt.latency.as_millis()).unwrap_or(u64::MAX),
+                provider_status: attempt.status(),
+            })
+            .collect(),
+    }
+}
+
+/// Adds the estimated cost of `entry` to `response`, a playground answer,
+/// when it has one.
+pub(crate) fn cost_headers(response: &mut Response, entry: &Entry) {
+    let (Some(cost), Some(as_of)) = (entry.request.cost_usd, &entry.request.price_as_of) else {
+        return;
+    };
+    let headers = response.headers_mut();
+    if let Ok(value) = HeaderValue::from_str(&format!("{cost:.8}")) {
+        headers.insert(COST_HEADER, value);
+    }
+    if let Ok(value) = HeaderValue::from_str(as_of) {
+        headers.insert(PRICE_AS_OF_HEADER, value);
+    }
+}
+
+/// The name of `side` in a row.
+pub(crate) fn side(side: ChainKind) -> &'static str {
+    match side {
+        ChainKind::Stt => "stt",
+        ChainKind::Tts => "tts",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry() -> Entry {
+        Entry {
+            request: Request {
+                at: 1,
+                source: "app".to_owned(),
+                side: "stt".to_owned(),
+                model: "listen".to_owned(),
+                route: None,
+                service: None,
+                answered_model: None,
+                outcome: OK.to_owned(),
+                status: 200,
+                latency_ms: 1,
+                audio_seconds: None,
+                characters: None,
+                language: None,
+                cost_usd: None,
+                price_as_of: None,
+            },
+            attempts: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_full_queue_drops_the_row_and_counts_it_without_waiting() {
+        let (sender, _receiver) = mpsc::channel(2);
+        let log = UsageLog {
+            sender,
+            dropped: Arc::new(AtomicU64::new(0)),
+        };
+
+        for _ in 0..5 {
+            log.send(entry());
+        }
+
+        assert_eq!(log.dropped(), 3);
+    }
+
+    #[test]
+    fn a_closed_queue_is_not_counted_as_full() {
+        let (sender, receiver) = mpsc::channel(2);
+        drop(receiver);
+        let log = UsageLog {
+            sender,
+            dropped: Arc::new(AtomicU64::new(0)),
+        };
+
+        log.send(entry());
+
+        assert_eq!(log.dropped(), 0);
+    }
+}

@@ -52,9 +52,12 @@ use axum::middleware::Next;
 use axum::response::Response;
 use speakmux_core::routing::trace::Attempt;
 
+use crate::admin::PLAYGROUND;
 use crate::app::AppState;
+use crate::error::Code;
 use crate::headers::{HIDDEN_MODEL, shown_model};
 use crate::models::ONE_MODEL;
+use crate::usage::{self, Ended, Facts};
 
 /// The target of the request lines, by which a subscriber can choose them.
 pub const TARGET: &str = "speakmux::request";
@@ -101,10 +104,28 @@ pub(crate) async fn log_request(
         ONE_MODEL => ONE_MODEL_LOGGED,
         path => path,
     };
+    let playground = path.starts_with(PLAYGROUND);
     let began = Instant::now();
     let mut response = next.run(request).await;
     let latency_ms = millis(began.elapsed());
     let routing = response.extensions_mut().remove::<Routing>();
+    let facts = response.extensions_mut().remove::<Facts>();
+    let code = response.extensions().get::<Code>().copied();
+    if let (Some(facts), Some(routing), Some(log)) = (&facts, &routing, state.usage()) {
+        let ended = Ended {
+            model: &routing.model,
+            attempts: &routing.attempts,
+            status: response.status(),
+            code,
+            latency_ms,
+            playground,
+        };
+        let entry = usage::entry(&state, facts, &ended);
+        if playground {
+            usage::cost_headers(&mut response, &entry);
+        }
+        log.send(entry);
+    }
     let (model, attempts) = match &routing {
         Some(routing) if state.shows(&routing.model) => {
             (routing.model.as_str(), routing.attempts.as_slice())

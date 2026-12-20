@@ -1,9 +1,11 @@
 //! The admin API of the web page, under `/admin/api/`: setup, sign-in and
 //! sign-out (module `auth`), what the page shows of the running gateway
-//! (module `read`), and the playground, which runs Speak and Listen for a
+//! (module `read`), the requests of the usage log and their sums (module
+//! `usage`), and the playground, which runs Speak and Listen for a
 //! signed-in admin: the same handlers as `/v1/audio/speech`,
 //! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
-//! `/admin/api/playground/`.
+//! `/admin/api/playground/`. A playground answer with a known price
+//! carries its estimated cost ([`crate::usage::COST_HEADER`]).
 //!
 //! # Who may call it
 //!
@@ -32,6 +34,7 @@ mod secret;
 mod session;
 mod slow;
 mod state;
+mod usage;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -56,6 +59,9 @@ use crate::voices::voices;
 
 /// Where the admin API is.
 pub const ADMIN_API: &str = "/admin/api";
+
+/// The start of every path of the playground.
+pub const PLAYGROUND: &str = "/admin/api/playground/";
 
 /// The playground's text-to-speech endpoint, under [`ADMIN_API`].
 pub const PLAYGROUND_SPEECH: &str = "/playground/speech";
@@ -84,6 +90,7 @@ pub const PLAYGROUND_VOICES: &str = "/playground/voices";
     tags(
         (name = "session", description = "Setup, sign-in and sign-out"),
         (name = "gateway", description = "What the page shows of the running gateway"),
+        (name = "usage", description = "The speech requests the usage log keeps, and their sums"),
     )
 )]
 struct AdminApi;
@@ -101,7 +108,11 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(read::services))
         .routes(routes!(read::routes))
         .routes(routes!(read::health))
-        .routes(routes!(read::problems));
+        .routes(routes!(read::problems))
+        .routes(routes!(usage::activity))
+        .routes(routes!(usage::activity_detail))
+        .routes(routes!(usage::usage))
+        .routes(routes!(usage::usage_csv));
     let (open, mut api) = OpenApiRouter::with_openapi(AdminApi::openapi())
         .nest(ADMIN_API, open)
         .split_for_parts();

@@ -55,10 +55,11 @@ use serde_json::Value;
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::{Refusal, Speech, TtsRequest};
+use speakmux_core::speech::{Refusal, Speech, TtsRequest, wav_duration};
 
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
+use crate::usage::{Facts, note};
 use crate::{headers, model, routed};
 
 /// The path of the endpoint.
@@ -76,9 +77,17 @@ pub(crate) async fn speech(
         Ok(spoken) => spoken,
         Err(error) => return error.into_response(),
     };
+    let characters = u64::try_from(spoken.input.chars().count()).ok();
+    let language = spoken.language.clone();
+    let facts = |audio_seconds: Option<f64>| Facts {
+        side: ChainKind::Tts,
+        audio_seconds,
+        characters,
+        language: language.clone(),
+    };
     let chain = match model::chain(&state, &spoken.model, ChainKind::Tts) {
         Ok(chain) => chain,
-        Err(error) => return routed::unrouted(&spoken.model, error),
+        Err(error) => return note(routed::unrouted(&spoken.model, error), facts(None)),
     };
     let model = spoken.model.clone();
     let request = TtsRequest {
@@ -93,9 +102,13 @@ pub(crate) async fn speech(
     match chain.synthesize(request, &RandomJitter).await {
         Ok(routed) => {
             let answer = headers::ignored(audio(&routed.value), &routed.value.ignored);
-            routed::answered(answer, &model, &routed)
+            let seconds = wav_duration(&routed.value.audio).map(|length| length.as_secs_f64());
+            note(routed::answered(answer, &model, &routed), facts(seconds))
         }
-        Err(error) => routed::failed(chain, &model, &error, failed(&error)),
+        Err(error) => note(
+            routed::failed(chain, &model, &error, failed(&error)),
+            facts(None),
+        ),
     }
 }
 

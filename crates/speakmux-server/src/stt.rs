@@ -60,11 +60,12 @@ use serde_json::json;
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::{SttRequest, Transcript};
+use speakmux_core::speech::{SttRequest, Transcript, wav_duration};
 
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
+use crate::usage::{Facts, note};
 use crate::{model, routed};
 
 /// The path of the endpoint.
@@ -79,9 +80,22 @@ pub(crate) async fn transcriptions(
         Ok(upload) => upload,
         Err(error) => return error.into_response(),
     };
+    let uploaded_seconds = wav_duration(&upload.audio.bytes).map(|length| length.as_secs_f64());
+    let facts = |transcript: Option<&Transcript>| Facts {
+        side: ChainKind::Stt,
+        audio_seconds: transcript
+            .and_then(|transcript| transcript.duration_seconds)
+            .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+            .or(uploaded_seconds),
+        characters: None,
+        language: upload
+            .language
+            .clone()
+            .or_else(|| transcript.and_then(|transcript| transcript.language.clone())),
+    };
     let chain = match model::chain(&state, &upload.model, ChainKind::Stt) {
         Ok(chain) => chain,
-        Err(error) => return routed::unrouted(&upload.model, error),
+        Err(error) => return note(routed::unrouted(&upload.model, error), facts(None)),
     };
     let request = SttRequest {
         model: upload.model.clone(),
@@ -91,8 +105,14 @@ pub(crate) async fn transcriptions(
         detail: upload.detail(),
     };
     match chain.transcribe(request, &RandomJitter).await {
-        Ok(routed) => routed::answered(answer(&upload, &routed.value), &upload.model, &routed),
-        Err(error) => routed::failed(chain, &upload.model, &error, failed(&error)),
+        Ok(routed) => note(
+            routed::answered(answer(&upload, &routed.value), &upload.model, &routed),
+            facts(Some(&routed.value)),
+        ),
+        Err(error) => note(
+            routed::failed(chain, &upload.model, &error, failed(&error)),
+            facts(None),
+        ),
     }
 }
 

@@ -24,6 +24,7 @@ use crate::log::log_request;
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
+use crate::usage::UsageLog;
 use crate::voices::{VOICES, voices};
 use crate::web;
 
@@ -51,6 +52,8 @@ struct Shared {
     file: Arc<str>,
     /// The admin API, when the gateway has a store for it.
     admin: Option<Admin>,
+    /// The usage log, when the gateway has a store and `[usage]` is on.
+    usage: Option<UsageLog>,
 }
 
 /// What a state is built from besides its chains: the configuration, its
@@ -60,6 +63,7 @@ pub(crate) struct Source {
     pub text: String,
     pub file: String,
     pub admin: Option<Admin>,
+    pub usage: Option<UsageLog>,
 }
 
 impl AppState {
@@ -79,6 +83,7 @@ impl AppState {
             text,
             file,
             admin,
+            usage,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -91,6 +96,7 @@ impl AppState {
             text: text.into(),
             file: file.into(),
             admin,
+            usage,
         }))
     }
 
@@ -114,6 +120,12 @@ impl AppState {
     #[must_use]
     pub fn admin(&self) -> Option<&Admin> {
         self.0.admin.as_ref()
+    }
+
+    /// The usage log, when the gateway keeps one.
+    #[must_use]
+    pub fn usage(&self) -> Option<&UsageLog> {
+        self.0.usage.as_ref()
     }
 
     /// The configured chain named `name`.

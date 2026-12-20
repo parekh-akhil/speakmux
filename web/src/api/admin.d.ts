@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/admin/api/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requests of a range, a page at a time, the newest first. */
+        get: operations["activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/activity/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One request with its attempts. */
+        get: operations["activity_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/health": {
         parameters: {
             query?: never;
@@ -163,10 +197,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sums of a range, by service, by model and by day. */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/usage.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requests of a range as CSV, one line each, the earliest first. */
+        get: operations["usage_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A page of Activity. */
+        Activity: {
+            /** @description Whether the gateway logs requests: `[usage] enabled`. */
+            enabled: boolean;
+            /** @description The requests, the newest first. */
+            items: components["schemas"]["ActivityItem"][];
+            /**
+             * Format: int64
+             * @description What to send as `cursor` for the next page; `null` on the last.
+             */
+            next_cursor?: number | null;
+        };
+        /** @description One attempt of a request. */
+        ActivityAttempt: {
+            /**
+             * Format: int64
+             * @description The time it took, in milliseconds.
+             */
+            latency_ms: number;
+            /** @description `ok`, or the code of its error or of the gateway's refusal. */
+            outcome: string;
+            /**
+             * Format: int32
+             * @description The HTTP status the service answered a failure with.
+             */
+            provider_status?: number | null;
+            /** @description The target, as `service/model`. */
+            target: string;
+        };
+        /** @description One request with its attempts. */
+        ActivityDetail: {
+            /** @description Its attempts, in order. */
+            attempts: components["schemas"]["ActivityAttempt"][];
+            /** @description The request. */
+            request: components["schemas"]["ActivityItem"];
+        };
+        /** @description One speech request the usage log keeps. */
+        ActivityItem: {
+            /** @description The model that answered. */
+            answered_model?: string | null;
+            /**
+             * Format: int64
+             * @description When it ended, in seconds since 1970.
+             */
+            at: number;
+            /**
+             * Format: int32
+             * @description How many attempts it took.
+             */
+            attempts: number;
+            /**
+             * Format: double
+             * @description The length of the audio in seconds, when it is known.
+             */
+            audio_seconds?: number | null;
+            /**
+             * Format: int64
+             * @description The characters of the text of a synthesis.
+             */
+            characters?: number | null;
+            /**
+             * Format: double
+             * @description The estimated cost in US dollars, when a price is known.
+             */
+            cost_usd?: number | null;
+            /**
+             * Format: int64
+             * @description Its number, larger for a later request.
+             */
+            id: number;
+            /** @description The language the request named or the answer reported. */
+            language?: string | null;
+            /**
+             * Format: int64
+             * @description The time the answer took, in milliseconds.
+             */
+            latency_ms: number;
+            /**
+             * @description The model the request named, or a note in its place when it may be a
+             *     secret.
+             */
+            model: string;
+            /** @description `ok`, or the code of the error the request was answered with. */
+            outcome: string;
+            /** @description The date of the price the cost comes from. */
+            price_as_of?: string | null;
+            /** @description The route, when the model named one. */
+            route?: string | null;
+            /** @description The service that answered. */
+            service?: string | null;
+            /** @description `stt` for speech to text, `tts` for text to speech. */
+            side: string;
+            /** @description `app` for the public API, `playground` for Speak and Listen. */
+            source: string;
+            /**
+             * Format: int32
+             * @description The HTTP status of the answer.
+             */
+            status: number;
+        };
         /** @description One step of setting the gateway up. */
         ChecklistStep: {
             /** @description Whether it is done. */
@@ -356,6 +524,104 @@ export interface components {
              */
             until?: number | null;
         };
+        /** @description The sums of a range. */
+        Usage: {
+            /**
+             * @description By day on the reader's clock, the earliest first; a day without
+             *     requests is left out.
+             */
+            by_day: components["schemas"]["UsageDay"][];
+            /** @description By the service and model that answered, the most requests first. */
+            by_model: components["schemas"]["UsageGroup"][];
+            /** @description By the service that answered, the most requests first. */
+            by_service: components["schemas"]["UsageGroup"][];
+            /**
+             * Format: int64
+             * @description How many requests were not logged since the gateway started, because
+             *     they came faster than the log could keep them.
+             */
+            dropped: number;
+            /** @description Whether the gateway logs requests: `[usage] enabled`. */
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description The range, from `from` to before `to`, in seconds since 1970.
+             */
+            from: number;
+            /** @description The oldest date of a price that a cost of the range comes from. */
+            prices_as_of?: string | null;
+            /**
+             * Format: int32
+             * @description How many days a request is kept.
+             */
+            retention_days: number;
+            /**
+             * Format: int64
+             * @description The end of the range.
+             */
+            to: number;
+            /** @description Every request of the range. */
+            total: components["schemas"]["UsageSums"];
+        };
+        /** @description The sums of one day. */
+        UsageDay: {
+            /**
+             * Format: int64
+             * @description The start of the day on the reader's clock, in seconds since 1970.
+             */
+            start: number;
+            /** @description The sums. */
+            sums: components["schemas"]["UsageSums"];
+        };
+        /** @description The sums of a service, or of one model of it. */
+        UsageGroup: {
+            /** @description The model that answered; `null` in the sums by service. */
+            model?: string | null;
+            /** @description The service that answered; `null` for requests none answered. */
+            service?: string | null;
+            /** @description `stt` or `tts` in the sums by model; `null` in the sums by service. */
+            side?: string | null;
+            /** @description The sums. */
+            sums: components["schemas"]["UsageSums"];
+        };
+        /** @description The sums of a group of requests. */
+        UsageSums: {
+            /**
+             * Format: double
+             * @description Their audio, in seconds, where known.
+             */
+            audio_seconds: number;
+            /**
+             * Format: int64
+             * @description Their characters.
+             */
+            characters: number;
+            /**
+             * Format: double
+             * @description The sum of the costs that are known, in US dollars.
+             */
+            cost_usd: number;
+            /**
+             * Format: int64
+             * @description How many of them failed.
+             */
+            failures: number;
+            /**
+             * Format: int64
+             * @description The mean time an answer took, in milliseconds.
+             */
+            mean_latency_ms: number;
+            /**
+             * Format: int64
+             * @description How many requests.
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description How many requests that answered have no known cost.
+             */
+            unpriced: number;
+        };
         /** @description One warning about the file. */
         WarningItem: {
             /** @description A stable name for it, such as `unlisted_model`. */
@@ -374,6 +640,83 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    activity: {
+        parameters: {
+            query?: {
+                /**
+                 * @description From this time on, in seconds since 1970. Default: 30 days before
+                 *     `to`.
+                 */
+                from?: number;
+                /** @description Before this time. Default: now. */
+                to?: number;
+                /** @description `stt` or `tts`. */
+                side?: string;
+                /** @description `ok` for requests that answered, `failed` for the others. */
+                outcome?: string;
+                /** @description A service that answered or was tried. */
+                service?: string;
+                /** @description `app` or `playground`. */
+                source?: string;
+                /** @description The `next_cursor` of the page before. */
+                cursor?: number;
+                /** @description How many rows, from 1 to 200. Default 50. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            /** @description A value of the query is not one this endpoint takes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    activity_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The number of the request */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request and its attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            /** @description The usage log keeps no request with this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -602,6 +945,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Status"];
                 };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query?: {
+                /**
+                 * @description From this time on, in seconds since 1970. Default: 30 days before
+                 *     `to`.
+                 */
+                from?: number;
+                /** @description Before this time. Default: now. */
+                to?: number;
+                /**
+                 * @description The reader's offset from UTC, in minutes east, from -1080 to 1080, so
+                 *     that days start at the reader's midnight. Default 0.
+                 */
+                offset_minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sums of the range */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description A value of the query is not one this endpoint takes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    usage_csv: {
+        parameters: {
+            query?: {
+                /**
+                 * @description From this time on, in seconds since 1970. Default: 30 days before
+                 *     `to`.
+                 */
+                from?: number;
+                /** @description Before this time. Default: now. */
+                to?: number;
+                /**
+                 * @description The reader's offset from UTC, in minutes east, from -1080 to 1080, so
+                 *     that days start at the reader's midnight. Default 0.
+                 */
+                offset_minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests of the range */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description A value of the query is not one this endpoint takes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
