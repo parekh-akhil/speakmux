@@ -8,11 +8,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 There is no release yet. The gateway runs from source and has one provider, Groq. The web page has
-Speak, Listen, Activity, Usage, Services, Routes and Health check, and changes services, keys and
-routes without a restart.
+Speak, Listen, Activity, Usage, Services, Routes, Access keys and Health check, and changes services,
+keys and routes without a restart.
 
 ### Added
 
+- Access keys for apps, made on the web page's **Access keys**: one per app, shown once with Copy,
+  kept by the store as a SHA-256 only, and turned off, renamed or deleted from the page. A key
+  turned off is refused from the next request on. Activity names the app of each request and filters
+  by it, Usage sums by app, and the export has an `app` column. The page can require a key from
+  apps (`require_keys`). Home's **Connect an app** gives the address and an example in Python,
+  JavaScript and curl.
 - An admin password for the web page. On the first start `speakmux serve` prints a setup link,
   good once within an hour, to choose it; then the page asks for it. Sessions are an `HttpOnly`,
   `SameSite=Strict` cookie, ended after 12 hours idle or 7 days. Failed tries slow down by address.
@@ -200,6 +206,9 @@ routes without a restart.
 
 ### Changed
 
+- With authentication on, a file that lists no gateway key is served: apps then need an access key
+  made on the web page. `check-config` notes it instead of refusing the file. A program that builds
+  the gateway without a store still refuses it.
 - The web page's Speak and Listen call `/admin/api/playground` as the signed-in admin. The page no
   longer asks for a gateway key.
 - While authentication is off, the gateway answers only requests addressed to this computer's own

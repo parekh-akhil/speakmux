@@ -26,10 +26,10 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   and `_`.
 - An empty file is valid: it defines no provider and no chain, and every section has its
   defaults.
-- Authentication is on unless the file turns it off. A file without a gateway key still loads, but
-  the gateway cannot serve it: to be served, `[server.auth]` lists at least one key whose variable
-  is set, or sets `enabled = false` while the gateway listens on a loopback address (see
-  [`[server.auth]`](#serverauth)). `speakmux check-config` reports a file that could not be served.
+- Authentication is on unless the file turns it off. A file without a gateway key loads and is
+  served, but only with access keys made on the web page: until one is made, every app is refused.
+  `speakmux check-config` notes such a file. To let apps in without a key, set `enabled = false`
+  while the gateway listens on a loopback address (see [`[server.auth]`](#serverauth)).
 - The gateway starts only when the variable of every credential and, while authentication is on,
   of every gateway key is set.
 
@@ -342,7 +342,7 @@ The keys a client sends as `Authorization: Bearer <key>`.
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether a request needs a key. `false` is allowed only while `listen` is a loopback address: any address of `127.0.0.0/8`, `::1`, or `localhost`; an IPv4 address written as IPv6, such as `[::ffff:127.0.0.1]`, counts as that IPv4 address (though not every system can listen on such an address: write `127.0.0.1` instead). `0.0.0.0` and `::` are not |
-| `keys` | `[]` | A list of `env:NAME` or `secret:NAME`, none twice | The gateway's keys, each the value of an environment variable. The gateway serves only with at least one while `enabled` is `true`, each variable set |
+| `keys` | `[]` | A list of `env:NAME` or `secret:NAME`, none twice | The gateway's keys, each the value of an environment variable or of the secrets file, each set. Apps may also use the access keys made on the web page |
 
 ```toml
 [server]
@@ -351,6 +351,14 @@ listen = "0.0.0.0:8080"
 [server.auth]
 keys = ["env:SPEAKMUX_GATEWAY_KEY"]
 ```
+
+Apps can also get a key each on the web page, under Access keys: an access key is `smx_` and 64
+hexadecimal digits, shown once when it is made and kept by the store as its SHA-256 only. Each can be
+turned off, renamed or deleted, and Activity names the app of each request: an access key by its
+name, a key of this table by the name of its variable. A key turned off or deleted is refused from
+the next request on. The page's "Require a key from apps" writes `enabled` here, as any change from
+the page is written (see [Changing the file from the web page](#changing-the-file-from-the-web-page)).
+While `enabled` is `false`, access keys are not asked for.
 
 A gateway reachable from a network always needs a key, and more: see
 [Before you expose the gateway to a network](#before-you-expose-the-gateway-to-a-network). For one that only this machine can reach:
@@ -561,8 +569,8 @@ Environment variables not set (2 of 4): SPEAKMUX_CHECK_FIXTURE_KEY_2, SPEAKMUX_C
 `serve` will refuse to start while the variables of 2 gateway keys and credentials are not set.
 ```
 
-While authentication is on, a file that lists no gateway key is an error, because the server could
-not start without one.
+While authentication is on, a file that lists no gateway key is not an error: the report notes that
+an app is served only with an access key made on the web page.
 
 A file with problems prints no report. Every problem goes to standard error, one per line, as
 `file:line:column: message`:
@@ -589,7 +597,7 @@ key written in the wrong place.
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The file is valid and the report was printed |
-| 1 | The file has a problem, does not exist, is a directory or cannot be read, or, while authentication is on, it lists no gateway key |
+| 1 | The file has a problem, does not exist, is a directory or cannot be read |
 | 2 | The command line is wrong |
 
 The command's own help lists the same:

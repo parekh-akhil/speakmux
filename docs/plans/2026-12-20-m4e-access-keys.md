@@ -6,7 +6,7 @@
 
 ## Smaller choices, decided here
 
-1. **The key:** `smx_` and 32 random bytes from the operating system, in base64url without padding (47 characters). It is shown once, in the answer that makes it. The store keeps its SHA-256 (a password hash is for passwords; a random key of 256 bits needs none), its last four characters, a name, when it was made, when it was last used and whether it is on.
+1. **The key:** `smx_` and 32 random bytes from the operating system, in hexadecimal (68 characters). It is shown once, in the answer that makes it. The store keeps its SHA-256 (a password hash is for passwords; a random key of 256 bits needs none), its last four characters, a name, when it was made, when it was last used and whether it is on.
 2. **The name:** 1 to 60 characters, no control character, unique without regard to case. It names the app in Activity. At most 100 keys.
 3. **Checking a key:** the hashes of the keys that are on are held in memory and replaced after every change; the hash of the key a request sends is compared with each of them in constant time, after the keys of `[server.auth]`, which keep working and show on the page as "in the settings file". A request is let through by either.
 4. **Last used:** written at most once a minute per key, on a blocking thread, so that a busy app does not write on every request.

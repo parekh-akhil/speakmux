@@ -28,8 +28,9 @@ Send a gateway key with every request:
 Authorization: Bearer <key>
 ```
 
-The gateway's keys are set in [`[server.auth]`](configuration.md#serverauth). They are not the keys
-of your providers: a client never needs one of those.
+The gateway's keys are set in [`[server.auth]`](configuration.md#serverauth), or made one per app
+on the web page under Access keys. They are not the keys of your providers: a client never needs
+one of those.
 
 A request without a valid key gets 401 with the code `invalid_api_key`, also when its path does not
 exist. `GET /health` needs no key. No request needs one while `[server.auth]` has `enabled = false`,
@@ -434,10 +435,14 @@ Every request to it is refused unless all of these hold:
 | `POST /admin/api/config/reload` | Applies the file as it is on disk, after a hand edit. |
 | `POST /admin/api/config/undo` | Goes back to the file before the last save or undo: `{"version"}`. 404 `no_backup` when there is none. |
 | `POST /admin/api/keys/test` | Tests a key with a call that costs nothing: `{"service", "key"}` for a key of a service, or `{"kind", "base_url", "key"}` for one not saved yet. The result is `works`, `rejected`, `unknown` or `not_offered`; a saved key's result is kept. |
+| `GET /admin/api/access-keys` | The access keys of apps, each by its number, name and last four characters, with when it was made and last used and whether it is on; whether apps need a key (`required`) and may stop needing one (`may_turn_off`, only on a loopback address); and the keys of `[server.auth]` by reference. Never a key. |
+| `POST /admin/api/access-keys` | Makes a key for an app, on: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
+| `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or both: `{"name", "on"}`. A key turned off is refused from the next request on. 404 `not_found`. |
+| `DELETE /admin/api/access-keys/{id}` | Deletes a key: 204. Its requests keep the name it had. |
 | `GET /admin/api/kinds` | The kinds of service the gateway can add, with their names, sides and whether they need a `base_url`. |
-| `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. |
+| `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `app` (the name of an app), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. Each request names its `app`. |
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
-| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used and how many requests were not kept. |
+| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used and how many requests were not kept. |
 | `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
 | `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. |
 
@@ -459,6 +464,7 @@ changes, each an object with an `op`:
 | `move_step` | `route`, `from`, `to` | Moves a step of a route, counted from 0 |
 | `move_target` | `route`, `step`, `from`, `to` | Moves a target within a step |
 | `switch` | `route`, `switch` (`retry`, `fallback`, `health`), `on` | Writes `enabled` in that section of the route |
+| `require_keys` | `on` | Writes `enabled` in `[server.auth]`: whether apps need a key. Turning it off is refused unless `listen` is a loopback address |
 
 A `key` is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or
 `{"new_secret": {"name": "NAME", "value": "..."}}` for a key pasted on the page, which goes to the
@@ -488,8 +494,10 @@ for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and their two
 once the request names a model. A request refused before that, such as one without a valid gateway
 key, is not kept. A row holds the time, whether an app or the playground sent it, the model as named
 (or `(model not shown)` when it may be a key), the route, the service and model that answered, the
-outcome code and status, the time taken, the audio seconds or the characters, the language, and the
-estimated cost. It never holds the text, the audio, the prompt, the voice, a key or a header.
+outcome code and status, the time taken, the audio seconds or the characters, the language, the
+estimated cost, and the app whose key let it through: the number of an access key, or the name of
+the variable of a key of `[server.auth]`. It never holds the text, the audio, the prompt, the voice,
+a key or a header.
 
 The cost is estimated for the attempt that answered, from the price of its model in its provider's
 manifest: audio hours or millions of characters times the price. Failed attempts are not priced, a

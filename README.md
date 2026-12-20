@@ -147,8 +147,8 @@ What works today:
   password: **Speak** turns text into speech and **Listen** turns a recording, a file or your
   microphone into text, each showing which service answered and what was tried first. **Activity**
   and **Usage** show each request and what each service may have cost. **Services** and **Routes**
-  add services and keys, test a key for free and reorder routes without a restart, with Undo, and
-  **Health check** says what is wrong with the settings file in plain words and which services rest
+  add services and keys, test a key for free and reorder routes without a restart, with Undo,
+  **Access keys** gives each app a key of its own that can be turned off, and **Health check** says what is wrong with the settings file in plain words and which services rest
   after failing. It works by keyboard and screen reader, in light and
   dark, on a phone too. See [web/README.md](web/README.md).
 - **`speakmux check-config`**, which checks a configuration file and prints what it will do. See
@@ -159,7 +159,6 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- Access keys for each app. Requests are kept without the app that sent them.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
 - Voice aliases, chains for one language, and language detection.
