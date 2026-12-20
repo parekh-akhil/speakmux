@@ -64,6 +64,21 @@ const MIGRATIONS: &[&str] = &[
          test TEXT CHECK (test IN ('works', 'rejected', 'unknown', 'not_offered')),
          note TEXT
      ) STRICT, WITHOUT ROWID;",
+    // 4: the access keys of apps, each by the SHA-256 of the key, and the
+    // key of each logged request. Numbers are never used again, so that a
+    // logged request never names a later key.
+    "CREATE TABLE access_keys (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         name TEXT NOT NULL,
+         folded_name TEXT NOT NULL UNIQUE,
+         hash BLOB NOT NULL UNIQUE CHECK (length(hash) = 32),
+         last_four TEXT NOT NULL,
+         created_at INTEGER NOT NULL,
+         last_used_at INTEGER,
+         enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
+     ) STRICT;
+     ALTER TABLE requests ADD COLUMN app_key INTEGER;
+     ALTER TABLE requests ADD COLUMN app TEXT;",
 ];
 
 /// The newest version of the tables this speakmux knows.

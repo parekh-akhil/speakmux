@@ -54,6 +54,12 @@ pub struct Request {
     pub cost_usd: Option<f64>,
     /// The date of the price the cost comes from.
     pub price_as_of: Option<String>,
+    /// The app that made it: the access key's number, when it was one.
+    pub app_key: Option<i64>,
+    /// The app that made it: the name of its access key, or of the
+    /// variable of a key of `[server.auth]`. Read back, the name an access
+    /// key has now.
+    pub app: Option<String>,
 }
 
 /// One attempt of a request.
@@ -105,6 +111,8 @@ pub struct Filter {
     pub service: Option<String>,
     /// Only this source, `app` or `playground`.
     pub source: Option<String>,
+    /// Only requests of the app of this name.
+    pub app: Option<String>,
 }
 
 /// The sums of one group of requests.
@@ -150,6 +158,18 @@ pub struct Day {
     pub sums: Sums,
 }
 
+/// The sums of the requests of one app.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppGroup {
+    /// `app` or `playground`.
+    pub source: String,
+    /// The app's name, as [`Request::app`] reads; `None` for the
+    /// playground and for requests made without a key.
+    pub app: Option<String>,
+    /// The sums.
+    pub sums: Sums,
+}
+
 /// What [`Store::usage`] gives for a range of time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Usage {
@@ -159,6 +179,8 @@ pub struct Usage {
     pub by_service: Vec<Group>,
     /// By the service and model that answered, the most requests first.
     pub by_model: Vec<Group>,
+    /// By the source and the app that made them, the most requests first.
+    pub by_app: Vec<AppGroup>,
     /// By day, the earliest first; a day without requests is left out.
     pub by_day: Vec<Day>,
     /// The oldest date of a price a cost of the range comes from.
@@ -168,7 +190,13 @@ pub struct Usage {
 /// The columns of a request, in the order [`logged`] reads them.
 const COLUMNS: &str = "id, at, source, side, model, route, service, answered_model, outcome, \
                        status, latency_ms, audio_seconds, characters, language, cost_usd, \
-                       price_as_of, (SELECT count(*) FROM attempts WHERE request_id = id)";
+                       price_as_of, (SELECT count(*) FROM attempts WHERE request_id = id), \
+                       app_key, \
+                       coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app)";
+
+/// The name of the app of a request: its access key's name now, or the
+/// name it had.
+const APP: &str = "coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app)";
 
 /// The sums of the requests in `FROM requests WHERE ...`.
 const SUMS: &str = "count(*), \
@@ -337,6 +365,19 @@ impl Store {
                 })
             })?
             .collect::<Result<_, _>>()?;
+        let mut by_app = connection.prepare(&format!(
+            "SELECT source, {APP} AS name, {SUMS} FROM requests WHERE at >= ?1 AND at < ?2 \
+             GROUP BY source, name ORDER BY count(*) DESC, source, name"
+        ))?;
+        let by_app = by_app
+            .query_map(range, |row| {
+                Ok(AppGroup {
+                    source: row.get(0)?,
+                    app: row.get(1)?,
+                    sums: sums(row, 2)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
         let mut by_day = connection.prepare(&format!(
             "SELECT ((at + ?3) / 86400) * 86400 - ?3 AS day, {SUMS} FROM requests \
              WHERE at >= ?1 AND at < ?2 GROUP BY day ORDER BY day"
@@ -358,6 +399,7 @@ impl Store {
             total,
             by_service,
             by_model,
+            by_app,
             by_day,
             prices_as_of,
         })
@@ -369,8 +411,9 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
     let request = &entry.request;
     transaction.execute(
         "INSERT INTO requests (at, source, side, model, route, service, answered_model, outcome, \
-         status, latency_ms, audio_seconds, characters, language, cost_usd, price_as_of) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+         status, latency_ms, audio_seconds, characters, language, cost_usd, price_as_of, \
+         app_key, app) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
         params![
             seconds(request.at),
             request.source,
@@ -387,6 +430,8 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
             request.language,
             request.cost_usd,
             request.price_as_of,
+            request.app_key,
+            request.app,
         ],
     )?;
     let id = transaction.last_insert_rowid();
@@ -422,6 +467,10 @@ fn filtered(filter: &Filter) -> (Vec<String>, Vec<Value>) {
     if let Some(source) = &filter.source {
         conditions.push("source = ?".to_owned());
         values.push(Value::Text(source.clone()));
+    }
+    if let Some(app) = &filter.app {
+        conditions.push(format!("{APP} = ?"));
+        values.push(Value::Text(app.clone()));
     }
     match filter.answered {
         Some(true) => conditions.push("outcome = 'ok'".to_owned()),
@@ -472,6 +521,8 @@ fn logged(row: &Row<'_>) -> rusqlite::Result<Logged> {
             language: row.get(13)?,
             cost_usd: row.get(14)?,
             price_as_of: row.get(15)?,
+            app_key: row.get(17)?,
+            app: row.get(18)?,
         },
         attempts: u32::try_from(row.get::<_, i64>(16)?).unwrap_or(u32::MAX),
     })
