@@ -1,22 +1,33 @@
 /**
  * Routes: each chain of the settings file, which apps name as their model,
- * with its steps and the services each step tries.
+ * with its steps and the services each step tries. While the gateway runs
+ * from a settings file, steps and services move up and down, switches turn
+ * on and off and a route gets a name; the changes wait in a bar with Save
+ * and Discard, and Save applies them to the next request.
  */
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, Mic, Route as RouteIcon, Volume2 } from 'lucide-react';
-import { routesQuery, type Route, useSignedIn } from '../../api/admin';
+import { ArrowDown, ArrowUp, Mic, Route as RouteIcon, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { type Route, routesQuery, useSignedIn } from '../../api/admin';
 import { splitTarget } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
 import { seconds } from '../../i18n/format';
 import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
 import { CodeBlock } from '../../ui/CodeBlock';
+import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
+import { TextField } from '../../ui/Field';
+import { IconButton } from '../../ui/IconButton';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { ServiceBadge } from '../../ui/ServiceBadge';
+import { Switch } from '../../ui/Switch';
 import { StrategyText } from '../services/ServicesPage';
+import { type Settings, SettingsOutcome, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
+import { type RouteChange, add, preview } from './edits';
 
 const FIRST_ROUTE = [
   '[chains.everyday-listening]',
@@ -32,6 +43,12 @@ export function RoutesPage() {
   useTitle(t`Routes`);
   const signedIn = useSignedIn();
   const routes = useQuery({ ...routesQuery, enabled: signedIn });
+  const settings = useSettings();
+  const [changes, setChanges] = useState<RouteChange[]>([]);
+  const change = (next: RouteChange) => {
+    settings.dismiss();
+    setChanges((before) => add(routes.data ?? [], before, next));
+  };
   return (
     <>
       <PageHeader
@@ -44,6 +61,7 @@ export function RoutesPage() {
           when one fails.
         </Trans>
       </PageHeader>
+      <SettingsOutcome settings={settings} />
       <LoadState query={routes}>
         {(list) =>
           list.length === 0 ? (
@@ -61,28 +79,85 @@ export function RoutesPage() {
             </EmptyState>
           ) : (
             <ul className="m-0 grid list-none gap-5 p-0">
-              {list.map((route) => (
+              {preview(list, changes).map((route) => (
                 <li key={route.name}>
-                  <RouteCard route={route} />
+                  <RouteCard route={route} editable={settings.canChange} onChange={change} />
                 </li>
               ))}
             </ul>
           )
         }
       </LoadState>
+      {changes.length > 0 ? (
+        <SaveBar
+          count={changes.length}
+          settings={settings}
+          onDiscard={() => setChanges([])}
+          onSave={() =>
+            void settings.save(changes).then((saved) => {
+              if (saved) setChanges([]);
+            })
+          }
+        />
+      ) : null}
     </>
   );
 }
 
-function RouteCard({ route }: { route: Route }) {
+/** The changes not saved yet, with Save and Discard. */
+function SaveBar({
+  count,
+  settings,
+  onSave,
+  onDiscard,
+}: {
+  count: number;
+  settings: Settings;
+  onSave: () => void;
+  onDiscard: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div
+      role="region"
+      aria-label={t`Changes not saved`}
+      className="sm-pop sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-panel bg-panel px-5 py-3 shadow-overlay tablet:bottom-4"
+    >
+      <p className="font-semibold">
+        <Plural value={count} one="# change not saved yet" other="# changes not saved yet" />
+      </p>
+      <div className="flex gap-2">
+        <Button variant="quiet" onPress={onDiscard} isDisabled={settings.busy}>
+          <Trans>Discard</Trans>
+        </Button>
+        <Button variant="primary" onPress={onSave} isPending={settings.busy}>
+          <Trans>Save</Trans>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function RouteCard({
+  route,
+  editable,
+  onChange,
+}: {
+  route: Route;
+  editable: boolean;
+  onChange: (change: RouteChange) => void;
+}) {
+  const { t } = useLingui();
   const headingId = `route-${route.name}`;
   const speaks = route.kind === 'tts';
+  const [renaming, setRenaming] = useState(false);
+  const shownName = route.display_name ?? route.name;
   return (
     <Panel aria-labelledby={headingId} className="gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 id={headingId} className="m-0 text-xl">
-            {route.display_name ?? route.name}
+            {shownName}
           </h2>
           <p className="text-sm text-text-2">
             <Trans>
@@ -90,19 +165,26 @@ function RouteCard({ route }: { route: Route }) {
             </Trans>
           </p>
         </div>
-        <Badge tone="info">
-          {speaks ? (
-            <>
-              <Volume2 aria-hidden="true" className="size-3.5" />
-              <Trans>Text to speech</Trans>
-            </>
-          ) : (
-            <>
-              <Mic aria-hidden="true" className="size-3.5" />
-              <Trans>Speech to text</Trans>
-            </>
-          )}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="info">
+            {speaks ? (
+              <>
+                <Volume2 aria-hidden="true" className="size-3.5" />
+                <Trans>Text to speech</Trans>
+              </>
+            ) : (
+              <>
+                <Mic aria-hidden="true" className="size-3.5" />
+                <Trans>Speech to text</Trans>
+              </>
+            )}
+          </Badge>
+          {editable ? (
+            <Button variant="quiet" onPress={() => setRenaming(true)}>
+              <Trans>Rename</Trans>
+            </Button>
+          ) : null}
+        </div>
       </div>
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {route.steps.map((step, index) => (
@@ -114,13 +196,26 @@ function RouteCard({ route }: { route: Route }) {
               </p>
             ) : null}
             <div className="flex flex-col gap-2 rounded-2xl bg-subtle p-3">
-              <p className="text-sm font-semibold">
-                <Trans>
-                  Step {index + 1}, up to {seconds(step.deadline_ms / 1000)}
-                </Trans>
-              </p>
-              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-                {step.targets.map((target) => {
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">
+                  <Trans>
+                    Step {index + 1}, up to {seconds(step.deadline_ms / 1000)}
+                  </Trans>
+                </p>
+                {editable && route.steps.length > 1 ? (
+                  <Mover
+                    upLabel={t`Move step ${index + 1} of ${shownName} up`}
+                    downLabel={t`Move step ${index + 1} of ${shownName} down`}
+                    index={index}
+                    count={route.steps.length}
+                    onMove={(to) =>
+                      onChange({ op: 'move_step', route: route.name, from: index, to })
+                    }
+                  />
+                ) : null}
+              </div>
+              <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                {step.targets.map((target, place) => {
                   const { entry: service, model } = splitTarget(target);
                   return (
                     <li
@@ -128,13 +223,30 @@ function RouteCard({ route }: { route: Route }) {
                       className="flex items-center gap-2 rounded-xl bg-panel px-2 py-1.5 shadow-panel"
                     >
                       <ServiceBadge entry={service} size="small" />
-                      <span className="text-sm">
+                      <span className="min-w-0 flex-1 text-sm break-all">
                         <span className="font-semibold">{service}</span> <code>{model}</code>
                       </span>
+                      {editable && step.targets.length > 1 ? (
+                        <Mover
+                          upLabel={t`Try ${target} earlier`}
+                          downLabel={t`Try ${target} later`}
+                          index={place}
+                          count={step.targets.length}
+                          onMove={(to) =>
+                            onChange({
+                              op: 'move_target',
+                              route: route.name,
+                              step: index,
+                              from: place,
+                              to,
+                            })
+                          }
+                        />
+                      ) : null}
                     </li>
                   );
                 })}
-              </ul>
+              </ol>
               {step.targets.length > 1 ? (
                 <p className="text-sm text-text-2">
                   <StrategyText strategy={step.strategy} />
@@ -144,19 +256,137 @@ function RouteCard({ route }: { route: Route }) {
           </li>
         ))}
       </ol>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-        <Switch on={route.retry} label={<Trans>Tries a failed service again</Trans>} />
-        <Switch on={route.fallback} label={<Trans>Moves on when a service fails</Trans>} />
-        <Switch on={route.health} label={<Trans>Rests a service that keeps failing</Trans>} />
-      </ul>
+      {editable ? (
+        <div className="flex flex-col gap-1">
+          <Toggle route={route} name="retry" onChange={onChange}>
+            <Trans>Tries a failed service again</Trans>
+          </Toggle>
+          <Toggle route={route} name="fallback" onChange={onChange}>
+            <Trans>Moves on when a service fails</Trans>
+          </Toggle>
+          <Toggle route={route} name="health" onChange={onChange}>
+            <Trans>Rests a service that keeps failing</Trans>
+          </Toggle>
+        </div>
+      ) : (
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          <State on={route.retry} label={<Trans>Tries a failed service again</Trans>} />
+          <State on={route.fallback} label={<Trans>Moves on when a service fails</Trans>} />
+          <State on={route.health} label={<Trans>Rests a service that keeps failing</Trans>} />
+        </ul>
+      )}
       <p className="text-sm text-text-2">
         <Trans>Gives up after {seconds(route.deadline_ms / 1000)} in all.</Trans>
       </p>
+      {renaming ? (
+        <Rename route={route} onChange={onChange} onClose={() => setRenaming(false)} />
+      ) : null}
     </Panel>
   );
 }
 
-function Switch({ on, label }: { on: boolean; label: React.ReactNode }) {
+/** Move up and Move down, for an item at `index` of `count`. */
+function Mover({
+  upLabel,
+  downLabel,
+  index,
+  count,
+  onMove,
+}: {
+  upLabel: string;
+  downLabel: string;
+  index: number;
+  count: number;
+  onMove: (to: number) => void;
+}) {
+  return (
+    <span className="flex gap-1">
+      <IconButton
+        label={upLabel}
+        isDisabled={index === 0}
+        onPress={() => onMove(index - 1)}
+        className="size-9"
+      >
+        <ArrowUp aria-hidden="true" className="size-4" />
+      </IconButton>
+      <IconButton
+        label={downLabel}
+        isDisabled={index === count - 1}
+        onPress={() => onMove(index + 1)}
+        className="size-9"
+      >
+        <ArrowDown aria-hidden="true" className="size-4" />
+      </IconButton>
+    </span>
+  );
+}
+
+function Toggle({
+  route,
+  name,
+  onChange,
+  children,
+}: {
+  route: Route;
+  name: 'retry' | 'fallback' | 'health';
+  onChange: (change: RouteChange) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Switch
+      isSelected={route[name]}
+      onChange={(on) => onChange({ op: 'switch', route: route.name, switch: name, on })}
+    >
+      {children}
+    </Switch>
+  );
+}
+
+function Rename({
+  route,
+  onChange,
+  onClose,
+}: {
+  route: Route;
+  onChange: (change: RouteChange) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const [name, setName] = useState(route.display_name ?? '');
+  return (
+    <Dialog title={<Trans>Rename {route.name}</Trans>} isOpen onOpenChange={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onChange({
+            op: 'route_display_name',
+            route: route.name,
+            display_name: name.trim() === '' ? null : name.trim(),
+          });
+          onClose();
+        }}
+      >
+        <TextField
+          label={t`Name on this page`}
+          value={name}
+          onChange={setName}
+          hint={<Trans>Apps still send {route.name}. Leave it empty to show that.</Trans>}
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="quiet" onPress={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button variant="primary" type="submit">
+            <Trans>Done</Trans>
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function State({ on, label }: { on: boolean; label: React.ReactNode }) {
   return (
     <li>
       <Badge tone={on ? 'ok' : 'neutral'}>

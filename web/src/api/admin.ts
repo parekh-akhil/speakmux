@@ -22,6 +22,13 @@ export type ActivityItem = Schemas['ActivityItem'];
 export type Usage = Schemas['Usage'];
 export type UsageGroup = Schemas['UsageGroup'];
 export type UsageSums = Schemas['UsageSums'];
+export type ServiceKey = Schemas['ServiceKey'];
+export type Change = Schemas['ChangeBody'];
+export type KeyBody = Schemas['KeyBody'];
+export type KeyToTest = Schemas['KeyToTest'];
+export type KeyTested = Schemas['KeyTested'];
+export type Applied = Schemas['Applied'];
+export type Kind = Schemas['Kind'];
 
 const client = createClient<paths>({
   baseUrl: typeof window === 'undefined' ? '' : window.location.origin,
@@ -51,14 +58,21 @@ async function unwrap<T>(answer: Promise<Answer<T>>): Promise<T> {
   if (found.response.ok) return found.data as T;
   const body = (found.error ?? {}) as {
     error?: { code?: unknown; message?: unknown; param?: unknown };
+    problems?: unknown;
+    version?: unknown;
   };
   const error = body.error ?? {};
-  throw new GatewayError(
+  const thrown = new GatewayError(
     found.response.status,
     typeof error.code === 'string' ? error.code : 'unknown',
     typeof error.message === 'string' ? error.message : found.response.statusText,
     typeof error.param === 'string' ? error.param : null,
   );
+  if (Array.isArray(body.problems)) {
+    thrown.problems = body.problems.filter((line): line is string => typeof line === 'string');
+  }
+  if (typeof body.version === 'string') thrown.version = body.version;
+  throw thrown;
 }
 
 /** The seconds an answer asks to wait before the next try, when it says. */
@@ -242,4 +256,38 @@ export const todayQuery = queryOptions({
 /** The address of the CSV of the last `days` days. */
 export function usageCsvHref(days: number): string {
   return `/admin/api/usage.csv?from=${now() - days * 86_400}`;
+}
+
+/** The settings file: its version, whether it runs as it is, and Undo. */
+export const configQuery = queryOptions({
+  queryKey: ['admin', 'config'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/config', { signal })),
+  staleTime: 10_000,
+});
+
+/** The kinds of service the gateway can add. */
+export const kindsQuery = queryOptions({
+  queryKey: ['admin', 'kinds'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/kinds', { signal })),
+  staleTime: Infinity,
+});
+
+/** Saves `changes` to the settings file at `version` and applies them. */
+export function saveChanges(version: string, changes: Change[]): Promise<Applied> {
+  return unwrap(client.POST('/admin/api/config/changes', { body: { version, changes } }));
+}
+
+/** Applies the settings file as it is on disk, after a hand edit. */
+export function reloadSettings(): Promise<Applied> {
+  return unwrap(client.POST('/admin/api/config/reload'));
+}
+
+/** Goes back to the settings before the last save, from `version`. */
+export function undoSettings(version: string): Promise<Applied> {
+  return unwrap(client.POST('/admin/api/config/undo', { body: { version } }));
+}
+
+/** Tests a key with a call that costs nothing. */
+export function testKey(key: KeyToTest): Promise<KeyTested> {
+  return unwrap(client.POST('/admin/api/keys/test', { body: key }));
 }

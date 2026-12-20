@@ -44,6 +44,10 @@ export class GatewayError extends Error {
   readonly routing: Routing | null;
   /** The seconds to wait before trying again, when the answer says. */
   retryAfter: number | null = null;
+  /** The problems of a configuration the gateway would not apply. */
+  problems: string[] = [];
+  /** The version of the settings file now, when it changed since it was read. */
+  version: string | null = null;
 
   constructor(
     status: number,
