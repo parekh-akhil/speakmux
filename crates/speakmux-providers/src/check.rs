@@ -72,6 +72,10 @@ pub struct Checked {
     /// check ran: not a problem of the file, because it may be served on
     /// another machine, but `serve` would refuse to start here.
     pub unset: Vec<ConfigError>,
+    /// Whether authentication is on and the file lists no gateway key. Not
+    /// a problem of the file, because `serve` takes the access keys made on
+    /// the web page, but until one is made no app is served.
+    pub no_gateway_key: bool,
 }
 
 /// Checks `text`, the content of the file shown as `file`, with the sides of
@@ -92,8 +96,9 @@ pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<Checked, 
 /// Returns what [`load`] refuses, in the order it gives them. A file that
 /// loads may still have problems: what the registry refuses of it
 /// ([`file_problems`]), and what [`Config::serving_problems`] finds other
-/// than a variable that is not set, such as authentication on with no
-/// gateway key. Those come in file order, the ones without a place first.
+/// than a variable that is not set and authentication on with no gateway
+/// key ([`Checked::no_gateway_key`]). Those come in file order, the ones
+/// without a place first.
 pub fn check_with(
     text: &str,
     file: &str,
@@ -111,9 +116,16 @@ pub fn check_with(
         .serving_problems(text, file, env)
         .into_iter()
         .partition(|error| error.kind == ConfigErrorKind::SecretNotSet);
+    let (no_keys, serving): (Vec<_>, Vec<_>) = serving
+        .into_iter()
+        .partition(|error| error.kind == ConfigErrorKind::NoKeys);
     problems.extend(serving.iter().map(Problem::of));
     if problems.is_empty() {
-        return Ok(Checked { config, unset });
+        return Ok(Checked {
+            config,
+            unset,
+            no_gateway_key: !no_keys.is_empty(),
+        });
     }
     problems.sort_by_key(|problem| problem.position);
     Err(problems)

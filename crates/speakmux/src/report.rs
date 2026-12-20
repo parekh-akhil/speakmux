@@ -148,6 +148,10 @@ fn is_set(reference: &SecretRef, env: &dyn SecretSource) -> String {
     format!("{reference} {set}")
 }
 
+/// The note of a file with authentication on and no gateway key.
+const NO_GATEWAY_KEY: &str = "no key is listed: an app is served only with an access key made on \
+                              the web page (Access keys)";
+
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
 /// and whether its variable is set, `[chunking]`, `[admin]`, `[store]` and `[usage]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
@@ -164,13 +168,16 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
         log_provider_messages: _,
         auth,
     } = &config.server;
-    let AuthConfig { enabled: _, keys } = auth;
+    let AuthConfig { enabled, keys } = auth;
     lines.add(0, "Gateway settings");
     lines.blank();
     gateway_section("[server]", &config.server, ServerConfig::fields).print(1, lines);
     gateway_section("[server.auth]", auth, AuthConfig::fields).print(1, lines);
     for key in keys {
         lines.add(3, &is_set(key, env));
+    }
+    if *enabled && keys.is_empty() {
+        lines.add(3, NO_GATEWAY_KEY);
     }
     gateway_section("[chunking]", &config.chunking, ChunkingConfig::fields).print(1, lines);
     gateway_section("[admin]", &config.admin, AdminConfig::fields).print(1, lines);

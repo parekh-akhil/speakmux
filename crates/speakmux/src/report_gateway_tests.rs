@@ -55,6 +55,8 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "[server.auth]",
             "enabled = true",
             "keys = []",
+            "no key is listed: an app is served only with an access key made on the web page \
+             (Access keys)",
             "[chunking]",
             "enabled = true",
             "max_pieces = 32",

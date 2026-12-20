@@ -255,23 +255,22 @@ fn a_gateway_key_that_is_not_set_adds_no_problem_to_the_others() {
     assert!(problems[0].starts_with("c.toml:1:12: provider `mystery`"));
 }
 
-/// A file without a gateway key loads, but with authentication on the
-/// server could not start, so the check refuses it; turning authentication
-/// off on a loopback address is the other way.
+/// A file without a gateway key loads, and with authentication on `serve`
+/// serves apps only with access keys made on the web page: the report says
+/// so, and the check passes.
 #[test]
-fn authentication_on_without_a_key_is_a_problem() {
+fn authentication_on_without_a_key_is_noted_not_refused() {
     let routing = "[providers.groq]\ncredentials = [\"env:A\"]\n";
 
-    let problems = check(routing, "c.toml", &nothing_set()).unwrap_err();
+    let report = check(routing, "c.toml", &nothing_set()).unwrap();
 
-    assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(
-        problems[0].starts_with("c.toml: authentication is on"),
-        "{problems:?}"
+        report.contains("no key is listed: an app is served only with an access key"),
+        "{report}"
     );
-    assert!(problems[0].contains("no gateway key is listed"));
     let open = format!("{routing}\n[server.auth]\nenabled = false\n");
-    assert!(check(&open, "c.toml", &nothing_set()).is_ok());
+    let report = check(&open, "c.toml", &nothing_set()).unwrap();
+    assert!(!report.contains("no key is listed"), "{report}");
 }
 
 /// A model of a side's list that the manifest of the entry's kind does not
