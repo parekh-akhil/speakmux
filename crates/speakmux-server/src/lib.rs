@@ -77,6 +77,7 @@ mod routed;
 mod start;
 pub mod stt;
 pub mod tts;
+pub mod usage;
 pub mod voices;
 pub mod web;
 mod write_timeout;

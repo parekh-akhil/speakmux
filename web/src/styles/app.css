@@ -154,6 +154,16 @@
     --area-soft: var(--sm-routes-soft);
     --area-ink: var(--sm-routes-ink);
   }
+  .area-activity {
+    --area: var(--sm-activity);
+    --area-soft: var(--sm-activity-soft);
+    --area-ink: var(--sm-activity-ink);
+  }
+  .area-usage {
+    --area: var(--sm-usage);
+    --area-soft: var(--sm-usage-soft);
+    --area-ink: var(--sm-usage-ink);
+  }
   .area-health {
     --area: var(--sm-health);
     --area-soft: var(--sm-health-soft);

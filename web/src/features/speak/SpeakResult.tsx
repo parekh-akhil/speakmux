@@ -9,6 +9,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { ServiceBadge } from '../../ui/ServiceBadge';
 import { Player } from '../shared/Player';
 import { RequestError } from '../shared/RequestError';
+import { CostLine } from '../shared/CostLine';
 import { WhatHappened } from '../shared/WhatHappened';
 import { speechSnippet } from './snippet';
 import type { RunState } from './useSpeakRun';
@@ -90,6 +91,7 @@ export function SpeakResult({
         routing={result.routing}
         ignoredNames={{ instructions: t`How to say it`, language: t`Language` }}
       />
+      <CostLine cost={result.routing.cost} />
       <Disclosure title={<Trans>Use this in your own app</Trans>}>
         <CodeBlock
           label={t`With curl`}

@@ -1,0 +1,570 @@
+//! Activity and Usage: the speech requests the usage log keeps, a page at a
+//! time, one with its attempts, their sums, and an export as CSV.
+//!
+//! Ranges are in seconds since 1970, from `from` to before `to`. Without
+//! them a range is the last [`DEFAULT_RANGE`] seconds.
+
+use axum::Json;
+use axum::extract::{Path, RawQuery, State};
+use axum::http::{HeaderValue, header};
+use axum::response::{IntoResponse, Response};
+use serde::Serialize;
+use speakmux_store::usage::{self, Filter, Group, Logged, MAX_PAGE};
+use utoipa::{IntoParams, ToSchema};
+
+use super::session::blocking;
+use super::{Admin, AdminError};
+use crate::app::AppState;
+use crate::models::unix_now;
+
+/// The range without `from` and `to`: the last 30 days.
+pub const DEFAULT_RANGE: u64 = 30 * 86_400;
+
+/// The rows of a page without `limit`.
+pub const DEFAULT_PAGE: u32 = 50;
+
+/// The largest offset from UTC a reader's clock may have, in minutes.
+const MAX_OFFSET_MINUTES: i64 = 18 * 60;
+
+/// One speech request the usage log keeps.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ActivityItem {
+    /// Its number, larger for a later request.
+    pub id: i64,
+    /// When it ended, in seconds since 1970.
+    pub at: u64,
+    /// `app` for the public API, `playground` for Speak and Listen.
+    pub source: String,
+    /// `stt` for speech to text, `tts` for text to speech.
+    pub side: String,
+    /// The model the request named, or a note in its place when it may be a
+    /// secret.
+    pub model: String,
+    /// The route, when the model named one.
+    pub route: Option<String>,
+    /// The service that answered.
+    pub service: Option<String>,
+    /// The model that answered.
+    pub answered_model: Option<String>,
+    /// `ok`, or the code of the error the request was answered with.
+    pub outcome: String,
+    /// The HTTP status of the answer.
+    pub status: u16,
+    /// The time the answer took, in milliseconds.
+    pub latency_ms: u64,
+    /// The length of the audio in seconds, when it is known.
+    pub audio_seconds: Option<f64>,
+    /// The characters of the text of a synthesis.
+    pub characters: Option<u64>,
+    /// The language the request named or the answer reported.
+    pub language: Option<String>,
+    /// The estimated cost in US dollars, when a price is known.
+    pub cost_usd: Option<f64>,
+    /// The date of the price the cost comes from.
+    pub price_as_of: Option<String>,
+    /// How many attempts it took.
+    pub attempts: u32,
+}
+
+/// A page of Activity.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Activity {
+    /// Whether the gateway logs requests: `[usage] enabled`.
+    pub enabled: bool,
+    /// The requests, the newest first.
+    pub items: Vec<ActivityItem>,
+    /// What to send as `cursor` for the next page; `null` on the last.
+    pub next_cursor: Option<i64>,
+}
+
+/// One attempt of a request.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ActivityAttempt {
+    /// The target, as `service/model`.
+    pub target: String,
+    /// `ok`, or the code of its error or of the gateway's refusal.
+    pub outcome: String,
+    /// The time it took, in milliseconds.
+    pub latency_ms: u64,
+    /// The HTTP status the service answered a failure with.
+    pub provider_status: Option<u16>,
+}
+
+/// One request with its attempts.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ActivityDetail {
+    /// The request.
+    pub request: ActivityItem,
+    /// Its attempts, in order.
+    pub attempts: Vec<ActivityAttempt>,
+}
+
+/// The sums of a group of requests.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UsageSums {
+    /// How many requests.
+    pub requests: u64,
+    /// How many of them failed.
+    pub failures: u64,
+    /// Their audio, in seconds, where known.
+    pub audio_seconds: f64,
+    /// Their characters.
+    pub characters: u64,
+    /// The mean time an answer took, in milliseconds.
+    pub mean_latency_ms: u64,
+    /// The sum of the costs that are known, in US dollars.
+    pub cost_usd: f64,
+    /// How many requests that answered have no known cost.
+    pub unpriced: u64,
+}
+
+/// The sums of a service, or of one model of it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UsageGroup {
+    /// The service that answered; `null` for requests none answered.
+    pub service: Option<String>,
+    /// The model that answered; `null` in the sums by service.
+    pub model: Option<String>,
+    /// `stt` or `tts` in the sums by model; `null` in the sums by service.
+    pub side: Option<String>,
+    /// The sums.
+    pub sums: UsageSums,
+}
+
+/// The sums of one day.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UsageDay {
+    /// The start of the day on the reader's clock, in seconds since 1970.
+    pub start: u64,
+    /// The sums.
+    pub sums: UsageSums,
+}
+
+/// The sums of a range.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Usage {
+    /// Whether the gateway logs requests: `[usage] enabled`.
+    pub enabled: bool,
+    /// How many days a request is kept.
+    pub retention_days: u32,
+    /// The range, from `from` to before `to`, in seconds since 1970.
+    pub from: u64,
+    /// The end of the range.
+    pub to: u64,
+    /// Every request of the range.
+    pub total: UsageSums,
+    /// By the service that answered, the most requests first.
+    pub by_service: Vec<UsageGroup>,
+    /// By the service and model that answered, the most requests first.
+    pub by_model: Vec<UsageGroup>,
+    /// By day on the reader's clock, the earliest first; a day without
+    /// requests is left out.
+    pub by_day: Vec<UsageDay>,
+    /// The oldest date of a price that a cost of the range comes from.
+    pub prices_as_of: Option<String>,
+    /// How many requests were not logged since the gateway started, because
+    /// they came faster than the log could keep them.
+    pub dropped: u64,
+}
+
+/// The query of Activity.
+#[derive(Debug, IntoParams)]
+#[into_params(parameter_in = Query)]
+#[allow(dead_code)]
+pub struct ActivityQuery {
+    /// From this time on, in seconds since 1970. Default: 30 days before
+    /// `to`.
+    from: Option<u64>,
+    /// Before this time. Default: now.
+    to: Option<u64>,
+    /// `stt` or `tts`.
+    side: Option<String>,
+    /// `ok` for requests that answered, `failed` for the others.
+    outcome: Option<String>,
+    /// A service that answered or was tried.
+    service: Option<String>,
+    /// `app` or `playground`.
+    source: Option<String>,
+    /// The `next_cursor` of the page before.
+    cursor: Option<i64>,
+    /// How many rows, from 1 to 200. Default 50.
+    limit: Option<u32>,
+}
+
+/// The query of Usage and its export.
+#[derive(Debug, IntoParams)]
+#[into_params(parameter_in = Query)]
+#[allow(dead_code)]
+pub struct UsageQuery {
+    /// From this time on, in seconds since 1970. Default: 30 days before
+    /// `to`.
+    from: Option<u64>,
+    /// Before this time. Default: now.
+    to: Option<u64>,
+    /// The reader's offset from UTC, in minutes east, from -1080 to 1080, so
+    /// that days start at the reader's midnight. Default 0.
+    offset_minutes: Option<i64>,
+}
+
+/// The requests of a range, a page at a time, the newest first.
+#[utoipa::path(
+    get,
+    path = "/activity",
+    tag = "usage",
+    params(ActivityQuery),
+    responses(
+        (status = 200, description = "A page of requests", body = Activity),
+        (status = 400, description = "A value of the query is not one this endpoint takes")
+    )
+)]
+pub(crate) async fn activity(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Activity>, AdminError> {
+    let fields = Fields::read(query.as_deref())?;
+    let (from, to) = fields.range()?;
+    let filter = Filter {
+        from,
+        to,
+        side: fields.one_of("side", &["stt", "tts"])?,
+        answered: fields
+            .one_of("outcome", &["ok", "failed"])?
+            .map(|outcome| outcome == "ok"),
+        service: fields.text("service")?,
+        source: fields.one_of("source", &["app", "playground"])?,
+    };
+    let cursor = fields.number::<i64>("cursor")?;
+    let limit = fields.number::<u32>("limit")?.unwrap_or(DEFAULT_PAGE);
+    if !(1..=MAX_PAGE).contains(&limit) {
+        return Err(AdminError::InvalidQuery("limit"));
+    }
+    let admin = admin_of(&state)?;
+    let items = blocking(admin, move |store| store.activity(&filter, cursor, limit)).await?;
+    let full = u32::try_from(items.len()).is_ok_and(|count| count == limit);
+    let next_cursor = items.last().filter(|_| full).map(|last| last.id);
+    Ok(Json(Activity {
+        enabled: state.usage().is_some(),
+        items: items.into_iter().map(item).collect(),
+        next_cursor,
+    }))
+}
+
+/// One request with its attempts.
+#[utoipa::path(
+    get,
+    path = "/activity/{id}",
+    tag = "usage",
+    params(("id" = i64, Path, description = "The number of the request")),
+    responses(
+        (status = 200, description = "The request and its attempts", body = ActivityDetail),
+        (status = 404, description = "The usage log keeps no request with this number")
+    )
+)]
+pub(crate) async fn activity_detail(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<ActivityDetail>, AdminError> {
+    let admin = admin_of(&state)?;
+    let found = blocking(admin, move |store| store.request(id)).await?;
+    let (request, attempts) = found.ok_or(AdminError::NoSuchRequest)?;
+    Ok(Json(ActivityDetail {
+        request: item(request),
+        attempts: attempts
+            .into_iter()
+            .map(|attempt| ActivityAttempt {
+                target: attempt.target,
+                outcome: attempt.outcome,
+                latency_ms: attempt.latency_ms,
+                provider_status: attempt.provider_status,
+            })
+            .collect(),
+    }))
+}
+
+/// The sums of a range, by service, by model and by day.
+#[utoipa::path(
+    get,
+    path = "/usage",
+    tag = "usage",
+    params(UsageQuery),
+    responses(
+        (status = 200, description = "The sums of the range", body = Usage),
+        (status = 400, description = "A value of the query is not one this endpoint takes")
+    )
+)]
+pub(crate) async fn usage(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Usage>, AdminError> {
+    let fields = Fields::read(query.as_deref())?;
+    let (from, to) = fields.range()?;
+    let offset_minutes = fields.number::<i64>("offset_minutes")?.unwrap_or(0);
+    if !(-MAX_OFFSET_MINUTES..=MAX_OFFSET_MINUTES).contains(&offset_minutes) {
+        return Err(AdminError::InvalidQuery("offset_minutes"));
+    }
+    let admin = admin_of(&state)?;
+    let sums = blocking(admin, move |store| {
+        store.usage(from, to, offset_minutes * 60)
+    })
+    .await?;
+    Ok(Json(Usage {
+        enabled: state.usage().is_some(),
+        retention_days: state.config().usage.retention_days,
+        from,
+        to,
+        total: sums_of(sums.total),
+        by_service: sums.by_service.into_iter().map(group).collect(),
+        by_model: sums.by_model.into_iter().map(group).collect(),
+        by_day: sums
+            .by_day
+            .into_iter()
+            .map(|day| UsageDay {
+                start: day.start,
+                sums: sums_of(day.sums),
+            })
+            .collect(),
+        prices_as_of: sums.prices_as_of,
+        dropped: state.usage().map_or(0, crate::usage::UsageLog::dropped),
+    }))
+}
+
+/// The requests of a range as CSV, one line each, the earliest first.
+#[utoipa::path(
+    get,
+    path = "/usage.csv",
+    tag = "usage",
+    params(UsageQuery),
+    responses(
+        (status = 200, description = "The requests of the range", content_type = "text/csv"),
+        (status = 400, description = "A value of the query is not one this endpoint takes")
+    )
+)]
+pub(crate) async fn usage_csv(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, AdminError> {
+    let fields = Fields::read(query.as_deref())?;
+    let (from, to) = fields.range()?;
+    let admin = admin_of(&state)?;
+    let rows = blocking(admin, move |store| store.requests_between(from, to)).await?;
+    let mut text = String::from(CSV_HEADER);
+    for row in &rows {
+        csv_line(&mut text, row);
+    }
+    let disposition = format!("attachment; filename=\"speakmux-usage-{from}-{to}.csv\"");
+    let mut response = text.into_response();
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    if let Ok(value) = HeaderValue::from_str(&disposition) {
+        headers.insert(header::CONTENT_DISPOSITION, value);
+    }
+    Ok(response)
+}
+
+/// The first line of the export.
+const CSV_HEADER: &str = "id,time_utc,source,side,model,route,service,answered_model,outcome,\
+                          status,latency_ms,audio_seconds,characters,language,cost_usd,\
+                          price_as_of,attempts\n";
+
+/// Adds the line of `row` to `text`.
+fn csv_line(text: &mut String, row: &Logged) {
+    let request = &row.request;
+    let time = jiff::Timestamp::from_second(i64::try_from(request.at).unwrap_or(i64::MAX))
+        .map(|time| time.to_string())
+        .unwrap_or_default();
+    let cells = [
+        row.id.to_string(),
+        time,
+        request.source.clone(),
+        request.side.clone(),
+        request.model.clone(),
+        request.route.clone().unwrap_or_default(),
+        request.service.clone().unwrap_or_default(),
+        request.answered_model.clone().unwrap_or_default(),
+        request.outcome.clone(),
+        request.status.to_string(),
+        request.latency_ms.to_string(),
+        request
+            .audio_seconds
+            .map(|seconds| format!("{seconds:.3}"))
+            .unwrap_or_default(),
+        request
+            .characters
+            .map(|count| count.to_string())
+            .unwrap_or_default(),
+        request.language.clone().unwrap_or_default(),
+        request
+            .cost_usd
+            .map(|cost| format!("{cost:.8}"))
+            .unwrap_or_default(),
+        request.price_as_of.clone().unwrap_or_default(),
+        row.attempts.to_string(),
+    ];
+    let line: Vec<String> = cells.iter().map(|cell| csv_cell(cell)).collect();
+    text.push_str(&line.join(","));
+    text.push('\n');
+}
+
+/// `cell` as a CSV cell: quoted when it holds a comma, a quote or a line
+/// break, and with a leading `'` when a spreadsheet would read it as a
+/// formula.
+pub(crate) fn csv_cell(cell: &str) -> String {
+    let formula = cell.starts_with(['=', '+', '-', '@', '\t', '\r']);
+    let cell = if formula {
+        format!("'{cell}")
+    } else {
+        cell.to_owned()
+    };
+    if cell.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", cell.replace('"', "\"\""))
+    } else {
+        cell
+    }
+}
+
+/// The admin of `state`, which every route here has.
+fn admin_of(state: &AppState) -> Result<&Admin, AdminError> {
+    state.admin().ok_or(AdminError::NotFound)
+}
+
+/// A request as the page reads it.
+fn item(row: Logged) -> ActivityItem {
+    let request = row.request;
+    ActivityItem {
+        id: row.id,
+        at: request.at,
+        source: request.source,
+        side: request.side,
+        model: request.model,
+        route: request.route,
+        service: request.service,
+        answered_model: request.answered_model,
+        outcome: request.outcome,
+        status: request.status,
+        latency_ms: request.latency_ms,
+        audio_seconds: request.audio_seconds,
+        characters: request.characters,
+        language: request.language,
+        cost_usd: request.cost_usd,
+        price_as_of: request.price_as_of,
+        attempts: row.attempts,
+    }
+}
+
+fn sums_of(sums: usage::Sums) -> UsageSums {
+    UsageSums {
+        requests: sums.requests,
+        failures: sums.failures,
+        audio_seconds: sums.audio_seconds,
+        characters: sums.characters,
+        mean_latency_ms: sums.mean_latency_ms,
+        cost_usd: sums.cost_usd,
+        unpriced: sums.unpriced,
+    }
+}
+
+fn group(group: Group) -> UsageGroup {
+    UsageGroup {
+        service: group.service,
+        model: group.model,
+        side: group.side,
+        sums: sums_of(group.sums),
+    }
+}
+
+/// The fields of a query, each named once at most.
+struct Fields(Vec<(String, String)>);
+
+impl Fields {
+    /// The fields of `query`; a field named twice is refused.
+    fn read(query: Option<&str>) -> Result<Self, AdminError> {
+        let pairs: Vec<(String, String)> =
+            url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+                .map(|(name, value)| (name.into_owned(), value.into_owned()))
+                .collect();
+        for (place, (name, _)) in pairs.iter().enumerate() {
+            if pairs[..place].iter().any(|(earlier, _)| earlier == name) {
+                return Err(AdminError::InvalidQuery("query"));
+            }
+        }
+        Ok(Self(pairs))
+    }
+
+    fn get(&self, name: &str) -> Option<&str> {
+        self.0
+            .iter()
+            .find(|(field, _)| field == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// The number `name`, when it is given.
+    fn number<T: std::str::FromStr>(&self, name: &'static str) -> Result<Option<T>, AdminError> {
+        self.get(name)
+            .map(|value| value.parse().map_err(|_| AdminError::InvalidQuery(name)))
+            .transpose()
+    }
+
+    /// The text `name`, when it is given: 1 to 200 characters.
+    fn text(&self, name: &'static str) -> Result<Option<String>, AdminError> {
+        self.get(name)
+            .map(|value| {
+                let length = value.chars().count();
+                if (1..=200).contains(&length) {
+                    Ok(value.to_owned())
+                } else {
+                    Err(AdminError::InvalidQuery(name))
+                }
+            })
+            .transpose()
+    }
+
+    /// The value `name`, when it is given: one of `allowed`.
+    fn one_of(&self, name: &'static str, allowed: &[&str]) -> Result<Option<String>, AdminError> {
+        self.get(name)
+            .map(|value| {
+                if allowed.contains(&value) {
+                    Ok(value.to_owned())
+                } else {
+                    Err(AdminError::InvalidQuery(name))
+                }
+            })
+            .transpose()
+    }
+
+    /// `from` and `to`, with their defaults; `from` must be before `to`.
+    fn range(&self) -> Result<(u64, u64), AdminError> {
+        let to = self.number::<u64>("to")?.unwrap_or_else(|| unix_now() + 1);
+        let from = self
+            .number::<u64>("from")?
+            .unwrap_or_else(|| to.saturating_sub(DEFAULT_RANGE));
+        if from >= to {
+            return Err(AdminError::InvalidQuery("from"));
+        }
+        Ok((from, to))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::csv_cell;
+
+    #[test]
+    fn a_cell_a_spreadsheet_would_run_gets_a_quote_first() {
+        assert_eq!(csv_cell("=SUM(A1)"), "'=SUM(A1)");
+        assert_eq!(csv_cell("+1"), "'+1");
+        assert_eq!(csv_cell("-2"), "'-2");
+        assert_eq!(csv_cell("@cmd"), "'@cmd");
+        assert_eq!(csv_cell("listen"), "listen");
+    }
+
+    #[test]
+    fn a_cell_with_a_comma_quote_or_line_break_is_quoted() {
+        assert_eq!(csv_cell("a,b"), "\"a,b\"");
+        assert_eq!(csv_cell("say \"hi\""), "\"say \"\"hi\"\"\"");
+        assert_eq!(csv_cell("=a,b"), "\"'=a,b\"");
+        assert_eq!(csv_cell("two\nlines"), "\"two\nlines\"");
+    }
+}

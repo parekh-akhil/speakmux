@@ -1,6 +1,6 @@
 [package]
 name = "speakmux-store"
-description = "The SQLite file of speakmux: the admin password hash and the sessions of the web page."
+description = "The SQLite file of speakmux: the admin password hash, the sessions of the web page and the usage log."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -63,6 +63,7 @@ pub(super) struct RawConfig {
     pub chunking: RawChunking,
     pub admin: RawAdmin,
     pub store: RawStore,
+    pub usage: RawUsage,
     pub voices: RawVoices,
     pub language: RawLanguage,
 }
@@ -204,6 +205,14 @@ pub(super) struct RawAdmin {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawStore {
     pub path: Option<Spanned<String>>,
+}
+
+/// `[usage]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawUsage {
+    pub enabled: Option<bool>,
+    pub retention_days: Option<Spanned<Whole>>,
 }
 
 /// `[voices]`.

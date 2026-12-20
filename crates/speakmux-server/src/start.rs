@@ -13,6 +13,7 @@ use tokio::net::TcpListener;
 use crate::admin::Admin;
 use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
+use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
 #[path = "start_voices.rs"]
@@ -167,11 +168,18 @@ impl Checked {
         // fits the `usize` of every platform Rust supports with a network,
         // so the fallback is never taken.
         let max_body = usize::try_from(config.server.max_request_bytes).unwrap_or(usize::MAX);
+        // The usage log needs the store of the admin API and a running
+        // runtime, which this function has.
+        let usage = admin
+            .as_ref()
+            .filter(|_| config.usage.enabled)
+            .map(|admin| UsageLog::start(admin.store(), config.usage.retention_days));
         let source = Source {
             config,
             text,
             file,
             admin,
+            usage,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

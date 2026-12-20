@@ -12,11 +12,11 @@ msgstr ""
 msgid " ({0} tries)"
 msgstr " ({0} tries)"
 
-#: src/features/home/HomePage.tsx:171
+#: src/features/home/HomePage.tsx:226
 msgid "(done)"
 msgstr "(done)"
 
-#: src/features/home/HomePage.tsx:171
+#: src/features/home/HomePage.tsx:226
 msgid "(not done yet)"
 msgstr "(not done yet)"
 
@@ -25,16 +25,49 @@ msgstr "(not done yet)"
 msgid "(optional)"
 msgstr "(optional)"
 
+#. placeholder {0}: count(total.unpriced)
+#: src/features/usage/UsagePage.tsx:124
+msgid "{0} answered requests have no cost, because their service publishes no price speakmux knows, such as a server of your own."
+msgstr "{0} answered requests have no cost, because their service publishes no price speakmux knows, such as a server of your own."
+
 #. placeholder {0}: count([...text].length)
 #: src/features/speak/SpeakPage.tsx:119
 msgid "{0} characters"
 msgstr "{0} characters"
 
+#. placeholder {0}: count(group.sums.failures)
+#. placeholder {0}: percent(total.failures / total.requests)
+#: src/features/usage/UsagePage.tsx:110
+#: src/features/usage/UsagePage.tsx:224
+msgid "{0} failed"
+msgstr "{0} failed"
+
 #. placeholder {0}: seconds(result.duration)
-#: src/features/listen/ListenResult.tsx:84
+#: src/features/listen/ListenResult.tsx:85
 msgid "{0} of audio."
 msgstr "{0} of audio."
 
+#. placeholder {0}: count(group.sums.requests)
+#: src/features/usage/UsagePage.tsx:208
+msgid "{0} requests"
+msgstr "{0} requests"
+
+#. placeholder {0}: count(usage.dropped)
+#: src/features/usage/UsagePage.tsx:132
+msgid "{0} requests came faster than the gateway could write them down since it started, so these sums leave them out."
+msgstr "{0} requests came faster than the gateway could write them down since it started, so these sums leave them out."
+
+#. placeholder {0}: count(group.sums.requests)
+#. placeholder {1}: dollars(group.sums.cost_usd)
+#: src/features/usage/UsagePage.tsx:204
+msgid "{0} requests, {1}"
+msgstr "{0} requests, {1}"
+
+#: src/features/activity/ActivityPage.tsx:229
+msgid "{answered} answered"
+msgstr "{answered} answered"
+
+#: src/features/activity/ActivityPage.tsx:319
 #: src/features/shared/WhatHappened.tsx:30
 msgid "{service} answered with {model}, in {time}."
 msgstr "{service} answered with {model}, in {time}."
@@ -43,15 +76,53 @@ msgstr "{service} answered with {model}, in {time}."
 msgid "{service} answered with {model}."
 msgstr "{service} answered with {model}."
 
+#: src/features/activity/ActivityPage.tsx:320
+msgid "{service} could not answer with {model}: {why}."
+msgstr "{service} could not answer with {model}: {why}."
+
 #: src/features/shared/WhatHappened.tsx:38
 msgid "{service} could not answer with {model}: {why}.{times}"
 msgstr "{service} could not answer with {model}: {why}.{times}"
+
+#: src/features/usage/UsagePage.tsx:196
+msgid "{value} characters"
+msgstr "{value} characters"
+
+#: src/features/usage/UsagePage.tsx:275
+msgid "{value} chars"
+msgstr "{value} chars"
+
+#: src/features/usage/UsagePage.tsx:274
+msgid "{value} min"
+msgstr "{value} min"
+
+#: src/features/usage/UsagePage.tsx:195
+msgid "{value} minutes of audio"
+msgstr "{value} minutes of audio"
 
 #. placeholder {0}: service.name
 #. placeholder {1}: service.kind
 #: src/features/services/ServicesPage.tsx:81
 msgid "<0>{0}</0> in the file, kind <1>{1}</1>"
 msgstr "<0>{0}</0> in the file, kind <1>{1}</1>"
+
+#: src/features/activity/ActivityPage.tsx:74
+msgid "24 hours"
+msgstr "24 hours"
+
+#: src/features/activity/ActivityPage.tsx:76
+#: src/features/usage/UsagePage.tsx:58
+msgid "30 days"
+msgstr "30 days"
+
+#: src/features/activity/ActivityPage.tsx:75
+#: src/features/usage/UsagePage.tsx:57
+msgid "7 days"
+msgstr "7 days"
+
+#: src/features/usage/UsagePage.tsx:59
+msgid "90 days"
+msgstr "90 days"
 
 #: src/features/speak/samples.ts:24
 msgid "A Gujarati greeting"
@@ -81,15 +152,29 @@ msgstr "A route is a name an app asks for. The gateway tries its services in ord
 msgid "A route names a service the file does not have. Add the service, or fix the name."
 msgstr "A route names a service the file does not have. Add the service, or fix the name."
 
-#: src/features/home/HomePage.tsx:210
+#: src/features/home/HomePage.tsx:265
 msgid "A route tries a second service when the first one fails."
 msgstr "A route tries a second service when the first one fails."
 
-#: src/features/home/HomePage.tsx:201
+#: src/features/home/HomePage.tsx:256
 msgid "A service is a provider such as Groq, with your key for it."
 msgstr "A service is a provider such as Groq, with your key for it."
 
-#: src/features/home/HomePage.tsx:219
+#: src/features/shared/CostLine.tsx:18
+msgid "About {amount}, at the service's published price as of {asOf}."
+msgstr "About {amount}, at the service's published price as of {asOf}."
+
+#: src/app/nav.ts:36
+#: src/features/activity/ActivityPage.tsx:40
+#: src/features/activity/ActivityPage.tsx:59
+msgid "Activity"
+msgstr "Activity"
+
+#: src/features/activity/ActivityPage.tsx:114
+msgid "Activity could not be loaded"
+msgstr "Activity could not be loaded"
+
+#: src/features/home/HomePage.tsx:274
 msgid "Add a gateway key to the settings file, so only your apps can use the gateway."
 msgstr "Add a gateway key to the settings file, so only your apps can use the gateway."
 
@@ -97,11 +182,11 @@ msgstr "Add a gateway key to the settings file, so only your apps can use the ga
 msgid "Add a recording first: record, choose a file or pick a sample."
 msgstr "Add a recording first: record, choose a file or pick a sample."
 
-#: src/features/home/HomePage.tsx:188
+#: src/features/home/HomePage.tsx:243
 msgid "Add a route with a fallback"
 msgstr "Add a route with a fallback"
 
-#: src/features/home/HomePage.tsx:186
+#: src/features/home/HomePage.tsx:241
 msgid "Add a speech service"
 msgstr "Add a speech service"
 
@@ -122,7 +207,7 @@ msgstr "Add one to the settings file of the gateway, then open this page again."
 msgid "Add one to the settings file, set its key in an environment variable, and start the gateway again."
 msgstr "Add one to the settings file, set its key in an environment variable, and start the gateway again."
 
-#: src/features/home/HomePage.tsx:90
+#: src/features/home/HomePage.tsx:99
 msgid "Address copied"
 msgstr "Address copied"
 
@@ -134,9 +219,17 @@ msgstr "Address:"
 msgid "Admin password"
 msgstr "Admin password"
 
+#: src/features/activity/ActivityPage.tsx:96
+msgid "All"
+msgstr "All"
+
 #: src/features/listen/ClipPicker.tsx:221
 msgid "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 msgstr "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
+
+#: src/features/activity/ActivityPage.tsx:268
+msgid "An app"
+msgstr "An app"
 
 #: src/features/speak/samples.ts:14
 msgid "An order update"
@@ -147,15 +240,20 @@ msgstr "An order update"
 msgid "And {0} more tries."
 msgstr "And {0} more tries."
 
-#: src/features/home/HomePage.tsx:77
+#: src/features/activity/ActivityPage.tsx:97
+#: src/features/activity/ActivityPage.tsx:229
+msgid "Answered"
+msgstr "Answered"
+
+#: src/features/home/HomePage.tsx:86
 msgid "Any app that works with OpenAI's speech API works here. Give it this address, and one of the gateway keys of your settings file as its API key."
 msgstr "Any app that works with OpenAI's speech API works here. Give it this address, and one of the gateway keys of your settings file as its API key."
 
-#: src/features/home/HomePage.tsx:82
+#: src/features/home/HomePage.tsx:91
 msgid "Any app that works with OpenAI's speech API works here. Give it this address. This gateway takes requests without a key, so any API key the app asks for will do."
 msgstr "Any app that works with OpenAI's speech API works here. Give it this address. This gateway takes requests without a key, so any API key the app asks for will do."
 
-#: src/features/home/HomePage.tsx:41
+#: src/features/home/HomePage.tsx:49
 msgid "Apps can send it text to speak and recordings to write down. Try it here first."
 msgstr "Apps can send it text to speak and recordings to write down. Try it here first."
 
@@ -168,6 +266,10 @@ msgstr "Apps can still name a service and model directly, such as groq/whisper-l
 msgid "Apps send <0>{0}</0> as the model."
 msgstr "Apps send <0>{0}</0> as the model."
 
+#: src/features/activity/ActivityPage.tsx:267
+msgid "Asked for"
+msgstr "Asked for"
+
 #: src/features/listen/ListenPage.tsx:251
 #: src/features/speak/SpeakPage.tsx:229
 msgid "Asking the gateway…"
@@ -176,6 +278,14 @@ msgstr "Asking the gateway…"
 #: src/features/auth/SetupPage.tsx:114
 msgid "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 msgstr "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
+
+#: src/features/usage/UsagePage.tsx:116
+msgid "At prices as of {asOf}"
+msgstr "At prices as of {asOf}"
+
+#: src/features/activity/ActivityPage.tsx:271
+msgid "Audio"
+msgstr "Audio"
 
 #: src/app/ThemeSwitch.tsx:19
 #: src/app/ThemeSwitch.tsx:32
@@ -188,6 +298,26 @@ msgstr "Auto"
 #: src/features/health/HealthPage.tsx:218
 msgid "Back {0}, at {1}. Route {route}, key {2}."
 msgstr "Back {0}, at {1}. Route {route}, key {2}."
+
+#: src/features/activity/ActivityPage.tsx:85
+msgid "Both"
+msgstr "Both"
+
+#: src/features/usage/UsagePage.tsx:304
+msgid "By day"
+msgstr "By day"
+
+#: src/features/usage/UsagePage.tsx:240
+msgid "By model"
+msgstr "By model"
+
+#: src/features/usage/UsagePage.tsx:187
+msgid "By service"
+msgstr "By service"
+
+#: src/features/activity/ActivityPage.tsx:272
+msgid "Characters"
+msgstr "Characters"
 
 #: src/features/listen/ListenPage.tsx:280
 msgid "Check how accurate it was"
@@ -223,6 +353,7 @@ msgstr "Choose a file of 25 MB or less."
 msgid "Choose the admin password"
 msgstr "Choose the admin password"
 
+#: src/features/activity/ActivityPage.tsx:179
 #: src/ui/Toast.tsx:114
 msgid "Close"
 msgstr "Close"
@@ -236,7 +367,7 @@ msgstr "Code copied"
 msgid "Compare services side by side"
 msgstr "Compare services side by side"
 
-#: src/features/home/HomePage.tsx:73
+#: src/features/home/HomePage.tsx:82
 msgid "Connect an app"
 msgstr "Connect an app"
 
@@ -253,29 +384,50 @@ msgstr "Copied"
 msgid "Copy"
 msgstr "Copy"
 
-#: src/features/home/HomePage.tsx:90
+#: src/features/home/HomePage.tsx:99
 msgid "Copy address"
 msgstr "Copy address"
 
-#: src/features/listen/ListenResult.tsx:69
+#: src/features/listen/ListenResult.tsx:70
 msgid "Copy text"
 msgstr "Copy text"
+
+#: src/features/usage/UsagePage.tsx:256
+#: src/features/usage/UsagePage.tsx:374
+msgid "Cost"
+msgstr "Cost"
 
 #: src/app/ThemeSwitch.tsx:18
 #: src/app/ThemeSwitch.tsx:32
 msgid "Dark"
 msgstr "Dark"
 
+#: src/features/usage/UsagePage.tsx:365
+msgid "Day"
+msgstr "Day"
+
+#: src/features/activity/ActivityPage.tsx:243
+msgid "Details"
+msgstr "Details"
+
 #: src/app/RouteError.tsx:30
 #: src/features/shared/RequestError.tsx:23
 msgid "Details for developers"
 msgstr "Details for developers"
 
+#: src/features/activity/ActivityPage.tsx:242
+msgid "Details of {what}, {when}"
+msgstr "Details of {what}, {when}"
+
 #: src/features/shared/Player.tsx:74
 msgid "Download {name}"
 msgstr "Download {name}"
 
-#: src/features/listen/ListenResult.tsx:126
+#: src/features/usage/UsagePage.tsx:69
+msgid "Download as CSV"
+msgstr "Download as CSV"
+
+#: src/features/listen/ListenResult.tsx:128
 msgid "Download text"
 msgstr "Download text"
 
@@ -287,6 +439,10 @@ msgstr "Drop a recording here"
 #: src/features/speak/SpeakPage.tsx:208
 msgid "Each one is asked once, side by side, so you hear what each really sounds like."
 msgstr "Each one is asked once, side by side, so you hear what each really sounds like."
+
+#: src/features/activity/ActivityPage.tsx:61
+msgid "Each request apps and this page sent, which service answered and what it cost. The text and the audio are never kept."
+msgstr "Each request apps and this page sent, which service answered and what it cost. The text and the audio are never kept."
 
 #: src/features/listen/ListenPage.tsx:288
 msgid "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
@@ -301,9 +457,22 @@ msgstr "English"
 msgid "English: the weather in Mumbai"
 msgstr "English: the weather in Mumbai"
 
+#: src/features/activity/ActivityPage.tsx:275
+#: src/features/home/HomePage.tsx:196
+#: src/features/usage/UsagePage.tsx:115
+msgid "Estimated cost"
+msgstr "Estimated cost"
+
 #: src/features/health/HealthPage.tsx:176
 msgid "Every service is available."
 msgstr "Every service is available."
+
+#: src/features/activity/ActivityPage.tsx:98
+#: src/features/activity/ActivityPage.tsx:234
+#: src/features/home/HomePage.tsx:188
+#: src/features/usage/UsagePage.tsx:371
+msgid "Failed"
+msgstr "Failed"
 
 #: src/features/services/ServicesPage.tsx:140
 msgid "Fastest first, by how long recent calls took."
@@ -317,13 +486,26 @@ msgstr "File type"
 msgid "Find it for me"
 msgstr "Find it for me"
 
-#: src/features/home/HomePage.tsx:157
+#: src/features/home/HomePage.tsx:212
 msgid "Finish setting up"
 msgstr "Finish setting up"
 
 #: src/features/speak/SpeakOptions.tsx:61
 msgid "For example: calm and friendly"
 msgstr "For example: calm and friendly"
+
+#: src/features/activity/ActivityPage.tsx:268
+msgid "From"
+msgstr "From"
+
+#: src/features/activity/ActivityPage.tsx:69
+#: src/features/usage/UsagePage.tsx:52
+msgid "From the last"
+msgstr "From the last"
+
+#: src/features/activity/ActivityPage.tsx:220
+msgid "from this page"
+msgstr "from this page"
 
 #: src/features/listen/ListenPage.tsx:248
 msgid "Get the words"
@@ -343,7 +525,7 @@ msgstr "Gujarati"
 msgid "Gujarati: the weather in Surat"
 msgstr "Gujarati: the weather in Surat"
 
-#: src/app/nav.ts:42
+#: src/app/nav.ts:68
 #: src/features/health/HealthPage.tsx:29
 #: src/features/health/HealthPage.tsx:38
 msgid "Health check"
@@ -366,17 +548,21 @@ msgstr "Hindi"
 msgid "Hindi: the weather in Mumbai"
 msgstr "Hindi: the weather in Mumbai"
 
-#: src/app/nav.ts:21
-#: src/features/home/HomePage.tsx:23
+#: src/app/nav.ts:31
+#: src/features/home/HomePage.tsx:31
 msgid "Home"
 msgstr "Home"
+
+#: src/features/usage/UsagePage.tsx:45
+msgid "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
+msgstr "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 
 #: src/features/listen/ListenPage.tsx:129
 msgid "How to listen"
 msgstr "How to listen"
 
 #: src/features/speak/SpeakOptions.tsx:59
-#: src/features/speak/SpeakResult.tsx:91
+#: src/features/speak/SpeakResult.tsx:92
 msgid "How to say it"
 msgstr "How to say it"
 
@@ -392,8 +578,10 @@ msgstr "If every service above fails"
 msgid "In a terminal"
 msgstr "In a terminal"
 
+#: src/features/activity/ActivityPage.tsx:108
 #: src/features/routes/RoutesPage.tsx:60
 #: src/features/services/ServicesPage.tsx:50
+#: src/features/usage/UsagePage.tsx:88
 msgid "In config.toml"
 msgstr "In config.toml"
 
@@ -429,6 +617,10 @@ msgstr "it does not take this language"
 msgid "It failed several times in a row."
 msgstr "It failed several times in a row."
 
+#: src/features/activity/ActivityPage.tsx:288
+msgid "It failed: {failure}."
+msgstr "It failed: {failure}."
+
 #: src/features/shared/explain.ts:29
 msgid "it gave the error {code}"
 msgstr "it gave the error {code}"
@@ -457,9 +649,18 @@ msgstr "It opens this page, where you try voices and see how the gateway is doin
 msgid "it took too long to answer"
 msgstr "it took too long to answer"
 
+#: src/features/activity/ActivityPage.tsx:286
+msgid "It was answered."
+msgstr "It was answered."
+
 #: src/features/auth/SetupPage.tsx:123
 msgid "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
 msgstr "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
+
+#: src/app/nav.ts:39
+#: src/app/nav.ts:47
+msgid "Keep track"
+msgstr "Keep track"
 
 #: src/features/services/ServicesPage.tsx:94
 msgid "Keys"
@@ -469,9 +670,10 @@ msgstr "Keys"
 msgid "Keys that are not set"
 msgstr "Keys that are not set"
 
+#: src/features/activity/ActivityPage.tsx:273
 #: src/features/listen/ListenPage.tsx:212
 #: src/features/speak/SpeakOptions.tsx:71
-#: src/features/speak/SpeakResult.tsx:91
+#: src/features/speak/SpeakResult.tsx:92
 msgid "Language"
 msgstr "Language"
 
@@ -480,7 +682,7 @@ msgid "Language of the recording"
 msgstr "Language of the recording"
 
 #. placeholder {0}: languageName(result.language)
-#: src/features/listen/ListenResult.tsx:83
+#: src/features/listen/ListenResult.tsx:84
 msgid "Language: {0}."
 msgstr "Language: {0}."
 
@@ -499,24 +701,33 @@ msgstr "Light"
 msgid "Line {0}, column {1}"
 msgstr "Line {0}, column {1}"
 
-#: src/app/nav.ts:23
+#: src/app/nav.ts:33
+#: src/features/activity/ActivityPage.tsx:86
 #: src/features/listen/ListenPage.tsx:35
 #: src/features/listen/ListenPage.tsx:316
 msgid "Listen"
 msgstr "Listen"
+
+#: src/features/activity/ActivityPage.tsx:212
+msgid "Listen:"
+msgstr "Listen:"
 
 #: src/features/listen/ListenPage.tsx:248
 msgid "Listening"
 msgstr "Listening"
 
 #. placeholder {0}: request.model
-#: src/features/listen/ListenResult.tsx:39
+#: src/features/listen/ListenResult.tsx:40
 msgid "Listening with {0}"
 msgstr "Listening with {0}"
 
 #: src/features/services/ServicesPage.tsx:112
 msgid "Listens with"
 msgstr "Listens with"
+
+#: src/features/activity/ActivityPage.tsx:162
+msgid "Loading more…"
+msgstr "Loading more…"
 
 #: src/features/listen/ListenPage.tsx:136
 #: src/features/speak/SpeakPage.tsx:136
@@ -543,6 +754,10 @@ msgstr "Lost the password? On the computer that runs the gateway, run <0>speakmu
 #: src/app/Shell.tsx:192
 msgid "Main"
 msgstr "Main"
+
+#: src/features/usage/UsagePage.tsx:247
+msgid "Model"
+msgstr "Model"
 
 #: src/app/Shell.tsx:233
 #: src/app/Shell.tsx:235
@@ -578,13 +793,33 @@ msgstr "No admin password is set yet. When the gateway starts, it prints a setup
 msgid "No microphone was found"
 msgstr "No microphone was found"
 
+#: src/features/usage/UsagePage.tsx:281
+msgid "No price"
+msgstr "No price"
+
+#: src/features/activity/ActivityPage.tsx:279
+msgid "No price known"
+msgstr "No price known"
+
+#: src/features/usage/UsagePage.tsx:116
+msgid "No price was known"
+msgstr "No price was known"
+
 #: src/features/health/HealthPage.tsx:76
 msgid "No problems found."
 msgstr "No problems found."
 
+#: src/features/activity/ActivityPage.tsx:133
+msgid "No requests here yet"
+msgstr "No requests here yet"
+
 #: src/features/routes/RoutesPage.tsx:52
 msgid "No routes yet"
 msgstr "No routes yet"
+
+#: src/features/usage/UsagePage.tsx:191
+msgid "No service answered"
+msgstr "No service answered"
 
 #: src/features/shared/explain.ts:20
 msgid "no service of the route could answer"
@@ -602,6 +837,10 @@ msgstr "No speech-to-text service is set up yet"
 msgid "No voice is set up yet"
 msgstr "No voice is set up yet"
 
+#: src/features/usage/UsagePage.tsx:112
+msgid "None failed"
+msgstr "None failed"
+
 #: src/features/speak/SpeakOptions.tsx:55
 msgid "Normal"
 msgstr "Normal"
@@ -618,9 +857,21 @@ msgstr "Not every service can change speed. The result says when one could not."
 msgid "Nothing to check yet."
 msgstr "Nothing to check yet."
 
+#: src/features/usage/UsagePage.tsx:94
+msgid "Nothing used yet"
+msgstr "Nothing used yet"
+
 #: src/app/RouteError.tsx:17
 msgid "Nothing was lost. Try again, or open another page from the menu."
 msgstr "Nothing was lost. Try again, or open another page from the menu."
+
+#: src/features/activity/ActivityPage.tsx:280
+msgid "Nothing, it failed"
+msgstr "Nothing, it failed"
+
+#: src/features/usage/UsagePage.tsx:357
+msgid "Of them failed"
+msgstr "Of them failed"
 
 #: src/features/routes/RoutesPage.tsx:163
 msgid "off"
@@ -630,26 +881,38 @@ msgstr "off"
 msgid "on"
 msgstr "on"
 
+#: src/features/usage/UsagePage.tsx:96
+msgid "Once apps or this page send requests, their sums show up here."
+msgstr "Once apps or this page send requests, their sums show up here."
+
+#: src/features/activity/ActivityPage.tsx:168
+msgid "One request"
+msgstr "One request"
+
 #. placeholder {0}: serviceName(entry)
 #: src/features/shared/modelOptions.ts:26
 msgid "Only {0} is asked, with no backup"
 msgstr "Only {0} is asked, with no backup"
 
-#: src/features/home/HomePage.tsx:134
+#: src/features/home/HomePage.tsx:143
 msgid "Open Health check"
 msgstr "Open Health check"
 
-#: src/features/home/HomePage.tsx:65
+#: src/features/home/HomePage.tsx:74
 msgid "Open Listen"
 msgstr "Open Listen"
 
-#: src/features/home/HomePage.tsx:56
+#: src/features/home/HomePage.tsx:65
 msgid "Open Speak"
 msgstr "Open Speak"
 
 #: src/features/auth/SetupPage.tsx:75
 msgid "Open the setup link"
 msgstr "Open the setup link"
+
+#: src/features/home/HomePage.tsx:175
+msgid "Open Usage"
+msgstr "Open Usage"
 
 #: src/features/listen/ClipPicker.tsx:200
 msgid "Or use a sample clip"
@@ -679,16 +942,16 @@ msgstr "Press to record"
 msgid "Problems the gateway would not start with"
 msgstr "Problems the gateway would not start with"
 
-#: src/features/home/HomePage.tsx:190
+#: src/features/home/HomePage.tsx:245
 msgid "Protect the gateway with a key"
 msgstr "Protect the gateway with a key"
 
-#: src/features/home/HomePage.tsx:94
+#: src/features/home/HomePage.tsx:103
 msgid "Python, with the OpenAI library"
 msgstr "Python, with the OpenAI library"
 
 #. placeholder {0}: took(result.routing.latencyMs)
-#: src/features/speak/SpeakResult.tsx:84
+#: src/features/speak/SpeakResult.tsx:85
 msgid "Ready. {answered} answered in {0}."
 msgstr "Ready. {answered} answered in {0}."
 
@@ -696,7 +959,7 @@ msgstr "Ready. {answered} answered in {0}."
 msgid "Record yourself or add a recording, and get the words back as text."
 msgstr "Record yourself or add a recording, and get the words back as text."
 
-#: src/features/home/HomePage.tsx:67
+#: src/features/home/HomePage.tsx:76
 msgid "Record yourself or drop in a recording, and get the words back."
 msgstr "Record yourself or drop in a recording, and get the words back."
 
@@ -718,6 +981,28 @@ msgstr "Recording needs the page to be opened on this computer, or over HTTPS."
 msgid "Remove choice {0}"
 msgstr "Remove choice {0}"
 
+#: src/features/activity/ActivityPage.tsx:146
+#: src/features/home/HomePage.tsx:182
+#: src/features/usage/UsagePage.tsx:108
+#: src/features/usage/UsagePage.tsx:250
+#: src/features/usage/UsagePage.tsx:353
+#: src/features/usage/UsagePage.tsx:368
+msgid "Requests"
+msgstr "Requests"
+
+#: src/features/activity/ActivityPage.tsx:104
+#: src/features/usage/UsagePage.tsx:84
+msgid "Requests are not kept"
+msgstr "Requests are not kept"
+
+#: src/features/usage/UsagePage.tsx:309
+msgid "Requests on each day with requests; the table below has the numbers."
+msgstr "Requests on each day with requests; the table below has the numbers."
+
+#: src/features/activity/ActivityPage.tsx:136
+msgid "Requests show up here a moment after they end. Try Speak or Listen, or widen the range."
+msgstr "Requests show up here a moment after they end. Try Speak or Listen, or widen the range."
+
 #: src/features/health/HealthPage.tsx:230
 msgid "Resting"
 msgstr "Resting"
@@ -725,6 +1010,10 @@ msgstr "Resting"
 #: src/features/routes/RoutesPage.tsx:150
 msgid "Rests a service that keeps failing"
 msgstr "Rests a service that keeps failing"
+
+#: src/features/activity/ActivityPage.tsx:91
+msgid "Result"
+msgstr "Result"
 
 #: src/features/listen/ListenPage.tsx:262
 #: src/features/speak/SpeakPage.tsx:235
@@ -746,7 +1035,7 @@ msgstr "Route {route}, key {0}."
 msgid "Route or service"
 msgstr "Route or service"
 
-#: src/app/nav.ts:34
+#: src/app/nav.ts:60
 #: src/features/routes/RoutesPage.tsx:32
 #: src/features/routes/RoutesPage.tsx:40
 #: src/features/shared/modelOptions.ts:19
@@ -765,8 +1054,8 @@ msgstr "Save and sign in"
 msgid "Saving the password did not work"
 msgstr "Saving the password did not work"
 
-#: src/features/home/HomePage.tsx:203
-#: src/features/home/HomePage.tsx:212
+#: src/features/home/HomePage.tsx:258
+#: src/features/home/HomePage.tsx:267
 msgid "See how"
 msgstr "See how"
 
@@ -776,7 +1065,7 @@ msgstr "See how"
 msgid "Service or route {0}"
 msgstr "Service or route {0}"
 
-#: src/app/nav.ts:26
+#: src/app/nav.ts:52
 #: src/features/health/HealthPage.tsx:164
 #: src/features/services/ServicesPage.tsx:25
 #: src/features/services/ServicesPage.tsx:33
@@ -787,9 +1076,13 @@ msgstr "Services"
 msgid "Services that can't follow this speak without it, and the result says so."
 msgstr "Services that can't follow this speak without it, and the result says so."
 
-#: src/app/nav.ts:29
-#: src/app/nav.ts:37
-#: src/app/nav.ts:45
+#: src/features/activity/ActivityPage.tsx:302
+msgid "Services tried, in order"
+msgstr "Services tried, in order"
+
+#: src/app/nav.ts:55
+#: src/app/nav.ts:63
+#: src/app/nav.ts:71
 #: src/features/auth/SetupPage.tsx:35
 msgid "Set up"
 msgstr "Set up"
@@ -798,9 +1091,17 @@ msgstr "Set up"
 msgid "Settings file"
 msgstr "Settings file"
 
-#: src/features/home/HomePage.tsx:92
+#: src/features/home/HomePage.tsx:101
 msgid "Show a code example"
 msgstr "Show a code example"
+
+#: src/features/usage/UsagePage.tsx:360
+msgid "Show as table"
+msgstr "Show as table"
+
+#: src/features/activity/ActivityPage.tsx:162
+msgid "Show more"
+msgstr "Show more"
 
 #: src/features/auth/PasswordField.tsx:47
 msgid "Show password"
@@ -833,11 +1134,15 @@ msgstr "Signing out did not work. Try again."
 msgid "Skip to the page"
 msgstr "Skip to the page"
 
-#: src/features/home/HomePage.tsx:144
+#: src/features/usage/UsagePage.tsx:131
+msgid "Some requests were not kept"
+msgstr "Some requests were not kept"
+
+#: src/features/home/HomePage.tsx:153
 msgid "Some services are resting after failing."
 msgstr "Some services are resting after failing."
 
-#: src/features/home/HomePage.tsx:128
+#: src/features/home/HomePage.tsx:137
 msgid "Something needs a look"
 msgstr "Something needs a look"
 
@@ -845,7 +1150,8 @@ msgstr "Something needs a look"
 msgid "Something went wrong in the page."
 msgstr "Something went wrong in the page."
 
-#: src/app/nav.ts:22
+#: src/app/nav.ts:32
+#: src/features/activity/ActivityPage.tsx:87
 #: src/features/speak/SpeakPage.tsx:43
 #: src/features/speak/SpeakPage.tsx:265
 msgid "Speak"
@@ -855,12 +1161,16 @@ msgstr "Speak"
 msgid "Speak it"
 msgstr "Speak it"
 
+#: src/features/activity/ActivityPage.tsx:212
+msgid "Speak:"
+msgstr "Speak:"
+
 #: src/features/speak/SpeakPage.tsx:226
 msgid "Speaking"
 msgstr "Speaking"
 
 #. placeholder {0}: request.model
-#: src/features/speak/SpeakResult.tsx:49
+#: src/features/speak/SpeakResult.tsx:50
 msgid "Speaking with {0}"
 msgstr "Speaking with {0}"
 
@@ -868,7 +1178,7 @@ msgstr "Speaking with {0}"
 msgid "Speaks with"
 msgstr "Speaks with"
 
-#: src/features/speak/SpeakResult.tsx:78
+#: src/features/speak/SpeakResult.tsx:79
 msgid "speech from {answered}"
 msgstr "speech from {answered}"
 
@@ -880,7 +1190,7 @@ msgstr "Speech to text"
 msgid "Speed"
 msgstr "Speed"
 
-#: src/features/home/HomePage.tsx:39
+#: src/features/home/HomePage.tsx:47
 msgid "Start it again with speakmux serve, then reload this page."
 msgstr "Start it again with speakmux serve, then reload this page."
 
@@ -902,7 +1212,7 @@ msgstr "Stop recording"
 msgid "Takes turns: each request starts one further along."
 msgstr "Takes turns: each request starts one further along."
 
-#: src/features/listen/ListenResult.tsx:69
+#: src/features/listen/ListenResult.tsx:70
 msgid "Text copied"
 msgstr "Text copied"
 
@@ -954,6 +1264,7 @@ msgstr "The gateway cannot open the file. Check that it exists and can be read."
 msgid "the gateway did not answer"
 msgstr "the gateway did not answer"
 
+#: src/features/activity/ActivityPage.tsx:121
 #: src/features/shared/LoadState.tsx:33
 msgid "The gateway did not answer as expected. Check that it is running."
 msgstr "The gateway did not answer as expected. Check that it is running."
@@ -986,6 +1297,10 @@ msgstr "The gateway says {why}."
 msgid "The gateway skips a service that keeps failing for a while, and tries the next one."
 msgstr "The gateway skips a service that keeps failing for a while, and tries the next one."
 
+#: src/features/usage/UsagePage.tsx:119
+msgid "The mean time an answer took"
+msgstr "The mean time an answer took"
+
 #: src/features/listen/ListenPage.tsx:99
 msgid "The recording"
 msgstr "The recording"
@@ -1002,7 +1317,7 @@ msgstr "The service could not use \"{name}\", so it went without it."
 msgid "The service does not list this model. It may still work, but check the name is right."
 msgstr "The service does not list this model. It may still work, but check the name is right."
 
-#: src/features/listen/ListenResult.tsx:79
+#: src/features/listen/ListenResult.tsx:80
 msgid "The service heard no words in this recording."
 msgstr "The service heard no words in this recording."
 
@@ -1014,13 +1329,18 @@ msgstr "The service says its limit is used up."
 msgid "The service turned the key down. Check the key."
 msgstr "The service turned the key down. Check the key."
 
-#: src/features/home/HomePage.tsx:140
+#: src/features/home/HomePage.tsx:149
 msgid "The settings file has problems, and some services are resting."
 msgstr "The settings file has problems, and some services are resting."
 
-#: src/features/home/HomePage.tsx:142
+#: src/features/home/HomePage.tsx:151
 msgid "The settings file has problems."
 msgstr "The settings file has problems."
+
+#: src/features/activity/ActivityPage.tsx:106
+#: src/features/usage/UsagePage.tsx:86
+msgid "The settings file turns the usage log off. To keep requests, set:"
+msgstr "The settings file turns the usage log off. To keep requests, set:"
 
 #: src/features/services/ServicesPage.tsx:35
 msgid "The speech services this gateway can call, and the keys it calls them with. For now they are set in the settings file."
@@ -1042,7 +1362,7 @@ msgstr "The value is outside what is allowed. Pick one within the limits shown."
 msgid "The value is the wrong kind, such as text where a number belongs."
 msgstr "The value is the wrong kind, such as text where a number belongs."
 
-#: src/features/listen/ListenResult.tsx:66
+#: src/features/listen/ListenResult.tsx:67
 msgid "The words"
 msgstr "The words"
 
@@ -1076,9 +1396,17 @@ msgstr "This did not work"
 msgid "This model works the other way round, such as speaking in a route that listens."
 msgstr "This model works the other way round, such as speaking in a route that listens."
 
+#: src/features/activity/ActivityPage.tsx:268
+msgid "This page"
+msgstr "This page"
+
 #: src/app/RouteError.tsx:16
 msgid "This page stopped working"
 msgstr "This page stopped working"
+
+#: src/features/activity/ActivityPage.tsx:256
+msgid "This request is no longer kept."
+msgstr "This request is no longer kept."
 
 #: src/features/shared/explain.ts:15
 msgid "this route is for the other direction"
@@ -1096,10 +1424,22 @@ msgstr "This setting is not one speakmux knows. Check its spelling, or remove it
 msgid "This setup link no longer works"
 msgstr "This setup link no longer works"
 
+#: src/features/home/HomePage.tsx:169
+msgid "Today"
+msgstr "Today"
+
 #: src/features/auth/SetupPage.tsx:130
 #: src/features/auth/SignInPage.tsx:70
 msgid "Too many tries"
 msgstr "Too many tries"
+
+#: src/features/activity/ActivityPage.tsx:269
+msgid "Took"
+msgstr "Took"
+
+#: src/features/usage/UsagePage.tsx:106
+msgid "Totals"
+msgstr "Totals"
 
 #: src/features/routes/RoutesPage.tsx:148
 msgid "Tries a failed service again"
@@ -1110,6 +1450,7 @@ msgid "Tries its services in order, with backups"
 msgstr "Tries its services in order, with backups"
 
 #: src/app/RouteError.tsx:27
+#: src/features/activity/ActivityPage.tsx:117
 #: src/features/shared/LoadState.tsx:29
 msgid "Try again"
 msgstr "Try again"
@@ -1128,16 +1469,16 @@ msgstr "Try again, or choose a file instead."
 msgid "Try an example:"
 msgstr "Try an example:"
 
-#: src/app/nav.ts:22
-#: src/app/nav.ts:23
+#: src/app/nav.ts:32
+#: src/app/nav.ts:33
 msgid "Try it"
 msgstr "Try it"
 
-#: src/features/home/HomePage.tsx:64
+#: src/features/home/HomePage.tsx:73
 msgid "Turn speech into text"
 msgstr "Turn speech into text"
 
-#: src/features/home/HomePage.tsx:55
+#: src/features/home/HomePage.tsx:64
 msgid "Turn text into speech"
 msgstr "Turn text into speech"
 
@@ -1145,7 +1486,7 @@ msgstr "Turn text into speech"
 msgid "Two entries share a name. Give each its own."
 msgstr "Two entries share a name. Give each its own."
 
-#: src/features/home/HomePage.tsx:58
+#: src/features/home/HomePage.tsx:67
 msgid "Type a sentence, pick a voice and hear it in a few seconds."
 msgstr "Type a sentence, pick a voice and hear it in a few seconds."
 
@@ -1160,6 +1501,16 @@ msgstr "Type something and hear it. A route picks the service for you and switch
 #: src/features/speak/SpeakPage.tsx:103
 msgid "Type something to speak."
 msgstr "Type something to speak."
+
+#: src/features/usage/UsagePage.tsx:118
+msgid "Typical answer"
+msgstr "Typical answer"
+
+#: src/app/nav.ts:44
+#: src/features/usage/UsagePage.tsx:34
+#: src/features/usage/UsagePage.tsx:43
+msgid "Usage"
+msgstr "Usage"
 
 #: src/features/listen/ListenPage.tsx:111
 msgid "Use a different recording"
@@ -1177,9 +1528,13 @@ msgstr "Use at most {MAX_PASSWORD_CHARS} characters."
 msgid "Use the admin password of this gateway."
 msgstr "Use the admin password of this gateway."
 
-#: src/features/speak/SpeakResult.tsx:93
+#: src/features/speak/SpeakResult.tsx:95
 msgid "Use this in your own app"
 msgstr "Use this in your own app"
+
+#: src/features/usage/UsagePage.tsx:253
+msgid "Used"
+msgstr "Used"
 
 #: src/features/speak/VoicePicker.tsx:61
 #: src/features/speak/VoicePicker.tsx:70
@@ -1187,7 +1542,7 @@ msgid "Voice"
 msgstr "Voice"
 
 #. placeholder {0}: request.voice
-#: src/features/speak/SpeakResult.tsx:40
+#: src/features/speak/SpeakResult.tsx:41
 msgid "Voice {0}"
 msgstr "Voice {0}"
 
@@ -1224,13 +1579,21 @@ msgstr "What was really said"
 msgid "What you see here is the file as it is now. Start the gateway again to use it."
 msgstr "What you see here is the file as it is now. Start the gateway again to use it."
 
-#: src/features/listen/ListenResult.tsx:95
+#: src/features/activity/ActivityPage.tsx:266
+msgid "When"
+msgstr "When"
+
+#: src/features/listen/ListenResult.tsx:96
 msgid "When each word was said"
 msgstr "When each word was said"
 
 #: src/features/health/HealthPage.tsx:40
 msgid "Whether the settings file is sound, and whether each service answers. This page keeps itself up to date."
 msgstr "Whether the settings file is sound, and whether each service answers. This page keeps itself up to date."
+
+#: src/features/activity/ActivityPage.tsx:66
+msgid "Which requests"
+msgstr "Which requests"
 
 #: src/features/listen/ListenPage.tsx:129
 #: src/features/speak/SpeakPage.tsx:127
@@ -1241,14 +1604,18 @@ msgstr "Which services?"
 msgid "Which voice?"
 msgstr "Which voice?"
 
-#: src/features/speak/SpeakResult.tsx:95
+#: src/features/activity/ActivityPage.tsx:80
+msgid "Which way"
+msgstr "Which way"
+
+#: src/features/speak/SpeakResult.tsx:97
 msgid "With curl"
 msgstr "With curl"
 
 #. placeholder {0}: percent(accuracy.rate)
 #. placeholder {1}: count(accuracy.errors)
 #. placeholder {2}: count(accuracy.total)
-#: src/features/listen/ListenResult.tsx:88
+#: src/features/listen/ListenResult.tsx:89
 msgid "Word error rate {0}: {1} of {2} words differ from what was said."
 msgstr "Word error rate {0}: {1} of {2} words differ from what was said."
 
@@ -1268,10 +1635,10 @@ msgstr "Your browser will ask to use the microphone the first time."
 msgid "Your recording"
 msgstr "Your recording"
 
-#: src/features/home/HomePage.tsx:31
+#: src/features/home/HomePage.tsx:39
 msgid "Your speech gateway is not answering"
 msgstr "Your speech gateway is not answering"
 
-#: src/features/home/HomePage.tsx:33
+#: src/features/home/HomePage.tsx:41
 msgid "Your speech gateway is running"
 msgstr "Your speech gateway is running"

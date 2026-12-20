@@ -10,7 +10,7 @@ use super::names::is_model;
 use super::{
     AdminConfig, ByLanguage, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig,
     HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
-    SecretRef, ServerConfig, StoreConfig, VoicesConfig,
+    SecretRef, ServerConfig, StoreConfig, UsageConfig, VoicesConfig,
 };
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
@@ -37,6 +37,8 @@ pub struct Config {
     pub admin: AdminConfig,
     /// `[store]`.
     pub store: StoreConfig,
+    /// `[usage]`.
+    pub usage: UsageConfig,
     /// `[voices]` and its aliases.
     pub voices: VoicesConfig,
     /// `[language]` and `[language.scripts]`.

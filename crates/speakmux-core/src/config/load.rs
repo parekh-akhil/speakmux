@@ -322,6 +322,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         chunking: gateway::chunking(&raw.chunking, out),
         admin: admin::admin(&raw.admin),
         store: admin::store(&raw.store, out),
+        usage: admin::usage(&raw.usage, out),
         voices: voices(&raw.voices, &names, out),
         language: language(&raw.language, out),
     }

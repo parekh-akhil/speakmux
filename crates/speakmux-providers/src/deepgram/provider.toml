@@ -39,7 +39,7 @@ quota_detection = { status = "planned", note = "Built: 402 and 429 are quota err
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
-cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice." }
 recorded_tests = { status = "planned", note = "No answer has been recorded yet: the live tests save them with SPEAKMUX_RECORD=1, and a test checks every saved recording for ids of the call." }
 live_test = { status = "planned", note = "Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it." }
 docs_page = { status = "done" }
@@ -48,7 +48,7 @@ docs_page = { status = "done" }
 # https://developers.deepgram.com/docs/models-languages-overview, read on
 # 2026-12-18. Deepgram takes up to 2 GB per request; no max_bytes is set, so
 # the gateway's own body limit applies. The price is from
-# https://deepgram.com/pricing, read on 2026-12-18: $0.0048 a minute for
+# https://deepgram.com/pricing, read on 2026-12-18 and again on 2026-12-20: $0.0048 a minute for
 # monolingual Nova-3 ($0.0058 multilingual), which the page may give for
 # streaming ("pre-recorded runs lower"). Keyterm prompting costs $0.0013 a
 # minute more. New accounts get a $200 credit, with no card and no expiry.
@@ -72,7 +72,7 @@ languages = [
   "es-419", "sw", "sv", "sv-SE", "tl", "dav", "ta", "te", "th", "th-TH", "tn", "tr", "tr-TR",
   "uk", "ur", "ug", "uz", "uz-UZ", "ve", "vi", "cy", "fy", "yo", "zu",
 ]
-price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-18" }
+price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-20", source = "https://deepgram.com/pricing" }
 
 # Aura-2's languages are those of its voices on
 # https://developers.deepgram.com/docs/tts-models, read on 2026-12-18; each
@@ -80,7 +80,7 @@ price = { amount = 0.288, unit = "usd_per_audio_hour", as_of = "2026-12-18" }
 # https://developers.deepgram.com/reference/text-to-speech/speak-request.
 # output_formats is what the adapter asks Deepgram for; no live call has
 # returned any of them yet. The price is from https://deepgram.com/pricing,
-# read on 2026-12-18: $0.030 per 1,000 characters.
+# read on 2026-12-18 and again on 2026-12-20: $0.030 per 1,000 characters.
 
 [[models]]
 id = "aura-2"
@@ -92,4 +92,4 @@ max_chars = 2000
 # FLAC has no live test of the adapter; only the live-run script
 # (scripts/e2e) asks for it.
 output_formats = ["wav", "pcm", "mp3", "opus", "flac"]
-price = { amount = 30.0, unit = "usd_per_million_chars", as_of = "2026-12-18" }
+price = { amount = 30.0, unit = "usd_per_million_chars", as_of = "2026-12-20", source = "https://deepgram.com/pricing" }

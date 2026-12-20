@@ -1,0 +1,95 @@
+import { vi } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { admin, gateway, resetAdmin } from '../../test/gateway';
+import { renderAt } from '../../test/render';
+
+beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  gateway.resetHandlers();
+  resetAdmin();
+});
+afterAll(() => gateway.close());
+
+describe('Activity', () => {
+  it('lists each request with who answered, how long it took and its cost', async () => {
+    renderAt('/activity');
+    await screen.findByText('Groq answered');
+    expect(screen.getByText('everyday-listening')).toBeVisible();
+    expect(screen.getByText('$0.001')).toBeVisible();
+    const requests = screen.getByRole('region', { name: 'Requests' });
+    expect(within(requests).getByText('Failed')).toBeVisible();
+    expect(screen.getByText(/from this page/)).toBeVisible();
+  });
+
+  it('opens one request with every service tried, in order', async () => {
+    const user = userEvent.setup();
+    renderAt('/activity');
+    const [details] = await screen.findAllByRole('button', {
+      name: /^Details of everyday-listening/,
+    });
+    await act(() => user.click(details!));
+
+    const dialog = await screen.findByRole('dialog', { name: 'One request' });
+    expect(await within(dialog).findByText('It was answered.')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'busy could not answer with whisper-small: it is out of quota for now.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(/Groq answered with whisper-large-v3-turbo, in 820 milliseconds/),
+    ).toBeVisible();
+    expect(within(dialog).getByText('90 seconds')).toBeVisible();
+  });
+
+  it('asks the gateway for the filters chosen', async () => {
+    const asked: URL[] = [];
+    gateway.use(
+      http.get('*/admin/api/activity', ({ request }) => {
+        asked.push(new URL(request.url));
+        return HttpResponse.json(admin.activity);
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/activity');
+    await screen.findByText('Groq answered');
+    await act(() => user.click(screen.getByRole('radio', { name: 'Speak' })));
+    await act(() => user.click(screen.getByRole('radio', { name: 'Failed' })));
+
+    await vi.waitFor(() => {
+      const last = asked[asked.length - 1]!;
+      expect(last.searchParams.get('side')).toBe('tts');
+      expect(last.searchParams.get('outcome')).toBe('failed');
+    });
+  });
+
+  it('shows more with the cursor of the last page', async () => {
+    admin.activity.next_cursor = 6;
+    const cursors: (string | null)[] = [];
+    gateway.use(
+      http.get('*/admin/api/activity', ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        cursors.push(cursor);
+        return HttpResponse.json(
+          cursor === null ? admin.activity : { enabled: true, next_cursor: null, items: [] },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/activity');
+    await act(async () => user.click(await screen.findByRole('button', { name: 'Show more' })));
+
+    await vi.waitFor(() => expect(cursors).toEqual([null, '6']));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull());
+  });
+
+  it('says how to keep requests when the log is off', async () => {
+    admin.activity = { enabled: false, next_cursor: null, items: [] };
+    renderAt('/activity');
+    expect(await screen.findByText('Requests are not kept')).toBeVisible();
+    expect(screen.getByText(/enabled = true/)).toBeVisible();
+  });
+});

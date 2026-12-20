@@ -332,6 +332,8 @@ impl IntoResponse for ApiError {
             }
         });
         let mut response = (self.code.status(), Json(body)).into_response();
+        // The usage log reads the code from here, not from the body.
+        response.extensions_mut().insert(self.code);
         let extra = match self.code {
             Code::InvalidApiKey => Some((header::WWW_AUTHENTICATE, "Bearer")),
             Code::ProviderAuth => Some((SHOULD_RETRY, "false")),

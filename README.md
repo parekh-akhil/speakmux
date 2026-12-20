@@ -157,7 +157,8 @@ What works today:
   with it yet.
 - **A web page to try and check it**, served by the gateway at its own address behind an admin
   password: **Speak** turns text into speech and **Listen** turns a recording, a file or your
-  microphone into text, each showing which service answered and what was tried first. **Services**,
+  microphone into text, each showing which service answered and what was tried first. **Activity**
+  and **Usage** show each request and what each service may have cost. **Services**,
   **Routes** and **Health check** show what the settings file sets up, what is wrong with it in plain
   words, and which services rest after failing. It works by keyboard and screen reader, in light and
   dark, on a phone too. See [web/README.md](web/README.md).
@@ -169,10 +170,9 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- Changing settings from the web page, and the usage pages. Services and routes are read-only there;
-  they are set in the settings file.
-- The usage log and cost estimates. The gateway writes a line for each request to standard error and
-  keeps nothing.
+- Changing settings from the web page. Services and routes are read-only there; they are set in the
+  settings file.
+- Access keys for each app. Requests are kept without the app that sent them.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
 - Speech in Hindi or Gujarati that has been heard. Gemini's speech models list both languages, and

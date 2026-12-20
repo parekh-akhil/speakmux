@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './pages/__root'
 import { Route as IndexRouteImport } from './pages/index'
+import { Route as ActivityRouteImport } from './pages/activity'
 import { Route as HealthCheckRouteImport } from './pages/health-check'
 import { Route as ListenRouteImport } from './pages/listen'
 import { Route as RoutesRouteImport } from './pages/routes'
@@ -17,10 +18,16 @@ import { Route as ServicesRouteImport } from './pages/services'
 import { Route as SetupRouteImport } from './pages/setup'
 import { Route as SignInRouteImport } from './pages/sign-in'
 import { Route as SpeakRouteImport } from './pages/speak'
+import { Route as UsageRouteImport } from './pages/usage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActivityRoute = ActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HealthCheckRoute = HealthCheckRouteImport.update({
@@ -58,9 +65,15 @@ const SpeakRoute = SpeakRouteImport.update({
   path: '/speak',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsageRoute = UsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
   '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
   '/routes': typeof RoutesRoute
@@ -68,9 +81,11 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/usage': typeof UsageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
   '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
   '/routes': typeof RoutesRoute
@@ -78,10 +93,12 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/usage': typeof UsageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
   '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
   '/routes': typeof RoutesRoute
@@ -89,11 +106,13 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/usage': typeof UsageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/activity'
     | '/health-check'
     | '/listen'
     | '/routes'
@@ -101,9 +120,11 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/usage'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/activity'
     | '/health-check'
     | '/listen'
     | '/routes'
@@ -111,9 +132,11 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/usage'
   id:
     | '__root__'
     | '/'
+    | '/activity'
     | '/health-check'
     | '/listen'
     | '/routes'
@@ -121,10 +144,12 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/usage'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ActivityRoute: typeof ActivityRoute
   HealthCheckRoute: typeof HealthCheckRoute
   ListenRoute: typeof ListenRoute
   RoutesRoute: typeof RoutesRoute
@@ -132,6 +157,7 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   SpeakRoute: typeof SpeakRoute
+  UsageRoute: typeof UsageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activity': {
+      id: '/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof ActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/health-check': {
@@ -192,11 +225,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpeakRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/usage': {
+      id: '/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof UsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ActivityRoute: ActivityRoute,
   HealthCheckRoute: HealthCheckRoute,
   ListenRoute: ListenRoute,
   RoutesRoute: RoutesRoute,
@@ -204,6 +245,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   SpeakRoute: SpeakRoute,
+  UsageRoute: UsageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

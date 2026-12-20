@@ -58,15 +58,17 @@ use axum::extract::{Multipart, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
+use speakmux_core::config::ChainKind;
 use speakmux_core::routing::language::Request;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::{SttRequest, Transcript};
+use speakmux_core::speech::{SttRequest, Transcript, wav_duration};
 
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
 use crate::routed::Route;
+use crate::usage::{Facts, note};
 
 /// The path of the endpoint.
 pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
@@ -80,10 +82,21 @@ pub(crate) async fn transcriptions(
         Ok(upload) => upload,
         Err(error) => return error.into_response(),
     };
+    let uploaded_seconds = wav_duration(&upload.audio.bytes).map(|length| length.as_secs_f64());
+    let facts = |language: Option<String>, transcript: Option<&Transcript>| Facts {
+        side: ChainKind::Stt,
+        audio_seconds: transcript
+            .and_then(|transcript| transcript.duration_seconds)
+            .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+            .or(uploaded_seconds),
+        characters: None,
+        language: language
+            .or_else(|| transcript.and_then(|transcript| transcript.language.clone())),
+    };
     let sent = upload.language.as_deref();
     let route = match Route::find(&state, &upload.model, sent, Request::Transcription) {
         Ok(route) => route,
-        Err(answer) => return answer,
+        Err(answer) => return note(answer, facts(upload.language.clone(), None)),
     };
     let request = SttRequest {
         model: upload.model.clone(),
@@ -92,9 +105,16 @@ pub(crate) async fn transcriptions(
         prompt: upload.prompt.clone(),
         detail: upload.detail(),
     };
+    let language = route
+        .language()
+        .and_then(|language| language.shown())
+        .map(str::to_owned);
     match route.chain().transcribe(request, &RandomJitter).await {
-        Ok(routed) => route.answered(answer(&upload, &routed.value), &routed),
-        Err(error) => route.failed(&error, failed(&error)),
+        Ok(routed) => note(
+            route.answered(answer(&upload, &routed.value), &routed),
+            facts(language, Some(&routed.value)),
+        ),
+        Err(error) => note(route.failed(&error, failed(&error)), facts(language, None)),
     }
 }
 

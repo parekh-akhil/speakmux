@@ -2,7 +2,9 @@
 
 The web page of speakmux: a place to try the gateway by hand, and later its dashboard and settings.
 The gateway serves it at its own address, so opening `http://127.0.0.1:8080` in a browser shows it.
-Today it has three pages: **Home**, **Speak** (text to speech) and **Listen** (speech to text).
+It asks for the admin password first. Its pages: **Home**, **Speak** (text to speech), **Listen**
+(speech to text), **Activity** (each request kept), **Usage** (the sums and estimated costs), and,
+read-only for now, **Services**, **Routes** and **Health check**.
 
 [Decision record 0009](../docs/adr/0009-web-app-and-admin-api.md) explains the choices, and
 [the milestone 4 plan](../docs/plans/2026-12-19-m4-web-app-and-admin-api.md) lists what comes next.

@@ -561,6 +561,26 @@ fn invalid_price() {
 }
 
 #[test]
+fn a_price_without_an_https_source_is_invalid() {
+    for source in [
+        "",
+        "https://",
+        "http://example.com/pricing",
+        "the pricing page",
+        "https://a b",
+    ] {
+        let mut manifest = valid();
+        source.clone_into(&mut manifest.models[0].price.as_mut().unwrap().source);
+
+        assert_single(
+            &validate(&manifest),
+            Rule::InvalidPrice,
+            "models.example-1.price.source",
+        );
+    }
+}
+
+#[test]
 fn zero_price_is_valid() {
     let mut manifest = valid();
     manifest.models[0].price.as_mut().unwrap().amount = 0.0;

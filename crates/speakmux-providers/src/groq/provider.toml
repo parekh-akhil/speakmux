@@ -50,7 +50,7 @@ quota_detection = { status = "partial", note = "The recorded check passes. Its r
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
-cost_estimate = { status = "planned", note = "Built in the gateway, in a later milestone, from the prices below." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A minimum billed length per request is not modelled, and no estimate has been compared with an invoice." }
 recorded_tests = { status = "partial", note = "Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english." }
 live_test = { status = "partial", note = "Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11." }
 docs_page = { status = "done" }
@@ -69,7 +69,7 @@ group = "free"
 live_verified = "2026-12-15"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
-price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 [[models]]
 id = "whisper-large-v3-turbo"
@@ -78,7 +78,7 @@ group = "free"
 live_verified = "2026-12-15"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
-price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11" }
+price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 # output_formats is what Groq's Orpheus page says and what the live calls
 # returned. max_chars is what the page says; a longer request was not rejected,
@@ -92,7 +92,7 @@ live_verified = "2026-12-15"
 languages = ["en"]
 max_chars = 200
 output_formats = ["wav"]
-price = { amount = 22.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
+price = { amount = 22.0, unit = "usd_per_million_chars", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 [[models]]
 id = "canopylabs/orpheus-arabic-saudi"
@@ -102,4 +102,4 @@ live_verified = "2026-12-15"
 languages = ["ar"]
 max_chars = 200
 output_formats = ["wav"]
-price = { amount = 40.0, unit = "usd_per_million_chars", as_of = "2026-12-11" }
+price = { amount = 40.0, unit = "usd_per_million_chars", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }

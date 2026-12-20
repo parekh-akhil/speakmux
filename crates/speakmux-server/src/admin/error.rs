@@ -33,8 +33,14 @@ pub enum AdminError {
     WeakPassword(&'static str),
     /// The body cannot be read as the endpoint expects.
     InvalidRequest,
+    /// A value of the query is not one the endpoint takes; the field names
+    /// which.
+    InvalidQuery(&'static str),
     /// No endpoint of the admin API has this path.
     NotFound,
+    /// The usage log keeps no request with this number: it never existed,
+    /// or it was removed as old.
+    NoSuchRequest,
     /// The store failed.
     Store,
 }
@@ -104,11 +110,23 @@ impl AdminError {
                 "invalid_request",
                 "the request body is not what this endpoint takes",
             ),
+            Self::InvalidQuery(_) => (
+                S::BAD_REQUEST,
+                INVALID,
+                "invalid_request",
+                "a value of the query is not one this endpoint takes",
+            ),
             Self::NotFound => (
                 S::NOT_FOUND,
                 INVALID,
                 "not_found",
                 "no endpoint of the admin API has this path",
+            ),
+            Self::NoSuchRequest => (
+                S::NOT_FOUND,
+                INVALID,
+                "not_found",
+                "the usage log keeps no request with this number",
             ),
             Self::Store => (
                 S::INTERNAL_SERVER_ERROR,
@@ -132,6 +150,7 @@ impl IntoResponse for AdminError {
         let param = match self {
             Self::WeakPassword(_) | Self::WrongPassword => Some("password"),
             Self::SetupCodeInvalid => Some("code"),
+            Self::InvalidQuery(param) => Some(param),
             _ => None,
         };
         let body = json!({

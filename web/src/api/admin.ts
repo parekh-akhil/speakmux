@@ -6,7 +6,7 @@
  * change. A failure becomes a `GatewayError` with the gateway's code.
  */
 import createClient from 'openapi-fetch';
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-query';
 import type { components, paths } from './admin.d';
 import { GatewayError } from './gateway';
 
@@ -18,6 +18,10 @@ export type Route = Schemas['Route'];
 export type Health = Schemas['Health'];
 export type TargetHealth = Schemas['TargetHealth'];
 export type Problems = Schemas['Problems'];
+export type ActivityItem = Schemas['ActivityItem'];
+export type Usage = Schemas['Usage'];
+export type UsageGroup = Schemas['UsageGroup'];
+export type UsageSums = Schemas['UsageSums'];
 
 const client = createClient<paths>({
   baseUrl: typeof window === 'undefined' ? '' : window.location.origin,
@@ -146,4 +150,96 @@ export const problemsQuery = queryOptions({
  */
 export function useSignedIn(): boolean {
   return useQuery(sessionQuery).data?.signed_in === true;
+}
+
+/** The seconds since 1970 now. */
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+/** The reader's offset from UTC, in minutes east. */
+function offsetMinutes(): number {
+  return -new Date().getTimezoneOffset();
+}
+
+/** What Activity shows: requests of the last `range` seconds. */
+export interface ActivityFilters {
+  range: number;
+  side: 'stt' | 'tts' | null;
+  outcome: 'ok' | 'failed' | null;
+}
+
+/** Activity, a page of 50 at a time, the newest first. */
+export function activityQuery(filters: ActivityFilters) {
+  return infiniteQueryOptions({
+    queryKey: ['admin', 'activity', filters],
+    queryFn: ({ pageParam, signal }) =>
+      unwrap(
+        client.GET('/admin/api/activity', {
+          params: {
+            query: {
+              from: now() - filters.range,
+              ...(filters.side ? { side: filters.side } : {}),
+              ...(filters.outcome ? { outcome: filters.outcome } : {}),
+              ...(pageParam === null ? {} : { cursor: pageParam }),
+            },
+          },
+          signal,
+        }),
+      ),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+}
+
+/** One request with its attempts. */
+export function activityDetailQuery(id: number) {
+  return queryOptions({
+    queryKey: ['admin', 'activity', 'detail', id],
+    queryFn: ({ signal }) =>
+      unwrap(client.GET('/admin/api/activity/{id}', { params: { path: { id } }, signal })),
+    staleTime: Infinity,
+  });
+}
+
+/** The sums of the last `days` days, with days on the reader's clock. */
+export function usageQuery(days: number) {
+  return queryOptions({
+    queryKey: ['admin', 'usage', days],
+    queryFn: ({ signal }) =>
+      unwrap(
+        client.GET('/admin/api/usage', {
+          params: { query: { from: now() - days * 86_400, offset_minutes: offsetMinutes() } },
+          signal,
+        }),
+      ),
+    staleTime: 30_000,
+  });
+}
+
+/** The sums of today, from the reader's last midnight. */
+export const todayQuery = queryOptions({
+  queryKey: ['admin', 'usage', 'today'],
+  queryFn: ({ signal }) => {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    return unwrap(
+      client.GET('/admin/api/usage', {
+        params: {
+          query: {
+            from: Math.floor(midnight.getTime() / 1000),
+            offset_minutes: offsetMinutes(),
+          },
+        },
+        signal,
+      }),
+    );
+  },
+  refetchInterval: LIVE_MS * 3,
+  refetchIntervalInBackground: false,
+});
+
+/** The address of the CSV of the last `days` days. */
+export function usageCsvHref(days: number): string {
+  return `/admin/api/usage.csv?from=${now() - days * 86_400}`;
 }

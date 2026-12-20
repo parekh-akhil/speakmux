@@ -178,6 +178,29 @@ pub struct Price {
     pub unit: PriceUnit,
     /// Date the price was read from the provider.
     pub as_of: Date,
+    /// The `https://` address of the page the price was read from.
+    pub source: String,
+}
+
+impl Price {
+    /// The cost in US dollars of `audio_seconds` of audio, for a price per
+    /// audio hour, or of `characters`, for a price per million characters.
+    /// `None` for a price in another currency, or when the quantity its unit
+    /// counts is not given.
+    #[must_use]
+    pub fn usd(&self, audio_seconds: Option<f64>, characters: Option<u64>) -> Option<f64> {
+        match self.unit {
+            PriceUnit::UsdPerAudioHour => {
+                audio_seconds.map(|seconds| seconds.max(0.0) / 3_600.0 * self.amount)
+            }
+            // A count of characters is far below 2^52, so it converts exactly.
+            #[allow(clippy::cast_precision_loss)]
+            PriceUnit::UsdPerMillionChars => {
+                characters.map(|count| count as f64 / 1_000_000.0 * self.amount)
+            }
+            PriceUnit::InrPerAudioHour | PriceUnit::InrPerMillionChars => None,
+        }
+    }
 }
 
 /// Currency and quantity a price is quoted per.

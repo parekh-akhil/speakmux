@@ -235,3 +235,29 @@ pub(super) fn documented_quota() -> Recording {
         note: Some(QUOTA_NOTE.to_owned()),
     }
 }
+
+/// Every model has a price the gateway can estimate a cost from: in US
+/// dollars, per audio hour for speech to text and per million characters
+/// for text to speech, with the page it was read from.
+#[test]
+fn cap_common_cost_estimate() {
+    use speakmux_core::config::ChainKind;
+    use speakmux_core::manifest::Kind;
+
+    let manifest = crate::registry::manifest("deepgram").unwrap();
+    assert!(!manifest.models.is_empty());
+    for model in &manifest.models {
+        let side = match model.kind {
+            Kind::Stt => ChainKind::Stt,
+            Kind::Tts => ChainKind::Tts,
+        };
+        let price = crate::registry::price("deepgram", side, &model.id).unwrap();
+        assert!(price.source.starts_with("https://"), "{}", model.id);
+        let cost = match model.kind {
+            Kind::Stt => price.usd(Some(3_600.0), None),
+            Kind::Tts => price.usd(None, Some(1_000_000)),
+        };
+        let cost = cost.unwrap();
+        assert!((cost - price.amount).abs() < 1e-12, "{}", model.id);
+    }
+}

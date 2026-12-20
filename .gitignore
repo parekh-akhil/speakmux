@@ -13,4 +13,5 @@ secrets.toml
 /web/storybook-static
 /web/e2e/.auth
 /web/e2e/speakmux.db*
+/web/*.tsbuildinfo
 __pycache__/

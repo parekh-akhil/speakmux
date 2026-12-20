@@ -26,9 +26,9 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
+| [Deepgram](https://deepgram.com) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | ⏳ | ⏳ | ✅ |
 | [Gemini API](https://ai.google.dev) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
-| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | ✅ |
+| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
@@ -47,7 +47,7 @@
 
 ## Notes
 
-- deepgram · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
+- deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice.
 - deepgram · common.error_mapping: Built from Deepgram's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. No live call has been made.
 - deepgram · common.live_test: Written, one live_ test per capability, and not run yet. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it.
 - deepgram · common.multi_credential: Built in the gateway, in a later milestone.
@@ -95,7 +95,7 @@
 - gemini · tts.speed: Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent.
 - gemini · tts.synthesis: Built: POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows (its API reference names the field structured_speech_config), store set to false; the audio is the base64 of the answer's last audio part. Checked against hand-written answers only; no live call has been made.
 - gemini · tts.voices: Built: the 30 prebuilt voices of Google's speech page, read on 2026-12-18, fixed in code, for both speech models; a voice carries no language, which the model finds from the text. A voice not in the list is refused before anything is sent. No live call has been made.
-- groq · common.cost_estimate: Built in the gateway, in a later milestone, from the prices below.
+- groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A minimum billed length per request is not modelled, and no estimate has been compared with an invoice.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.
 - groq · common.outbound_proxy: Built in the gateway, in a later milestone.

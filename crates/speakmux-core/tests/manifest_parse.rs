@@ -48,6 +48,7 @@ fn parses_full_manifest() {
     let price = model.price.as_ref().unwrap();
     assert_eq!(price.unit, PriceUnit::UsdPerAudioHour);
     assert_eq!(price.as_of, Date::constant(2026, 12, 10));
+    assert_eq!(price.source, "https://example.com/pricing");
 }
 
 #[test]
@@ -139,4 +140,28 @@ fn rejects_unknown_key_in_a_model_override() {
         Err(ManifestError::Toml { message, .. }) => assert!(message.contains("surprise")),
         other => panic!("expected Toml error, got {other:?}"),
     }
+}
+
+#[test]
+fn a_price_gives_the_cost_of_audio_hours_or_million_characters_in_dollars() {
+    let price = |amount, unit| speakmux_core::manifest::Price {
+        amount,
+        unit,
+        as_of: Date::constant(2026, 12, 10),
+        source: "https://example.com/pricing".to_owned(),
+    };
+    let hourly = price(0.04, PriceUnit::UsdPerAudioHour);
+    let per_million = price(22.0, PriceUnit::UsdPerMillionChars);
+
+    let half_hour = hourly.usd(Some(1_800.0), None).unwrap();
+    assert!((half_hour - 0.02).abs() < 1e-12);
+    assert_eq!(hourly.usd(None, Some(100)), None, "no audio length");
+    let thousand = per_million.usd(None, Some(1_000)).unwrap();
+    assert!((thousand - 0.022).abs() < 1e-12);
+    assert_eq!(per_million.usd(Some(9.0), None), None, "no characters");
+    assert_eq!(
+        price(10.0, PriceUnit::InrPerAudioHour).usd(Some(3_600.0), None),
+        None,
+        "not converted from rupees"
+    );
 }

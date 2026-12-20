@@ -62,6 +62,9 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "allow_remote = false",
             "[store]",
             "path = \"speakmux.db\"",
+            "[usage]",
+            "enabled = true",
+            "retention_days = 90",
             "[voices]",
             "enabled = true",
             "aliases (0)",
@@ -96,7 +99,8 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
     let more = "[server]\nlisten = \"[::1]:9000\"\ndefault_speech_format = \"pcm\"\n\
                 log_provider_messages = true\n\n[server.auth]\n\
                 keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\nmax_pieces = 4\n\n\
-                [admin]\nallow_remote = true\n\n[store]\npath = \"/var/lib/speakmux/gateway.db\"\n";
+                [admin]\nallow_remote = true\n\n[store]\npath = \"/var/lib/speakmux/gateway.db\"\n\n\
+                [usage]\nenabled = false\nretention_days = 30\n";
 
     let report = report_of(&small(more), &set(&["GATEWAY_B"]));
 
@@ -126,6 +130,9 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
             "allow_remote = true  (default false)",
             "[store]",
             "path = \"/var/lib/speakmux/gateway.db\"  (default \"speakmux.db\")",
+            "[usage]  (disabled: its other fields are not used)",
+            "enabled = false  (default true)",
+            "retention_days = 30  (default 90)",
             "[voices]",
             "enabled = true",
             "aliases (0)",

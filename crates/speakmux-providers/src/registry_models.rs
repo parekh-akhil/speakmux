@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use speakmux_core::config::{ChainKind, Config, ProviderEntry, is_shown_model};
-use speakmux_core::manifest::{self, Manifest};
+use speakmux_core::manifest::{self, Manifest, Price};
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::limits::Limits;
 
@@ -31,6 +31,22 @@ static MANIFESTS: LazyLock<Vec<Option<Manifest>>> = LazyLock::new(|| {
 pub fn manifest(kind: &str) -> Option<&'static Manifest> {
     let place = TABLE.iter().position(|known| known.name == kind)?;
     MANIFESTS.get(place)?.as_ref()
+}
+
+/// The published price of `model` on `side` in the manifest of `kind`, when
+/// it lists one.
+#[must_use]
+pub fn price(kind: &str, side: ChainKind, model: &str) -> Option<&'static Price> {
+    let wanted = match side {
+        ChainKind::Stt => manifest::Kind::Stt,
+        ChainKind::Tts => manifest::Kind::Tts,
+    };
+    manifest(kind)?
+        .models
+        .iter()
+        .find(|listed| listed.kind == wanted && listed.id == model)?
+        .price
+        .as_ref()
 }
 
 /// The models `entry` may serve directly, each with the side it serves and

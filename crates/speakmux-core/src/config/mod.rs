@@ -1,6 +1,6 @@
 //! The gateway's configuration file, `config.toml`: the provider entries, the
 //! chains, the routing sections and the gateway's own settings (`[server]`,
-//! `[server.auth]`, `[chunking]`, `[admin]` and `[store]`).
+//! `[server.auth]`, `[chunking]`, `[admin]`, `[store]` and `[usage]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
@@ -35,7 +35,7 @@ mod values;
 mod voices;
 mod voices_check;
 
-pub use admin::{AdminConfig, MAX_PATH_LENGTH, StoreConfig};
+pub use admin::{AdminConfig, MAX_PATH_LENGTH, MAX_RETENTION_DAYS, StoreConfig, UsageConfig};
 pub use code::{ByLanguage, MAX_LANGUAGE_CODE_LENGTH, is_language_code, same_language};
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use language::{LanguageConfig, Script};

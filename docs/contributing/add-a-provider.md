@@ -111,8 +111,9 @@ Open `crates/speakmux-providers/src/my_provider/provider.toml`.
    models, one block for each model. Each side you filled in needs at least
    one model of its kind. Leave out a limit you do not know. Do not set it to
    0.
-5. Take prices and limits from the provider's own pages, and set `as_of` to
-   the day you read them. The gateway enforces the limits: it refuses a
+5. Take prices and limits from the provider's own pages, set a price's `as_of`
+   to the day you read it and its `source` to the page's address. The web
+   page's Usage estimates costs from these prices. The gateway enforces the limits: it refuses a
    request over `max_bytes`, `max_clip_seconds`, `input_formats` or
    `output_formats` before the provider is called, and splits or refuses text
    over `max_chars`. A limit that is too low refuses requests the provider
@@ -698,7 +699,8 @@ The manifest rules:
   (`SectionWithoutModel`).
 - A model's capability override names a capability of its kind, is never
   `done`, has a note and has no `live_verified` date.
-- A price amount is a finite number of zero or more (`InvalidPrice`).
+- A price amount is a finite number of zero or more, and its `source` is the `https://` address of
+  the page it was read from (`InvalidPrice`).
 - A model's `max_clip_seconds`, `max_bytes` and `max_chars`, when set, are not
   0 (`InvalidLimit`).
 - A provider folder without a `provider.toml` is reported.

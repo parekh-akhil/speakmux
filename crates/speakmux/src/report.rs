@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use speakmux_core::config::{
     AdminConfig, AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig,
     HealthConfig, LatencyConfig, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig,
-    StoreConfig, Strategy, TargetRef,
+    StoreConfig, Strategy, TargetRef, UsageConfig,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -160,7 +160,7 @@ fn is_set(reference: &SecretRef, env: &dyn SecretSource) -> String {
 }
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
-/// and whether its variable is set, `[chunking]`, `[admin]` and `[store]`.
+/// and whether its variable is set, `[chunking]`, `[admin]`, `[store]` and `[usage]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
         listen: _,
@@ -186,6 +186,7 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     gateway_section("[chunking]", &config.chunking, ChunkingConfig::fields).print(1, lines);
     gateway_section("[admin]", &config.admin, AdminConfig::fields).print(1, lines);
     gateway_section("[store]", &config.store, StoreConfig::fields).print(1, lines);
+    gateway_section("[usage]", &config.usage, UsageConfig::fields).print(1, lines);
     voices::voices(config, lines);
     voices::language(config, lines);
 }

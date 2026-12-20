@@ -1,4 +1,5 @@
-//! The settings of the web page's admin: `[admin]` and `[store]`.
+//! The settings of the web page's admin: `[admin]`, `[store]` and
+//! `[usage]`.
 
 use std::path::PathBuf;
 
@@ -6,7 +7,7 @@ use toml::Spanned;
 
 use super::ConfigErrorKind;
 use super::error::Findings;
-use super::raw::{RawAdmin, RawStore};
+use super::raw::{RawAdmin, RawStore, RawUsage};
 
 /// The default `path` of `[store]`.
 const DEFAULT_STORE_PATH: &str = "speakmux.db";
@@ -59,6 +60,76 @@ impl StoreConfig {
     pub fn fields(&self) -> Vec<(&'static str, String)> {
         let Self { path } = self;
         vec![("path", format!("{:?}", path.display().to_string()))]
+    }
+}
+
+/// The default `retention_days` of `[usage]`.
+const DEFAULT_RETENTION_DAYS: u32 = 90;
+
+/// The longest `retention_days` of `[usage]`: ten years.
+pub const MAX_RETENTION_DAYS: u32 = 3_650;
+
+/// `[usage]`: the log of speech requests the web page's Activity and Usage
+/// read. It holds no text, audio, key or header of a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageConfig {
+    /// Whether speech requests are logged. Default `true`.
+    pub enabled: bool,
+    /// How many days a request is kept, from 1 to [`MAX_RETENTION_DAYS`].
+    /// Default 90.
+    pub retention_days: u32,
+}
+
+impl Default for UsageConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            retention_days: DEFAULT_RETENTION_DAYS,
+        }
+    }
+}
+
+impl UsageConfig {
+    /// Every field of `[usage]` in the order of the declaration: its name as
+    /// the file writes it, and its value as the file would write it.
+    #[must_use]
+    pub fn fields(&self) -> Vec<(&'static str, String)> {
+        let Self {
+            enabled,
+            retention_days,
+        } = self;
+        vec![
+            ("enabled", enabled.to_string()),
+            ("retention_days", retention_days.to_string()),
+        ]
+    }
+}
+
+/// What `[usage]` sets. A `retention_days` that is refused leaves the
+/// default in place, and a finding says why.
+pub(super) fn usage(raw: &RawUsage, out: &mut Findings) -> UsageConfig {
+    let defaults = UsageConfig::default();
+    let retention_days = raw.retention_days.as_ref().and_then(|raw| {
+        let value = raw
+            .get_ref()
+            .0
+            .and_then(|value| u32::try_from(value).ok())
+            .filter(|value| (1..=MAX_RETENTION_DAYS).contains(value));
+        if value.is_none() {
+            out.push(
+                raw.span().start,
+                ConfigErrorKind::OutOfRange,
+                format!(
+                    "`retention_days` of `[usage]` must be a whole number from 1 to \
+                     {MAX_RETENTION_DAYS}"
+                ),
+            );
+        }
+        value
+    });
+    UsageConfig {
+        enabled: raw.enabled.unwrap_or(defaults.enabled),
+        retention_days: retention_days.unwrap_or(defaults.retention_days),
     }
 }
 

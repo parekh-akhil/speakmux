@@ -258,6 +258,9 @@ Gateway settings
     allow_remote = false
   [store]
     path = "speakmux.db"
+  [usage]
+    enabled = true
+    retention_days = 90
   [voices]
     enabled = true
     aliases (2):

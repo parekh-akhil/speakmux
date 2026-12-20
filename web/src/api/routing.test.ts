@@ -42,6 +42,30 @@ describe('parseRouting', () => {
       attempts: [{ target: 'groq/whisper-large-v3', outcome: 'ok', count: 1 }],
       more: 0,
       ignored: ['instructions', 'language'],
+      cost: null,
     });
+  });
+
+  it('reads the estimated cost of a playground answer', () => {
+    const headers = new Headers({
+      'x-speakmux-cost-usd': '0.00079200',
+      'x-speakmux-price-as-of': '2026-12-11',
+    });
+    expect(parseRouting(headers).cost).toEqual({ usd: 0.000792, asOf: '2026-12-11' });
+  });
+
+  it('leaves out a cost it cannot read', () => {
+    for (const [usd, asOf] of [
+      ['-1', '2026-12-11'],
+      ['free', '2026-12-11'],
+      ['0.1', 'yesterday'],
+    ] as const) {
+      const headers = new Headers({
+        'x-speakmux-cost-usd': usd,
+        'x-speakmux-price-as-of': asOf,
+      });
+      expect(parseRouting(headers).cost).toBeNull();
+    }
+    expect(parseRouting(new Headers()).cost).toBeNull();
   });
 });

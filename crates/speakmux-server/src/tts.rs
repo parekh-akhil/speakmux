@@ -72,16 +72,18 @@ use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
+use speakmux_core::config::ChainKind;
 use speakmux_core::routing::language::{Request, Source};
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::{Refusal, Speech, TtsField, TtsRequest};
+use speakmux_core::speech::{Refusal, Speech, TtsField, TtsRequest, wav_duration};
 
 use self::fields::Payload;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::routed::Route;
+use crate::usage::{Facts, note};
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
@@ -106,16 +108,27 @@ pub(crate) async fn speech(
         Ok(spoken) => spoken,
         Err(error) => return error.into_response(),
     };
+    let characters = u64::try_from(spoken.input.chars().count()).ok();
+    let facts = |language: Option<String>, audio_seconds: Option<f64>| Facts {
+        side: ChainKind::Tts,
+        audio_seconds,
+        characters,
+        language,
+    };
     let sent = spoken.language.as_deref();
     let text = Request::Speech(&spoken.input);
     let route = match Route::find(&state, &spoken.model, sent, text) {
         Ok(route) => route,
-        Err(answer) => return answer,
+        Err(answer) => return note(answer, facts(spoken.language.clone(), None)),
     };
+    let language = route
+        .language()
+        .and_then(|language| language.shown())
+        .map(str::to_owned);
     let defaulted = spoken.voice.is_none();
     let default_voice = || route.default_voice().map(str::to_owned);
     let Some(voice) = spoken.voice.or_else(default_voice) else {
-        return route.refused(body::no_voice());
+        return note(route.refused(body::no_voice()), facts(language, None));
     };
     let source = route.language().map(|language| language.source);
     let request = TtsRequest {
@@ -131,9 +144,13 @@ pub(crate) async fn speech(
         Ok(routed) => {
             let ignored = sent_and_ignored(&routed.value, source);
             let answer = headers::ignored(audio(&routed.value), &ignored);
-            route.answered(answer, &routed)
+            let seconds = wav_duration(&routed.value.audio).map(|length| length.as_secs_f64());
+            note(route.answered(answer, &routed), facts(language, seconds))
         }
-        Err(error) => route.failed(&error, failed(&error, source, defaulted)),
+        Err(error) => note(
+            route.failed(&error, failed(&error, source, defaulted)),
+            facts(language, None),
+        ),
     }
 }
 
