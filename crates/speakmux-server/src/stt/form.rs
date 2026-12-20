@@ -79,7 +79,9 @@ impl fmt::Debug for Upload {
 impl Upload {
     /// The timing detail to ask the provider for.
     pub(super) fn detail(&self) -> SttDetail {
-        if self.words {
+        if self.words && self.segments {
+            SttDetail::WordsAndSegments
+        } else if self.words {
             SttDetail::Words
         } else if self.format == ResponseFormat::VerboseJson {
             SttDetail::Segments
@@ -263,9 +265,8 @@ fn audio_format(file: &File) -> Option<AudioFormat> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn debug_gives_the_length_of_the_users_content() {
-        let upload = Upload {
+    fn upload(format: ResponseFormat, segments: bool, words: bool) -> Upload {
+        Upload {
             model: "listen".to_owned(),
             audio: AudioInput {
                 bytes: Bytes::from_static(b"zq-audio"),
@@ -273,10 +274,30 @@ mod tests {
             },
             language: None,
             prompt: Some("zq-prompt".to_owned()),
-            format: ResponseFormat::Json,
-            segments: false,
-            words: false,
-        };
+            format,
+            segments,
+            words,
+        }
+    }
+
+    #[test]
+    fn the_detail_says_whether_words_segments_or_both_were_asked_for() {
+        let verbose = ResponseFormat::VerboseJson;
+        let cases = [
+            (upload(ResponseFormat::Json, false, false), SttDetail::Text),
+            (upload(verbose, true, false), SttDetail::Segments),
+            (upload(verbose, false, true), SttDetail::Words),
+            (upload(verbose, true, true), SttDetail::WordsAndSegments),
+        ];
+
+        for (upload, detail) in cases {
+            assert_eq!(upload.detail(), detail, "{upload:?}");
+        }
+    }
+
+    #[test]
+    fn debug_gives_the_length_of_the_users_content() {
+        let upload = upload(ResponseFormat::Json, false, false);
 
         let debug = format!("{upload:?}");
 

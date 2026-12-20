@@ -8,16 +8,18 @@ use std::fs;
 use std::path::Path;
 
 use axum::response::IntoResponse;
+use speakmux_core::config::MAX_LANGUAGE_CODE_LENGTH;
 use speakmux_core::speech::AudioFormat;
 use speakmux_server::HEALTH;
 use speakmux_server::error::{ApiError, Code};
 use speakmux_server::headers::{HIDDEN_MODEL, MAX_ATTEMPTS_LENGTH};
+use speakmux_server::log::HIDDEN_LANGUAGE;
 use speakmux_server::models::MODELS;
 use speakmux_server::stt::TRANSCRIPTIONS;
 use speakmux_server::tts::SPEECH;
 use speakmux_server::voices::VOICES;
 
-use crate::server_common::{KEY, Running, client, config};
+use crate::server_common::{KEY, Running, client, config, env};
 
 mod server_common;
 
@@ -120,6 +122,40 @@ fn the_header_table_names_every_header_of_the_server() {
     }
     assert!(PAGE.contains(&format!("at most {MAX_ATTEMPTS_LENGTH} bytes")));
     assert!(PAGE.contains(&format!("`{HIDDEN_MODEL}`")));
+    assert!(PAGE.contains(&format!("`{HIDDEN_LANGUAGE}`")));
+    assert!(PAGE.contains(&format!("at most {MAX_LANGUAGE_CODE_LENGTH} characters")));
+}
+
+/// The name of every field in the tables of `text` that say which fields are
+/// required, each with whether it always is.
+fn fields(text: &str) -> BTreeSet<(String, bool)> {
+    text.lines()
+        .map(|line| line.trim_start_matches("//! "))
+        .skip_while(|line| !line.contains("| Required |"))
+        .filter_map(|line| line.strip_prefix("| `"))
+        .filter_map(|row| {
+            let (name, rest) = row.split_once("` | ")?;
+            let required = rest.to_ascii_lowercase().starts_with("yes");
+            Some((name.to_owned(), required))
+        })
+        .collect()
+}
+
+/// The fields of the two `POST` endpoints are those the documentation of
+/// the code gives, and the same ones are required.
+#[test]
+fn the_field_tables_are_those_of_the_code() {
+    let section = |path: &str| {
+        let (_, after) = PAGE.split_once(&format!("\n## `POST {path}`")).unwrap();
+        // The table of fields ends where the notes on it begin.
+        after.split("\n- ").next().unwrap()
+    };
+    let clip = fields(section(TRANSCRIPTIONS));
+    let speech = fields(section(SPEECH));
+
+    assert_eq!(clip, fields(include_str!("../src/stt.rs")));
+    assert_eq!(speech, fields(include_str!("../src/tts.rs")));
+    assert!(speech.contains(&("voice".to_owned(), false)));
 }
 
 #[test]
@@ -135,6 +171,42 @@ fn the_format_table_gives_the_media_type_of_every_format() {
         .collect();
 
     assert_eq!(documented, built);
+}
+
+/// The examples of the voices endpoint have the members its answer has, for
+/// a model named directly and for a chain.
+#[tokio::test]
+async fn the_examples_of_the_voices_have_the_members_of_the_answer() {
+    let (_, after) = PAGE.split_once("\n## `GET /v1/audio/voices`").unwrap();
+    let section = after.split("\n## ").next().unwrap();
+    let examples: Vec<BTreeSet<String>> = section
+        .split("```json")
+        .skip(1)
+        .map(|rest| members(&rest[..rest.find("```").unwrap()]))
+        .collect();
+    let text = config(
+        "[providers.local]\nkind = \"openai_compatible\"\nbase_url = \"http://127.0.0.1:9/v1\"\n\
+         credentials = [\"env:ZQ_A\"]\ntts_models = [\"m\"]\n\n\
+         [chains.speak]\nkind = \"tts\"\ndeadline_ms = 20000\n\n\
+         [[chains.speak.steps]]\ntargets = [\"local/m\"]\n",
+    );
+    let server = Running::start_with(&text, &env(&[("ZQ_A", "zq-key")])).await;
+
+    let mut answers = Vec::new();
+    for model in ["local/m", "speak"] {
+        let url = server.url(&format!("{VOICES}?model={model}"));
+        let response = client().get(url).bearer_auth(KEY).send().await.unwrap();
+        answers.push(members(&response.text().await.unwrap()));
+    }
+
+    assert_eq!(examples, answers);
+    server.stop().await.unwrap();
+}
+
+/// The names of the members of the JSON object `text`.
+fn members(text: &str) -> BTreeSet<String> {
+    let value: serde_json::Value = serde_json::from_str(text).unwrap();
+    value.as_object().unwrap().keys().cloned().collect()
 }
 
 /// The page lists the endpoints of the code, each with a section of its own,

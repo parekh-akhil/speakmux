@@ -16,3 +16,4 @@ secrets.toml
 /web/e2e/settings
 /web/*.tsbuildinfo
 /scripts/e2e/speakmux.db*
+__pycache__/

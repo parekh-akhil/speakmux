@@ -1,5 +1,6 @@
 //! Transcription answers in a shape the adapter must not take for a
-//! transcript, and durations it must not take for a length of time.
+//! transcript, durations it must not take for a length of time, and the one
+//! request it sends for words with or without segments.
 
 use serde_json::json;
 use speakmux_core::speech::{ErrorKind, SttDetail, SttProvider, SttRequest};
@@ -7,7 +8,12 @@ use speakmux_core::testkit::replay;
 
 use super::{answer, json_answer, provider, stt_request};
 
-const DETAILS: [SttDetail; 3] = [SttDetail::Text, SttDetail::Segments, SttDetail::Words];
+const DETAILS: [SttDetail; 4] = [
+    SttDetail::Text,
+    SttDetail::Segments,
+    SttDetail::Words,
+    SttDetail::WordsAndSegments,
+];
 
 fn request(detail: SttDetail) -> SttRequest {
     SttRequest {
@@ -46,6 +52,25 @@ async fn a_success_that_is_not_a_json_object_is_an_invalid_response_in_every_mod
             assert!(!error.to_string().contains("private-words"), "{error}");
         }
     }
+}
+
+/// Both granularities are asked for either way: the answer has segments
+/// beside the words, and the gateway leaves out what the client did not ask
+/// for.
+#[tokio::test]
+async fn words_with_or_without_segments_send_the_same_request() {
+    let body = json!({ "text": "hello", "words": [], "segments": [] });
+    let mut sent = Vec::new();
+    for detail in [SttDetail::Words, SttDetail::WordsAndSegments] {
+        let server = replay(&json_answer(200, &body)).await;
+
+        provider(&server).transcribe(request(detail)).await.unwrap();
+
+        sent.push(server.last_request().unwrap().fields());
+    }
+
+    assert_eq!(sent[0], sent[1]);
+    assert!(sent[0].contains(&("timestamp_granularities[]".into(), "segment".into())));
 }
 
 #[tokio::test]

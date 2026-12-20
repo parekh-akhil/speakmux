@@ -1,6 +1,7 @@
 //! The headers that say how a request was routed. Every answer of the
 //! server carries the first, success or error; an answer that comes from a
-//! provider carries the last three, and speech the second when it applies:
+//! provider carries the last three; the second and the third are there when
+//! they apply:
 //!
 //! - `X-Speakmux-Attempts`: every target tried, in order, each as
 //!   `provider/model` and the code of its outcome (`ok` for an answer), with
@@ -13,9 +14,17 @@
 //!   bytes, all included: when the whole list is longer, the entries that
 //!   do not fit beside the count are left out, and the value ends with
 //!   `, +N more`, where `N` is the number of attempts left out.
+//! - `X-Speakmux-Language`, on every answer, success or error, of a request
+//!   whose chain was chosen and whose language is known: the `language` the
+//!   client sent, as written, or the code of the configuration for a
+//!   language found from the text or the `default_language` of the chain. A
+//!   `language` that has not the form of a language code may be a secret sent
+//!   in the wrong field, and the header is then left out
+//!   ([`Language::shown`](speakmux_core::routing::language::Language::shown)).
 //! - `X-Speakmux-Ignored`, on speech only: the fields of the request the
 //!   target that answered could not use and was not sent, with `, ` between
-//!   two: `instructions`, then `language`; absent when there are none.
+//!   two: `instructions`, then `language`, which is named only when the
+//!   client sent it; absent when there are none.
 //! - `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`,
 //!   only when a provider answered: the provider entry and the model of the
 //!   target that answered, and how long it took, in whole milliseconds: the
@@ -45,6 +54,9 @@ pub const MODEL: HeaderName = HeaderName::from_static("x-speakmux-model");
 /// How long the answering call took, in milliseconds.
 pub const LATENCY_MS: HeaderName = HeaderName::from_static("x-speakmux-latency-ms");
 
+/// The language of the request.
+pub const LANGUAGE: HeaderName = HeaderName::from_static("x-speakmux-language");
+
 /// The fields of a speech request the answering target did not use.
 pub const IGNORED: HeaderName = HeaderName::from_static("x-speakmux-ignored");
 
@@ -73,6 +85,15 @@ pub(crate) fn answered<T>(response: Response, routed: &Routed<T>) -> Response {
 /// calls and refusals are `attempts`.
 pub(crate) fn tried(mut response: Response, attempts: &[Attempt]) -> Response {
     insert(response.headers_mut(), ATTEMPTS, &attempts_value(attempts));
+    response
+}
+
+/// `response` with `X-Speakmux-Language` naming the language of the
+/// request, `shown` when it is known and may be shown; unchanged without.
+pub(crate) fn language(mut response: Response, shown: Option<&str>) -> Response {
+    if let Some(code) = shown {
+        insert(response.headers_mut(), LANGUAGE, code);
+    }
     response
 }
 

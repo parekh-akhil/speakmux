@@ -8,9 +8,9 @@ use url::Url;
 
 use super::names::is_model;
 use super::{
-    AdminConfig, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig, HealthOverride,
-    LatencyConfig, LatencyOverride, RetryConfig, RetryOverride, SecretRef, ServerConfig,
-    StoreConfig, UsageConfig,
+    AdminConfig, ByLanguage, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig,
+    HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
+    SecretRef, ServerConfig, StoreConfig, UsageConfig, VoicesConfig,
 };
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
@@ -39,6 +39,10 @@ pub struct Config {
     pub store: StoreConfig,
     /// `[usage]`.
     pub usage: UsageConfig,
+    /// `[voices]` and its aliases.
+    pub voices: VoicesConfig,
+    /// `[language]` and `[language.scripts]`.
+    pub language: LanguageConfig,
 }
 
 impl Config {
@@ -159,6 +163,21 @@ pub struct ChainConfig {
     pub health: HealthOverride,
     /// What `[chains.<name>.latency]` sets.
     pub latency: LatencyOverride,
+    /// The voice used when a request names none: an alias or a provider's
+    /// voice, following the rule for a voice (see
+    /// [`Voices::default`](super::Voices::default)). Only a chain of
+    /// [`ChainKind::Tts`] may set it. Default none.
+    pub default_voice: Option<String>,
+    /// The language used when the request names none and none is found in
+    /// the text, as a code of the form of
+    /// [`is_language_code`](super::is_language_code). Only a chain of
+    /// [`ChainKind::Tts`] may set it. Default none.
+    pub default_language: Option<String>,
+    /// The chain that serves each language, by code, in the case it was
+    /// written in. Each names another chain of the file of the same kind that
+    /// has no `languages` of its own, so a request is moved by one hop at
+    /// most. An empty table is the same as none. Default none.
+    pub languages: ByLanguage<String>,
 }
 
 impl ChainConfig {

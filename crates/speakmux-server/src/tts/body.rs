@@ -4,19 +4,14 @@ use std::fmt;
 
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
-use serde_json::{Map, Value};
 use speakmux_core::speech::{AudioFormat, LengthOnly};
 
+use super::fields::{
+    Field, Fields, INPUT, INSTRUCTIONS, LANGUAGE, Payload, RESPONSE_FORMAT, SPEED, STREAM_FORMAT,
+    VOICE,
+};
 use crate::error::{ApiError, Code};
 use crate::model::MODEL;
-
-const INPUT: &str = "input";
-const VOICE: &str = "voice";
-const RESPONSE_FORMAT: &str = "response_format";
-const SPEED: &str = "speed";
-const LANGUAGE: &str = "language";
-const INSTRUCTIONS: &str = "instructions";
-const STREAM_FORMAT: &str = "stream_format";
 
 /// The slowest and the fastest speaking rate OpenAI's API takes.
 const MIN_SPEED: f64 = 0.25;
@@ -30,8 +25,6 @@ const MISSING: &str = "this field is required";
 const NOTHING_TO_SAY: &str = "`input` must hold text to speak, not only whitespace";
 const NO_VOICE: &str = "`voice` must name a voice";
 const VOICE_SHAPE: &str = "`voice` must be a string or an object `{\"id\": <string>}`";
-/// The member that names a voice written as an object.
-const VOICE_ID: &str = "id";
 const UNKNOWN_FORMAT: &str =
     "`response_format` must be `wav`, `mp3`, `opus`, `flac`, `pcm`, `ogg`, `webm` or `m4a`";
 const AAC: &str = "`response_format` `aac` is not supported by the gateway";
@@ -44,7 +37,8 @@ const STREAM_FORMATS: &str =
 pub(super) struct Spoken {
     pub(super) model: String,
     pub(super) input: String,
-    pub(super) voice: String,
+    /// `None` when the request names none.
+    pub(super) voice: Option<String>,
     /// The format asked for, or `default_speech_format` when none was.
     pub(super) format: AudioFormat,
     pub(super) speed: Option<f32>,
@@ -67,47 +61,69 @@ impl fmt::Debug for Spoken {
     }
 }
 
-/// Reads and checks the body of a speech request, with `default` as the
-/// format when it names none.
+/// Checks the fields of the body of a speech request, with `default` as
+/// the format when it names none.
 ///
 /// # Errors
 ///
 /// Returns `invalid_request` for a body that is not a JSON object sent as
-/// `application/json`, a field of the wrong type, a missing `model`,
-/// `input` or `voice`, a `voice` that is neither a string nor an object
-/// with a string `id`, an `input` or voice of whitespace only, a `speed`
+/// `application/json`, a field of the wrong type, a missing `model` or
+/// `input`, a `voice` that is neither a string nor an object with a string
+/// `id`, an `input` or voice of whitespace only, a `speed`
 /// out of range, a `stream_format` other than `audio` and a
 /// `response_format` the gateway does not know; and `unsupported_format`
-/// for `aac`. Each names its field when there is one.
+/// for `aac`. Each names its field when there is one. When several fields
+/// are wrong, the error is that of the first of `model`, `input`, `voice`,
+/// `stream_format`, `response_format`, `speed`, `language` and
+/// `instructions`. A missing `voice` is not refused here: only the model
+/// says whether there is a default one ([`no_voice`]).
 pub(super) fn read(
-    body: Result<Json<Value>, JsonRejection>,
+    body: Result<Json<Payload>, JsonRejection>,
     default: AudioFormat,
 ) -> Result<Spoken, ApiError> {
-    let Json(body) = body.map_err(|rejection| rejected(&rejection))?;
-    let Value::Object(body) = body else {
+    let Json(Payload::Object(fields)) = body.map_err(|rejection| rejected(&rejection))? else {
         return Err(ApiError::new(Code::InvalidRequest, NOT_AN_OBJECT));
     };
-    let model = required(&body, MODEL)?;
-    let input = required(&body, INPUT)?;
+    let Fields {
+        model,
+        input,
+        voice,
+        response_format,
+        speed: speed_field,
+        language,
+        instructions,
+        stream_format,
+    } = fields;
+    let model = required(model, MODEL)?;
+    let input = required(input, INPUT)?;
     if input.trim().is_empty() {
         return Err(invalid(NOTHING_TO_SAY, INPUT));
     }
-    let voice = voice(&body)?;
-    if voice.trim().is_empty() {
+    let voice = voice_id(voice)?;
+    if voice
+        .as_deref()
+        .is_some_and(|voice| voice.trim().is_empty())
+    {
         return Err(invalid(NO_VOICE, VOICE));
     }
-    if text(&body, STREAM_FORMAT)?.is_some_and(|stream| stream != "audio") {
+    if text(stream_format, STREAM_FORMAT)?.is_some_and(|stream| stream != "audio") {
         return Err(invalid(STREAM_FORMATS, STREAM_FORMAT));
     }
     Ok(Spoken {
-        model: model.to_owned(),
-        input: input.to_owned(),
-        voice: voice.to_owned(),
-        format: format(text(&body, RESPONSE_FORMAT)?, default)?,
-        speed: speed(&body)?,
-        language: not_empty(text(&body, LANGUAGE)?),
-        instructions: not_empty(text(&body, INSTRUCTIONS)?),
+        model,
+        input,
+        voice,
+        format: format(text(response_format, RESPONSE_FORMAT)?.as_deref(), default)?,
+        speed: speed(speed_field)?,
+        language: not_empty(text(language, LANGUAGE)?),
+        instructions: not_empty(text(instructions, INSTRUCTIONS)?),
     })
+}
+
+/// The error of a request without a `voice` to a model without a default
+/// one.
+pub(super) fn no_voice() -> ApiError {
+    invalid(MISSING, VOICE)
 }
 
 /// The error of a body the JSON extractor refused. A body over the limit
@@ -121,23 +137,23 @@ fn rejected(rejection: &JsonRejection) -> ApiError {
     }
 }
 
-/// `text` as an owned string, unless it is absent or empty.
-fn not_empty(text: Option<&str>) -> Option<String> {
-    text.filter(|text| !text.is_empty()).map(str::to_owned)
+/// `text`, unless it is empty.
+fn not_empty(text: Option<String>) -> Option<String> {
+    text.filter(|text| !text.is_empty())
 }
 
-/// The voice: a string, or the `id` of an object, as the OpenAI API writes
-/// a custom voice. Any other member of the object is skipped, as an unknown
-/// field of the body is.
-fn voice(body: &Map<String, Value>) -> Result<&str, ApiError> {
-    match body.get(VOICE) {
-        None | Some(Value::Null) => Err(invalid(MISSING, VOICE)),
-        Some(Value::String(voice)) => Ok(voice),
-        Some(Value::Object(object)) => match object.get(VOICE_ID) {
-            Some(Value::String(id)) => Ok(id),
+/// The voice, when there is one: a string, or the `id` of an object, as the
+/// OpenAI API writes a custom voice. Any other member of the object is
+/// skipped, as an unknown field of the body is.
+fn voice_id(voice: Field) -> Result<Option<String>, ApiError> {
+    match voice {
+        Field::Null => Ok(None),
+        Field::Text(voice) => Ok(Some(voice)),
+        Field::Object { id } => match *id {
+            Field::Text(id) => Ok(Some(id)),
             _ => Err(invalid(VOICE_SHAPE, VOICE)),
         },
-        Some(_) => Err(invalid(VOICE_SHAPE, VOICE)),
+        Field::Number(_) | Field::Other => Err(invalid(VOICE_SHAPE, VOICE)),
     }
 }
 
@@ -146,17 +162,17 @@ fn invalid(message: &'static str, param: &'static str) -> ApiError {
 }
 
 /// The string field `name`; `None` when it is absent or `null`.
-fn text<'a>(body: &'a Map<String, Value>, name: &'static str) -> Result<Option<&'a str>, ApiError> {
-    match body.get(name) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(text)) => Ok(Some(text)),
-        Some(_) => Err(invalid(NOT_TEXT, name)),
+fn text(field: Field, name: &'static str) -> Result<Option<String>, ApiError> {
+    match field {
+        Field::Null => Ok(None),
+        Field::Text(text) => Ok(Some(text)),
+        Field::Number(_) | Field::Object { .. } | Field::Other => Err(invalid(NOT_TEXT, name)),
     }
 }
 
 /// The string field `name`, which must be there.
-fn required<'a>(body: &'a Map<String, Value>, name: &'static str) -> Result<&'a str, ApiError> {
-    text(body, name)?.ok_or_else(|| invalid(MISSING, name))
+fn required(field: Field, name: &'static str) -> Result<String, ApiError> {
+    text(field, name)?.ok_or_else(|| invalid(MISSING, name))
 }
 
 /// The format named `written`, or `default` when none is. `pcm` is 16-bit
@@ -172,11 +188,11 @@ fn format(written: Option<&str>, default: AudioFormat) -> Result<AudioFormat, Ap
 }
 
 /// The `speed`, a number from [`MIN_SPEED`] to [`MAX_SPEED`].
-fn speed(body: &Map<String, Value>) -> Result<Option<f32>, ApiError> {
-    let speed = match body.get(SPEED) {
-        None | Some(Value::Null) => return Ok(None),
-        Some(Value::Number(number)) => number.as_f64(),
-        Some(_) => None,
+fn speed(field: Field) -> Result<Option<f32>, ApiError> {
+    let speed = match field {
+        Field::Null => return Ok(None),
+        Field::Number(number) => Some(number),
+        Field::Text(_) | Field::Object { .. } | Field::Other => None,
     };
     let speed = speed.filter(|speed| (MIN_SPEED..=MAX_SPEED).contains(speed));
     // Within the range, the value fits an `f32` up to its precision.
@@ -194,7 +210,7 @@ mod tests {
         let spoken = Spoken {
             model: "speak".to_owned(),
             input: "zq-text".to_owned(),
-            voice: "troy".to_owned(),
+            voice: Some("troy".to_owned()),
             format: AudioFormat::Wav,
             speed: None,
             language: None,

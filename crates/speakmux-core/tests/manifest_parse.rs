@@ -52,6 +52,36 @@ fn parses_full_manifest() {
 }
 
 #[test]
+fn every_auth_form_is_read_from_its_written_name() {
+    for (written, auth) in [
+        ("none", Auth::None),
+        ("bearer", Auth::Bearer),
+        ("header-key", Auth::HeaderKey),
+        ("token", Auth::Token),
+        ("basic", Auth::Basic),
+        ("signed", Auth::Signed),
+        ("token-exchange", Auth::TokenExchange),
+    ] {
+        let text = FULL.replace("auth = \"header-key\"", &format!("auth = \"{written}\""));
+
+        let manifest = parse(&text).unwrap();
+
+        assert_eq!(manifest.auth, auth, "{written}");
+    }
+}
+
+#[test]
+fn rejects_an_auth_form_written_another_way() {
+    for written in ["Token", "TOKEN", "header_key", "api-key"] {
+        let text = FULL.replace("auth = \"header-key\"", &format!("auth = \"{written}\""));
+        match parse(&text) {
+            Err(ManifestError::Toml { message, .. }) => assert!(message.contains(written)),
+            other => panic!("expected Toml error for {written}, got {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn rejects_unknown_status() {
     let text = FULL.replace("status = \"done\"", "status = \"finished\"");
     match parse(&text) {
