@@ -71,6 +71,7 @@
 //! `shutdown_grace_ms`; then it closes the connections left and [`run`]
 //! returns.
 
+pub mod access;
 pub mod admin;
 mod app;
 pub mod auth;

@@ -7,8 +7,9 @@
 //! ([`Store::password`], [`Store::set_password`]), the admin's sessions,
 //! each by the hash of its identifier, never the identifier itself
 //! ([`Store::create_session`], [`Store::session`]), and the usage log of
-//! speech requests ([`usage`]), and what the web page knows of each key,
-//! never the key itself ([`Store::keys`]).
+//! speech requests ([`usage`]), what the web page knows of each key,
+//! never the key itself ([`Store::keys`]), and the access keys of apps,
+//! each by its hash ([`Store::access_keys`]).
 //!
 //! Every call is synchronous and may wait for the disk; an async caller
 //! runs it on a blocking thread. One [`Store`] may be shared by many
@@ -17,6 +18,7 @@
 //! Times are whole seconds since 1970, given by the caller, so that a test
 //! can set the clock.
 
+mod access_keys;
 mod keys;
 mod migrations;
 mod open;
@@ -28,6 +30,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+pub use access_keys::{ACCESS_KEY_HASH_BYTES, AccessKey, KeyChange, MAX_ACCESS_KEYS, NewAccessKey};
 pub use keys::{KeyNote, Test};
 pub use sessions::{SESSION_HASH_BYTES, Session, SessionLimits};
 

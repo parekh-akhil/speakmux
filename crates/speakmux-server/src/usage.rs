@@ -28,6 +28,7 @@ use speakmux_store::usage::{self, Entry, OK, Request};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
+use crate::access::App;
 use crate::app::AppState;
 use crate::error::Code;
 use crate::headers::shown_model;
@@ -174,6 +175,8 @@ pub(crate) struct Ended<'a> {
     pub latency_ms: u64,
     /// Whether it came from the web page's playground.
     pub playground: bool,
+    /// The app whose key let it through, while authentication is on.
+    pub app: Option<App>,
 }
 
 /// The row of a speech request that ended as `ended`, with what its
@@ -228,6 +231,14 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             language: facts.language.clone(),
             cost_usd,
             price_as_of,
+            app_key: match &ended.app {
+                Some(App::Key(id)) => Some(*id),
+                _ => None,
+            },
+            app: match &ended.app {
+                Some(App::File(name)) => Some(name.clone()),
+                _ => None,
+            },
         },
         attempts: ended
             .attempts
@@ -291,6 +302,8 @@ mod tests {
                 language: None,
                 cost_usd: None,
                 price_as_of: None,
+                app_key: None,
+                app: None,
             },
             attempts: Vec::new(),
         }

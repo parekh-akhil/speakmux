@@ -3,9 +3,12 @@
 //!
 //! A request carries its key as `Authorization: Bearer <key>`: one such
 //! header, the scheme `Bearer` in any case, one space, then the key. Any
-//! other form, no key and a key that is not one of the gateway's get 401
-//! with code `invalid_api_key` and `WWW-Authenticate: Bearer`. `/health`
-//! needs no key.
+//! other form, no key and a key that is neither one of `[server.auth]` nor
+//! an access key that is on ([`crate::access`]) get 401 with code
+//! `invalid_api_key` and `WWW-Authenticate: Bearer`. `/health` needs no
+//! key. The app whose key let a request through is kept for the usage log
+//! (`AppSlot`): the access key's number, or the name of the variable of
+//! a key of `[server.auth]`.
 //!
 //! # Comparison in constant time
 //!
@@ -28,7 +31,7 @@
 //! guessed, and no answer says how many of them were right.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::extract::{Request, State};
@@ -37,8 +40,9 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use speakmux_core::config::{ConfigError, SecretRef, SecretSource};
 use speakmux_core::speech::Credential;
-use subtle::{Choice, ConstantTimeEq};
+use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 
+use crate::access::{AccessKeys, App};
 use crate::admin::is_admin_path;
 use crate::app::HEALTH;
 use crate::body::unread;
@@ -52,9 +56,10 @@ const NO_VALID_KEY: &str =
 /// The scheme of the `Authorization` header, compared in any case.
 const SCHEME: &[u8] = b"Bearer";
 
-/// The gateway keys, read from their variables at start.
+/// The gateway keys, read from their variables at start, each with the
+/// name of its variable.
 pub struct GatewayKeys {
-    keys: Vec<Credential>,
+    keys: Vec<(String, Credential)>,
 }
 
 impl GatewayKeys {
@@ -70,7 +75,10 @@ impl GatewayKeys {
     ) -> Result<Self, Vec<ConfigError>> {
         let (keys, errors): (Vec<_>, Vec<_>) = references
             .iter()
-            .map(|reference| reference.resolve(env))
+            .map(|reference| {
+                let key = reference.resolve(env)?;
+                Ok((reference.name().to_owned(), key))
+            })
             .partition(Result::is_ok);
         if errors.is_empty() {
             Ok(Self {
@@ -85,12 +93,22 @@ impl GatewayKeys {
     /// constant time (see the module).
     #[must_use]
     pub fn admits(&self, sent: &[u8]) -> bool {
+        self.admit(sent).is_some()
+    }
+
+    /// The name of the variable of the key `sent` is, compared with each of
+    /// them in constant time (see the module).
+    fn admit(&self, sent: &[u8]) -> Option<&str> {
         let keys: Vec<&[u8]> = self
             .keys
             .iter()
-            .map(|key| key.expose().as_bytes())
+            .map(|(_, key)| key.expose().as_bytes())
             .collect();
-        bool::from(matches_any(&keys, sent, equal))
+        let (found, place) = matches_any(&keys, sent, equal);
+        let place = usize::try_from(place).unwrap_or(usize::MAX);
+        bool::from(found)
+            .then(|| self.keys.get(place).map(|(name, _)| name.as_str()))
+            .flatten()
     }
 }
 
@@ -101,14 +119,19 @@ impl fmt::Debug for GatewayKeys {
 }
 
 /// Whether `sent` equals one of `keys` by `equal`, which is asked of every
-/// key whatever the earlier ones gave.
+/// key whatever the earlier ones gave, and the place of the last one it
+/// equals.
 fn matches_any(
     keys: &[&[u8]],
     sent: &[u8],
     mut equal: impl FnMut(&[u8], &[u8]) -> Choice,
-) -> Choice {
+) -> (Choice, u64) {
     keys.iter()
-        .fold(Choice::from(0), |found, key| found | equal(key, sent))
+        .zip(0_u64..)
+        .fold((Choice::from(0), 0_u64), |(found, place), (key, at)| {
+            let this = equal(key, sent);
+            (found | this, u64::conditional_select(&place, &at, this))
+        })
 }
 
 /// Whether `sent` equals `key`, in a time that depends on the two lengths
@@ -135,12 +158,31 @@ fn bearer(value: &[u8]) -> Option<&[u8]> {
     (scheme.eq_ignore_ascii_case(SCHEME) && starts_well).then_some(key)
 }
 
-/// What [`require_key`] needs: the keys, and how long the body of a refused
+/// What [`require_key`] needs: the keys of `[server.auth]`, the access
+/// keys when the gateway has a store, and how long the body of a refused
 /// request is read for before its connection is closed.
 #[derive(Clone)]
 pub(crate) struct Door {
     pub(crate) keys: Arc<GatewayKeys>,
+    pub(crate) access: Option<AccessKeys>,
     pub(crate) drain_time: Duration,
+}
+
+/// Where [`require_key`] puts the app whose key let a request through, for
+/// the log layer, which runs outside it and reads it once the answer is
+/// ready.
+#[derive(Clone, Default)]
+pub(crate) struct AppSlot(Arc<Mutex<Option<App>>>);
+
+impl AppSlot {
+    fn set(&self, app: App) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(app);
+    }
+
+    /// The app, once [`require_key`] has put one.
+    pub(crate) fn take(&self) -> Option<App> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
 }
 
 /// The middleware that lets a request through only with one of the keys, or
@@ -161,7 +203,20 @@ pub(crate) async fn require_key(
         (Some(value), None) => bearer(value.as_bytes()),
         _ => None,
     };
-    if sent.is_some_and(|sent| door.keys.admits(sent)) {
+    let app = sent.and_then(|sent| {
+        // Both are asked, so that the time does not say which kind of key
+        // was sent.
+        let file = door.keys.admit(sent).map(|name| App::File(name.to_owned()));
+        let access = door.access.as_ref().and_then(|keys| keys.admit(sent));
+        file.or(access.map(App::Key))
+    });
+    if let Some(app) = app {
+        if let (App::Key(id), Some(keys)) = (&app, &door.access) {
+            keys.used(*id, crate::models::unix_now());
+        }
+        if let Some(slot) = request.extensions().get::<AppSlot>() {
+            slot.set(app);
+        }
         next.run(request).await
     } else {
         let answer = ApiError::new(Code::InvalidApiKey, NO_VALID_KEY).into_response();
@@ -178,12 +233,13 @@ mod tests {
         let keys: [&[u8]; 3] = [b"first", b"second", b"third"];
         let mut asked = Vec::new();
 
-        let found = matches_any(&keys, b"first", |key, sent| {
+        let (found, place) = matches_any(&keys, b"second", |key, sent| {
             asked.push(key.to_vec());
             equal(key, sent)
         });
 
         assert!(bool::from(found));
+        assert_eq!(place, 1);
         assert_eq!(
             asked,
             [b"first".to_vec(), b"second".to_vec(), b"third".to_vec()]
@@ -221,8 +277,13 @@ mod tests {
     #[test]
     fn keys_never_show_in_debug() {
         let keys = GatewayKeys {
-            keys: vec![Credential::new("zq-secret-key".to_owned())],
+            keys: vec![(
+                "GATEWAY_KEY".to_owned(),
+                Credential::new("zq-secret-key".to_owned()),
+            )],
         };
         assert_eq!(format!("{keys:?}"), "GatewayKeys(1 keys)");
+        assert_eq!(keys.admit(b"zq-secret-key"), Some("GATEWAY_KEY"));
+        assert_eq!(keys.admit(b"zq-secret-kez"), None);
     }
 }

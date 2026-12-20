@@ -90,6 +90,12 @@ pub enum Change {
         /// On or off.
         on: bool,
     },
+    /// Turns `enabled` of `[server.auth]` on or off: whether apps need a
+    /// key.
+    RequireKeys {
+        /// On or off.
+        on: bool,
+    },
 }
 
 /// A switch of a route: the `enabled` of one of its sections.
@@ -129,6 +135,7 @@ impl Change {
             Self::MoveStep { .. } => "move_step",
             Self::MoveTarget { .. } => "move_target",
             Self::Switch { .. } => "switch",
+            Self::RequireKeys { .. } => "require_keys",
         }
     }
 }
@@ -269,7 +276,35 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             }
             Ok(())
         }
+        Change::RequireKeys { on } => require_keys(document, *on),
     }
+}
+
+/// Writes `enabled = on` in `[server.auth]`, which is made when it is not
+/// there, after the rest of `[server]`.
+fn require_keys(document: &mut DocumentMut, on: bool) -> Result<(), EditError> {
+    if !document.contains_key("server") {
+        let mut server = Table::new();
+        server.set_implicit(true);
+        document.insert("server", Item::Table(server));
+    }
+    let server = section(document, "server")?;
+    match server.get_mut("auth") {
+        Some(item) => {
+            let auth = item.as_table_like_mut().ok_or_else(|| {
+                EditError::new(
+                    "`auth` of `[server]` is not a table, so it cannot be switched here".to_owned(),
+                )
+            })?;
+            keep_decor(auth, "enabled", Value::from(on));
+        }
+        None => {
+            let mut auth = Table::new();
+            auth.insert("enabled", value(on));
+            server.insert("auth", Item::Table(auth));
+        }
+    }
+    Ok(())
 }
 
 fn add_service(

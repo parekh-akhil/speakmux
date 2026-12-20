@@ -25,6 +25,7 @@ import { Notice } from '../../ui/Notice';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { SegmentedControl } from '../../ui/SegmentedControl';
+import { ByApp } from './ByApp';
 import { LoadState } from '../shared/LoadState';
 
 type Days = '7' | '30' | '90';
@@ -137,6 +138,7 @@ function Sums({ usage }: { usage: Usage }) {
       ) : null}
       <ByService groups={usage.by_service} total={total} />
       <ByModel groups={usage.by_model} />
+      <ByApp groups={usage.by_app} />
       <ByDay usage={usage} />
     </>
   );

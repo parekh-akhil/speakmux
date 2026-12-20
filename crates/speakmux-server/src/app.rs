@@ -104,7 +104,8 @@ impl AppState {
         }))
     }
 
-    /// The configuration the state was built from.
+    /// The configuration the state was built from, by which the language
+    /// and the chain of a request are chosen.
     #[must_use]
     pub fn config(&self) -> &Config {
         &self.0.config
@@ -277,6 +278,7 @@ pub(crate) fn routes(state: AppState) -> Router {
     if let Some(keys) = &state.0.keys {
         let door = Door {
             keys: Arc::clone(keys),
+            access: state.admin().map(|admin| admin.access_keys().clone()),
             drain_time: state.drain_time(),
         };
         router = router.layer(middleware::from_fn_with_state(door, require_key));

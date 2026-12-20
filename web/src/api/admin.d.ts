@@ -4,6 +4,45 @@
  */
 
 export interface paths {
+    "/admin/api/access-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The access keys, and how the gateway asks apps for a key. */
+        get: operations["list"];
+        put?: never;
+        /** Makes a key for an app, on. The answer holds the key, once. */
+        post: operations["make"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/access-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a key. The requests it made keep the name it had. */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Renames a key, turns it off or on, or both. A key turned off is refused
+         *     from the next request on.
+         */
+        patch: operations["edit"];
+        trace?: never;
+    };
     "/admin/api/activity": {
         parameters: {
             query?: never;
@@ -346,6 +385,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description An access key as the page shows it: never the key. */
+        AccessKeyItem: {
+            /**
+             * Format: int64
+             * @description When it was made, in seconds since 1970.
+             */
+            created_at: number;
+            /**
+             * Format: int64
+             * @description Its number.
+             */
+            id: number;
+            /** @description The last four characters of the key. */
+            last_four: string;
+            /**
+             * Format: int64
+             * @description When a request last used it, to the minute.
+             */
+            last_used_at?: number | null;
+            /** @description The name of the app it is for. */
+            name: string;
+            /** @description Whether a request may use it. */
+            on: boolean;
+        };
+        /** @description The access keys, and how the gateway asks apps for a key. */
+        AccessKeyList: {
+            /**
+             * @description The keys of `[server.auth]`, as the file writes them (`env:NAME` or
+             *     `secret:NAME`): they keep working, and are changed in the file.
+             */
+            file_keys: string[];
+            /** @description The access keys, the earliest made first. */
+            keys: components["schemas"]["AccessKeyItem"][];
+            /**
+             * @description Whether keys may stop being required: only while `listen` is a
+             *     loopback address.
+             */
+            may_turn_off: boolean;
+            /**
+             * @description Whether apps need a key: `enabled` in `[server.auth]`. While it is
+             *     off, any app on this computer is served without one.
+             */
+            required: boolean;
+        };
         /** @description A page of Activity. */
         Activity: {
             /** @description Whether the gateway logs requests: `[usage] enabled`. */
@@ -386,6 +469,13 @@ export interface components {
         ActivityItem: {
             /** @description The model that answered. */
             answered_model?: string | null;
+            /**
+             * @description The app whose key made it: the name its access key has now, or had
+             *     when it was deleted, or the name of the variable of a key of
+             *     `[server.auth]`. `null` while authentication is off, and for the
+             *     playground.
+             */
+            app?: string | null;
             /**
              * Format: int64
              * @description When it ended, in seconds since 1970.
@@ -534,6 +624,11 @@ export interface components {
             route: string;
             /** @description `retry`, `fallback` or `health`. */
             switch: components["schemas"]["SwitchName"];
+        } | {
+            /** @description On or off. */
+            on: boolean;
+            /** @enum {string} */
+            op: "require_keys";
         };
         /** @description A batch of changes, made in order, saved and applied together. */
         Changes: {
@@ -610,6 +705,13 @@ export interface components {
                 value: string;
             };
         };
+        /** @description A change of a key: its name, whether it is on, or both. */
+        KeyEdit: {
+            /** @description The new name. */
+            name?: string | null;
+            /** @description Whether a request may use it. */
+            on?: boolean | null;
+        };
         /** @description The last test of a key. */
         KeyTestNote: {
             /** @description The provider's message, which holds no key. */
@@ -636,6 +738,14 @@ export interface components {
              * @description When it was tested, in seconds since 1970.
              */
             tested_at: number;
+        };
+        /** @description A key to make. */
+        KeyToMake: {
+            /**
+             * @description The name of the app it is for: 1 to 60 characters, unique without
+             *     regard to case.
+             */
+            name: string;
         };
         /**
          * @description A key to test: one of a service, by its reference, or one not saved
@@ -666,6 +776,13 @@ export interface components {
             stt: boolean;
             /** @description Whether it serves text to speech. */
             tts: boolean;
+        };
+        /** @description A key just made: the only answer that holds the key. */
+        MadeKey: {
+            /** @description The key, as made. */
+            key: components["schemas"]["AccessKeyItem"];
+            /** @description The key itself. It is not kept and is never shown again. */
+            secret: string;
         };
         /** @description One problem of the file. */
         ProblemItem: {
@@ -832,7 +949,10 @@ export interface components {
             authentication: boolean;
             /** @description The steps of setting the gateway up, in order, each done or not. */
             checklist: components["schemas"]["ChecklistStep"][];
-            /** @description How many gateway keys apps may use. */
+            /**
+             * @description How many keys apps may use while authentication is on: the keys of
+             *     `[server.auth]` and the access keys that are on. 0 while it is off.
+             */
             gateway_keys: number;
             /** @description The address the gateway listens on, as `listen` writes it. */
             listen: string;
@@ -878,6 +998,8 @@ export interface components {
         };
         /** @description The sums of a range. */
         Usage: {
+            /** @description By the app that made them, the most requests first. */
+            by_app: components["schemas"]["UsageApp"][];
             /**
              * @description By day on the reader's clock, the earliest first; a day without
              *     requests is left out.
@@ -914,6 +1036,18 @@ export interface components {
             to: number;
             /** @description Every request of the range. */
             total: components["schemas"]["UsageSums"];
+        };
+        /** @description The sums of the requests of one app. */
+        UsageApp: {
+            /**
+             * @description The app's name, as in Activity; `null` for the playground and for
+             *     requests made without a key.
+             */
+            app?: string | null;
+            /** @description `app` for the public API, `playground` for Speak and Listen. */
+            source: string;
+            /** @description The sums. */
+            sums: components["schemas"]["UsageSums"];
         };
         /** @description The sums of one day. */
         UsageDay: {
@@ -992,6 +1126,140 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The access keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessKeyList"];
+                };
+            };
+        };
+    };
+    make: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyToMake"];
+            };
+        };
+        responses: {
+            /** @description The key, shown once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeKey"];
+                };
+            };
+            /** @description The name is empty, too long or has a control character (`invalid_name`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another key has the name (`name_taken`), or there are 100 keys (`too_many_keys`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The number of the key */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No key has this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The number of the key */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyEdit"];
+            };
+        };
+        responses: {
+            /** @description The key as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessKeyItem"];
+                };
+            };
+            /** @description The name is empty, too long or has a control character (`invalid_name`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No key has this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another key has the name (`name_taken`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     activity: {
         parameters: {
             query?: {
@@ -1010,6 +1278,8 @@ export interface operations {
                 service?: string;
                 /** @description `app` or `playground`. */
                 source?: string;
+                /** @description The name of an app, as Activity shows it. */
+                app?: string;
                 /** @description The `next_cursor` of the page before. */
                 cursor?: number;
                 /** @description How many rows, from 1 to 200. Default 50. */

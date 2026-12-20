@@ -145,6 +145,12 @@ pub enum ChangeBody {
         /// On or off.
         on: bool,
     },
+    /// Whether apps need a key: `enabled` of `[server.auth]`. Turning it
+    /// off is refused unless `listen` is a loopback address.
+    RequireKeys {
+        /// On or off.
+        on: bool,
+    },
 }
 
 /// A switch of a route.
@@ -718,6 +724,7 @@ fn change_of(
             },
             on,
         },
+        ChangeBody::RequireKeys { on } => Change::RequireKeys { on },
     })
 }
 

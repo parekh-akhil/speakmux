@@ -101,7 +101,7 @@ fn check_with(
     sides: &dyn Fn(&str) -> Option<Sides>,
 ) -> Result<String, Vec<String>> {
     match check::check_with(text, file, env, sides) {
-        Ok(Checked { config, unset }) => Ok(report(&config, env, unset.len())),
+        Ok(Checked { config, unset, .. }) => Ok(report(&config, env, unset.len())),
         Err(problems) => Err(problems
             .iter()
             .map(|problem| problem.printed(file))

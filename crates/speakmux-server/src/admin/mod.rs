@@ -2,7 +2,8 @@
 //! sign-out (module `auth`), what the page shows of the running gateway
 //! (module `read`), the requests of the usage log and their sums (module
 //! `usage`), changes to the configuration, saved to the file and applied
-//! without a restart (module `config`), and the playground, which runs Speak and Listen for a
+//! without a restart (module `config`), the access keys of apps (module
+//! `access_keys`), and the playground, which runs Speak and Listen for a
 //! signed-in admin: the same handlers as `/v1/audio/speech`,
 //! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
 //! `/admin/api/playground/`. A playground answer with a known price
@@ -26,6 +27,7 @@
 //! the admin API ([`AdminError`]). [`openapi`] describes every JSON
 //! endpoint.
 
+mod access_keys;
 mod auth;
 mod config;
 mod error;
@@ -94,6 +96,7 @@ pub const PLAYGROUND_VOICES: &str = "/playground/voices";
         (name = "gateway", description = "What the page shows of the running gateway"),
         (name = "usage", description = "The speech requests the usage log keeps, and their sums"),
         (name = "settings", description = "Changing the configuration: services, keys and routes, saved to the file and applied without a restart"),
+        (name = "access", description = "Access keys for apps: made, renamed, turned off and on, and deleted"),
     )
 )]
 struct AdminApi;
@@ -121,7 +124,9 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(config::reload))
         .routes(routes!(config::undo))
         .routes(routes!(config::test_key))
-        .routes(routes!(config::kinds));
+        .routes(routes!(config::kinds))
+        .routes(routes!(access_keys::list, access_keys::make))
+        .routes(routes!(access_keys::edit, access_keys::delete));
     let (open, mut api) = OpenApiRouter::with_openapi(AdminApi::openapi())
         .nest(ADMIN_API, open)
         .split_for_parts();

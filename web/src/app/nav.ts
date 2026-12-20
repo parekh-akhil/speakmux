@@ -10,6 +10,7 @@ import {
   HeartPulse,
   History,
   House,
+  KeyRound,
   Mic,
   Route,
   Volume2,
@@ -19,7 +20,15 @@ import type { Area } from '../ui/PageHeader';
 
 export interface NavItem {
   to:
-    '/' | '/speak' | '/listen' | '/activity' | '/usage' | '/services' | '/routes' | '/health-check';
+    | '/'
+    | '/speak'
+    | '/listen'
+    | '/activity'
+    | '/usage'
+    | '/services'
+    | '/routes'
+    | '/access-keys'
+    | '/health-check';
   label: MessageDescriptor;
   icon: LucideIcon;
   area: Area;
@@ -60,6 +69,14 @@ export const NAV: NavItem[] = [
     label: msg`Routes`,
     icon: Route,
     area: 'routes',
+    group: msg`Set up`,
+    tab: false,
+  },
+  {
+    to: '/access-keys',
+    label: msg`Access keys`,
+    icon: KeyRound,
+    area: 'services',
     group: msg`Set up`,
     tab: false,
   },

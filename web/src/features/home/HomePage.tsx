@@ -18,13 +18,11 @@ import {
 import { count, dollars, percent } from '../../i18n/format';
 import { useHealth } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
-import { CodeBlock } from '../../ui/CodeBlock';
-import { CopyButton } from '../../ui/CopyButton';
-import { Disclosure } from '../../ui/Disclosure';
 import { PageHeader } from '../../ui/PageHeader';
 import { Notice } from '../../ui/Notice';
 import { Panel } from '../../ui/Panel';
 import { cn } from '../../ui/cn';
+import { ConnectApp } from './ConnectApp';
 
 export function HomePage() {
   const { t } = useLingui();
@@ -32,7 +30,6 @@ export function HomePage() {
   const health = useHealth();
   const signedIn = useSignedIn();
   const status = useQuery({ ...statusQuery, enabled: signedIn });
-  const base = `${window.location.origin}/v1`;
   const keyed = status.data?.authentication ?? true;
   const title =
     health.data === false ? (
@@ -77,43 +74,7 @@ export function HomePage() {
         </TryCard>
       </div>
 
-      <Panel aria-labelledby="connect-app">
-        <h2 id="connect-app" className="m-0 text-xl">
-          <Trans>Connect an app</Trans>
-        </h2>
-        <p className="text-text-2">
-          {keyed ? (
-            <Trans>
-              Any app that works with OpenAI's speech API works here. Give it this address, and one
-              of the gateway keys of your settings file as its API key.
-            </Trans>
-          ) : (
-            <Trans>
-              Any app that works with OpenAI's speech API works here. Give it this address. This
-              gateway takes requests without a key, so any API key the app asks for will do.
-            </Trans>
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <code className="rounded-xl bg-subtle px-3.5 py-2.5 text-base shadow-well">{base}</code>
-          <CopyButton text={base} label={t`Copy address`} copiedLabel={t`Address copied`} />
-        </div>
-        <Disclosure title={<Trans>Show a code example</Trans>}>
-          <CodeBlock
-            label={t`Python, with the OpenAI library`}
-            code={[
-              'import os',
-              'from openai import OpenAI',
-              '',
-              `client = OpenAI(base_url="${base}",`,
-              '                api_key=os.environ["SPEAKMUX_GATEWAY_KEY"])',
-              'speech = client.audio.speech.create(',
-              '    model="default-tts", voice="troy", input="Hello!")',
-              'speech.write_to_file("hello.wav")',
-            ].join('\n')}
-          />
-        </Disclosure>
-      </Panel>
+      <ConnectApp keyed={keyed} />
     </>
   );
 }
@@ -271,9 +232,10 @@ function StepHelp({ id }: { id: string }) {
     default:
       return (
         <p className="text-sm text-text-2">
-          <Trans>
-            Add a gateway key to the settings file, so only your apps can use the gateway.
-          </Trans>
+          <Trans>Make a key for each app and require one, so only your apps can use it.</Trans>{' '}
+          <Link to="/access-keys" className={link}>
+            <Trans>Open Access keys</Trans>
+          </Link>
         </p>
       );
   }

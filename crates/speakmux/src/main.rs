@@ -47,7 +47,8 @@ enum Command {
     /// check may run on another machine than the gateway; the last line
     /// says that `serve` will refuse to start while such variables are not
     /// set. While authentication is on, a file that lists no gateway key is
-    /// an error, because the server could not start without one.
+    /// not an error: the report notes that apps are served only with access
+    /// keys made on the web page.
     CheckConfig {
         /// The configuration file. A relative path starts at the current
         /// directory

@@ -9,6 +9,141 @@
     "version": "0.0.0"
   },
   "paths": {
+    "/admin/api/access-keys": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "The access keys, and how the gateway asks apps for a key.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "The access keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKeyList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Makes a key for an app, on. The answer holds the key, once.",
+        "operationId": "make",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyToMake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The key, shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is empty, too long or has a control character (`invalid_name`)"
+          },
+          "409": {
+            "description": "Another key has the name (`name_taken`), or there are 100 keys (`too_many_keys`)"
+          }
+        }
+      }
+    },
+    "/admin/api/access-keys/{id}": {
+      "delete": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Deletes a key. The requests it made keep the name it had.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The number of the key",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The key is deleted"
+          },
+          "404": {
+            "description": "No key has this number"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Renames a key, turns it off or on, or both. A key turned off is refused\nfrom the next request on.",
+        "operationId": "edit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The number of the key",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The key as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKeyItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is empty, too long or has a control character (`invalid_name`)"
+          },
+          "404": {
+            "description": "No key has this number"
+          },
+          "409": {
+            "description": "Another key has the name (`name_taken`)"
+          }
+        }
+      }
+    },
     "/admin/api/activity": {
       "get": {
         "tags": [
@@ -70,6 +205,15 @@
             "name": "source",
             "in": "query",
             "description": "`app` or `playground`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "app",
+            "in": "query",
+            "description": "The name of an app, as Activity shows it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -663,6 +807,85 @@
   },
   "components": {
     "schemas": {
+      "AccessKeyItem": {
+        "type": "object",
+        "description": "An access key as the page shows it: never the key.",
+        "required": [
+          "id",
+          "name",
+          "last_four",
+          "created_at",
+          "on"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it was made, in seconds since 1970.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its number."
+          },
+          "last_four": {
+            "type": "string",
+            "description": "The last four characters of the key."
+          },
+          "last_used_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When a request last used it, to the minute.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the app it is for."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether a request may use it."
+          }
+        }
+      },
+      "AccessKeyList": {
+        "type": "object",
+        "description": "The access keys, and how the gateway asks apps for a key.",
+        "required": [
+          "required",
+          "may_turn_off",
+          "file_keys",
+          "keys"
+        ],
+        "properties": {
+          "file_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of `[server.auth]`, as the file writes them (`env:NAME` or\n`secret:NAME`): they keep working, and are changed in the file."
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessKeyItem"
+            },
+            "description": "The access keys, the earliest made first."
+          },
+          "may_turn_off": {
+            "type": "boolean",
+            "description": "Whether keys may stop being required: only while `listen` is a\nloopback address."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether apps need a key: `enabled` in `[server.auth]`. While it is\noff, any app on this computer is served without one."
+          }
+        }
+      },
       "Activity": {
         "type": "object",
         "description": "A page of Activity.",
@@ -768,6 +991,13 @@
               "null"
             ],
             "description": "The model that answered."
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app whose key made it: the name its access key has now, or had\nwhen it was deleted, or the name of the variable of a key of\n`[server.auth]`. `null` while authentication is off, and for the\nplayground."
           },
           "at": {
             "type": "integer",
@@ -1165,6 +1395,26 @@
                 "description": "`retry`, `fallback` or `health`."
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Whether apps need a key: `enabled` of `[server.auth]`. Turning it\noff is refused unless `listen` is a loopback address.",
+            "required": [
+              "on",
+              "op"
+            ],
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "On or off."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "require_keys"
+                ]
+              }
+            }
           }
         ],
         "description": "One change."
@@ -1330,6 +1580,27 @@
         ],
         "description": "A key, as the page gives it."
       },
+      "KeyEdit": {
+        "type": "object",
+        "description": "A change of a key: its name, whether it is on, or both.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The new name."
+          },
+          "on": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether a request may use it."
+          }
+        },
+        "additionalProperties": false
+      },
       "KeyTestNote": {
         "type": "object",
         "description": "The last test of a key.",
@@ -1383,6 +1654,20 @@
             "minimum": 0
           }
         }
+      },
+      "KeyToMake": {
+        "type": "object",
+        "description": "A key to make.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the app it is for: 1 to 60 characters, unique without\nregard to case."
+          }
+        },
+        "additionalProperties": false
       },
       "KeyToTest": {
         "oneOf": [
@@ -1462,6 +1747,24 @@
           "tts": {
             "type": "boolean",
             "description": "Whether it serves text to speech."
+          }
+        }
+      },
+      "MadeKey": {
+        "type": "object",
+        "description": "A key just made: the only answer that holds the key.",
+        "required": [
+          "key",
+          "secret"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/AccessKeyItem",
+            "description": "The key, as made."
+          },
+          "secret": {
+            "type": "string",
+            "description": "The key itself. It is not kept and is never shown again."
           }
         }
       },
@@ -1857,7 +2160,7 @@
           },
           "gateway_keys": {
             "type": "integer",
-            "description": "How many gateway keys apps may use.",
+            "description": "How many keys apps may use while authentication is on: the keys of\n`[server.auth]` and the access keys that are on. 0 while it is off.",
             "minimum": 0
           },
           "listen": {
@@ -1963,10 +2266,18 @@
           "total",
           "by_service",
           "by_model",
+          "by_app",
           "by_day",
           "dropped"
         ],
         "properties": {
+          "by_app": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageApp"
+            },
+            "description": "By the app that made them, the most requests first."
+          },
           "by_day": {
             "type": "array",
             "items": {
@@ -2026,6 +2337,31 @@
           "total": {
             "$ref": "#/components/schemas/UsageSums",
             "description": "Every request of the range."
+          }
+        }
+      },
+      "UsageApp": {
+        "type": "object",
+        "description": "The sums of the requests of one app.",
+        "required": [
+          "source",
+          "sums"
+        ],
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app's name, as in Activity; `null` for the playground and for\nrequests made without a key."
+          },
+          "source": {
+            "type": "string",
+            "description": "`app` for the public API, `playground` for Speak and Listen."
+          },
+          "sums": {
+            "$ref": "#/components/schemas/UsageSums",
+            "description": "The sums."
           }
         }
       },
@@ -2179,6 +2515,10 @@
     {
       "name": "settings",
       "description": "Changing the configuration: services, keys and routes, saved to the file and applied without a restart"
+    },
+    {
+      "name": "access",
+      "description": "Access keys for apps: made, renamed, turned off and on, and deleted"
     }
   ]
 }

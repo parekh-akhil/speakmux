@@ -73,24 +73,18 @@ fn the_report_the_configuration_page_shows_is_the_start_of_the_golden_report() {
 
 /// The example of decision record 0005, which a test of the configuration
 /// holds to the text of the record, is checked as written: its kinds exist
-/// and serve its chain, and the one thing it lacks to be served is a gateway
-/// key, because the record shows the routing part of a file.
+/// and serve its chain. It lists no gateway key, because the record shows
+/// the routing part of a file, so the report notes that apps need an access
+/// key.
 #[test]
-fn the_example_of_the_routing_record_lacks_only_a_gateway_key() {
+fn the_example_of_the_routing_record_passes_with_a_note_on_keys() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../speakmux-core/tests/fixtures/config/record_example.toml");
 
     let ran = check(example.to_str().unwrap(), &[]);
 
-    assert_eq!(ran.code, Some(1));
-    assert_eq!(ran.stdout, "");
-    let errors = ran.errors();
-    assert_eq!(errors.len(), 1, "{}", ran.stderr);
-    assert!(
-        errors[0].contains(": authentication is on"),
-        "{}",
-        errors[0]
-    );
+    assert_eq!(ran.code, Some(0), "{}", ran.stderr);
+    assert!(ran.stdout.contains("no key is listed"), "{}", ran.stdout);
 }
 
 /// Writes `text` as `name` in a directory of its own and checks it there.
@@ -101,33 +95,24 @@ fn check_text(name: &str, text: &str) -> Ran {
     check_in(&dir, &["--config", name], &[])
 }
 
-/// With authentication on, a file that lists no gateway key could not be
-/// served: the check fails and says how to fix it. The same file with
-/// authentication off on a loopback address passes.
+/// With authentication on, a file that lists no gateway key passes: the
+/// report says that apps are served only with access keys made on the web
+/// page.
 #[test]
-fn authentication_on_without_a_gateway_key_is_an_error() {
+fn authentication_on_without_a_gateway_key_is_noted() {
     let routing = "[providers.groq]\ncredentials = [\"env:SPEAKMUX_CHECK_FIXTURE_KEY_1\"]\n";
 
-    let refused = check_text("no_keys.toml", routing);
+    let checked = check_text("no_keys.toml", routing);
 
-    assert_eq!(refused.code, Some(1));
-    assert_eq!(refused.stdout, "");
-    assert_eq!(
-        refused.errors(),
-        [
-            "no_keys.toml: authentication is on (`enabled` in `[server.auth]`, `true` by \
-             default) and no gateway key is listed, so the server could not start: write `keys \
-             = [\"env:NAME\"]` in `[server.auth]`, or `enabled = false` there while `listen` is \
-             a loopback address (127.0.0.0/8, ::1 or localhost)"
-        ]
+    assert_eq!(checked.code, Some(0), "{}", checked.stderr);
+    assert!(
+        checked.stdout.contains(
+            "no key is listed: an app is served only with an access key made on the web page \
+             (Access keys)"
+        ),
+        "{}",
+        checked.stdout
     );
-
-    let open = format!(
-        "{routing}\n[server]\nlisten = \"127.0.0.1:8080\"\n\n[server.auth]\nenabled = false\n"
-    );
-    let served = check_text("open.toml", &open);
-    assert_eq!(served.stderr, "");
-    assert_eq!(served.code, Some(0));
 }
 
 #[test]
