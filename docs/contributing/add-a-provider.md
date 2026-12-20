@@ -4,8 +4,12 @@ This guide shows how to add a speech provider to speakmux: the manifest, the
 code, the tests, the recorded answers and the documentation page. It also
 says what each capability status requires.
 
-[Groq](../providers/groq.md) is the worked example. Its files are in
+[Groq](../providers/groq.md) is the worked example of a provider built on the
+OpenAI-compatible adapter. Its files are in
 `crates/speakmux-providers/src/groq/`. Read them next to this guide.
+[Deepgram](../providers/deepgram.md), in
+`crates/speakmux-providers/src/deepgram/`, is the example of a provider with a
+wire format and code of its own.
 
 ## What exists today
 
@@ -19,6 +23,10 @@ says what each capability status requires.
 - One provider, Groq, built on that adapter. Its speech to text and its text
   to speech are checked against recorded and live answers, and end to end
   through the gateway.
+- Two providers with adapters of their own, Deepgram and Gemini. Each is
+  checked against answers written from the provider's documentation, and end
+  to end through the gateway. Their live tests are written and have not run
+  yet, so every capability of theirs is `planned`.
 - The configuration file, the registry that builds providers from it, and the
   chains that route a request. See
   [docs/configuration.md](../configuration.md) and
@@ -82,7 +90,10 @@ rm crates/speakmux-providers/src/my_provider/README.md
 Open `crates/speakmux-providers/src/my_provider/provider.toml`.
 
 1. Set `id`, `name`, `homepage`, `docs`, `terms` and `auth`. Use the
-   provider's real pages.
+   provider's real pages. `auth` says how the key is sent: `bearer` for
+   `Authorization: Bearer <key>`, `token` for `Authorization: Token <key>`,
+   `header-key` for a header of the provider's own, or `none`, `basic`,
+   `signed` or `token-exchange`.
 2. Leave every status as `planned` for now. You change a status in step 9,
    when its test exists.
 3. If the provider does not offer one side, replace that side's
@@ -202,9 +213,11 @@ pub trait TtsProvider: Send + Sync {
 }
 ```
 
-No provider with its own wire format is in the repository yet. Use the
-`openai_compatible` folder as the example of an adapter, and keep these
-rules:
+For a provider with its own wire format, use the `deepgram` folder as the
+example: `stt.rs` and `tts.rs` build the requests, `transcript.rs` reads the
+answers, `voices.rs` holds a fixed voice list and `error.rs` maps the statuses
+to error kinds. `gemini` is a second example, with the audio as base64 in
+JSON. Keep these rules:
 
 - `voices(model)` returns an empty list when the provider has no voice list
   for the model. Return an error only when the lookup itself fails, for
@@ -218,6 +231,19 @@ rules:
   not panic.
 - Never put the credential, a full URL or a response body in an error
   message.
+- Use the shared pieces in `crates/speakmux-providers/src/upstream.rs`, as
+  the OpenAI-compatible adapter does: `header_value` builds the header that
+  carries the key and refuses a key that cannot be sent, `from_send` turns a
+  failed send into a `Timeout` or `Transport` error that names no URL,
+  `retry_after` reads the wait of a `retry-after` header, and `redact` takes
+  the key out of a provider's message. Shared code lives in files, not
+  folders, under `src/`, because every folder there is a provider to the
+  manifest checker.
+- For a provider that takes terms to listen for in place of a free-text
+  prompt, read the prompt with `key_terms::of` in
+  `crates/speakmux-providers/src/key_terms.rs`, as Deepgram and Gemini do. It
+  splits the prompt at commas and line ends, so every such provider reads a
+  prompt the same way.
 - Refuse a capability the provider does not have with
   `ErrorKind::UnsupportedCapability`, before any request is sent.
 
@@ -741,7 +767,11 @@ The rules:
   with certainty: one whose id is not a string or occurs more than once, one
   that still holds `req_` followed by anything but zeros, one that says it
   is JSON and is not, and one that names an organisation. A refused answer
-  fails the live test and is not saved.
+  fails the live test and is not saved. The parts that are not about Groq
+  are in `crates/speakmux-providers/src/recording_check.rs`, for the
+  scrubber of your provider: reading a body that says JSON, replacing one
+  string field with zeros when it occurs exactly once, and choosing what of a
+  body is searched.
 - **Audio is saved as it is, and is still searched.** A speech answer is
   binary, and any bytes can occur among its samples by chance, so the samples
   cannot be searched as text. `groq/scrub.rs` searches every chunk of a WAV

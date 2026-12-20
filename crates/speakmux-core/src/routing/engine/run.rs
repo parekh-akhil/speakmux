@@ -4,13 +4,14 @@ mod call;
 mod end;
 mod pieces;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use self::end::Failures;
 use self::pieces::Split;
 use tokio::time::Instant;
 
-use crate::routing::call::Call;
+use crate::routing::call::{Call, Ready, Request};
 use crate::routing::chain::{Chain, Step};
 use crate::routing::fallback::Outcome;
 use crate::routing::health::State;
@@ -20,8 +21,10 @@ use crate::routing::trace::{Attempt, ChainError, Routed};
 use crate::speech::{ErrorKind, ProviderError};
 
 /// A target that was skipped because it is cooling down.
-struct Skipped<'a, P> {
+struct Skipped<'a, P, T> {
     pick: Pick<'a, P>,
+    /// What would have been sent to it.
+    call: Ready<'a, P, T>,
     until: Instant,
     /// What the health tracker said of the target.
     state: State,
@@ -52,7 +55,7 @@ struct Window {
 pub(super) struct Run<'a, P, T> {
     chain: &'a Chain,
     jitter: &'a dyn Jitter,
-    call: &'a dyn Call<P, T>,
+    request: &'a dyn Request<P, T>,
     /// The time, as read when the request started and after each call and
     /// each wait. Nothing else the engine does takes time, so everything
     /// between two of those is decided at one moment: a step and its first
@@ -69,18 +72,22 @@ pub(super) struct Run<'a, P, T> {
     refused: Option<ProviderError>,
     /// What the failed calls of the request have in common.
     failures: Failures,
-    skipped: Vec<Skipped<'a, P>>,
+    skipped: Vec<Skipped<'a, P, T>>,
     /// The target being sent text in pieces, while it is.
     split: Option<Split>,
 }
 
 impl<'a, P, T> Run<'a, P, T> {
-    pub(super) fn new(chain: &'a Chain, jitter: &'a dyn Jitter, call: &'a dyn Call<P, T>) -> Self {
+    pub(super) fn new(
+        chain: &'a Chain,
+        jitter: &'a dyn Jitter,
+        request: &'a dyn Request<P, T>,
+    ) -> Self {
         let now = Instant::now();
         Self {
             chain,
             jitter,
-            call,
+            request,
             now,
             end: now + chain.deadline,
             attempts: Vec::new(),
@@ -131,8 +138,9 @@ impl<'a, P, T> Run<'a, P, T> {
                 break;
             }
             // A written target its limits refuse is not reached either.
-            if let Some(refused) = self.refusal(&unit) {
-                match self.chain.fallback.after(&refused) {
+            let call = match self.ready(&unit) {
+                Ok(call) => call,
+                Err(refused) => match self.chain.fallback.after(&refused) {
                     Outcome::MoveOn => continue,
                     Outcome::Stop => {
                         return Err(ChainError::Stopped {
@@ -140,15 +148,15 @@ impl<'a, P, T> Run<'a, P, T> {
                             attempts: std::mem::take(&mut self.attempts),
                         });
                     }
-                }
-            }
+                },
+            };
             for pick in unit.credentials(self.jitter) {
-                match self.next(pick, window) {
+                match self.next(pick, window, &call) {
                     Next::Call => {}
                     Next::Skip => continue,
                     Next::LeaveStep => return Ok(None),
                 }
-                if let Some(routed) = self.attempt(pick, window).await? {
+                if let Some(routed) = self.attempt(pick, window, call.as_ref()).await? {
                     return Ok(Some(routed));
                 }
             }
@@ -157,8 +165,9 @@ impl<'a, P, T> Run<'a, P, T> {
     }
 
     /// What to do with `pick`, the next target of a step with the time
-    /// `window`. A target that is cooling down is remembered as skipped.
-    fn next(&mut self, pick: Pick<'a, P>, window: Window) -> Next {
+    /// `window`. A target that is cooling down is remembered as skipped,
+    /// with the `call` that would have been sent to it.
+    fn next(&mut self, pick: Pick<'a, P>, window: Window, call: &Ready<'a, P, T>) -> Next {
         // The step's time never ends after the chain's, so this also holds
         // once the chain's deadline has passed.
         if self.now >= window.end {
@@ -167,23 +176,29 @@ impl<'a, P, T> Run<'a, P, T> {
         match self.chain.health.state(pick.id, self.now) {
             State::Available => Next::Call,
             state @ State::CoolingDown { until, .. } => {
-                self.skipped.push(Skipped { pick, until, state });
+                self.skipped.push(Skipped {
+                    pick,
+                    call: Arc::clone(call),
+                    until,
+                    state,
+                });
                 Next::Skip
             }
         }
     }
 
-    /// Runs one target with its retries, or in pieces. `Ok(Some(_))` is the
-    /// answer, `Ok(None)` means the chain moves on, and the error is the end
-    /// of the request because the fallback rule said to stop.
+    /// Sends `call` to one target with its retries, or in pieces.
+    /// `Ok(Some(_))` is the answer, `Ok(None)` means the chain moves on, and
+    /// the error is the end of the request because the fallback rule said to
+    /// stop.
     async fn attempt(
         &mut self,
         pick: Pick<'a, P>,
         window: Window,
+        call: &dyn Call<P, T>,
     ) -> Result<Option<Routed<T>>, ChainError> {
-        let call = self.call;
         let first = self.attempts.len();
-        let result = match call.pieces(&pick.written.limits, &self.chain.chunking) {
+        let result = match call.pieces(&pick.written.limits, &self.chain.settings.chunking) {
             Some(pieces) => self.in_pieces(pick, window, pieces).await,
             None => self.call_with_retries(pick, window, call).await,
         };
@@ -204,28 +219,27 @@ impl<'a, P, T> Run<'a, P, T> {
         }
     }
 
-    /// The refusal of the written target of `unit` by its limits, if the
-    /// request is over one. Limits and voices belong to the written target,
-    /// not to a key, so it is checked once, before its keys are ordered. A
-    /// refusal is in the trace as one attempt that took no time, under the
-    /// written target with its first credential. It is not a call: health
-    /// and the selectors do not hear of it, and the retry policy is not
-    /// asked.
-    fn refusal(&mut self, unit: &Unit<'a, P>) -> Option<ProviderError> {
-        let written = unit.written;
-        let refused = self
-            .call
-            .check(&written.limits, &written.voices, &self.chain.chunking)
-            .err()?;
-        self.attempts.push(Attempt::failed(
-            unit.key.clone(),
-            refused.clone(),
-            Duration::ZERO,
-        ));
-        if self.refused.is_none() {
-            self.refused = Some(refused.clone());
-        }
-        Some(refused)
+    /// What is sent to the written target of `unit`, or its refusal by its
+    /// limits, if the request is over one. Limits and voices belong to the
+    /// written target, not to a key, so it is checked, and its voice found,
+    /// once, before its keys are ordered. A refusal is in the trace as one
+    /// attempt that took no time, under the written target with its first
+    /// credential. It is not a call: health and the selectors do not hear of
+    /// it, and the retry policy is not asked.
+    fn ready(&mut self, unit: &Unit<'a, P>) -> Result<Ready<'a, P, T>, ProviderError> {
+        let chain = self.chain;
+        self.request
+            .for_target(unit.written, &chain.settings)
+            .inspect_err(|refused| {
+                self.attempts.push(Attempt::failed(
+                    unit.key.clone(),
+                    refused.clone(),
+                    Duration::ZERO,
+                ));
+                if self.refused.is_none() {
+                    self.refused = Some(refused.clone());
+                }
+            })
     }
 }
 

@@ -1,0 +1,284 @@
+Providers (2)
+
+  groq
+    kind = "groq"
+    strategy = "ordered"
+    credentials (1):
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
+    direct models (4):
+      groq/whisper-large-v3 (stt)
+      groq/whisper-large-v3-turbo (stt)
+      groq/canopylabs/orpheus-v1-english (tts)
+      groq/canopylabs/orpheus-arabic-saudi (tts)
+
+  local
+    kind = "openai_compatible"
+    base_url = "http://127.0.0.1:8000/v1"
+    strategy = "ordered"
+    credentials (1):
+      env:SPEAKMUX_CHECK_FIXTURE_KEY_3 is not set
+    stt_models (1):
+      whisper-small
+    tts_models (1):
+      piper-en
+    direct models (2):
+      local/whisper-small (stt)
+      local/piper-en (tts)
+
+Chains (6)
+
+  Marks on a value:
+    no mark              the value is the default
+    (default N)          the value is not the default, which is N; alone, it is set in the gateway's section
+    (set on this chain)  the chain's own table sets the value
+    (gateway N)          the gateway's section says N and the chain sets another value
+
+  listen
+    kind = "stt"
+    deadline_ms = 20000
+    languages (1):
+      hi = "listen-hindi"
+    step 1
+      strategy = "ordered"
+      deadline_ms = 20000  (the chain's deadline; the step sets none)
+      targets (1):
+        groq/whisper-large-v3: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+  listen-hindi
+    kind = "stt"
+    deadline_ms = 20000
+    step 1
+      strategy = "ordered"
+      deadline_ms = 20000  (the chain's deadline; the step sets none)
+      targets (1):
+        local/whisper-small: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_3)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+  speak
+    kind = "tts"
+    deadline_ms = 30000
+    default_voice = "narrator"
+    default_language = "en"
+    languages (2):
+      ar = "speak-arabic"
+      hi = "speak-hindi"
+    step 1
+      strategy = "ordered"
+      deadline_ms = 30000  (the chain's deadline; the step sets none)
+      targets (2):
+        groq/canopylabs/orpheus-v1-english: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+        local/piper-en: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_3)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+  speak-arabic
+    kind = "tts"
+    deadline_ms = 30000
+    step 1
+      strategy = "ordered"
+      deadline_ms = 30000  (the chain's deadline; the step sets none)
+      targets (1):
+        groq/canopylabs/orpheus-arabic-saudi: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+  speak-hindi
+    kind = "tts"
+    deadline_ms = 30000
+    step 1
+      strategy = "ordered"
+      deadline_ms = 30000  (the chain's deadline; the step sets none)
+      targets (1):
+        groq/canopylabs/orpheus-v1-english: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+  speak-news
+    kind = "tts"
+    deadline_ms = 30000
+    default_voice = "news"
+    default_language = "hi"
+    step 1
+      strategy = "ordered"
+      deadline_ms = 30000  (the chain's deadline; the step sets none)
+      targets (1):
+        groq/canopylabs/orpheus-arabic-saudi: 1 key (env:SPEAKMUX_CHECK_FIXTURE_KEY_1)
+    [retry]
+      enabled = true
+      max_attempts = 2
+      base_delay_ms = 250
+      max_delay_ms = 5000
+      honor_retry_after = true
+    [fallback]
+      enabled = true
+      on_auth = true
+      on_quota = true
+      on_too_large = true
+      on_unsupported = true
+      on_provider_error = true
+    [health]
+      enabled = true
+      quota_cooldown_ms = 60000
+      auth_cooldown_ms = 600000
+      failure_threshold = 3
+      failure_cooldown_ms = 30000
+      max_cooldown_ms = 300000
+    [latency]  (not used: no strategy of this chain is "latency")
+      weight = 0.2
+      explore_one_in = 10
+
+Gateway settings
+
+  [server]
+    listen = "127.0.0.1:8080"
+    max_request_bytes = 26214400
+    default_speech_format = "wav"
+    direct_deadline_ms = 30000
+    header_read_timeout_ms = 10000
+    body_read_timeout_ms = 60000
+    write_timeout_ms = 60000
+    shutdown_grace_ms = 10000
+    max_connections = 1024
+    log_provider_messages = false
+  [server.auth]  (disabled: its other fields are not used)
+    enabled = false  (default true)
+    keys = []
+  [chunking]
+    enabled = true
+    max_pieces = 32
+  [admin]
+    allow_remote = false
+  [store]
+    path = "speakmux.db"
+  [voices]
+    enabled = true
+    aliases (2):
+      narrator
+        groq/canopylabs/orpheus-arabic-saudi: default = "abdullah"
+        groq/canopylabs/orpheus-v1-english: default = "troy"
+        local: default = "Jenny Neural", hi = "hi-IN-SwaraNeural"
+      news
+        groq/canopylabs/orpheus-v1-english: default = "hannah"
+  [language]  (detection is off: min_share_percent and scripts are not used)
+    detect = false  (default true)
+    enforce = true
+    min_share_percent = 30  (default 20)
+    scripts (3):  (default devanagari = "hi", gujarati = "gu")
+      arabic = "ar"
+      devanagari = "hi"
+      gujarati = "gu-IN"
+
+Warning: chain `speak`: `languages` names the chain `speak-hindi` for `hi`, but no model of that chain lists a language that fits `hi`: it would refuse every request in that language.
+Warning: chain `speak-news`: its `default_voice` is the voice alias `news`, which has no voice for the target `groq/canopylabs/orpheus-arabic-saudi`: a request with no `voice` is refused for that target, and the chain moves on.
+Warning: chain `speak-news`: its `default_language` is `hi` and its `languages` name no chain for it, but no model of the chain lists a language that fits `hi`: it would refuse every request that has no language of its own.
+
+Environment variables not set (1 of 2): SPEAKMUX_CHECK_FIXTURE_KEY_3
+`serve` will refuse to start while the variable of 1 gateway key or credential is not set.

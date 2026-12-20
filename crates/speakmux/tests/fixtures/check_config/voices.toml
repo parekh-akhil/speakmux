@@ -1,0 +1,89 @@
+# A configuration that sets every voice and language setting: aliases for
+# two entries, a chain for each language, and three mistakes the report
+# warns of.
+
+[providers.groq]
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1"]
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_3"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
+
+[voices]
+enabled = true
+
+[voices.aliases.narrator]
+"groq/canopylabs/orpheus-v1-english" = "troy"
+"groq/canopylabs/orpheus-arabic-saudi" = "abdullah"
+local = { default = "Jenny Neural", hi = "hi-IN-SwaraNeural" }
+
+[voices.aliases.news]
+"groq/canopylabs/orpheus-v1-english" = "hannah"
+
+[language]
+detect = false
+min_share_percent = 30
+
+[language.scripts]
+arabic = "ar"
+devanagari = "hi"
+gujarati = "gu-IN"
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 30000
+default_voice = "narrator"
+default_language = "en"
+
+[chains.speak.languages]
+ar = "speak-arabic"
+hi = "speak-hindi"
+
+[[chains.speak.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english", "local/piper-en"]
+
+[chains.speak-arabic]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak-arabic.steps]]
+targets = ["groq/canopylabs/orpheus-arabic-saudi"]
+
+[chains.speak-hindi]
+kind = "tts"
+deadline_ms = 30000
+
+[[chains.speak-hindi.steps]]
+targets = ["groq/canopylabs/orpheus-v1-english"]
+
+[chains.speak-news]
+kind = "tts"
+deadline_ms = 30000
+default_voice = "news"
+default_language = "hi"
+
+[[chains.speak-news.steps]]
+targets = ["groq/canopylabs/orpheus-arabic-saudi"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 20000
+
+[chains.listen.languages]
+hi = "listen-hindi"
+
+[[chains.listen.steps]]
+targets = ["groq/whisper-large-v3"]
+
+[chains.listen-hindi]
+kind = "stt"
+deadline_ms = 20000
+
+[[chains.listen-hindi.steps]]
+targets = ["local/whisper-small"]
+
+[server.auth]
+enabled = false
