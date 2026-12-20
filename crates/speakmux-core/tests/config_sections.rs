@@ -134,6 +134,7 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::UnknownChain => 29,
         ConfigErrorKind::WrongChainKind => 30,
         ConfigErrorKind::NestedLanguageChain => 31,
+        ConfigErrorKind::UnknownAlias => 32,
     }
 }
 
@@ -141,5 +142,5 @@ fn place(kind: ConfigErrorKind) -> usize {
 fn all_lists_every_kind_once() {
     let places: Vec<_> = ConfigErrorKind::ALL.into_iter().map(place).collect();
 
-    assert_eq!(places, (0..32).collect::<Vec<_>>());
+    assert_eq!(places, (0..33).collect::<Vec<_>>());
 }

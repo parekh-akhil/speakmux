@@ -221,6 +221,7 @@ pub(super) struct RawUsage {
 pub(super) struct RawVoices {
     pub enabled: Option<bool>,
     pub aliases: BTreeMap<Spanned<String>, BTreeMap<Spanned<String>, Spanned<RawVoice>>>,
+    pub display_names: BTreeMap<Spanned<String>, Spanned<String>>,
 }
 
 /// What an alias gives for one target: a voice, or a table of voices.

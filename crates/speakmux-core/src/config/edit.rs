@@ -12,6 +12,9 @@ use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
 
 use super::SecretRef;
 
+#[path = "edit_voices.rs"]
+mod voices;
+
 /// A change to a configuration.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Change {
@@ -96,6 +99,86 @@ pub enum Change {
         /// On or off.
         on: bool,
     },
+    /// Adds the voice alias `name`, `[voices.aliases.NAME]`.
+    AddAlias {
+        /// The alias.
+        name: String,
+        /// For each target key (`provider` or `provider/model`), its voice.
+        voices: Vec<(String, String)>,
+    },
+    /// Removes a voice alias and its display name. Refused while a route
+    /// uses it as its default voice.
+    RemoveAlias {
+        /// The alias.
+        name: String,
+    },
+    /// Renames a voice alias, with its display name and the routes whose
+    /// default voice it is.
+    RenameAlias {
+        /// The alias.
+        from: String,
+        /// Its new name.
+        to: String,
+    },
+    /// Sets or, with `None`, removes the voice of an alias for one target
+    /// key. A key with a voice for each language gets it as its `default`.
+    AliasVoice {
+        /// The alias.
+        alias: String,
+        /// The target key: `provider` or `provider/model`.
+        target: String,
+        /// The voice.
+        voice: Option<String>,
+    },
+    /// Sets or, with `None`, removes the name the page shows for an alias,
+    /// in `[voices.display_names]`.
+    AliasDisplayName {
+        /// The alias.
+        alias: String,
+        /// The name.
+        display_name: Option<String>,
+    },
+    /// Sets or, with `None`, removes the `default_voice` of a route.
+    RouteVoice {
+        /// The route.
+        route: String,
+        /// The voice: an alias or a service's own voice.
+        voice: Option<String>,
+    },
+    /// Sets or, with `None`, removes the `default_language` of a route.
+    RouteLanguage {
+        /// The route.
+        route: String,
+        /// The language code.
+        language: Option<String>,
+    },
+    /// Turns `detect` or `enforce` of `[language]` on or off.
+    Language {
+        /// The switch.
+        switch: LanguageSwitch,
+        /// On or off.
+        on: bool,
+    },
+}
+
+/// A switch of `[language]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LanguageSwitch {
+    /// `detect`: the language of a text to speak is found from its script.
+    Detect,
+    /// `enforce`: a model that lists its languages is held to them.
+    Enforce,
+}
+
+impl LanguageSwitch {
+    /// Its key in `[language]`.
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Detect => "detect",
+            Self::Enforce => "enforce",
+        }
+    }
 }
 
 /// A switch of a route: the `enabled` of one of its sections.
@@ -136,6 +219,14 @@ impl Change {
             Self::MoveTarget { .. } => "move_target",
             Self::Switch { .. } => "switch",
             Self::RequireKeys { .. } => "require_keys",
+            Self::AddAlias { .. } => "add_alias",
+            Self::RemoveAlias { .. } => "remove_alias",
+            Self::RenameAlias { .. } => "rename_alias",
+            Self::AliasVoice { .. } => "alias_voice",
+            Self::AliasDisplayName { .. } => "alias_display_name",
+            Self::RouteVoice { .. } => "route_voice",
+            Self::RouteLanguage { .. } => "route_language",
+            Self::Language { .. } => "language",
         }
     }
 }
@@ -153,7 +244,7 @@ impl fmt::Debug for Change {
 pub struct EditError(String);
 
 impl EditError {
-    fn new(message: impl Into<String>) -> Self {
+    pub(super) fn new(message: impl Into<String>) -> Self {
         Self(message.into())
     }
 }
@@ -277,6 +368,25 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             Ok(())
         }
         Change::RequireKeys { on } => require_keys(document, *on),
+        Change::AddAlias { name, voices } => voices::add_alias(document, name, voices),
+        Change::RemoveAlias { name } => voices::remove_alias(document, name),
+        Change::RenameAlias { from, to } => voices::rename_alias(document, from, to),
+        Change::AliasVoice {
+            alias,
+            target,
+            voice,
+        } => voices::alias_voice(document, alias, target, voice.as_deref()),
+        Change::AliasDisplayName {
+            alias,
+            display_name,
+        } => voices::alias_display_name(document, alias, display_name.as_deref()),
+        Change::RouteVoice { route, voice } => {
+            voices::route_value(document, route, "default_voice", voice.as_deref())
+        }
+        Change::RouteLanguage { route, language } => {
+            voices::route_value(document, route, "default_language", language.as_deref())
+        }
+        Change::Language { switch, on } => voices::language_switch(document, *switch, *on),
     }
 }
 
@@ -488,7 +598,10 @@ fn service_table<'a>(
         .ok_or_else(|| no_service(name))
 }
 
-fn route_table<'a>(document: &'a mut DocumentMut, name: &str) -> Result<&'a mut Table, EditError> {
+pub(super) fn route_table<'a>(
+    document: &'a mut DocumentMut,
+    name: &str,
+) -> Result<&'a mut Table, EditError> {
     section(document, "chains")
         .map_err(|_| no_route(name))?
         .get_mut(name)
@@ -534,7 +647,7 @@ fn set_name(table: &mut Table, name: Option<&str>) {
 
 /// Sets `key` of `table` to `new`, with the comment and spacing around the
 /// value it replaces.
-fn keep_decor(table: &mut dyn toml_edit::TableLike, key: &str, new: Value) {
+pub(super) fn keep_decor(table: &mut dyn toml_edit::TableLike, key: &str, new: Value) {
     let new = match table.get(key).and_then(Item::as_value) {
         Some(old) => {
             let decor = old.decor();

@@ -54,10 +54,14 @@ pub(super) fn shown_voice(voice: &str) -> String {
 }
 
 /// `[voices]` with its switch and marks, and under it every alias by name,
-/// each with, for each target key, its default voice and the voices for
-/// languages. An alias is printed whether the section is on or not.
+/// each with its display name, when it has one, and, for each target key,
+/// its default voice and the voices for languages. An alias is printed whether the section is on or not.
 pub(super) fn voices(config: &Config, lines: &mut Lines) {
-    let VoicesConfig { enabled, aliases } = &config.voices;
+    let VoicesConfig {
+        enabled,
+        aliases,
+        display_names,
+    } = &config.voices;
     section("[voices]", [&config.voices; 2], VoicesConfig::fields).print(1, lines);
     if aliases.is_empty() {
         lines.add(2, "aliases (0)");
@@ -71,6 +75,9 @@ pub(super) fn voices(config: &Config, lines: &mut Lines) {
     lines.add(2, &format!("aliases ({}):{note}", aliases.len()));
     for (name, alias) in aliases {
         lines.add(3, shown_name(name));
+        if let Some(display_name) = display_names.get(name) {
+            lines.add(4, &format!("display_name = {display_name:?}"));
+        }
         let VoiceAlias { targets } = alias;
         for (target, voices) in targets {
             lines.add(4, &format!("{}: {}", target_key(target), spoken(voices)));
