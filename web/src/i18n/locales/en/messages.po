@@ -320,7 +320,7 @@ msgstr "Admin password"
 msgid "All"
 msgstr "All"
 
-#: src/features/listen/ClipPicker.tsx:221
+#: src/features/listen/ClipPicker.tsx:222
 msgid "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 msgstr "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 
@@ -406,8 +406,7 @@ msgstr "At prices as of {asOf}"
 msgid "Audio"
 msgstr "Audio"
 
-#: src/app/ThemeSwitch.tsx:19
-#: src/app/ThemeSwitch.tsx:32
+#: src/app/ThemeSwitch.tsx:14
 msgid "Auto"
 msgstr "Auto"
 
@@ -491,7 +490,7 @@ msgstr "Check how accurate it was"
 msgid "Checked at {0}"
 msgstr "Checked at {0}"
 
-#: src/app/Shell.tsx:107
+#: src/app/Shell.tsx:113
 msgid "Checking"
 msgstr "Checking"
 
@@ -500,15 +499,15 @@ msgstr "Checking"
 msgid "Choice {0}"
 msgstr "Choice {0}"
 
-#: src/features/listen/ClipPicker.tsx:192
+#: src/features/listen/ClipPicker.tsx:193
 msgid "Choose a file"
 msgstr "Choose a file"
 
-#: src/features/listen/ClipPicker.tsx:236
+#: src/features/listen/ClipPicker.tsx:237
 msgid "Choose a file instead, or open the page on the computer that runs the gateway."
 msgstr "Choose a file instead, or open the page on the computer that runs the gateway."
 
-#: src/features/listen/ClipPicker.tsx:244
+#: src/features/listen/ClipPicker.tsx:245
 msgid "Choose a file of 25 MB or less."
 msgstr "Choose a file of 25 MB or less."
 
@@ -538,7 +537,7 @@ msgstr "Compare services side by side"
 msgid "Connect an app"
 msgstr "Connect an app"
 
-#: src/features/listen/ClipPicker.tsx:230
+#: src/features/listen/ClipPicker.tsx:231
 msgid "Connect one and press record again, or choose a file instead."
 msgstr "Connect one and press record again, or choose a file instead."
 
@@ -577,8 +576,7 @@ msgstr "Cost"
 msgid "Could not tell"
 msgstr "Could not tell"
 
-#: src/app/ThemeSwitch.tsx:18
-#: src/app/ThemeSwitch.tsx:32
+#: src/app/ThemeSwitch.tsx:14
 msgid "Dark"
 msgstr "Dark"
 
@@ -642,8 +640,8 @@ msgstr "Download as CSV"
 msgid "Download text"
 msgstr "Download text"
 
-#: src/features/listen/ClipPicker.tsx:169
-#: src/features/listen/ClipPicker.tsx:181
+#: src/features/listen/ClipPicker.tsx:170
+#: src/features/listen/ClipPicker.tsx:182
 msgid "Drop a recording here"
 msgstr "Drop a recording here"
 
@@ -745,6 +743,10 @@ msgstr "From the last"
 #: src/features/activity/ActivityPage.tsx:249
 msgid "from this page"
 msgstr "from this page"
+
+#: src/app/Shell.tsx:201
+msgid "Full menu"
+msgstr "Full menu"
 
 #: src/features/listen/ListenPage.tsx:255
 msgid "Get the words"
@@ -909,7 +911,7 @@ msgstr "It is the default of {0}. Change that first."
 msgid "It is tried after the keys the service has."
 msgstr "It is tried after the keys the service has."
 
-#: src/app/Shell.tsx:279
+#: src/app/Shell.tsx:311
 msgid "It may have stopped, or this page lost its connection. The page keeps trying and will carry on when the gateway answers again."
 msgstr "It may have stopped, or this page lost its connection. The page keeps trying and will carry on when the gateway answers again."
 
@@ -1032,8 +1034,7 @@ msgstr "left to the service"
 msgid "Let the service decide"
 msgstr "Let the service decide"
 
-#: src/app/ThemeSwitch.tsx:17
-#: src/app/ThemeSwitch.tsx:32
+#: src/app/ThemeSwitch.tsx:14
 msgid "Light"
 msgstr "Light"
 
@@ -1080,10 +1081,6 @@ msgstr "Loading routes and services"
 msgid "Loading voices"
 msgstr "Loading voices"
 
-#: src/app/Shell.tsx:165
-msgid "Look"
-msgstr "Look"
-
 #: src/features/auth/SetupPage.tsx:84
 msgid "Lost the link, or is it more than an hour old? Start the gateway again:"
 msgstr "Lost the link, or is it more than an hour old? Start the gateway again:"
@@ -1107,8 +1104,8 @@ msgstr "Made {0}, last used {1}"
 msgid "Made {0}, never used"
 msgstr "Made {0}, never used"
 
-#: src/app/Shell.tsx:127
-#: src/app/Shell.tsx:192
+#: src/app/Shell.tsx:141
+#: src/app/Shell.tsx:225
 msgid "Main"
 msgstr "Main"
 
@@ -1141,8 +1138,8 @@ msgstr "Make the key"
 msgid "Model"
 msgstr "Model"
 
-#: src/app/Shell.tsx:233
-#: src/app/Shell.tsx:235
+#: src/app/Shell.tsx:266
+#: src/app/Shell.tsx:268
 msgid "More"
 msgstr "More"
 
@@ -1151,7 +1148,7 @@ msgstr "More"
 msgid "More options"
 msgstr "More options"
 
-#: src/app/Shell.tsx:238
+#: src/app/Shell.tsx:271
 msgid "More pages"
 msgstr "More pages"
 
@@ -1217,7 +1214,7 @@ msgstr "No app can use the gateway yet"
 msgid "No keys yet"
 msgstr "No keys yet"
 
-#: src/features/listen/ClipPicker.tsx:229
+#: src/features/listen/ClipPicker.tsx:230
 msgid "No microphone was found"
 msgstr "No microphone was found"
 
@@ -1289,7 +1286,7 @@ msgstr "None: apps must name a voice"
 msgid "Normal"
 msgstr "Normal"
 
-#: src/app/Shell.tsx:105
+#: src/app/Shell.tsx:111
 msgid "Not answering"
 msgstr "Not answering"
 
@@ -1395,7 +1392,7 @@ msgstr "Open the setup link"
 msgid "Open Usage"
 msgstr "Open Usage"
 
-#: src/features/listen/ClipPicker.tsx:200
+#: src/features/listen/ClipPicker.tsx:201
 msgid "Or use a sample clip"
 msgstr "Or use a sample clip"
 
@@ -1407,7 +1404,7 @@ msgstr "Paste it here"
 msgid "Pause {name}"
 msgstr "Pause {name}"
 
-#: src/features/listen/ClipPicker.tsx:201
+#: src/features/listen/ClipPicker.tsx:202
 msgid "Pick a sample"
 msgstr "Pick a sample"
 
@@ -1415,11 +1412,11 @@ msgstr "Pick a sample"
 msgid "Play {name}"
 msgstr "Play {name}"
 
-#: src/features/listen/ClipPicker.tsx:136
+#: src/features/listen/ClipPicker.tsx:137
 msgid "Press the button again when you're done."
 msgstr "Press the button again when you're done."
 
-#: src/features/listen/ClipPicker.tsx:157
+#: src/features/listen/ClipPicker.tsx:158
 msgid "Press to record"
 msgstr "Press to record"
 
@@ -1448,15 +1445,15 @@ msgstr "Record yourself or add a recording, and get the words back as text."
 msgid "Record yourself or drop in a recording, and get the words back."
 msgstr "Record yourself or drop in a recording, and get the words back."
 
-#: src/features/listen/ClipPicker.tsx:133
+#: src/features/listen/ClipPicker.tsx:134
 msgid "Recording"
 msgstr "Recording"
 
-#: src/features/listen/ClipPicker.tsx:255
+#: src/features/listen/ClipPicker.tsx:256
 msgid "Recording did not start"
 msgstr "Recording did not start"
 
-#: src/features/listen/ClipPicker.tsx:163
+#: src/features/listen/ClipPicker.tsx:164
 msgid "Recording needs the page to be opened on this computer, or over HTTPS."
 msgstr "Recording needs the page to be opened on this computer, or over HTTPS."
 
@@ -1583,7 +1580,7 @@ msgstr "Routes"
 msgid "Routes and apps name it this way, as in {0}/model."
 msgstr "Routes and apps name it this way, as in {0}/model."
 
-#: src/app/Shell.tsx:103
+#: src/app/Shell.tsx:109
 msgid "Running"
 msgstr "Running"
 
@@ -1686,7 +1683,7 @@ msgstr "Signing in did not work"
 msgid "Signing out did not work. Try again."
 msgstr "Signing out did not work. Try again."
 
-#: src/app/Shell.tsx:49
+#: src/app/Shell.tsx:55
 msgid "Skip to the page"
 msgstr "Skip to the page"
 
@@ -1760,7 +1757,7 @@ msgstr "Spoken as {0}."
 msgid "Start it again with speakmux serve, then reload this page."
 msgstr "Start it again with speakmux serve, then reload this page."
 
-#: src/features/listen/ClipPicker.tsx:148
+#: src/features/listen/ClipPicker.tsx:149
 msgid "Start recording"
 msgstr "Start recording"
 
@@ -1778,7 +1775,7 @@ msgstr "Step {0}, up to {1}"
 msgid "Step {step} of 3"
 msgstr "Step {step} of 3"
 
-#: src/features/listen/ClipPicker.tsx:124
+#: src/features/listen/ClipPicker.tsx:125
 msgid "Stop recording"
 msgstr "Stop recording"
 
@@ -1818,7 +1815,7 @@ msgstr "Text to speak"
 msgid "Text to speech"
 msgstr "Text to speech"
 
-#: src/features/listen/ClipPicker.tsx:243
+#: src/features/listen/ClipPicker.tsx:244
 msgid "That file is too big"
 msgstr "That file is too big"
 
@@ -1842,7 +1839,7 @@ msgstr "The app is refused from its next request on, and this cannot be undone. 
 msgid "The browser did not allow copying. Select the text and copy it instead."
 msgstr "The browser did not allow copying. Select the text and copy it instead."
 
-#: src/features/listen/ClipPicker.tsx:220
+#: src/features/listen/ClipPicker.tsx:221
 msgid "The browser did not allow the microphone"
 msgstr "The browser did not allow the microphone"
 
@@ -1879,7 +1876,7 @@ msgstr "The gateway did not answer. Check that it is running."
 msgid "the gateway does not know this route or model"
 msgstr "the gateway does not know this route or model"
 
-#: src/app/Shell.tsx:278
+#: src/app/Shell.tsx:310
 msgid "The gateway is not answering"
 msgstr "The gateway is not answering"
 
@@ -1941,7 +1938,7 @@ msgstr "The part before /audio, such as https://api.example.com/v1."
 msgid "The recording"
 msgstr "The recording"
 
-#: src/features/listen/ClipPicker.tsx:249
+#: src/features/listen/ClipPicker.tsx:250
 msgid "The sample clip could not be loaded"
 msgstr "The sample clip could not be loaded"
 
@@ -2027,13 +2024,9 @@ msgstr "The value is the wrong kind, such as text where a number belongs."
 msgid "The words"
 msgstr "The words"
 
-#: src/app/ThemeSwitch.tsx:13
-msgid "Theme"
-msgstr "Theme"
-
 #. placeholder {0}: names[theme]
 #. placeholder {1}: names[next]
-#: src/app/ThemeSwitch.tsx:33
+#: src/app/ThemeSwitch.tsx:15
 msgid "Theme: {0}. Switch to {1}"
 msgstr "Theme: {0}. Switch to {1}"
 
@@ -2045,7 +2038,7 @@ msgstr "There is no page here"
 msgid "These keep working. They are changed in config.toml, under [server.auth], and show in Activity by the name of their variable."
 msgstr "These keep working. They are changed in config.toml, under [server.auth], and show in Activity by the name of their variable."
 
-#: src/features/listen/ClipPicker.tsx:235
+#: src/features/listen/ClipPicker.tsx:236
 msgid "This browser cannot record here"
 msgstr "This browser cannot record here"
 
@@ -2139,8 +2132,8 @@ msgstr "Try again"
 msgid "Try again in a moment."
 msgstr "Try again in a moment."
 
-#: src/features/listen/ClipPicker.tsx:250
-#: src/features/listen/ClipPicker.tsx:256
+#: src/features/listen/ClipPicker.tsx:251
+#: src/features/listen/ClipPicker.tsx:257
 msgid "Try again, or choose a file instead."
 msgstr "Try again, or choose a file instead."
 
@@ -2302,7 +2295,7 @@ msgstr "WAV (works with every service)"
 msgid "WAV works with every service. Others only where the service makes them."
 msgstr "WAV works with every service. Others only where the service makes them."
 
-#: src/features/listen/ClipPicker.tsx:196
+#: src/features/listen/ClipPicker.tsx:197
 msgid "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
 msgstr "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
 
@@ -2408,7 +2401,7 @@ msgstr "Works"
 msgid "Worth a look"
 msgstr "Worth a look"
 
-#: src/features/listen/ClipPicker.tsx:161
+#: src/features/listen/ClipPicker.tsx:162
 msgid "Your browser will ask to use the microphone the first time."
 msgstr "Your browser will ask to use the microphone the first time."
 

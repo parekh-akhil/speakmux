@@ -120,8 +120,12 @@ shows whether each service answers. It keeps itself up to date.
 
 ## Theme, language and signing out
 
-The theme switch offers Light, Dark and Auto, which follows the device. The choice is kept in the
-browser. **Sign out** ends the session on this browser.
+The theme button, at the top right of every page, moves from Light to Dark to Auto, which follows
+the device. On a desktop, the button beside the name in the sidebar collapses the sidebar to its
+icons and widens it again. Both choices are kept in the browser. **Sign out** ends the session on
+this browser.
+
+![Home with the sidebar collapsed](../web/e2e/__screenshots__/visual.spec.ts/home-desktop-collapsed-light.png)
 
 The page is written in English. Every text it shows is in the message catalogue in
 `web/src/i18n/locales`, ready for Hindi and Gujarati. To check a page for text that is not in the
@@ -185,7 +189,9 @@ With each one:
    that the key is shown once are read; focus returns to **Make a key**.
 10. On Services, make a change, then use **Undo** in the notice that follows. The notice is read,
     and stays until it is closed.
-11. Switch the theme. The pressed option is read.
+11. Switch the theme. The button reads the theme now and the one it moves to.
+12. On a desktop, collapse the sidebar with **Full menu**. The button is read as collapsed, and
+    each page of the menu still has its name.
 
 ## Speed
 

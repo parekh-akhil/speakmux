@@ -60,6 +60,38 @@
   --breakpoint-desktop: 1101px;
 }
 
+/*
+ * The sidebar is wide on a desktop unless it was collapsed, and a rail of
+ * icons on a tablet or when collapsed. public/theme-init.js sets
+ * data-sidebar on the root element before the first paint, so the page never
+ * jumps from one to the other. Use wide: and rail: for the sidebar's own
+ * layout, never desktop:.
+ */
+@custom-variant wide {
+  @media (width >= 1101px) {
+    &:where(:root:not([data-sidebar='collapsed']) *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant rail {
+  @media (width < 1101px) {
+    @slot;
+  }
+  &:where([data-sidebar='collapsed'] *) {
+    @slot;
+  }
+}
+
+/* Scrolls when it must, as on a very short window, without showing a bar. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   html {
     background: var(--sm-page);

@@ -279,6 +279,9 @@ restart.
 
 ### Changed
 
+- The sidebar of the web page shows no scrollbar, and on a desktop it collapses to its icons with
+  the button beside the name; the choice is kept in the browser and set before the page draws.
+  The theme button is at the top right of every page, in place of the switch in the sidebar.
 - The sample clips of Listen are about a third smaller: the silence at their ends is cut.
 - The wide tables of Usage scroll inside an area that the keyboard can reach.
 - With authentication on, a file that lists no gateway key is served: apps then need an access key
@@ -312,6 +315,8 @@ restart.
 
 ### Fixed
 
+- **Stop recording** on Listen did nothing when clicked or tapped: the ring that pulses around it
+  was drawn over the button and took the press. Only the keyboard could stop a recording.
 - The JSON body of a speech request is read without making a tree of values of it. A body made of
   long lists of small objects or of numbers took 39 to 87 times its size in memory; it now takes
   at most about 6 times, which is also the most measured for any other shape, such as one long text
