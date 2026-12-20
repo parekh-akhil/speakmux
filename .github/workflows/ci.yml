@@ -45,6 +45,7 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - run: cargo --locked xtask check-manifests
       - run: cargo --locked xtask gen-providers --check
+      - run: cargo --locked xtask gen-api --check
 
   msrv:
     name: msrv
@@ -123,6 +124,10 @@ jobs:
       # committed, so a change here means someone forgot to commit them.
       - name: Message catalogues and route tree are committed
         run: git diff --exit-code -- src/i18n/locales src/routeTree.gen.ts
+      # The types of the admin API are generated from its OpenAPI file.
+      - run: npm run gen:api
+      - name: Admin API types are up to date
+        run: git diff --exit-code -- src/api/admin.d.ts
       - run: npm run size
       - run: npm run build-storybook
 

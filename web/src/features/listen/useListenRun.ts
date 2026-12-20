@@ -13,39 +13,36 @@ export interface ListenRun {
   states: ListenState[];
 }
 
-export function useListenRun(key: string | null) {
+export function useListenRun() {
   const [run, setRun] = useState<ListenRun | null>(null);
   const controller = useRef<AbortController | null>(null);
   const counter = useRef(0);
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const start = useCallback(
-    (requests: TranscriptionRequest[]) => {
-      controller.current?.abort();
-      const abort = new AbortController();
-      controller.current = abort;
-      const id = ++counter.current;
-      setRun({ id, requests, states: requests.map(() => ({ status: 'pending' })) });
-      requests.forEach((request, index) => {
-        void transcribe(request, key, abort.signal)
-          .then((result): ListenState => ({ status: 'done', result }))
-          .catch((error: unknown): ListenState => ({ status: 'error', error }))
-          .then((state) => {
-            if (abort.signal.aborted) return;
-            setRun((current) =>
-              current?.id === id
-                ? {
-                    ...current,
-                    states: current.states.map((old, at) => (at === index ? state : old)),
-                  }
-                : current,
-            );
-          });
-      });
-    },
-    [key],
-  );
+  const start = useCallback((requests: TranscriptionRequest[]) => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    const id = ++counter.current;
+    setRun({ id, requests, states: requests.map(() => ({ status: 'pending' })) });
+    requests.forEach((request, index) => {
+      void transcribe(request, abort.signal)
+        .then((result): ListenState => ({ status: 'done', result }))
+        .catch((error: unknown): ListenState => ({ status: 'error', error }))
+        .then((state) => {
+          if (abort.signal.aborted) return;
+          setRun((current) =>
+            current?.id === id
+              ? {
+                  ...current,
+                  states: current.states.map((old, at) => (at === index ? state : old)),
+                }
+              : current,
+          );
+        });
+    });
+  }, []);
 
   return { run, start };
 }

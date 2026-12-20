@@ -2,6 +2,7 @@ Providers (2)
 
   groq
     kind = "groq"
+    display_name = "Groq"
     strategy = "round_robin"
     credentials (2):
       env:SPEAKMUX_CHECK_FIXTURE_KEY_1 is set
@@ -36,6 +37,7 @@ Chains (2)
 
   default-stt
     kind = "stt"
+    display_name = "Everyday listening"
     deadline_ms = 20000
     step 1
       strategy = "latency"
@@ -124,6 +126,10 @@ Gateway settings
   [chunking]  (disabled: its other fields are not used)
     enabled = false  (default true)
     max_pieces = 32
+  [admin]
+    allow_remote = false
+  [store]
+    path = "speakmux.db"
   [voices]
     enabled = true
     aliases (0)

@@ -14,9 +14,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
-    AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig, HealthConfig,
-    LatencyConfig, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig, Strategy,
-    TargetRef,
+    AdminConfig, AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig,
+    HealthConfig, LatencyConfig, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig,
+    StoreConfig, Strategy, TargetRef,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -160,7 +160,7 @@ fn is_set(reference: &SecretRef, env: &dyn SecretSource) -> String {
 }
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
-/// and whether its variable is set, and `[chunking]`.
+/// and whether its variable is set, `[chunking]`, `[admin]` and `[store]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
         listen: _,
@@ -184,6 +184,8 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
         lines.add(3, &is_set(key, env));
     }
     gateway_section("[chunking]", &config.chunking, ChunkingConfig::fields).print(1, lines);
+    gateway_section("[admin]", &config.admin, AdminConfig::fields).print(1, lines);
+    gateway_section("[store]", &config.store, StoreConfig::fields).print(1, lines);
     voices::voices(config, lines);
     voices::language(config, lines);
 }
@@ -207,6 +209,7 @@ fn chain(
 ) {
     let ChainConfig {
         kind,
+        display_name,
         deadline_ms,
         steps,
         retry: _,
@@ -219,6 +222,9 @@ fn chain(
     } = chain;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
+    if let Some(display_name) = display_name {
+        lines.add(2, &format!("display_name = {display_name:?}"));
+    }
     lines.add(2, &format!("deadline_ms = {deadline_ms}"));
     let (voice, language) = (default_voice.as_deref(), default_language.as_deref());
     let aliases = &config.voices.aliases;
@@ -236,6 +242,7 @@ fn chain(
 fn sections(chain: &ChainConfig, effective: &Effective, config: &Config) -> [Section; 4] {
     let ChainConfig {
         kind: _,
+        display_name: _,
         deadline_ms: _,
         steps: _,
         retry,

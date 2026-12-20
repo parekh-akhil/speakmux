@@ -1,12 +1,15 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { gateway } from '../../test/gateway';
+import { gateway, resetAdmin } from '../../test/gateway';
 import { renderAt } from '../../test/render';
 
 beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => gateway.resetHandlers());
+afterEach(() => {
+  gateway.resetHandlers();
+  resetAdmin();
+});
 afterAll(() => gateway.close());
 
 describe('Speak', () => {
@@ -35,40 +38,29 @@ describe('Speak', () => {
     expect(within(results).getByText('0:01')).toBeVisible();
   });
 
-  it('asks for a gateway key when the gateway needs one, and keeps it only in memory', async () => {
+  it('calls the playground as the signed-in admin, with no gateway key', async () => {
+    const seen: Headers[] = [];
     gateway.use(
-      http.get('*/v1/models', ({ request }) =>
-        request.headers.get('authorization') === 'Bearer zq-key'
-          ? HttpResponse.json({ object: 'list', data: [] })
-          : HttpResponse.json(
-              {
-                error: {
-                  message: 'no key',
-                  type: 'authentication_error',
-                  param: null,
-                  code: 'invalid_api_key',
-                },
-              },
-              { status: 401 },
-            ),
-      ),
+      http.post('*/admin/api/playground/speech', ({ request }) => {
+        seen.push(request.headers);
+        return new HttpResponse(new Uint8Array(44), { headers: { 'content-type': 'audio/wav' } });
+      }),
     );
     const user = userEvent.setup();
     renderAt('/speak');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Speak it' }));
 
-    await screen.findByRole('heading', { name: 'This gateway needs a key' });
-    await user.type(screen.getByLabelText(/Gateway key/), 'zq-key');
-    await act(() => user.click(screen.getByRole('button', { name: 'Use this key' })));
-
-    await screen.findByText('No voice is set up yet');
-    expect(JSON.stringify(window.localStorage)).not.toContain('zq-key');
-    expect(JSON.stringify(window.sessionStorage)).not.toContain('zq-key');
-    expect(document.cookie).not.toContain('zq-key');
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]?.get('x-speakmux-request')).toBe('1');
+    expect(seen[0]?.get('authorization')).toBeNull();
   });
 
   it('shows the gateway error in plain words', async () => {
     gateway.use(
-      http.post('*/v1/audio/speech', () =>
+      http.post('*/admin/api/playground/speech', () =>
         HttpResponse.json(
           { error: { message: 'busy', type: 'api_error', param: null, code: 'chain_exhausted' } },
           {

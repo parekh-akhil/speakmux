@@ -10,7 +10,8 @@ use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direc
 use speakmux_providers::registry::{direct_models, targets};
 use tokio::net::TcpListener;
 
-use crate::app::AppState;
+use crate::admin::Admin;
+use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
 use crate::{ConfigFile, ServeError};
 
@@ -23,7 +24,9 @@ mod voices;
 /// [`ready`](Checked::ready).
 pub struct Checked {
     config: Config,
+    text: String,
     file: String,
+    admin: Option<Admin>,
     providers: Providers,
     direct: BTreeMap<String, Vec<ModelInfo>>,
     keys: Option<GatewayKeys>,
@@ -60,7 +63,9 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
     let keys = gateway_keys(&config, env, name)?;
     Ok(Checked {
         config,
+        text: text.to_owned(),
         file: name.to_owned(),
+        admin: None,
         providers,
         direct,
         keys,
@@ -83,6 +88,22 @@ impl Checked {
     #[must_use]
     pub fn server(&self) -> &ServerConfig {
         &self.config.server
+    }
+
+    /// The configuration.
+    #[must_use]
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    /// The same configuration with the admin API of `admin`, which the
+    /// state will have: without one, `/admin/api/` answers nothing.
+    #[must_use]
+    pub fn with_admin(self, admin: Admin) -> Self {
+        Self {
+            admin: Some(admin),
+            ..self
+        }
     }
 
     /// The same configuration with its providers changed by `change`, before
@@ -128,7 +149,9 @@ impl Checked {
     pub async fn ready(self) -> Result<AppState, ServeError> {
         let Self {
             config,
+            text,
             file,
+            admin,
             providers,
             direct,
             keys,
@@ -144,7 +167,13 @@ impl Checked {
         // fits the `usize` of every platform Rust supports with a network,
         // so the fallback is never taken.
         let max_body = usize::try_from(config.server.max_request_bytes).unwrap_or(usize::MAX);
-        Ok(AppState::new(chains, direct, keys, config, max_body))
+        let source = Source {
+            config,
+            text,
+            file,
+            admin,
+        };
+        Ok(AppState::new(chains, direct, keys, source, max_body))
     }
 }
 
@@ -154,6 +183,7 @@ impl fmt::Debug for Checked {
             .field("file", &self.file)
             .field("server", &self.config.server)
             .field("keys", &self.keys)
+            .field("admin", &self.admin)
             .finish_non_exhaustive()
     }
 }

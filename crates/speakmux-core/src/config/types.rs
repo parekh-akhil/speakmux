@@ -8,9 +8,9 @@ use url::Url;
 
 use super::names::is_model;
 use super::{
-    ByLanguage, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig, HealthOverride,
-    LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride, SecretRef,
-    ServerConfig, VoicesConfig,
+    AdminConfig, ByLanguage, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig,
+    HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
+    SecretRef, ServerConfig, StoreConfig, VoicesConfig,
 };
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
@@ -33,6 +33,10 @@ pub struct Config {
     pub server: ServerConfig,
     /// `[chunking]`.
     pub chunking: ChunkingConfig,
+    /// `[admin]`.
+    pub admin: AdminConfig,
+    /// `[store]`.
+    pub store: StoreConfig,
     /// `[voices]` and its aliases.
     pub voices: VoicesConfig,
     /// `[language]` and `[language.scripts]`.
@@ -100,6 +104,11 @@ pub struct ProviderEntry {
     /// `tts_models` writes them, with the same rule as
     /// [`stt_models`](Self::stt_models) for the other side.
     pub tts_models: Option<Vec<String>>,
+    /// The name the web page shows for the entry in place of its name in
+    /// the file, when the file writes one: 1 to
+    /// [`MAX_DISPLAY_NAME_LENGTH`](super::MAX_DISPLAY_NAME_LENGTH)
+    /// characters, any script, no control or invisible character.
+    pub display_name: Option<String>,
 }
 
 impl ProviderEntry {
@@ -120,6 +129,9 @@ impl ProviderEntry {
 pub struct ChainConfig {
     /// Whether the chain serves speech to text or text to speech.
     pub kind: ChainKind,
+    /// The name the web page shows for the chain in place of its name in
+    /// the file, with the rule of [`ProviderEntry::display_name`].
+    pub display_name: Option<String>,
     /// The time one request may take over all steps, in milliseconds, from 1
     /// to 86400000 (24 hours).
     pub deadline_ms: u64,

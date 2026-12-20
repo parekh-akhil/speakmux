@@ -5,11 +5,11 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use speakmux_core::config::{
-    ChainKind, Config, ConfigErrorKind, Position, ProcessEnv, ProviderEntry, SecretSource,
-    TargetRef, load, provider_positions, target_positions,
-};
-use speakmux_providers::registry::{self, RegistryErrorKind, Sides};
+use speakmux_core::config::{ProcessEnv, SecretSource};
+#[cfg(test)]
+use speakmux_providers::check::Problem;
+use speakmux_providers::check::{self, Checked};
+use speakmux_providers::registry::{self, Sides};
 
 use crate::report::report;
 
@@ -59,14 +59,14 @@ pub(crate) fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
 /// # Errors
 ///
 /// Returns every problem, in file order, each as `file:line:column:
-/// message`: what [`load`] refuses, and after that what the provider
+/// message`: what [`speakmux_core::config::load`] refuses, and after that what the provider
 /// registry refuses of a file that loads: a provider entry whose `kind` no
 /// adapter has or whose `base_url` does not fit its kind, a model in the
 /// `stt_models` or `tts_models` of an entry that the manifest of its kind
 /// does not list for that side, and a target of a chain whose provider
 /// cannot serve the kind of the chain. Then authentication on with no
 /// gateway key listed, a problem of the file that
-/// [`Config::serving_problems`] finds. A problem without a place in the file
+/// [`speakmux_core::config::Config::serving_problems`] finds. A problem without a place in the file
 /// prints as `file: message`, before the others.
 ///
 /// A gateway key or a credential whose variable `env` does not have is not
@@ -77,10 +77,7 @@ pub fn check(text: &str, file: &str, env: &dyn SecretSource) -> Result<String, V
     check_with(text, file, env, &registry::sides)
 }
 
-/// A problem and where it is in the file, when that is known.
-type Problem = (Option<Position>, String);
-
-/// [`check`], with the sides each provider kind serves given by `sides` and
+/// [`check()`], with the sides each provider kind serves given by `sides` and
 /// not read from the registry.
 fn check_with(
     text: &str,
@@ -88,129 +85,35 @@ fn check_with(
     env: &dyn SecretSource,
     sides: &dyn Fn(&str) -> Option<Sides>,
 ) -> Result<String, Vec<String>> {
-    let config = load(text, file).map_err(|errors| {
-        errors
-            .into_iter()
-            .map(|error| error.to_string())
-            .collect::<Vec<_>>()
-    })?;
-    let mut problems = file_problems(&config, text, sides);
-    let (unset, serving): (Vec<_>, Vec<_>) = config
-        .serving_problems(text, file, env)
-        .into_iter()
-        .partition(|error| error.kind == ConfigErrorKind::SecretNotSet);
-    problems.extend(
-        serving
-            .into_iter()
-            .map(|error| (error.position, error.message)),
-    );
-    if problems.is_empty() {
-        return Ok(report(&config, env, unset.len()));
+    match check::check_with(text, file, env, sides) {
+        Ok(Checked { config, unset }) => Ok(report(&config, env, unset.len())),
+        Err(problems) => Err(problems
+            .iter()
+            .map(|problem| problem.printed(file))
+            .collect()),
     }
-    Err(printed(problems, file))
 }
 
-/// What the provider registry refuses of `config`, loaded from `text`: its
-/// provider entries and their models, then the targets its chains cannot
-/// use, given the sides of each kind by `sides`.
+/// What the provider registry refuses of `config`, loaded from `text`, given
+/// the sides of each kind by `sides`: [`check::file_problems`].
+#[cfg(test)]
 fn file_problems(
-    config: &Config,
+    config: &speakmux_core::config::Config,
     text: &str,
     sides: &dyn Fn(&str) -> Option<Sides>,
 ) -> Vec<Problem> {
-    let mut problems = provider_problems(config, text);
-    problems.extend(model_problems(config, text));
-    problems.extend(side_problems(config, text, sides));
-    problems
+    check::file_problems(config, text, sides)
 }
 
 /// `problems` in file order, each printed as `file:line:column: message`,
 /// or `file: message` when its place is not known; those come first.
+#[cfg(test)]
 fn printed(mut problems: Vec<Problem>, file: &str) -> Vec<String> {
-    problems.sort_by_key(|(position, _)| *position);
-    let line = |(position, message): Problem| match position {
-        Some(at) => format!("{file}:{}:{}: {message}", at.line, at.column),
-        None => format!("{file}: {message}"),
-    };
-    problems.into_iter().map(line).collect()
-}
-
-/// What the provider registry refuses of the provider entries, which
-/// [`load`] does not check: each problem at the place where the name of its
-/// entry is written.
-fn provider_problems(config: &Config, text: &str) -> Vec<Problem> {
-    let positions = provider_positions(text);
-    let problem = |(name, entry): (&String, &ProviderEntry)| {
-        let error = registry::check(&entry.kind, entry.base_url.as_ref()).err()?;
-        let message = format!("provider `{name}`: {}", error.message());
-        Some((positions.get(name).copied(), message))
-    };
-    config.providers.iter().filter_map(problem).collect()
-}
-
-/// The models of the provider entries that the registry refuses, each at
-/// the place where it is written. An entry whose kind no adapter has is
-/// left out: that is a problem of the entry, reported for the entry.
-fn model_problems(config: &Config, text: &str) -> Vec<Problem> {
-    let Err(errors) = registry::direct_models(config) else {
-        return Vec::new();
-    };
-    errors
-        .placed(text)
-        .into_iter()
-        .filter(|(_, error)| error.kind() != RegistryErrorKind::UnknownKind)
-        .map(|(at, error)| (at, error.to_string()))
-        .collect()
-}
-
-/// The targets a chain cannot use: each target whose provider entry is of a
-/// kind that does not serve the kind of the chain, at the place where the
-/// target is written. `sides` gives the sides of a provider kind. A target
-/// whose provider entry has a kind that `sides` does not know is left out:
-/// that is a problem of the entry, reported for the entry.
-fn side_problems(
-    config: &Config,
-    text: &str,
-    sides: &dyn Fn(&str) -> Option<Sides>,
-) -> Vec<Problem> {
-    let positions = target_positions(text);
-    let mut problems = Vec::new();
-    for (name, chain) in &config.chains {
-        let written = chain.steps.iter().enumerate().flat_map(|(step, config)| {
-            let targets = config.targets.iter().enumerate();
-            targets.map(move |(place, target)| (step, place, target))
-        });
-        for (step, place, target) in written {
-            let Some(message) = wrong_side(name, chain.kind, target, config, sides) else {
-                continue;
-            };
-            let steps = positions.get(name);
-            let at = steps.and_then(|steps| steps.get(step)?.get(place));
-            problems.push((at.copied(), message));
-        }
-    }
+    problems.sort_by_key(|problem| problem.position);
     problems
-}
-
-/// What is wrong with `target` in the chain named `chain`, of kind `kind`,
-/// when the kind of its provider entry does not serve that kind of chain.
-fn wrong_side(
-    chain: &str,
-    kind: ChainKind,
-    target: &TargetRef,
-    config: &Config,
-    sides: &dyn Fn(&str) -> Option<Sides>,
-) -> Option<String> {
-    let entry = config.providers.get(&target.provider)?;
-    let served = sides(&entry.kind)?;
-    let message = || {
-        format!(
-            "chain `{chain}` is of kind `{kind}` and cannot use its target `{target}`: provider \
-             `{}` is of kind `{}`, which has no `{kind}` side",
-            target.provider, entry.kind
-        )
-    };
-    (!served.serves(kind)).then(message)
+        .iter()
+        .map(|problem| problem.printed(file))
+        .collect()
 }
 
 /// The problem of a file that could not be read. The message of the

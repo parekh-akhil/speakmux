@@ -118,6 +118,10 @@ Gateway settings
   [chunking]
     enabled = true
     max_pieces = 32
+  [admin]
+    allow_remote = false
+  [store]
+    path = "speakmux.db"
   [voices]
     enabled = true
     aliases (0)

@@ -125,13 +125,15 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::UnknownFormat => 20,
         ConfigErrorKind::NoKeys => 21,
         ConfigErrorKind::AuthRequired => 22,
-        ConfigErrorKind::InvalidLanguage => 23,
-        ConfigErrorKind::InvalidVoice => 24,
-        ConfigErrorKind::NoVoices => 25,
-        ConfigErrorKind::UnknownScript => 26,
-        ConfigErrorKind::UnknownChain => 27,
-        ConfigErrorKind::WrongChainKind => 28,
-        ConfigErrorKind::NestedLanguageChain => 29,
+        ConfigErrorKind::InvalidDisplayName => 23,
+        ConfigErrorKind::InvalidPath => 24,
+        ConfigErrorKind::InvalidLanguage => 25,
+        ConfigErrorKind::InvalidVoice => 26,
+        ConfigErrorKind::NoVoices => 27,
+        ConfigErrorKind::UnknownScript => 28,
+        ConfigErrorKind::UnknownChain => 29,
+        ConfigErrorKind::WrongChainKind => 30,
+        ConfigErrorKind::NestedLanguageChain => 31,
     }
 }
 
@@ -139,5 +141,5 @@ fn place(kind: ConfigErrorKind) -> usize {
 fn all_lists_every_kind_once() {
     let places: Vec<_> = ConfigErrorKind::ALL.into_iter().map(place).collect();
 
-    assert_eq!(places, (0..30).collect::<Vec<_>>());
+    assert_eq!(places, (0..32).collect::<Vec<_>>());
 }

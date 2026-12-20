@@ -7,6 +7,7 @@ use serde::Deserialize;
 use toml::Spanned;
 use toml::de::{DeTable, Deserializer};
 
+use super::admin;
 use super::chain_languages;
 use super::chains::{self, Context};
 use super::error::Findings;
@@ -319,6 +320,8 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         latency: gateway.latency,
         server: gateway::server(&raw.server, out),
         chunking: gateway::chunking(&raw.chunking, out),
+        admin: admin::admin(&raw.admin),
+        store: admin::store(&raw.store, out),
         voices: voices(&raw.voices, &names, out),
         language: language(&raw.language, out),
     }

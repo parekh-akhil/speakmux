@@ -115,6 +115,12 @@ kinds! {
     NoKeys => "no_keys",
     /// Authentication off while `listen` is not a loopback address.
     AuthRequired => "auth_required",
+    /// A `display_name` that is empty, longer than 60 characters, only
+    /// whitespace, or holds a control or invisible format character.
+    InvalidDisplayName => "invalid_display_name",
+    /// A `path` of `[store]` that is empty, too long, or holds a control
+    /// character.
+    InvalidPath => "invalid_path",
     /// A language code that is not parts of letters and digits joined by
     /// single `-`, with a first part of 2 to 8 letters, or that is longer
     /// than 35 characters.

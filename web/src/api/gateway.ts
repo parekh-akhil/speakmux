@@ -1,10 +1,9 @@
 /**
- * The client of the gateway's public API, the same one apps call: models,
- * voices, speech and transcription. The page is served by the gateway, so
- * every request goes to its own origin.
- *
- * A gateway key, when the page has one, is sent as `Authorization: Bearer`
- * and nowhere else. It is never stored: the caller holds it in memory.
+ * The playground's client: models, voices, speech and transcription, through
+ * the admin API's playground (`/admin/api/playground/`), which runs the same
+ * handlers as the public API apps call. The page is served by the gateway,
+ * so every request goes to its own origin, with the admin's session cookie;
+ * the browser never holds a gateway key.
  */
 import { parseRouting, type Routing } from './routing';
 
@@ -43,6 +42,8 @@ export class GatewayError extends Error {
   readonly param: string | null;
   /** How the request was routed, when the answer says. */
   readonly routing: Routing | null;
+  /** The seconds to wait before trying again, when the answer says. */
+  retryAfter: number | null = null;
 
   constructor(
     status: number,
@@ -60,16 +61,19 @@ export class GatewayError extends Error {
   }
 }
 
-/** Whether `error` says that the request needs a (different) gateway key. */
-export function needsKey(error: unknown): boolean {
-  return error instanceof GatewayError && error.code === 'invalid_api_key';
+/** Where the playground is. */
+const PLAYGROUND = '/admin/api/playground';
+
+/** Whether `error` says that the session has ended and the admin must sign in. */
+export function isSignedOut(error: unknown): boolean {
+  return error instanceof GatewayError && error.code === 'not_signed_in';
 }
 
-async function send(path: string, init: RequestInit, key: string | null): Promise<Response> {
+async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (key !== null) {
-    headers.set('Authorization', `Bearer ${key}`);
-  }
+  // Every change to the admin API carries this header, which a page of
+  // another site cannot add.
+  headers.set('X-Speakmux-Request', '1');
   let response: Response;
   try {
     response = await fetch(path, {
@@ -120,8 +124,8 @@ export async function health(signal?: AbortSignal): Promise<boolean> {
 }
 
 /** Every model a request may name, routes first. */
-export async function listModels(key: string | null, signal?: AbortSignal): Promise<Model[]> {
-  const response = await send('/v1/models', { signal }, key);
+export async function listModels(signal?: AbortSignal): Promise<Model[]> {
+  const response = await send(`${PLAYGROUND}/models`, { signal });
   const body = (await response.json()) as {
     data: { id: string; owned_by: string; speakmux?: { kinds?: string[] } }[];
   };
@@ -136,13 +140,9 @@ export async function listModels(key: string | null, signal?: AbortSignal): Prom
 }
 
 /** The voices of the text-to-speech model `model`, one group per target. */
-export async function listVoices(
-  model: string,
-  key: string | null,
-  signal?: AbortSignal,
-): Promise<VoiceGroup[]> {
+export async function listVoices(model: string, signal?: AbortSignal): Promise<VoiceGroup[]> {
   const query = new URLSearchParams({ model });
-  const response = await send(`/v1/audio/voices?${query.toString()}`, { signal }, key);
+  const response = await send(`${PLAYGROUND}/voices?${query.toString()}`, { signal });
   const body = (await response.json()) as {
     data: (Voice | { target: string; voices: Voice[] })[];
   };
@@ -180,11 +180,7 @@ export interface SpeechResult {
 }
 
 /** Speaks `request` through the gateway. */
-export async function speak(
-  request: SpeechRequest,
-  key: string | null,
-  signal?: AbortSignal,
-): Promise<SpeechResult> {
+export async function speak(request: SpeechRequest, signal?: AbortSignal): Promise<SpeechResult> {
   const body: Record<string, unknown> = {
     model: request.model,
     input: request.input,
@@ -194,16 +190,12 @@ export async function speak(
   if (request.speed !== undefined && request.speed !== 1) body.speed = request.speed;
   if (request.instructions) body.instructions = request.instructions;
   if (request.language) body.language = request.language;
-  const response = await send(
-    '/v1/audio/speech',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    },
-    key,
-  );
+  const response = await send(`${PLAYGROUND}/speech`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
   return { audio: await response.blob(), routing: parseRouting(response.headers) };
 }
 
@@ -238,7 +230,6 @@ export interface TranscriptionRequest {
 /** Transcribes a clip through the gateway, asking for the language and timings. */
 export async function transcribe(
   request: TranscriptionRequest,
-  key: string | null,
   signal?: AbortSignal,
 ): Promise<TranscriptResult> {
   const form = new FormData();
@@ -250,11 +241,11 @@ export async function transcribe(
   if (request.words) {
     form.append('timestamp_granularities[]', 'word');
   }
-  const response = await send(
-    '/v1/audio/transcriptions',
-    { method: 'POST', body: form, signal },
-    key,
-  );
+  const response = await send(`${PLAYGROUND}/transcriptions`, {
+    method: 'POST',
+    body: form,
+    signal,
+  });
   const body = (await response.json()) as {
     text?: unknown;
     language?: unknown;

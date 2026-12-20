@@ -1,0 +1,125 @@
+//! What is wrong with a configuration file, and what may be a mistake, as
+//! data.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::collections::BTreeMap;
+
+use speakmux_core::config::Position;
+use speakmux_providers::check::{
+    HIDDEN_MODEL, Problem, UNLISTED_MODEL, WRONG_SIDE, check, check_with,
+};
+use speakmux_providers::registry::{self, Sides};
+
+fn env(names: &[&str]) -> BTreeMap<String, String> {
+    names
+        .iter()
+        .map(|name| ((*name).to_owned(), "value".to_owned()))
+        .collect()
+}
+
+fn at(line: usize, column: usize) -> Option<Position> {
+    Some(Position { line, column })
+}
+
+const VALID: &str = "[server.auth]\nkeys = [\"env:GATE\"]\n\n[providers.groq]\n\
+                     credentials = [\"env:GROQ\"]\n\n[chains.listen]\nkind = \"stt\"\n\
+                     deadline_ms = 1000\n\n[[chains.listen.steps]]\n\
+                     targets = [\"groq/whisper-large-v3\"]\n";
+
+#[test]
+fn a_valid_file_gives_its_configuration_and_the_variables_not_set() {
+    let checked = check(VALID, "config.toml", &env(&["GROQ"])).unwrap();
+
+    assert_eq!(checked.config.chains.len(), 1);
+    assert_eq!(checked.unset.len(), 1);
+    assert!(checked.unset[0].message.contains("GATE"));
+}
+
+#[test]
+fn a_file_that_does_not_load_gives_each_problem_with_its_code_and_place() {
+    let text = "[retry]\nmax_attempts = 0\n\n[chains.c]\nkind = \"sst\"\n";
+
+    let problems = check(text, "config.toml", &env(&[])).unwrap_err();
+
+    let codes: Vec<_> = problems
+        .iter()
+        .map(|problem| (problem.code, problem.position))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            ("out_of_range", at(2, 16)),
+            ("missing_key", at(4, 9)),
+            ("no_steps", at(4, 9)),
+            ("unknown_chain_kind", at(5, 8)),
+        ]
+    );
+    assert_eq!(
+        problems[0].printed("config.toml"),
+        format!("config.toml:2:16: {}", problems[0].message)
+    );
+}
+
+#[test]
+fn what_the_registry_refuses_has_the_registrys_codes() {
+    let text = "[server.auth]\nenabled = false\n\n[providers.local]\nkind = \"openai_compatible\"\n\
+                credentials = [\"env:L\"]\n\n[providers.groq]\ncredentials = [\"env:G\"]\n\
+                base_url = \"https://example.com\"\n";
+
+    let problems = check(text, "config.toml", &env(&["L", "G"])).unwrap_err();
+
+    let codes: Vec<_> = problems.iter().map(|problem| problem.code).collect();
+    assert_eq!(codes, ["base_url_missing", "base_url_not_allowed"]);
+    assert!(
+        problems
+            .iter()
+            .all(|problem| !problem.message.contains("example.com"))
+    );
+}
+
+#[test]
+fn a_target_on_the_wrong_side_is_a_problem_at_its_place() {
+    let only_stt = |kind: &str| {
+        registry::sides(kind).map(|_| Sides {
+            stt: true,
+            tts: false,
+        })
+    };
+    let text = "[server.auth]\nenabled = false\n\n[providers.groq]\ncredentials = [\"env:G\"]\n\n\
+                [chains.speak]\nkind = \"tts\"\ndeadline_ms = 1000\n\n[[chains.speak.steps]]\n\
+                targets = [\"groq/voice\"]\n";
+
+    let problems = check_with(text, "config.toml", &env(&["G"]), &only_stt).unwrap_err();
+
+    assert_eq!(
+        problems,
+        [Problem {
+            position: at(12, 12),
+            code: WRONG_SIDE,
+            message: problems[0].message.clone(),
+        }]
+    );
+    assert!(problems[0].message.contains("chain `speak`"));
+}
+
+#[test]
+fn a_model_the_manifest_does_not_list_is_a_warning_once_per_chain_and_a_secret_is_not_shown() {
+    let text = "[server.auth]\nenabled = false\n\n[providers.groq]\ncredentials = [\"env:G\"]\n\n\
+                [chains.listen]\nkind = \"stt\"\ndeadline_ms = 1000\n\n[[chains.listen.steps]]\n\
+                targets = [\"groq/whisper-9\", \"groq/gsk_0123456789abcdefghijklmnopqrstuv\"]\n\n\
+                [[chains.listen.steps]]\ntargets = [\"groq/whisper-9\"]\n";
+    let config = check(text, "config.toml", &env(&["G"])).unwrap().config;
+
+    let warnings = speakmux_providers::check::warnings(&config);
+
+    assert_eq!(warnings.len(), 2);
+    assert!(
+        warnings
+            .iter()
+            .all(|warning| warning.code == UNLISTED_MODEL)
+    );
+    assert!(warnings.iter().all(|warning| warning.chain == "listen"));
+    assert!(warnings[0].message.contains("groq/whisper-9"));
+    assert!(warnings[1].message.contains(HIDDEN_MODEL));
+    assert!(!warnings[1].message.contains("gsk_"));
+}

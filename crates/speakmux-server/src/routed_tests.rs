@@ -9,6 +9,7 @@ use speakmux_core::routing::chain::build_all;
 use speakmux_providers::registry::targets;
 
 use super::*;
+use crate::app::Source;
 
 const FILE: &str = r#"
 [server.auth]
@@ -42,7 +43,13 @@ fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
     let providers = targets(&config, &env).unwrap().providers();
     let mut chains = build_all(&config, &providers).unwrap();
     chains.remove("listen-ar").unwrap();
-    let state = AppState::new(chains, BTreeMap::new(), None, config, 1024);
+    let source = Source {
+        config,
+        text: FILE.to_owned(),
+        file: "config.toml".to_owned(),
+        admin: None,
+    };
+    let state = AppState::new(chains, BTreeMap::new(), None, source, 1024);
     let find = |sent| Route::find(&state, "listen", sent, Request::Transcription);
 
     let answer = find(Some("ar")).err().unwrap();

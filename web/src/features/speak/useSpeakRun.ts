@@ -25,43 +25,40 @@ async function durationOf(
   return wavDuration(await result.audio.arrayBuffer());
 }
 
-export function useSpeakRun(key: string | null) {
+export function useSpeakRun() {
   const [run, setRun] = useState<Run | null>(null);
   const controller = useRef<AbortController | null>(null);
   const counter = useRef(0);
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const start = useCallback(
-    (requests: SpeechRequest[]) => {
-      controller.current?.abort();
-      const abort = new AbortController();
-      controller.current = abort;
-      const id = ++counter.current;
-      setRun({ id, requests, states: requests.map(() => ({ status: 'pending' })) });
-      requests.forEach((request, index) => {
-        void speak(request, key, abort.signal)
-          .then(async (result) => ({
-            status: 'done' as const,
-            result,
-            duration: await durationOf(result, request.format),
-          }))
-          .catch((error: unknown) => ({ status: 'error' as const, error }))
-          .then((state) => {
-            if (abort.signal.aborted) return;
-            setRun((current) =>
-              current?.id === id
-                ? {
-                    ...current,
-                    states: current.states.map((old, at) => (at === index ? state : old)),
-                  }
-                : current,
-            );
-          });
-      });
-    },
-    [key],
-  );
+  const start = useCallback((requests: SpeechRequest[]) => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    const id = ++counter.current;
+    setRun({ id, requests, states: requests.map(() => ({ status: 'pending' })) });
+    requests.forEach((request, index) => {
+      void speak(request, abort.signal)
+        .then(async (result) => ({
+          status: 'done' as const,
+          result,
+          duration: await durationOf(result, request.format),
+        }))
+        .catch((error: unknown) => ({ status: 'error' as const, error }))
+        .then((state) => {
+          if (abort.signal.aborted) return;
+          setRun((current) =>
+            current?.id === id
+              ? {
+                  ...current,
+                  states: current.states.map((old, at) => (at === index ? state : old)),
+                }
+              : current,
+          );
+        });
+    });
+  }, []);
 
   return { run, start };
 }

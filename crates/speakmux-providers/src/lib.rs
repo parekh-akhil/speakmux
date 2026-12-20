@@ -6,8 +6,10 @@
 //! URL and options; one that does not, such as [`deepgram`] and [`gemini`],
 //! has code of its own. What every HTTP adapter shares lives in file modules
 //! beside them. The [`registry`] builds a provider from the `kind` of a
-//! configuration entry.
+//! configuration entry, and [`check`] says what is wrong with a configuration
+//! file.
 
+pub mod check;
 pub mod deepgram;
 pub mod gemini;
 pub mod groq;

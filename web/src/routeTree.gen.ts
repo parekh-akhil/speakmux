@@ -10,7 +10,12 @@
 
 import { Route as rootRouteImport } from './pages/__root'
 import { Route as IndexRouteImport } from './pages/index'
+import { Route as HealthCheckRouteImport } from './pages/health-check'
 import { Route as ListenRouteImport } from './pages/listen'
+import { Route as RoutesRouteImport } from './pages/routes'
+import { Route as ServicesRouteImport } from './pages/services'
+import { Route as SetupRouteImport } from './pages/setup'
+import { Route as SignInRouteImport } from './pages/sign-in'
 import { Route as SpeakRouteImport } from './pages/speak'
 
 const IndexRoute = IndexRouteImport.update({
@@ -18,9 +23,34 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HealthCheckRoute = HealthCheckRouteImport.update({
+  id: '/health-check',
+  path: '/health-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ListenRoute = ListenRouteImport.update({
   id: '/listen',
   path: '/listen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoutesRoute = RoutesRouteImport.update({
+  id: '/routes',
+  path: '/routes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesRoute = ServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpeakRoute = SpeakRouteImport.update({
@@ -31,31 +61,76 @@ const SpeakRoute = SpeakRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
+  '/routes': typeof RoutesRoute
+  '/services': typeof ServicesRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
+  '/routes': typeof RoutesRoute
+  '/services': typeof ServicesRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/health-check': typeof HealthCheckRoute
   '/listen': typeof ListenRoute
+  '/routes': typeof RoutesRoute
+  '/services': typeof ServicesRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/listen' | '/speak'
+  fullPaths:
+    | '/'
+    | '/health-check'
+    | '/listen'
+    | '/routes'
+    | '/services'
+    | '/setup'
+    | '/sign-in'
+    | '/speak'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/listen' | '/speak'
-  id: '__root__' | '/' | '/listen' | '/speak'
+  to:
+    | '/'
+    | '/health-check'
+    | '/listen'
+    | '/routes'
+    | '/services'
+    | '/setup'
+    | '/sign-in'
+    | '/speak'
+  id:
+    | '__root__'
+    | '/'
+    | '/health-check'
+    | '/listen'
+    | '/routes'
+    | '/services'
+    | '/setup'
+    | '/sign-in'
+    | '/speak'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  HealthCheckRoute: typeof HealthCheckRoute
   ListenRoute: typeof ListenRoute
+  RoutesRoute: typeof RoutesRoute
+  ServicesRoute: typeof ServicesRoute
+  SetupRoute: typeof SetupRoute
+  SignInRoute: typeof SignInRoute
   SpeakRoute: typeof SpeakRoute
 }
 
@@ -68,11 +143,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/health-check': {
+      id: '/health-check'
+      path: '/health-check'
+      fullPath: '/health-check'
+      preLoaderRoute: typeof HealthCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/listen': {
       id: '/listen'
       path: '/listen'
       fullPath: '/listen'
       preLoaderRoute: typeof ListenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/routes': {
+      id: '/routes'
+      path: '/routes'
+      fullPath: '/routes'
+      preLoaderRoute: typeof RoutesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/speak': {
@@ -87,7 +197,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  HealthCheckRoute: HealthCheckRoute,
   ListenRoute: ListenRoute,
+  RoutesRoute: RoutesRoute,
+  ServicesRoute: ServicesRoute,
+  SetupRoute: SetupRoute,
+  SignInRoute: SignInRoute,
   SpeakRoute: SpeakRoute,
 }
 export const routeTree = rootRouteImport

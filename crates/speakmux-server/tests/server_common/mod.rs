@@ -131,3 +131,59 @@ pub async fn error_answer(response: reqwest::Response, status: u16, code: &str) 
     assert_eq!(body.as_object().map(serde_json::Map::len), Some(1));
     body
 }
+
+/// A server with the admin API, its store in a folder of its own and its
+/// configuration written to `config.toml` there.
+pub struct WithAdmin {
+    pub server: Running,
+    /// The setup code, while no admin password is set.
+    pub code: Option<String>,
+    /// The configuration file the server was started from.
+    pub config: std::path::PathBuf,
+    /// The folder of the store and the file; it lives as long as this.
+    pub folder: tempfile::TempDir,
+}
+
+impl WithAdmin {
+    /// The server of `text`, with `env`, the admin API and a new store.
+    pub async fn start(text: &str, env: &BTreeMap<String, String>) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let config = folder.path().join("config.toml");
+        std::fs::write(&config, text).unwrap();
+        let store = speakmux_store::Store::open(&folder.path().join("speakmux.db")).unwrap();
+        let file = ConfigFile {
+            text,
+            name: "config.toml",
+        };
+        let checked = speakmux_server::check(file, env).unwrap();
+        let allow_remote = checked.config().admin.allow_remote;
+        let opened =
+            speakmux_server::admin::Admin::open(store, allow_remote, Some(config.clone())).unwrap();
+        let state = checked.with_admin(opened.admin).ready().await.unwrap();
+        let server = Running::serve(&state, app(state.clone())).await;
+        Self {
+            server,
+            code: opened.setup_code,
+            config,
+            folder,
+        }
+    }
+
+    pub fn url(&self, path: &str) -> String {
+        self.server.url(&format!("/admin/api{path}"))
+    }
+}
+
+/// A client that keeps cookies, as a browser does, and sends what the
+/// gateway's own page sends with a change.
+pub fn browser() -> reqwest::Client {
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert("x-speakmux-request", "1".parse().unwrap());
+    headers.insert("sec-fetch-site", "same-origin".parse().unwrap());
+    reqwest::Client::builder()
+        .cookie_store(true)
+        .default_headers(headers)
+        .no_proxy()
+        .build()
+        .unwrap()
+}

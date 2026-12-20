@@ -33,8 +33,12 @@ npm run dev
 ```
 
 The dev server sends `/v1` and `/health` to a gateway at `http://127.0.0.1:8080`, or at the address
-in `SPEAKMUX_URL`. Run that gateway with authentication off, or paste a gateway key when the page
-asks for one. The page keeps the key in memory only, never in storage.
+in `SPEAKMUX_URL`. The page signs in to that gateway with its admin password, the same as when the
+gateway serves it; the session cookie is the gateway's.
+
+The page talks to the admin API, described in `src/api/openapi.json`. After a change to the API, run
+`cargo xtask gen-api` at the root, then `npm run gen:api` here, which writes the types in
+`src/api/admin.d.ts`.
 
 ## Scripts
 
@@ -84,9 +88,10 @@ of these, then runs the end-to-end tests.
   test. Focus moves to the heading of a new page, and a skip link leads past the menu.
 - **Safe to serve.** The gateway sends a strict Content Security Policy with no inline script; the
   only inline style allowed is React Aria's one rule, by its hash. The page sets no
-  `dangerouslySetInnerHTML`, and ESLint forbids it and `eval`. The gateway key lives in memory, is
-  sent only in the `Authorization` header, and never goes in a URL or in storage. An end-to-end test
-  fails on any console error or blocked resource.
+  `dangerouslySetInnerHTML`, and ESLint forbids it and `eval`. The page holds no secret: it is
+  signed in by an `HttpOnly`, `SameSite=Strict` cookie that its script cannot read, and every change
+  it asks for carries a header that a page of another site cannot set. An end-to-end test fails on
+  any console error or blocked resource.
 - **Fast.** Each page is its own chunk, loaded when it is opened. The first page script is held under
   150 kB and each page under 60 kB, Brotli compressed. Fonts are self-hosted, only the subsets used
   (Latin, Devanagari, Gujarati), and assets are cached for a year by their hashed names.
@@ -99,7 +104,10 @@ of these, then runs the end-to-end tests.
 ## End-to-end tests
 
 The tests run the real gateway binary, with this page built in, in front of a small fake provider
-(`e2e/fake-provider.mjs`), so no test needs a key or calls a real service. Build both first:
+(`e2e/fake-provider.mjs`), so no test needs a key or calls a real service. Each run starts the
+gateway with a fresh store (`e2e/speakmux.db`, not committed) and a known admin password, set with
+`speakmux admin reset-password`; the project `admin-session` signs in once and the other tests start
+from its cookie. Build both first:
 
 ```sh
 npm run build

@@ -13,6 +13,9 @@ pub const MAX_NAME_LENGTH: usize = 64;
 /// name can still be a valid one; it is only not shown.
 pub const MAX_SHOWN_NAME_LENGTH: usize = 32;
 
+/// The longest `display_name`, in characters.
+pub const MAX_DISPLAY_NAME_LENGTH: usize = 60;
+
 /// The most characters one part of a model between `/` may have for the
 /// model to be repeated in a message.
 const MAX_SHOWN_PART_LENGTH: usize = 64;
@@ -179,6 +182,19 @@ pub(super) fn is_model(text: &str) -> bool {
         && text.split('/').all(|part| !part.is_empty())
 }
 
+/// Whether `text` may be a `display_name`: 1 to [`MAX_DISPLAY_NAME_LENGTH`]
+/// characters, not only whitespace, with no control character and no
+/// invisible format character other than the zero-width joiner and
+/// non-joiner, which Devanagari and Gujarati need to write some letters.
+pub(super) fn is_display_name(text: &str) -> bool {
+    let joiner = |character: char| matches!(character, '\u{200C}' | '\u{200D}');
+    let hidden =
+        |character: char| character.is_control() || (is_format(character) && !joiner(character));
+    !text.trim().is_empty()
+        && text.chars().count() <= MAX_DISPLAY_NAME_LENGTH
+        && !text.chars().any(hidden)
+}
+
 /// Whether `text` can be a voice: 1 to [`MAX_VOICE_LENGTH`] characters, at
 /// least one of them not whitespace, none a control character or an
 /// invisible format character (see [`is_format`]). Whitespace between other
@@ -277,4 +293,22 @@ pub(super) fn quoted<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
         .map(|name| format!("`{name}`"))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// A `display_name`, when it follows the rule of [`is_display_name`]. The
+/// finding does not repeat what is written.
+pub(super) fn display_name(raw: Option<&Spanned<String>>, out: &mut Findings) -> Option<String> {
+    let raw = raw?;
+    if is_display_name(raw.get_ref()) {
+        return Some(raw.get_ref().clone());
+    }
+    out.push(
+        raw.span().start,
+        ConfigErrorKind::InvalidDisplayName,
+        format!(
+            "`display_name` must have 1 to {MAX_DISPLAY_NAME_LENGTH} characters, not only \
+             spaces, and no control or invisible characters; what is written here is not shown"
+        ),
+    );
+    None
 }

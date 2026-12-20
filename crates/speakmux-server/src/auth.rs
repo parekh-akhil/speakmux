@@ -39,6 +39,7 @@ use speakmux_core::config::{ConfigError, SecretRef, SecretSource};
 use speakmux_core::speech::Credential;
 use subtle::{Choice, ConstantTimeEq};
 
+use crate::admin::is_admin_path;
 use crate::app::HEALTH;
 use crate::body::unread;
 use crate::error::{ApiError, Code};
@@ -152,7 +153,7 @@ pub(crate) async fn require_key(
     request: Request,
     next: Next,
 ) -> Response {
-    if request.uri().path() == HEALTH || is_page(&request) {
+    if request.uri().path() == HEALTH || is_page(&request) || is_admin_path(request.uri().path()) {
         return next.run(request).await;
     }
     let mut values = request.headers().get_all(header::AUTHORIZATION).iter();

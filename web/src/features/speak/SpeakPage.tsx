@@ -7,8 +7,7 @@ import { useId, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, Volume2, X } from 'lucide-react';
 import { Form } from 'react-aria-components';
-import { needsKey, type SpeechRequest } from '../../api/gateway';
-import { useGatewayKey } from '../../api/key';
+import type { SpeechRequest } from '../../api/gateway';
 import { useModels } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
 import { count } from '../../i18n/format';
@@ -23,7 +22,6 @@ import { Select } from '../../ui/Select';
 import { Skeleton } from '../../ui/Skeleton';
 import { Spinner } from '../../ui/Spinner';
 import { Switch } from '../../ui/Switch';
-import { KeyPrompt } from '../shared/KeyPrompt';
 import { RequestError } from '../shared/RequestError';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { SAMPLES } from './samples';
@@ -43,26 +41,16 @@ const MAX_CHOICES = 3;
 export function SpeakPage() {
   const { t, i18n } = useLingui();
   useTitle(t`Speak`);
-  const { key } = useGatewayKey();
   const models = useModels('tts');
   const [text, setText] = useState(SAMPLES[0]?.text ?? '');
   const [compare, setCompare] = useState(false);
   const [choices, setChoices] = useState<Choice[]>([{ id: 1, model: null, voice: '' }]);
   const [options, setOptions] = useState<Options>(DEFAULT_OPTIONS);
-  const { run, start } = useSpeakRun(key);
+  const { run, start } = useSpeakRun();
   const textLang = languageOfText(text) ?? undefined;
   const statusId = useId();
 
   const fallback = models.data ? defaultModel(models.data) : null;
-
-  if (models.isError && needsKey(models.error)) {
-    return (
-      <>
-        <Header />
-        <KeyPrompt rejected={key !== null} />
-      </>
-    );
-  }
 
   const shown = (compare ? choices : choices.slice(0, 1)).map((choice) => ({
     ...choice,

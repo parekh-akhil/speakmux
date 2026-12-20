@@ -1,11 +1,8 @@
 /**
- * The server data the pages read, through TanStack Query. Each query is keyed
- * by whether a gateway key is set, never by the key itself, so the key does
- * not end up in the query cache's keys.
+ * The server data the pages read, through TanStack Query.
  */
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { health, listModels, listVoices } from './gateway';
-import { useGatewayKey } from './key';
 
 /** How often the page checks that the gateway still answers. */
 const HEALTH_INTERVAL_MS = 10_000;
@@ -21,29 +18,25 @@ export function useHealth() {
   });
 }
 
-function modelsOptions(key: string | null) {
-  return queryOptions({
-    queryKey: ['models', key !== null],
-    queryFn: ({ signal }) => listModels(key, signal),
-    staleTime: 60_000,
-  });
-}
+const modelsOptions = queryOptions({
+  queryKey: ['models'],
+  queryFn: ({ signal }) => listModels(signal),
+  staleTime: 60_000,
+});
 
 /** The models of one kind, routes first. */
 export function useModels(kind: 'stt' | 'tts') {
-  const { key } = useGatewayKey();
   return useQuery({
-    ...modelsOptions(key),
+    ...modelsOptions,
     select: (models) => models.filter((model) => model.kinds.includes(kind)),
   });
 }
 
 /** The voices of a text-to-speech model, when one is chosen. */
 export function useVoices(model: string | null) {
-  const { key } = useGatewayKey();
   return useQuery({
-    queryKey: ['voices', model, key !== null],
-    queryFn: ({ signal }) => listVoices(model ?? '', key, signal),
+    queryKey: ['voices', model],
+    queryFn: ({ signal }) => listVoices(model ?? '', signal),
     enabled: model !== null && model !== '',
     staleTime: 60_000,
   });

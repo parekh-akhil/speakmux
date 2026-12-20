@@ -2,6 +2,7 @@
 # gateway sections, overrides on one chain and the gateway's own settings.
 
 [providers.groq]
+display_name = "Groq"
 credentials = ["env:SPEAKMUX_CHECK_FIXTURE_KEY_1", "env:SPEAKMUX_CHECK_FIXTURE_KEY_2"]
 strategy = "round_robin"
 
@@ -20,6 +21,7 @@ quota_cooldown_ms = 45000
 
 [chains.default-stt]
 kind = "stt"
+display_name = "Everyday listening"
 deadline_ms = 20000
 
 [[chains.default-stt.steps]]

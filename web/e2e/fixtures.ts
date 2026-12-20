@@ -9,18 +9,28 @@ import { test as base, expect, type Page } from '@playwright/test';
 interface Fixtures {
   /** Runs axe on the page as it is now. */
   checkA11y: () => Promise<void>;
+  /**
+   * The answer statuses a test expects, such as 401 for a wrong password:
+   * browsers log each failed answer as an error, and these are not one.
+   */
+  expectedStatuses: number[];
 }
 
 export const test = base.extend<Fixtures>({
-  page: async ({ page }, use) => {
+  expectedStatuses: [[], { option: true }],
+  page: async ({ page, expectedStatuses }, use) => {
     const problems: string[] = [];
     await page.addInitScript(() => {
       document.addEventListener('securitypolicyviolation', (event) => {
         console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`);
       });
     });
+    const expected = expectedStatuses.map((status) => `status of ${status}`);
     page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(message.text());
+      if (message.type() !== 'error') return;
+      const text = message.text();
+      if (expected.some((status) => text.includes(status))) return;
+      problems.push(text);
     });
     page.on('pageerror', (error) => problems.push(error.message));
     await use(page);

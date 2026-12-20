@@ -80,7 +80,10 @@ const CHECK_AGAIN: &str = "no-cache";
 pub fn is_page(request: &Request) -> bool {
     let path = request.uri().path();
     let readable = matches!(*request.method(), Method::GET | Method::HEAD);
-    let api = path == HEALTH || path == "/v1" || path.starts_with("/v1/");
+    let api = path == HEALTH
+        || path == "/v1"
+        || path.starts_with("/v1/")
+        || crate::admin::is_admin_path(path);
     readable
         && !api
         && (path == "/" || files::find(path).is_some() || wants_html(request.headers()))

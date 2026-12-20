@@ -10,11 +10,12 @@ if (rootElement === null) {
   throw new Error('Missing #root element in index.html');
 }
 
-const router = makeRouter();
+const queryClient = makeQueryClient();
+const router = makeRouter(queryClient);
 
 createRoot(rootElement).render(
   <StrictMode>
-    <Providers client={makeQueryClient()}>
+    <Providers client={queryClient}>
       <RouterProvider router={router} />
     </Providers>
   </StrictMode>,

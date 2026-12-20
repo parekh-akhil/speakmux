@@ -1,0 +1,162 @@
+//! The admin API of the web page, under `/admin/api/`: setup, sign-in and
+//! sign-out (module `auth`), what the page shows of the running gateway
+//! (module `read`), and the playground, which runs Speak and Listen for a
+//! signed-in admin: the same handlers as `/v1/audio/speech`,
+//! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
+//! `/admin/api/playground/`.
+//!
+//! # Who may call it
+//!
+//! Every request passes the guard (module `guard`) first. Without `allow_remote` in
+//! `[admin]`, a request whose peer is not a loopback address gets 403
+//! `admin_not_local`, whatever `listen` is. A request that changes
+//! something (any method but `GET` and `HEAD`) must carry
+//! `X-Speakmux-Request: 1` and come from the gateway's own page
+//! (`Sec-Fetch-Site: same-origin`, or an `Origin` that names the host it
+//! was sent to); otherwise 403 `forbidden_origin`, and nothing changes.
+//! Every endpoint but the session's state, setup and sign-in needs a
+//! running session: 401 `not_signed_in` otherwise. The gateway keys of
+//! `[server.auth]` play no part: the admin signs in with the admin
+//! password, and the browser never holds a gateway key.
+//!
+//! The answers are JSON; an error is in the OpenAI shape with a code of
+//! the admin API ([`AdminError`]). [`openapi`] describes every JSON
+//! endpoint.
+
+mod auth;
+mod error;
+mod guard;
+pub mod password;
+mod read;
+mod secret;
+mod session;
+mod slow;
+mod state;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::middleware;
+use axum::routing::{get, post};
+use utoipa::OpenApi;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+pub use error::AdminError;
+pub use guard::REQUEST_HEADER;
+pub use password::{MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS};
+pub use session::COOKIE;
+pub use state::{Admin, Opened, SESSION_LIMITS, SETUP_CODE_LIFETIME, setup_link};
+
+use crate::app::AppState;
+use crate::body::{read_whole, set_aside};
+use crate::models;
+use crate::stt::transcriptions;
+use crate::tts::speech;
+use crate::voices::voices;
+
+/// Where the admin API is.
+pub const ADMIN_API: &str = "/admin/api";
+
+/// The playground's text-to-speech endpoint, under [`ADMIN_API`].
+pub const PLAYGROUND_SPEECH: &str = "/playground/speech";
+
+/// The playground's speech-to-text endpoint, under [`ADMIN_API`].
+pub const PLAYGROUND_TRANSCRIPTIONS: &str = "/playground/transcriptions";
+
+/// The playground's list of models, under [`ADMIN_API`]: `GET /v1/models`.
+pub const PLAYGROUND_MODELS: &str = "/playground/models";
+
+/// The playground's list of voices, under [`ADMIN_API`]: `GET
+/// /v1/audio/voices`.
+pub const PLAYGROUND_VOICES: &str = "/playground/voices";
+
+/// The description of the admin API as a whole.
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "speakmux admin API",
+        description = "The API of the web page of a speakmux gateway. Every request must come \
+                       from the gateway's own page; every change carries `X-Speakmux-Request: 1`. \
+                       Errors are in the OpenAI shape, `{\"error\": {\"message\", \"type\", \
+                       \"param\", \"code\"}}`.",
+        license(name = "Apache-2.0")
+    ),
+    tags(
+        (name = "session", description = "Setup, sign-in and sign-out"),
+        (name = "gateway", description = "What the page shows of the running gateway"),
+    )
+)]
+struct AdminApi;
+
+/// The routes of the admin API and its description, before the state is
+/// given.
+fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
+    let open: OpenApiRouter<AppState> = OpenApiRouter::new()
+        .routes(routes!(auth::session_state))
+        .routes(routes!(auth::set_up))
+        .routes(routes!(auth::sign_in))
+        .routes(routes!(auth::sign_out));
+    let signed_in: OpenApiRouter<AppState> = OpenApiRouter::new()
+        .routes(routes!(read::status))
+        .routes(routes!(read::services))
+        .routes(routes!(read::routes))
+        .routes(routes!(read::health))
+        .routes(routes!(read::problems));
+    let (open, mut api) = OpenApiRouter::with_openapi(AdminApi::openapi())
+        .nest(ADMIN_API, open)
+        .split_for_parts();
+    let (signed_in, more) = OpenApiRouter::new()
+        .nest(ADMIN_API, signed_in)
+        .split_for_parts();
+    api.merge(more);
+    (open, api, signed_in)
+}
+
+/// The description of the admin API, as OpenAPI 3.1. `cargo xtask gen-api`
+/// writes it to `web/src/api/openapi.json`, from which the page's types
+/// are generated.
+#[must_use]
+pub fn openapi() -> utoipa::openapi::OpenApi {
+    parts().1
+}
+
+/// The routes of the admin API for `state`, with their checks. Empty when
+/// `state` has no admin API.
+pub(crate) fn router(state: &AppState) -> Router<AppState> {
+    if state.admin().is_none() {
+        return Router::new();
+    }
+    let (open, _, signed_in) = parts();
+    let playground = Router::new()
+        .route(
+            &format!("{ADMIN_API}{PLAYGROUND_TRANSCRIPTIONS}"),
+            post(transcriptions),
+        )
+        .route(&format!("{ADMIN_API}{PLAYGROUND_SPEECH}"), post(speech))
+        .route_layer(DefaultBodyLimit::max(state.max_body()))
+        .route_layer(middleware::from_fn_with_state(state.clone(), read_whole));
+    let lists = Router::new()
+        .route(
+            &format!("{ADMIN_API}{PLAYGROUND_MODELS}"),
+            get(models::list),
+        )
+        .route(&format!("{ADMIN_API}{PLAYGROUND_VOICES}"), get(voices))
+        .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
+    let signed_in =
+        signed_in
+            .merge(playground)
+            .merge(lists)
+            .route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                guard::signed_in,
+            ));
+    open.merge(signed_in)
+        .route_layer(middleware::from_fn_with_state(state.clone(), guard::guard))
+}
+
+/// Whether `path` is a path of the admin API.
+#[must_use]
+pub fn is_admin_path(path: &str) -> bool {
+    path.strip_prefix(ADMIN_API)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}

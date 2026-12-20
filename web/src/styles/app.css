@@ -144,6 +144,21 @@
     --area-soft: var(--sm-listen-soft);
     --area-ink: var(--sm-listen-ink);
   }
+  .area-services {
+    --area: var(--sm-services);
+    --area-soft: var(--sm-services-soft);
+    --area-ink: var(--sm-services-ink);
+  }
+  .area-routes {
+    --area: var(--sm-routes);
+    --area-soft: var(--sm-routes-soft);
+    --area-ink: var(--sm-routes-ink);
+  }
+  .area-health {
+    --area: var(--sm-health);
+    --area-soft: var(--sm-health-soft);
+    --area-ink: var(--sm-health-ink);
+  }
   .service-groq {
     --service: var(--sm-groq);
     --service-soft: var(--sm-groq-soft);

@@ -35,6 +35,12 @@ pub enum Command {
     },
     /// Build the web page into web/dist, for the gateway to embed (needs Node.js and npm).
     Web,
+    /// Write web/src/api/openapi.json, the description of the admin API.
+    GenApi {
+        /// Fail instead of writing when the file is not up to date.
+        #[arg(long)]
+        check: bool,
+    },
 }
 
 /// The repository this xtask was built from: the parent of the `xtask` crate.
@@ -82,6 +88,7 @@ where
     let result = match command {
         Command::CheckManifests => check_manifests(repo_root, out, load_tests),
         Command::GenProviders { check } => gen_providers(repo_root, check, out, err),
+        Command::GenApi { check } => gen_api(repo_root, check, err),
         Command::Web => crate::web::build(repo_root, out, err).or_else(|error| {
             writeln!(err, "npm could not be started: {error}")?;
             Ok(false)
@@ -146,6 +153,21 @@ fn gen_providers(
             print_findings(repo_root, &findings, out)?;
             Ok(false)
         }
+        Err(error) => {
+            writeln!(err, "{error}")?;
+            Ok(false)
+        }
+    }
+}
+
+fn gen_api(repo_root: &Path, check: bool, err: &mut impl Write) -> io::Result<bool> {
+    let result = if check {
+        crate::gen_api::check_fresh(repo_root)
+    } else {
+        crate::gen_api::write(repo_root)
+    };
+    match result {
+        Ok(()) => Ok(true),
         Err(error) => {
             writeln!(err, "{error}")?;
             Ok(false)

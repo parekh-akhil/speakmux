@@ -5,10 +5,14 @@
 
 use std::future::Future;
 use std::io;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
+use axum::extract::ConnectInfo;
+use hyper::Request;
+use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
@@ -17,6 +21,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
 use tokio::time::Instant;
+use tower::ServiceExt;
 
 use crate::write_timeout::WriteTimeout;
 
@@ -92,8 +97,9 @@ pub async fn run(
                 slot = Some(acquired);
             }
             accepted = listener.accept(), if slot.is_some() && !paused => match accepted {
-                Ok((stream, _)) => {
-                    let served = connection(stream, router.clone(), limits, stopping.clone());
+                Ok((stream, peer)) => {
+                    let router = router.clone();
+                    let served = connection(stream, peer, router, limits, stopping.clone());
                     let held = slot.take();
                     connections.spawn(async move {
                         served.await;
@@ -146,11 +152,14 @@ struct Limits {
     write: Duration,
 }
 
-/// Serves the connection `stream` until it closes, or until `stopping`
-/// turns true: then the request in progress is answered and the connection
-/// closed.
+/// Serves the connection `stream` from `peer` until it closes, or until
+/// `stopping` turns true: then the request in progress is answered and the
+/// connection closed. Each request carries the peer's address as a
+/// [`ConnectInfo`], for the checks that depend on where a request comes
+/// from.
 async fn connection(
     stream: TcpStream,
+    peer: SocketAddr,
     router: Router,
     limits: Limits,
     mut stopping: watch::Receiver<bool>,
@@ -160,6 +169,10 @@ async fn connection(
         .timer(TokioTimer::new())
         .max_header_size(MAX_HEADER_BYTES)
         .header_read_timeout(limits.header_read);
+    let router = router.map_request(move |mut request: Request<Incoming>| {
+        request.extensions_mut().insert(ConnectInfo(peer));
+        request
+    });
     let service = TowerToHyperService::new(router);
     let stream = TokioIo::new(WriteTimeout::new(stream, limits.write));
     let served = builder.serve_connection(stream, service);

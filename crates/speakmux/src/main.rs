@@ -1,8 +1,10 @@
 //! The `speakmux` command line.
 
+mod admin;
 mod check_config;
 mod report;
 mod serve;
+mod store;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -72,11 +74,32 @@ enum Command {
         #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
         config: PathBuf,
     },
+    /// Manage the admin of the web page
+    #[command(subcommand)]
+    Admin(AdminCommand),
+}
+
+#[derive(Subcommand)]
+enum AdminCommand {
+    /// Set a new admin password, read from standard input
+    ///
+    /// The first line of standard input is the new password: 12 to 256
+    /// characters, not one that people try first. Its hash is stored in
+    /// the store of the configuration file (`[store] path`), and every
+    /// session of the web page is signed out. Use it when the password is
+    /// lost; a running gateway takes the new one at the next sign-in.
+    ResetPassword {
+        /// The configuration file. A relative path starts at the current
+        /// directory
+        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
+        config: PathBuf,
+    },
 }
 
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::CheckConfig { config } => check_config::run(&config),
         Command::Serve { config } => serve::run(&config),
+        Command::Admin(AdminCommand::ResetPassword { config }) => admin::reset_password(&config),
     }
 }

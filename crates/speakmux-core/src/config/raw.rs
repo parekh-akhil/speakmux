@@ -61,6 +61,8 @@ pub(super) struct RawConfig {
     pub latency: RawLatency,
     pub server: RawServer,
     pub chunking: RawChunking,
+    pub admin: RawAdmin,
+    pub store: RawStore,
     pub voices: RawVoices,
     pub language: RawLanguage,
 }
@@ -75,6 +77,7 @@ pub(super) struct RawProvider {
     pub strategy: Option<Spanned<String>>,
     pub stt_models: Option<Vec<Spanned<String>>>,
     pub tts_models: Option<Vec<Spanned<String>>>,
+    pub display_name: Option<Spanned<String>>,
 }
 
 impl RawProvider {
@@ -92,6 +95,7 @@ impl RawProvider {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawChain {
     pub kind: Option<Spanned<String>>,
+    pub display_name: Option<Spanned<String>>,
     pub deadline_ms: Option<Spanned<Whole>>,
     pub steps: Vec<Spanned<RawStep>>,
     pub retry: RawRetry,
@@ -186,6 +190,20 @@ pub(super) struct RawAuth {
 pub(super) struct RawChunking {
     pub enabled: Option<bool>,
     pub max_pieces: Option<Spanned<Whole>>,
+}
+
+/// `[admin]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawAdmin {
+    pub allow_remote: Option<bool>,
+}
+
+/// `[store]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawStore {
+    pub path: Option<Spanned<String>>,
 }
 
 /// `[voices]`.
