@@ -74,3 +74,41 @@ export function fromNow(unixSeconds: number, nowSeconds: number): string {
   if (Math.abs(left) < 3600) return format.format(Math.round(left / 60), 'minute');
   return format.format(Math.round(left / 3600), 'hour');
 }
+
+/**
+ * An amount in US dollars. A small amount keeps three significant digits,
+ * such as "$0.000792", so that it never reads as zero.
+ */
+export function dollars(value: number): string {
+  const small = value > 0 && value < 0.01;
+  return new Intl.NumberFormat(i18n.locale, {
+    style: 'currency',
+    currency: 'USD',
+    ...(small
+      ? { maximumSignificantDigits: 3 }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  }).format(value);
+}
+
+/** A date written `YYYY-MM-DD`, in the language's way, such as "11 Dec 2026". */
+export function day(isoDate: string): string {
+  const [year, month, date] = isoDate.split('-').map(Number);
+  if (!year || !month || !date) return isoDate;
+  return new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, date)),
+  );
+}
+
+/** A moment in seconds since 1970, as its date and time of day. */
+export function moment(unixSeconds: number): string {
+  return new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(unixSeconds * 1000),
+  );
+}
+
+/** A day that starts at `unixSeconds`, as a short date such as "Dec 19". */
+export function shortDay(unixSeconds: number): string {
+  return new Intl.DateTimeFormat(i18n.locale, { month: 'short', day: 'numeric' }).format(
+    new Date(unixSeconds * 1000),
+  );
+}

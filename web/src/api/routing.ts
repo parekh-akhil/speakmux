@@ -27,6 +27,26 @@ export interface Routing {
   more: number;
   /** Fields of the request the provider could not use. */
   ignored: string[];
+  /** The estimated cost, which only the playground's answers carry. */
+  cost: Cost | null;
+}
+
+/** An estimated cost, from the published price of the model that answered. */
+export interface Cost {
+  /** In US dollars. */
+  usd: number;
+  /** The date the price was read, as `YYYY-MM-DD`. */
+  asOf: string;
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Reads the cost headers of a playground answer. */
+function parseCost(headers: Headers): Cost | null {
+  const usd = Number(headers.get('x-speakmux-cost-usd') ?? Number.NaN);
+  const asOf = headers.get('x-speakmux-price-as-of') ?? '';
+  if (!Number.isFinite(usd) || usd < 0 || !DATE.test(asOf)) return null;
+  return { usd, asOf };
 }
 
 const MORE = /^\+(\d+) more$/;
@@ -80,5 +100,6 @@ export function parseRouting(headers: Headers): Routing {
             .split(',')
             .map((field) => field.trim())
             .filter(Boolean),
+    cost: parseCost(headers),
   };
 }

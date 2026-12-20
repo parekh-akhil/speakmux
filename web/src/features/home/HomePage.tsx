@@ -1,13 +1,21 @@
 /**
  * Home: whether the gateway runs and whether anything needs a look, the
- * setup steps still left, the way to try it, and how to connect an app.
- * Today's numbers join when the gateway records them (stage 4c).
+ * setup steps still left, today's numbers, the way to try it, and how to
+ * connect an app.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, CircleCheck, Circle, House, Mic, Volume2 } from 'lucide-react';
-import { healthQuery, problemsQuery, statusQuery, type Status, useSignedIn } from '../../api/admin';
+import {
+  healthQuery,
+  problemsQuery,
+  statusQuery,
+  todayQuery,
+  type Status,
+  useSignedIn,
+} from '../../api/admin';
+import { count, dollars, percent } from '../../i18n/format';
 import { useHealth } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
 import { CodeBlock } from '../../ui/CodeBlock';
@@ -46,6 +54,7 @@ export function HomePage() {
 
       {health.data === false ? null : <NeedsALook />}
       {status.data ? <Checklist status={status.data} /> : null}
+      <Today />
 
       <div className="grid gap-6 tablet:grid-cols-2">
         <TryCard
@@ -144,6 +153,52 @@ function NeedsALook() {
         <Trans>Some services are resting after failing.</Trans>
       )}
     </Notice>
+  );
+}
+
+/** Today's requests, failures and cost, once there is a request today. */
+function Today() {
+  const signedIn = useSignedIn();
+  const today = useQuery({ ...todayQuery, enabled: signedIn });
+  const total = today.data?.total;
+  if (!total || total.requests === 0) return null;
+  return (
+    <Panel aria-labelledby="today" className="area-usage">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="today" className="m-0 text-xl">
+          <Trans>Today</Trans>
+        </h2>
+        <Link
+          to="/usage"
+          className="inline-flex min-h-11 items-center gap-2 font-semibold text-link no-underline hover:text-link-strong"
+        >
+          <Trans>Open Usage</Trans>
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      </div>
+      <dl className="m-0 grid grid-cols-3 gap-4">
+        <div className="flex flex-col">
+          <dt className="text-sm text-text-2">
+            <Trans>Requests</Trans>
+          </dt>
+          <dd className="m-0 font-heading text-2xl font-bold">{count(total.requests)}</dd>
+        </div>
+        <div className="flex flex-col">
+          <dt className="text-sm text-text-2">
+            <Trans>Failed</Trans>
+          </dt>
+          <dd className="m-0 font-heading text-2xl font-bold">
+            {percent(total.failures / total.requests)}
+          </dd>
+        </div>
+        <div className="flex flex-col">
+          <dt className="text-sm text-text-2">
+            <Trans>Estimated cost</Trans>
+          </dt>
+          <dd className="m-0 font-heading text-2xl font-bold">{dollars(total.cost_usd)}</dd>
+        </div>
+      </dl>
+    </Panel>
   );
 }
 

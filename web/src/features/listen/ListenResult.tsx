@@ -11,6 +11,7 @@ import { Disclosure } from '../../ui/Disclosure';
 import { ServiceBadge } from '../../ui/ServiceBadge';
 import { Skeleton } from '../../ui/Skeleton';
 import { RequestError } from '../shared/RequestError';
+import { CostLine } from '../shared/CostLine';
 import { WhatHappened } from '../shared/WhatHappened';
 import type { ListenState } from './useListenRun';
 
@@ -104,6 +105,7 @@ export function ListenResult({
         </Disclosure>
       ) : null}
       <WhatHappened routing={result.routing} />
+      <CostLine cost={result.routing.cost} />
     </article>
   );
 }
