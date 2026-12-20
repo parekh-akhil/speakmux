@@ -186,6 +186,7 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 - Deepgram names a voice inside its model, as `aura-2-thalia-en`. Here the model is `aura-2` and the
   voice is `thalia-en`: the gateway joins them for Deepgram. A voice of Gemini is a name such as
   `Kore`.
+
 - Without `voice` the voice is the `default_voice` of the chain that runs the request, else that of the
   chain you named. When neither has one, and for a `provider/model`, the answer is 400
   `invalid_request` with `param` `voice`. An error of any other field, or of `model`, comes before this

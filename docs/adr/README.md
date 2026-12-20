@@ -47,3 +47,4 @@ the two.
 | [0006](0006-http-server-and-public-api.md) | The HTTP server and public API: gateway keys, error answers, limits and splitting text |
 | [0007](0007-voices-and-languages.md) | Voice aliases, a default voice, language detection and checks, and a chain for each language |
 | [0008](0008-deepgram-and-gemini.md) | The Deepgram and Gemini adapters: wire forms, models, voices, prompts as terms, and what a live run sends |
+

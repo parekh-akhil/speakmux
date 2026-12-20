@@ -102,6 +102,7 @@ The SDK has no `language` field for speech: the Groq run sends it with
 SDK requires `voice` as an argument; `voice=openai.omit` leaves it out of the
 body, and `voice=None` sends `null`, which the gateway takes as not sent.
 
+
 ## Before the first run
 
 For Groq, accept the terms of both Orpheus models in the Groq console, as
