@@ -129,6 +129,9 @@ jobs:
       - name: Admin API types are up to date
         run: git diff --exit-code -- src/api/admin.d.ts
       - run: npm run size
+      # The licence of each npm package the built page ships, against the
+      # allow list of deny.toml.
+      - run: npm run licences
       - run: npm run build-storybook
 
   # The real gateway with the page built in, in front of a fake provider,

@@ -23,6 +23,7 @@
     "test:stories": "playwright test --config playwright.stories.config.ts",
     "knip": "knip",
     "size": "size-limit",
+    "licences": "node scripts/check-licences.mjs",
     "gen:api": "openapi-typescript src/api/openapi.json -o src/api/admin.d.ts"
   },
   "dependencies": {
