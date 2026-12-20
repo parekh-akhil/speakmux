@@ -5,8 +5,7 @@
 //! Nothing here holds a secret: a key is named by its variable, and a model
 //! that may be a key written in the wrong place is not shown.
 
-use std::collections::BTreeSet;
-
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -292,6 +291,15 @@ pub struct Route {
     pub fallback: bool,
     /// Whether a target that keeps failing rests for a while.
     pub health: bool,
+    /// The voice used when a request names none: an alias or a service's
+    /// own voice. Speech routes only.
+    pub default_voice: Option<String>,
+    /// The language used when a request names none and none is found in its
+    /// text. Speech routes only.
+    pub default_language: Option<String>,
+    /// The route that runs a request in each language, by language code.
+    /// Changed in the file only.
+    pub languages: BTreeMap<String, String>,
 }
 
 /// One step of a route.
@@ -336,6 +344,13 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
                 retry: effective.retry.enabled,
                 fallback: effective.fallback.enabled,
                 health: effective.health.enabled,
+                default_voice: chain.default_voice.clone(),
+                default_language: chain.default_language.clone(),
+                languages: chain
+                    .languages
+                    .iter()
+                    .map(|(code, route)| (code.to_owned(), route.clone()))
+                    .collect(),
             })
         })
         .collect();

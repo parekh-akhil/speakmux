@@ -803,6 +803,27 @@
           }
         }
       }
+    },
+    "/admin/api/voices": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The voice aliases and the language settings.",
+        "operationId": "voice_settings",
+        "responses": {
+          "200": {
+            "description": "The voice aliases and the language settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceSettings"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1096,6 +1117,81 @@
             "format": "int32",
             "description": "The HTTP status of the answer.",
             "minimum": 0
+          }
+        }
+      },
+      "AliasItem": {
+        "type": "object",
+        "description": "One voice alias: a name that stands for one voice of each service.",
+        "required": [
+          "name",
+          "voices"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the page shows, when the file gives one."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, which requests send as their voice."
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AliasVoice"
+            },
+            "description": "Its voice for each target, a service before its models."
+          }
+        }
+      },
+      "AliasVoice": {
+        "type": "object",
+        "description": "The voice of an alias for one target.",
+        "required": [
+          "target",
+          "voice",
+          "languages"
+        ],
+        "properties": {
+          "languages": {
+            "type": "object",
+            "description": "The voice for each language the file names, by language code.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": "string",
+            "description": "The target as the file writes it: `service` or `service/model`."
+          },
+          "voice": {
+            "type": "string",
+            "description": "The voice for any language without one of its own."
+          }
+        }
+      },
+      "AliasVoiceBody": {
+        "type": "object",
+        "description": "The voice of a new alias for one target.",
+        "required": [
+          "target",
+          "voice"
+        ],
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "`service` or `service/model`."
+          },
+          "voice": {
+            "type": "string",
+            "description": "The voice."
           }
         }
       },
@@ -1413,6 +1509,224 @@
                 "enum": [
                   "require_keys"
                 ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Adds a voice alias with a voice for each target.",
+            "required": [
+              "name",
+              "voices",
+              "op"
+            ],
+            "properties": {
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name the page shows."
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name: lowercase letters, digits, `_` and `-`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_alias"
+                ]
+              },
+              "voices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AliasVoiceBody"
+                },
+                "description": "Its voices, at least one."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Removes a voice alias. Refused while a route uses it as its default\nvoice.",
+            "required": [
+              "name",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The alias."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "remove_alias"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Renames a voice alias, and every route's default voice that names\nit.",
+            "required": [
+              "from",
+              "to",
+              "op"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "The alias."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "rename_alias"
+                ]
+              },
+              "to": {
+                "type": "string",
+                "description": "Its new name."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets or removes an alias's voice for one target.",
+            "required": [
+              "alias",
+              "target",
+              "op"
+            ],
+            "properties": {
+              "alias": {
+                "type": "string",
+                "description": "The alias."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "alias_voice"
+                ]
+              },
+              "target": {
+                "type": "string",
+                "description": "`service` or `service/model`."
+              },
+              "voice": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The voice, or none to remove it."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets or removes the name the page shows for an alias.",
+            "required": [
+              "alias",
+              "op"
+            ],
+            "properties": {
+              "alias": {
+                "type": "string",
+                "description": "The alias."
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name, or none to remove it."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "alias_display_name"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets or removes a speech route's default voice.",
+            "required": [
+              "route",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "route_voice"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              },
+              "voice": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "An alias or a service's own voice, or none to remove it."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets or removes a speech route's default language.",
+            "required": [
+              "route",
+              "op"
+            ],
+            "properties": {
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A language code such as `hi` or `en-GB`, or none to remove it."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "route_language"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turns a switch of `[language]` on or off.",
+            "required": [
+              "switch",
+              "on",
+              "op"
+            ],
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "On or off."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "language"
+                ]
+              },
+              "switch": {
+                "$ref": "#/components/schemas/LanguageSwitchName",
+                "description": "`detect` or `enforce`."
               }
             }
           }
@@ -1750,6 +2064,50 @@
           }
         }
       },
+      "LanguageSettings": {
+        "type": "object",
+        "description": "`[language]` and `[language.scripts]`.",
+        "required": [
+          "detect",
+          "enforce",
+          "min_share_percent",
+          "scripts"
+        ],
+        "properties": {
+          "detect": {
+            "type": "boolean",
+            "description": "Whether the language of a text to speak is found from its script."
+          },
+          "enforce": {
+            "type": "boolean",
+            "description": "Whether a model that lists its languages is held to them."
+          },
+          "min_share_percent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The least share of letters, in percent, a script needs.",
+            "minimum": 0
+          },
+          "scripts": {
+            "type": "object",
+            "description": "Each script detection looks for, with its language, by the script's\nname.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LanguageSwitchName": {
+        "type": "string",
+        "description": "A switch of `[language]`.",
+        "enum": [
+          "detect",
+          "enforce"
+        ]
+      },
       "MadeKey": {
         "type": "object",
         "description": "A key just made: the only answer that holds the key.",
@@ -1854,7 +2212,8 @@
           "steps",
           "retry",
           "fallback",
-          "health"
+          "health",
+          "languages"
         ],
         "properties": {
           "deadline_ms": {
@@ -1862,6 +2221,20 @@
             "format": "int64",
             "description": "The time one request may take over all steps, in milliseconds.",
             "minimum": 0
+          },
+          "default_language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The language used when a request names none and none is found in its\ntext. Speech routes only."
+          },
+          "default_voice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The voice used when a request names none: an alias or a service's\nown voice. Speech routes only."
           },
           "display_name": {
             "type": [
@@ -1881,6 +2254,16 @@
           "kind": {
             "type": "string",
             "description": "`stt` for speech to text, `tts` for text to speech."
+          },
+          "languages": {
+            "type": "object",
+            "description": "The route that runs a request in each language, by language code.\nChanged in the file only.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "name": {
             "type": "string",
@@ -2474,6 +2857,32 @@
           }
         }
       },
+      "VoiceSettings": {
+        "type": "object",
+        "description": "The voice and language settings of the configuration.",
+        "required": [
+          "enabled",
+          "aliases",
+          "language"
+        ],
+        "properties": {
+          "aliases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AliasItem"
+            },
+            "description": "The aliases, in the order of their names."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "`enabled` of `[voices]`: whether a voice named like an alias is\nreplaced by the alias's voice for the service."
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageSettings",
+            "description": "`[language]`."
+          }
+        }
+      },
       "WarningItem": {
         "type": "object",
         "description": "One warning about the file.",
@@ -2514,7 +2923,7 @@
     },
     {
       "name": "settings",
-      "description": "Changing the configuration: services, keys and routes, saved to the file and applied without a restart"
+      "description": "Changing the configuration: services, keys, routes, voices and languages, saved to the file and applied without a restart"
     },
     {
       "name": "access",
