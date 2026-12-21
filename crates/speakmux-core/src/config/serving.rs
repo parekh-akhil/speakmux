@@ -21,10 +21,14 @@ impl Config {
     ///   same sense is an error of kind [`ConfigErrorKind::SecretNotSet`] at
     ///   the place of the credential, naming the entry.
     ///
+    /// - the admin key of `[billing.openai]`, when the table is set and its
+    ///   variable is not set, is an error of kind
+    ///   [`ConfigErrorKind::SecretNotSet`] with no place.
+    ///
     /// A message names the variable, never a value. With authentication off
     /// no gateway key is required, whether keys are listed or not. The
     /// errors come in this order: the gateway's, then those of each entry by
-    /// its name, each in the order of its list.
+    /// its name, each in the order of its list, then the admin key's.
     ///
     /// `text` and `file_name` are the text this configuration was loaded
     /// from and the name given to `load`; they serve only to say where each
@@ -55,6 +59,15 @@ impl Config {
                     error(position, ConfigErrorKind::SecretNotSet, message)
                 },
             ));
+        }
+        if let Some(openai) = &self.billing.openai
+            && !openai.admin_key.is_set(env)
+        {
+            let message = format!(
+                "`admin_key` of `[billing.openai]`: {}",
+                openai.admin_key.missing()
+            );
+            problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
         }
         problems
     }
