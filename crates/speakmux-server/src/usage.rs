@@ -21,7 +21,9 @@ use std::time::Duration;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use speakmux_core::config::ChainKind;
+use speakmux_core::manifest::{Billed, Date, Kind};
 use speakmux_core::routing::trace::Attempt;
+use speakmux_core::speech::Tokens;
 use speakmux_providers::registry;
 use speakmux_store::Store;
 use speakmux_store::usage::{self, Entry, OK, Request};
@@ -69,6 +71,10 @@ pub(crate) struct Facts {
     pub characters: Option<u64>,
     /// The language the request named or the answer reported.
     pub language: Option<String>,
+    /// The tokens the provider that answered reported.
+    pub tokens: Option<Tokens>,
+    /// Whether the request had a prompt.
+    pub prompted: bool,
 }
 
 /// Notes `facts` on `response`, the answer of a speech request, for the
@@ -195,12 +201,24 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
         .rev()
         .find(|attempt| attempt.outcome.is_ok())
         .filter(|_| ended.status.is_success());
+    let at = unix_now();
     let price = answered.and_then(|attempt| {
         let entry = state.config().providers.get(&attempt.target.provider)?;
-        registry::price(&entry.kind, facts.side, &attempt.target.model)
+        registry::price(&entry.kind, facts.side, &attempt.target.model, utc_day(at))
     });
-    let cost_usd = price.and_then(|price| price.usd(facts.audio_seconds, facts.characters));
-    let price_as_of = cost_usd.and(price).map(|price| price.as_of.to_string());
+    let billed = Billed {
+        kind: match facts.side {
+            ChainKind::Stt => Kind::Stt,
+            ChainKind::Tts => Kind::Tts,
+        },
+        audio_seconds: facts.audio_seconds,
+        characters: facts.characters,
+        tokens: facts.tokens,
+        prompted: facts.prompted,
+    };
+    let estimate =
+        price.and_then(|price| price.estimate(&billed, state.config().usage.inr_per_usd));
+    let price_as_of = estimate.and(price).map(|price| price.as_of.to_string());
     let outcome = if ended.status.is_success() {
         OK.to_owned()
     } else {
@@ -211,7 +229,7 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
     };
     Entry {
         request: Request {
-            at: unix_now(),
+            at,
             source: if ended.playground {
                 "playground"
             } else {
@@ -229,8 +247,10 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             audio_seconds: facts.audio_seconds,
             characters: facts.characters,
             language: facts.language.clone(),
-            cost_usd,
+            cost_usd: estimate.map(|estimate| estimate.usd),
             price_as_of,
+            cost_basis: estimate.map(|estimate| estimate.basis.as_str().to_owned()),
+            inr_per_usd: estimate.and_then(|estimate| estimate.inr_per_usd),
             app_key: match &ended.app {
                 Some(App::Key(id)) => Some(*id),
                 _ => None,
@@ -280,6 +300,14 @@ pub(crate) fn side(side: ChainKind) -> &'static str {
     }
 }
 
+/// The day, in UTC, of `at`, seconds since 1970: the day a price is read
+/// for. A time past what a date can hold gives the last day.
+fn utc_day(at: u64) -> Date {
+    jiff::Timestamp::from_second(i64::try_from(at).unwrap_or(i64::MAX))
+        .map(|time| jiff::tz::Offset::UTC.to_datetime(time).date())
+        .unwrap_or(Date::MAX)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +332,8 @@ mod tests {
                 price_as_of: None,
                 app_key: None,
                 app: None,
+                cost_basis: None,
+                inr_per_usd: None,
             },
             attempts: Vec::new(),
         }

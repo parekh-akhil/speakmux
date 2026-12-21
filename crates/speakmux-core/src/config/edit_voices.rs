@@ -158,6 +158,31 @@ pub(super) fn language_switch(
     Ok(())
 }
 
+/// Writes `inr_per_usd` in `[usage]`, which is made when it is not there,
+/// as `hundredths` divided by 100; `None` removes the key, so the default
+/// applies, and leaves `[usage]` as it is.
+pub(super) fn usage_rate(
+    document: &mut DocumentMut,
+    hundredths: Option<u32>,
+) -> Result<(), EditError> {
+    match hundredths {
+        Some(hundredths) => {
+            let usage = sub_table(document, &["usage"], true)?;
+            keep_decor(
+                usage,
+                "inr_per_usd",
+                Value::from(f64::from(hundredths) / 100.0),
+            );
+        }
+        None => {
+            if let Some(usage) = existing(document, &["usage"]) {
+                usage.remove("inr_per_usd");
+            }
+        }
+    }
+    Ok(())
+}
+
 fn set_display_name(
     document: &mut DocumentMut,
     alias: &str,

@@ -261,6 +261,7 @@ Gateway settings
   [usage]
     enabled = true
     retention_days = 90
+    inr_per_usd = 92.37
   [voices]
     enabled = true
     aliases (2):

@@ -54,3 +54,57 @@ together with word timings). The fix should update the `verbose` entry of
 `crates/speakmux-providers/src/gemini/provider.toml`, the refusal in
 `gemini/stt.rs`, its tests, `docs/providers/gemini.md` and `PROVIDERS.md`
 (`cargo xtask gen-providers`).
+
+## Gnani takes clips of at most 30 seconds
+
+**What you see.** A transcription of a WAV clip longer than 30 seconds is
+refused for the `gnani` targets with `413` and the code `input_too_large`,
+before Gnani is called. A clip in another format reaches Gnani, which refuses
+it, and the client gets the same code. In a chain the gateway moves on to the
+next target.
+
+**Why.** Gnani's REST endpoint, `POST /stt/v3`, takes at most 30 seconds of
+audio a request. The gateway cannot split a clip, so it passes the limit on.
+
+**What a fix would need.** One of these:
+
+- Split a long clip at pauses, send the pieces one at a time (Gnani allows one
+  request a second and one at a time), and join their text, as the gateway
+  already joins pieces of speech. Where to cut and how to join belongs in the
+  gateway, not the adapter, so any provider with a clip limit can use it.
+- Or use Gnani's batch API, which takes longer audio, answers later and needs
+  polling, which the gateway does not do yet.
+
+## Gnani gives no timings, segments or confidence
+
+**What you see.** A transcription that asks for `verbose_json`, with word or
+segment timings or with none, is refused by the `gnani` targets with `400`
+and the code `unsupported_capability`. In a chain the gateway moves on to the
+next target. A plain transcription works, but the language Gnani found does
+not reach the client, since only `verbose_json` carries a language.
+
+**Why.** Gnani's REST endpoint answers with the text and the language it
+found, and nothing else: no word or segment timings, no confidence and no
+duration. Rather than answer with empty lists, the adapter refuses, so a
+chain can pass the request to a provider that has them.
+
+**What a fix would need.** Gnani's batch API returns segments with times. A
+fix would use it for a request with `verbose_json`, which needs the polling
+of the batch fix above. Word timings would stay refused, since neither of
+Gnani's APIs documents them.
+
+## Gnani allows one request at a time
+
+**What you see.** Two requests to the same Gnani key within a second, or at
+the same time, get a `429` for the second; the client gets `provider_quota`,
+or the next target of a chain answers.
+
+**Why.** Gnani allows one request a second and one at a time on a key
+(its limits page, read on 2026-12-21). The gateway does not pace requests
+for a provider.
+
+**What a fix would need.** A queue per credential in the gateway that holds a
+request until the one before has ended and its second is over, with a bound
+on how long a request may wait, set per provider kind. Until then, give a
+gateway that serves several clients more than one Gnani key
+(`credentials = [...]` of the entry), or put another target after Gnani.

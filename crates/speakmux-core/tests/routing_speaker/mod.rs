@@ -66,6 +66,7 @@ impl TtsProvider for Speaker {
             audio: Bytes::from(wav(self.rate, &samples(&request.input))),
             format: request.format,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 

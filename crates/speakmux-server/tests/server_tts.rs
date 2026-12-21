@@ -319,6 +319,7 @@ impl TtsProvider for Heard {
             audio: recorded_audio().into(),
             format,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 
@@ -409,6 +410,7 @@ async fn long_text_is_spoken_in_pieces_and_joined() {
         audio: recorded_audio().into(),
         format: AudioFormat::Wav,
         ignored: Vec::new(),
+        tokens: None,
     };
     let joined = join(&[piece.clone(), piece.clone(), piece]).unwrap();
     assert_eq!(response.bytes().await.unwrap(), joined.audio);

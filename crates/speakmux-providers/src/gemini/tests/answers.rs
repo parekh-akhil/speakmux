@@ -3,10 +3,12 @@
 use std::borrow::Cow;
 
 use serde_json::{Value, json};
-use speakmux_core::speech::{ErrorKind, SttDetail, SttProvider, SttRequest, Transcript, Word};
+use speakmux_core::speech::{
+    ErrorKind, SttDetail, SttProvider, SttRequest, Tokens, Transcript, Word,
+};
 use speakmux_core::testkit::replay;
 
-use super::super::interaction::outputs;
+use super::super::interaction::{Way, outputs};
 use super::{answer, interaction, json_answer, provider, stt_request, transcribed};
 
 /// What the adapter makes of `body`, asked for `detail`.
@@ -219,7 +221,7 @@ fn strings_without_escapes_are_borrowed_from_the_answer() {
     ]))
     .to_string();
 
-    let parts = outputs(200, body.as_bytes()).unwrap();
+    let parts = outputs(200, body.as_bytes(), Way::Speech).unwrap().parts;
 
     let data = &parts[0].data.as_ref().unwrap().0;
     assert!(matches!(data, Cow::Borrowed("UklGRg==")), "{data:?}");
@@ -229,5 +231,107 @@ fn strings_without_escapes_are_borrowed_from_the_answer() {
     assert!(
         matches!(escaped, Cow::Owned(text) if text == "line\nbreak"),
         "{escaped:?}"
+    );
+}
+
+/// The tokens of `usage` are read by modality: audio read for a
+/// transcription, audio written for speech, as Google's recorded answers of
+/// 2026-12-20 give them.
+#[test]
+fn the_usage_gives_the_tokens_by_modality() {
+    let mut body = interaction(&json!([{ "type": "text", "text": "Hello" }]));
+    body["usage"] = json!({
+        "total_tokens": 118,
+        "total_input_tokens": 110,
+        "input_tokens_by_modality": [
+            { "modality": "audio", "tokens": 109 },
+            { "modality": "text", "tokens": 1 },
+        ],
+        "total_output_tokens": 8,
+        "total_thought_tokens": 2,
+    });
+    let text = body.to_string();
+
+    let read = outputs(200, text.as_bytes(), Way::Transcription).unwrap();
+
+    assert_eq!(
+        read.tokens,
+        Some(Tokens {
+            audio_in: 109,
+            text_in: 1,
+            audio_out: 0,
+            text_out: 10,
+        })
+    );
+}
+
+/// Without a list by modality, a total counts as what the request reads or
+/// writes: text read and audio written for speech.
+#[test]
+fn a_total_without_modalities_counts_as_the_ways_own() {
+    let mut body = interaction(&json!([{ "type": "text", "text": "Hello" }]));
+    body["usage"] = json!({ "total_input_tokens": 6, "total_output_tokens": 29 });
+    let text = body.to_string();
+
+    let speech = outputs(200, text.as_bytes(), Way::Speech).unwrap();
+    assert_eq!(
+        speech.tokens,
+        Some(Tokens {
+            text_in: 6,
+            audio_out: 29,
+            ..Tokens::default()
+        })
+    );
+    let heard = outputs(200, text.as_bytes(), Way::Transcription).unwrap();
+    assert_eq!(
+        heard.tokens,
+        Some(Tokens {
+            audio_in: 6,
+            text_out: 29,
+            ..Tokens::default()
+        })
+    );
+}
+
+/// An answer without `usage` has no tokens, and a transcript then has none.
+#[tokio::test]
+async fn an_answer_without_usage_has_no_tokens() {
+    let body = interaction(&json!([{ "type": "text", "text": "Hello" }]));
+    let text = body.to_string();
+    assert_eq!(
+        outputs(200, text.as_bytes(), Way::Transcription)
+            .unwrap()
+            .tokens,
+        None
+    );
+    let transcript = read(&body, SttDetail::Text).await.unwrap();
+    assert_eq!(transcript.tokens, None);
+}
+
+/// The answers recorded on 2026-12-20 carry their `usage`, which is read as
+/// Google counted it.
+#[test]
+fn the_recorded_answers_give_their_tokens() {
+    let heard = include_bytes!("../recordings/stt_language_hint.body");
+    let read = outputs(200, heard, Way::Transcription).unwrap();
+    assert_eq!(
+        read.tokens,
+        Some(Tokens {
+            audio_in: 109,
+            text_in: 1,
+            audio_out: 0,
+            text_out: 8,
+        })
+    );
+    let spoken = include_bytes!("../recordings/tts_format_wav.body");
+    let read = outputs(200, spoken, Way::Speech).unwrap();
+    assert_eq!(
+        read.tokens,
+        Some(Tokens {
+            audio_in: 0,
+            text_in: 6,
+            audio_out: 29,
+            text_out: 0,
+        })
     );
 }

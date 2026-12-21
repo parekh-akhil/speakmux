@@ -48,3 +48,4 @@ the two.
 | [0007](0007-voices-and-languages.md) | Voice aliases, a default voice, language detection and checks, and a chain for each language |
 | [0008](0008-deepgram-and-gemini.md) | The Deepgram and Gemini adapters: wire forms, models, voices, prompts as terms, and what a live run sends |
 | [0009](0009-web-app-and-admin-api.md) | The web app and admin API: playground first, styling, components, sign-in, storage, secrets and changes without a restart |
+| [0010](0010-gnani-and-prices.md) | The Gnani adapter, and prices in tokens, rupees, with minimums, add-ons and set days |

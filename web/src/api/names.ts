@@ -5,12 +5,13 @@
  */
 
 /** The services the page has a colour and a name for. */
-export type KnownService = 'groq' | 'gemini' | 'deepgram';
+export type KnownService = 'groq' | 'gemini' | 'deepgram' | 'gnani';
 
 const KNOWN: Record<KnownService, string> = {
   groq: 'Groq',
   gemini: 'Gemini',
   deepgram: 'Deepgram',
+  gnani: 'Gnani',
 };
 
 /** The service a provider entry or a `provider/model` belongs to, when known. */

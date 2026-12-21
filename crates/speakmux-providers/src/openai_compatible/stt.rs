@@ -241,6 +241,7 @@ fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, Provider
             })
             .collect(),
         confidence: None,
+        tokens: None,
     })
 }
 

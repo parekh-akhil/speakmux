@@ -31,6 +31,7 @@ impl Fixed {
                 audio: Bytes::from_static(audio),
                 format,
                 ignored: Vec::new(),
+                tokens: None,
             }),
             voices: Vec::new(),
             asked: Mutex::new(None),

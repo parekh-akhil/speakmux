@@ -36,7 +36,7 @@ use speakmux_core::speech::{
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, gemini, groq};
+use crate::{deepgram, gemini, gnani, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
@@ -121,6 +121,15 @@ const TABLE: &[Kind] = &[
         builder: Builder::Fixed(
             |context| Ok(Built::both(gemini::provider(context)?)),
             Some(|base_url, context| Ok(Built::both(gemini::provider_at(base_url, context)))),
+        ),
+    },
+    Kind {
+        name: "gnani",
+        sides: Sides::BOTH,
+        manifest: include_str!("gnani/provider.toml"),
+        builder: Builder::Fixed(
+            |context| Ok(Built::both(gnani::provider(context)?)),
+            Some(|base_url, context| Ok(Built::both(gnani::provider_at(base_url, context)))),
         ),
     },
     Kind {
@@ -377,4 +386,29 @@ pub async fn test_key(
         }
         Some(Err(error)) => KeyTest::Unknown(error.to_string()),
     })
+}
+
+/// The day the tests read prices on: after every price change a manifest
+/// lists, so a test sees the latest price.
+#[cfg(test)]
+pub(crate) const PRICED_ON: speakmux_core::manifest::Date =
+    speakmux_core::manifest::Date::constant(2030, 1, 1);
+
+/// What `price` gives for `audio_seconds` of audio or `characters` of text
+/// on `kind`, unprompted, with no tokens; rupees at 100 to the dollar.
+#[cfg(test)]
+pub(crate) fn cost(
+    price: &speakmux_core::manifest::Price,
+    kind: speakmux_core::manifest::Kind,
+    audio_seconds: Option<f64>,
+    characters: Option<u64>,
+) -> Option<f64> {
+    let billed = speakmux_core::manifest::Billed {
+        kind,
+        audio_seconds,
+        characters,
+        tokens: None,
+        prompted: false,
+    };
+    price.estimate(&billed, 100.0).map(|estimate| estimate.usd)
 }

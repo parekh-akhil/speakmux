@@ -335,13 +335,32 @@ fn cap_common_cost_estimate() {
             Kind::Stt => ChainKind::Stt,
             Kind::Tts => ChainKind::Tts,
         };
-        let price = crate::registry::price("deepgram", side, &model.id).unwrap();
+        let price = crate::registry::price("deepgram", side, &model.id, crate::registry::PRICED_ON)
+            .unwrap();
         assert!(price.source.starts_with("https://"), "{}", model.id);
         let cost = match model.kind {
-            Kind::Stt => price.usd(Some(3_600.0), None),
-            Kind::Tts => price.usd(None, Some(1_000_000)),
+            Kind::Stt => crate::registry::cost(price, Kind::Stt, Some(3_600.0), None),
+            Kind::Tts => crate::registry::cost(price, Kind::Tts, None, Some(1_000_000)),
         };
         let cost = cost.unwrap();
         assert!((cost - price.amount).abs() < 1e-12, "{}", model.id);
     }
+
+    // Key terms cost more: a request with a prompt adds their rate.
+    let heard = crate::registry::price(
+        "deepgram",
+        ChainKind::Stt,
+        "nova-3",
+        crate::registry::PRICED_ON,
+    )
+    .unwrap();
+    let prompted = speakmux_core::manifest::Billed {
+        kind: Kind::Stt,
+        audio_seconds: Some(3_600.0),
+        characters: None,
+        tokens: None,
+        prompted: true,
+    };
+    let cost = heard.estimate(&prompted, 0.0).unwrap().usd;
+    assert!((cost - 0.336).abs() < 1e-12, "{cost}");
 }

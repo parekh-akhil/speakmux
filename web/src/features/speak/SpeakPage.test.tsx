@@ -39,6 +39,34 @@ describe('Speak', () => {
     expect(within(results).getByText('0:01')).toBeVisible();
   });
 
+  it('rates a result in this browser only, and shows the average beside the voice', async () => {
+    window.localStorage.removeItem('speakmux.ratings');
+    const user = userEvent.setup();
+    renderAt('/speak');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Speak it' }));
+    const results = await screen.findByRole('region', { name: 'Results' });
+    await within(results).findByRole('button', { name: 'Play speech from Groq' });
+
+    await user.click(within(results).getByRole('radio', { name: '4 stars' }));
+
+    expect(within(results).getByText('Rated 4 of 5. Kept in this browser only.')).toBeVisible();
+    expect(within(results).getByRole('radio', { name: '2 stars' })).toBeDisabled();
+    const kept = JSON.parse(window.localStorage.getItem('speakmux.ratings') ?? '[]') as unknown[];
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      voice: 'troy',
+      answered: 'groq/canopylabs/orpheus-v1-english',
+      stars: 4,
+    });
+    expect(JSON.stringify(kept)).not.toMatch(/speak/i);
+    await user.click(screen.getByRole('button', { name: /Voice/ }));
+    expect(await screen.findByText(/rated 4\.0 of 5 once/)).toBeVisible();
+    window.localStorage.removeItem('speakmux.ratings');
+  });
+
   it('calls the playground as the signed-in admin, with no gateway key', async () => {
     const seen: Headers[] = [];
     gateway.use(

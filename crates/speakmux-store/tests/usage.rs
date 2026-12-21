@@ -31,6 +31,8 @@ fn answered(at: u64) -> Entry {
             price_as_of: Some("2026-12-11".to_owned()),
             app_key: None,
             app: Some("SPEAKMUX_KEY".to_owned()),
+            cost_basis: Some("length".to_owned()),
+            inr_per_usd: Some(92.37),
         },
         attempts: vec![
             Attempt {
@@ -70,6 +72,8 @@ fn failed(at: u64) -> Entry {
             price_as_of: None,
             app_key: None,
             app: None,
+            cost_basis: None,
+            inr_per_usd: None,
         },
         attempts: vec![Attempt {
             target: "groq/canopylabs/orpheus-v1-english".to_owned(),

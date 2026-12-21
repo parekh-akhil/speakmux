@@ -5,10 +5,11 @@ key differ. Each check prints one line. The script stops at the first
 rate-limit answer and exits with 1 if any check failed. No key is printed.
 
 The checks of the gateway in front of Groq are in this file; those of the
-gateway in front of Deepgram and of the Gemini API are in checks_deepgram.py
-and checks_gemini.py, which use the helpers of this file. `--provider` says
-which set to run, and must match the configuration the gateway was started
-with (gateway.toml, deepgram.toml or gemini.toml).
+gateway in front of Deepgram, of the Gemini API and of Gnani are in
+checks_deepgram.py, checks_gemini.py and checks_gnani.py, which use the
+helpers of this file. `--provider` says which set to run, and must match the
+configuration the gateway was started with (gateway.toml, deepgram.toml,
+gemini.toml or gnani.toml).
 
 Environment:
   SPEAKMUX_E2E_BASE_URL     default http://127.0.0.1:8471/v1
@@ -328,7 +329,7 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "--provider",
-        choices=["groq", "deepgram", "gemini"],
+        choices=["groq", "deepgram", "gemini", "gnani"],
         default="groq",
         help="the provider the gateway was started for (default: groq)",
     )

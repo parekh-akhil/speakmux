@@ -85,8 +85,14 @@ async fn a_deleted_key_is_refused_and_its_requests_keep_its_name() {
     assert_eq!(usage["by_app"][0]["app"], "Old app");
     assert_eq!(usage["by_app"][0]["sums"]["requests"], 1);
     let csv = gateway.read_text("/usage.csv").await;
-    assert!(csv.lines().next().unwrap().ends_with(",app"), "{csv}");
-    assert!(csv.lines().nth(1).unwrap().ends_with(",Old app"), "{csv}");
+    assert!(
+        csv.lines()
+            .next()
+            .unwrap()
+            .ends_with(",app,cost_basis,inr_per_usd"),
+        "{csv}"
+    );
+    assert!(csv.lines().nth(1).unwrap().contains(",Old app,"), "{csv}");
     assert!(
         gateway.read("/access-keys").await["keys"]
             .as_array()

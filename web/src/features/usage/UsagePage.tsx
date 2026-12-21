@@ -27,6 +27,7 @@ import { Panel } from '../../ui/Panel';
 import { TableScroll } from '../../ui/TableScroll';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { ByApp } from './ByApp';
+import { RupeeRate } from './RupeeRate';
 import { LoadState } from '../shared/LoadState';
 
 type Days = '7' | '30' | '90';
@@ -72,7 +73,12 @@ export function UsagePage() {
         </a>
       </div>
       <LoadState query={usage} rows={3}>
-        {(sums) => <Sums usage={sums} />}
+        {(sums) => (
+          <>
+            <Sums usage={sums} />
+            <RupeeRate usage={sums} />
+          </>
+        )}
       </LoadState>
     </>
   );

@@ -98,7 +98,10 @@ fn assert_both_sides(built: &Built) {
 
 #[test]
 fn kinds_lists_the_table() {
-    assert_eq!(kinds(), ["deepgram", "gemini", "groq", "openai_compatible"]);
+    assert_eq!(
+        kinds(),
+        ["deepgram", "gemini", "gnani", "groq", "openai_compatible"]
+    );
 }
 
 #[test]
@@ -109,6 +112,7 @@ fn each_kind_builds() {
     assert_both_sides(&build("openai_compatible", Some(&base_url), context()).unwrap());
     assert_both_sides(&build("deepgram", None, context()).unwrap());
     assert_both_sides(&build("gemini", None, context()).unwrap());
+    assert_both_sides(&build("gnani", None, context()).unwrap());
 }
 
 #[test]

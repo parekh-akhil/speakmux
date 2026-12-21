@@ -62,6 +62,13 @@ pub struct ActivityItem {
     pub cost_usd: Option<f64>,
     /// The date of the price the cost comes from.
     pub price_as_of: Option<String>,
+    /// How the cost was estimated: `length` (from the length of the audio
+    /// or text), `tokens` (from the tokens the provider reported) or
+    /// `tokens_from_length` (from tokens worked out from the length).
+    pub cost_basis: Option<String>,
+    /// The rupees to a dollar the cost was converted at, when its price was
+    /// in rupees.
+    pub inr_per_usd: Option<f64>,
     /// How many attempts it took.
     pub attempts: u32,
     /// The app whose key made it: the name its access key has now, or had
@@ -164,6 +171,12 @@ pub struct Usage {
     pub enabled: bool,
     /// How many days a request is kept.
     pub retention_days: u32,
+    /// The rupees to a dollar that a price in rupees is converted at now:
+    /// `[usage] inr_per_usd`. Each request keeps the rate it was converted
+    /// at.
+    pub inr_per_usd: f64,
+    /// The rate used when the settings file sets none.
+    pub default_inr_per_usd: f64,
     /// The range, from `from` to before `to`, in seconds since 1970.
     pub from: u64,
     /// The end of the range.
@@ -332,6 +345,8 @@ pub(crate) async fn usage(
     Ok(Json(Usage {
         enabled: state.usage().is_some(),
         retention_days: state.config().usage.retention_days,
+        inr_per_usd: state.config().usage.inr_per_usd,
+        default_inr_per_usd: speakmux_core::config::DEFAULT_INR_PER_USD,
         from,
         to,
         total: sums_of(sums.total),
@@ -398,7 +413,7 @@ pub(crate) async fn usage_csv(
 /// The first line of the export.
 const CSV_HEADER: &str = "id,time_utc,source,side,model,route,service,answered_model,outcome,\
                           status,latency_ms,audio_seconds,characters,language,cost_usd,\
-                          price_as_of,attempts,app\n";
+                          price_as_of,attempts,app,cost_basis,inr_per_usd\n";
 
 /// Adds the line of `row` to `text`.
 fn csv_line(text: &mut String, row: &Logged) {
@@ -434,6 +449,11 @@ fn csv_line(text: &mut String, row: &Logged) {
         request.price_as_of.clone().unwrap_or_default(),
         row.attempts.to_string(),
         request.app.clone().unwrap_or_default(),
+        request.cost_basis.clone().unwrap_or_default(),
+        request
+            .inr_per_usd
+            .map(|rate| rate.to_string())
+            .unwrap_or_default(),
     ];
     let line: Vec<String> = cells.iter().map(|cell| csv_cell(cell)).collect();
     text.push_str(&line.join(","));
@@ -482,6 +502,8 @@ fn item(row: Logged) -> ActivityItem {
         language: request.language,
         cost_usd: request.cost_usd,
         price_as_of: request.price_as_of,
+        cost_basis: request.cost_basis,
+        inr_per_usd: request.inr_per_usd,
         attempts: row.attempts,
         app: request.app,
     }

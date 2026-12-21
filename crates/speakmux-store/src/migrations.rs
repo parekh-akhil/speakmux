@@ -89,6 +89,11 @@ const MIGRATIONS: &[&str] = &[
          voices TEXT NOT NULL,
          PRIMARY KEY (reference, model, side)
      ) STRICT, WITHOUT ROWID;",
+    // 6: how each estimate was made, and the rupees to a dollar it was
+    // converted at when its price was in rupees.
+    "ALTER TABLE requests ADD COLUMN cost_basis TEXT
+         CHECK (cost_basis IN ('length', 'tokens', 'tokens_from_length'));
+     ALTER TABLE requests ADD COLUMN inr_per_usd REAL;",
 ];
 
 /// The newest version of the tables this speakmux knows.

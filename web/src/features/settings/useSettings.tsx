@@ -34,6 +34,8 @@ export type Outcome =
 export interface Settings {
   /** Whether the page may change settings: the gateway runs from a file. */
   canChange: boolean;
+  /** Whether the page has read the settings yet, so `canChange` is known. */
+  read: boolean;
   /** Whether the gateway runs the file as it is on disk. */
   applied: boolean;
   /** Whether a save, undo or reload is under way. */
@@ -81,6 +83,7 @@ export function useSettings(): Settings {
 
   return {
     canChange: config.data?.can_change === true,
+    read: config.data !== undefined,
     applied: config.data?.applied !== false,
     busy,
     outcome,

@@ -54,6 +54,12 @@ pub struct Request {
     pub cost_usd: Option<f64>,
     /// The date of the price the cost comes from.
     pub price_as_of: Option<String>,
+    /// How the cost was estimated: `length`, `tokens` or
+    /// `tokens_from_length`, when there is a cost.
+    pub cost_basis: Option<String>,
+    /// The rupees to a dollar the cost was converted at, when its price was
+    /// in rupees.
+    pub inr_per_usd: Option<f64>,
     /// The app that made it: the access key's number, when it was one.
     pub app_key: Option<i64>,
     /// The app that made it: the name of its access key, or of the
@@ -192,7 +198,8 @@ const COLUMNS: &str = "id, at, source, side, model, route, service, answered_mod
                        status, latency_ms, audio_seconds, characters, language, cost_usd, \
                        price_as_of, (SELECT count(*) FROM attempts WHERE request_id = id), \
                        app_key, \
-                       coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app)";
+                       coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app), \
+                       cost_basis, inr_per_usd";
 
 /// The name of the app of a request: its access key's name now, or the
 /// name it had.
@@ -412,8 +419,9 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
     transaction.execute(
         "INSERT INTO requests (at, source, side, model, route, service, answered_model, outcome, \
          status, latency_ms, audio_seconds, characters, language, cost_usd, price_as_of, \
-         app_key, app) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+         app_key, app, cost_basis, inr_per_usd) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
+         ?18, ?19)",
         params![
             seconds(request.at),
             request.source,
@@ -432,6 +440,8 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
             request.price_as_of,
             request.app_key,
             request.app,
+            request.cost_basis,
+            request.inr_per_usd,
         ],
     )?;
     let id = transaction.last_insert_rowid();
@@ -523,6 +533,8 @@ fn logged(row: &Row<'_>) -> rusqlite::Result<Logged> {
             price_as_of: row.get(15)?,
             app_key: row.get(17)?,
             app: row.get(18)?,
+            cost_basis: row.get(19)?,
+            inr_per_usd: row.get(20)?,
         },
         attempts: u32::try_from(row.get::<_, i64>(16)?).unwrap_or(u32::MAX),
     })

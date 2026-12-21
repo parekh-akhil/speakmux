@@ -42,7 +42,10 @@ Python, JavaScript or the command line, with the gateway's own address filled in
 hear it. The voice names of the settings file come first, then each service's own voices with their
 languages. Only the file types the chosen routes make are offered. The answer plays on the page and
 can be downloaded; the page says which service answered, how long it took and which language the text
-was spoken in.
+was spoken in. Each result can be rated from 1 to 5 stars, and the voice list shows each voice's
+average rating for the route or model it was rated on. Ratings are kept in this browser only, with
+the route, the voice, the service that answered and the day, never the text or the audio; they are
+not sent to the gateway.
 
 **Listen** turns speech into text. Record with the microphone, add a recording or use a sample clip,
 and the words come back, with when each word was said if you ask for it and the service gives it. If
@@ -57,13 +60,17 @@ Requests from these two pages count in Activity and Usage as **This page**.
 ## Activity and Usage
 
 **Activity** lists each speech request: when it came, from which app, the route or model asked, the
-service and model that answered, whether it worked, how long it took and its estimated cost. It can
-be narrowed by time, by speech or text, by result and by app. The text and the audio of a request are
+service and model that answered, whether it worked, how long it took and its estimated cost. The
+details of a request say how its cost was estimated: from the length of the audio or text, from the
+tokens the service counted, or from tokens worked out from the length; and, for a price in rupees,
+the rate it was converted at. It can be narrowed by time, by speech or text, by result and by app. The text and the audio of a request are
 never kept.
 
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
 can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published
-prices; the service's own bill is what counts.
+prices; the service's own bill is what counts. A price in rupees, such as Gnani's, is converted to
+dollars at the rate shown under **Prices in rupees**, which can be changed there, with Undo; each
+request keeps the rate it was converted at.
 
 Requests are kept for 90 days by default; `[usage]` in [configuration.md](configuration.md#usage)
 changes that, or turns the log off.
@@ -75,14 +82,15 @@ changes that, or turns the log off.
 ## Services and Routes
 
 **Services** lists each speech service the gateway knows, with its models and whether a key is set.
-Add a service (Groq, Deepgram, Gemini or a server of your own), paste its key and test it with a call
+Add a service (Groq, Deepgram, Gemini, Gnani or a server of your own), paste its key and test it with a call
 that costs nothing, or turn a key off. A key typed here is saved in `secrets.toml`, next to
 `config.toml`, readable by its owner only, and is never shown again.
 
 A test of a key also reads the models the service lists for that key, and the page shows those the
 gateway can use. Deepgram lists the models of the key's project, with each voice of a speech model
 under it; Groq and a server of your own list the key's models. Gemini gives every key the same list,
-so it shows that a model exists, not that a free key has quota left today. A key is tested only when
+so it shows that a model exists, not that a free key has quota left today. Gnani lists no models,
+so its test says only whether the key works. A key is tested only when
 **Test** is pressed, never when the gateway starts. **Choose models** turns the models a service
 serves on and off, each marked by whether its key can use it.
 

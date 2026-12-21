@@ -1,0 +1,236 @@
+# Gnani
+
+[Gnani](https://gnani.ai) serves Prisma for speech to text and Timbre for
+text to speech through its Vachana API, with ten Indian languages. Its API is
+not in the OpenAI audio format, so speakmux reaches it through an adapter of
+its own, the kind `gnani`.
+
+The base URL is `https://api.vachana.ai`. It is fixed: an entry of the kind
+`gnani` refuses a `base_url`.
+
+The adapter is built from Gnani's documentation at <https://docs.gnani.ai>,
+read on 2026-12-21, and tested against answers written from the shapes those
+pages give. It has not yet been checked against Gnani itself: every
+capability it serves stays planned in [PROVIDERS.md](../../PROVIDERS.md)
+until the live tests have run and their recordings are replayed. See
+[Run the live tests](#run-the-live-tests).
+
+## Get a key
+
+1. Sign in to Gnani's API dashboard at <https://app.gnani.ai/voice>. Gnani's
+   billing page, read on 2026-12-21, says a new account gets 5,000 credits
+   once (a credit is one rupee); it does not say whether they expire.
+2. Create an API key in the dashboard.
+3. Give the key to speakmux as the credential of the entry:
+
+   ```toml
+   [providers.gnani]
+   credentials = ["env:GNANI_API_KEY"]
+   ```
+
+   It is sent in the header `X-API-Key-ID`, never in the URL.
+
+## Models
+
+Prices and limits were read from Gnani's
+[limits and billing page](https://docs.gnani.ai/resources/limits-and-billing)
+on 2026-12-21. They are before GST and were not measured.
+
+| Model | Kind | Price | Limit |
+| --- | --- | --- | --- |
+| `prisma-v3.0` | Speech to text | ₹20 an hour | 30 seconds a clip |
+| `prisma-v2.5` | Speech to text | ₹20 an hour | 30 seconds a clip; Gnani's default |
+| `timbre-v3.0` | Text to speech | ₹18 per 10,000 characters | 2,048 characters a request |
+| `timbre-v2.5` | Text to speech | ₹18 per 10,000 characters | 2,048 characters a request |
+
+The prices are in rupees. The usage log turns them into dollars at
+`inr_per_usd` of [`[usage]`](../configuration.md#usage), 92.37 unless you set
+it, and keeps the rate with each estimate.
+
+The ten languages are Bengali, English, Gujarati, Hindi, Kannada, Malayalam,
+Marathi, Punjabi, Tamil and Telugu, named `bn-IN`, `en-IN`, `gu-IN`, `hi-IN`,
+`kn-IN`, `ml-IN`, `mr-IN`, `pa-IN`, `ta-IN` and `te-IN`
+([Indian languages](https://docs.gnani.ai/resources/indian-languages)). The
+speech models also speak Hinglish, `hi-en`. A request may name a language
+without its region: speakmux sends `hi` as `hi-IN`.
+
+Gnani allows one request a second and one at a time on a key. speakmux does
+not pace requests: a second request that comes too soon gets Gnani's 429,
+which a chain moves past.
+
+## Speech to text
+
+A clip is sent in one multipart request, `POST /stt/v3`, as `audio_file`,
+with `language_code` and `format=transcribe`, so that figures come back
+written as figures. WAV, MP3, FLAC, Ogg, Opus and MPEG-4 audio are sent as
+they are. Raw PCM and WebM are refused with `unsupported_format` before
+anything is sent.
+
+A clip may be at most 30 seconds long. The gateway refuses a longer WAV clip
+before it calls Gnani, and a chain moves on to its next target. For another
+format the gateway cannot tell the length, so the clip is sent, and Gnani's
+`MAX_AUDIO_DURATION_EXCEEDED` is reported as `input_too_large`, which a chain
+moves past too.
+
+What the answer gives:
+
+| Field | From Gnani's answer |
+| --- | --- |
+| Text | `transcript` |
+| Language | `detected_language_code`, else the language that was sent |
+
+Gnani's REST endpoint gives no word timings, no segments, no confidence and
+no duration. A request for words or segments (`verbose_json`, with any
+granularity or none) is refused with `unsupported_capability` before
+anything is sent, so a chain moves on to a provider that has them. So the
+language Gnani found does not reach a client in the answer: its `json` and
+`text` forms carry the text alone. An answer with `success: false`, or with `truncated:
+true`, is reported as `provider_error`, since the text would be incomplete.
+
+### The two models
+
+`prisma-v3.0` takes key terms and finds the language when none is named;
+`prisma-v2.5` does neither. With `prisma-v2.5`, a request with no language
+or with a prompt is refused with `unsupported_capability` before anything
+is sent.
+
+With `prisma-v3.0`, a request with no language sends `indic-auto`, and the
+answer gives the language Gnani found.
+
+### Prompt
+
+Prisma takes no free-text prompt. `prisma-v3.0` takes key terms: words it
+should expect, such as names. speakmux splits the prompt at commas and line
+ends, trims each part, drops empty ones and sends the terms as `keyterms`,
+joined with commas. Gnani takes up to 200 terms, and they cost nothing
+extra.
+
+## Text to speech
+
+Speech is asked for with `POST /api/v1/tts/inference`, the text, model,
+voice, language and audio settings as JSON. The answer is the audio itself.
+
+A request with no language is sent with `language: auto`, and Gnani finds
+the language from the script.
+
+### Voices
+
+The voice list is fixed in code. `GET /v1/audio/voices?model=<entry>/<model>`
+lists it.
+
+- `timbre-v3.0` has the 34 voices named on Gnani's
+  [speech page](https://docs.gnani.ai/api/TTS/tts-inference), and each speaks
+  every language. Gnani's voices page lists only 13 of them. The first is
+  `Avinash`.
+- `timbre-v2.5` has the 42 voices of the
+  [voices page](https://docs.gnani.ai/api/TTS/available-voices), each with a
+  language it speaks best, which the list gives; another language works at
+  lower quality.
+
+A voice name goes to Gnani as it is written, letter case included. A voice
+that is not in its model's list is refused with `unsupported_capability` and
+nothing is sent. For a model not in the manifest the voice is passed on as it
+is.
+
+Instructions are not sent. The answer names them in `X-Speakmux-Ignored` (see
+the [API](../api.md)).
+
+### Output format
+
+| Format | Sent to Gnani |
+| --- | --- |
+| WAV | `container=wav`, `encoding=linear_pcm`, 24000 Hz |
+| PCM, 16-bit | `container=raw`, `encoding=pcm_s16le`, at the rate asked for |
+| MP3 | `container=mp3`, 128 kbit/s, 24000 Hz |
+| Opus | `container=ogg`, `encoding=oggopus`, 48000 Hz |
+
+PCM is sent only at 8000, 16000, 22050, 24000, 44100 or 48000 Hz; any other
+rate is refused with `unsupported_format`. FLAC, Ogg Vorbis, WebM and MPEG-4
+audio are refused with `unsupported_capability`. In each case nothing is
+sent.
+
+### Speaking speed
+
+A speed from 0.8 to 1.2 on `timbre-v3.0`, or from 0.85 to 1.15 on
+`timbre-v2.5`, is sent as `speed`. A speed of exactly 1.0 is not sent. Any
+other speed is refused with `unsupported_capability` before anything is
+sent.
+
+### Long text
+
+Gnani takes at most 2,048 characters a request. The gateway splits longer
+text into pieces within that limit and joins their audio; `[chunking]` in the
+[configuration](../configuration.md#chunking) holds its settings.
+
+## Errors
+
+Gnani's errors come in six shapes; speakmux reads the message from any of
+them and maps them by status, and a 400 by its code:
+
+| Status | Gnani's meaning | speakmux reports |
+| --- | --- | --- |
+| 401, 403 | Key missing or wrong, or not allowed for this service | `provider_auth` |
+| 402, 429 | Out of credit, or too many requests | `provider_quota` |
+| 400 `MAX_AUDIO_DURATION_EXCEEDED` | Clip over 30 seconds | `input_too_large` |
+| 400 `UNSUPPORTED_AUDIO_FORMAT`, `AUDIO_CONVERSION_ERROR` | Audio it cannot read | `unsupported_format` |
+| 400 `INVALID_LANGUAGE_CODE`, `MODEL_UNSUPPORTED_LANGUAGE` | Language it does not have | `unsupported_language` |
+| Any other 400, 422 | Bad request | `invalid_request` |
+| Any other | Gnani's own failure | `provider_error` |
+
+A client gets the code and a fixed message, never Gnani's text. Gnani says it
+sends no `retry-after` header with a 429; when one is sent, speakmux passes
+its wait on.
+
+## Test a key
+
+The web page's key test sends a transcription request with no clip. Gnani
+checks the key first, so a key it does not know gets a 401 and one it knows
+gets a 422 for the missing clip, which speakmux reads as a working key. The
+request transcribes nothing and costs nothing. Gnani lists no models, so the
+test shows none.
+
+## Not supported
+
+- Streaming, Gnani's batch API, and its WebSocket speech.
+- Word timings, segments and confidence, as above.
+- Raw PCM and WebM clips, and FLAC, Ogg Vorbis, WebM and MPEG-4 audio for
+  speech.
+
+## Run the live tests
+
+The live tests need a key in the environment variable `GNANI_API_KEY`. They
+are skipped by default and never run in CI.
+
+```sh
+cargo test -p speakmux-providers --lib gnani::live -- --ignored --test-threads=1
+```
+
+Each call waits 1.1 seconds after the one before, for Gnani's limit of one
+request a second. One run makes 57 requests: 14 for speech to text (the
+English, Hindi and Gujarati clips, a prompt, both models, a clip over 30
+seconds, two errors and the two key tests) and 43 for speech (34 of them
+speak with each voice of `timbre-v3.0`). At Gnani's prices it costs about two
+rupees of the signup credit.
+
+Set `SPEAKMUX_RECORD=1` to save the answers under
+`crates/speakmux-providers/src/gnani/recordings/`, with those of the Hindi
+and Gujarati clips in `hi/` and `gu/` and those of the older models in
+`older/`; any other value saves nothing. Before an answer is saved, its
+`request_id` is replaced with zeros, and the recording's note says so. An
+answer that cannot be cleaned with certainty, or that still holds a UUID, is
+not saved and fails the test. A test checks every saved recording the same
+way on every run.
+
+The rate-limit answer, `error_quota`, is not provoked. It is built from
+Gnani's documented 429 and says so in its note. It is written by the same
+command with `SPEAKMUX_RECORD=1`.
+
+Read every file under `recordings/` before you commit it.
+
+## Terms
+
+Use of Gnani is subject to its
+[terms](https://www.gnani.ai/legal/eula) (its end-user licence, linked from its site's footer). speakmux is self-hosted and
+bring-your-own-key only: each user calls Gnani with their own key, under
+their own account. See
+[decision record 0003](../adr/0003-bring-your-own-key.md).

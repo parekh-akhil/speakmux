@@ -47,6 +47,8 @@ export const USAGE = {
   })),
   prices_as_of: '2026-12-11',
   dropped: 0,
+  inr_per_usd: 92.37,
+  default_inr_per_usd: 92.37,
 };
 
 export const TODAY = {

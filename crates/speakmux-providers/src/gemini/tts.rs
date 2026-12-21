@@ -14,11 +14,12 @@ use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use serde::Serialize;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, TtsField, TtsProvider, TtsRequest,
-    Voice,
+    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, Tokens, TtsField, TtsProvider,
+    TtsRequest, Voice,
 };
 
 use super::error::invalid_response;
+use super::interaction::Way;
 use super::{Gemini, interaction, voices};
 
 /// The rates, in Hz, at which Google's speech page shows PCM. It gives no
@@ -124,7 +125,7 @@ impl TtsProvider for Gemini {
         refuse_a_speed(request.speed)?;
         let json = body_of(&request, response_format)?;
         let answer = self.send(json).await?;
-        let audio = audio_of(answer.status, &answer.body, request.format)?;
+        let (audio, tokens) = audio_of(answer.status, &answer.body, request.format)?;
         let ignored = request
             .language
             .is_some()
@@ -135,6 +136,7 @@ impl TtsProvider for Gemini {
             audio,
             format: request.format,
             ignored,
+            tokens,
         })
     }
 
@@ -248,7 +250,8 @@ fn refuse_a_speed(speed: Option<f32>) -> Result<(), ProviderError> {
 }
 
 /// The audio of a successful answer, `body`, to a request for `format`: the
-/// base64 of the last audio part of what the model produced, decoded.
+/// base64 of the last audio part of what the model produced, decoded; and the
+/// tokens of the answer's `usage`, when it has one.
 ///
 /// # Errors
 ///
@@ -256,9 +259,14 @@ fn refuse_a_speed(speed: Option<f32>) -> Result<(), ProviderError> {
 /// error, with fixed text, when there is no audio part with data, the data
 /// is not base64 or decodes to nothing, `format` is WAV and the audio does
 /// not start as a WAV file, or `format` is PCM and it does.
-fn audio_of(status: u16, body: &[u8], format: AudioFormat) -> Result<Bytes, ProviderError> {
-    let outputs = interaction::outputs(status, body)?;
-    let data = outputs
+fn audio_of(
+    status: u16,
+    body: &[u8],
+    format: AudioFormat,
+) -> Result<(Bytes, Option<Tokens>), ProviderError> {
+    let read = interaction::outputs(status, body, Way::Speech)?;
+    let data = read
+        .parts
         .iter()
         .rev()
         .filter(|part| part.kind == AUDIO)
@@ -283,6 +291,6 @@ fn audio_of(status: u16, body: &[u8], format: AudioFormat) -> Result<Bytes, Prov
     };
     match problem {
         Some(message) => Err(invalid_response(status, message)),
-        None => Ok(Bytes::from(audio)),
+        None => Ok((Bytes::from(audio), read.tokens)),
     }
 }

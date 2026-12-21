@@ -74,6 +74,7 @@ impl SttProvider for Wire {
             segments: Vec::new(),
             words: Vec::new(),
             confidence: None,
+            tokens: None,
         })
     }
 }
@@ -90,6 +91,7 @@ impl TtsProvider for Wire {
             audio: Bytes::from_static(b"RIFF"),
             format: request.format,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 

@@ -136,6 +136,7 @@ impl TtsProvider for Heard {
                 .iter()
                 .map(|_| TtsField::Language)
                 .collect(),
+            tokens: None,
         };
         self.speech.lock().unwrap().push(request);
         self.answer(speech)
@@ -164,6 +165,7 @@ impl SttProvider for Heard {
             segments: Vec::new(),
             words: Vec::new(),
             confidence: None,
+            tokens: None,
         })
     }
 }

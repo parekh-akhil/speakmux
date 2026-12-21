@@ -44,7 +44,7 @@ quota_detection = { status = "partial", note = "The recorded check passes. Its r
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
-cost_estimate = { status = "planned", note = "Google prices speech per million audio tokens, a unit the manifest has no field for yet; decided in milestone 5." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the tokens Google reports in the answer's usage, at the paid tier's prices below, and from 25 audio tokens a second when an answer has none; the web page shows it. The prices double on 2027-01-01, which the manifest lists as a price change. A free-tier key pays nothing, so its estimate is too high, and no estimate has been compared with an invoice." }
 recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-20: the Hindi and Gujarati clips and sentences in hi/ and gu/, the lite speech model in lite/. error_quota is built from Google's documentation and says so in its note. A test checks every saved recording for ids of the call, project numbers and keys." }
 live_test = { status = "done", live_verified = "2026-12-20", note = "One live_ test per capability, and three that show which form of a field Google takes. All 13 passed on 2026-12-20 with recording on. The free tier allows few speech requests a day, so a second run on the same day can fail with 429." }
 docs_page = { status = "done" }
@@ -61,10 +61,13 @@ docs_page = { status = "done" }
 # taken: base64 makes a clip a third larger, so 15,000,000 bytes of audio
 # fill 20 MB, less 100,000 bytes of room for the JSON around it.
 #
-# No price: Google prices speech per million audio tokens, a unit the
-# manifest has no field for, and its pricing page, read on 2026-12-18, does
-# not list this model. The free tier's data is "Used to improve our
-# products"; the paid tier's is not (https://ai.google.dev/gemini-api/docs/pricing).
+# The price is the paid tier's of https://aistudio.google.com/docs/pricing
+# (where https://ai.google.dev/gemini-api/docs/pricing now leads), read on
+# 2026-12-21: $2.00 per million audio tokens read and $12.00 per million text
+# tokens written, at 25 audio tokens a second. The page calls this model
+# previous-generation and recommends gemini-transcribe-1. The free tier costs
+# nothing, so an estimate overstates what a free-tier key pays. The free
+# tier's data is "Used to improve our products"; the paid tier's is not.
 
 [[models]]
 id = "gemini-3.5-transcribe"
@@ -84,6 +87,7 @@ languages = [
 ]
 max_bytes = 14900000
 input_formats = ["wav", "mp3", "flac", "ogg", "opus", "webm", "m4a"]
+price = { unit = "usd_per_million_tokens", tokens = { audio_in = 2.0, text_out = 12.0 }, as_of = "2026-12-21", source = "https://aistudio.google.com/docs/pricing" }
 
 # The speech models' languages are those of the table on
 # https://ai.google.dev/gemini-api/docs/speech-generation, read on 2026-12-18
@@ -97,7 +101,11 @@ input_formats = ["wav", "mp3", "flac", "ogg", "opus", "webm", "m4a"]
 # Tosk Albanian sq; Egyptian Arabic is arz and Nigerian Fulfulde fuv. The lite
 # model lacks the 29 languages listed last for the other.
 #
-# No max_chars: Google states no limit on the text. No price, as above.
+# No max_chars: Google states no limit on the text. The prices are the paid
+# tier's of https://aistudio.google.com/docs/pricing, read on 2026-12-21, per
+# million tokens: text read and audio written. They double on 2027-01-01,
+# which each model lists as a price change. The free tier costs nothing, as
+# above.
 # output_formats is what the adapter asks Gemini for; both came back in the
 # live runs of 2026-12-20.
 
@@ -119,6 +127,11 @@ languages = [
   "sv", "tg", "th", "ti", "sq", "ug",
 ]
 output_formats = ["wav", "pcm"]
+price = { unit = "usd_per_million_tokens", tokens = { text_in = 0.5, audio_out = 9.0 }, as_of = "2026-12-21", source = "https://aistudio.google.com/docs/pricing" }
+
+[[models.price_changes]]
+from = "2027-01-01"
+price = { unit = "usd_per_million_tokens", tokens = { text_in = 1.0, audio_out = 18.0 }, as_of = "2026-12-21", source = "https://aistudio.google.com/docs/pricing" }
 
 [[models]]
 id = "gemini-3.8-flash-lite-tts"
@@ -136,3 +149,8 @@ languages = [
   "ms", "ta", "te", "tr", "vi",
 ]
 output_formats = ["wav", "pcm"]
+price = { unit = "usd_per_million_tokens", tokens = { text_in = 0.5, audio_out = 6.0 }, as_of = "2026-12-21", source = "https://aistudio.google.com/docs/pricing" }
+
+[[models.price_changes]]
+from = "2027-01-01"
+price = { unit = "usd_per_million_tokens", tokens = { text_in = 1.0, audio_out = 12.0 }, as_of = "2026-12-21", source = "https://aistudio.google.com/docs/pricing" }

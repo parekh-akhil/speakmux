@@ -50,7 +50,7 @@ quota_detection = { status = "partial", note = "The recorded check passes. Its r
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
-cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A minimum billed length per request is not modelled, and no estimate has been compared with an invoice." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A transcription under 10 seconds is priced as 10 seconds, as Groq bills it. No estimate has been compared with an invoice." }
 recorded_tests = { status = "partial", note = "Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english." }
 live_test = { status = "partial", note = "Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11." }
 docs_page = { status = "done" }
@@ -60,7 +60,9 @@ docs_page = { status = "done" }
 # https://console.groq.com/docs/text-to-speech/orpheus, all read on 2026-12-11.
 # max_bytes is the free tier's 25 MB upload limit, counted as 25 000 000
 # bytes. Groq calls the Whisper models multilingual and the pages read give
-# no list of languages, so none is given here.
+# no list of languages, so none is given here. Groq bills a transcription
+# under 10 seconds as 10 seconds
+# (https://console.groq.com/docs/speech-to-text, read on 2026-12-21).
 
 [[models]]
 id = "whisper-large-v3"
@@ -69,7 +71,7 @@ group = "free"
 live_verified = "2026-12-15"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
-price = { amount = 0.111, unit = "usd_per_audio_hour", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
+price = { amount = 0.111, unit = "usd_per_audio_hour", min_billed_seconds = 10, as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 [[models]]
 id = "whisper-large-v3-turbo"
@@ -78,7 +80,7 @@ group = "free"
 live_verified = "2026-12-15"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
-price = { amount = 0.04, unit = "usd_per_audio_hour", as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
+price = { amount = 0.04, unit = "usd_per_audio_hour", min_billed_seconds = 10, as_of = "2026-12-11", source = "https://console.groq.com/docs/models" }
 
 # output_formats is what Groq's Orpheus page says and what the live calls
 # returned. max_chars is what the page says; a longer request was not rejected,

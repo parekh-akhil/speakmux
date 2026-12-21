@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use speakmux_core::manifest::{
-    Capability, Date, Kind, Manifest, PriceUnit, Rule, Section, Status, Violation, parse, validate,
+    Capability, Date, Kind, Manifest, PriceChange, PriceUnit, Rule, Section, Status, TokenRates,
+    Violation, parse, validate,
 };
 
 const VALID: &str = include_str!("fixtures/valid.toml");
@@ -586,6 +587,137 @@ fn zero_price_is_valid() {
     manifest.models[0].price.as_mut().unwrap().amount = 0.0;
 
     assert_eq!(validate(&manifest), Vec::new());
+}
+
+#[test]
+fn a_price_per_token_needs_rates_and_no_amount() {
+    let mut manifest = valid();
+    let price = manifest.models[0].price.as_mut().unwrap();
+    price.unit = PriceUnit::UsdPerMillionTokens;
+    price.amount = 0.0;
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price.tokens",
+    );
+
+    let price = manifest.models[0].price.as_mut().unwrap();
+    price.tokens = Some(TokenRates {
+        audio_in: Some(2.0),
+        text_out: Some(12.0),
+        ..TokenRates::default()
+    });
+    assert_eq!(validate(&manifest), Vec::new());
+
+    manifest.models[0].price.as_mut().unwrap().amount = 1.0;
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price.amount",
+    );
+
+    let price = manifest.models[0].price.as_mut().unwrap();
+    price.amount = 0.0;
+    price.tokens = Some(TokenRates {
+        text_out: Some(-1.0),
+        ..TokenRates::default()
+    });
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price.tokens.text_out",
+    );
+
+    manifest.models[0].price.as_mut().unwrap().tokens = Some(TokenRates::default());
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price.tokens",
+    );
+}
+
+#[test]
+fn rates_go_only_with_a_price_per_token() {
+    let mut manifest = valid();
+    manifest.models[0].price.as_mut().unwrap().tokens = Some(TokenRates {
+        audio_in: Some(2.0),
+        ..TokenRates::default()
+    });
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price.tokens",
+    );
+}
+
+#[test]
+fn a_least_length_and_a_prompt_addon_go_only_per_audio_hour() {
+    let mut manifest = valid();
+    let price = manifest.models[0].price.as_mut().unwrap();
+    price.min_billed_seconds = Some(10);
+    price.prompt_addon = Some(0.078);
+    assert_eq!(validate(&manifest), Vec::new());
+
+    manifest.models[0]
+        .price
+        .as_mut()
+        .unwrap()
+        .min_billed_seconds = Some(0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price.min_billed_seconds",
+    );
+
+    let mut manifest = valid();
+    manifest.models[1].price.as_mut().unwrap().prompt_addon = Some(1.0);
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-voice-1.price.prompt_addon",
+    );
+}
+
+#[test]
+fn price_changes_need_a_price_and_different_days() {
+    let mut manifest = valid();
+    let later = PriceChange {
+        from: Date::constant(2027, 1, 1),
+        price: manifest.models[0].price.clone().unwrap(),
+    };
+    manifest.models[0].price_changes = vec![later.clone()];
+    assert_eq!(validate(&manifest), Vec::new());
+
+    manifest.models[0].price_changes = vec![later.clone(), later.clone()];
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price_changes[1].from",
+    );
+
+    manifest.models[0].price_changes = vec![later];
+    manifest.models[0].price = None;
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.price_changes",
+    );
+}
+
+#[test]
+fn a_price_change_is_checked_as_a_price() {
+    let mut manifest = valid();
+    let mut later = manifest.models[0].price.clone().unwrap();
+    later.unit = PriceUnit::UsdPerMillionChars;
+    manifest.models[0].price_changes = vec![PriceChange {
+        from: Date::constant(2027, 1, 1),
+        price: later,
+    }];
+    assert_single(
+        &validate(&manifest),
+        Rule::PriceUnitMismatch,
+        "models.example-1.price_changes[0]",
+    );
 }
 
 #[test]
