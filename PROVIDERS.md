@@ -27,7 +27,7 @@
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ✅ | ✅ |
+| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
@@ -47,14 +47,14 @@
 
 ## Notes
 
-- deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as Nova-3 monolingual; the multilingual price ($0.0058 a minute) and key terms ($0.0013 a minute more) are not modelled, and no estimate has been compared with an invoice.
+- deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. The multilingual price is not modelled: the gateway never asks for the multilingual model, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice.
 - deepgram · common.multi_credential: Built in the gateway, in a later milestone.
 - deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
 - deepgram · common.passthrough: Built in the gateway, in a later milestone.
 - deepgram · common.quota_detection: The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
 - deepgram · stt.max_clip: Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies.
 - deepgram · tts.chunking: The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram.
-- gemini · common.cost_estimate: Google prices speech per million audio tokens, a unit the manifest has no field for yet; decided in milestone 5.
+- gemini · common.cost_estimate: The gateway estimates the cost of each answered request from the tokens Google reports in the answer's usage, at the paid tier's prices below, and from 25 audio tokens a second when an answer has none; the web page shows it. The prices double on 2027-01-01, which the manifest lists as a price change. A free-tier key pays nothing, so its estimate is too high, and no estimate has been compared with an invoice.
 - gemini · common.multi_credential: Built in the gateway, in a later milestone.
 - gemini · common.outbound_proxy: Built in the gateway, in a later milestone.
 - gemini · common.passthrough: Built in the gateway, in a later milestone.
@@ -67,7 +67,7 @@
 - gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.
 - gemini · tts.format_opus: Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent.
 - gemini · tts.speed: Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent.
-- groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A minimum billed length per request is not modelled, and no estimate has been compared with an invoice.
+- groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A transcription under 10 seconds is priced as 10 seconds, as Groq bills it. No estimate has been compared with an invoice.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.
 - groq · common.outbound_proxy: Built in the gateway, in a later milestone.

@@ -371,3 +371,58 @@ formats_of! {
     lite_hindi_speech => 4: "The Hindi sentence on the lite speech model.",
     lite_gujarati_speech => 5: "The Gujarati sentence on the lite speech model.",
 }
+
+/// Every model has a price per million tokens the gateway can estimate a
+/// cost from, with the page it was read from; the speech models' prices
+/// double on 2027-01-01. A recorded transcription's tokens give the cost of
+/// what Google counted.
+#[test]
+fn cap_common_cost_estimate() {
+    use speakmux_core::config::ChainKind;
+    use speakmux_core::manifest::{Billed, Date, Kind};
+    use speakmux_core::speech::Tokens;
+
+    let manifest = crate::registry::manifest("gemini").unwrap();
+    assert!(!manifest.models.is_empty());
+    for model in &manifest.models {
+        let side = match model.kind {
+            Kind::Stt => ChainKind::Stt,
+            Kind::Tts => ChainKind::Tts,
+        };
+        let price =
+            crate::registry::price("gemini", side, &model.id, crate::registry::PRICED_ON).unwrap();
+        assert!(price.source.starts_with("https://"), "{}", model.id);
+        assert!(price.tokens.is_some(), "{}", model.id);
+    }
+
+    let heard = crate::registry::price(
+        "gemini",
+        ChainKind::Stt,
+        "gemini-3.5-transcribe",
+        Date::constant(2026, 12, 21),
+    )
+    .unwrap();
+    let billed = Billed {
+        kind: Kind::Stt,
+        audio_seconds: Some(4.4),
+        characters: None,
+        tokens: Some(Tokens {
+            audio_in: 109,
+            text_in: 1,
+            audio_out: 0,
+            text_out: 8,
+        }),
+        prompted: false,
+    };
+    let estimate = heard.estimate(&billed, 0.0).unwrap();
+    let expected = (109.0 * 2.0 + 8.0 * 12.0) / 1_000_000.0;
+    assert!((estimate.usd - expected).abs() < 1e-15, "{}", estimate.usd);
+
+    let rate = |day| {
+        crate::registry::price("gemini", ChainKind::Tts, "gemini-3.8-flash-tts", day)
+            .and_then(|price| price.tokens)
+            .and_then(|rates| rates.audio_out)
+    };
+    assert_eq!(rate(Date::constant(2026, 12, 31)), Some(9.0));
+    assert_eq!(rate(Date::constant(2027, 1, 1)), Some(18.0));
+}
