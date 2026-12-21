@@ -31,7 +31,7 @@ msgid "{0, plural, one {# voice} other {# voices}}"
 msgstr "{0, plural, one {# voice} other {# voices}}"
 
 #. placeholder {0}: count(total.unpriced)
-#: src/features/usage/UsagePage.tsx:138
+#: src/features/usage/UsagePage.tsx:140
 msgid "{0} answered requests have no cost, because their service publishes no price speakmux knows, such as a server of your own."
 msgstr "{0} answered requests have no cost, because their service publishes no price speakmux knows, such as a server of your own."
 
@@ -42,8 +42,8 @@ msgstr "{0} characters"
 
 #. placeholder {0}: count(group.sums.failures)
 #. placeholder {0}: percent(total.failures / total.requests)
-#: src/features/usage/UsagePage.tsx:118
-#: src/features/usage/UsagePage.tsx:253
+#: src/features/usage/UsagePage.tsx:120
+#: src/features/usage/UsagePage.tsx:255
 msgid "{0} failed"
 msgstr "{0} failed"
 
@@ -66,18 +66,18 @@ msgid "{0} of audio."
 msgstr "{0} of audio."
 
 #. placeholder {0}: count(group.sums.requests)
-#: src/features/usage/UsagePage.tsx:237
+#: src/features/usage/UsagePage.tsx:239
 msgid "{0} requests"
 msgstr "{0} requests"
 
 #. placeholder {0}: count(usage.dropped)
-#: src/features/usage/UsagePage.tsx:146
+#: src/features/usage/UsagePage.tsx:148
 msgid "{0} requests came faster than the gateway could write them down since it started, so these sums leave them out."
 msgstr "{0} requests came faster than the gateway could write them down since it started, so these sums leave them out."
 
 #. placeholder {0}: count(group.sums.requests)
 #. placeholder {1}: dollars(group.sums.spent_usd)
-#: src/features/usage/UsagePage.tsx:233
+#: src/features/usage/UsagePage.tsx:235
 msgid "{0} requests, {1}"
 msgstr "{0} requests, {1}"
 
@@ -100,7 +100,7 @@ msgstr "{amount}, as {service} reports it"
 msgid "{answered} answered"
 msgstr "{answered} answered"
 
-#: src/features/usage/UsagePage.tsx:186
+#: src/features/usage/UsagePage.tsx:188
 msgid "{billed} as billed for {requests} requests, the rest estimated"
 msgstr "{billed} as billed for {requests} requests, the rest estimated"
 
@@ -133,19 +133,19 @@ msgstr "{service} could not answer with {model}: {why}.{times}"
 msgid "{star} stars"
 msgstr "{star} stars"
 
-#: src/features/usage/UsagePage.tsx:225
+#: src/features/usage/UsagePage.tsx:227
 msgid "{value} characters"
 msgstr "{value} characters"
 
-#: src/features/usage/UsagePage.tsx:304
+#: src/features/usage/UsagePage.tsx:306
 msgid "{value} chars"
 msgstr "{value} chars"
 
-#: src/features/usage/UsagePage.tsx:303
+#: src/features/usage/UsagePage.tsx:305
 msgid "{value} min"
 msgstr "{value} min"
 
-#: src/features/usage/UsagePage.tsx:224
+#: src/features/usage/UsagePage.tsx:226
 msgid "{value} minutes of audio"
 msgstr "{value} minutes of audio"
 
@@ -164,16 +164,16 @@ msgid "24 hours"
 msgstr "24 hours"
 
 #: src/features/activity/ActivityPage.tsx:95
-#: src/features/usage/UsagePage.tsx:61
+#: src/features/usage/UsagePage.tsx:62
 msgid "30 days"
 msgstr "30 days"
 
 #: src/features/activity/ActivityPage.tsx:94
-#: src/features/usage/UsagePage.tsx:60
+#: src/features/usage/UsagePage.tsx:61
 msgid "7 days"
 msgstr "7 days"
 
-#: src/features/usage/UsagePage.tsx:62
+#: src/features/usage/UsagePage.tsx:63
 msgid "90 days"
 msgstr "90 days"
 
@@ -442,7 +442,7 @@ msgstr "Asking the gateway…"
 msgid "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 msgstr "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 
-#: src/features/usage/UsagePage.tsx:129
+#: src/features/usage/UsagePage.tsx:131
 msgid "At prices as of {asOf}"
 msgstr "At prices as of {asOf}"
 
@@ -472,6 +472,7 @@ msgstr "Back to the settings before"
 #: src/features/activity/ActivityPage.tsx:336
 #: src/features/activity/ActivityPage.tsx:338
 #: src/features/activity/ActivityPage.tsx:340
+#: src/features/usage/OpenAiBills.tsx:59
 msgid "Billed"
 msgstr "Billed"
 
@@ -483,15 +484,15 @@ msgstr "Both"
 msgid "By app"
 msgstr "By app"
 
-#: src/features/usage/UsagePage.tsx:333
+#: src/features/usage/UsagePage.tsx:335
 msgid "By day"
 msgstr "By day"
 
-#: src/features/usage/UsagePage.tsx:269
+#: src/features/usage/UsagePage.tsx:271
 msgid "By model"
 msgstr "By model"
 
-#: src/features/usage/UsagePage.tsx:216
+#: src/features/usage/UsagePage.tsx:218
 msgid "By service"
 msgstr "By service"
 
@@ -640,9 +641,9 @@ msgstr "Copy the key"
 
 #: src/features/home/HomePage.tsx:157
 #: src/features/usage/ByApp.tsx:36
-#: src/features/usage/UsagePage.tsx:124
-#: src/features/usage/UsagePage.tsx:285
-#: src/features/usage/UsagePage.tsx:403
+#: src/features/usage/UsagePage.tsx:126
+#: src/features/usage/UsagePage.tsx:287
+#: src/features/usage/UsagePage.tsx:405
 msgid "Cost"
 msgstr "Cost"
 
@@ -654,9 +655,13 @@ msgstr "Could not tell"
 msgid "Dark"
 msgstr "Dark"
 
-#: src/features/usage/UsagePage.tsx:394
+#: src/features/usage/UsagePage.tsx:396
 msgid "Day"
 msgstr "Day"
+
+#: src/features/usage/OpenAiBills.tsx:50
+msgid "Day (UTC)"
+msgstr "Day (UTC)"
 
 #. placeholder {0}: route.display_name ?? route.name
 #: src/features/routes/VoicesSection.tsx:154
@@ -707,7 +712,7 @@ msgstr "Done"
 msgid "Download {name}"
 msgstr "Download {name}"
 
-#: src/features/usage/UsagePage.tsx:72
+#: src/features/usage/UsagePage.tsx:73
 msgid "Download as CSV"
 msgstr "Download as CSV"
 
@@ -751,9 +756,13 @@ msgstr "English: the weather in Mumbai"
 msgid "Environment variable"
 msgstr "Environment variable"
 
+#: src/features/usage/OpenAiBills.tsx:56
+msgid "Estimated"
+msgstr "Estimated"
+
 #: src/features/activity/ActivityPage.tsx:317
 #: src/features/home/HomePage.tsx:157
-#: src/features/usage/UsagePage.tsx:128
+#: src/features/usage/UsagePage.tsx:130
 msgid "Estimated cost"
 msgstr "Estimated cost"
 
@@ -777,7 +786,7 @@ msgstr "Every service is available."
 #: src/features/activity/ActivityPage.tsx:271
 #: src/features/home/HomePage.tsx:149
 #: src/features/usage/ByApp.tsx:33
-#: src/features/usage/UsagePage.tsx:400
+#: src/features/usage/UsagePage.tsx:402
 msgid "Failed"
 msgstr "Failed"
 
@@ -819,7 +828,7 @@ msgid "From rupees, at {rate} a dollar"
 msgstr "From rupees, at {rate} a dollar"
 
 #: src/features/activity/ActivityPage.tsx:88
-#: src/features/usage/UsagePage.tsx:55
+#: src/features/usage/UsagePage.tsx:56
 msgid "From the last"
 msgstr "From the last"
 
@@ -905,7 +914,7 @@ msgstr "Home"
 msgid "How good was this voice?"
 msgstr "How good was this voice?"
 
-#: src/features/usage/UsagePage.tsx:48
+#: src/features/usage/UsagePage.tsx:49
 msgid "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 msgstr "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 
@@ -933,7 +942,7 @@ msgstr "In a terminal"
 #: src/features/activity/ActivityPage.tsx:139
 #: src/features/routes/RoutesPage.tsx:99
 #: src/features/services/ServicesPage.tsx:100
-#: src/features/usage/UsagePage.tsx:96
+#: src/features/usage/UsagePage.tsx:98
 msgid "In config.toml"
 msgstr "In config.toml"
 
@@ -1125,6 +1134,12 @@ msgstr "Language: {0}."
 msgid "Languages"
 msgstr "Languages"
 
+#. placeholder {0}: shortDay(readAt)
+#. placeholder {1}: timeOfDay(readAt)
+#: src/features/usage/OpenAiBills.tsx:82
+msgid "Last read on {0} at {1}."
+msgstr "Last read on {0} at {1}."
+
 #. placeholder {0}: serviceName(service.name)
 #: src/features/services/ServicesPage.tsx:342
 msgid "Leave it empty to show {0}."
@@ -1244,7 +1259,7 @@ msgid "Make the key"
 msgstr "Make the key"
 
 #: src/features/routes/RoutesPage.tsx:720
-#: src/features/usage/UsagePage.tsx:276
+#: src/features/usage/UsagePage.tsx:278
 msgid "Model"
 msgstr "Model"
 
@@ -1336,7 +1351,7 @@ msgstr "No microphone was found"
 msgid "No models to choose yet."
 msgstr "No models to choose yet."
 
-#: src/features/usage/UsagePage.tsx:310
+#: src/features/usage/UsagePage.tsx:312
 msgid "No price"
 msgstr "No price"
 
@@ -1344,7 +1359,7 @@ msgstr "No price"
 msgid "No price known"
 msgstr "No price known"
 
-#: src/features/usage/UsagePage.tsx:129
+#: src/features/usage/UsagePage.tsx:131
 msgid "No price was known"
 msgstr "No price was known"
 
@@ -1360,7 +1375,7 @@ msgstr "No requests here yet"
 msgid "No routes yet"
 msgstr "No routes yet"
 
-#: src/features/usage/UsagePage.tsx:220
+#: src/features/usage/UsagePage.tsx:222
 msgid "No service answered"
 msgstr "No service answered"
 
@@ -1392,7 +1407,7 @@ msgstr "No voice names yet. Apps send each service's own voice."
 msgid "None"
 msgstr "None"
 
-#: src/features/usage/UsagePage.tsx:120
+#: src/features/usage/UsagePage.tsx:122
 msgid "None failed"
 msgstr "None failed"
 
@@ -1425,9 +1440,17 @@ msgstr "Not known: {service} did not report it to this key"
 msgid "Not offered to its key"
 msgstr "Not offered to its key"
 
+#: src/features/usage/OpenAiBills.tsx:72
+msgid "Not read"
+msgstr "Not read"
+
 #: src/features/activity/ActivityPage.tsx:338
 msgid "Not read yet: {service} reports a bill a few minutes later"
 msgstr "Not read yet: {service} reports a bill a few minutes later"
+
+#: src/features/usage/OpenAiBills.tsx:38
+msgid "Not read yet. The gateway reads OpenAI's costs every hour."
+msgstr "Not read yet. The gateway reads OpenAI's costs every hour."
 
 #: src/features/services/ServicesPage.tsx:267
 msgid "Not set"
@@ -1437,7 +1460,7 @@ msgstr "Not set"
 msgid "Nothing to check yet."
 msgstr "Nothing to check yet."
 
-#: src/features/usage/UsagePage.tsx:102
+#: src/features/usage/UsagePage.tsx:104
 msgid "Nothing used yet"
 msgstr "Nothing used yet"
 
@@ -1458,7 +1481,7 @@ msgstr "Nothing was saved"
 msgid "Nothing, it failed"
 msgstr "Nothing, it failed"
 
-#: src/features/usage/UsagePage.tsx:386
+#: src/features/usage/UsagePage.tsx:388
 msgid "Of them failed"
 msgstr "Of them failed"
 
@@ -1481,7 +1504,7 @@ msgstr "on"
 msgid "On"
 msgstr "On"
 
-#: src/features/usage/UsagePage.tsx:104
+#: src/features/usage/UsagePage.tsx:106
 msgid "Once apps or this page send requests, their sums show up here."
 msgstr "Once apps or this page send requests, their sums show up here."
 
@@ -1526,6 +1549,18 @@ msgstr "Open the setup link"
 #: src/features/home/HomePage.tsx:136
 msgid "Open Usage"
 msgstr "Open Usage"
+
+#: src/features/usage/OpenAiBills.tsx:42
+msgid "OpenAI billed nothing for speech to text in this range."
+msgstr "OpenAI billed nothing for speech to text in this range."
+
+#: src/features/usage/OpenAiBills.tsx:29
+msgid "OpenAI's own costs, by day in UTC, for all speech to text of your OpenAI organization, including requests that did not go through speakmux. Set api_key_id under [billing.openai] to count only the gateway's key."
+msgstr "OpenAI's own costs, by day in UTC, for all speech to text of your OpenAI organization, including requests that did not go through speakmux. Set api_key_id under [billing.openai] to count only the gateway's key."
+
+#: src/features/usage/OpenAiBills.tsx:24
+msgid "OpenAI's own costs, by day in UTC, for the one API key the settings file names. OpenAI counts a day for some hours after it ends, so the last day may still grow."
+msgstr "OpenAI's own costs, by day in UTC, for the one API key the settings file names. OpenAI counts a day for some hours after it ends, so the last day may still grow."
 
 #: src/features/listen/ClipPicker.tsx:201
 msgid "Or use a sample clip"
@@ -1662,19 +1697,20 @@ msgstr "Rename {0}"
 #: src/features/activity/ActivityPage.tsx:177
 #: src/features/home/HomePage.tsx:143
 #: src/features/usage/ByApp.tsx:30
-#: src/features/usage/UsagePage.tsx:116
-#: src/features/usage/UsagePage.tsx:279
-#: src/features/usage/UsagePage.tsx:382
-#: src/features/usage/UsagePage.tsx:397
+#: src/features/usage/OpenAiBills.tsx:53
+#: src/features/usage/UsagePage.tsx:118
+#: src/features/usage/UsagePage.tsx:281
+#: src/features/usage/UsagePage.tsx:384
+#: src/features/usage/UsagePage.tsx:399
 msgid "Requests"
 msgstr "Requests"
 
 #: src/features/activity/ActivityPage.tsx:135
-#: src/features/usage/UsagePage.tsx:92
+#: src/features/usage/UsagePage.tsx:94
 msgid "Requests are not kept"
 msgstr "Requests are not kept"
 
-#: src/features/usage/UsagePage.tsx:338
+#: src/features/usage/UsagePage.tsx:340
 msgid "Requests on each day with requests; the table below has the numbers."
 msgstr "Requests on each day with requests; the table below has the numbers."
 
@@ -1813,7 +1849,7 @@ msgstr "Settings file"
 msgid "Show a code example"
 msgstr "Show a code example"
 
-#: src/features/usage/UsagePage.tsx:389
+#: src/features/usage/UsagePage.tsx:391
 msgid "Show as table"
 msgstr "Show as table"
 
@@ -1856,7 +1892,7 @@ msgstr "Signing out did not work. Try again."
 msgid "Skip to the page"
 msgstr "Skip to the page"
 
-#: src/features/usage/UsagePage.tsx:145
+#: src/features/usage/UsagePage.tsx:147
 msgid "Some requests were not kept"
 msgstr "Some requests were not kept"
 
@@ -1953,13 +1989,17 @@ msgstr "Stop recording"
 msgid "Table of use by app"
 msgstr "Table of use by app"
 
-#: src/features/usage/UsagePage.tsx:271
+#: src/features/usage/UsagePage.tsx:273
 msgid "Table of use by model"
 msgstr "Table of use by model"
 
 #: src/features/routes/VoicesSection.tsx:122
 msgid "Table of voices"
 msgstr "Table of voices"
+
+#: src/features/usage/OpenAiBills.tsx:45
+msgid "Table of what OpenAI billed by day"
+msgstr "Table of what OpenAI billed by day"
 
 #: src/features/services/ServicesPage.tsx:608
 msgid "Takes turns: each request starts one further along."
@@ -2099,7 +2139,7 @@ msgstr "The key's last test did not list this model, so requests may fail. Test 
 msgid "The length of the audio or text"
 msgstr "The length of the audio or text"
 
-#: src/features/usage/UsagePage.tsx:133
+#: src/features/usage/UsagePage.tsx:135
 msgid "The mean time an answer took"
 msgstr "The mean time an answer took"
 
@@ -2162,7 +2202,7 @@ msgid "The settings file names it secret:{0}."
 msgstr "The settings file names it secret:{0}."
 
 #: src/features/activity/ActivityPage.tsx:137
-#: src/features/usage/UsagePage.tsx:94
+#: src/features/usage/UsagePage.tsx:96
 msgid "The settings file turns the usage log off. To keep requests, set:"
 msgstr "The settings file turns the usage log off. To keep requests, set:"
 
@@ -2310,7 +2350,7 @@ msgstr "Too many tries"
 msgid "Took"
 msgstr "Took"
 
-#: src/features/usage/UsagePage.tsx:114
+#: src/features/usage/UsagePage.tsx:116
 msgid "Totals"
 msgstr "Totals"
 
@@ -2396,7 +2436,7 @@ msgstr "Type something and hear it. A route picks the service for you and switch
 msgid "Type something to speak."
 msgstr "Type something to speak."
 
-#: src/features/usage/UsagePage.tsx:132
+#: src/features/usage/UsagePage.tsx:134
 msgid "Typical answer"
 msgstr "Typical answer"
 
@@ -2406,8 +2446,8 @@ msgid "Undo"
 msgstr "Undo"
 
 #: src/app/nav.ts:53
-#: src/features/usage/UsagePage.tsx:37
-#: src/features/usage/UsagePage.tsx:46
+#: src/features/usage/UsagePage.tsx:38
+#: src/features/usage/UsagePage.tsx:47
 msgid "Usage"
 msgstr "Usage"
 
@@ -2448,7 +2488,7 @@ msgstr "Use the default, {fallback}"
 msgid "Use this in your own app"
 msgstr "Use this in your own app"
 
-#: src/features/usage/UsagePage.tsx:282
+#: src/features/usage/UsagePage.tsx:284
 msgid "Used"
 msgstr "Used"
 
@@ -2520,6 +2560,10 @@ msgstr "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
 #: src/features/shared/WhatHappened.tsx:53
 msgid "What happened"
 msgstr "What happened"
+
+#: src/features/usage/OpenAiBills.tsx:20
+msgid "What OpenAI billed"
+msgstr "What OpenAI billed"
 
 #: src/features/speak/SpeakPage.tsx:105
 msgid "What should it say?"
