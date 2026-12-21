@@ -94,6 +94,7 @@ impl TtsProvider for OpenAiCompatible {
             audio: answer.body,
             format,
             ignored,
+            tokens: None,
         })
     }
 

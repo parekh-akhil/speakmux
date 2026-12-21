@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use speakmux_core::config::{ChainKind, Config, ProviderEntry, is_shown_model};
-use speakmux_core::manifest::{self, Manifest, Price};
+use speakmux_core::manifest::{self, Date, Manifest, Price};
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::limits::Limits;
 use speakmux_core::speech::OfferedModel;
@@ -104,10 +104,11 @@ pub fn known_models(kind: &str) -> Vec<(String, ChainKind)> {
         .collect()
 }
 
-/// The published price of `model` on `side` in the manifest of `kind`, when
-/// it lists one.
+/// The published price of `model` on `side` in the manifest of `kind` that
+/// is in force on `day`, in UTC ([`manifest::Model::price_on`]), when it
+/// lists one.
 #[must_use]
-pub fn price(kind: &str, side: ChainKind, model: &str) -> Option<&'static Price> {
+pub fn price(kind: &str, side: ChainKind, model: &str, day: Date) -> Option<&'static Price> {
     let wanted = match side {
         ChainKind::Stt => manifest::Kind::Stt,
         ChainKind::Tts => manifest::Kind::Tts,
@@ -116,8 +117,7 @@ pub fn price(kind: &str, side: ChainKind, model: &str) -> Option<&'static Price>
         .models
         .iter()
         .find(|listed| listed.kind == wanted && listed.id == model)?
-        .price
-        .as_ref()
+        .price_on(day)
 }
 
 /// The models `entry` may serve directly, each with the side it serves and

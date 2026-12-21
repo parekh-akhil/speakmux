@@ -69,6 +69,7 @@ fn transcript() -> Transcript {
         segments: vec![span(0.0, 0.7), span(0.7, 1.5)],
         words: vec![word(0.0, 0.7), word(0.7, 1.5)],
         confidence: Some(0.92),
+        tokens: None,
     }
 }
 

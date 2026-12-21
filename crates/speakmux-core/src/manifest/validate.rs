@@ -1,10 +1,12 @@
 //! Semantic rules a parsed manifest must satisfy.
 
 mod limits;
+mod prices;
 
 use self::limits::check_limits;
+use self::prices::check_prices;
 use super::{
-    COMMON_CAPABILITIES, Capability, Evidence, Kind, Manifest, Model, PriceUnit, SCHEMA_VERSION,
+    COMMON_CAPABILITIES, Capability, Evidence, Kind, Manifest, Model, SCHEMA_VERSION,
     STT_CAPABILITIES, Section, SectionName, Status, TTS_CAPABILITIES, evidence,
 };
 
@@ -49,8 +51,10 @@ pub enum Rule {
     InvalidId,
     /// An `stt` or `tts` section is present but no model has that kind.
     SectionWithoutModel,
-    /// A price amount is NaN, infinite or negative, or the price's `source`
-    /// is not an `https://` address.
+    /// A price amount or rate is NaN, infinite or negative, the price's
+    /// `source` is not an `https://` address, its `tokens`,
+    /// `min_billed_seconds` or `prompt_addon` do not fit its unit, or its
+    /// `price_changes` have no price before them or two from one day.
     InvalidPrice,
     /// `name` is empty or only whitespace.
     EmptyName,
@@ -339,17 +343,7 @@ fn check_models(manifest: &Manifest, out: &mut Vec<Violation>) {
                 format!("model {:?} is listed more than once for its kind", model.id),
             ));
         }
-        if !price_unit_fits(model) {
-            out.push(violation(
-                Rule::PriceUnitMismatch,
-                key.clone(),
-                format!(
-                    "model {:?} is priced in a unit that does not fit its kind",
-                    model.id
-                ),
-            ));
-        }
-        check_price_amount(&key, model, out);
+        check_prices(&key, model, out);
         check_limits(&key, model, out);
     }
 }
@@ -423,49 +417,5 @@ fn check_overrides(key: &str, model: &Model, out: &mut Vec<Violation>) {
                 "a model override needs a note saying what differs for this model",
             ));
         }
-    }
-}
-
-fn check_price_amount(key: &str, model: &Model, out: &mut Vec<Violation>) {
-    let Some(price) = &model.price else {
-        return;
-    };
-    if !price.amount.is_finite() || price.amount < 0.0 {
-        out.push(violation(
-            Rule::InvalidPrice,
-            format!("{key}.price.amount"),
-            format!(
-                "model {:?} has price {}, which is not a finite amount of zero or more",
-                model.id, price.amount
-            ),
-        ));
-    }
-    let after_scheme = price.source.strip_prefix("https://").unwrap_or_default();
-    if after_scheme.is_empty() || after_scheme.chars().any(char::is_whitespace) {
-        out.push(violation(
-            Rule::InvalidPrice,
-            format!("{key}.price.source"),
-            format!(
-                "model {:?} has a price whose source {:?} is not the https:// address of the \
-                 page it was read from",
-                model.id, price.source
-            ),
-        ));
-    }
-}
-
-fn price_unit_fits(model: &Model) -> bool {
-    let Some(price) = &model.price else {
-        return true;
-    };
-    match model.kind {
-        Kind::Stt => matches!(
-            price.unit,
-            PriceUnit::UsdPerAudioHour | PriceUnit::InrPerAudioHour
-        ),
-        Kind::Tts => matches!(
-            price.unit,
-            PriceUnit::UsdPerMillionChars | PriceUnit::InrPerMillionChars
-        ),
     }
 }

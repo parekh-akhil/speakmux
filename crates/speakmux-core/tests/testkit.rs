@@ -134,6 +134,7 @@ impl TtsProvider for BuiltInVoices {
             audio: Bytes::from_static(WAV),
             format: AudioFormat::Wav,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 

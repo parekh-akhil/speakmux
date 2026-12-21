@@ -84,6 +84,7 @@ impl TtsProvider for Deepgram {
             audio: answer.body,
             format: request.format,
             ignored,
+            tokens: None,
         })
     }
 

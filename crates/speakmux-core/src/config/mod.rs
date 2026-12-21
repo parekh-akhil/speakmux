@@ -42,7 +42,10 @@ mod values;
 mod voices;
 mod voices_check;
 
-pub use admin::{AdminConfig, MAX_PATH_LENGTH, MAX_RETENTION_DAYS, StoreConfig, UsageConfig};
+pub use admin::{
+    AdminConfig, DEFAULT_INR_PER_USD, MAX_INR_PER_USD, MAX_PATH_LENGTH, MAX_RETENTION_DAYS,
+    StoreConfig, UsageConfig,
+};
 pub use code::{ByLanguage, MAX_LANGUAGE_CODE_LENGTH, is_language_code, same_language};
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use files::{BACKUPS, Backup, ConfigFiles, Current, FilesError, KEPT_BACKUPS, version};

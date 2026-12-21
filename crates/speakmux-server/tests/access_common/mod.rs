@@ -35,6 +35,7 @@ impl SttProvider for FakeGroq {
             segments: Vec::new(),
             words: Vec::new(),
             confidence: None,
+            tokens: None,
         })
     }
 }
@@ -46,6 +47,7 @@ impl TtsProvider for FakeGroq {
             audio: Bytes::from_static(b"spoken"),
             format: request.format,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 

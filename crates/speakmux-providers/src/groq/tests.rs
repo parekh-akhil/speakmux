@@ -200,11 +200,12 @@ fn cap_common_cost_estimate() {
             Kind::Stt => ChainKind::Stt,
             Kind::Tts => ChainKind::Tts,
         };
-        let price = crate::registry::price("groq", side, &model.id).unwrap();
+        let price =
+            crate::registry::price("groq", side, &model.id, crate::registry::PRICED_ON).unwrap();
         assert!(price.source.starts_with("https://"), "{}", model.id);
         let cost = match model.kind {
-            Kind::Stt => price.usd(Some(3_600.0), None),
-            Kind::Tts => price.usd(None, Some(1_000_000)),
+            Kind::Stt => crate::registry::cost(price, Kind::Stt, Some(3_600.0), None),
+            Kind::Tts => crate::registry::cost(price, Kind::Tts, None, Some(1_000_000)),
         };
         let cost = cost.unwrap();
         assert!((cost - price.amount).abs() < 1e-12, "{}", model.id);

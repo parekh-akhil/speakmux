@@ -136,6 +136,7 @@ impl SttProvider for Fake {
             segments: Vec::new(),
             words: Vec::new(),
             confidence: None,
+            tokens: None,
         })
     }
 }
@@ -148,6 +149,7 @@ impl TtsProvider for Fake {
             audio: Bytes::from(self.label.clone()),
             format: request.format,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 

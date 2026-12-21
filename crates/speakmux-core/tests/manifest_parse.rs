@@ -143,25 +143,63 @@ fn rejects_unknown_key_in_a_model_override() {
 }
 
 #[test]
-fn a_price_gives_the_cost_of_audio_hours_or_million_characters_in_dollars() {
-    let price = |amount, unit| speakmux_core::manifest::Price {
-        amount,
-        unit,
-        as_of: Date::constant(2026, 12, 10),
-        source: "https://example.com/pricing".to_owned(),
-    };
-    let hourly = price(0.04, PriceUnit::UsdPerAudioHour);
-    let per_million = price(22.0, PriceUnit::UsdPerMillionChars);
+fn a_model_is_priced_by_the_price_in_force_on_the_day() {
+    let text = r#"
+schema = 1
+id = "example"
+name = "Example"
+homepage = "https://example.com"
+docs = "https://example.com/docs"
+terms = "https://example.com/terms"
+auth = "bearer"
 
-    let half_hour = hourly.usd(Some(1_800.0), None).unwrap();
-    assert!((half_hour - 0.02).abs() < 1e-12);
-    assert_eq!(hourly.usd(None, Some(100)), None, "no audio length");
-    let thousand = per_million.usd(None, Some(1_000)).unwrap();
-    assert!((thousand - 0.022).abs() < 1e-12);
-    assert_eq!(per_million.usd(Some(9.0), None), None, "no characters");
+[tts]
+unsupported_reason = "Speech to text only."
+
+[stt.capabilities]
+sync = { status = "planned", note = "Not yet." }
+language_hint = { status = "planned", note = "Not yet." }
+language_detect = { status = "planned", note = "Not yet." }
+prompt = { status = "planned", note = "Not yet." }
+word_timestamps = { status = "planned", note = "Not yet." }
+verbose = { status = "planned", note = "Not yet." }
+confidence = { status = "planned", note = "Not yet." }
+max_clip = { status = "planned", note = "Not yet." }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Not yet." }
+quota_detection = { status = "planned", note = "Not yet." }
+multi_credential = { status = "planned", note = "Not yet." }
+outbound_proxy = { status = "planned", note = "Not yet." }
+passthrough = { status = "planned", note = "Not yet." }
+cost_estimate = { status = "planned", note = "Not yet." }
+recorded_tests = { status = "planned", note = "Not yet." }
+live_test = { status = "planned", note = "Not yet." }
+docs_page = { status = "planned", note = "Not yet." }
+
+[[models]]
+id = "listen-1"
+kind = "stt"
+group = "paid"
+price = { unit = "usd_per_million_tokens", tokens = { audio_in = 2.0, text_out = 12.0 }, as_of = "2026-12-21", source = "https://example.com/pricing" }
+
+[[models.price_changes]]
+from = "2027-01-01"
+price = { unit = "usd_per_million_tokens", tokens = { audio_in = 4.0, text_out = 24.0 }, as_of = "2026-12-21", source = "https://example.com/pricing" }
+"#;
+    let manifest = parse(text).unwrap();
+    let model = &manifest.models[0];
+    let rate = |day| {
+        model
+            .price_on(day)
+            .and_then(|price| price.tokens)
+            .and_then(|rates| rates.audio_in)
+    };
+    assert_eq!(rate(Date::constant(2026, 12, 31)), Some(2.0));
+    assert_eq!(rate(Date::constant(2027, 1, 1)), Some(4.0));
+    assert_eq!(rate(Date::constant(2030, 6, 1)), Some(4.0));
     assert_eq!(
-        price(10.0, PriceUnit::InrPerAudioHour).usd(Some(3_600.0), None),
-        None,
-        "not converted from rupees"
+        model.price_changes[0].price.unit,
+        PriceUnit::UsdPerMillionTokens
     );
 }

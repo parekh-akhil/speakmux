@@ -1049,6 +1049,13 @@
             "description": "The characters of the text of a synthesis.",
             "minimum": 0
           },
+          "cost_basis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How the cost was estimated: `length` (from the length of the audio\nor text), `tokens` (from the tokens the provider reported) or\n`tokens_from_length` (from tokens worked out from the length)."
+          },
           "cost_usd": {
             "type": [
               "number",
@@ -1061,6 +1068,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Its number, larger for a later request."
+          },
+          "inr_per_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The rupees to a dollar the cost was converted at, when its price was\nin rupees."
           },
           "language": {
             "type": [

@@ -189,10 +189,11 @@ fn speech_debug_shows_length_and_format_not_bytes() {
         audio: Bytes::from_static(b"spoken-words"),
         format: AudioFormat::Pcm16 { sample_rate: 24000 },
         ignored: Vec::new(),
+        tokens: None,
     };
     assert_eq!(
         format!("{speech:?}"),
-        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 }, ignored: [] }"
+        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 }, ignored: [], tokens: None }"
     );
 }
 
@@ -226,6 +227,7 @@ impl SttProvider for Fake {
             segments: Vec::new(),
             words: Vec::new(),
             confidence: None,
+            tokens: None,
         })
     }
 }
@@ -237,6 +239,7 @@ impl TtsProvider for Fake {
             audio: Bytes::new(),
             format: AudioFormat::Wav,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 

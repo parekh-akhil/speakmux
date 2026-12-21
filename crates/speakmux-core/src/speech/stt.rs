@@ -2,7 +2,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 
-use super::{AudioInput, KeyCheck, LengthOnly, ProviderError};
+use super::{AudioInput, KeyCheck, LengthOnly, ProviderError, Tokens};
 
 /// How much timing detail a transcription should carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +108,9 @@ pub struct Transcript {
     /// The provider's confidence score, if it returns one. Scores are not
     /// comparable across providers.
     pub confidence: Option<f32>,
+    /// The tokens the provider counted for the request, when it reports
+    /// them; what a price per token is estimated from.
+    pub tokens: Option<Tokens>,
 }
 
 /// A speech-to-text adapter.

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use bytes::{BufMut, Bytes, BytesMut};
 
 use super::wav::{self, Layout, PCM};
-use super::{AudioFormat, ErrorKind, ProviderError, Speech, TtsField};
+use super::{AudioFormat, ErrorKind, ProviderError, Speech, Tokens, TtsField};
 
 /// The length of the header [`join`] writes before the samples of a WAV file.
 const WAV_HEADER: usize = 44;
@@ -55,7 +55,8 @@ pub fn can_join(format: AudioFormat) -> bool {
 /// `LIST` chunks are not kept.
 ///
 /// The joined speech ignored every field one of the pieces ignored
-/// ([`Speech::ignored`]), each once.
+/// ([`Speech::ignored`]), each once. Its tokens are those of every piece
+/// added, when every piece has them ([`Tokens::total`]).
 ///
 /// [`AudioFormat::Pcm16`] pieces must all have one sample rate; their bytes
 /// are concatenated, each without a trailing odd byte (half a sample).
@@ -111,6 +112,7 @@ fn join_pcm(pieces: &[Speech], format: AudioFormat) -> Speech {
         audio: audio.freeze(),
         format,
         ignored: ignored(pieces),
+        tokens: Tokens::total(pieces.iter().map(|piece| piece.tokens)),
     }
 }
 
@@ -154,6 +156,7 @@ fn join_wav(pieces: &[Speech]) -> Result<Speech, ProviderError> {
         audio: Bytes::from(audio),
         format: AudioFormat::Wav,
         ignored: ignored(pieces),
+        tokens: Tokens::total(pieces.iter().map(|piece| piece.tokens)),
     })
 }
 

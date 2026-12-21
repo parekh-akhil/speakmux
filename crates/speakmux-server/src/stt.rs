@@ -83,6 +83,10 @@ pub(crate) async fn transcriptions(
         Err(error) => return error.into_response(),
     };
     let uploaded_seconds = wav_duration(&upload.audio.bytes).map(|length| length.as_secs_f64());
+    let prompted = upload
+        .prompt
+        .as_deref()
+        .is_some_and(|prompt| !prompt.trim().is_empty());
     let facts = |language: Option<String>, transcript: Option<&Transcript>| Facts {
         side: ChainKind::Stt,
         audio_seconds: transcript
@@ -92,6 +96,8 @@ pub(crate) async fn transcriptions(
         characters: None,
         language: language
             .or_else(|| transcript.and_then(|transcript| transcript.language.clone())),
+        tokens: transcript.and_then(|transcript| transcript.tokens),
+        prompted,
     };
     let sent = upload.language.as_deref();
     let route = match Route::find(&state, &upload.model, sent, Request::Transcription) {
