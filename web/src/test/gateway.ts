@@ -299,9 +299,29 @@ interface ServiceKeyShape {
   last_four: string | null;
   added_at: number | null;
   test: { result: string; message: string | null; tested_at: number } | null;
+  models?: {
+    read_at: number;
+    per_key: boolean;
+    models: { id: string; side: string | null; voices: string[] }[];
+  } | null;
 }
 
+/** The models the fake Groq lists for a key that works. */
+const GROQ_KEY_MODELS = [
+  { id: 'whisper-large-v3-turbo', side: 'stt', voices: [] as string[] },
+  { id: 'canopylabs/orpheus-v1-english', side: 'tts', voices: [] as string[] },
+];
+
 export let admin = initialAdmin();
+
+/** The models each kind's manifest lists, by side, as `GET /kinds` gives them. */
+const KIND_MODELS: Record<string, { id: string; side: string }[]> = {
+  groq: [
+    { id: 'whisper-large-v3', side: 'stt' },
+    { id: 'whisper-large-v3-turbo', side: 'stt' },
+    { id: 'canopylabs/orpheus-v1-english', side: 'tts' },
+  ],
+};
 
 /** The answer of a save, undo or reload: a new version, as the gateway gives it. */
 function applied(backups: number) {
@@ -378,6 +398,29 @@ function make(change: Record<string, unknown>) {
     case 'switch':
       if (route) (route as Record<string, unknown>)[change.switch as string] = change.on;
       break;
+    case 'add_target': {
+      route?.steps[change.step as number]?.targets.push(change.target as string);
+      break;
+    }
+    case 'replace_target': {
+      const targets = route?.steps[change.step as number]?.targets;
+      if (targets) targets[change.place as number] = change.to as string;
+      break;
+    }
+    case 'service_models': {
+      if (!service) break;
+      const side = change.side as string;
+      const chosen =
+        (change.models as string[] | null) ??
+        (KIND_MODELS[service.kind] ?? [])
+          .filter((model) => model.side === side)
+          .map(({ id }) => id);
+      service.models = [
+        ...service.models.filter((model) => model.side !== side),
+        ...chosen.map((id) => ({ id, side, formats: [] as string[], segments: side === 'stt' })),
+      ];
+      break;
+    }
     case 'move_target': {
       const targets = route?.steps[change.step as number]?.targets;
       if (targets) {
@@ -484,15 +527,51 @@ const handlers = [
   http.get('*/admin/api/config', () => HttpResponse.json(admin.config)),
   http.get('*/admin/api/kinds', () =>
     HttpResponse.json([
-      { kind: 'deepgram', name: 'Deepgram', needs_base_url: false, stt: true, tts: true },
-      { kind: 'gemini', name: 'Gemini API', needs_base_url: false, stt: true, tts: true },
-      { kind: 'groq', name: 'Groq', needs_base_url: false, stt: true, tts: true },
+      {
+        kind: 'deepgram',
+        name: 'Deepgram',
+        needs_base_url: false,
+        stt: true,
+        tts: true,
+        models: [
+          { id: 'nova-3', side: 'stt' },
+          { id: 'aura-2', side: 'tts' },
+        ],
+        lists_per_key: true,
+      },
+      {
+        kind: 'gemini',
+        name: 'Gemini API',
+        needs_base_url: false,
+        stt: true,
+        tts: true,
+        models: [
+          { id: 'gemini-3.5-transcribe', side: 'stt' },
+          { id: 'gemini-3.8-flash-tts', side: 'tts' },
+        ],
+        lists_per_key: false,
+      },
+      {
+        kind: 'groq',
+        name: 'Groq',
+        needs_base_url: false,
+        stt: true,
+        tts: true,
+        models: [
+          { id: 'whisper-large-v3', side: 'stt' },
+          { id: 'whisper-large-v3-turbo', side: 'stt' },
+          { id: 'canopylabs/orpheus-v1-english', side: 'tts' },
+        ],
+        lists_per_key: true,
+      },
       {
         kind: 'openai_compatible',
         name: 'An OpenAI-compatible server',
         needs_base_url: true,
         stt: true,
         tts: true,
+        models: [],
+        lists_per_key: true,
       },
     ]),
   ),
@@ -548,12 +627,25 @@ const handlers = [
   http.post('*/admin/api/config/undo', () => applied(Math.max(admin.config.backups - 1, 0))),
   http.post('*/admin/api/config/reload', () => applied(admin.config.backups)),
   http.post('*/admin/api/keys/test', async ({ request }) => {
-    const body = JSON.stringify(await request.json());
-    return HttpResponse.json({
-      result: body.includes('bad') ? 'rejected' : 'works',
-      message: body.includes('bad') ? 'Invalid API Key' : null,
+    const asked = (await request.json()) as Record<string, unknown>;
+    const body = JSON.stringify(asked);
+    const works = !body.includes('bad');
+    const models = works
+      ? { read_at: 1_766_160_600, per_key: true, models: GROQ_KEY_MODELS }
+      : null;
+    const tested = {
+      result: works ? 'works' : 'rejected',
+      message: works ? null : 'Invalid API Key',
       tested_at: 1_766_160_600,
-    });
+    };
+    const key = admin.services
+      .find((service) => service.name === asked.service)
+      ?.keys.find((found) => found.key === asked.key);
+    if (key) {
+      key.test = tested;
+      key.models = models;
+    }
+    return HttpResponse.json({ ...tested, models });
   }),
   http.get('*/admin/api/activity', () => HttpResponse.json(admin.activity)),
   http.get('*/admin/api/activity/:id', ({ params }) =>

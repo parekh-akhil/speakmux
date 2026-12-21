@@ -1,8 +1,9 @@
 //! Speech requests and responses, the provider traits every adapter implements,
-//! the single error type adapters return, the context an adapter is built
-//! from, the constructor for the HTTP client that context holds, the helpers
-//! that split long text into pieces, join the pieces' audio and read a WAV
-//! clip's length, and the finding of a text's language from its script.
+//! the single error type adapters return, what a check of a key found, the
+//! context an adapter is built from, the constructor for the HTTP client that
+//! context holds, the helpers that split long text into pieces, join the
+//! pieces' audio and read a WAV clip's length, and the finding of a text's
+//! language from its script.
 
 mod audio;
 mod context;
@@ -10,6 +11,7 @@ mod error;
 mod hidden;
 mod http;
 mod join;
+mod key_check;
 mod script;
 mod script_table;
 mod split;
@@ -23,6 +25,7 @@ pub use error::{ErrorKind, ProviderError, Refusal};
 pub use hidden::LengthOnly;
 pub use http::{http_client, http_client_from};
 pub use join::{can_join, join};
+pub use key_check::{KeyCheck, OfferedModel};
 pub use script::detect;
 pub use split::split;
 pub use stt::{Segment, SttDetail, SttProvider, SttRequest, Transcript, Word};

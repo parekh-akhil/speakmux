@@ -2,8 +2,9 @@
  * Changing settings from the page, on the second gateway (port 18082),
  * which runs from its own copy of the settings in e2e/settings/: a key is
  * tested, added and turned off with Undo, a route is reordered and the next
- * request takes the new order, and a hand edit of the file is noticed and
- * reloaded. It runs in one browser, because every run changes the same
+ * request takes the new order, a hand edit of the file is noticed and
+ * reloaded, and a service's models and a route's services are chosen from
+ * what a key's test listed. It runs in one browser, because every run changes the same
  * file.
  */
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -179,4 +180,50 @@ test('an app gets its own key, is named in Activity, and is refused once the key
   await page.getByText('Require a key from apps').click();
   await expect(page.getByRole('switch', { name: 'Require a key from apps' })).not.toBeChecked();
   expect(await transcribe(null)).toBe(200);
+});
+
+test('models are chosen from what a key can use, and a step gets another service', async ({
+  page,
+  checkA11y,
+}) => {
+  await page.goto(`${GATEWAY}/services`);
+  const local = page.getByRole('region', { name: 'local' });
+  await local.getByRole('button', { name: 'Test' }).first().click();
+  await expect(local.getByText('This key can use').first()).toBeVisible();
+  await expect(local.getByText('whisper-large-v3', { exact: true }).first()).toBeVisible();
+
+  await local.getByRole('button', { name: 'Choose models' }).click();
+  const models = page.getByRole('dialog');
+  const large = models.getByRole('switch', { name: 'whisper-large-v3' }).first();
+  await expect(large).not.toBeChecked();
+  await expect(models.getByText('Its key can use it').first()).toBeVisible();
+  await checkA11y();
+  await large.press('Space');
+  await models.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved and in use')).toBeVisible();
+  expect(readFileSync(CONFIG, 'utf8')).toContain(
+    'stt_models = ["whisper-small", "whisper-large-v3"]',
+  );
+
+  await page.goto(`${GATEWAY}/routes`);
+  const route = page.getByRole('region', { name: 'everyday-listening' });
+  await route.getByRole('button', { name: 'Add a service to step 1' }).click();
+  const pick = page.getByRole('dialog');
+  await pick.getByRole('button', { name: /Service$/ }).click();
+  await page.getByRole('option', { name: 'local' }).click();
+  await pick.getByRole('button', { name: /Model$/ }).click();
+  await page.getByRole('option', { name: /^whisper-large-v3/ }).click();
+  await checkA11y();
+  await pick.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved and in use')).toBeVisible();
+  expect(readFileSync(CONFIG, 'utf8')).toContain(
+    'targets = ["busy/whisper-small", "local/whisper-large-v3"]',
+  );
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Back to the settings before')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Back to the settings before')).toBeVisible();
+  expect(readFileSync(CONFIG, 'utf8')).not.toContain('whisper-large-v3');
 });

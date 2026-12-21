@@ -350,3 +350,15 @@ fn an_answer_that_is_refused_fails_the_test_and_is_not_saved() {
     );
     assert!(!dir.exists());
 }
+
+/// The test of a key lists Gemini's models, among them those this gateway
+/// serves. Nothing is saved: the list is the same for every key.
+#[tokio::test]
+#[ignore = "calls the Gemini API"]
+async fn live_key_check_lists_models() {
+    let live = Live::start().await;
+    let check = live.provider().check_key().await.unwrap();
+    let models = check.models.expect("Gemini lists its models");
+    let usable = crate::registry::usable_models("gemini", &models);
+    assert!(!usable.is_empty(), "{models:?}");
+}

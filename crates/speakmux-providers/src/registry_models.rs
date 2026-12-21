@@ -7,6 +7,7 @@ use speakmux_core::config::{ChainKind, Config, ProviderEntry, is_shown_model};
 use speakmux_core::manifest::{self, Manifest, Price};
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::limits::Limits;
+use speakmux_core::speech::OfferedModel;
 
 use super::{RegistryError, RegistryErrorKind, RegistryErrors, TABLE, sides, unknown_kind};
 
@@ -31,6 +32,76 @@ static MANIFESTS: LazyLock<Vec<Option<Manifest>>> = LazyLock::new(|| {
 pub fn manifest(kind: &str) -> Option<&'static Manifest> {
     let place = TABLE.iter().position(|known| known.name == kind)?;
     MANIFESTS.get(place)?.as_ref()
+}
+
+/// The kinds whose list of models is the same for every key: the list shows
+/// that a model exists, not that the key may use it.
+const SAME_LIST_FOR_EVERY_KEY: &[&str] = &["gemini"];
+
+/// Whether the list of models a test of a key of `kind` reads is the key's
+/// own, so a model missing from it is one the key may not use. `false` for
+/// Gemini, which gives every key the same list, and for an unknown kind.
+#[must_use]
+pub fn lists_per_key(kind: &str) -> bool {
+    manifest(kind).is_some() && !SAME_LIST_FOR_EVERY_KEY.contains(&kind)
+}
+
+/// The models of `offered`, the list a test of a key of `kind` read, that
+/// an entry of the kind may serve.
+///
+/// For a kind whose manifest lists its models (`deepgram`, `gemini`,
+/// `groq`), these are the manifest's models that `offered` names, in the
+/// manifest's order, each with the manifest's side and the voices `offered`
+/// lists under it; a model `offered` gives a side must have it there too.
+/// A model the provider offers that the manifest does not list, such as a
+/// chat model, is left out, because an entry may not serve it. For a kind
+/// whose manifest lists none of its own (`openai_compatible`), every model
+/// of `offered`, as it is.
+#[must_use]
+pub fn usable_models(kind: &str, offered: &[OfferedModel]) -> Vec<OfferedModel> {
+    let Some(listed) = manifest(kind) else {
+        return Vec::new();
+    };
+    if lists_no_models(listed) {
+        return offered.to_vec();
+    }
+    listed
+        .models
+        .iter()
+        .filter(|model| model.id != CONFIGURED_BY_USER)
+        .filter_map(|model| {
+            let side = match model.kind {
+                manifest::Kind::Stt => ChainKind::Stt,
+                manifest::Kind::Tts => ChainKind::Tts,
+            };
+            let matching: Vec<&OfferedModel> = offered
+                .iter()
+                .filter(|found| found.id == model.id && found.side.is_none_or(|s| s == side))
+                .collect();
+            if matching.is_empty() {
+                return None;
+            }
+            let mut usable = OfferedModel::on(model.id.clone(), side);
+            usable.voices = matching
+                .iter()
+                .flat_map(|found| found.voices.iter().cloned())
+                .collect();
+            usable.voices.sort();
+            usable.voices.dedup();
+            Some(usable)
+        })
+        .collect()
+}
+
+/// Every model the manifest of `kind` lists by its own id, with its side,
+/// in the manifest's order. Empty for an unknown kind and for a kind that
+/// lists none of its own (`openai_compatible`).
+#[must_use]
+pub fn known_models(kind: &str) -> Vec<(String, ChainKind)> {
+    known(kind)
+        .into_iter()
+        .map(|model| (model.id, model.kind))
+        .collect()
 }
 
 /// The published price of `model` on `side` in the manifest of `kind`, when

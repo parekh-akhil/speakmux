@@ -256,7 +256,9 @@ async fn a_clip_of_raw_pcm_is_refused_and_nothing_is_sent() {
 
 /// A key check against a fake Deepgram that answers the list of projects
 /// with `status`.
-async fn key_check(status: u16) -> Result<(), speakmux_core::speech::ProviderError> {
+async fn key_check(
+    status: u16,
+) -> Result<speakmux_core::speech::KeyCheck, speakmux_core::speech::ProviderError> {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v1/projects"))
@@ -275,7 +277,82 @@ async fn key_check(status: u16) -> Result<(), speakmux_core::speech::ProviderErr
 
 #[tokio::test]
 async fn the_key_check_reads_the_list_of_projects_with_the_key() {
-    assert!(key_check(200).await.is_ok());
+    let checked = key_check(200).await.unwrap();
+    assert_eq!(checked.models, Some(Vec::new()));
+}
+
+/// A fake Deepgram with two projects whose models it lists; the models of
+/// the second answer with `second`.
+async fn two_projects(second: u16) -> speakmux_core::speech::KeyCheck {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "projects": [
+                { "project_id": "p-1", "name": "First" },
+                { "project_id": "p 2", "name": "Second" }
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects/p-1/models"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "stt": [
+                { "name": "general", "canonical_name": "nova-3-general", "architecture": "nova-3",
+                  "languages": ["en"], "version": "1", "uuid": "a", "batch": true,
+                  "streaming": true, "formatted_output": true }
+            ],
+            "tts": [
+                { "name": "thalia", "canonical_name": "aura-2-thalia-en", "architecture": "aura-2",
+                  "languages": ["en"], "version": "1", "uuid": "b", "metadata": {} }
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects/p%202/models"))
+        .respond_with(ResponseTemplate::new(second).set_body_json(json!({
+            "stt": [],
+            "tts": [
+                { "name": "asteria", "canonical_name": "aura-2-asteria-en", "architecture": "aura-2" }
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("key-abc.123_XYZ".to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1/", server.uri())).unwrap();
+    provider_at(base_url, context).check_key().await.unwrap()
+}
+
+#[tokio::test]
+async fn the_key_check_reads_the_models_of_each_project_with_voices_under_their_model() {
+    use speakmux_core::config::ChainKind;
+    use speakmux_core::speech::OfferedModel;
+    let models = two_projects(200).await.models.unwrap();
+    let mut aura = OfferedModel::on("aura-2", ChainKind::Tts);
+    aura.voices = vec!["aura-2-asteria-en".into(), "aura-2-thalia-en".into()];
+    assert_eq!(
+        models,
+        [
+            aura,
+            OfferedModel::on("nova-3", ChainKind::Stt),
+            OfferedModel::on("nova-3-general", ChainKind::Stt),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_list_of_models_that_fails_leaves_the_key_working_without_a_list() {
+    assert_eq!(two_projects(403).await.models, None);
 }
 
 #[tokio::test]

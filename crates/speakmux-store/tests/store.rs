@@ -4,7 +4,8 @@
 use std::path::PathBuf;
 
 use speakmux_store::{
-    KeyNote, SESSION_HASH_BYTES, Session, SessionLimits, Store, StoreError, Test,
+    KeyModels, KeyNote, ModelNote, SESSION_HASH_BYTES, Session, SessionLimits, Store, StoreError,
+    Test,
 };
 
 const LIMITS: SessionLimits = SessionLimits {
@@ -248,12 +249,14 @@ fn a_key_is_noted_with_its_service_and_its_last_test_never_its_value() {
                 service: None,
                 added_at: None,
                 tested: Some((130, Test::Works, None)),
+                models: None,
             },
             KeyNote {
                 reference: "secret:GROQ_2".into(),
                 service: Some("groq".into()),
                 added_at: Some(140),
                 tested: Some((120, Test::Rejected, Some("Invalid API key".into()))),
+                models: None,
             },
         ]
     );
@@ -261,4 +264,86 @@ fn a_key_is_noted_with_its_service_and_its_last_test_never_its_value() {
     store.forget_key("env:GROQ_KEY").unwrap();
     assert_eq!(store.key("env:GROQ_KEY").unwrap(), None);
     assert_eq!(Test::NotOffered.name(), "not_offered");
+}
+
+#[test]
+fn a_test_keeps_the_models_it_listed_in_place_of_the_last_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("speakmux.db")).unwrap();
+    store
+        .key_tested("env:DEEPGRAM_KEY", Test::Works, None, 100)
+        .unwrap();
+    let nova = ModelNote {
+        id: "nova-3".into(),
+        side: Some("stt".into()),
+        voices: Vec::new(),
+    };
+    let aura = ModelNote {
+        id: "aura-2".into(),
+        side: Some("tts".into()),
+        voices: vec!["aura-2-asteria-en".into(), "aura-2-thalia-en".into()],
+    };
+    let other = ModelNote {
+        id: "whisper-small".into(),
+        side: None,
+        voices: Vec::new(),
+    };
+    store
+        .key_models(
+            "env:DEEPGRAM_KEY",
+            Some((100, &[nova.clone(), aura.clone()])),
+        )
+        .unwrap();
+    let found = store.key("env:DEEPGRAM_KEY").unwrap().unwrap();
+    assert_eq!(
+        found.models,
+        Some(KeyModels {
+            read_at: 100,
+            models: vec![aura, nova],
+        })
+    );
+    store
+        .key_models(
+            "env:DEEPGRAM_KEY",
+            Some((200, std::slice::from_ref(&other))),
+        )
+        .unwrap();
+    let found = &store.keys().unwrap()[0];
+    assert_eq!(
+        found.models,
+        Some(KeyModels {
+            read_at: 200,
+            models: vec![other],
+        })
+    );
+    store.key_models("env:DEEPGRAM_KEY", None).unwrap();
+    assert_eq!(store.key("env:DEEPGRAM_KEY").unwrap().unwrap().models, None);
+    store
+        .key_models("env:DEEPGRAM_KEY", Some((300, &[])))
+        .unwrap();
+    assert_eq!(
+        store.key("env:DEEPGRAM_KEY").unwrap().unwrap().models,
+        Some(KeyModels {
+            read_at: 300,
+            models: Vec::new(),
+        })
+    );
+    store.forget_key("env:DEEPGRAM_KEY").unwrap();
+    assert_eq!(store.key("env:DEEPGRAM_KEY").unwrap(), None);
+}
+
+#[test]
+fn the_models_of_a_key_the_store_does_not_know_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("speakmux.db")).unwrap();
+    let model = ModelNote {
+        id: "nova-3".into(),
+        side: Some("stt".into()),
+        voices: Vec::new(),
+    };
+    assert!(
+        store
+            .key_models("env:NOBODY", Some((1, std::slice::from_ref(&model))))
+            .is_err()
+    );
 }

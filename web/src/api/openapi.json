@@ -1464,6 +1464,109 @@
           },
           {
             "type": "object",
+            "description": "Adds a target at the end of a step.",
+            "required": [
+              "route",
+              "step",
+              "target",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_target"
+                ]
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              },
+              "step": {
+                "type": "integer",
+                "description": "The step, from 0.",
+                "minimum": 0
+              },
+              "target": {
+                "type": "string",
+                "description": "The target, `service/model`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Puts another target in the place of one of a step.",
+            "required": [
+              "route",
+              "step",
+              "place",
+              "to",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "replace_target"
+                ]
+              },
+              "place": {
+                "type": "integer",
+                "description": "Where the target is, from 0.",
+                "minimum": 0
+              },
+              "route": {
+                "type": "string",
+                "description": "The route."
+              },
+              "step": {
+                "type": "integer",
+                "description": "The step, from 0.",
+                "minimum": 0
+              },
+              "to": {
+                "type": "string",
+                "description": "The new target, `service/model`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets the models a service serves on one side, or with none, removes\nits list, so it serves every model its kind lists.",
+            "required": [
+              "service",
+              "side",
+              "op"
+            ],
+            "properties": {
+              "models": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The models, in order."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "service_models"
+                ]
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              },
+              "side": {
+                "$ref": "#/components/schemas/SideName",
+                "description": "`stt` or `tts`."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Turns a switch of a route on or off.",
             "required": [
               "route",
@@ -1915,6 +2018,62 @@
         },
         "additionalProperties": false
       },
+      "KeyModel": {
+        "type": "object",
+        "description": "One model a key may use.",
+        "required": [
+          "id",
+          "voices"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model."
+          },
+          "side": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`stt` or `tts`; none when the list did not say (`openai_compatible`)."
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The voices listed under it, when its service lists voices as models\nof their own (Deepgram's text to speech); else empty."
+          }
+        }
+      },
+      "KeyModels": {
+        "type": "object",
+        "description": "The models a test of a key listed.",
+        "required": [
+          "read_at",
+          "per_key",
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyModel"
+            },
+            "description": "The models, in the order of the kind's list. For a kind that lists\nits models (`deepgram`, `gemini`, `groq`), only those an entry may\nserve."
+          },
+          "per_key": {
+            "type": "boolean",
+            "description": "Whether the list is the key's own, so a model missing from it is one\nthe key may not use. `false` for a kind that gives every key the\nsame list (Gemini): it shows that a model exists, not that the key\nstill has quota for it."
+          },
+          "read_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the list was read, in seconds since 1970.",
+            "minimum": 0
+          }
+        }
+      },
       "KeyTestNote": {
         "type": "object",
         "description": "The last test of a key.",
@@ -1956,6 +2115,17 @@
               "null"
             ],
             "description": "The provider's message, which holds no key."
+          },
+          "models": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KeyModels",
+                "description": "The models the key may use, when the test read them: for a key that\nworks and whose service lists its models with a call that costs\nnothing. For a saved key the list is kept, in place of the last one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "result": {
             "type": "string",
@@ -2039,12 +2209,25 @@
           "name",
           "needs_base_url",
           "stt",
-          "tts"
+          "tts",
+          "models",
+          "lists_per_key"
         ],
         "properties": {
           "kind": {
             "type": "string",
             "description": "The kind, as `kind` writes it."
+          },
+          "lists_per_key": {
+            "type": "boolean",
+            "description": "Whether a test of a key reads the key's own list of models, so a\nmodel missing from it is one the key may not use. `false` for a kind\nthat gives every key the same list (Gemini)."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindModel"
+            },
+            "description": "The models its manifest lists, each with its side; empty for a kind\nwhose models are the user's own (`openai_compatible`)."
           },
           "name": {
             "type": "string",
@@ -2061,6 +2244,24 @@
           "tts": {
             "type": "boolean",
             "description": "Whether it serves text to speech."
+          }
+        }
+      },
+      "KindModel": {
+        "type": "object",
+        "description": "A model a kind's manifest lists.",
+        "required": [
+          "id",
+          "side"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model."
+          },
+          "side": {
+            "type": "string",
+            "description": "`stt` or `tts`."
           }
         }
       },
@@ -2433,6 +2634,17 @@
             ],
             "description": "Its last four characters, for a key of at least 12."
           },
+          "models": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KeyModels",
+                "description": "The models its last test listed, when that test read a list."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": "string",
             "description": "The name of its environment variable or of its key in the secrets\nfile."
@@ -2528,6 +2740,14 @@
             "description": "The new admin password: 12 to 256 characters."
           }
         }
+      },
+      "SideName": {
+        "type": "string",
+        "description": "A side of a service.",
+        "enum": [
+          "stt",
+          "tts"
+        ]
       },
       "SignIn": {
         "type": "object",
@@ -2631,6 +2851,13 @@
           "model": {
             "type": "string",
             "description": "The model, or a note in its place when it may be a secret."
+          },
+          "model_offered": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the last test of the key listed the model: `false` when it\ndid not, so the key may not be able to use it. None when no test of\nthe key read a list, and for a service that gives every key the same\nlist (Gemini)."
           },
           "service": {
             "type": "string",

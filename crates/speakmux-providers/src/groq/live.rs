@@ -331,3 +331,16 @@ fn an_answer_that_is_refused_fails_the_test_and_is_not_saved() {
     );
     assert!(!dir.exists());
 }
+
+/// The test of a key lists the models the key may use, among them the
+/// speech-to-text models this gateway serves. Nothing is saved.
+#[tokio::test]
+#[ignore = "calls Groq"]
+async fn live_key_check_lists_models() {
+    let live = Live::start().await;
+    let check = live.provider().check_key().await.unwrap();
+    let models = check.models.expect("Groq lists the models of the key");
+    let usable = crate::registry::usable_models("groq", &models);
+    let ids: Vec<&str> = usable.iter().map(|model| model.id.as_str()).collect();
+    assert!(ids.contains(&TURBO_MODEL), "{models:?}");
+}

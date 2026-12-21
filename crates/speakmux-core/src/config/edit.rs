@@ -84,6 +84,37 @@ pub enum Change {
         /// Where it goes.
         to: usize,
     },
+    /// Adds `target`, a `provider/model`, at the end of a step's targets.
+    AddTarget {
+        /// The route.
+        route: String,
+        /// The step, from 0.
+        step: usize,
+        /// The target.
+        target: String,
+    },
+    /// Puts `to`, a `provider/model`, in the place of the target at `place`
+    /// of a step, so it is tried where the old one was.
+    ReplaceTarget {
+        /// The route.
+        route: String,
+        /// The step, from 0.
+        step: usize,
+        /// Where the target is, from 0.
+        place: usize,
+        /// The new target.
+        to: String,
+    },
+    /// Sets or, with `None`, removes the list of models a service serves
+    /// on one side: its `stt_models` or `tts_models`.
+    ServiceModels {
+        /// The service.
+        service: String,
+        /// The side.
+        side: super::ChainKind,
+        /// The models, in order.
+        models: Option<Vec<String>>,
+    },
     /// Turns one of a route's switches on or off.
     Switch {
         /// The route.
@@ -217,6 +248,9 @@ impl Change {
             Self::RouteDisplayName { .. } => "route_display_name",
             Self::MoveStep { .. } => "move_step",
             Self::MoveTarget { .. } => "move_target",
+            Self::AddTarget { .. } => "add_target",
+            Self::ReplaceTarget { .. } => "replace_target",
+            Self::ServiceModels { .. } => "service_models",
             Self::Switch { .. } => "switch",
             Self::RequireKeys { .. } => "require_keys",
             Self::AddAlias { .. } => "add_alias",
@@ -343,6 +377,78 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             let target = targets.remove(from);
             targets.insert_formatted(to, target);
             targets.fmt();
+            Ok(())
+        }
+        Change::AddTarget {
+            route,
+            step,
+            target,
+        } => {
+            let targets = targets(document, route, *step)?;
+            if targets
+                .iter()
+                .any(|written| written.as_str() == Some(target))
+            {
+                return Err(EditError::new(format!(
+                    "step {} of route `{route}` already has the target `{target}`",
+                    step + 1
+                )));
+            }
+            targets.push(target.as_str());
+            Ok(())
+        }
+        Change::ReplaceTarget {
+            route,
+            step,
+            place,
+            to,
+        } => {
+            let targets = targets(document, route, *step)?;
+            let others = targets
+                .iter()
+                .enumerate()
+                .any(|(at, written)| at != *place && written.as_str() == Some(to));
+            if others {
+                return Err(EditError::new(format!(
+                    "step {} of route `{route}` already has the target `{to}`",
+                    step + 1
+                )));
+            }
+            let old = targets.get(*place).ok_or_else(|| {
+                EditError::new(format!(
+                    "step {} of route `{route}` has no target {}",
+                    step + 1,
+                    place + 1
+                ))
+            })?;
+            let decor = old.decor().clone();
+            let mut new = Value::from(to.as_str());
+            *new.decor_mut() = decor;
+            targets.replace_formatted(*place, new);
+            Ok(())
+        }
+        Change::ServiceModels {
+            service,
+            side,
+            models,
+        } => {
+            let table = service_table(document, service)?;
+            let key = match side {
+                super::ChainKind::Stt => "stt_models",
+                super::ChainKind::Tts => "tts_models",
+            };
+            match models {
+                Some(models) => {
+                    let mut list = Array::new();
+                    for model in models {
+                        list.push(model.as_str());
+                    }
+                    keep_decor(table, key, Value::Array(list));
+                }
+                None => {
+                    table.remove(key);
+                }
+            }
             Ok(())
         }
         Change::Switch { route, switch, on } => {

@@ -14,6 +14,15 @@ restart.
 
 ### Added
 
+- The models each key can use. Testing a key on **Services** also reads the models the service
+  lists for it, with calls that cost nothing: Groq's and an OpenAI-compatible server's list of
+  models, the models of each of a Deepgram key's projects (each speech voice under its model), and
+  Gemini's list, which is the same for every key. The page shows the ones the gateway can use, and
+  keeps them until the next test. **Choose models** sets a service's `stt_models` and
+  `tts_models`; on **Routes**, **Add a service** adds a target to a step and the pencil changes
+  one, with the models its key can use first. Health check warns (`model_not_offered`) about a
+  route whose key's last test did not list its model. `POST /admin/api/config/changes` has
+  `add_target`, `replace_target` and `service_models`.
 - Voices and languages on the web page. **Routes** lists each voice alias with its voice on each
   service, says where a route has a service with no voice for one, and adds, renames, names and
   removes them; sets a speech route's default voice and language; and switches `[language]`

@@ -660,6 +660,35 @@ export interface components {
             /** @description Where it goes, from 0. */
             to: number;
         } | {
+            /** @enum {string} */
+            op: "add_target";
+            /** @description The route. */
+            route: string;
+            /** @description The step, from 0. */
+            step: number;
+            /** @description The target, `service/model`. */
+            target: string;
+        } | {
+            /** @enum {string} */
+            op: "replace_target";
+            /** @description Where the target is, from 0. */
+            place: number;
+            /** @description The route. */
+            route: string;
+            /** @description The step, from 0. */
+            step: number;
+            /** @description The new target, `service/model`. */
+            to: string;
+        } | {
+            /** @description The models, in order. */
+            models?: string[] | null;
+            /** @enum {string} */
+            op: "service_models";
+            /** @description The service. */
+            service: string;
+            /** @description `stt` or `tts`. */
+            side: components["schemas"]["SideName"];
+        } | {
             /** @description On or off. */
             on: boolean;
             /** @enum {string} */
@@ -814,6 +843,39 @@ export interface components {
             /** @description Whether a request may use it. */
             on?: boolean | null;
         };
+        /** @description One model a key may use. */
+        KeyModel: {
+            /** @description The model. */
+            id: string;
+            /** @description `stt` or `tts`; none when the list did not say (`openai_compatible`). */
+            side?: string | null;
+            /**
+             * @description The voices listed under it, when its service lists voices as models
+             *     of their own (Deepgram's text to speech); else empty.
+             */
+            voices: string[];
+        };
+        /** @description The models a test of a key listed. */
+        KeyModels: {
+            /**
+             * @description The models, in the order of the kind's list. For a kind that lists
+             *     its models (`deepgram`, `gemini`, `groq`), only those an entry may
+             *     serve.
+             */
+            models: components["schemas"]["KeyModel"][];
+            /**
+             * @description Whether the list is the key's own, so a model missing from it is one
+             *     the key may not use. `false` for a kind that gives every key the
+             *     same list (Gemini): it shows that a model exists, not that the key
+             *     still has quota for it.
+             */
+            per_key: boolean;
+            /**
+             * Format: int64
+             * @description When the list was read, in seconds since 1970.
+             */
+            read_at: number;
+        };
         /** @description The last test of a key. */
         KeyTestNote: {
             /** @description The provider's message, which holds no key. */
@@ -830,6 +892,7 @@ export interface components {
         KeyTested: {
             /** @description The provider's message, which holds no key. */
             message?: string | null;
+            models?: components["schemas"]["KeyModels"] | null;
             /**
              * @description `works`, `rejected`, `unknown` (the test could not tell) or
              *     `not_offered` (the service has no test that costs nothing).
@@ -870,6 +933,17 @@ export interface components {
         Kind: {
             /** @description The kind, as `kind` writes it. */
             kind: string;
+            /**
+             * @description Whether a test of a key reads the key's own list of models, so a
+             *     model missing from it is one the key may not use. `false` for a kind
+             *     that gives every key the same list (Gemini).
+             */
+            lists_per_key: boolean;
+            /**
+             * @description The models its manifest lists, each with its side; empty for a kind
+             *     whose models are the user's own (`openai_compatible`).
+             */
+            models: components["schemas"]["KindModel"][];
             /** @description Its name, from its manifest. */
             name: string;
             /** @description Whether it needs a `base_url`. */
@@ -878,6 +952,13 @@ export interface components {
             stt: boolean;
             /** @description Whether it serves text to speech. */
             tts: boolean;
+        };
+        /** @description A model a kind's manifest lists. */
+        KindModel: {
+            /** @description The model. */
+            id: string;
+            /** @description `stt` or `tts`. */
+            side: string;
         };
         /** @description `[language]` and `[language.scripts]`. */
         LanguageSettings: {
@@ -1052,6 +1133,7 @@ export interface components {
             key: string;
             /** @description Its last four characters, for a key of at least 12. */
             last_four?: string | null;
+            models?: components["schemas"]["KeyModels"] | null;
             /**
              * @description The name of its environment variable or of its key in the secrets
              *     file.
@@ -1104,6 +1186,11 @@ export interface components {
             /** @description The new admin password: 12 to 256 characters. */
             password: string;
         };
+        /**
+         * @description A side of a service.
+         * @enum {string}
+         */
+        SideName: "stt" | "tts";
         /** @description The admin password. */
         SignIn: {
             /** @description The admin password. */
@@ -1147,6 +1234,13 @@ export interface components {
             key: string;
             /** @description The model, or a note in its place when it may be a secret. */
             model: string;
+            /**
+             * @description Whether the last test of the key listed the model: `false` when it
+             *     did not, so the key may not be able to use it. None when no test of
+             *     the key read a list, and for a service that gives every key the same
+             *     list (Gemini).
+             */
+            model_offered?: boolean | null;
             /** @description The service, as the file names it. */
             service: string;
             /** @description `available`, or `resting` while it is skipped. */

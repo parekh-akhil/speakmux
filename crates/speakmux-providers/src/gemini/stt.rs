@@ -14,7 +14,8 @@ use base64::display::Base64Display;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Serialize, Serializer};
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, SttDetail, SttProvider, SttRequest, Transcript,
+    AudioFormat, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider, SttRequest,
+    Transcript,
 };
 
 use super::{Gemini, interaction, transcript};
@@ -89,7 +90,7 @@ const WORD_TIMINGS: Mode = Mode {
 #[async_trait]
 impl SttProvider for Gemini {
     /// Checks the key with the list of models ([`Gemini::check_key`]).
-    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+    async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         Some(Gemini::check_key(self).await)
     }
 

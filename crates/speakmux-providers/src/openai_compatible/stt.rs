@@ -6,7 +6,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 use speakmux_core::speech::{
-    ErrorKind, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Transcript, Word,
+    ErrorKind, KeyCheck, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Transcript,
+    Word,
 };
 
 use super::error::invalid_response;
@@ -99,7 +100,7 @@ struct TimedWord {
 #[async_trait]
 impl SttProvider for OpenAiCompatible {
     /// Checks the key with the list of models ([`OpenAiCompatible::check_key`]).
-    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+    async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         Some(OpenAiCompatible::check_key(self).await)
     }
 

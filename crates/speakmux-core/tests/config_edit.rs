@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::edit::{Change, RouteSwitch, apply};
-use speakmux_core::config::{SecretRef, load};
+use speakmux_core::config::{ChainKind, SecretRef, load};
 
 const FILE: &str = r#"# My gateway. Comments stay.
 
@@ -377,5 +377,145 @@ fn requiring_keys_makes_server_auth_when_the_file_has_none() {
     assert_eq!(
         apply(dotted, &[Change::RequireKeys { on: false }]).unwrap(),
         "[server]\nauth.enabled = false\n"
+    );
+}
+
+#[test]
+fn a_target_is_added_at_the_end_of_a_step_once() {
+    let text = edited(&[Change::AddTarget {
+        route: "fast".into(),
+        step: 1,
+        target: "other/whisper-1".into(),
+    }]);
+    assert!(
+        text.contains(r#"targets = ["groq/whisper-large-v3", "other/whisper-1"]"#),
+        "{text}"
+    );
+    assert!(text.contains("# Second step."), "{text}");
+    let twice = apply(
+        FILE,
+        &[Change::AddTarget {
+            route: "fast".into(),
+            step: 0,
+            target: "other/whisper-1".into(),
+        }],
+    );
+    assert_eq!(
+        twice.unwrap_err().to_string(),
+        "step 1 of route `fast` already has the target `other/whisper-1`"
+    );
+    let no_step = apply(
+        FILE,
+        &[Change::AddTarget {
+            route: "fast".into(),
+            step: 2,
+            target: "other/whisper-1".into(),
+        }],
+    );
+    assert_eq!(
+        no_step.unwrap_err().to_string(),
+        "route `fast` has no step 3"
+    );
+}
+
+#[test]
+fn a_target_is_replaced_in_its_place() {
+    let text = edited(&[Change::ReplaceTarget {
+        route: "fast".into(),
+        step: 0,
+        place: 0,
+        to: "groq/whisper-large-v3".into(),
+    }]);
+    assert!(
+        text.contains(r#"targets = ["groq/whisper-large-v3", "other/whisper-1"]"#),
+        "{text}"
+    );
+    let same = edited(&[Change::ReplaceTarget {
+        route: "fast".into(),
+        step: 0,
+        place: 1,
+        to: "other/whisper-1".into(),
+    }]);
+    assert_eq!(same, FILE);
+    let taken = apply(
+        FILE,
+        &[Change::ReplaceTarget {
+            route: "fast".into(),
+            step: 0,
+            place: 0,
+            to: "other/whisper-1".into(),
+        }],
+    );
+    assert_eq!(
+        taken.unwrap_err().to_string(),
+        "step 1 of route `fast` already has the target `other/whisper-1`"
+    );
+    let out = apply(
+        FILE,
+        &[Change::ReplaceTarget {
+            route: "fast".into(),
+            step: 1,
+            place: 1,
+            to: "other/whisper-1".into(),
+        }],
+    );
+    assert_eq!(
+        out.unwrap_err().to_string(),
+        "step 2 of route `fast` has no target 2"
+    );
+}
+
+#[test]
+fn the_models_of_a_service_are_set_and_removed_and_its_comments_stay() {
+    let text = edited(&[Change::ServiceModels {
+        service: "other".into(),
+        side: ChainKind::Stt,
+        models: Some(vec!["whisper-1".into(), "whisper-small".into()]),
+    }]);
+    assert!(
+        text.contains(r#"stt_models = ["whisper-1", "whisper-small"]"#),
+        "{text}"
+    );
+    let changed = apply(
+        &text,
+        &[Change::ServiceModels {
+            service: "other".into(),
+            side: ChainKind::Stt,
+            models: Some(vec!["whisper-1".into()]),
+        }],
+    )
+    .unwrap();
+    assert!(
+        changed.contains(r#"stt_models = ["whisper-1"]"#),
+        "{changed}"
+    );
+    let removed = apply(
+        &changed,
+        &[Change::ServiceModels {
+            service: "other".into(),
+            side: ChainKind::Stt,
+            models: None,
+        }],
+    )
+    .unwrap();
+    assert_eq!(removed, FILE);
+    let tts = edited(&[Change::ServiceModels {
+        service: "groq".into(),
+        side: ChainKind::Tts,
+        models: Some(Vec::new()),
+    }]);
+    assert!(tts.contains("tts_models = []"), "{tts}");
+    assert!(tts.contains("# the fast one"), "{tts}");
+    let nobody = apply(
+        FILE,
+        &[Change::ServiceModels {
+            service: "nobody".into(),
+            side: ChainKind::Tts,
+            models: None,
+        }],
+    );
+    assert_eq!(
+        nobody.unwrap_err().to_string(),
+        "there is no service `nobody`"
     );
 }

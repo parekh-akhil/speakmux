@@ -4,13 +4,15 @@
 //
 // - POST /v1/audio/speech answers one second of a quiet tone as WAV.
 // - POST /v1/audio/transcriptions answers a fixed English sentence.
-// - GET /v1/models answers an empty list, so a key test passes.
+// - GET /v1/models lists whisper-small, whisper-large-v3 and piper-en, so a
+//   key test passes and shows the models the key can use.
 // - Any request under /busy/ answers 429, so a route can fall back.
 // - Under /deepgram/v1/, Deepgram's API: POST listen answers the same
-//   sentence, POST speak the tone, GET projects an empty list.
+//   sentence, POST speak the tone, GET projects one project, whose models
+//   are nova-3 and two voices of aura-2.
 // - Under /gemini/v1beta/, Gemini's API: POST interactions answers the tone
 //   when the request asks for audio and the sentence otherwise, GET models
-//   an empty list.
+//   two of Gemini's speech models and a chat model.
 //
 // Run: node e2e/fake-provider.mjs [port]
 import { createServer } from 'node:http';
@@ -84,7 +86,15 @@ function service(request, response, url, body) {
   const path = url.split('?')[0];
   if (path.startsWith('/deepgram/v1/')) {
     if (request.method === 'GET' && path.endsWith('/projects')) {
-      json(response, { projects: [] });
+      json(response, { projects: [{ project_id: 'e2e', name: 'End to end' }] });
+    } else if (request.method === 'GET' && path.endsWith('/projects/e2e/models')) {
+      json(response, {
+        stt: [{ name: 'general', canonical_name: 'nova-3-general', architecture: 'nova-3' }],
+        tts: [
+          { name: 'thalia', canonical_name: 'aura-2-thalia-en', architecture: 'aura-2' },
+          { name: 'asteria', canonical_name: 'aura-2-asteria-en', architecture: 'aura-2' },
+        ],
+      });
     } else if (request.method === 'POST' && path.endsWith('/listen')) {
       json(response, deepgramListened());
     } else if (request.method === 'POST' && path.endsWith('/speak')) {
@@ -97,7 +107,13 @@ function service(request, response, url, body) {
   }
   if (path.startsWith('/gemini/v1beta/')) {
     if (request.method === 'GET' && path.endsWith('/models')) {
-      json(response, { models: [] });
+      json(response, {
+        models: [
+          { name: 'models/gemini-3.5-transcribe' },
+          { name: 'models/gemini-3.8-flash-tts' },
+          { name: 'models/gemini-3.5-flash' },
+        ],
+      });
     } else if (request.method === 'POST' && path.endsWith('/interactions')) {
       const asked = body.toString('utf8');
       json(
@@ -129,7 +145,12 @@ const server = createServer((request, response) => {
     }
     if (request.method === 'GET' && url.endsWith('/models')) {
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ object: 'list', data: [] }));
+      response.end(
+        JSON.stringify({
+          object: 'list',
+          data: [{ id: 'whisper-small' }, { id: 'whisper-large-v3' }, { id: 'piper-en' }],
+        }),
+      );
       return;
     }
     if (request.method === 'POST' && url.endsWith('/audio/speech')) {
