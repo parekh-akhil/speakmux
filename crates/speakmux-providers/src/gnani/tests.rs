@@ -222,10 +222,17 @@ pub(super) fn recordings() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/gnani/recordings")
 }
 
+/// The speed the speed check asks for: the fastest `timbre-v3.0` takes. The
+/// kit's own, 1.25, is beyond it and would be refused before any call.
+const FASTEST_SPEECH: f32 = 1.2;
+
 /// One short English sentence, spoken by the first voice of `timbre-v3.0`,
 /// as WAV. PCM is asked for at the kit's default rate, 24000 Hz.
 pub(super) fn speech_case() -> TtsCase {
-    TtsCase::new(SPEECH_MODEL, SPEECH_VOICE, SPOKEN, AudioFormat::Wav)
+    TtsCase {
+        speed: FASTEST_SPEECH,
+        ..TtsCase::new(SPEECH_MODEL, SPEECH_VOICE, SPOKEN, AudioFormat::Wav)
+    }
 }
 
 /// The answer Gnani documents for a rate limit: status 429 with the gateway

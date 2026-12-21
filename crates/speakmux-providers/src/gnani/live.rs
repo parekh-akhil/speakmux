@@ -187,8 +187,16 @@ async fn live_stt_sync() {
     let live = Live::start().await;
     checks::stt_sync(&live.provider().await, &short_case()).await;
     live.keep(&recordings(), "stt_sync");
-    checks::stt_sync(&live.provider().await, &older(short_case())).await;
-    live.keep(&older_recordings(), "stt_sync");
+}
+
+/// `prisma-v2.5` takes exactly one language and finds none, so it is called
+/// with the clip's language.
+#[tokio::test]
+#[ignore = "calls Gnani"]
+async fn live_stt_older_model() {
+    let live = Live::start().await;
+    checks::stt_language_hint(&live.provider().await, &older(short_case()), None).await;
+    live.keep(&older_recordings(), "stt_language_hint");
 }
 
 #[tokio::test]
