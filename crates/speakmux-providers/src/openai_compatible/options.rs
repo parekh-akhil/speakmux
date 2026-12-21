@@ -100,8 +100,9 @@ impl Capability {
 
 /// How one vendor differs from the full OpenAI audio format.
 ///
-/// The default value supports everything, has no voices for any model and
-/// returns PCM at 24000 Hz, which suits a server about which nothing is known.
+/// The default value supports everything, has no voices for any model,
+/// returns PCM at 24000 Hz and takes the language hint as the single field
+/// `language`, which suits a server about which nothing is known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VendorOptions {
     /// The voices of each model, keyed by the model's identifier as a request
@@ -123,6 +124,12 @@ pub struct VendorOptions {
     /// and the audio that comes back is labelled with this rate. The default
     /// is 24000, which is what OpenAI returns.
     pub pcm_sample_rate: u32,
+    /// Whether the vendor takes the language hint as a list, the form field
+    /// `languages[]`, in place of the single field `language`. OpenAI's
+    /// `gpt-transcribe` takes the list and asks that the two fields are not
+    /// sent together; most other servers know only `language`. The default
+    /// is `false`.
+    pub language_as_list: bool,
 }
 
 impl Default for VendorOptions {
@@ -131,6 +138,7 @@ impl Default for VendorOptions {
             voices: BTreeMap::new(),
             unsupported: BTreeSet::new(),
             pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
+            language_as_list: false,
         }
     }
 }
