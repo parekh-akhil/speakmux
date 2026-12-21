@@ -5,11 +5,18 @@
  * its last four characters. Either can be tested first, with a call that
  * costs nothing.
  */
-import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleHelp, CircleX, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { type KeyBody, type KeyTested, type KeyToTest, testKey } from '../../api/admin';
+import {
+  type KeyBody,
+  type KeyModels,
+  type KeyTested,
+  type KeyToTest,
+  servicesQuery,
+  testKey,
+} from '../../api/admin';
 import { moment } from '../../i18n/format';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
@@ -140,7 +147,14 @@ export function KeyTest({
   toTest: KeyToTest | null;
   label?: React.ReactNode;
 }) {
-  const test = useMutation({ mutationFn: testKey });
+  const client = useQueryClient();
+  const test = useMutation({
+    mutationFn: testKey,
+    // A saved key keeps its test and the models it may use: show them.
+    onSuccess: (_, tested) => {
+      if ('service' in tested) void client.invalidateQueries({ queryKey: servicesQuery.queryKey });
+    },
+  });
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
@@ -152,12 +166,70 @@ export function KeyTest({
         {label ?? <Trans>Test the key</Trans>}
       </Button>
       {test.data ? <TestResult tested={test.data} /> : null}
+      {test.data?.result === 'works' && toTest && !('service' in toTest) ? (
+        <KeyModelList models={test.data.models ?? null} />
+      ) : null}
       {test.error ? (
         <Badge tone="bad">
           <CircleX aria-hidden="true" className="size-3.5" />
           {test.error.message}
         </Badge>
       ) : null}
+    </div>
+  );
+}
+
+/** The most models a key's list shows before it says how many more. */
+const SHOWN_MODELS = 12;
+
+/**
+ * The models a key may use, as its last test found them; when the test
+ * read no list, says so.
+ */
+export function KeyModelList({ models }: { models: KeyModels | null }) {
+  const { t } = useLingui();
+  if (models === null) {
+    return (
+      <p className="w-full text-sm text-text-2">
+        <Trans>Its list of models could not be read. Test it again to see them.</Trans>
+      </p>
+    );
+  }
+  if (models.models.length === 0) {
+    return (
+      <p className="w-full text-sm text-text-2">
+        <Trans>Its service listed no model this gateway can use with it.</Trans>
+      </p>
+    );
+  }
+  const shown = models.models.slice(0, SHOWN_MODELS);
+  const more = models.models.length - shown.length;
+  return (
+    <div className="flex w-full flex-col gap-1">
+      <p className="text-sm font-semibold">
+        {models.per_key ? <Trans>This key can use</Trans> : <Trans>Its service lists</Trans>}
+      </p>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {shown.map((model) => (
+          <li key={`${model.side ?? ''}:${model.id}`}>
+            <code className="rounded-lg bg-panel px-2 py-1 text-sm">{model.id}</code>
+            {model.voices.length > 0 ? (
+              <span className="ms-1 text-sm text-text-2">
+                <Plural value={model.voices.length} one="# voice" other="# voices" />
+              </span>
+            ) : null}
+          </li>
+        ))}
+        {more > 0 ? <li className="text-sm text-text-2">{t`and ${more} more`}</li> : null}
+      </ul>
+      {models.per_key ? null : (
+        <p className="text-sm text-text-2">
+          <Trans>
+            This service lists the same models for every key, so the list does not show whether this
+            key has quota left today.
+          </Trans>
+        </p>
+      )}
     </div>
   );
 }

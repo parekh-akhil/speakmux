@@ -2209,12 +2209,25 @@
           "name",
           "needs_base_url",
           "stt",
-          "tts"
+          "tts",
+          "models",
+          "lists_per_key"
         ],
         "properties": {
           "kind": {
             "type": "string",
             "description": "The kind, as `kind` writes it."
+          },
+          "lists_per_key": {
+            "type": "boolean",
+            "description": "Whether a test of a key reads the key's own list of models, so a\nmodel missing from it is one the key may not use. `false` for a kind\nthat gives every key the same list (Gemini)."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindModel"
+            },
+            "description": "The models its manifest lists, each with its side; empty for a kind\nwhose models are the user's own (`openai_compatible`)."
           },
           "name": {
             "type": "string",
@@ -2231,6 +2244,24 @@
           "tts": {
             "type": "boolean",
             "description": "Whether it serves text to speech."
+          }
+        }
+      },
+      "KindModel": {
+        "type": "object",
+        "description": "A model a kind's manifest lists.",
+        "required": [
+          "id",
+          "side"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model."
+          },
+          "side": {
+            "type": "string",
+            "description": "`stt` or `tts`."
           }
         }
       },

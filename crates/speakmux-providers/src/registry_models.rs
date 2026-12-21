@@ -93,6 +93,17 @@ pub fn usable_models(kind: &str, offered: &[OfferedModel]) -> Vec<OfferedModel> 
         .collect()
 }
 
+/// Every model the manifest of `kind` lists by its own id, with its side,
+/// in the manifest's order. Empty for an unknown kind and for a kind that
+/// lists none of its own (`openai_compatible`).
+#[must_use]
+pub fn known_models(kind: &str) -> Vec<(String, ChainKind)> {
+    known(kind)
+        .into_iter()
+        .map(|model| (model.id, model.kind))
+        .collect()
+}
+
 /// The published price of `model` on `side` in the manifest of `kind`, when
 /// it lists one.
 #[must_use]

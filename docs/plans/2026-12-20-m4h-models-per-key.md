@@ -10,7 +10,11 @@
 - Services lists the models a service serves, from its manifest or from `stt_models` and `tts_models`. Routes can reorder steps and targets and flip switches. No page edit changes a service's model lists, adds a target, changes a target's model or adds a route: those are hand edits of `config.toml` today.
 - Health check shows each target's state (available or resting) from the running chains. It knows nothing of what a key may use.
 
-## Choices, for Akhil to decide
+## Choices, decided
+
+Akhil took the suggested choice of each on 2026-12-21. One change while building: the live tests of choice 8 save no recordings (see there).
+
+## The choices
 
 1. **What a test reads.** The same press of Test reads the list, with calls that cost nothing:
    - `groq`, `openai_compatible`: the answer of `GET {base_url}/models` it already makes (`data[].id`).
@@ -26,7 +30,7 @@
    - Routes: "Add a target" to a step, and "Change model" on a target, each choosing a service, then a model that service serves, with models its key can use first and the others marked.
    Adding a whole new route stays a hand edit for now. Suggested; the other way adds "Add a route" too, which makes the stage about a third bigger.
 7. **Health check.** A target whose key's last list does not have its model is flagged "This key can't use this model", with a button to change the model on Routes. A key never tested, or whose list could not be read, shows nothing new. Gemini targets are never flagged, because of choice 3. The same finding goes in the warnings of `GET /admin/api/problems`, never in its problems, so the gateway still starts.
-8. **Tests.** The fake providers serve model lists for every kind, browser journeys cover choosing models, adding a target, changing a model and the Health check flag. Three new live tests read the lists from Groq, Gemini and Deepgram; they need recording on Akhil's PC with `SPEAKMUX_RECORD=1`, then replay tests are added from the recordings.
+8. **Tests.** The fake providers serve model lists for every kind, browser journeys cover choosing models, adding a target, changing a model and the Health check flag. Three new live tests read the lists from Groq, Gemini and Deepgram and check them; they save no recording, because Deepgram's addresses name the key's project and the replay tests use fake lists instead.
 9. **Branch and pull request.** One stage, from main, one pull request into main. Push and the pull request each wait for Akhil's yes.
 
 ## Tasks
@@ -36,4 +40,4 @@
 3. Store migration: the table of choice 5, written by a test, dropped with the key.
 4. Admin API: the test answer and `GET /admin/api/services` carry each key's models and when they were read; new changes `service_models`, `add_target`, `target_model`; Health check and problems carry the flag of choice 7; the OpenAPI file and the generated types.
 5. Pages: the list after Test, Choose models on Services, Add a target and Change model on Routes, the flag and its fix on Health check, the Gemini note.
-6. Live tests for the three list calls, docs (`docs/dashboard.md`, `docs/api.md`, `docs/configuration.md`), changelog, screenshots.
+6. Live tests for the three list calls (checks only, nothing saved), docs (`docs/dashboard.md`, `docs/api.md`, `docs/configuration.md`), changelog, screenshots.

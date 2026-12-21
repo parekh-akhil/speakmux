@@ -39,7 +39,9 @@ use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 use crate::{deepgram, gemini, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
-pub use models::{direct_models, lists, lists_per_key, manifest, models, price, usable_models};
+pub use models::{
+    direct_models, known_models, lists, lists_per_key, manifest, models, price, usable_models,
+};
 pub use targets::{Targets, targets};
 
 /// Builds an adapter at a base URL.

@@ -12,6 +12,8 @@ export type RouteChange = Extract<
     op:
       | 'move_step'
       | 'move_target'
+      | 'add_target'
+      | 'replace_target'
       | 'switch'
       | 'route_display_name'
       | 'route_voice'
@@ -63,6 +65,16 @@ export function preview(routes: Route[], changes: PageChange[]): Route[] {
       case 'move_target': {
         const step = route.steps[change.step];
         if (step) move(step.targets, change.from, change.to);
+        break;
+      }
+      case 'add_target': {
+        const step = route.steps[change.step];
+        if (step && !step.targets.includes(change.target)) step.targets.push(change.target);
+        break;
+      }
+      case 'replace_target': {
+        const step = route.steps[change.step];
+        if (step && change.place < step.targets.length) step.targets[change.place] = change.to;
         break;
       }
       case 'switch':

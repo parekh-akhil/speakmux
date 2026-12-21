@@ -394,3 +394,20 @@ fn an_answer_that_is_refused_fails_the_test_and_is_not_saved() {
     );
     assert!(!dir.exists());
 }
+
+/// The test of a key lists the models of the key's projects, with each
+/// speech voice under its model. Nothing is saved: the addresses of the
+/// list name the key's projects.
+#[tokio::test]
+#[ignore = "calls Deepgram"]
+async fn live_key_check_lists_models() {
+    let live = Live::start().await;
+    let check = live.provider().check_key().await.unwrap();
+    let models = check
+        .models
+        .expect("Deepgram lists the models of the key's projects");
+    let usable = crate::registry::usable_models("deepgram", &models);
+    let ids: Vec<&str> = usable.iter().map(|model| model.id.as_str()).collect();
+    assert_eq!(ids, ["nova-3", "aura-2"], "{models:?}");
+    assert!(!usable[1].voices.is_empty(), "aura-2 lists its voices");
+}

@@ -2,16 +2,26 @@
  * Routes: each chain of the settings file, which apps name as their model,
  * with its steps and the services each step tries, then the voice names
  * and the language settings. While the gateway runs from a settings file,
- * steps and services move up and down, switches turn on and off, a route
- * gets a name and a speech route its default voice and language, and voice
+ * steps and services move up and down, a step gets another service or a
+ * service another model, picked from what its key may use, switches turn on
+ * and off, a route gets a name and a speech route its default voice and
+ * language, and voice
  * names are added and changed; the changes wait in a bar with Save and
  * Discard, and Save applies them to the next request.
  */
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Mic, Route as RouteIcon, Volume2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Mic, Pencil, Plus, Route as RouteIcon, Volume2 } from 'lucide-react';
 import { useState } from 'react';
-import { type AliasItem, type Route, routesQuery, useSignedIn, voicesQuery } from '../../api/admin';
+import {
+  type AliasItem,
+  type Route,
+  type Service,
+  routesQuery,
+  servicesQuery,
+  useSignedIn,
+  voicesQuery,
+} from '../../api/admin';
 import { splitTarget } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
 import { languageName, seconds } from '../../i18n/format';
@@ -27,9 +37,10 @@ import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { ServiceBadge } from '../../ui/ServiceBadge';
 import { Switch } from '../../ui/Switch';
-import { StrategyText } from '../services/ServicesPage';
+import { OfferText, StrategyText } from '../services/ServicesPage';
 import { type Settings, SettingsOutcome, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
+import { byOffer, offerOf } from '../shared/keyModels';
 import { LanguageSection } from './LanguageSection';
 import { VoicesSection, aliasName } from './VoicesSection';
 import { type PageChange, type RouteChange, add, preview, previewVoices } from './edits';
@@ -49,6 +60,7 @@ export function RoutesPage() {
   const signedIn = useSignedIn();
   const routes = useQuery({ ...routesQuery, enabled: signedIn });
   const voices = useQuery({ ...voicesQuery, enabled: signedIn });
+  const services = useQuery({ ...servicesQuery, enabled: signedIn });
   const settings = useSettings();
   const [changes, setChanges] = useState<PageChange[]>([]);
   const change = (next: PageChange[]) => {
@@ -92,6 +104,7 @@ export function RoutesPage() {
                 <li key={route.name}>
                   <RouteCard
                     route={route}
+                    services={services.data ?? []}
                     aliases={shownVoices?.aliases ?? []}
                     editable={settings.canChange}
                     onChange={(one) => change([one])}
@@ -168,13 +181,22 @@ function SaveBar({
   );
 }
 
+/** A target being picked: added to a step, or put in the place of one. */
+interface Picking {
+  step: number;
+  /** The place of the target it replaces; none to add one. */
+  place: number | null;
+}
+
 function RouteCard({
   route,
+  services,
   aliases,
   editable,
   onChange,
 }: {
   route: Route;
+  services: Service[];
   aliases: AliasItem[];
   editable: boolean;
   onChange: (change: RouteChange) => void;
@@ -182,7 +204,9 @@ function RouteCard({
   const { t } = useLingui();
   const headingId = `route-${route.name}`;
   const speaks = route.kind === 'tts';
+  const side = speaks ? 'tts' : 'stt';
   const [renaming, setRenaming] = useState(false);
+  const [picking, setPicking] = useState<Picking | null>(null);
   const [defaults, setDefaults] = useState(false);
   const shownName = route.display_name ?? route.name;
   return (
@@ -250,15 +274,28 @@ function RouteCard({
               <ol className="m-0 flex list-none flex-col gap-2 p-0">
                 {step.targets.map((target, place) => {
                   const { entry: service, model } = splitTarget(target);
+                  const found = services.find((entry) => entry.name === service);
+                  const offer = found ? offerOf(found, model, side) : 'unknown';
                   return (
                     <li
                       key={target}
-                      className="flex items-center gap-2 rounded-xl bg-panel px-2 py-1.5 shadow-panel"
+                      className="flex flex-wrap items-center gap-2 rounded-xl bg-panel px-2 py-1.5 shadow-panel"
                     >
                       <ServiceBadge entry={service} size="small" />
                       <span className="min-w-0 flex-1 text-sm break-all">
                         <span className="font-semibold">{service}</span> <code>{model}</code>
                       </span>
+                      {offer === 'not_offered' ? (
+                        <Badge tone="warn">{t`Its key can't use this model`}</Badge>
+                      ) : null}
+                      {editable ? (
+                        <IconButton
+                          label={t`Change ${target}`}
+                          onPress={() => setPicking({ step: index, place })}
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />
+                        </IconButton>
+                      ) : null}
                       {editable && step.targets.length > 1 ? (
                         <Mover
                           upLabel={t`Try ${target} earlier`}
@@ -284,6 +321,14 @@ function RouteCard({
                 <p className="text-sm text-text-2">
                   <StrategyText strategy={step.strategy} />
                 </p>
+              ) : null}
+              {editable ? (
+                <div>
+                  <Button variant="quiet" onPress={() => setPicking({ step: index, place: null })}>
+                    <Plus aria-hidden="true" className="size-4" />
+                    <Trans>Add a service to step {index + 1}</Trans>
+                  </Button>
+                </div>
               ) : null}
             </div>
           </li>
@@ -341,6 +386,15 @@ function RouteCard({
             </Button>
           ) : null}
         </div>
+      ) : null}
+      {picking ? (
+        <PickTarget
+          route={route}
+          services={services}
+          picking={picking}
+          onChange={onChange}
+          onClose={() => setPicking(null)}
+        />
       ) : null}
       {renaming ? (
         <Rename route={route} onChange={onChange} onClose={() => setRenaming(false)} />
@@ -549,6 +603,139 @@ function Defaults({
             <Trans>Cancel</Trans>
           </Button>
           <Button variant="primary" type="submit">
+            <Trans>Done</Trans>
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Picks a service and one of its models for a step: to add to it, or to put
+ * in the place of one of its targets. The models its key may use come
+ * first, and each says what the key's last test found.
+ */
+function PickTarget({
+  route,
+  services,
+  picking,
+  onChange,
+  onClose,
+}: {
+  route: Route;
+  services: Service[];
+  picking: Picking;
+  onChange: (change: RouteChange) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const side = route.kind === 'tts' ? 'tts' : 'stt';
+  const step = route.steps[picking.step];
+  const current = picking.place === null ? null : (step?.targets[picking.place] ?? null);
+  const taken = (step?.targets ?? []).filter((target) => target !== current);
+  const start = current ? splitTarget(current) : null;
+  const modelsOf = (service: Service) => {
+    const served = service.models
+      .filter((model) => model.side === side)
+      .map((model) => model.id)
+      .filter((model) => !taken.includes(`${service.name}/${model}`));
+    // The target being changed stays a choice, served or not.
+    if (start && start.entry === service.name && !served.includes(start.model)) {
+      served.push(start.model);
+    }
+    return byOffer(service, side, served);
+  };
+  const usable = services.filter((service) => modelsOf(service).length > 0);
+  const [serviceName, setServiceName] = useState<string | null>(
+    start?.entry ?? usable[0]?.name ?? null,
+  );
+  const service = usable.find((found) => found.name === serviceName);
+  const models = service ? modelsOf(service) : [];
+  const [model, setModel] = useState<string | null>(start?.model ?? models[0] ?? null);
+  const picked = service && model && models.includes(model) ? model : null;
+  const detail = (id: string) => {
+    if (!service) return undefined;
+    switch (offerOf(service, id, side)) {
+      case 'can_use':
+        return t`Its key can use it`;
+      case 'not_offered':
+        return t`Not offered to its key`;
+      default:
+        return undefined;
+    }
+  };
+  return (
+    <Dialog
+      title={
+        picking.place === null ? (
+          <Trans>Add a service to step {picking.step + 1}</Trans>
+        ) : (
+          <Trans>Change {current}</Trans>
+        )
+      }
+      isOpen
+      onOpenChange={onClose}
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!service || !picked) return;
+          const target = `${service.name}/${picked}`;
+          if (picking.place === null) {
+            onChange({ op: 'add_target', route: route.name, step: picking.step, target });
+          } else if (target !== current) {
+            onChange({
+              op: 'replace_target',
+              route: route.name,
+              step: picking.step,
+              place: picking.place,
+              to: target,
+            });
+          }
+          onClose();
+        }}
+      >
+        {usable.length === 0 ? (
+          <p>
+            <Trans>No service has another model for this route. Add one on Services.</Trans>
+          </p>
+        ) : (
+          <>
+            <Select
+              label={t`Service`}
+              options={usable.map((found) => ({
+                id: found.name,
+                label: found.display_name ?? found.name,
+              }))}
+              value={service?.name ?? null}
+              onChange={(name) => {
+                setServiceName(name);
+                const found = usable.find((entry) => entry.name === name);
+                setModel(found ? (modelsOf(found)[0] ?? null) : null);
+              }}
+            />
+            <Select
+              label={t`Model`}
+              options={models.map((id) => ({ id, label: id, detail: detail(id) }))}
+              value={picked}
+              onChange={setModel}
+              hint={
+                <Trans>
+                  Test a key on Services to see which models it can use. Choose models there to
+                  offer more.
+                </Trans>
+              }
+            />
+            {service && picked ? <OfferText offer={offerOf(service, picked, side)} /> : null}
+          </>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="quiet" onPress={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button variant="primary" type="submit" isDisabled={!picked}>
             <Trans>Done</Trans>
           </Button>
         </div>

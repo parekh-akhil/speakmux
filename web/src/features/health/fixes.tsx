@@ -4,6 +4,7 @@
  * the exact value; this says what to do in words anyone can follow.
  */
 import { Trans } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 export function problemFix(code: string): ReactNode {
@@ -70,6 +71,21 @@ export function warningFix(code: string): ReactNode {
         <Trans>
           This model works the other way round, such as speaking in a route that listens.
         </Trans>
+      );
+    case 'model_not_offered':
+      return (
+        <>
+          <Trans>
+            The key&apos;s last test did not list this model, so requests may fail. Test the key
+            again on Services, or pick a model it can use.
+          </Trans>{' '}
+          <Link
+            to="/routes"
+            className="font-semibold text-link no-underline hover:text-link-strong"
+          >
+            <Trans>Change it on Routes</Trans>
+          </Link>
+        </>
       );
     default:
       return null;

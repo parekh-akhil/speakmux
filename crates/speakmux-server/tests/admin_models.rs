@@ -196,3 +196,30 @@ async fn a_target_twice_or_a_model_a_kind_does_not_list_is_refused() {
     assert_eq!(unlisted.status(), 422);
     assert_eq!(gateway.file(), before);
 }
+
+#[tokio::test]
+async fn each_kind_lists_its_own_models_and_whether_a_key_test_reads_its_own_list() {
+    let gateway = Gateway::start().await;
+    let kinds = gateway.get("/kinds").await;
+    let kind = |name: &str| {
+        kinds
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|kind| kind["kind"] == name)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        kind("deepgram")["models"],
+        json!([{ "id": "nova-3", "side": "stt" }, { "id": "aura-2", "side": "tts" }])
+    );
+    assert_eq!(kind("deepgram")["lists_per_key"], true);
+    assert_eq!(kind("gemini")["lists_per_key"], false);
+    assert_eq!(
+        kind("groq")["models"][0],
+        json!({ "id": "whisper-large-v3", "side": "stt" })
+    );
+    assert_eq!(kind("openai_compatible")["models"], json!([]));
+    assert_eq!(kind("openai_compatible")["lists_per_key"], true);
+}

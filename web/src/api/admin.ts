@@ -28,6 +28,7 @@ export type Change = Schemas['ChangeBody'];
 export type KeyBody = Schemas['KeyBody'];
 export type KeyToTest = Schemas['KeyToTest'];
 export type KeyTested = Schemas['KeyTested'];
+export type KeyModels = Schemas['KeyModels'];
 export type Applied = Schemas['Applied'];
 export type Kind = Schemas['Kind'];
 export type VoiceSettings = Schemas['VoiceSettings'];

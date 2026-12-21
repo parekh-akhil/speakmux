@@ -2,14 +2,22 @@
  * Services: each provider entry of the settings file, with its keys and the
  * models it serves. While the gateway runs from a settings file, a service
  * can be added in three steps, its keys tested, added, turned off and on,
- * and its name changed; each change is saved to the file and used by the
- * next request, with Undo.
+ * its models chosen and its name changed; each change is saved to the file
+ * and used by the next request, with Undo. A test of a key shows the models
+ * the key may use.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Boxes, KeyRound, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { type Service, type ServiceKey, servicesQuery, useSignedIn } from '../../api/admin';
+import {
+  type Kind,
+  type Service,
+  type ServiceKey,
+  kindsQuery,
+  servicesQuery,
+  useSignedIn,
+} from '../../api/admin';
 import { serviceName, serviceOf } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
 import { shortDay } from '../../i18n/format';
@@ -19,12 +27,14 @@ import { CodeBlock } from '../../ui/CodeBlock';
 import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { TextField } from '../../ui/Field';
+import { Switch } from '../../ui/Switch';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
 import { ServiceBadge } from '../../ui/ServiceBadge';
 import {
   KeyFields,
   type KeyDraft,
+  KeyModelList,
   KeyTest,
   TestResult,
   isComplete,
@@ -33,6 +43,7 @@ import {
 } from '../settings/KeyFields';
 import { Refused, type Settings, SettingsOutcome, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
+import { type Offer, listedFor, offerOf } from '../shared/keyModels';
 import { AddService } from './AddService';
 
 /** The lines a settings file adds for a first service. */
@@ -43,6 +54,7 @@ export function ServicesPage() {
   useTitle(t`Services`);
   const signedIn = useSignedIn();
   const services = useQuery({ ...servicesQuery, enabled: signedIn });
+  const kinds = useQuery({ ...kindsQuery, enabled: signedIn && services.isSuccess });
   const settings = useSettings();
   const [adding, setAdding] = useState(false);
   return (
@@ -93,7 +105,11 @@ export function ServicesPage() {
             <ul className="m-0 grid list-none gap-5 p-0 desktop:grid-cols-2">
               {list.map((service) => (
                 <li key={service.name}>
-                  <ServiceCard service={service} settings={settings} />
+                  <ServiceCard
+                    service={service}
+                    kind={kinds.data?.find((kind) => kind.kind === service.kind)}
+                    settings={settings}
+                  />
                 </li>
               ))}
             </ul>
@@ -111,14 +127,22 @@ export function ServicesPage() {
   );
 }
 
-function ServiceCard({ service, settings }: { service: Service; settings: Settings }) {
+function ServiceCard({
+  service,
+  kind,
+  settings,
+}: {
+  service: Service;
+  kind: Kind | undefined;
+  settings: Settings;
+}) {
   const shown = service.display_name ?? serviceName(service.name);
   const listens = service.models.filter((model) => model.side === 'stt');
   const speaks = service.models.filter((model) => model.side === 'tts');
   const headingId = `service-${service.name}`;
   const on = service.keys.filter((key) => key.on);
-  const [dialog, setDialog] = useState<'rename' | 'key' | 'remove' | null>(null);
-  const open = (which: 'rename' | 'key' | 'remove') => {
+  const [dialog, setDialog] = useState<'rename' | 'key' | 'remove' | 'models' | null>(null);
+  const open = (which: 'rename' | 'key' | 'remove' | 'models') => {
     settings.dismiss();
     setDialog(which);
   };
@@ -172,6 +196,11 @@ function ServiceCard({ service, settings }: { service: Service; settings: Settin
             <KeyRound aria-hidden="true" className="size-4" />
             <Trans>Add a key</Trans>
           </Button>
+          {kind ? (
+            <Button variant="quiet" onPress={() => open('models')}>
+              <Trans>Choose models</Trans>
+            </Button>
+          ) : null}
           <Button variant="quiet" onPress={() => open('rename')}>
             <Trans>Rename</Trans>
           </Button>
@@ -188,6 +217,14 @@ function ServiceCard({ service, settings }: { service: Service; settings: Settin
       ) : null}
       {dialog === 'remove' ? (
         <Remove service={service} settings={settings} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'models' && kind ? (
+        <ChooseModels
+          service={service}
+          kind={kind}
+          settings={settings}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
     </Panel>
   );
@@ -230,6 +267,7 @@ function KeyRow({
         {!key.set ? <Badge tone="warn">{t`Not set`}</Badge> : null}
         {key.test ? <TestResult tested={key.test} withTime /> : null}
       </div>
+      {key.test?.result === 'works' ? <KeyModelList models={key.models ?? null} /> : null}
       <p className="text-sm text-text-2">
         {key.source === 'secret' ? (
           key.added_at != null ? (
@@ -403,6 +441,140 @@ function Remove({
       </div>
     </Dialog>
   );
+}
+
+type Side = 'stt' | 'tts';
+
+/**
+ * Chooses the models a service serves on each side, from those its kind
+ * lists or, for a server of the user's own, those its keys' tests listed and
+ * those it serves now. Each says whether the service's keys may use it.
+ */
+function ChooseModels({
+  service,
+  kind,
+  settings,
+  onClose,
+}: {
+  service: Service;
+  kind: Kind;
+  settings: Settings;
+  onClose: () => void;
+}) {
+  const own = kind.models.length === 0;
+  const served = (side: Side) =>
+    service.models.filter((model) => model.side === side).map((model) => model.id);
+  const choices = (side: Side): string[] => {
+    if (!own) return kind.models.filter((model) => model.side === side).map((model) => model.id);
+    return [...new Set([...served(side), ...listedFor(service, side)])];
+  };
+  const sides = (['stt', 'tts'] as const).filter((side) => kind[side]);
+  const [chosen, setChosen] = useState<Record<Side, Set<string>>>({
+    stt: new Set(served('stt')),
+    tts: new Set(served('tts')),
+  });
+  const toggle = (side: Side, model: string, on: boolean) =>
+    setChosen((before) => {
+      const next = new Set(before[side]);
+      if (on) next.add(model);
+      else next.delete(model);
+      return { ...before, [side]: next };
+    });
+  const same = (a: Set<string>, b: string[]) => a.size === b.length && b.every((id) => a.has(id));
+  const changes = sides
+    .filter((side) => !same(chosen[side], served(side)))
+    .map((side) => {
+      const list = choices(side).filter((id) => chosen[side].has(id));
+      const every = !own && list.length === choices(side).length;
+      return {
+        op: 'service_models' as const,
+        service: service.name,
+        side,
+        models: every || (own && list.length === 0) ? null : list,
+      };
+    });
+  const shown = service.display_name ?? serviceName(service.name);
+  return (
+    <Dialog title={<Trans>Models of {shown}</Trans>} isOpen onOpenChange={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (changes.length === 0) return onClose();
+          void settings.save(changes).then((saved) => {
+            if (saved) onClose();
+          });
+        }}
+      >
+        <p className="text-sm text-text-2">
+          {own ? (
+            <Trans>
+              These are the models its keys&apos; tests listed and those it serves now. Test a key
+              to see more.
+            </Trans>
+          ) : (
+            <Trans>
+              Apps and routes can name the models that are on. Turn every one on to serve whatever
+              this kind lists.
+            </Trans>
+          )}
+        </p>
+        {sides.map((side) => (
+          <fieldset key={side} className="m-0 flex flex-col gap-1 border-0 p-0">
+            <legend className="mb-1 p-0 font-semibold">
+              {side === 'stt' ? <Trans>Listens with</Trans> : <Trans>Speaks with</Trans>}
+            </legend>
+            {choices(side).length === 0 ? (
+              <p className="text-sm text-text-2">
+                <Trans>No models to choose yet.</Trans>
+              </p>
+            ) : (
+              choices(side).map((model) => (
+                <div key={model} className="flex flex-wrap items-center gap-x-3">
+                  <Switch
+                    isSelected={chosen[side].has(model)}
+                    onChange={(on) => toggle(side, model, on)}
+                  >
+                    <code className="font-normal">{model}</code>
+                  </Switch>
+                  <OfferText offer={offerOf(service, model, side)} />
+                </div>
+              ))
+            )}
+          </fieldset>
+        ))}
+        <Refused settings={settings} />
+        <div className="flex justify-end gap-2">
+          <Button variant="quiet" onPress={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button variant="primary" type="submit" isDisabled={settings.busy}>
+            <Trans>Save</Trans>
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** What the keys' last tests say about a model, in a few words. */
+export function OfferText({ offer }: { offer: Offer }) {
+  switch (offer) {
+    case 'can_use':
+      return (
+        <span className="text-sm text-ok">
+          <Trans>Its key can use it</Trans>
+        </span>
+      );
+    case 'not_offered':
+      return (
+        <span className="text-sm text-warn">
+          <Trans>Not offered to its key</Trans>
+        </span>
+      );
+    default:
+      return null;
+  }
 }
 
 function ModelList({ title, models }: { title: React.ReactNode; models: string[] }) {

@@ -88,6 +88,7 @@ impl OfferedModel {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::{KeyCheck, OfferedModel};
     use crate::config::ChainKind;

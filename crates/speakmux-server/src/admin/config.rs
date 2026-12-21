@@ -385,6 +385,22 @@ pub struct Kind {
     pub stt: bool,
     /// Whether it serves text to speech.
     pub tts: bool,
+    /// The models its manifest lists, each with its side; empty for a kind
+    /// whose models are the user's own (`openai_compatible`).
+    pub models: Vec<KindModel>,
+    /// Whether a test of a key reads the key's own list of models, so a
+    /// model missing from it is one the key may not use. `false` for a kind
+    /// that gives every key the same list (Gemini).
+    pub lists_per_key: bool,
+}
+
+/// A model a kind's manifest lists.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct KindModel {
+    /// The model.
+    pub id: String,
+    /// `stt` or `tts`.
+    pub side: &'static str,
 }
 
 /// The configuration file: its version, whether it is applied and whether
@@ -667,6 +683,14 @@ pub(crate) async fn kinds() -> Json<Vec<Kind>> {
                 needs_base_url: registry::needs_base_url(kind)?,
                 stt: sides.stt,
                 tts: sides.tts,
+                models: registry::known_models(kind)
+                    .into_iter()
+                    .map(|(id, side)| KindModel {
+                        id,
+                        side: side.name(),
+                    })
+                    .collect(),
+                lists_per_key: registry::lists_per_key(kind),
             })
         })
         .collect();

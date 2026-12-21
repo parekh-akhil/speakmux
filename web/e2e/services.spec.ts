@@ -19,21 +19,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: /Your speech gateway/ })).toBeVisible();
 });
 
-for (const { service, name, voice, listening } of [
+for (const { service, name, voice, listening, listed, heading } of [
   {
     service: 'deepgram',
     name: 'Deepgram',
     voice: 'deepgram-voice',
     listening: 'deepgram-listening',
+    listed: ['nova-3', 'aura-2', '2 voices'],
+    heading: 'This key can use',
   },
-  { service: 'gemini', name: 'Gemini', voice: 'gemini-voice', listening: 'gemini-listening' },
+  {
+    service: 'gemini',
+    name: 'Gemini',
+    voice: 'gemini-voice',
+    listening: 'gemini-listening',
+    listed: ['gemini-3.5-transcribe', 'gemini-3.8-flash-tts'],
+    heading: 'Its service lists',
+  },
 ]) {
   test.describe(name, () => {
-    test('its key is tested with a call that costs nothing', async ({ page }) => {
+    test('its key is tested with a call that costs nothing, which lists its models', async ({
+      page,
+    }) => {
       await page.goto(`${GATEWAY}/services`);
       const card = page.getByRole('region', { name: service });
       await card.getByRole('button', { name: 'Test' }).first().click();
       await expect(card.getByText(/^Works/).first()).toBeVisible();
+      await expect(card.getByText(heading)).toBeVisible();
+      for (const model of listed) {
+        await expect(card.getByText(model, { exact: true }).last()).toBeVisible();
+      }
+      await expect(card.getByText('gemini-3.5-flash', { exact: true })).toHaveCount(0);
     });
 
     test('it speaks through its route', async ({ page, checkA11y }) => {
