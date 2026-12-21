@@ -19,6 +19,7 @@
 //! can set the clock.
 
 mod access_keys;
+pub mod bills;
 mod keys;
 mod migrations;
 mod open;
