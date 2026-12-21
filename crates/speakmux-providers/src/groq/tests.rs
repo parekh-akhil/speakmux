@@ -209,5 +209,10 @@ fn cap_common_cost_estimate() {
         };
         let cost = cost.unwrap();
         assert!((cost - price.amount).abs() < 1e-12, "{}", model.id);
+        if model.kind == Kind::Stt {
+            // A clip under 10 seconds is billed as 10 seconds.
+            let short = crate::registry::cost(price, Kind::Stt, Some(4.0), None).unwrap();
+            assert!((short - price.amount / 360.0).abs() < 1e-12, "{}", model.id);
+        }
     }
 }

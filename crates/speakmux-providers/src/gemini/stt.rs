@@ -18,6 +18,7 @@ use speakmux_core::speech::{
     Transcript,
 };
 
+use super::interaction::Way;
 use super::{Gemini, interaction, transcript};
 use crate::key_terms;
 
@@ -110,6 +111,7 @@ impl SttProvider for Gemini {
     /// its `word_info` annotations, read only when the request asks for
     /// words. Gemini documents no detected language, no confidence and no
     /// duration: the language is the one sent, and the other two are none.
+    /// The tokens are those of the answer's `usage`.
     ///
     /// # Errors
     ///
@@ -127,8 +129,8 @@ impl SttProvider for Gemini {
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
         let body = body_of(&request)?;
         let answer = self.send(body).await?;
-        let outputs = interaction::outputs(answer.status, &answer.body)?;
-        let (text, words) = transcript::read(answer.status, &outputs, request.detail)?;
+        let read = interaction::outputs(answer.status, &answer.body, Way::Transcription)?;
+        let (text, words) = transcript::read(answer.status, &read.parts, request.detail)?;
         Ok(Transcript {
             text,
             language: language_of(&request).map(str::to_owned),
@@ -136,7 +138,7 @@ impl SttProvider for Gemini {
             segments: Vec::new(),
             words,
             confidence: None,
-            tokens: None,
+            tokens: read.tokens,
         })
     }
 }

@@ -345,4 +345,22 @@ fn cap_common_cost_estimate() {
         let cost = cost.unwrap();
         assert!((cost - price.amount).abs() < 1e-12, "{}", model.id);
     }
+
+    // Key terms cost more: a request with a prompt adds their rate.
+    let heard = crate::registry::price(
+        "deepgram",
+        ChainKind::Stt,
+        "nova-3",
+        crate::registry::PRICED_ON,
+    )
+    .unwrap();
+    let prompted = speakmux_core::manifest::Billed {
+        kind: Kind::Stt,
+        audio_seconds: Some(3_600.0),
+        characters: None,
+        tokens: None,
+        prompted: true,
+    };
+    let cost = heard.estimate(&prompted, 0.0).unwrap().usd;
+    assert!((cost - 0.336).abs() < 1e-12, "{cost}");
 }
