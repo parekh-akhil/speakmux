@@ -56,7 +56,8 @@ pub fn can_join(format: AudioFormat) -> bool {
 ///
 /// The joined speech ignored every field one of the pieces ignored
 /// ([`Speech::ignored`]), each once. Its tokens are those of every piece
-/// added, when every piece has them ([`Tokens::total`]).
+/// added, when every piece has them ([`Tokens::total`]), and the ids of its
+/// calls are those of every piece in order ([`Speech::provider_requests`]).
 ///
 /// [`AudioFormat::Pcm16`] pieces must all have one sample rate; their bytes
 /// are concatenated, each without a trailing odd byte (half a sample).
@@ -102,6 +103,14 @@ fn ignored(pieces: &[Speech]) -> Vec<TtsField> {
     fields.into_iter().collect()
 }
 
+/// The ids of the calls of every piece, in order.
+fn provider_requests(pieces: &[Speech]) -> Vec<String> {
+    pieces
+        .iter()
+        .flat_map(|piece| piece.provider_requests.iter().cloned())
+        .collect()
+}
+
 fn join_pcm(pieces: &[Speech], format: AudioFormat) -> Speech {
     let whole = |piece: &Speech| piece.audio.len() - piece.audio.len() % PCM16_FRAME;
     let mut audio = BytesMut::with_capacity(pieces.iter().map(whole).sum());
@@ -113,6 +122,7 @@ fn join_pcm(pieces: &[Speech], format: AudioFormat) -> Speech {
         format,
         ignored: ignored(pieces),
         tokens: Tokens::total(pieces.iter().map(|piece| piece.tokens)),
+        provider_requests: provider_requests(pieces),
     }
 }
 
@@ -157,6 +167,7 @@ fn join_wav(pieces: &[Speech]) -> Result<Speech, ProviderError> {
         format: AudioFormat::Wav,
         ignored: ignored(pieces),
         tokens: Tokens::total(pieces.iter().map(|piece| piece.tokens)),
+        provider_requests: provider_requests(pieces),
     })
 }
 

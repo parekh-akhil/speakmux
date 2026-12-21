@@ -45,7 +45,7 @@ export function ByApp({ groups }: { groups: UsageApp[] }) {
                 </th>
                 <td className="py-2.5 pe-4 text-end">{count(group.sums.requests)}</td>
                 <td className="py-2.5 pe-4 text-end">{count(group.sums.failures)}</td>
-                <td className="py-2.5 text-end">{dollars(group.sums.cost_usd)}</td>
+                <td className="py-2.5 text-end">{dollars(group.sums.spent_usd)}</td>
               </tr>
             ))}
           </tbody>

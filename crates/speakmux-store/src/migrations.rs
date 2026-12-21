@@ -94,6 +94,32 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE requests ADD COLUMN cost_basis TEXT
          CHECK (cost_basis IN ('length', 'tokens', 'tokens_from_length'));
      ALTER TABLE requests ADD COLUMN inr_per_usd REAL;",
+    // 7: whose price an estimate came from, what the provider billed, and
+    // the calls whose billed cost is read from the provider: by the
+    // provider entry, the place and the reference of the key that made
+    // each, never the key. `billed_usd` is set once every call of the
+    // request is billed; `billed` says where the reading stands.
+    "ALTER TABLE requests ADD COLUMN price_from TEXT
+         CHECK (price_from IN ('manifest', 'settings'));
+     ALTER TABLE requests ADD COLUMN billed_usd REAL;
+     ALTER TABLE requests ADD COLUMN billed TEXT
+         CHECK (billed IN ('waiting', 'billed', 'unknown'));
+     CREATE TABLE billed_calls (
+         request_id INTEGER NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+         position INTEGER NOT NULL,
+         call TEXT NOT NULL,
+         side TEXT NOT NULL CHECK (side IN ('stt', 'tts')),
+         entry TEXT NOT NULL,
+         credential INTEGER NOT NULL,
+         reference TEXT NOT NULL,
+         state TEXT NOT NULL CHECK (state IN ('waiting', 'billed', 'unknown')),
+         usd REAL,
+         looks INTEGER NOT NULL,
+         next_at INTEGER,
+         PRIMARY KEY (request_id, position)
+     ) STRICT, WITHOUT ROWID;
+     CREATE INDEX billed_calls_due ON billed_calls (next_at) WHERE state = 'waiting';
+     ALTER TABLE keys ADD COLUMN billing TEXT CHECK (billing IN ('reads', 'refused'));",
 ];
 
 /// The newest version of the tables this speakmux knows.

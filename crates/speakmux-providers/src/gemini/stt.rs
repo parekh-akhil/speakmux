@@ -132,6 +132,7 @@ impl SttProvider for Gemini {
         let read = interaction::outputs(answer.status, &answer.body, Way::Transcription)?;
         let (text, words) = transcript::read(answer.status, &read.parts, request.detail)?;
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text,
             language: language_of(&request).map(str::to_owned),
             duration_seconds: None,

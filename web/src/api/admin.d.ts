@@ -509,6 +509,16 @@ export interface components {
              */
             audio_seconds?: number | null;
             /**
+             * @description Where the reading of the service's bill stands: `waiting`, `billed`
+             *     or `unknown`; `null` for a service that reports no bill.
+             */
+            billed?: string | null;
+            /**
+             * Format: double
+             * @description What the service billed, in US dollars, once it is known.
+             */
+            billed_usd?: number | null;
+            /**
              * Format: int64
              * @description The characters of the text of a synthesis.
              */
@@ -551,6 +561,11 @@ export interface components {
             outcome: string;
             /** @description The date of the price the cost comes from. */
             price_as_of?: string | null;
+            /**
+             * @description Whose price the cost comes from: `manifest`, the price speakmux
+             *     ships, or `settings`, one the owner set in `[prices]`.
+             */
+            price_from?: string | null;
             /** @description The route, when the model named one. */
             route?: string | null;
             /** @description The service that answered. */
@@ -1164,6 +1179,13 @@ export interface components {
              *     until it is removed from the secrets file.
              */
             on: boolean;
+            /**
+             * @description Whether the service let it read what it billed, the last time the
+             *     gateway asked: `true` when it did, `false` when it refused, so the
+             *     requests it makes keep their estimates; `null` when it was never
+             *     asked.
+             */
+            reads_billing?: boolean | null;
             /** @description Whether the gateway has its value. */
             set: boolean;
             /** @description `env` for an environment variable, `secret` for the secrets file. */
@@ -1371,12 +1393,23 @@ export interface components {
             audio_seconds: number;
             /**
              * Format: int64
+             * @description How many requests have a known bill.
+             */
+            billed: number;
+            /**
+             * Format: double
+             * @description The sum of what services billed, for the requests whose bill is
+             *     known, in US dollars.
+             */
+            billed_usd: number;
+            /**
+             * Format: int64
              * @description Their characters.
              */
             characters: number;
             /**
              * Format: double
-             * @description The sum of the costs that are known, in US dollars.
+             * @description The sum of the estimated costs that are known, in US dollars.
              */
             cost_usd: number;
             /**
@@ -1395,8 +1428,15 @@ export interface components {
              */
             requests: number;
             /**
+             * Format: double
+             * @description The best sum of what the requests cost, in US dollars: the bill where
+             *     it is known, the estimate elsewhere.
+             */
+            spent_usd: number;
+            /**
              * Format: int64
-             * @description How many requests that answered have no known cost.
+             * @description How many requests that answered have neither an estimate nor a
+             *     billed cost.
              */
             unpriced: number;
         };

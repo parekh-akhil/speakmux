@@ -223,6 +223,7 @@ fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, Provider
     let segments: Option<Vec<TimedText>> = part(read("segments"), detail, answer.status)?;
     let words: Option<Vec<TimedWord>> = part(read("words"), detail, answer.status)?;
     Ok(Transcript {
+        provider_requests: Vec::new(),
         text,
         language,
         duration_seconds: duration.map(|Seconds(seconds)| seconds),

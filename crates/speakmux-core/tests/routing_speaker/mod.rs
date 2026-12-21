@@ -63,6 +63,7 @@ impl TtsProvider for Speaker {
         tokio::time::sleep(delay).await;
         result?;
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from(wav(self.rate, &samples(&request.input))),
             format: request.format,
             ignored: Vec::new(),

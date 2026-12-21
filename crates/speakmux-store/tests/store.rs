@@ -245,6 +245,7 @@ fn a_key_is_noted_with_its_service_and_its_last_test_never_its_value() {
         notes,
         [
             KeyNote {
+                reads_billing: None,
                 reference: "env:GROQ_KEY".into(),
                 service: None,
                 added_at: None,
@@ -252,6 +253,7 @@ fn a_key_is_noted_with_its_service_and_its_last_test_never_its_value() {
                 models: None,
             },
             KeyNote {
+                reads_billing: None,
                 reference: "secret:GROQ_2".into(),
                 service: Some("groq".into()),
                 added_at: Some(140),
@@ -346,4 +348,21 @@ fn the_models_of_a_key_the_store_does_not_know_are_refused() {
             .key_models("env:NOBODY", Some((1, std::slice::from_ref(&model))))
             .is_err()
     );
+}
+
+#[test]
+fn a_key_notes_whether_it_may_read_what_was_billed() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::open(&folder.path().join("speakmux.db")).unwrap();
+    assert_eq!(store.key("env:K").unwrap(), None);
+
+    store.key_reads_billing("env:K", false).unwrap();
+    assert_eq!(
+        store.key("env:K").unwrap().unwrap().reads_billing,
+        Some(false)
+    );
+    store.key_reads_billing("env:K", true).unwrap();
+
+    let notes = store.keys().unwrap();
+    assert_eq!(notes[0].reads_billing, Some(true));
 }

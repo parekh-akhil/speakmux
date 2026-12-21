@@ -89,7 +89,7 @@ async fn a_deleted_key_is_refused_and_its_requests_keep_its_name() {
         csv.lines()
             .next()
             .unwrap()
-            .ends_with(",app,cost_basis,inr_per_usd"),
+            .ends_with(",app,cost_basis,inr_per_usd,price_from,billed_usd,billed"),
         "{csv}"
     );
     assert!(csv.lines().nth(1).unwrap().contains(",Old app,"), "{csv}");

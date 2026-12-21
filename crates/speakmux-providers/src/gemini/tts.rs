@@ -133,6 +133,7 @@ impl TtsProvider for Gemini {
             .into_iter()
             .collect();
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio,
             format: request.format,
             ignored,

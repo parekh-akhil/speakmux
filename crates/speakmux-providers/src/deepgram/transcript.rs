@@ -133,7 +133,19 @@ pub(super) fn read(
         words,
         confidence: confidence.map(|Score(score)| score),
         tokens: None,
+        provider_requests: Vec::new(),
     })
+}
+
+/// The id Deepgram gave a transcription, `metadata.request_id` of its
+/// answer; `None` when it has none.
+pub(super) fn request_id(body: &[u8]) -> Option<String> {
+    let answer: Value = serde_json::from_slice(body).ok()?;
+    answer
+        .pointer("/metadata/request_id")?
+        .as_str()
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
 }
 
 /// The segments and the words that `detail` asks for.

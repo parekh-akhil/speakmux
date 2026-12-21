@@ -68,6 +68,7 @@ impl SttProvider for Wire {
         }
         self.post(body).await;
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text: "hello there".into(),
             language: None,
             duration_seconds: None,
@@ -88,6 +89,7 @@ impl TtsProvider for Wire {
         }
         self.post(body).await;
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from_static(b"RIFF"),
             format: request.format,
             ignored: Vec::new(),

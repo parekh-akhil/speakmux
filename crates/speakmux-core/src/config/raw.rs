@@ -66,6 +66,8 @@ pub(super) struct RawConfig {
     pub usage: RawUsage,
     pub voices: RawVoices,
     pub language: RawLanguage,
+    pub prices: BTreeMap<Spanned<String>, Spanned<RawPrice>>,
+    pub billing: RawBilling,
 }
 
 /// `[providers.<name>]`.
@@ -214,6 +216,35 @@ pub(super) struct RawUsage {
     pub enabled: Option<bool>,
     pub retention_days: Option<Spanned<Whole>>,
     pub inr_per_usd: Option<Spanned<f64>>,
+}
+
+/// One price of `[prices]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawPrice {
+    pub unit: Option<Spanned<String>>,
+    pub amount: Option<Spanned<f64>>,
+    pub tokens: Option<Spanned<RawTokenRates>>,
+    pub min_billed_seconds: Option<Spanned<Whole>>,
+    pub prompt_addon: Option<Spanned<f64>>,
+    pub as_of: Option<Spanned<String>>,
+}
+
+/// The `tokens` of a price of `[prices]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawTokenRates {
+    pub audio_in: Option<Spanned<f64>>,
+    pub text_in: Option<Spanned<f64>>,
+    pub audio_out: Option<Spanned<f64>>,
+    pub text_out: Option<Spanned<f64>>,
+}
+
+/// `[billing]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawBilling {
+    pub deepgram: Option<bool>,
 }
 
 /// `[voices]`.

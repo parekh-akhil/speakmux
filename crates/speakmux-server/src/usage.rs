@@ -20,18 +20,19 @@ use std::time::Duration;
 
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
-use speakmux_core::config::ChainKind;
+use speakmux_core::config::{ChainKind, Config};
 use speakmux_core::manifest::{Billed, Date, Kind};
 use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::Tokens;
 use speakmux_providers::registry;
 use speakmux_store::Store;
-use speakmux_store::usage::{self, Entry, OK, Request};
+use speakmux_store::usage::{self, Call, Entry, OK, Request};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use crate::access::App;
 use crate::app::AppState;
+use crate::billing;
 use crate::error::Code;
 use crate::headers::shown_model;
 use crate::models::unix_now;
@@ -59,6 +60,12 @@ pub const PRICE_AS_OF_HEADER: &str = "x-speakmux-price-as-of";
 /// The length of a day, in seconds.
 const DAY: u64 = 86_400;
 
+/// What a row keeps of an estimate from a price speakmux ships.
+pub const PRICE_FROM_MANIFEST: &str = "manifest";
+
+/// What a row keeps of an estimate from a price of `[prices]`.
+pub const PRICE_FROM_SETTINGS: &str = "settings";
+
 /// What the endpoint of a speech request knows of it that the log layer
 /// does not: its side, its size and its language.
 #[derive(Debug, Clone)]
@@ -75,6 +82,9 @@ pub(crate) struct Facts {
     pub tokens: Option<Tokens>,
     /// Whether the request had a prompt.
     pub prompted: bool,
+    /// The ids the provider that answered gave its calls, when it gives
+    /// them: what its billed cost is read by.
+    pub provider_requests: Vec<String>,
 }
 
 /// Notes `facts` on `response`, the answer of a speech request, for the
@@ -85,24 +95,43 @@ pub(crate) fn note(mut response: Response, facts: Facts) -> Response {
 }
 
 /// The usage log of a running server.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct UsageLog {
     sender: mpsc::Sender<Entry>,
     dropped: Arc<AtomicU64>,
+    serving: billing::Serving,
+}
+
+impl std::fmt::Debug for UsageLog {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UsageLog")
+            .field("dropped", &self.dropped)
+            .finish_non_exhaustive()
+    }
 }
 
 impl UsageLog {
-    /// Starts the writer, and the removal of rows older than
-    /// `retention_days`, on the running Tokio runtime.
+    /// Starts the writer, the removal of rows older than `retention_days`
+    /// and the reading of what providers billed ([`billing`]), on the
+    /// running Tokio runtime.
     #[must_use]
     pub fn start(store: Arc<Store>, retention_days: u32) -> Self {
         let (sender, receiver) = mpsc::channel(QUEUE);
+        let serving = billing::Serving::default();
         tokio::spawn(write(Arc::clone(&store), receiver));
         tokio::spawn(prune(store, retention_days));
+        tokio::spawn(billing::run(serving.clone()));
         Self {
             sender,
             dropped: Arc::new(AtomicU64::new(0)),
+            serving,
         }
+    }
+
+    /// Reads what providers billed with the state `current` gives: the one
+    /// that serves now. A later call replaces an earlier one.
+    pub(crate) fn serve_from(&self, current: billing::Current) {
+        self.serving.set(current);
     }
 
     /// Queues `entry` without waiting; a full queue drops it and counts it.
@@ -202,9 +231,15 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
         .find(|attempt| attempt.outcome.is_ok())
         .filter(|_| ended.status.is_success());
     let at = unix_now();
+    let config = state.config();
     let price = answered.and_then(|attempt| {
-        let entry = state.config().providers.get(&attempt.target.provider)?;
-        registry::price(&entry.kind, facts.side, &attempt.target.model, utc_day(at))
+        let target = &attempt.target;
+        if let Some(price) = config.prices.get(&target.provider, &target.model) {
+            return Some((price, PRICE_FROM_SETTINGS));
+        }
+        let entry = config.providers.get(&target.provider)?;
+        registry::price(&entry.kind, facts.side, &target.model, utc_day(at))
+            .map(|price| (price, PRICE_FROM_MANIFEST))
     });
     let billed = Billed {
         kind: match facts.side {
@@ -216,9 +251,14 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
         tokens: facts.tokens,
         prompted: facts.prompted,
     };
-    let estimate =
-        price.and_then(|price| price.estimate(&billed, state.config().usage.inr_per_usd));
-    let price_as_of = estimate.and(price).map(|price| price.as_of.to_string());
+    let estimate = price.and_then(|(price, _)| price.estimate(&billed, config.usage.inr_per_usd));
+    let price_as_of = estimate
+        .and(price)
+        .map(|(price, _)| price.as_of.to_string());
+    let price_from = estimate.and(price).map(|(_, from)| from.to_owned());
+    let calls = answered
+        .map(|attempt| billed_calls(config, attempt, facts, at))
+        .unwrap_or_default();
     let outcome = if ended.status.is_success() {
         OK.to_owned()
     } else {
@@ -251,6 +291,9 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             price_as_of,
             cost_basis: estimate.map(|estimate| estimate.basis.as_str().to_owned()),
             inr_per_usd: estimate.and_then(|estimate| estimate.inr_per_usd),
+            price_from,
+            billed_usd: None,
+            billed: None,
             app_key: match &ended.app {
                 Some(App::Key(id)) => Some(*id),
                 _ => None,
@@ -274,7 +317,40 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
                 provider_status: attempt.status(),
             })
             .collect(),
+        calls,
     }
+}
+
+/// The calls of `answered`, the attempt that answered a request that ended
+/// at `at`, whose billed cost the gateway reads: those of a provider entry
+/// whose kind reports a bill per call ([`registry::bills_per_call`]) while
+/// `[billing]` lets the gateway read it, and none otherwise.
+fn billed_calls(config: &Config, answered: &Attempt, facts: &Facts, at: u64) -> Vec<Call> {
+    let target = &answered.target;
+    let Some(entry) = config.providers.get(&target.provider) else {
+        return Vec::new();
+    };
+    let reads = registry::bills_per_call(&entry.kind)
+        && match entry.kind.as_str() {
+            "deepgram" => config.billing.deepgram,
+            _ => true,
+        };
+    let Some(reference) = entry.credentials.get(target.credential).filter(|_| reads) else {
+        return Vec::new();
+    };
+    facts
+        .provider_requests
+        .iter()
+        .filter(|call| billing::is_call_id(call))
+        .map(|call| Call {
+            call: call.clone(),
+            side: side(facts.side).to_owned(),
+            entry: target.provider.clone(),
+            credential: target.credential,
+            reference: reference.to_string(),
+            first_look_at: billing::first_look(at),
+        })
+        .collect()
 }
 
 /// Adds the estimated cost of `entry` to `response`, a playground answer,
@@ -314,7 +390,11 @@ mod tests {
 
     fn entry() -> Entry {
         Entry {
+            calls: Vec::new(),
             request: Request {
+                billed: None,
+                billed_usd: None,
+                price_from: None,
                 at: 1,
                 source: "app".to_owned(),
                 side: "stt".to_owned(),
@@ -345,6 +425,7 @@ mod tests {
         let log = UsageLog {
             sender,
             dropped: Arc::new(AtomicU64::new(0)),
+            serving: billing::Serving::default(),
         };
 
         for _ in 0..5 {
@@ -361,6 +442,7 @@ mod tests {
         let log = UsageLog {
             sender,
             dropped: Arc::new(AtomicU64::new(0)),
+            serving: billing::Serving::default(),
         };
 
         log.send(entry());

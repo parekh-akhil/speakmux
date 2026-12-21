@@ -1,7 +1,7 @@
 //! The gateway's configuration file, `config.toml`: the provider entries, the
 //! chains, the routing sections, `[voices]` and `[language]`, and the
 //! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`,
-//! `[admin]`, `[store]` and `[usage]`).
+//! `[admin]`, `[store]`, `[usage]`, `[prices]` and `[billing]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
@@ -29,6 +29,7 @@ mod language;
 mod language_check;
 mod load;
 mod names;
+mod prices;
 mod providers;
 mod raw;
 mod routing;
@@ -56,6 +57,7 @@ pub use names::{
     MAX_SHOWN_NAME_LENGTH, MAX_VOICE_LENGTH, is_entry_name, is_shown_model, is_shown_name,
     is_shown_voice,
 };
+pub use prices::{BillingConfig, MAX_MIN_BILLED_SECONDS, MAX_PRICE, PricesConfig, UNITS};
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
     RetryConfig, RetryOverride,

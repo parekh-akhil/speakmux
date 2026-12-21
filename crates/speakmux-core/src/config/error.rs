@@ -144,6 +144,17 @@ kinds! {
     /// A name in `[voices.display_names]` that is not an alias of
     /// `[voices.aliases]`.
     UnknownAlias => "unknown_alias",
+    /// A `unit` of a price in `[prices]` that is not one of the units of a
+    /// price.
+    UnknownUnit => "unknown_unit",
+    /// An `as_of` of a price in `[prices]` that is not a date written
+    /// `YYYY-MM-DD`.
+    InvalidDate => "invalid_date",
+    /// A price in `[prices]` whose fields do not go together: an `amount`
+    /// with a price per token, `tokens` with a flat price, no rate at all,
+    /// or `min_billed_seconds` or `prompt_addon` with a price that is not
+    /// per audio hour.
+    InvalidPrice => "invalid_price",
 }
 
 /// One problem with a configuration.
@@ -235,6 +246,11 @@ impl Findings {
     /// Records a problem found at byte `offset` of the text.
     pub(super) fn push(&mut self, offset: usize, kind: ConfigErrorKind, message: String) {
         self.0.push((offset, kind, message));
+    }
+
+    /// How many findings there are so far.
+    pub(super) fn len(&self) -> usize {
+        self.0.len()
     }
 
     /// The findings as errors in file order, or `None` when there are none.

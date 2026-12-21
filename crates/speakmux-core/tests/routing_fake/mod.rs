@@ -130,6 +130,7 @@ impl SttProvider for Fake {
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
         self.answer(&request.model).await?;
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text: self.label.clone(),
             language: None,
             duration_seconds: None,
@@ -146,6 +147,7 @@ impl TtsProvider for Fake {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
         self.answer(&request.model).await?;
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from(self.label.clone()),
             format: request.format,
             ignored: Vec::new(),

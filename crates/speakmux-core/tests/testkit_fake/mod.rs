@@ -135,6 +135,7 @@ impl SttProvider for Fake {
             .await
             .map_err(|_| unreadable())?;
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text: text(&answer, "text"),
             language: answer["language"].as_str().map(str::to_owned),
             duration_seconds: answer["duration"].as_f64(),
@@ -197,6 +198,7 @@ impl TtsProvider for Fake {
             .ok_or_else(unreadable)?;
         let audio = response.bytes().await.map_err(|_| unreadable())?;
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio,
             format,
             ignored: Vec::new(),

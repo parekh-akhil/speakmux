@@ -305,3 +305,28 @@ async fn text_over_the_limit_is_an_input_too_large_error() {
     assert_eq!(error.kind(), ErrorKind::InputTooLarge);
     assert_eq!(error.status(), Some(413));
 }
+
+#[tokio::test]
+async fn speech_keeps_the_id_of_the_request_header() {
+    let headers = [
+        ("content-type", "audio/wav"),
+        ("dg-request-id", "6f2b8d0e-0000-4000-8000-000000000003"),
+    ];
+    let server = replay(&answer(200, &headers, WAV)).await;
+
+    let speech = provider(&server).synthesize(tts_request()).await.unwrap();
+
+    assert_eq!(
+        speech.provider_requests,
+        ["6f2b8d0e-0000-4000-8000-000000000003"]
+    );
+}
+
+#[tokio::test]
+async fn speech_without_the_header_keeps_no_id() {
+    let server = replay(&answer(200, &[("content-type", "audio/wav")], WAV)).await;
+
+    let speech = provider(&server).synthesize(tts_request()).await.unwrap();
+
+    assert!(speech.provider_requests.is_empty());
+}

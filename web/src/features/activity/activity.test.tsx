@@ -77,6 +77,78 @@ describe('Activity', () => {
     expect(within(dialog).getByText('From rupees, at ₹80.00 a dollar')).toBeVisible();
   });
 
+  it('shows what Deepgram billed in place of the estimate, and a price of the settings', async () => {
+    admin.activity.items.unshift({
+      id: 9,
+      at: 1_766_162_000,
+      source: 'app',
+      side: 'stt',
+      model: 'deepgram/nova-3',
+      route: null,
+      service: 'deepgram',
+      answered_model: 'nova-3',
+      outcome: 'ok',
+      status: 200,
+      latency_ms: 700,
+      audio_seconds: 60,
+      characters: null,
+      language: 'en',
+      cost_usd: 0.006,
+      price_as_of: '2026-12-21',
+      attempts: 1,
+      cost_basis: 'length',
+      price_from: 'settings',
+      billed_usd: 0.0039,
+      billed: 'billed',
+    });
+    const user = userEvent.setup();
+    renderAt('/activity');
+    expect(await screen.findByText('$0.0039 billed')).toBeVisible();
+    const [details] = await screen.findAllByRole('button', { name: /^Details of deepgram/ });
+    await act(() => user.click(details!));
+
+    const dialog = await screen.findByRole('dialog', { name: 'One request' });
+    expect(await within(dialog).findByText('$0.0039, as Deepgram reports it')).toBeVisible();
+    expect(within(dialog).getByText('Your own, from [prices]')).toBeVisible();
+    expect(within(dialog).getByText('$0.006')).toBeVisible();
+  });
+
+  it('says when a bill is not read yet', async () => {
+    admin.activity.items.unshift({
+      id: 9,
+      at: 1_766_162_000,
+      source: 'app',
+      side: 'tts',
+      model: 'deepgram/aura-2',
+      route: null,
+      service: 'deepgram',
+      answered_model: 'aura-2',
+      outcome: 'ok',
+      status: 200,
+      latency_ms: 700,
+      audio_seconds: null,
+      characters: 30,
+      language: 'en',
+      cost_usd: 0.0009,
+      price_as_of: '2026-12-20',
+      attempts: 1,
+      cost_basis: 'length',
+      price_from: 'manifest',
+      billed_usd: null,
+      billed: 'waiting',
+    });
+    const user = userEvent.setup();
+    renderAt('/activity');
+    const [details] = await screen.findAllByRole('button', { name: /^Details of deepgram/ });
+    await act(() => user.click(details!));
+
+    const dialog = await screen.findByRole('dialog', { name: 'One request' });
+    expect(
+      await within(dialog).findByText('Not read yet: Deepgram reports a bill a few minutes later'),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Your own, from [prices]')).toBeNull();
+  });
+
   it('asks the gateway for the filters chosen', async () => {
     const asked: URL[] = [];
     gateway.use(

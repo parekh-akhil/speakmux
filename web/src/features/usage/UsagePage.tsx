@@ -120,9 +120,15 @@ function Sums({ usage }: { usage: Usage }) {
             <Trans>None failed</Trans>
           )}
         </Figure>
-        <Figure label={t`Estimated cost`} value={dollars(total.cost_usd)}>
-          {asOf ? <Trans>At prices as of {asOf}</Trans> : <Trans>No price was known</Trans>}
-        </Figure>
+        {total.billed > 0 ? (
+          <Figure label={t`Cost`} value={dollars(total.spent_usd)}>
+            <BilledShare total={total} />
+          </Figure>
+        ) : (
+          <Figure label={t`Estimated cost`} value={dollars(total.cost_usd)}>
+            {asOf ? <Trans>At prices as of {asOf}</Trans> : <Trans>No price was known</Trans>}
+          </Figure>
+        )}
         <Figure label={t`Typical answer`} value={took(total.mean_latency_ms)}>
           <Trans>The mean time an answer took</Trans>
         </Figure>
@@ -169,6 +175,20 @@ function Figure({
   );
 }
 
+/**
+ * How much of a cost the services billed: the bills they report replace
+ * the estimates of those requests, and the rest stays estimated.
+ */
+function BilledShare({ total }: { total: UsageSums }) {
+  const billed = dollars(total.billed_usd);
+  const requests = count(total.billed);
+  return (
+    <Trans>
+      {billed} as billed for {requests} requests, the rest estimated
+    </Trans>
+  );
+}
+
 /** What a service is called on the page. */
 function groupName(group: UsageGroup, none: string): string {
   return group.service ? serviceName(group.service) : none;
@@ -211,7 +231,7 @@ function ByService({ groups, total }: { groups: UsageGroup[]; total: UsageSums }
                 <p className="text-sm">
                   {group.service ? (
                     <Trans>
-                      {count(group.sums.requests)} requests, {dollars(group.sums.cost_usd)}
+                      {count(group.sums.requests)} requests, {dollars(group.sums.spent_usd)}
                     </Trans>
                   ) : (
                     <Trans>{count(group.sums.requests)} requests</Trans>
@@ -288,7 +308,7 @@ function ByModel({ groups }: { groups: UsageGroup[] }) {
                   {group.sums.unpriced === group.sums.requests - group.sums.failures &&
                   group.sums.unpriced > 0
                     ? t`No price`
-                    : dollars(group.sums.cost_usd)}
+                    : dollars(group.sums.spent_usd)}
                 </td>
               </tr>
             ))}
@@ -392,7 +412,7 @@ function ByDay({ usage }: { usage: Usage }) {
                 </th>
                 <td className="py-2 pe-4 text-end">{count(entry.sums.requests)}</td>
                 <td className="py-2 pe-4 text-end">{count(entry.sums.failures)}</td>
-                <td className="py-2 text-end">{dollars(entry.sums.cost_usd)}</td>
+                <td className="py-2 text-end">{dollars(entry.sums.spent_usd)}</td>
               </tr>
             ))}
           </tbody>

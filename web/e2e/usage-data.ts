@@ -10,6 +10,9 @@ const sums = (requests: number, failures: number, cost: number) => ({
   mean_latency_ms: 640,
   cost_usd: cost,
   unpriced: 0,
+  billed_usd: 0,
+  billed: 0,
+  spent_usd: cost,
 });
 
 const DAY = 86_400;

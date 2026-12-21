@@ -40,7 +40,8 @@ use crate::{deepgram, gemini, gnani, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
-    direct_models, known_models, lists, lists_per_key, manifest, models, price, usable_models,
+    bills_per_call, direct_models, known_models, lists, lists_per_key, manifest, models, price,
+    usable_models,
 };
 pub use targets::{Targets, targets};
 

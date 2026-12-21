@@ -14,9 +14,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
-    AdminConfig, AuthConfig, ChainConfig, ChunkingConfig, Config, Effective, FallbackConfig,
-    HealthConfig, LatencyConfig, Origin, RetryConfig, SecretRef, SecretSource, ServerConfig,
-    StepConfig, StoreConfig, Strategy, TargetRef, UsageConfig,
+    AdminConfig, AuthConfig, BillingConfig, ChainConfig, ChunkingConfig, Config, Effective,
+    FallbackConfig, HealthConfig, LatencyConfig, Origin, RetryConfig, SecretRef, SecretSource,
+    ServerConfig, StepConfig, StoreConfig, Strategy, TargetRef, UsageConfig, is_shown_model,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -164,7 +164,8 @@ const NO_GATEWAY_KEY: &str = "no key is listed: an app is served only with an ac
                               the web page (Access keys)";
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
-/// and whether its variable is set, `[chunking]`, `[admin]`, `[store]` and `[usage]`.
+/// and whether its variable is set, `[chunking]`, `[admin]`, `[store]`,
+/// `[usage]`, `[billing]` and `[prices]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
         listen: _,
@@ -194,8 +195,57 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     gateway_section("[admin]", &config.admin, AdminConfig::fields).print(1, lines);
     gateway_section("[store]", &config.store, StoreConfig::fields).print(1, lines);
     gateway_section("[usage]", &config.usage, UsageConfig::fields).print(1, lines);
+    gateway_section("[billing]", &config.billing, BillingConfig::fields).print(1, lines);
+    prices(config, lines);
     voices::voices(config, lines);
     voices::language(config, lines);
+}
+
+/// `[prices]`: how many prices the file sets, and each price under its
+/// target. A model that may be a secret is not shown.
+fn prices(config: &Config, lines: &mut Lines) {
+    let count = config.prices.iter().count();
+    lines.add(1, &format!("[prices] ({count})"));
+    for (entry, model, price) in config.prices.iter() {
+        let model = if is_shown_model(model) {
+            model
+        } else {
+            HIDDEN_PRICED_MODEL
+        };
+        let mut parts = vec![format!("unit = \"{}\"", unit_name(price.unit))];
+        match &price.tokens {
+            Some(rates) => parts.extend(
+                rates
+                    .listed()
+                    .into_iter()
+                    .map(|(name, rate)| format!("tokens.{name} = {rate}")),
+            ),
+            None => parts.push(format!("amount = {}", price.amount)),
+        }
+        if let Some(seconds) = price.min_billed_seconds {
+            parts.push(format!("min_billed_seconds = {seconds}"));
+        }
+        if let Some(addon) = price.prompt_addon {
+            parts.push(format!("prompt_addon = {addon}"));
+        }
+        parts.push(format!("as_of = \"{}\"", price.as_of));
+        lines.add(2, &format!("\"{entry}/{model}\": {}", parts.join(", ")));
+    }
+}
+
+/// What `[prices]` shows for a model that may be a secret.
+const HIDDEN_PRICED_MODEL: &str = "(model not shown)";
+
+/// The name the file writes `unit` by.
+fn unit_name(unit: speakmux_core::manifest::PriceUnit) -> &'static str {
+    use speakmux_core::manifest::PriceUnit;
+    match unit {
+        PriceUnit::UsdPerAudioHour => "usd_per_audio_hour",
+        PriceUnit::UsdPerMillionChars => "usd_per_million_chars",
+        PriceUnit::InrPerAudioHour => "inr_per_audio_hour",
+        PriceUnit::InrPerMillionChars => "inr_per_million_chars",
+        PriceUnit::UsdPerMillionTokens => "usd_per_million_tokens",
+    }
 }
 
 /// A section of the gateway's own settings. It has no chain table, so its

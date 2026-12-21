@@ -69,6 +69,14 @@ pub struct ActivityItem {
     /// The rupees to a dollar the cost was converted at, when its price was
     /// in rupees.
     pub inr_per_usd: Option<f64>,
+    /// Whose price the cost comes from: `manifest`, the price speakmux
+    /// ships, or `settings`, one the owner set in `[prices]`.
+    pub price_from: Option<String>,
+    /// What the service billed, in US dollars, once it is known.
+    pub billed_usd: Option<f64>,
+    /// Where the reading of the service's bill stands: `waiting`, `billed`
+    /// or `unknown`; `null` for a service that reports no bill.
+    pub billed: Option<String>,
     /// How many attempts it took.
     pub attempts: u32,
     /// The app whose key made it: the name its access key has now, or had
@@ -124,10 +132,19 @@ pub struct UsageSums {
     pub characters: u64,
     /// The mean time an answer took, in milliseconds.
     pub mean_latency_ms: u64,
-    /// The sum of the costs that are known, in US dollars.
+    /// The sum of the estimated costs that are known, in US dollars.
     pub cost_usd: f64,
-    /// How many requests that answered have no known cost.
+    /// How many requests that answered have neither an estimate nor a
+    /// billed cost.
     pub unpriced: u64,
+    /// The sum of what services billed, for the requests whose bill is
+    /// known, in US dollars.
+    pub billed_usd: f64,
+    /// How many requests have a known bill.
+    pub billed: u64,
+    /// The best sum of what the requests cost, in US dollars: the bill where
+    /// it is known, the estimate elsewhere.
+    pub spent_usd: f64,
 }
 
 /// The sums of a service, or of one model of it.
@@ -413,7 +430,8 @@ pub(crate) async fn usage_csv(
 /// The first line of the export.
 const CSV_HEADER: &str = "id,time_utc,source,side,model,route,service,answered_model,outcome,\
                           status,latency_ms,audio_seconds,characters,language,cost_usd,\
-                          price_as_of,attempts,app,cost_basis,inr_per_usd\n";
+                          price_as_of,attempts,app,cost_basis,inr_per_usd,price_from,\
+                          billed_usd,billed\n";
 
 /// Adds the line of `row` to `text`.
 fn csv_line(text: &mut String, row: &Logged) {
@@ -454,6 +472,12 @@ fn csv_line(text: &mut String, row: &Logged) {
             .inr_per_usd
             .map(|rate| rate.to_string())
             .unwrap_or_default(),
+        request.price_from.clone().unwrap_or_default(),
+        request
+            .billed_usd
+            .map(|billed| format!("{billed:.8}"))
+            .unwrap_or_default(),
+        request.billed.clone().unwrap_or_default(),
     ];
     let line: Vec<String> = cells.iter().map(|cell| csv_cell(cell)).collect();
     text.push_str(&line.join(","));
@@ -504,6 +528,9 @@ fn item(row: Logged) -> ActivityItem {
         price_as_of: request.price_as_of,
         cost_basis: request.cost_basis,
         inr_per_usd: request.inr_per_usd,
+        price_from: request.price_from,
+        billed_usd: request.billed_usd,
+        billed: request.billed,
         attempts: row.attempts,
         app: request.app,
     }
@@ -518,6 +545,9 @@ fn sums_of(sums: usage::Sums) -> UsageSums {
         mean_latency_ms: sums.mean_latency_ms,
         cost_usd: sums.cost_usd,
         unpriced: sums.unpriced,
+        billed_usd: sums.billed_usd,
+        billed: sums.billed,
+        spent_usd: sums.spent_usd,
     }
 }
 

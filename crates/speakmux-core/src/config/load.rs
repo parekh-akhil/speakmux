@@ -14,6 +14,7 @@ use super::error::Findings;
 use super::gateway;
 use super::language_check::language;
 use super::names::is_shown_name;
+use super::prices;
 use super::providers::provider;
 use super::raw::{RawConfig, RawStep};
 use super::voices_check::voices;
@@ -325,5 +326,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         usage: admin::usage(&raw.usage, out),
         voices: voices(&raw.voices, &names, out),
         language: language(&raw.language, out),
+        prices: prices::prices(&raw.prices, &names, out),
+        billing: prices::billing(&raw.billing),
     }
 }

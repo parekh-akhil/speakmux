@@ -3,7 +3,7 @@ use std::fmt;
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, KeyCheck, LengthOnly, ProviderError, Tokens};
+use super::{AudioFormat, BilledCost, KeyCheck, LengthOnly, ProviderError, Tokens};
 
 /// A request to synthesize speech. Its `Debug` output gives the lengths of
 /// the text and of the instructions, not what they say.
@@ -84,6 +84,10 @@ pub struct Speech {
     /// The tokens the provider counted for the request, when it reports
     /// them; what a price per token is estimated from.
     pub tokens: Option<Tokens>,
+    /// The ids the provider gave the calls that made the speech, when it
+    /// gives them, in order: one for each piece of a text spoken in pieces.
+    /// What its billed cost is read by ([`TtsProvider::billed_cost`]).
+    pub provider_requests: Vec<String>,
 }
 
 impl fmt::Debug for Speech {
@@ -93,6 +97,7 @@ impl fmt::Debug for Speech {
             .field("format", &self.format)
             .field("ignored", &self.ignored)
             .field("tokens", &self.tokens)
+            .field("provider_requests", &self.provider_requests.len())
             .finish()
     }
 }
@@ -142,6 +147,17 @@ pub trait TtsProvider: Send + Sync {
     ///
     /// The [`ProviderError`] of the call.
     async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
+        None
+    }
+
+    /// What the provider billed for the call it numbered `request`, as
+    /// [`SttProvider::billed_cost`](super::SttProvider::billed_cost) says.
+    ///
+    /// # Errors
+    ///
+    /// The [`ProviderError`] of the call.
+    async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {
+        let _ = request;
         None
     }
 }
