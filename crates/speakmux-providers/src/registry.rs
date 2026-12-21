@@ -36,7 +36,7 @@ use speakmux_core::speech::{
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, gemini, groq};
+use crate::{deepgram, gemini, gnani, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
@@ -121,6 +121,15 @@ const TABLE: &[Kind] = &[
         builder: Builder::Fixed(
             |context| Ok(Built::both(gemini::provider(context)?)),
             Some(|base_url, context| Ok(Built::both(gemini::provider_at(base_url, context)))),
+        ),
+    },
+    Kind {
+        name: "gnani",
+        sides: Sides::BOTH,
+        manifest: include_str!("gnani/provider.toml"),
+        builder: Builder::Fixed(
+            |context| Ok(Built::both(gnani::provider(context)?)),
+            Some(|base_url, context| Ok(Built::both(gnani::provider_at(base_url, context)))),
         ),
     },
     Kind {
