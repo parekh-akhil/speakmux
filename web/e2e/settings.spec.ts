@@ -221,9 +221,11 @@ test('models are chosen from what a key can use, and a step gets another service
     'targets = ["busy/whisper-small", "local/whisper-large-v3"]',
   );
 
+  // Each Undo says the same words, so the file shows when each is done.
+  const file = () => readFileSync(CONFIG, 'utf8');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Back to the settings before')).toBeVisible();
+  await expect.poll(file).not.toContain('local/whisper-large-v3');
   await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(file).not.toContain('whisper-large-v3');
   await expect(page.getByText('Back to the settings before')).toBeVisible();
-  expect(readFileSync(CONFIG, 'utf8')).not.toContain('whisper-large-v3');
 });
