@@ -341,9 +341,10 @@ The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 
 ## The gateway's own settings
 
-Six sections hold for the whole gateway. A chain has no table of them.
+Seven sections hold for the whole gateway, and `[prices]` sets prices of your own. A chain has no
+table of them.
 
-The first two columns of the six tables below are checked by a test against the defaults in the
+The first two columns of the seven tables below are checked by a test against the defaults in the
 code, as those of the routing sections are.
 
 ### `[server]`
@@ -473,6 +474,60 @@ text, the audio, the prompt, the voice, a key or a header.
 | `enabled` | `true` | `true`, `false` | Whether speech requests are logged. With `false` nothing is logged and the pages say so |
 | `retention_days` | `90` | 1 to 3650 | How many days a request is kept. Older rows are removed at the start and once an hour |
 | `inr_per_usd` | `92.37` | above 0, at most 10000 | The rupees to a dollar that a price in rupees, such as Gnani's, is converted at for an estimate. The default is the Reserve Bank of India's reference rate of 18 December 2026; each logged request keeps the rate it was converted at |
+
+### `[billing]`
+
+What the gateway reads of what a service billed, beside its own estimate. Only Deepgram reports the
+cost of each request through its API; the other services show what they billed only on their own
+sites. See [decision record 0011](adr/0011-billed-costs-and-prices.md).
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `deepgram` | `true` | `true`, `false` | Whether the cost Deepgram billed for each request is read from Deepgram, with the key that made the request. It needs the usage log (`[usage]`). Each request is read 2, 10 and 30 minutes after it ended, until Deepgram has recorded it; a key that may not read usage (Deepgram's `usage:read` scope, which the Member role and above have) keeps the estimates, and **Services** says so |
+
+### `[prices]`
+
+Prices of your own, one table for each `"<entry>/<model>"`, in place of the price speakmux ships,
+or for a model that has none, such as one of an `openai_compatible` server. The key is a provider
+entry of this file and a model, split at the first `/`, and needs quotes. The price applies to the
+model on both sides, from the next request on; a request already logged keeps its estimate. The
+web page marks an estimate from such a price as your own.
+
+```toml
+[providers.deepgram]
+credentials = ["env:DEEPGRAM_API_KEY"]
+
+[providers.local]
+kind = "openai_compatible"
+base_url = "http://127.0.0.1:8000/v1"
+credentials = ["env:LOCAL_KEY"]
+stt_models = ["whisper-small"]
+tts_models = ["piper-en"]
+
+[prices."deepgram/nova-3"]
+unit = "usd_per_audio_hour"
+amount = 0.36
+as_of = "2026-12-21"
+
+[prices."local/whisper-small"]
+unit = "usd_per_audio_hour"
+amount = 0.0
+as_of = "2026-12-21"
+
+[prices."local/piper-en"]
+unit = "usd_per_million_tokens"
+tokens = { text_in = 0.5, audio_out = 10.0 }
+as_of = "2026-12-21"
+```
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `unit` | Yes | `usd_per_audio_hour`, `usd_per_million_chars`, `inr_per_audio_hour`, `inr_per_million_chars`, `usd_per_million_tokens` | What the price counts, and in which currency. A price in rupees is converted at `inr_per_usd` of `[usage]` |
+| `amount` | Yes, except per token | 0 to 1000000 | The price of an hour of audio or of a million characters. Refused with `usd_per_million_tokens` |
+| `tokens` | With `usd_per_million_tokens` only, with at least one rate | A table of `audio_in`, `text_in`, `audio_out`, `text_out`, each 0 to 1000000 | The price of a million tokens of each kind. A kind without a rate costs nothing |
+| `min_billed_seconds` | No | 1 to 3600, with a price per audio hour only | A request shorter than this is billed as this long |
+| `prompt_addon` | No | 0 to 1000000, with a price per audio hour only | What an hour costs more when the request has a prompt |
+| `as_of` | Yes | A date written `"YYYY-MM-DD"` | The day you read the price. The web page shows it with each estimate |
 
 ## Voices and languages
 

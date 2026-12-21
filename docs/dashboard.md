@@ -62,13 +62,18 @@ Requests from these two pages count in Activity and Usage as **This page**.
 **Activity** lists each speech request: when it came, from which app, the route or model asked, the
 service and model that answered, whether it worked, how long it took and its estimated cost. The
 details of a request say how its cost was estimated: from the length of the audio or text, from the
-tokens the service counted, or from tokens worked out from the length; and, for a price in rupees,
-the rate it was converted at. It can be narrowed by time, by speech or text, by result and by app. The text and the audio of a request are
-never kept.
+tokens the service counted, or from tokens worked out from the length; for a price in rupees, the
+rate it was converted at; and whether the price is your own, from `[prices]`. A Deepgram request
+also shows what Deepgram billed for it, read from Deepgram a few minutes after the request with the
+same key; until then its details say the bill is not read yet. It can be narrowed by time, by speech
+or text, by result and by app. The text and the audio of a request are never kept.
 
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
 can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published
-prices; the service's own bill is what counts. A price in rupees, such as Gnani's, is converted to
+prices, or from your own in `[prices]`, except where a service reported what it billed: then the
+bill counts in place of the estimate, and the total says how much of it was billed. Only Deepgram
+reports a bill through its API; for the other services, their own bill is what counts. A key that
+may not read Deepgram's usage keeps its estimates, and **Services** says so under the key. A price in rupees, such as Gnani's, is converted to
 dollars at the rate shown under **Prices in rupees**, which can be changed there, with Undo; each
 request keeps the rate it was converted at.
 
