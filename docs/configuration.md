@@ -39,11 +39,11 @@ One table per provider entry. A chain refers to an entry by its name.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `kind` | The entry's name | `deepgram`, `gemini`, `gnani`, `groq` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
-| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini`, `gnani` and `groq`, whose addresses are fixed |
+| `kind` | The entry's name | `deepgram`, `gemini`, `gnani`, `groq`, `openai` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
+| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini`, `gnani`, `groq` and `openai`, whose addresses are fixed |
 | `credentials` | None; required | A list of at least one `env:NAME` or `secret:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
-| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini`, `gnani` and `groq`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
+| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini`, `gnani`, `groq` and `openai`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
 | `display_name` | None | 1 to 60 characters in any script, not only spaces, without control or invisible characters (the zero-width joiner and non-joiner are allowed) | The name the web page shows for the entry. The file and requests keep using the entry's name |
 
@@ -71,12 +71,13 @@ The kinds, and where each sends its requests:
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
 | `gnani` | `https://api.vachana.ai`, fixed | `prisma-v3.0`, `prisma-v2.5` (speech to text), `timbre-v3.0`, `timbre-v2.5` (text to speech) | [Gnani](providers/gnani.md) |
 | `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
+| `openai` | `https://api.openai.com/v1`, fixed | `gpt-transcribe` (speech to text only: a speech chain may not name an `openai` entry) | [OpenAI](providers/openai.md) |
 | `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
 
 The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
 suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
-has not been run against Gnani yet.
+has not been run against Gnani yet, nor the OpenAI provider against OpenAI.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of

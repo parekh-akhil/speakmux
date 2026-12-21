@@ -78,12 +78,12 @@ Turns a clip into text. The body is `multipart/form-data`.
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
-  for segments, alone or together with words, and Gnani refuses `verbose_json` and clips over 30
-  seconds; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  for segments, alone or together with words, Gnani refuses `verbose_json` and clips over 30
+  seconds, and OpenAI's `gpt-transcribe` refuses `verbose_json`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
   [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text),
-  [Gnani](providers/gnani.md#speech-to-text) and [Groq](providers/groq.md#speech-to-text) have the
-  details.
+  [Gnani](providers/gnani.md#speech-to-text), [Groq](providers/groq.md#speech-to-text) and
+  [OpenAI](providers/openai.md#speech-to-text) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
   ignored. A field written twice gets 400, except `timestamp_granularities[]`, which may be repeated,

@@ -127,3 +127,34 @@ request log, or how long Deepgram takes to record a request.
 [docs/providers/deepgram.md](docs/providers/deepgram.md#run-the-live-tests))
 with a key that may read usage, and a change to the adapter if they fail. A
 passing run removes this entry.
+
+## OpenAI gives no timings or segments
+
+**What you see.** A transcription with `verbose_json`, with word or segment
+timings or with none, is refused by the `openai` targets with `400` and the
+code `unsupported_capability`, before OpenAI is called. In a chain the gateway
+moves on to the next target. A plain transcription works, but the language
+OpenAI found does not reach the client, because only `verbose_json` carries
+it.
+
+**Why.** `gpt-transcribe`, the one OpenAI model speakmux lists, answers in
+`json` only. OpenAI's reference says `timestamp_granularities[]` is for
+`whisper-1` only, and `whisper-1` shuts down on 2027-02-26.
+
+**What a fix would need.** OpenAI documents no timings for `gpt-transcribe`.
+Until it does, put Groq or Deepgram after OpenAI in a chain that needs them.
+
+## OpenAI has no speech
+
+**What you see.** A speech chain that names an `openai` target is refused
+when the gateway starts, and by `speakmux check-config`: the `openai` kind
+has no `tts` side.
+
+**Why.** OpenAI shuts its speech endpoint, `POST /v1/audio/speech`, and its
+three models down on 2027-01-06. The successor OpenAI names,
+`gpt-realtime-2.1-mini`, works only on its Realtime API, a WebSocket session.
+
+**What a fix would need.** An adapter for OpenAI's Realtime API that sends the
+text, asks for audio only and joins the PCM it streams back, with a check that
+the model read the text as written rather than answering it. It needs a
+WebSocket client, a new dependency.

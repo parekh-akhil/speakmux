@@ -10,8 +10,9 @@ changing configuration, not code.
 
 > **Status: early development.** The gateway runs from source and routes requests to
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
-> [Gemini](docs/providers/gemini.md) and [Gnani](docs/providers/gnani.md). Groq, Deepgram and
-> Gemini have been checked against the providers themselves; Gnani has not yet.
+> [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
+> [OpenAI](docs/providers/openai.md). Groq, Deepgram and Gemini have been checked against the
+> providers themselves; Gnani and OpenAI have not yet.
 > There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
@@ -157,6 +158,10 @@ What works today:
   Timbre for speech, in ten Indian languages, priced in rupees. It is tested against answers written
   from Gnani's documentation, and through the gateway with a fallback from Groq. Its capabilities stay
   `planned` until a run against Gnani itself, except those it refuses before sending.
+- **[OpenAI](docs/providers/openai.md), built and not yet run live**: `gpt-transcribe` for
+  transcription, through the OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its
+  speech endpoint down on 2027-01-06. It is tested against answers written from OpenAI's API
+  reference, and through the gateway with a fallback from Groq.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.

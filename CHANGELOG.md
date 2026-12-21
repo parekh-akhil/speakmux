@@ -14,6 +14,14 @@ restart.
 
 ### Added
 
+- OpenAI as a service of its own, the kind `openai`: speech to text with `gpt-transcribe`, its
+  language hint sent as a list and the language it found read back. Segments and word timings are
+  refused before sending, and so is speech: OpenAI shuts its speech endpoint down on 2027-01-06.
+  Not yet run against OpenAI. See `docs/providers/openai.md`.
+- The OpenAI-compatible adapter reads the `usage` of an answer: the tokens a provider billed, and
+  the seconds when the answer gives no duration.
+- The gateway refuses to start with a chain whose target's service lacks the chain's side, as
+  `speakmux check-config` already reported.
 - The models each key can use. Testing a key on **Services** also reads the models the service
   lists for it, with calls that cost nothing: Groq's and an OpenAI-compatible server's list of
   models, the models of each of a Deepgram key's projects (each speech voice under its model), and
