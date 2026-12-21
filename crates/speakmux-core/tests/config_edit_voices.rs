@@ -1,10 +1,11 @@
-//! Changes to voice aliases, a route's defaults and `[language]` keep the
-//! comments and layout of the file, and give a file that loads.
+//! Changes to voice aliases, a route's defaults, `[language]` and the rupee
+//! rate of `[usage]` keep the comments and layout of the file, and give a
+//! file that loads.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::edit::{Change, LanguageSwitch, apply};
-use speakmux_core::config::load;
+use speakmux_core::config::{DEFAULT_INR_PER_USD, load};
 
 const FILE: &str = r#"# Voices for the shop.
 
@@ -276,4 +277,22 @@ fn a_display_name_for_no_alias_does_not_load() {
             .any(|error| error.kind.code() == "unknown_alias"),
         "{errors}"
     );
+}
+
+#[test]
+fn the_rupee_rate_is_written_in_usage_and_removed_again() {
+    let text = edited(&[Change::UsageRate {
+        hundredths: Some(8_050),
+    }]);
+
+    assert!(text.contains("[usage]\ninr_per_usd = 80.5\n"), "{text}");
+    let config = load(&text, "config.toml").unwrap();
+    assert!((config.usage.inr_per_usd - 80.5).abs() < f64::EPSILON);
+
+    let removed = apply(&text, &[Change::UsageRate { hundredths: None }]).unwrap();
+    assert!(!removed.contains("inr_per_usd"), "{removed}");
+    let config = load(&removed, "config.toml").unwrap();
+    assert!((config.usage.inr_per_usd - DEFAULT_INR_PER_USD).abs() < f64::EPSILON);
+    let untouched = apply(FILE, &[Change::UsageRate { hundredths: None }]).unwrap();
+    assert_eq!(untouched, FILE);
 }

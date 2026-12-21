@@ -514,6 +514,12 @@ export interface components {
              */
             characters?: number | null;
             /**
+             * @description How the cost was estimated: `length` (from the length of the audio
+             *     or text), `tokens` (from the tokens the provider reported) or
+             *     `tokens_from_length` (from tokens worked out from the length).
+             */
+            cost_basis?: string | null;
+            /**
              * Format: double
              * @description The estimated cost in US dollars, when a price is known.
              */
@@ -523,6 +529,12 @@ export interface components {
              * @description Its number, larger for a later request.
              */
             id: number;
+            /**
+             * Format: double
+             * @description The rupees to a dollar the cost was converted at, when its price was
+             *     in rupees.
+             */
+            inr_per_usd?: number | null;
             /** @description The language the request named or the answer reported. */
             language?: string | null;
             /**
@@ -760,6 +772,14 @@ export interface components {
             op: "language";
             /** @description `detect` or `enforce`. */
             switch: components["schemas"]["LanguageSwitchName"];
+        } | {
+            /**
+             * Format: double
+             * @description The rate, or none for the default.
+             */
+            inr_per_usd?: number | null;
+            /** @enum {string} */
+            op: "usage_rate";
         };
         /** @description A batch of changes, made in order, saved and applied together. */
         Changes: {
@@ -1270,6 +1290,11 @@ export interface components {
             /** @description By the service that answered, the most requests first. */
             by_service: components["schemas"]["UsageGroup"][];
             /**
+             * Format: double
+             * @description The rate used when the settings file sets none.
+             */
+            default_inr_per_usd: number;
+            /**
              * Format: int64
              * @description How many requests were not logged since the gateway started, because
              *     they came faster than the log could keep them.
@@ -1282,6 +1307,13 @@ export interface components {
              * @description The range, from `from` to before `to`, in seconds since 1970.
              */
             from: number;
+            /**
+             * Format: double
+             * @description The rupees to a dollar that a price in rupees is converted at now:
+             *     `[usage] inr_per_usd`. Each request keeps the rate it was converted
+             *     at.
+             */
+            inr_per_usd: number;
             /** @description The oldest date of a price that a cost of the range comes from. */
             prices_as_of?: string | null;
             /**

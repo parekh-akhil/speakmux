@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { admin, gateway, resetAdmin } from '../../test/gateway';
 import { renderAt } from '../../test/render';
@@ -49,5 +50,36 @@ describe('Usage', () => {
     admin.usage.dropped = 3;
     renderAt('/usage');
     expect(await screen.findByText('Some requests were not kept')).toBeVisible();
+  });
+
+  it('changes the rupee rate, with Undo, and goes back to the default', async () => {
+    const user = userEvent.setup();
+    renderAt('/usage');
+    const panel = await screen.findByRole('region', { name: 'Prices in rupees' });
+    expect(within(panel).getByText(/converted to dollars at ₹92.37 a dollar/)).toBeVisible();
+    const field = await within(panel).findByRole('textbox', { name: 'Rupees to a dollar' });
+    await act(() => user.clear(field));
+    await act(() => user.type(field, '85.5'));
+    await act(() => user.click(within(panel).getByRole('button', { name: 'Save rate' })));
+
+    expect(await within(panel).findByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(admin.saved.at(-1)).toEqual([{ op: 'usage_rate', inr_per_usd: 85.5 }]);
+    expect(await within(panel).findByText(/at ₹85.50 a dollar/)).toBeVisible();
+
+    await act(() =>
+      user.click(within(panel).getByRole('button', { name: 'Use the default, ₹92.37' })),
+    );
+    await screen.findByText(/at ₹92.37 a dollar/);
+    expect(admin.saved.at(-1)).toEqual([{ op: 'usage_rate', inr_per_usd: null }]);
+  });
+
+  it('refuses a rate that is not a number above 0', async () => {
+    const user = userEvent.setup();
+    renderAt('/usage');
+    const panel = await screen.findByRole('region', { name: 'Prices in rupees' });
+    const field = await within(panel).findByRole('textbox', { name: 'Rupees to a dollar' });
+    await act(() => user.clear(field));
+    await act(() => user.type(field, '0'));
+    expect(within(panel).getByRole('button', { name: 'Save rate' })).toBeDisabled();
   });
 });

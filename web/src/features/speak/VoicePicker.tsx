@@ -13,6 +13,7 @@ import { serviceName, splitTarget } from '../../api/names';
 import { TextField } from '../../ui/Field';
 import { Select, type SelectOption } from '../../ui/Select';
 import { Skeleton } from '../../ui/Skeleton';
+import { average, useRatings } from './ratings';
 
 export function VoicePicker({
   model,
@@ -26,6 +27,18 @@ export function VoicePicker({
   const { t } = useLingui();
   const voices = useVoices(model);
   const settings = useQuery({ ...voicesQuery, enabled: useSignedIn() });
+  const rated = useRatings();
+  /** `detail` with the average rating of `voice`, when it has one. */
+  const withRating = (voice: string, detail: string) => {
+    const found = model === null ? null : average(rated, model, voice);
+    if (found === null) return detail;
+    const stars = found.stars.toFixed(1);
+    const note =
+      found.count === 1
+        ? t`rated ${stars} of 5 once`
+        : t`rated ${stars} of 5, ${found.count} times`;
+    return detail ? `${detail} · ${note}` : note;
+  };
   const options: SelectOption[] = [];
   const seen = new Set<string>();
   for (const name of voices.data?.aliases ?? []) {
@@ -34,7 +47,7 @@ export function VoicePicker({
     options.push({
       id: name,
       label: alias?.display_name ?? name,
-      detail: t`Voice name, a voice on each service`,
+      detail: withRating(name, t`Voice name, a voice on each service`),
       group: t`Voice names`,
     });
   }
@@ -47,7 +60,10 @@ export function VoicePicker({
       options.push({
         id: voice.id,
         label: voice.name,
-        detail: languages ? `${serviceName(entry)} · ${languages}` : serviceName(entry),
+        detail: withRating(
+          voice.id,
+          languages ? `${serviceName(entry)} · ${languages}` : serviceName(entry),
+        ),
         group:
           seen.size > 0 && (voices.data?.aliases.length ?? 0) > 0 ? serviceName(entry) : undefined,
       });

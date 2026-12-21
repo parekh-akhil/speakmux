@@ -190,6 +190,12 @@ pub enum Change {
         /// On or off.
         on: bool,
     },
+    /// Sets or, with `None`, removes `inr_per_usd` of `[usage]`, in
+    /// hundredths of a rupee: `9237` writes `92.37`.
+    UsageRate {
+        /// The rupees to a dollar, times 100.
+        hundredths: Option<u32>,
+    },
 }
 
 /// A switch of `[language]`.
@@ -261,6 +267,7 @@ impl Change {
             Self::RouteVoice { .. } => "route_voice",
             Self::RouteLanguage { .. } => "route_language",
             Self::Language { .. } => "language",
+            Self::UsageRate { .. } => "usage_rate",
         }
     }
 }
@@ -493,6 +500,7 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             voices::route_value(document, route, "default_language", language.as_deref())
         }
         Change::Language { switch, on } => voices::language_switch(document, *switch, *on),
+        Change::UsageRate { hundredths } => voices::usage_rate(document, *hundredths),
     }
 }
 

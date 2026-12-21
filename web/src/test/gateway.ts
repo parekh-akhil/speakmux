@@ -269,6 +269,8 @@ function initialAdmin() {
       ] as unknown[],
       prices_as_of: '2026-12-11' as string | null,
       dropped: 0,
+      inr_per_usd: 92.37,
+      default_inr_per_usd: 92.37,
     },
     config: {
       file: '/srv/speakmux/config.toml',
@@ -480,6 +482,10 @@ function make(change: Record<string, unknown>) {
     case 'require_keys':
       access.required = change.on as boolean;
       admin.status.authentication = change.on as boolean;
+      break;
+    case 'usage_rate':
+      admin.usage.inr_per_usd =
+        (change.inr_per_usd as number | null) ?? admin.usage.default_inr_per_usd;
       break;
   }
 }

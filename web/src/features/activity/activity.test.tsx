@@ -45,6 +45,38 @@ describe('Activity', () => {
     expect(within(dialog).getByText('90 seconds')).toBeVisible();
   });
 
+  it('says how a cost was estimated, and the rupee rate it was converted at', async () => {
+    admin.activity.items.unshift({
+      id: 8,
+      at: 1_766_161_000,
+      source: 'app',
+      side: 'stt',
+      model: 'gnani/prisma-v3.0',
+      route: null,
+      service: 'gnani',
+      answered_model: 'prisma-v3.0',
+      outcome: 'ok',
+      status: 200,
+      latency_ms: 900,
+      audio_seconds: 18,
+      characters: null,
+      language: 'hi',
+      cost_usd: 0.00125,
+      price_as_of: '2026-12-21',
+      attempts: 1,
+      cost_basis: 'length',
+      inr_per_usd: 80,
+    });
+    const user = userEvent.setup();
+    renderAt('/activity');
+    const [details] = await screen.findAllByRole('button', { name: /^Details of gnani/ });
+    await act(() => user.click(details!));
+
+    const dialog = await screen.findByRole('dialog', { name: 'One request' });
+    expect(await within(dialog).findByText('The length of the audio or text')).toBeVisible();
+    expect(within(dialog).getByText('From rupees, at ₹80.00 a dollar')).toBeVisible();
+  });
+
   it('asks the gateway for the filters chosen', async () => {
     const asked: URL[] = [];
     gateway.use(

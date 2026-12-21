@@ -19,7 +19,8 @@ use serde::{Deserialize, Serialize};
 use speakmux_core::config::ChainKind;
 use speakmux_core::config::edit::{self, Change, LanguageSwitch, RouteSwitch};
 use speakmux_core::config::{
-    ConfigFiles, Current, FilesError, SecretRef, SecretsFile, WithSecrets, is_variable_name,
+    ConfigFiles, Current, FilesError, MAX_INR_PER_USD, SecretRef, SecretsFile, WithSecrets,
+    is_variable_name,
 };
 use speakmux_core::speech::Credential;
 use speakmux_providers::registry::{self, KeyTest};
@@ -242,6 +243,13 @@ pub enum ChangeBody {
         switch: LanguageSwitchName,
         /// On or off.
         on: bool,
+    },
+    /// Sets the rupees to a dollar that a price in rupees is converted at,
+    /// `inr_per_usd` of `[usage]`, kept to two decimals; none removes it, so
+    /// the default applies. It must be above 0 and at most 10000.
+    UsageRate {
+        /// The rate, or none for the default.
+        inr_per_usd: Option<f64>,
     },
 }
 
@@ -978,7 +986,33 @@ fn change_of(
             },
             on,
         },
+        ChangeBody::UsageRate { inr_per_usd } => Change::UsageRate {
+            hundredths: inr_per_usd.map(hundredths_of_rate).transpose()?,
+        },
     }])
+}
+
+/// `rate`, rupees to a dollar, in hundredths, rounded.
+///
+/// # Errors
+///
+/// `InvalidChange` when the rate is not a number, is 0 or less, or is over
+/// [`MAX_INR_PER_USD`].
+fn hundredths_of_rate(rate: f64) -> Result<u32, AdminError> {
+    if !rate.is_finite() || rate <= 0.0 || rate > MAX_INR_PER_USD {
+        return Err(AdminError::InvalidChange(format!(
+            "`inr_per_usd` must be above 0 and at most {MAX_INR_PER_USD}"
+        )));
+    }
+    let hundredths = (rate * 100.0).round();
+    if hundredths < 1.0 {
+        return Err(AdminError::InvalidChange(
+            "`inr_per_usd` must be at least 0.01".to_owned(),
+        ));
+    }
+    // At most 1,000,000 after the check above, so the cast keeps every digit.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Ok(hundredths as u32)
 }
 
 /// A reference written `env:NAME` or `secret:NAME`.

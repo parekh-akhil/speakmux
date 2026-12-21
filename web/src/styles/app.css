@@ -213,6 +213,10 @@
     --service: var(--sm-deepgram);
     --service-soft: var(--sm-deepgram-soft);
   }
+  .service-gnani {
+    --service: var(--sm-gnani);
+    --service-soft: var(--sm-gnani-soft);
+  }
   .service-other {
     --service: var(--sm-other);
     --service-soft: var(--sm-other-soft);

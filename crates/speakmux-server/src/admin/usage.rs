@@ -171,6 +171,12 @@ pub struct Usage {
     pub enabled: bool,
     /// How many days a request is kept.
     pub retention_days: u32,
+    /// The rupees to a dollar that a price in rupees is converted at now:
+    /// `[usage] inr_per_usd`. Each request keeps the rate it was converted
+    /// at.
+    pub inr_per_usd: f64,
+    /// The rate used when the settings file sets none.
+    pub default_inr_per_usd: f64,
     /// The range, from `from` to before `to`, in seconds since 1970.
     pub from: u64,
     /// The end of the range.
@@ -339,6 +345,8 @@ pub(crate) async fn usage(
     Ok(Json(Usage {
         enabled: state.usage().is_some(),
         retention_days: state.config().usage.retention_days,
+        inr_per_usd: state.config().usage.inr_per_usd,
+        default_inr_per_usd: speakmux_core::config::DEFAULT_INR_PER_USD,
         from,
         to,
         total: sums_of(sums.total),
