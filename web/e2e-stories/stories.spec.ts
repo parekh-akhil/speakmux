@@ -1,6 +1,10 @@
 /**
  * Every story in the built Storybook, in light and dark, passes axe for
  * WCAG 2.2 A and AA and logs no error.
+ *
+ * The accessibility addon runs its own axe check after every render, and axe
+ * refuses a second run while one is going, so the page is opened with the
+ * addon's check switched to manual and only this test's check runs.
  */
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -25,7 +29,9 @@ for (const theme of ['light', 'dark']) {
     test(`${story.id} in ${theme}`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`/iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}`);
+      await page.goto(
+        `/iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme};a11y.manual:!true`,
+      );
       await expect(page.locator('#storybook-root > *').first()).toBeAttached();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const results = await new AxeBuilder({ page })

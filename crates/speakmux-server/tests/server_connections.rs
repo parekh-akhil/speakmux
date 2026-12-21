@@ -305,7 +305,18 @@ async fn a_401_for_a_request_without_a_body_keeps_the_connection() {
 /// The rest of a refused body is read for a bounded time, however long the
 /// client goes on sending: `body_read_timeout_ms` when that is under a
 /// second.
-#[tokio::test]
+///
+/// The exact time is pinned without a network in the unit tests of the body
+/// (`body_tests.rs`). This test checks it end to end, over a socket: the
+/// connection is not closed before the drain time, and it is closed while
+/// the client is still sending, long before the client would give up
+/// ([`upload_to`] waits 10 seconds). A drain without an end would never close
+/// it. The bound is wide because a slow, busy test machine (the Intel Mac of
+/// CI took 3.3 and 5.2 seconds, where Linux takes 0.3) can delay the close;
+/// it says nothing about the drain time itself. The test runs on two threads,
+/// so that the client's endless writing and the server do not take turns on
+/// one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_client_that_never_stops_sending_is_cut_off_after_the_drain_time() {
     let server = Running::start(&gateway("body_read_timeout_ms = 300\n")).await;
     let endless = usize::MAX / 2;
@@ -322,7 +333,7 @@ async fn a_client_that_never_stops_sending_is_cut_off_after_the_drain_time() {
     let took = began.elapsed();
     assert!(answer.starts_with("http/1.1 413"), "{answer}");
     assert!(took >= Duration::from_millis(300), "{took:?}");
-    assert!(took < Duration::from_secs(3), "{took:?}");
+    assert!(took < Duration::from_secs(8), "{took:?}");
     server.stop().await.unwrap();
 }
 
