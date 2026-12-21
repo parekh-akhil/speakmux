@@ -1,7 +1,7 @@
 //! Testing a key with a call that costs nothing.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use speakmux_core::speech::Credential;
+use speakmux_core::speech::{Credential, OfferedModel};
 use speakmux_providers::registry::{KeyTest, needs_base_url, test_key};
 use url::Url;
 use wiremock::matchers::{header, method, path};
@@ -33,8 +33,27 @@ async fn tested(status: u16, body: &str) -> KeyTest {
 }
 
 #[tokio::test]
-async fn a_key_the_list_of_models_accepts_works() {
-    assert_eq!(tested(200, r#"{"data":[]}"#).await, KeyTest::Works);
+async fn a_key_the_list_of_models_accepts_works_with_the_models_listed() {
+    assert_eq!(
+        tested(200, r#"{"data":[]}"#).await,
+        KeyTest::Works(Some(Vec::new()))
+    );
+    assert_eq!(
+        tested(
+            200,
+            r#"{"object":"list","data":[{"id":"whisper-1"},{"id":"tts-1"},{"id":"whisper-1"}]}"#
+        )
+        .await,
+        KeyTest::Works(Some(vec![
+            OfferedModel::named("tts-1"),
+            OfferedModel::named("whisper-1"),
+        ]))
+    );
+}
+
+#[tokio::test]
+async fn an_answer_that_is_no_list_still_works_without_a_list() {
+    assert_eq!(tested(200, "<html>").await, KeyTest::Works(None));
 }
 
 #[tokio::test]

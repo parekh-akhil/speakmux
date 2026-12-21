@@ -145,6 +145,55 @@ pub struct ServiceKey {
     pub added_at: Option<u64>,
     /// Its last test.
     pub test: Option<KeyTestNote>,
+    /// The models its last test listed, when that test read a list.
+    pub models: Option<KeyModels>,
+}
+
+/// The models a test of a key listed.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct KeyModels {
+    /// When the list was read, in seconds since 1970.
+    pub read_at: u64,
+    /// Whether the list is the key's own, so a model missing from it is one
+    /// the key may not use. `false` for a kind that gives every key the
+    /// same list (Gemini): it shows that a model exists, not that the key
+    /// still has quota for it.
+    pub per_key: bool,
+    /// The models, in the order of the kind's list. For a kind that lists
+    /// its models (`deepgram`, `gemini`, `groq`), only those an entry may
+    /// serve.
+    pub models: Vec<KeyModel>,
+}
+
+/// One model a key may use.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct KeyModel {
+    /// The model.
+    pub id: String,
+    /// `stt` or `tts`; none when the list did not say (`openai_compatible`).
+    pub side: Option<String>,
+    /// The voices listed under it, when its service lists voices as models
+    /// of their own (Deepgram's text to speech); else empty.
+    pub voices: Vec<String>,
+}
+
+impl KeyModels {
+    /// What the page shows of `models`, read for a key of `kind`.
+    pub(crate) fn of(kind: &str, models: &speakmux_store::KeyModels) -> Self {
+        Self {
+            read_at: models.read_at,
+            per_key: speakmux_providers::registry::lists_per_key(kind),
+            models: models
+                .models
+                .iter()
+                .map(|model| KeyModel {
+                    id: model.id.clone(),
+                    side: model.side.clone(),
+                    voices: model.voices.clone(),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// The last test of a key.
@@ -239,7 +288,7 @@ pub(crate) async fn services(
                 .iter()
                 .map(|key| (key.clone(), true))
                 .chain(off.map(|key| (key, false)))
-                .map(|(key, on)| service_key(&key, on, &source, &notes))
+                .map(|(key, on)| service_key(&entry.kind, &key, on, &source, &notes))
                 .collect();
             Service {
                 name: name.clone(),
@@ -257,6 +306,7 @@ pub(crate) async fn services(
 
 /// What the page shows of `key`.
 fn service_key(
+    kind: &str,
     key: &SecretRef,
     on: bool,
     source: &WithSecrets<'_>,
@@ -282,6 +332,9 @@ fn service_key(
                 message,
                 tested_at,
             }),
+        models: note
+            .and_then(|note| note.models.as_ref())
+            .map(|models| KeyModels::of(kind, models)),
         key: reference,
     }
 }
@@ -460,6 +513,11 @@ pub struct TargetHealth {
     pub until: Option<u64>,
     /// While resting: why, `quota`, `rejected_key` or `failures`.
     pub cause: Option<&'static str>,
+    /// Whether the last test of the key listed the model: `false` when it
+    /// did not, so the key may not be able to use it. None when no test of
+    /// the key read a list, and for a service that gives every key the same
+    /// list (Gemini).
+    pub model_offered: Option<bool>,
 }
 
 /// The health of the targets of every route, as the routes see it now.
@@ -470,19 +528,26 @@ pub struct TargetHealth {
     responses((status = 200, description = "The health of every target", body = Health))
 )]
 pub(crate) async fn health(State(state): State<AppState>) -> Json<Health> {
+    let notes = key_notes(&state).await;
     let now = Instant::now();
     let wall = unix_now();
     let config = state.config();
+    let seen = Seen {
+        config,
+        notes: &notes,
+        now,
+        wall,
+    };
     let mut routes: Vec<RouteHealth> = state
         .chains()
-        .map(|(name, chain)| route_health(name, false, chain, config, now, wall))
+        .map(|(name, chain)| route_health(name, false, chain, &seen))
         .collect();
     for (name, direct) in state.directs() {
         for kind in ChainKind::ALL {
             let Some(chain) = direct.get(kind) else {
                 continue;
             };
-            let found = route_health(name, true, chain, config, now, wall);
+            let found = route_health(name, true, chain, &seen);
             if found
                 .targets
                 .iter()
@@ -498,24 +563,76 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<Health> {
     })
 }
 
-fn route_health(
-    name: &str,
-    direct: bool,
-    chain: &Chain,
-    config: &Config,
+/// What the store knows of every key; none when the gateway has no store
+/// or it cannot be read, so nothing is flagged.
+async fn key_notes(state: &AppState) -> Vec<KeyNote> {
+    match state.admin() {
+        Some(admin) => blocking(admin, speakmux_store::Store::keys)
+            .await
+            .unwrap_or_default(),
+        None => Vec::new(),
+    }
+}
+
+/// Whether the last list of models of the key `reference`, of a service of
+/// `kind`, has `model` on `side`: none when it says nothing, because no
+/// test read a list or the kind gives every key the same list.
+pub(crate) fn key_offers(
+    kind: &str,
+    notes: &[KeyNote],
+    reference: &str,
+    model: &str,
+    side: ChainKind,
+) -> Option<bool> {
+    if !speakmux_providers::registry::lists_per_key(kind) {
+        return None;
+    }
+    let listed = notes
+        .iter()
+        .find(|note| note.reference == reference)?
+        .models
+        .as_ref()?;
+    Some(listed.models.iter().any(|offered| {
+        offered.id == model
+            && offered
+                .side
+                .as_deref()
+                .is_none_or(|found| found == side.name())
+    }))
+}
+
+/// What the health of a route is read against.
+struct Seen<'a> {
+    config: &'a Config,
+    notes: &'a [KeyNote],
     now: Instant,
     wall: u64,
-) -> RouteHealth {
+}
+
+fn route_health(name: &str, direct: bool, chain: &Chain, seen: &Seen<'_>) -> RouteHealth {
+    let Seen {
+        config,
+        notes,
+        now,
+        wall,
+    } = *seen;
     let targets = chain
         .targets()
         .into_iter()
         .flatten()
         .map(|target| {
-            let key = config
-                .providers
-                .get(&target.provider)
-                .and_then(|entry| entry.credentials.get(target.credential))
-                .map_or_else(String::new, |key| key.name().to_owned());
+            let entry = config.providers.get(&target.provider);
+            let credential = entry.and_then(|entry| entry.credentials.get(target.credential));
+            let key = credential.map_or_else(String::new, |key| key.name().to_owned());
+            let model_offered = entry.zip(credential).and_then(|(entry, credential)| {
+                key_offers(
+                    &entry.kind,
+                    notes,
+                    &credential.to_string(),
+                    &target.model,
+                    chain.kind(),
+                )
+            });
             let (state, until, cause) = match chain.state(&target, now) {
                 TargetState::Available => ("available", None, None),
                 TargetState::CoolingDown { until, cause } => {
@@ -531,6 +648,7 @@ fn route_health(
                 state,
                 until,
                 cause,
+                model_offered,
             }
         })
         .collect();
@@ -602,6 +720,7 @@ pub(crate) async fn problems(
     live: Option<Extension<Arc<Live>>>,
 ) -> Result<Json<Problems>, AdminError> {
     let live = live.map(|Extension(live)| live);
+    let notes = key_notes(&state).await;
     let secrets = match files_of(&state, live.as_ref()) {
         Some(files) => tokio::task::spawn_blocking(move || files.secrets())
             .await
@@ -672,6 +791,7 @@ pub(crate) async fn problems(
                     route: warning.chain,
                     message: warning.message,
                 })
+                .chain(models_not_offered(&checked.config, &notes))
                 .collect(),
             unset: unset(&checked.config, &source),
         },
@@ -692,6 +812,45 @@ pub(crate) async fn problems(
         },
     };
     Ok(Json(found))
+}
+
+/// A warning for each key of a target of a route whose last list of models
+/// did not have the target's model, in the order of the routes, their
+/// steps and targets, and the keys of each service.
+fn models_not_offered(config: &Config, notes: &[KeyNote]) -> Vec<WarningItem> {
+    let mut found = Vec::new();
+    for (route, chain) in &config.chains {
+        for step in &chain.steps {
+            for target in &step.targets {
+                let Some(entry) = config.providers.get(&target.provider) else {
+                    continue;
+                };
+                for key in &entry.credentials {
+                    let offered = key_offers(
+                        &entry.kind,
+                        notes,
+                        &key.to_string(),
+                        &target.model,
+                        chain.kind,
+                    );
+                    if offered == Some(false) {
+                        found.push(WarningItem {
+                            code: "model_not_offered",
+                            route: route.clone(),
+                            message: format!(
+                                "the key `{}` of service `{}` was not offered model `{}` when \
+                                 it was last tested, so it may not be able to use it",
+                                key.name(),
+                                target.provider,
+                                shown(&target.model),
+                            ),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    found
 }
 
 /// The variables of the keys `config` uses that `env` does not have, each

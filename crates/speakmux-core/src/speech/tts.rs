@@ -3,7 +3,7 @@ use std::fmt;
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, LengthOnly, ProviderError};
+use super::{AudioFormat, KeyCheck, LengthOnly, ProviderError};
 
 /// A request to synthesize speech. Its `Debug` output gives the lengths of
 /// the text and of the instructions, not what they say.
@@ -137,7 +137,7 @@ pub trait TtsProvider: Send + Sync {
     /// # Errors
     ///
     /// The [`ProviderError`] of the call.
-    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+    async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         None
     }
 }

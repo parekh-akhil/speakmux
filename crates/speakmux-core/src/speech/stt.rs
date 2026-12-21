@@ -2,7 +2,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 
-use super::{AudioInput, LengthOnly, ProviderError};
+use super::{AudioInput, KeyCheck, LengthOnly, ProviderError};
 
 /// How much timing detail a transcription should carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,13 +124,14 @@ pub trait SttProvider: Send + Sync {
 
     /// Checks the credential with a call that costs nothing, such as a list
     /// of models: `None` when the provider has no such call, `Ok` when the
-    /// provider accepted the credential.
+    /// provider accepted the credential, with the models it listed for it
+    /// when it lists them.
     ///
     /// # Errors
     ///
     /// The [`ProviderError`] of the call: of kind `Auth` when the provider
     /// rejected the credential.
-    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+    async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         None
     }
 }

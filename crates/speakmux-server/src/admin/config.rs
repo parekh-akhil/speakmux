@@ -16,17 +16,19 @@ use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 use serde::{Deserialize, Serialize};
+use speakmux_core::config::ChainKind;
 use speakmux_core::config::edit::{self, Change, LanguageSwitch, RouteSwitch};
 use speakmux_core::config::{
     ConfigFiles, Current, FilesError, SecretRef, SecretsFile, WithSecrets, is_variable_name,
 };
 use speakmux_core::speech::Credential;
 use speakmux_providers::registry::{self, KeyTest};
-use speakmux_store::Test;
+use speakmux_store::{ModelNote, Test};
 use url::Url;
 use utoipa::ToSchema;
 
 use super::AdminError;
+use super::read::KeyModels;
 use super::session::blocking;
 use crate::app::AppState;
 use crate::live::Live;
@@ -136,6 +138,36 @@ pub enum ChangeBody {
         /// Where it goes, from 0.
         to: usize,
     },
+    /// Adds a target at the end of a step.
+    AddTarget {
+        /// The route.
+        route: String,
+        /// The step, from 0.
+        step: usize,
+        /// The target, `service/model`.
+        target: String,
+    },
+    /// Puts another target in the place of one of a step.
+    ReplaceTarget {
+        /// The route.
+        route: String,
+        /// The step, from 0.
+        step: usize,
+        /// Where the target is, from 0.
+        place: usize,
+        /// The new target, `service/model`.
+        to: String,
+    },
+    /// Sets the models a service serves on one side, or with none, removes
+    /// its list, so it serves every model its kind lists.
+    ServiceModels {
+        /// The service.
+        service: String,
+        /// `stt` or `tts`.
+        side: SideName,
+        /// The models, in order.
+        models: Option<Vec<String>>,
+    },
     /// Turns a switch of a route on or off.
     Switch {
         /// The route.
@@ -232,6 +264,16 @@ pub enum LanguageSwitchName {
     Enforce,
 }
 
+/// A side of a service.
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SideName {
+    /// Speech to text.
+    Stt,
+    /// Text to speech.
+    Tts,
+}
+
 /// A switch of a route.
 #[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -324,6 +366,10 @@ pub struct KeyTested {
     pub message: Option<String>,
     /// When it was tested, in seconds since 1970.
     pub tested_at: u64,
+    /// The models the key may use, when the test read them: for a key that
+    /// works and whose service lists its models with a call that costs
+    /// nothing. For a saved key the list is kept, in place of the last one.
+    pub models: Option<KeyModels>,
 }
 
 /// A kind of service the gateway can add.
@@ -562,17 +608,35 @@ pub(crate) async fn test_key(
     let tested = registry::test_key(&kind, base_url.as_ref(), credential)
         .await
         .map_err(|error| AdminError::InvalidChange(error.message().to_owned()))?;
-    let (test, message) = match tested {
-        KeyTest::Works => (Test::Works, None),
-        KeyTest::Rejected(message) => (Test::Rejected, Some(message)),
-        KeyTest::Unknown(message) => (Test::Unknown, Some(message)),
-        KeyTest::NotOffered => (Test::NotOffered, None),
+    let (test, message, listed) = match tested {
+        KeyTest::Works(listed) => (Test::Works, None, listed),
+        KeyTest::Rejected(message) => (Test::Rejected, Some(message), None),
+        KeyTest::Unknown(message) => (Test::Unknown, Some(message), None),
+        KeyTest::NotOffered => (Test::NotOffered, None, None),
     };
     let tested_at = unix_now();
+    let listed = listed.map(|models| speakmux_store::KeyModels {
+        read_at: tested_at,
+        models: models
+            .into_iter()
+            .map(|model| ModelNote {
+                id: model.id,
+                side: model.side.map(|side| side.name().to_owned()),
+                voices: model.voices,
+            })
+            .collect(),
+    });
     if let (Some(reference), Some(admin)) = (saved, state.admin()) {
         let note = message.clone();
+        let kept = listed.clone();
         blocking(admin, move |store| {
-            store.key_tested(&reference.to_string(), test, note.as_deref(), tested_at)
+            let reference = reference.to_string();
+            store.key_tested(&reference, test, note.as_deref(), tested_at)?;
+            store.key_models(
+                &reference,
+                kept.as_ref()
+                    .map(|kept| (kept.read_at, kept.models.as_slice())),
+            )
         })
         .await?;
     }
@@ -580,6 +644,7 @@ pub(crate) async fn test_key(
         result: test.name(),
         message,
         tested_at,
+        models: listed.map(|listed| KeyModels::of(&kind, &listed)),
     }))
 }
 
@@ -794,6 +859,38 @@ fn change_of(
             step,
             from,
             to,
+        },
+        ChangeBody::AddTarget {
+            route,
+            step,
+            target,
+        } => Change::AddTarget {
+            route,
+            step,
+            target,
+        },
+        ChangeBody::ReplaceTarget {
+            route,
+            step,
+            place,
+            to,
+        } => Change::ReplaceTarget {
+            route,
+            step,
+            place,
+            to,
+        },
+        ChangeBody::ServiceModels {
+            service,
+            side,
+            models,
+        } => Change::ServiceModels {
+            service,
+            side: match side {
+                SideName::Stt => ChainKind::Stt,
+                SideName::Tts => ChainKind::Tts,
+            },
+            models,
         },
         ChangeBody::Switch { route, switch, on } => Change::Switch {
             route,

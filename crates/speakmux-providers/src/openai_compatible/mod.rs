@@ -16,7 +16,7 @@ mod tts;
 
 use bytes::Bytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
-use speakmux_core::speech::{ProviderContext, ProviderError};
+use speakmux_core::speech::{KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
 
 use crate::upstream;
@@ -57,15 +57,19 @@ impl OpenAiCompatible {
     }
 
     /// Checks the credential with `GET <base URL>/models`, the list of
-    /// models, which costs nothing.
+    /// models, which costs nothing, and reads the list: the `id` of each
+    /// entry of `data`, with no side, as OpenAI's list gives none. An answer
+    /// that is not such a list still means the credential works; its check
+    /// has no list.
     ///
     /// # Errors
     ///
     /// The error of the call, as for a request of speech: of kind
     /// `Auth` when the server rejected the credential.
-    pub async fn check_key(&self) -> Result<(), ProviderError> {
+    pub async fn check_key(&self) -> Result<KeyCheck, ProviderError> {
         let request = self.context.http.get(self.models.clone());
-        self.send(request).await.map(|_| ())
+        let answer = self.send(request).await?;
+        Ok(read_models(&answer.body))
     }
 
     /// Sends `request` with the credential and reads the whole answer.
@@ -103,6 +107,29 @@ impl OpenAiCompatible {
             content_type,
             body: body.map_err(|failure| upstream::from_send(&failure))?,
         })
+    }
+}
+
+/// The models of an OpenAI-style list, `{"data": [{"id": ...}]}`; a check
+/// without a list when the body is not one.
+fn read_models(body: &[u8]) -> KeyCheck {
+    #[derive(serde::Deserialize)]
+    struct List {
+        data: Vec<Entry>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        id: String,
+    }
+    match serde_json::from_slice::<List>(body) {
+        Ok(list) => KeyCheck::with_list(
+            list.data
+                .into_iter()
+                .filter(|entry| !entry.id.is_empty())
+                .map(|entry| OfferedModel::named(entry.id))
+                .collect(),
+        ),
+        Err(_) => KeyCheck::without_list(),
     }
 }
 

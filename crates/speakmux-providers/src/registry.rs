@@ -30,14 +30,16 @@ use std::fmt;
 use std::sync::Arc;
 
 use speakmux_core::config::{ChainKind, is_shown_name};
-use speakmux_core::speech::{ProviderContext, ProviderError, SttProvider, TtsProvider};
+use speakmux_core::speech::{
+    OfferedModel, ProviderContext, ProviderError, SttProvider, TtsProvider,
+};
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 use crate::{deepgram, gemini, groq};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
-pub use models::{direct_models, lists, manifest, models, price};
+pub use models::{direct_models, lists, lists_per_key, manifest, models, price, usable_models};
 pub use targets::{Targets, targets};
 
 /// Builds an adapter at a base URL.
@@ -329,8 +331,10 @@ fn unknown_kind(kind: &str) -> RegistryError {
 /// What a test of a key found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyTest {
-    /// The provider accepted the key.
-    Works,
+    /// The provider accepted the key, with the models the key may use when
+    /// the provider listed them ([`usable_models`]); `None` when the list
+    /// was not read.
+    Works(Option<Vec<OfferedModel>>),
     /// The provider rejected the key; its message, which holds no key.
     Rejected(String),
     /// The call did not say whether the key works: the provider could not
@@ -361,7 +365,11 @@ pub async fn test_key(
     };
     Ok(match checked {
         None => KeyTest::NotOffered,
-        Some(Ok(())) => KeyTest::Works,
+        Some(Ok(check)) => KeyTest::Works(
+            check
+                .models
+                .map(|offered| models::usable_models(kind, &offered)),
+        ),
         Some(Err(error)) if error.kind() == speakmux_core::speech::ErrorKind::Auth => {
             KeyTest::Rejected(error.to_string())
         }

@@ -97,6 +97,7 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "last_four": "0123",
                 "added_at": null,
                 "test": null,
+                "models": null,
             }],
             "models": [
                 { "id": "voice-model", "side": "tts", "formats": [], "segments": false },

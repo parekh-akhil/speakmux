@@ -11,7 +11,7 @@ use speakmux_core::speech::{
 };
 use speakmux_core::testkit::{replay, silent, test_context};
 use url::Url;
-use wiremock::matchers::{body_json, header, method, path};
+use wiremock::matchers::{body_json, header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::super::stt::{body_of, capacity_for};
@@ -349,7 +349,9 @@ fn a_large_clip_is_written_once_into_a_buffer_that_does_not_grow() {
 
 /// A key check against a fake Gemini that answers the list of models
 /// with `status`.
-async fn key_check(status: u16) -> Result<(), speakmux_core::speech::ProviderError> {
+async fn key_check(
+    status: u16,
+) -> Result<speakmux_core::speech::KeyCheck, speakmux_core::speech::ProviderError> {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v1beta/models"))
@@ -366,15 +368,95 @@ async fn key_check(status: u16) -> Result<(), speakmux_core::speech::ProviderErr
     let checked = provider_at(base_url, context).check_key().await;
     let seen = &server.received_requests().await.unwrap()[0];
     assert!(
-        seen.url.query().is_none(),
+        !seen.url.as_str().contains("key-abc"),
         "the key stays out of the address"
     );
+    assert_eq!(seen.url.query(), Some("pageSize=1000"));
     checked
 }
 
 #[tokio::test]
 async fn the_key_check_reads_the_list_of_models_with_the_key_in_a_header() {
-    assert!(key_check(200).await.is_ok());
+    let checked = key_check(200).await.unwrap();
+    assert_eq!(checked.models, Some(Vec::new()));
+}
+
+/// A fake Gemini that lists models in two pages, the second one only for
+/// the token of the first; `second` is the status of the second page.
+async fn two_pages(second: u16) -> speakmux_core::speech::KeyCheck {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1beta/models"))
+        .and(query_param("pageToken", "next-1"))
+        .respond_with(ResponseTemplate::new(second).set_body_json(json!({
+            "models": [{ "name": "models/gemini-3.8-flash-tts", "supportedGenerationMethods": [] }]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1beta/models"))
+        .and(query_param_is_missing("pageToken"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "models": [
+                { "name": "models/gemini-3.5-transcribe", "baseModelId": "gemini-3.5-transcribe" },
+                { "name": "models/gemini-3.5-flash" }
+            ],
+            "nextPageToken": "next-1"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("key-abc.123_XYZ".to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1beta", server.uri())).unwrap();
+    provider_at(base_url, context).check_key().await.unwrap()
+}
+
+#[tokio::test]
+async fn the_key_check_reads_every_page_of_the_list_without_the_prefix() {
+    let ids: Vec<String> = two_pages(200)
+        .await
+        .models
+        .unwrap()
+        .into_iter()
+        .map(|model| {
+            assert_eq!(model.side, None);
+            model.id
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "gemini-3.5-flash",
+            "gemini-3.5-transcribe",
+            "gemini-3.8-flash-tts"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_later_page_that_fails_leaves_the_key_working_without_a_list() {
+    assert_eq!(two_pages(500).await.models, None);
+}
+
+#[tokio::test]
+async fn an_answer_that_is_no_list_leaves_the_key_working_without_a_list() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1beta/models"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("not json"))
+        .mount(&server)
+        .await;
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new("key-abc.123_XYZ".to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1beta", server.uri())).unwrap();
+    let checked = provider_at(base_url, context).check_key().await.unwrap();
+    assert_eq!(checked.models, None);
 }
 
 #[tokio::test]

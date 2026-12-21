@@ -26,7 +26,8 @@ mod voices;
 
 use bytes::Bytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
-use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
+use speakmux_core::config::ChainKind;
+use speakmux_core::speech::{ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
 
 use crate::upstream;
@@ -85,15 +86,50 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> Deepgram {
 
 impl Deepgram {
     /// Checks the key with the list of the key's projects,
-    /// `GET <base URL>/projects`, which costs nothing.
+    /// `GET <base URL>/projects`, which costs nothing, then reads the models
+    /// each project may use, `GET <base URL>/projects/{id}/models`, for at
+    /// most [`MOST_PROJECTS`] projects.
+    ///
+    /// Speech-to-text models are listed by their `canonical_name` and by their
+    /// `architecture` (`nova-3`), which is what a request names. Deepgram
+    /// lists text to speech one voice at a time (`aura-2-thalia-en`): each
+    /// comes under its `architecture` (`aura-2`), with the voice kept in the
+    /// model's voices. When the projects cannot be read from the answer, or a
+    /// list of models cannot be read, the key still works and the check has
+    /// no list.
     ///
     /// # Errors
     ///
-    /// The error of the call, as for a request of speech: of kind `Auth`
-    /// when Deepgram rejected the key.
-    pub async fn check_key(&self) -> Result<(), ProviderError> {
+    /// The error of the list of projects, as for a request of speech: of kind
+    /// `Auth` when Deepgram rejected the key.
+    pub async fn check_key(&self) -> Result<KeyCheck, ProviderError> {
         let request = self.context.http.get(self.projects.clone());
-        self.send(request).await.map(|_| ())
+        let answer = self.send(request).await?;
+        let Some(projects) = read_projects(&answer.body) else {
+            return Ok(KeyCheck::without_list());
+        };
+        let mut models = Vec::new();
+        for project in projects.iter().take(MOST_PROJECTS) {
+            let Some(url) = self.project_models(project) else {
+                return Ok(KeyCheck::without_list());
+            };
+            let Ok(answer) = self.send(self.context.http.get(url)).await else {
+                return Ok(KeyCheck::without_list());
+            };
+            let Some(found) = read_models(&answer.body) else {
+                return Ok(KeyCheck::without_list());
+            };
+            models.extend(found);
+        }
+        Ok(KeyCheck::with_list(models))
+    }
+
+    /// `<base URL>/projects/{project}/models`, with the project as one
+    /// segment of the path; `None` when the base URL cannot take segments.
+    fn project_models(&self, project: &str) -> Option<Url> {
+        let mut url = self.projects.clone();
+        url.path_segments_mut().ok()?.push(project).push("models");
+        Some(url)
     }
 
     /// Sends `request` with the key and reads the whole answer.
@@ -132,6 +168,73 @@ impl Deepgram {
             body: body.map_err(|failure| upstream::from_send(&failure))?,
         })
     }
+}
+
+/// The most projects of one key whose models a check reads.
+pub const MOST_PROJECTS: usize = 10;
+
+/// The ids of the projects of `{"projects": [{"project_id": ...}]}`; `None`
+/// when the body is not such a list.
+fn read_projects(body: &[u8]) -> Option<Vec<String>> {
+    #[derive(serde::Deserialize)]
+    struct List {
+        projects: Vec<Project>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Project {
+        project_id: String,
+    }
+    let list: List = serde_json::from_slice(body).ok()?;
+    Some(
+        list.projects
+            .into_iter()
+            .map(|project| project.project_id)
+            .filter(|id| !id.is_empty())
+            .collect(),
+    )
+}
+
+/// The models of `{"stt": [...], "tts": [...]}`, as
+/// [`Deepgram::check_key`] says; `None` when the body is not such a list.
+fn read_models(body: &[u8]) -> Option<Vec<OfferedModel>> {
+    #[derive(serde::Deserialize)]
+    struct List {
+        #[serde(default)]
+        stt: Vec<Entry>,
+        #[serde(default)]
+        tts: Vec<Entry>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        #[serde(default)]
+        canonical_name: String,
+        #[serde(default)]
+        architecture: String,
+    }
+    let list: List = serde_json::from_slice(body).ok()?;
+    let mut models = Vec::new();
+    for entry in list.stt {
+        for id in [entry.canonical_name, entry.architecture] {
+            if !id.is_empty() {
+                models.push(OfferedModel::on(id, ChainKind::Stt));
+            }
+        }
+    }
+    for entry in list.tts {
+        let (id, voice) = match (
+            entry.architecture.is_empty(),
+            entry.canonical_name.is_empty(),
+        ) {
+            (false, false) => (entry.architecture, Some(entry.canonical_name)),
+            (false, true) => (entry.architecture, None),
+            (true, false) => (entry.canonical_name, None),
+            (true, true) => continue,
+        };
+        let mut model = OfferedModel::on(id, ChainKind::Tts);
+        model.voices.extend(voice);
+        models.push(model);
+    }
+    Some(models)
 }
 
 /// `base_url` with `rest` added to its path, whether or not that path ends

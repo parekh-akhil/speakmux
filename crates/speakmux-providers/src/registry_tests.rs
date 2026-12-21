@@ -11,7 +11,10 @@ use speakmux_core::config::ChainKind;
 use speakmux_core::speech::{Credential, ErrorKind, ProviderContext, ProviderError, http_client};
 use url::Url;
 
-use super::{Builder, Ready, RegistryErrorKind, Sides, TABLE, build, check, kinds, sides};
+use super::{
+    Builder, Ready, RegistryErrorKind, Sides, TABLE, build, check, kinds, lists_per_key, sides,
+    usable_models,
+};
 
 /// A kind no adapter has.
 const UNKNOWN: &str = "no_such_kind";
@@ -232,4 +235,44 @@ fn a_fake_address_is_taken_by_deepgram_and_gemini_only_with_the_feature() {
         check("groq", Some(&base_url)).unwrap_err().kind(),
         RegistryErrorKind::BaseUrlNotAllowed
     );
+}
+
+#[test]
+fn a_key_may_use_the_listed_models_its_manifest_lists_with_their_sides() {
+    use speakmux_core::speech::OfferedModel;
+
+    let groq = usable_models(
+        "groq",
+        &[
+            OfferedModel::named("llama-3.3-70b-versatile"),
+            OfferedModel::named("whisper-large-v3-turbo"),
+            OfferedModel::named("canopylabs/orpheus-v1-english"),
+        ],
+    );
+    assert_eq!(
+        groq,
+        [
+            OfferedModel::on("whisper-large-v3-turbo", ChainKind::Stt),
+            OfferedModel::on("canopylabs/orpheus-v1-english", ChainKind::Tts),
+        ]
+    );
+    let mut aura = OfferedModel::on("aura-2", ChainKind::Tts);
+    aura.voices = vec!["aura-2-thalia-en".into()];
+    let deepgram = usable_models(
+        "deepgram",
+        &[
+            aura.clone(),
+            OfferedModel::on("nova-3-general", ChainKind::Stt),
+            OfferedModel::on("aura-2", ChainKind::Stt),
+        ],
+    );
+    assert_eq!(deepgram, [aura], "a model on another side does not count");
+    let own = [OfferedModel::named("whisper-small")];
+    assert_eq!(usable_models("openai_compatible", &own), own);
+    assert_eq!(usable_models("nope", &own), []);
+    assert!(lists_per_key("groq"));
+    assert!(lists_per_key("deepgram"));
+    assert!(lists_per_key("openai_compatible"));
+    assert!(!lists_per_key("gemini"));
+    assert!(!lists_per_key("nope"));
 }

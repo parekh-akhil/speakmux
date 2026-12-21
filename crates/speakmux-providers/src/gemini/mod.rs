@@ -29,7 +29,7 @@ mod voices;
 
 use bytes::Bytes;
 use reqwest::header::{CONTENT_TYPE, HeaderName};
-use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
+use speakmux_core::speech::{ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
 
 use crate::upstream;
@@ -94,15 +94,44 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> Gemini {
 
 impl Gemini {
     /// Checks the key with the list of models, `GET <base URL>/models`,
-    /// which costs nothing.
+    /// which costs nothing, and reads the list: each model's `name` without
+    /// its `models/` prefix, with no side. The list comes in pages of up to
+    /// 1000 (`pageSize`); the pages after the first are asked for with the
+    /// answer's `nextPageToken`, at most [`MOST_PAGES`] pages in all. Google
+    /// gives every key the same list, so it shows that a model exists, not
+    /// that the key still has quota for it.
+    ///
+    /// When a page cannot be read, or a later page fails, the key still works
+    /// and the check has no list.
     ///
     /// # Errors
     ///
-    /// The error of the call, as for a request of speech: of kind `Auth`
-    /// when Google rejected the key.
-    pub async fn check_key(&self) -> Result<(), ProviderError> {
-        let request = self.context.http.get(self.models.clone());
-        self.answer(request).await.map(|_| ())
+    /// The error of the first page, as for a request of speech: of kind
+    /// `Auth` when Google rejected the key.
+    pub async fn check_key(&self) -> Result<KeyCheck, ProviderError> {
+        let mut models = Vec::new();
+        let mut token: Option<String> = None;
+        for page in 0..MOST_PAGES {
+            let mut url = self.models.clone();
+            url.query_pairs_mut().append_pair("pageSize", "1000");
+            if let Some(token) = &token {
+                url.query_pairs_mut().append_pair("pageToken", token);
+            }
+            let answer = match self.answer(self.context.http.get(url)).await {
+                Ok(answer) => answer,
+                Err(error) if page == 0 => return Err(error),
+                Err(_) => return Ok(KeyCheck::without_list()),
+            };
+            let Some((found, next)) = read_models(&answer.body) else {
+                return Ok(KeyCheck::without_list());
+            };
+            models.extend(found);
+            match next {
+                Some(next) => token = Some(next),
+                None => return Ok(KeyCheck::with_list(models)),
+            }
+        }
+        Ok(KeyCheck::without_list())
     }
 
     /// Sends `body`, a JSON document, to the Interactions endpoint with the
@@ -147,6 +176,43 @@ impl Gemini {
             body: body.map_err(|failure| upstream::from_send(&failure))?,
         })
     }
+}
+
+/// The most pages of the list of models one check reads; a longer list
+/// leaves the check without a list.
+pub const MOST_PAGES: usize = 10;
+
+/// The models of one page of `{"models": [{"name": "models/..."}],
+/// "nextPageToken": ...}`, and the token of the next page when there is one;
+/// `None` when the body is not such a page.
+fn read_models(body: &[u8]) -> Option<(Vec<OfferedModel>, Option<String>)> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Page {
+        #[serde(default)]
+        models: Vec<Entry>,
+        #[serde(default)]
+        next_page_token: Option<String>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        name: String,
+    }
+    let page: Page = serde_json::from_slice(body).ok()?;
+    let models = page
+        .models
+        .into_iter()
+        .map(|entry| {
+            entry
+                .name
+                .strip_prefix("models/")
+                .map_or_else(|| entry.name.clone(), str::to_owned)
+        })
+        .filter(|id| !id.is_empty())
+        .map(OfferedModel::named)
+        .collect();
+    let next = page.next_page_token.filter(|token| !token.is_empty());
+    Some((models, next))
 }
 
 /// A successful answer, read to its end.

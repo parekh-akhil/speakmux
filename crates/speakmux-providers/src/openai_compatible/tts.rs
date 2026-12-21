@@ -2,7 +2,9 @@
 
 use async_trait::async_trait;
 use serde::Serialize;
-use speakmux_core::speech::{ProviderError, Speech, TtsField, TtsProvider, TtsRequest, Voice};
+use speakmux_core::speech::{
+    KeyCheck, ProviderError, Speech, TtsField, TtsProvider, TtsRequest, Voice,
+};
 
 use super::error::invalid_response;
 use super::{Capability, OpenAiCompatible};
@@ -23,7 +25,7 @@ struct SpeechBody<'a> {
 #[async_trait]
 impl TtsProvider for OpenAiCompatible {
     /// Checks the key with the list of models ([`OpenAiCompatible::check_key`]).
-    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+    async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         Some(OpenAiCompatible::check_key(self).await)
     }
 

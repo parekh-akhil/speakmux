@@ -7,7 +7,8 @@
 use async_trait::async_trait;
 use reqwest::header::CONTENT_TYPE;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, SttDetail, SttProvider, SttRequest, Transcript,
+    AudioFormat, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider, SttRequest,
+    Transcript,
 };
 use url::Url;
 
@@ -17,7 +18,7 @@ use crate::key_terms;
 #[async_trait]
 impl SttProvider for Deepgram {
     /// Checks the key with the list of projects ([`Deepgram::check_key`]).
-    async fn check_key(&self) -> Option<Result<(), ProviderError>> {
+    async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         Some(Deepgram::check_key(self).await)
     }
 

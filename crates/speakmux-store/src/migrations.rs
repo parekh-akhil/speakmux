@@ -79,6 +79,16 @@ const MIGRATIONS: &[&str] = &[
      ) STRICT;
      ALTER TABLE requests ADD COLUMN app_key INTEGER;
      ALTER TABLE requests ADD COLUMN app TEXT;",
+    // 5: the models the last test of each key listed, and when it read them.
+    // A side of `any` is a model whose list did not say its side.
+    "ALTER TABLE keys ADD COLUMN models_read_at INTEGER;
+     CREATE TABLE key_models (
+         reference TEXT NOT NULL REFERENCES keys (reference) ON DELETE CASCADE,
+         model TEXT NOT NULL,
+         side TEXT NOT NULL CHECK (side IN ('stt', 'tts', 'any')),
+         voices TEXT NOT NULL,
+         PRIMARY KEY (reference, model, side)
+     ) STRICT, WITHOUT ROWID;",
 ];
 
 /// The newest version of the tables this speakmux knows.
