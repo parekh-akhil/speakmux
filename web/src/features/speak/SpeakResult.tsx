@@ -11,6 +11,7 @@ import { Player } from '../shared/Player';
 import { RequestError } from '../shared/RequestError';
 import { CostLine } from '../shared/CostLine';
 import { WhatHappened } from '../shared/WhatHappened';
+import { RateResult } from './RateResult';
 import { speechSnippet } from './snippet';
 import type { RunState } from './useSpeakRun';
 
@@ -104,6 +105,15 @@ export function SpeakResult({
         </p>
       ) : null}
       <CostLine cost={result.routing.cost} />
+      <RateResult
+        asked={request.model}
+        voice={request.voice}
+        answered={
+          result.routing.provider && result.routing.model
+            ? `${result.routing.provider}/${result.routing.model}`
+            : request.model
+        }
+      />
       <Disclosure title={<Trans>Use this in your own app</Trans>}>
         <CodeBlock
           label={t`With curl`}

@@ -171,3 +171,32 @@ async fn a_change_that_leaves_a_problem_writes_nothing() {
     }
     assert_eq!(gateway.file(), before);
 }
+
+#[tokio::test]
+async fn the_rupee_rate_is_saved_read_back_and_refused_out_of_range() {
+    let gateway = start().await;
+    assert_eq!(gateway.get("/usage").await["inr_per_usd"], 92.37);
+    assert_eq!(gateway.get("/usage").await["default_inr_per_usd"], 92.37);
+
+    let saved = gateway
+        .save(json!([{ "op": "usage_rate", "inr_per_usd": 85.456 }]))
+        .await;
+    assert_eq!(saved.status(), 200);
+    assert_eq!(gateway.get("/usage").await["inr_per_usd"], 85.46);
+    assert!(gateway.file().contains("[usage]\ninr_per_usd = 85.46"));
+
+    let before = gateway.file();
+    for rate in [json!(0), json!(-1), json!(10_000.5)] {
+        let refused = gateway
+            .save(json!([{ "op": "usage_rate", "inr_per_usd": rate }]))
+            .await;
+        error_answer(refused, 422, "invalid_change").await;
+    }
+    assert_eq!(gateway.file(), before);
+
+    let reset = gateway
+        .save(json!([{ "op": "usage_rate", "inr_per_usd": null }]))
+        .await;
+    assert_eq!(reset.status(), 200);
+    assert_eq!(gateway.get("/usage").await["inr_per_usd"], 92.37);
+}

@@ -84,6 +84,8 @@
   --sm-gemini-soft: #eee9ff;
   --sm-deepgram: #1c5da8;
   --sm-deepgram-soft: #dff1ff;
+  --sm-gnani: #0d6b4f;
+  --sm-gnani-soft: #dcf3e9;
   --sm-other: #3a4156;
   --sm-other-soft: #eef1f7;
 
@@ -191,6 +193,8 @@
   --sm-gemini-soft: #251c45;
   --sm-deepgram: #a6c9f2;
   --sm-deepgram-soft: #1c3345;
+  --sm-gnani: #8fd9bd;
+  --sm-gnani-soft: #1a3a2f;
   --sm-other: #bcc1d2;
   --sm-other-soft: #212836;
   --sm-hero-from: #3c4466;
@@ -274,6 +278,8 @@
     --sm-gemini-soft: #251c45;
     --sm-deepgram: #a6c9f2;
     --sm-deepgram-soft: #1c3345;
+    --sm-gnani: #8fd9bd;
+    --sm-gnani-soft: #1a3a2f;
     --sm-other: #bcc1d2;
     --sm-other-soft: #212836;
     --sm-hero-from: #3c4466;

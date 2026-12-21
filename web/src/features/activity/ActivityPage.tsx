@@ -4,6 +4,8 @@
  * request opens with every service that was tried.
  */
 import { useState } from 'react';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleX, History, Mic, Volume2 } from 'lucide-react';
@@ -17,7 +19,7 @@ import {
 } from '../../api/admin';
 import { serviceName, splitTarget } from '../../api/names';
 import { useTitle } from '../../app/useTitle';
-import { dollars, moment, seconds, took } from '../../i18n/format';
+import { dollars, moment, rupees, seconds, took } from '../../i18n/format';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { CodeBlock } from '../../ui/CodeBlock';
@@ -316,6 +318,14 @@ function Detail({ id }: { id: number }) {
         ? t`No price known`
         : t`Nothing, it failed`,
   ]);
+  if (request.cost_usd != null) {
+    const basis = estimatedFrom(request.cost_basis ?? null);
+    if (basis !== null) facts.push([t`Estimated from`, i18n._(basis)]);
+    if (request.inr_per_usd != null) {
+      const rate = rupees(request.inr_per_usd);
+      facts.push([t`Converted`, t`From rupees, at ${rate} a dollar`]);
+    }
+  }
   return (
     <div className="flex flex-col gap-4">
       <p>
@@ -364,4 +374,18 @@ function Detail({ id }: { id: number }) {
       ) : null}
     </div>
   );
+}
+
+/** How a cost was estimated, in words, or null when it was not said. */
+function estimatedFrom(basis: string | null): MessageDescriptor | null {
+  switch (basis) {
+    case 'length':
+      return msg`The length of the audio or text`;
+    case 'tokens':
+      return msg`The tokens the service counted`;
+    case 'tokens_from_length':
+      return msg`Tokens worked out from the length`;
+    default:
+      return null;
+  }
 }

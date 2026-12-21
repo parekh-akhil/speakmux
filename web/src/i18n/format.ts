@@ -90,6 +90,16 @@ export function dollars(value: number): string {
   }).format(value);
 }
 
+/** An amount in Indian rupees, such as "₹92.37". */
+export function rupees(value: number): string {
+  return new Intl.NumberFormat(i18n.locale, {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 /** A date written `YYYY-MM-DD`, in the language's way, such as "11 Dec 2026". */
 export function day(isoDate: string): string {
   const [year, month, date] = isoDate.split('-').map(Number);
