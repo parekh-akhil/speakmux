@@ -2,8 +2,8 @@
 //!
 //! Each provider is one module here, in a folder that also holds its
 //! `provider.toml` manifest and its tests. A vendor that speaks the OpenAI
-//! audio format reuses the adapter in [`openai_compatible`] with its own base
-//! URL and options; one that does not, such as [`deepgram`], [`gemini`] and
+//! audio format, such as [`groq`] and [`openai`] itself, reuses the adapter
+//! in [`openai_compatible`] with its own base URL and options; one that does not, such as [`deepgram`], [`gemini`] and
 //! [`gnani`],
 //! has code of its own. What every HTTP adapter shares lives in file modules
 //! beside them. The [`registry`] builds a provider from the `kind` of a
@@ -16,6 +16,7 @@ pub mod gemini;
 pub mod gnani;
 pub mod groq;
 mod key_terms;
+pub mod openai;
 pub mod openai_compatible;
 #[cfg(test)]
 mod recording_check;

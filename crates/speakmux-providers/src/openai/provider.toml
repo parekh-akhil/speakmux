@@ -1,0 +1,63 @@
+# OpenAI, through the shared OpenAI-compatible adapter: speech to text with
+# gpt-transcribe. Every fact below is from OpenAI's pages at
+# https://developers.openai.com/api/docs, read on 2026-12-21.
+#
+# No live call has been made yet. The provider is built and tested offline,
+# against answers written from OpenAI's API reference, so every capability it
+# serves stays "planned" until the owner's live run records real answers;
+# what it refuses before sending is "unsupported".
+#
+# Speech is not offered. OpenAI's three models of POST /v1/audio/speech
+# (tts-1, tts-1-hd and gpt-4o-mini-tts) shut down on 2027-01-06, and the
+# successor OpenAI names, gpt-realtime-2.1-mini, works only on its Realtime
+# API. Of the transcription models, whisper-1, gpt-4o-transcribe,
+# gpt-4o-mini-transcribe and gpt-4o-transcribe-diarize shut down on
+# 2027-02-26, so only gpt-transcribe is listed.
+
+schema = 1
+id = "openai"
+name = "OpenAI"
+homepage = "https://openai.com/api"
+docs = "https://developers.openai.com/api/docs/guides/speech-to-text"
+terms = "https://openai.com/policies/services-agreement/"
+auth = "bearer"
+
+[stt.capabilities]
+sync = { status = "planned", note = "One clip in one multipart request to POST /v1/audio/transcriptions, with response_format json, the one format gpt-transcribe returns. Written and tested offline; waits for the live run." }
+language_hint = { status = "planned", note = "The request's language is sent as languages[], a list of one code: gpt-transcribe takes a list in place of the single language field, and OpenAI asks that the two are not sent together. Written and tested offline; waits for the live run with the English and Hindi clips." }
+language_detect = { status = "planned", note = "gpt-transcribe answers with languages, a list of the codes it found, empty when it is not sure; the first code is the transcript's language. Written and tested offline; waits for the live run." }
+prompt = { status = "planned", note = "The prompt is sent as prompt, as OpenAI's own clients send it. gpt-transcribe also takes keywords[], literal terms, which speakmux does not send. Written and tested offline; waits for the live run." }
+word_timestamps = { status = "unsupported", note = "OpenAI's reference says timestamp_granularities[] is for whisper-1 only, which shuts down on 2027-02-26, so a request for word timings is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
+verbose = { status = "unsupported", note = "gpt-transcribe returns response_format json only, with no segments, so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
+confidence = { status = "planned", note = "gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned." }
+max_clip = { status = "planned", note = "OpenAI takes a file of at most 25 MB and states no longest clip; the gateway refuses a clip over max_bytes before anything is sent. No conformance test yet." }
+
+[tts]
+unsupported_reason = "OpenAI's speech endpoint, POST /v1/audio/speech, and its three models shut down on 2027-01-06. The successor OpenAI names, gpt-realtime-2.1-mini, works only on its Realtime API, which speakmux does not use yet."
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "The shared adapter's mapping: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400, 404 and 422 invalid requests, and the rest upstream errors; the message is OpenAI's error.message. Waits for the live run." }
+quota_detection = { status = "planned", note = "402 and 429 are quota errors, with the wait of a retry-after header when one is sent. No recording yet: the live tests do not provoke a rate limit." }
+multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
+passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice." }
+recorded_tests = { status = "planned", note = "No recording yet: the first live run with SPEAKMUX_RECORD=1 saves them. A test checks every saved recording for ids of the account that made the call." }
+live_test = { status = "planned", note = "One live_ test per capability and the key test: written and not run." }
+docs_page = { status = "done" }
+
+# The model, its limit and its formats are from
+# https://developers.openai.com/api/docs/guides/speech-to-text and the price
+# from https://developers.openai.com/api/docs/models/gpt-transcribe, both
+# read on 2026-12-21: $0.0045 a minute, $0.27 an hour. The model has no free
+# tier: its rate limits list "Free: not supported". max_bytes is the 25 MB
+# upload limit, counted as 25 000 000 bytes. OpenAI gives no list of the
+# languages it transcribes, so none is given here.
+
+[[models]]
+id = "gpt-transcribe"
+kind = "stt"
+group = "paid"
+max_bytes = 25000000
+input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]
+price = { amount = 0.27, unit = "usd_per_audio_hour", as_of = "2026-12-21", source = "https://developers.openai.com/api/docs/models/gpt-transcribe" }
