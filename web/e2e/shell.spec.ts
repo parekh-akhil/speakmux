@@ -56,8 +56,10 @@ test.describe('The frame of every page', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('html')).toHaveAttribute('data-sidebar', 'collapsed');
     // The link keeps its name for a screen reader, and shows only its icon.
+    // WebKit can lay the page out a frame after the attribute changes, so the
+    // width is read until it settles.
     await expect(speak).toBeVisible();
-    expect((await speak.boundingBox())!.width).toBeLessThan(wide / 2);
+    await expect.poll(async () => (await speak.boundingBox())!.width).toBeLessThan(wide / 2);
     await checkA11y();
 
     await page.reload();
