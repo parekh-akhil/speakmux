@@ -75,14 +75,15 @@ changes that, or turns the log off.
 ## Services and Routes
 
 **Services** lists each speech service the gateway knows, with its models and whether a key is set.
-Add a service (Groq, Deepgram, Gemini or a server of your own), paste its key and test it with a call
+Add a service (Groq, Deepgram, Gemini, Gnani or a server of your own), paste its key and test it with a call
 that costs nothing, or turn a key off. A key typed here is saved in `secrets.toml`, next to
 `config.toml`, readable by its owner only, and is never shown again.
 
 A test of a key also reads the models the service lists for that key, and the page shows those the
 gateway can use. Deepgram lists the models of the key's project, with each voice of a speech model
 under it; Groq and a server of your own list the key's models. Gemini gives every key the same list,
-so it shows that a model exists, not that a free key has quota left today. A key is tested only when
+so it shows that a model exists, not that a free key has quota left today. Gnani lists no models,
+so its test says only whether the key works. A key is tested only when
 **Test** is pressed, never when the gateway starts. **Choose models** turns the models a service
 serves on and off, each marked by whether its key can use it.
 

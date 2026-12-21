@@ -42,7 +42,7 @@ impl SttProvider for Gnani {
     /// `language_code`, `format=transcribe`, and, for any model but
     /// `prisma-v2.5`, `model` and the key terms of the prompt as `keyterms`,
     /// joined by commas. A language is written as Gnani names it
-    /// ([`language_code`]); with none, `prisma-v3.0` is sent `indic-auto`
+    /// (a bare code gets the region `IN`); with none, `prisma-v3.0` is sent `indic-auto`
     /// and finds the language. `prisma-v2.5` is the model Gnani uses when the
     /// form names none, so its form names none.
     ///

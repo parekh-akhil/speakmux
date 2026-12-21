@@ -1,0 +1,36 @@
+# The gateway configuration of the end-to-end run in front of Gnani. See
+# README.md in this folder. Gnani allows one request a second, so run the
+# checks with a pause:
+# `python scripts/e2e/openai_sdk.py --provider gnani --pause 1.2`.
+
+[server]
+listen = "127.0.0.1:8471"
+
+[server.auth]
+keys = ["env:SPEAKMUX_E2E_GATEWAY_KEY"]
+
+[providers.gnani]
+credentials = ["env:GNANI_API_KEY"]
+
+# The same service with a key it rejects, to show the fallback.
+[providers.gnani-rejected]
+kind = "gnani"
+credentials = ["env:SPEAKMUX_E2E_REJECTED_KEY"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen.steps]]
+targets = ["gnani-rejected/prisma-v3.0", "gnani/prisma-v3.0"]
+
+[voices.aliases.narrator]
+"gnani/timbre-v3.0" = "Avinash"
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 60000
+default_voice = "narrator"
+
+[[chains.speak.steps]]
+targets = ["gnani/timbre-v3.0"]

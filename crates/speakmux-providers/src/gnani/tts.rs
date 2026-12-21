@@ -66,7 +66,7 @@ impl TtsProvider for Gnani {
     /// Synthesizes speech for one request.
     ///
     /// The body holds `text`, `model`, `voice`, `language` (the request's,
-    /// as Gnani names it ([`language_code`]), and `auto` when there is none,
+    /// as Gnani names it (a bare code gets the region `IN`), and `auto` when there is none,
     /// so Gnani finds it from the script), `speed` when the request sets one
     /// other than 1.0, and `audio_config`: mono, 16-bit, with WAV as
     /// `linear_pcm` in `wav` at 24000 Hz, PCM as `pcm_s16le` in `raw` at the

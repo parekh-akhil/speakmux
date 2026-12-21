@@ -166,8 +166,8 @@ before a capability of that provider is marked `done`.
 The end-to-end run calls a running gateway with the official OpenAI Python
 SDK, and the gateway calls the real provider. It covers the public API and a
 chain. The script is `scripts/e2e/openai_sdk.py`, and
-[scripts/e2e/README.md](scripts/e2e/README.md) says how to run it. It is for
-Groq today. It needs a key, uses some of its quota and is never run in CI. The
+[scripts/e2e/README.md](scripts/e2e/README.md) says how to run it. It has a
+run for Groq, Deepgram, Gemini and Gnani. It needs a key, uses some of its quota and is never run in CI. The
 rules for keys above hold for it too.
 
 ## Recordings

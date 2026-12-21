@@ -9,8 +9,9 @@ text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Swi
 changing configuration, not code.
 
 > **Status: early development.** The gateway runs from source and routes requests to
-> [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md) and
-> [Gemini](docs/providers/gemini.md). Only Groq has been checked against the provider itself so far.
+> [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
+> [Gemini](docs/providers/gemini.md) and [Gnani](docs/providers/gnani.md). Groq, Deepgram and
+> Gemini have been checked against the providers themselves; Gnani has not yet.
 > There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
@@ -148,12 +149,14 @@ What works today:
 - **One provider, [Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and
   word timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
   2026-12-15, called with the OpenAI Python SDK.
-- **Two more providers, built and not yet run live**: [Deepgram](docs/providers/deepgram.md)
-  (Nova-3 and Aura-2) and [Gemini](docs/providers/gemini.md) (its transcription and speech models),
-  each with an adapter of its own. Both are tested against answers written from the providers'
-  documentation, and through the gateway with a fallback from Groq. Their capabilities stay `planned`
-  until a run against the providers themselves, except those Gemini refuses before sending, which
-  are `unsupported`; [scripts/e2e](scripts/e2e/README.md) has that run.
+- **Two more providers, run live**: [Deepgram](docs/providers/deepgram.md) (Nova-3 and Aura-2) and
+  [Gemini](docs/providers/gemini.md) (its transcription and speech models), each with an adapter of
+  its own. Both passed their live tests on 2026-12-20, and the test suite replays the answers
+  recorded then; [scripts/e2e](scripts/e2e/README.md) has the run through the gateway.
+- **[Gnani](docs/providers/gnani.md), built and not yet run live**: Prisma for transcription and
+  Timbre for speech, in ten Indian languages, priced in rupees. It is tested against answers written
+  from Gnani's documentation, and through the gateway with a fallback from Groq. Its capabilities stay
+  `planned` until a run against Gnani itself, except those it refuses before sending.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
