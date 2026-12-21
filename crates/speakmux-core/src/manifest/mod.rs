@@ -1,6 +1,7 @@
 //! Provider manifests: the `provider.toml` file each provider carries.
 
 mod capability;
+mod price;
 mod types;
 mod validate;
 
@@ -8,9 +9,11 @@ pub use capability::{
     COMMON_CAPABILITIES, Evidence, STT_CAPABILITIES, SectionName, TTS_CAPABILITIES,
     effective_status, evidence,
 };
-pub use types::{
-    Auth, Capability, Date, Group, Kind, Manifest, Model, Price, PriceUnit, Section, Status,
+pub use price::{
+    AUDIO_TOKENS_PER_SECOND, Basis, Billed, CHARACTERS_PER_TOKEN, Estimate, Price, PriceChange,
+    PriceUnit, TRANSCRIPT_TOKENS_PER_MINUTE, TokenRates,
 };
+pub use types::{Auth, Capability, Date, Group, Kind, Manifest, Model, Section, Status};
 pub use validate::{Rule, Violation, validate};
 
 /// Manifest schema version this crate reads.

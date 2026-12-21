@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+use super::price::{Price, PriceChange};
+
 pub use jiff::civil::Date;
 
 /// A provider manifest: what a provider is and which capabilities it supports.
@@ -146,6 +148,24 @@ pub struct Model {
     /// Published price, if known.
     #[serde(default)]
     pub price: Option<Price>,
+    /// Later prices, each from its `from` day on.
+    #[serde(default)]
+    pub price_changes: Vec<PriceChange>,
+}
+
+impl Model {
+    /// The price in force on `day`: the latest of `price_changes` whose
+    /// `from` is on or before `day`, or else `price`. `None` when the model
+    /// has no price.
+    #[must_use]
+    pub fn price_on(&self, day: Date) -> Option<&Price> {
+        self.price_changes
+            .iter()
+            .filter(|change| change.from <= day)
+            .max_by_key(|change| change.from)
+            .map(|change| &change.price)
+            .or(self.price.as_ref())
+    }
 }
 
 /// Direction of a model.
@@ -166,53 +186,4 @@ pub enum Group {
     Free,
     /// Paid tier.
     Paid,
-}
-
-/// A published price and the date it was observed.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Price {
-    /// Price per `unit`.
-    pub amount: f64,
-    /// Currency and quantity the amount is quoted in.
-    pub unit: PriceUnit,
-    /// Date the price was read from the provider.
-    pub as_of: Date,
-    /// The `https://` address of the page the price was read from.
-    pub source: String,
-}
-
-impl Price {
-    /// The cost in US dollars of `audio_seconds` of audio, for a price per
-    /// audio hour, or of `characters`, for a price per million characters.
-    /// `None` for a price in another currency, or when the quantity its unit
-    /// counts is not given.
-    #[must_use]
-    pub fn usd(&self, audio_seconds: Option<f64>, characters: Option<u64>) -> Option<f64> {
-        match self.unit {
-            PriceUnit::UsdPerAudioHour => {
-                audio_seconds.map(|seconds| seconds.max(0.0) / 3_600.0 * self.amount)
-            }
-            // A count of characters is far below 2^52, so it converts exactly.
-            #[allow(clippy::cast_precision_loss)]
-            PriceUnit::UsdPerMillionChars => {
-                characters.map(|count| count as f64 / 1_000_000.0 * self.amount)
-            }
-            PriceUnit::InrPerAudioHour | PriceUnit::InrPerMillionChars => None,
-        }
-    }
-}
-
-/// Currency and quantity a price is quoted per.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PriceUnit {
-    /// US dollars per hour of audio.
-    UsdPerAudioHour,
-    /// US dollars per million characters.
-    UsdPerMillionChars,
-    /// Indian rupees per hour of audio.
-    InrPerAudioHour,
-    /// Indian rupees per million characters.
-    InrPerMillionChars,
 }

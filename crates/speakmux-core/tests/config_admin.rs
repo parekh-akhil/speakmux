@@ -91,9 +91,26 @@ fn the_usage_log_is_on_and_keeps_90_days_by_default() {
         config.usage.fields(),
         [
             ("enabled", "true".to_owned()),
-            ("retention_days", "90".to_owned())
+            ("retention_days", "90".to_owned()),
+            ("inr_per_usd", "92.37".to_owned())
         ]
     );
+}
+
+#[test]
+fn the_rupee_rate_is_read_and_refused_outside_its_range() {
+    let config = loaded("[usage]\ninr_per_usd = 85.5\n");
+    assert!((config.usage.inr_per_usd - 85.5).abs() < f64::EPSILON);
+    let whole = loaded("[usage]\ninr_per_usd = 90\n");
+    assert!((whole.usage.inr_per_usd - 90.0).abs() < f64::EPSILON);
+
+    for rate in ["0", "-1.5", "10000.5", "nan", "inf"] {
+        single(
+            &format!("[usage]\ninr_per_usd = {rate}\n"),
+            ConfigErrorKind::OutOfRange,
+            2,
+        );
+    }
 }
 
 #[test]

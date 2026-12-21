@@ -213,6 +213,7 @@ pub(super) struct RawStore {
 pub(super) struct RawUsage {
     pub enabled: Option<bool>,
     pub retention_days: Option<Spanned<Whole>>,
+    pub inr_per_usd: Option<Spanned<f64>>,
 }
 
 /// `[voices]`.

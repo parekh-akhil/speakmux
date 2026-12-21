@@ -470,6 +470,7 @@ text, the audio, the prompt, the voice, a key or a header.
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether speech requests are logged. With `false` nothing is logged and the pages say so |
 | `retention_days` | `90` | 1 to 3650 | How many days a request is kept. Older rows are removed at the start and once an hour |
+| `inr_per_usd` | `92.37` | above 0, at most 10000 | The rupees to a dollar that a price in rupees, such as Gnani's, is converted at for an estimate. The default is the Reserve Bank of India's reference rate of 18 December 2026; each logged request keeps the rate it was converted at |
 
 ## Voices and languages
 

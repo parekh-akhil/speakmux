@@ -3,7 +3,7 @@
 //! context an adapter is built from, the constructor for the HTTP client that
 //! context holds, the helpers that split long text into pieces, join the
 //! pieces' audio and read a WAV clip's length, and the finding of a text's
-//! language from its script.
+//! language from its script, and the tokens a provider counted.
 
 mod audio;
 mod context;
@@ -16,6 +16,7 @@ mod script;
 mod script_table;
 mod split;
 mod stt;
+mod tokens;
 mod tts;
 mod wav;
 
@@ -29,5 +30,6 @@ pub use key_check::{KeyCheck, OfferedModel};
 pub use script::detect;
 pub use split::split;
 pub use stt::{Segment, SttDetail, SttProvider, SttRequest, Transcript, Word};
+pub use tokens::Tokens;
 pub use tts::{Speech, TtsField, TtsProvider, TtsRequest, Voice};
 pub use wav::wav_duration;

@@ -132,6 +132,7 @@ pub(super) fn read(
         segments,
         words,
         confidence: confidence.map(|Score(score)| score),
+        tokens: None,
     })
 }
 

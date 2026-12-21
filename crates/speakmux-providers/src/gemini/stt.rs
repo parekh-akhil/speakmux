@@ -136,6 +136,7 @@ impl SttProvider for Gemini {
             segments: Vec::new(),
             words,
             confidence: None,
+            tokens: None,
         })
     }
 }

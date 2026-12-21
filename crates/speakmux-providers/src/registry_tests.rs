@@ -212,13 +212,52 @@ fn every_embedded_manifest_is_the_file_the_checker_reads_and_parses() {
 
 #[test]
 fn a_listed_model_has_its_price_and_a_user_model_has_none() {
-    let price = super::price("groq", ChainKind::Stt, "whisper-large-v3-turbo").unwrap();
+    let price = super::price(
+        "groq",
+        ChainKind::Stt,
+        "whisper-large-v3-turbo",
+        crate::registry::PRICED_ON,
+    )
+    .unwrap();
     assert!(price.source.starts_with("https://"));
-    assert!(price.usd(Some(3_600.0), None).unwrap() > 0.0);
+    assert!(
+        super::cost(
+            price,
+            speakmux_core::manifest::Kind::Stt,
+            Some(3_600.0),
+            None
+        )
+        .unwrap()
+            > 0.0
+    );
 
-    assert!(super::price("groq", ChainKind::Tts, "whisper-large-v3-turbo").is_none());
-    assert!(super::price("openai_compatible", ChainKind::Stt, "whisper-small").is_none());
-    assert!(super::price("no_such_kind", ChainKind::Stt, "whisper-small").is_none());
+    assert!(
+        super::price(
+            "groq",
+            ChainKind::Tts,
+            "whisper-large-v3-turbo",
+            crate::registry::PRICED_ON
+        )
+        .is_none()
+    );
+    assert!(
+        super::price(
+            "openai_compatible",
+            ChainKind::Stt,
+            "whisper-small",
+            crate::registry::PRICED_ON
+        )
+        .is_none()
+    );
+    assert!(
+        super::price(
+            "no_such_kind",
+            ChainKind::Stt,
+            "whisper-small",
+            crate::registry::PRICED_ON
+        )
+        .is_none()
+    );
 }
 
 /// A build with `fake-addresses` builds Deepgram and Gemini at a base URL,

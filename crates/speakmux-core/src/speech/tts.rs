@@ -3,7 +3,7 @@ use std::fmt;
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, KeyCheck, LengthOnly, ProviderError};
+use super::{AudioFormat, KeyCheck, LengthOnly, ProviderError, Tokens};
 
 /// A request to synthesize speech. Its `Debug` output gives the lengths of
 /// the text and of the instructions, not what they say.
@@ -81,6 +81,9 @@ pub struct Speech {
     /// speech does not follow them. Empty
     /// when every field that was set was sent.
     pub ignored: Vec<TtsField>,
+    /// The tokens the provider counted for the request, when it reports
+    /// them; what a price per token is estimated from.
+    pub tokens: Option<Tokens>,
 }
 
 impl fmt::Debug for Speech {
@@ -89,6 +92,7 @@ impl fmt::Debug for Speech {
             .field("audio", &format_args!("{} bytes", self.audio.len()))
             .field("format", &self.format)
             .field("ignored", &self.ignored)
+            .field("tokens", &self.tokens)
             .finish()
     }
 }

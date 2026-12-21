@@ -56,6 +56,8 @@ fn request(at: u64, app_key: Option<i64>, app: Option<&str>) -> Entry {
             price_as_of: None,
             app_key,
             app: app.map(str::to_owned),
+            cost_basis: None,
+            inr_per_usd: None,
         },
         attempts: Vec::new(),
     }

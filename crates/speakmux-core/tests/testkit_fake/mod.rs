@@ -156,6 +156,7 @@ impl SttProvider for Fake {
                 })
                 .collect(),
             confidence: answer["confidence"].as_f64().map(|score| score as f32),
+            tokens: None,
         })
     }
 }
@@ -199,6 +200,7 @@ impl TtsProvider for Fake {
             audio,
             format,
             ignored: Vec::new(),
+            tokens: None,
         })
     }
 
