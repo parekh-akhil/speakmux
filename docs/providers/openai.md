@@ -47,8 +47,8 @@ the same day.
 
 OpenAI's older transcription models, `whisper-1`, `gpt-4o-transcribe`,
 `gpt-4o-mini-transcribe` and `gpt-4o-transcribe-diarize`, shut down on
-2027-02-26 and are not listed. A chain may still name one directly until
-then, but the gateway knows no price or limit for it.
+2027-02-26, so they are not listed and the gateway knows no price or limit
+for them.
 
 OpenAI gives no list of the languages `gpt-transcribe` transcribes, so the
 gateway refuses no language for it.
