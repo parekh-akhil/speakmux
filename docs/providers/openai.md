@@ -114,6 +114,14 @@ The web page's key test reads `GET /models`, which costs nothing, and shows
 `gpt-transcribe` when the key may use it. The rest of OpenAI's list, its chat
 and image models among them, is left out.
 
+## What OpenAI billed
+
+OpenAI reports its costs by day only, to an admin key. With
+`[billing.openai]` in the settings file, the gateway reads the last seven
+days once an hour and **Usage** shows each day beside that day's estimates.
+See [configuration.md](../configuration.md#billingopenai) and
+[decision record 0012](../adr/0012-openai-daily-costs.md).
+
 ## Not supported
 
 - Speech, as above.
@@ -128,7 +136,7 @@ CI. In PowerShell:
 
 ```powershell
 $env:OPENAI_API_KEY = "<your key>"
-cargo test -p speakmux-providers --lib openai::live -- --ignored --test-threads=1
+cargo test -p speakmux-providers --lib openai::live -- --ignored --test-threads=1 --skip live_daily_costs_are_read
 ```
 
 One run transcribes five short clips from `testdata/audio`, sends one request
@@ -150,6 +158,16 @@ the same command with `SPEAKMUX_RECORD` set to `1`.
 
 Read every file under `recordings/` before you commit it. None is committed
 yet.
+
+The costs reader has a live test of its own, which needs an admin key in
+`OPENAI_ADMIN_KEY`. It reads the last seven days, prints the dollars of speech
+to text of each day and the name of every line item OpenAI gave, and saves
+nothing. It costs nothing:
+
+```powershell
+$env:OPENAI_ADMIN_KEY = "<your admin key>"
+cargo test -p speakmux-providers --lib openai::live::live_daily_costs_are_read -- --ignored --nocapture
+```
 
 ## Terms
 

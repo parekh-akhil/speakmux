@@ -501,6 +501,29 @@ sites. See [decision record 0011](adr/0011-billed-costs-and-prices.md).
 | --- | --- | --- | --- |
 | `deepgram` | `true` | `true`, `false` | Whether the cost Deepgram billed for each request is read from Deepgram, with the key that made the request. It needs the usage log (`[usage]`). Each request is read 2, 10 and 30 minutes after it ended, until Deepgram has recorded it; a key that may not read usage (Deepgram's `usage:read` scope, which the Member role and above have) keeps the estimates, and **Services** says so. Turned off, it also stops for requests whose bill is still waited for: they keep their estimates |
 
+#### `[billing.openai]`
+
+What OpenAI billed for speech to text, by day. OpenAI reports its costs only by day, in UTC,
+through its costs API, and only to an admin key, which is not the key that makes requests. Make one
+in OpenAI's dashboard under the organization's admin keys. Without this table nothing is read. See
+[decision record 0012](adr/0012-openai-daily-costs.md).
+
+```toml
+[billing.openai]
+admin_key = "env:OPENAI_ADMIN_KEY"
+api_key_id = "key_abc123"
+```
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `admin_key` | Yes | `env:NAME` or `secret:NAME` | The admin key that reads the costs. It is never shown on the page or written to the log |
+| `api_key_id` | No | `key_` and 1 to 64 letters and digits | The id of the API key the `openai` entry uses, as OpenAI's dashboard shows it. With it, only that key's costs count; without it, all speech to text of the organization counts, including requests that did not go through speakmux |
+
+The gateway reads the last seven days a minute after it starts and then once an hour, and keeps them
+in the usage log, so it needs `[usage]`. **Usage** shows each day beside the estimates of that day's
+`openai` requests; the totals keep the estimates, since a day's cost cannot be matched to single
+requests.
+
 ### `[prices]`
 
 Prices of your own, one table for each `"<entry>/<model>"`, in place of the price speakmux ships,
