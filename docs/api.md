@@ -529,7 +529,7 @@ Every request to it is refused unless all of these hold:
 | `GET /admin/api/kinds` | The kinds of service the gateway can add, with their names, sides, whether they need a `base_url`, the models their manifest lists (`models`, each with its `side`) and whether a key test reads the key's own list (`lists_per_key`). |
 | `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `app` (the name of an app), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. Each request names its `app`. |
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
-| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used and how many requests were not kept. |
+| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). |
 | `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
 | `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. |
 
@@ -562,6 +562,7 @@ changes, each an object with an `op`:
 | `route_voice`, `route_language` | `route`, `voice` or `language` | Sets a speech route's `default_voice` or `default_language`, or removes it with `null` |
 | `language` | `switch` (`detect`, `enforce`), `on` | Writes that field of `[language]` |
 | `require_keys` | `on` | Writes `enabled` in `[server.auth]`: whether apps need a key. Turning it off is refused unless `listen` is a loopback address |
+| `usage_rate` | `inr_per_usd` | Writes `inr_per_usd` in `[usage]`, kept to two decimals, or removes it with `null` so the default applies. It must be above 0 and at most 10000 |
 
 A `key` is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or
 `{"new_secret": {"name": "NAME", "value": "..."}}` for a key pasted on the page, which goes to the
