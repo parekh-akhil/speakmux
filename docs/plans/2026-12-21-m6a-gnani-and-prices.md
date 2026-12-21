@@ -1,5 +1,22 @@
 # speakmux Stage 6a (Gnani, and the prices left from milestone 5) Implementation Plan
 
+## Outcome: what differs from this plan
+
+The plan below is kept as it was written. These things were built differently:
+
+- The rupee rate is `inr_per_usd` of `[usage]`, beside the other settings of the usage log, not of
+  a new `[prices]` table.
+- The end-to-end tests fall back from Groq to Gnani, and from Gnani to Groq on a 429, not to
+  Deepgram: the Groq server of the tests already answers both ways. A clip over 30 seconds is
+  refused before any call, which the tests check without a second target.
+- `verbose_json` with no granularity asks for segments, which Gnani does not have, so the
+  adapter refuses it as it refuses words; the language Gnani found does not reach a client in the
+  answer. `KNOWN_ISSUES.md` says so.
+- The live-run checks pause 1.2 seconds, not 1.1, to stay clear of Gnani's limit with the
+  gateway's own time added; the live tests of the adapter pause 1.1 seconds.
+- Gnani's terms are its end-user licence, `https://www.gnani.ai/legal/eula`, linked from its site's
+  footer; keys come from `https://app.gnani.ai/voice`.
+
 **Goal:** Two things in one stage, at the owner's request of 2026-12-21. First, the cost estimates
 milestone 5 left open: Gemini's prices (per million tokens), Deepgram's and Groq's rules beyond a
 flat rate, prices that change on a set date, and prices in rupees. Second, Gnani's Vachana API as
