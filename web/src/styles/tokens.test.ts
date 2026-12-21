@@ -39,7 +39,7 @@ function contrast(a: string, b: string): number {
 }
 
 const AREAS = ['home', 'speak', 'listen', 'activity', 'usage', 'services', 'routes', 'health'];
-const SERVICES = ['groq', 'gemini', 'deepgram', 'gnani', 'other'];
+const SERVICES = ['groq', 'gemini', 'deepgram', 'gnani', 'openai', 'other'];
 
 /** Text pairs: [foreground, background], 4.5:1. */
 const TEXT: [string, string][] = [
