@@ -1,0 +1,104 @@
+# Gnani, through an adapter of its own: speech to text with Prisma and speech
+# with Timbre, over Gnani's Vachana REST API. Every fact below is from Gnani's
+# pages at https://docs.gnani.ai, read on 2026-12-21.
+#
+# No live call has been made yet. The adapter is built and tested offline,
+# against answers written from Gnani's documented shapes, so every capability
+# it serves stays "planned" until the owner's live run records real answers;
+# what it refuses before sending is "unsupported".
+
+schema = 1
+id = "gnani"
+name = "Gnani Vachana"
+homepage = "https://gnani.ai"
+docs = "https://docs.gnani.ai/api/introduction/introduction"
+terms = "https://www.gnani.ai/legal/eula"
+auth = "header-key"
+
+[stt.capabilities]
+sync = { status = "planned", note = "One clip of at most 30 seconds in one multipart request to POST /stt/v3, with format=transcribe so figures come back written. Written and tested offline; waits for the live run." }
+language_hint = { status = "planned", note = "The request's language is sent as language_code, a bare code with the region IN (hi gives hi-IN). Written and tested offline; waits for the live run with the English, Hindi and Gujarati clips." }
+language_detect = { status = "planned", note = "On prisma-v3.0 a request with no language sends indic-auto, and the transcript carries detected_language_code, which Gnani infers from the script. Written and tested offline; waits for the live run." }
+prompt = { status = "planned", note = "On prisma-v3.0 the prompt is split at commas and line ends, and the terms go as keyterms, up to 200. Written and tested offline; waits for the live run." }
+word_timestamps = { status = "unsupported", note = "Gnani's REST endpoint returns text only, with no word timings, so a request for them is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
+verbose = { status = "unsupported", note = "Gnani's REST endpoint returns no segments (its batch API does, and is not used), so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
+confidence = { status = "planned", note = "Gnani returns no confidence, so none is returned." }
+max_clip = { status = "planned", note = "Gnani takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent; for another format, Gnani's 400 MAX_AUDIO_DURATION_EXCEEDED is read as too large, so a chain moves on either way. No conformance test yet." }
+
+[tts.capabilities]
+synthesis = { status = "planned", note = "POST /api/v1/tts/inference with the text, model, voice, language and audio_config; the answer is the audio itself. Text with no language is sent with language auto, so Gnani finds it from the script. Written and tested offline; waits for the live run." }
+voices = { status = "planned", note = "The 34 voices of timbre-v3.0 named on Gnani's speech page (its voices page lists 13) and the 42 of timbre-v2.5, fixed in code; a voice not in its model's list is refused before anything is sent. The live run speaks with each voice of timbre-v3.0." }
+speed = { status = "planned", note = "A speed from 0.8 to 1.2 on timbre-v3.0, or 0.85 to 1.15 on timbre-v2.5, is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Gnani names 0.8, 1.0 and 1.2 as the supported values of timbre-v3.0." }
+format_wav = { status = "planned", note = "container wav, encoding linear_pcm, mono 16-bit at 24000 Hz (Gnani's default is 48000 Hz). Waits for the live run." }
+format_pcm = { status = "planned", note = "container raw, encoding pcm_s16le, at 8000, 16000, 22050, 24000, 44100 or 48000 Hz; any other rate is refused before anything is sent. Waits for the live run." }
+format_mp3 = { status = "planned", note = "container mp3 at 128 kbit/s and 24000 Hz. Waits for the live run." }
+format_opus = { status = "planned", note = "container ogg, encoding oggopus, at 48000 Hz. Waits for the live run." }
+chunking = { status = "planned", note = "The gateway splits text over max_chars, 2048 characters, and sends the pieces one after another; it has no conformance test or recording for Gnani." }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Built from Gnani's errors page: 401 and 403 are auth errors, 402 and 429 quota, a 400 by its code (MAX_AUDIO_DURATION_EXCEEDED too large, UNSUPPORTED_AUDIO_FORMAT and AUDIO_CONVERSION_ERROR unsupported format, INVALID_LANGUAGE_CODE and MODEL_UNSUPPORTED_LANGUAGE unsupported language, any other an invalid request), 422 an invalid request, and the rest upstream errors. The message is read from any of Gnani's six error shapes. Waits for the live run." }
+quota_detection = { status = "planned", note = "402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time. No recording yet." }
+multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
+passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the rupee prices below, converted to dollars at inr_per_usd of [usage], and the web page shows it. Gnani's prices are before GST, and no estimate has been compared with an invoice." }
+recorded_tests = { status = "planned", note = "No recording yet: the first live run with SPEAKMUX_RECORD=1 saves them, with request ids replaced by zeros. A test checks every saved recording for ids of the call." }
+live_test = { status = "planned", note = "One live_ test per capability, a test that speaks with each voice of timbre-v3.0, and the key test: written and not run. They run one at a time with a pause, for Gnani's limit of one request a second." }
+docs_page = { status = "done" }
+
+# Languages are the ten of https://docs.gnani.ai/resources/indian-languages.
+# A clip is at most 30 seconds (https://docs.gnani.ai/api/STT/speech-to-text);
+# no byte limit is stated, so the gateway's own body limit applies. The price
+# is from https://docs.gnani.ai/resources/limits-and-billing, read on
+# 2026-12-21: 20 rupees an hour of audio, before GST. New accounts get 5,000
+# credits (5,000 rupees) once; the page does not say whether they expire.
+
+[[models]]
+id = "prisma-v3.0"
+kind = "stt"
+group = "free"
+badge = "Signup credit"
+languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN"]
+max_clip_seconds = 30
+input_formats = ["wav", "mp3", "flac", "ogg", "opus", "m4a"]
+price = { amount = 20.0, unit = "inr_per_audio_hour", as_of = "2026-12-21", source = "https://docs.gnani.ai/resources/limits-and-billing" }
+
+[[models]]
+id = "prisma-v2.5"
+kind = "stt"
+group = "free"
+badge = "Signup credit"
+languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN"]
+max_clip_seconds = 30
+input_formats = ["wav", "mp3", "flac", "ogg", "opus", "m4a"]
+price = { amount = 20.0, unit = "inr_per_audio_hour", as_of = "2026-12-21", source = "https://docs.gnani.ai/resources/limits-and-billing" }
+
+[models.capabilities]
+language_detect = { status = "unsupported", note = "prisma-v2.5 takes exactly one language and finds none, so a request with no language is refused before anything is sent." }
+prompt = { status = "unsupported", note = "prisma-v2.5 takes only single words of letters as a bias list and drops a list it cannot use without saying so, so a prompt is refused before anything is sent." }
+
+# Both speech models speak the ten languages, and Hinglish (hi-en) is listed
+# for speech; a text is at most 2,048 characters
+# (https://docs.gnani.ai/api/TTS/tts-inference). The price is 18 rupees per
+# 10,000 characters, audio tags included, before GST, from the page above.
+# output_formats is what the adapter asks Gnani for.
+
+[[models]]
+id = "timbre-v3.0"
+kind = "tts"
+group = "free"
+badge = "Signup credit"
+languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN", "hi-en"]
+max_chars = 2048
+output_formats = ["wav", "pcm", "mp3", "opus"]
+price = { amount = 1800.0, unit = "inr_per_million_chars", as_of = "2026-12-21", source = "https://docs.gnani.ai/resources/limits-and-billing" }
+
+[[models]]
+id = "timbre-v2.5"
+kind = "tts"
+group = "free"
+badge = "Signup credit"
+languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN", "hi-en"]
+max_chars = 2048
+output_formats = ["wav", "pcm", "mp3", "opus"]
+price = { amount = 1800.0, unit = "inr_per_million_chars", as_of = "2026-12-21", source = "https://docs.gnani.ai/resources/limits-and-billing" }

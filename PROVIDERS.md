@@ -10,6 +10,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ |
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ |
+| [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ➖ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -19,6 +20,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ |
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ |
+| [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -28,6 +30,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
 | [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [Gnani Vachana](https://gnani.ai) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | ⏳ | ⏳ | ✅ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
@@ -38,6 +41,10 @@
 - gemini · stt · gemini-3.5-transcribe (untested)
 - gemini · tts · gemini-3.8-flash-tts (untested)
 - gemini · tts · gemini-3.8-flash-lite-tts (untested)
+- gnani · stt · prisma-v3.0 (untested)
+- gnani · stt · prisma-v2.5 (untested)
+- gnani · tts · timbre-v3.0 (untested)
+- gnani · tts · timbre-v2.5 (untested)
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
@@ -67,6 +74,30 @@
 - gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.
 - gemini · tts.format_opus: Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent.
 - gemini · tts.speed: Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent.
+- gnani · common.cost_estimate: The gateway estimates the cost of each answered request from the rupee prices below, converted to dollars at inr_per_usd of [usage], and the web page shows it. Gnani's prices are before GST, and no estimate has been compared with an invoice.
+- gnani · common.error_mapping: Built from Gnani's errors page: 401 and 403 are auth errors, 402 and 429 quota, a 400 by its code (MAX_AUDIO_DURATION_EXCEEDED too large, UNSUPPORTED_AUDIO_FORMAT and AUDIO_CONVERSION_ERROR unsupported format, INVALID_LANGUAGE_CODE and MODEL_UNSUPPORTED_LANGUAGE unsupported language, any other an invalid request), 422 an invalid request, and the rest upstream errors. The message is read from any of Gnani's six error shapes. Waits for the live run.
+- gnani · common.live_test: One live_ test per capability, a test that speaks with each voice of timbre-v3.0, and the key test: written and not run. They run one at a time with a pause, for Gnani's limit of one request a second.
+- gnani · common.multi_credential: Built in the gateway, in a later milestone.
+- gnani · common.outbound_proxy: Built in the gateway, in a later milestone.
+- gnani · common.passthrough: Built in the gateway, in a later milestone.
+- gnani · common.quota_detection: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time. No recording yet.
+- gnani · common.recorded_tests: No recording yet: the first live run with SPEAKMUX_RECORD=1 saves them, with request ids replaced by zeros. A test checks every saved recording for ids of the call.
+- gnani · stt.confidence: Gnani returns no confidence, so none is returned.
+- gnani · stt.language_detect: On prisma-v3.0 a request with no language sends indic-auto, and the transcript carries detected_language_code, which Gnani infers from the script. Written and tested offline; waits for the live run.
+- gnani · stt.language_hint: The request's language is sent as language_code, a bare code with the region IN (hi gives hi-IN). Written and tested offline; waits for the live run with the English, Hindi and Gujarati clips.
+- gnani · stt.max_clip: Gnani takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent; for another format, Gnani's 400 MAX_AUDIO_DURATION_EXCEEDED is read as too large, so a chain moves on either way. No conformance test yet.
+- gnani · stt.prompt: On prisma-v3.0 the prompt is split at commas and line ends, and the terms go as keyterms, up to 200. Written and tested offline; waits for the live run.
+- gnani · stt.sync: One clip of at most 30 seconds in one multipart request to POST /stt/v3, with format=transcribe so figures come back written. Written and tested offline; waits for the live run.
+- gnani · stt.verbose: Gnani's REST endpoint returns no segments (its batch API does, and is not used), so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
+- gnani · stt.word_timestamps: Gnani's REST endpoint returns text only, with no word timings, so a request for them is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
+- gnani · tts.chunking: The gateway splits text over max_chars, 2048 characters, and sends the pieces one after another; it has no conformance test or recording for Gnani.
+- gnani · tts.format_mp3: container mp3 at 128 kbit/s and 24000 Hz. Waits for the live run.
+- gnani · tts.format_opus: container ogg, encoding oggopus, at 48000 Hz. Waits for the live run.
+- gnani · tts.format_pcm: container raw, encoding pcm_s16le, at 8000, 16000, 22050, 24000, 44100 or 48000 Hz; any other rate is refused before anything is sent. Waits for the live run.
+- gnani · tts.format_wav: container wav, encoding linear_pcm, mono 16-bit at 24000 Hz (Gnani's default is 48000 Hz). Waits for the live run.
+- gnani · tts.speed: A speed from 0.8 to 1.2 on timbre-v3.0, or 0.85 to 1.15 on timbre-v2.5, is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Gnani names 0.8, 1.0 and 1.2 as the supported values of timbre-v3.0.
+- gnani · tts.synthesis: POST /api/v1/tts/inference with the text, model, voice, language and audio_config; the answer is the audio itself. Text with no language is sent with language auto, so Gnani finds it from the script. Written and tested offline; waits for the live run.
+- gnani · tts.voices: The 34 voices of timbre-v3.0 named on Gnani's speech page (its voices page lists 13) and the 42 of timbre-v2.5, fixed in code; a voice not in its model's list is refused before anything is sent. The live run speaks with each voice of timbre-v3.0.
 - groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A transcription under 10 seconds is priced as 10 seconds, as Groq bills it. No estimate has been compared with an invoice.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway, in a later milestone.
