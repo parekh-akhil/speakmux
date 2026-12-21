@@ -320,9 +320,16 @@ Settings: Gateway API keys · Outbound proxies · Pass-through · Usage · Local
 - TTS playground: type text, pick providers and voices, press Generate. Each result shows a
   player, latency, audio length and estimated cost, with an optional 1 to 5 rating saved locally.
 - Usage: per request time, kind, provider, model, audio seconds or characters, latency, outcome
-  and estimated cost. Audio and text are not stored unless the user turns that on.
+  and estimated cost. Audio and text are not stored. A store that keeps them when the user turns
+  it on is a later idea, outside v1: it needs disk limits, a delete flow and a privacy notice, and
+  nothing in v1 needs it ([decision record 0010](adr/0010-gnani-and-prices.md)).
 
-Cost estimates come from prices recorded in each manifest with an "as of" date.
+Cost estimates come from prices recorded in each manifest with an "as of" date. A price is per
+hour of audio, per million characters or per million tokens of each kind (audio and text, in and
+out), in dollars or rupees; it may bill a minimum length, add a price for a prompt, and change on a
+set day. A provider's own token counts are used when it gives them. Rupees are converted to
+dollars at `inr_per_usd` of `[usage]`, which each logged request keeps
+([decision record 0010](adr/0010-gnani-and-prices.md)).
 
 How the page is built, signed in to and tested is decided in
 [decision record 0009](adr/0009-web-app-and-admin-api.md); the pages are drawn in
@@ -362,7 +369,9 @@ Each adapter folder has a `provider.toml`:
   because it is also the name of the adapter's Rust module and must equal its folder name;
 - per capability a status of `done`, `partial`, `planned` or `unsupported`, with a note when not
   `done`;
-- per model: limits, languages, formats, price and "as of" date, Free or Paid group and badge.
+- per model: limits, languages, formats, price and "as of" date (with its unit, token rates, a
+  minimum billed length and a prompt add-on where the provider has them, and the prices that
+  follow from a set day), Free or Paid group and badge.
 
 Capabilities tracked:
 
@@ -479,21 +488,25 @@ The implementation plan should be written per milestone; each ends with CI green
    - 2d (done): voice aliases, chains for a language and language detection from the script of
      the text (section 5.1). [Plan](plans/2026-12-16-m2d-voices-and-languages.md),
      [decision record 0007](adr/0007-voices-and-languages.md).
-3. The Deepgram and Gemini adapters. They come early because their wire formats differ from
-   OpenAI's and from each other, so they test the provider traits before the dashboard is built
-   on them. In progress: both adapters are built and tested offline, against answers written from
-   the providers' documentation and through the gateway end to end. Their capabilities stay
-   `planned` until the live runs record real answers. [Plan](plans/2026-12-18-m3-deepgram-and-gemini.md),
+3. (Done.) The Deepgram and Gemini adapters. They came early because their wire formats differ
+   from OpenAI's and from each other, so they tested the provider traits before the dashboard was
+   built on them. Both passed their live runs on 2026-12-20, and the tests replay the answers
+   recorded then. [Plan](plans/2026-12-18-m3-deepgram-and-gemini.md),
    [decision record 0008](adr/0008-deepgram-and-gemini.md).
-4. The web app and the admin API, joined into one milestone and built in seven stages, playground
+4. The web app and the admin API, joined into one milestone and built in eight stages, playground
    first: 4a the web foundation with the Speak and Listen playgrounds on the public API, 4b admin
    sign-in and reading the gateway, 4c the usage log and cost estimates, 4d changing settings
    without a restart, 4e access keys for apps, 4f release quality, 4g voices, languages, Deepgram
-   and Gemini on the page. [Plan](plans/2026-12-19-m4-web-app-and-admin-api.md),
+   and Gemini on the page, and 4h the models each key can use.
+   [Plan](plans/2026-12-19-m4-web-app-and-admin-api.md),
    [stage 4g](plans/2026-12-20-m4g-voices-languages-and-services.md),
    [decision record 0009](adr/0009-web-app-and-admin-api.md).
 5. (Joined into milestone 4.)
 6. The remaining cloud adapters, and the other vendors that use the OpenAI-compatible adapter.
+   Started with stage 6a: Gnani, and the prices left from milestone 5 (prices in tokens and
+   rupees, on set days, with minimums and prompt add-ons, and the rating on Speak).
+   [Plan](plans/2026-12-21-m6a-gnani-and-prices.md),
+   [decision record 0010](adr/0010-gnani-and-prices.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

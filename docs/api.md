@@ -71,18 +71,19 @@ Turns a clip into text. The body is `multipart/form-data`.
   these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
   not help either, the answer is 400 `unsupported_format`.
 - A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
-  target that does not take its format refuses it. Deepgram and Gemini refuse raw `pcm`, which has no
-  header to give its rate.
-- Providers differ in what they do with the fields. Deepgram finds the language itself when none is
-  sent. Deepgram and Gemini take no free-text `prompt`: each splits it at commas and line ends into
+  target that does not take its format refuses it. Deepgram, Gemini and Gnani refuse raw `pcm`, which
+  has no header to give its rate.
+- Providers differ in what they do with the fields. Deepgram and Gnani's `prisma-v3.0` find the
+  language themselves when none is sent. Deepgram, Gemini and Gnani take no free-text `prompt`: each splits it at commas and line ends into
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
-  for segments, alone or together with words; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a
-  fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  for segments, alone or together with words, and Gnani refuses `verbose_json` and clips over 30
+  seconds; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
-  [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text) and
-  [Groq](providers/groq.md#speech-to-text) have the details.
+  [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text),
+  [Gnani](providers/gnani.md#speech-to-text) and [Groq](providers/groq.md#speech-to-text) have the
+  details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
   ignored. A field written twice gets 400, except `timestamp_granularities[]`, which may be repeated,
@@ -207,12 +208,14 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
-  and `pcm`, and Deepgram also `mp3`, `opus` and `flac`. A target that does not have the format
+  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram also `flac`. A target that does not have the format
   refuses the request with `unsupported_format` or `unsupported_capability`.
-- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Groq and Gemini none.
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2
+  (0.85 to 1.15 on `timbre-v2.5`), Groq and Gemini none.
   A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
-  nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format) and
-  [Gemini](providers/gemini.md#output-format) say which `pcm` rates each one gives.
+  nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format),
+  [Gemini](providers/gemini.md#output-format) and [Gnani](providers/gnani.md#output-format) say
+  which `pcm` rates each one gives.
 - OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
   the format when your code depends on it.
 - Text longer than a target takes is spoken in pieces, and the pieces are joined, for `wav` and `pcm`.

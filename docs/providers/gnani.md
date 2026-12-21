@@ -80,9 +80,11 @@ What the answer gives:
 | Language | `detected_language_code`, else the language that was sent |
 
 Gnani's REST endpoint gives no word timings, no segments, no confidence and
-no duration. A request for words or segments is refused with
-`unsupported_capability` before anything is sent, so a chain moves on to a
-provider that has them. An answer with `success: false`, or with `truncated:
+no duration. A request for words or segments (`verbose_json`, with any
+granularity or none) is refused with `unsupported_capability` before
+anything is sent, so a chain moves on to a provider that has them. So the
+language Gnani found does not reach a client in the answer: its `json` and
+`text` forms carry the text alone. An answer with `success: false`, or with `truncated:
 true`, is reported as `provider_error`, since the text would be incomplete.
 
 ### The two models
