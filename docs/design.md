@@ -519,8 +519,8 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-21-m6b-billed-costs.md),
    [decision record 0011](adr/0011-billed-costs-and-prices.md).
    Stage 6c: OpenAI, speech to text with `gpt-transcribe` (built; the owner stated on
-   2026-12-23 that its live tests have been done, and the recordings are not committed yet), and later what OpenAI
-   billed (not built).
+   2026-12-23 that its live tests have been done, and the recordings are not committed yet), and
+   later what OpenAI billed (not built).
    [Plan](plans/2026-12-21-m6c-openai.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.

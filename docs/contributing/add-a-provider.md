@@ -185,13 +185,14 @@ Three things to know:
   gives it the address of a local replay server. A live test gives it the
   address of a local capture server.
 - `VendorOptions` says how the provider differs from the full format. It has
-  three fields:
+  four fields:
 
   | Field | What it holds |
   | --- | --- |
   | `voices` | The voices of each model, keyed by the model's id. `voices(model)` returns the list of that model, and an empty list for a model that is not a key. The OpenAI format has no endpoint that lists voices, so the lists are fixed in code. |
   | `unsupported` | The capabilities the provider does not offer, or accepts and ignores. The adapter refuses a request that needs one of them with an `UnsupportedCapability` error. It refuses locally: nothing is sent to the provider. A speaking speed of exactly 1.0 is the one exception: it is sent without the `speed` field. |
   | `pcm_sample_rate` | The sample rate of the PCM audio the provider returns. The default is 24000. A request for PCM at another rate is refused locally with an `UnsupportedFormat` error. |
+  | `language_as_list` | Whether the language hint is sent as a list of one, the form field `languages[]`, in place of `language`. The default is `false`. OpenAI's `gpt-transcribe` is the one that needs it. |
 
   `VendorOptions::default()` supports everything and has no voices. List a
   capability as unsupported only when you have seen the provider reject it,

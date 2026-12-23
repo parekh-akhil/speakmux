@@ -77,8 +77,8 @@ The kinds, and where each sends its requests:
 The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
 suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
-has not been run against Gnani yet. The owner stated on 2026-12-23 that OpenAI's live
-tests have been done; no answer of OpenAI is in the test suite yet.
+has not been run against Gnani yet. The owner stated on 2026-12-23 that OpenAI's live tests have
+been done; no answer of OpenAI is in the test suite yet.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
