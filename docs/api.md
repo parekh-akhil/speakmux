@@ -544,7 +544,7 @@ changes, each an object with an `op`:
 | `op` | Fields | What it does |
 | --- | --- | --- |
 | `add_service` | `name`, `kind`, `base_url`, `display_name`, `key` | Adds a provider entry with one key, after the last one |
-| `remove_service` | `name` | Removes a provider entry |
+| `remove_service` | `name` | Removes a provider entry and the prices `[prices]` sets for its models |
 | `add_key` | `service`, `key` | Adds a key at the end of a service's `credentials`, or turns one on again |
 | `remove_key` | `service`, `key` (`env:NAME` or `secret:NAME`) | Turns a key off: it leaves `credentials`; a key of the secrets file stays there |
 | `service_display_name`, `route_display_name` | `service` or `route`, `display_name` | Sets the name the page shows, or removes it with `null` |
