@@ -145,10 +145,6 @@ const TABLE: &[Kind] = &[
         manifest: include_str!("groq/provider.toml"),
         builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?)), None),
     },
-    // A server that speaks the OpenAI API may offer either side or both,
-    // and which it does cannot be known without calling it. The kind is
-    // declared to serve both: a chain of either kind may name such an
-    // entry, and a side the server lacks shows as an error of the call.
     // OpenAI's speech endpoint shuts down on 2027-01-06, so the kind serves
     // speech to text only; see the module.
     Kind {
@@ -160,6 +156,10 @@ const TABLE: &[Kind] = &[
             Some(|base_url, context| Ok(Built::stt(openai::provider_at(base_url, context)))),
         ),
     },
+    // A server that speaks the OpenAI API may offer either side or both,
+    // and which it does cannot be known without calling it. The kind is
+    // declared to serve both: a chain of either kind may name such an
+    // entry, and a side the server lacks shows as an error of the call.
     Kind {
         name: "openai_compatible",
         sides: Sides::BOTH,
