@@ -11,7 +11,8 @@
 //! request: once, then again while the provider has not recorded it, then
 //! never. A key that may not read what was billed gives up at once, and the
 //! key's note says so for the Services page. A key that is no longer at its
-//! place in the entry gives up too.
+//! place in the entry gives up too, and so does a call that still waits when
+//! `[billing]` is turned off: nothing is asked once the owner says no.
 //!
 //! A reading never slows a request: it runs apart from them, and each takes
 //! at most [`LOOK_TIMEOUT`].
@@ -19,7 +20,9 @@
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use speakmux_core::config::Config;
 use speakmux_core::speech::{BilledCost, ErrorKind, ProviderError, SttProvider, TtsProvider};
+use speakmux_providers::registry;
 use speakmux_store::StoreError;
 use speakmux_store::usage::{Call, DueCall, Looked};
 
@@ -110,6 +113,17 @@ pub fn is_call_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
+/// Whether the gateway reads what a provider entry of `kind` billed: its
+/// kind reports a bill per call ([`registry::bills_per_call`]) and
+/// `[billing]` of `config` lets the gateway read it.
+pub(crate) fn reads_bills(config: &Config, kind: &str) -> bool {
+    registry::bills_per_call(kind)
+        && match kind {
+            "deepgram" => config.billing.deepgram,
+            _ => true,
+        }
+}
+
 /// Reads the calls that are due every [`EVERY`], with the state `serving`
 /// gives, for as long as the server runs.
 pub(crate) async fn run(serving: Serving) {
@@ -196,15 +210,16 @@ impl Asker {
 }
 
 /// The side of the provider built for the key of `call` in `state` that
-/// made it; `None` when the key is no longer at its place in the entry, or
-/// the provider has no such side.
+/// made it; `None` when the key is no longer at its place in the entry,
+/// `[billing]` no longer lets the gateway read the bill, or the provider has
+/// no such side.
 fn asker(state: &AppState, call: &Call) -> Option<Asker> {
     let entry = state.config().providers.get(&call.entry)?;
     let same_key = entry
         .credentials
         .get(call.credential)
         .is_some_and(|key| key.to_string() == call.reference);
-    if !same_key {
+    if !same_key || !reads_bills(state.config(), &entry.kind) {
         return None;
     }
     let provider = state.providers().provider(&call.entry, call.credential)?;

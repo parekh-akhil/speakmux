@@ -81,10 +81,39 @@ impl TtsProvider for FakeDeepgram {
     }
 }
 
+/// The configuration of [`Gateway`], with `extra` at its end.
+fn configuration(extra: &str) -> String {
+    format!(
+        "[server]\nlisten = \"127.0.0.1:0\"\nmax_request_bytes = 1048576\n\n\
+         [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
+         [providers.deepgram]\ncredentials = [\"env:{DEEPGRAM_VARIABLE}\"]\n\n\
+         [chains.listen]\nkind = \"stt\"\ndeadline_ms = 20000\n\n\
+         [[chains.listen.steps]]\ntargets = [\"deepgram/nova-3\"]\n\n{extra}"
+    )
+}
+
+/// The state of `text` with `provider` as its `deepgram` entry.
+async fn state_of(text: &str, provider: &Provider, admin: Admin) -> AppState {
+    let file = ConfigFile {
+        text,
+        name: "config.toml",
+    };
+    check(file, &env(&[(DEEPGRAM_VARIABLE, DEEPGRAM_KEY)]))
+        .unwrap()
+        .with_providers(|providers| {
+            providers.with("deepgram", Strategy::Ordered, vec![provider.clone()])
+        })
+        .with_admin(admin)
+        .ready()
+        .await
+        .unwrap()
+}
+
 /// A gateway with a `deepgram` entry served by [`FakeDeepgram`], the chain
 /// `listen`, the admin API and `extra`, and a browser signed in to it.
 struct Gateway {
     state: AppState,
+    provider: Provider,
     server: Running,
     browser: reqwest::Client,
     bill: Bill,
@@ -94,21 +123,11 @@ struct Gateway {
 
 impl Gateway {
     async fn start(extra: &str) -> Self {
-        let text = format!(
-            "[server]\nlisten = \"127.0.0.1:0\"\nmax_request_bytes = 1048576\n\n\
-             [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n\
-             [providers.deepgram]\ncredentials = [\"env:{DEEPGRAM_VARIABLE}\"]\n\n\
-             [chains.listen]\nkind = \"stt\"\ndeadline_ms = 20000\n\n\
-             [[chains.listen.steps]]\ntargets = [\"deepgram/nova-3\"]\n\n{extra}"
-        );
+        let text = configuration(extra);
         let folder = tempfile::tempdir().unwrap();
         let config = folder.path().join("config.toml");
         std::fs::write(&config, &text).unwrap();
         let store = speakmux_store::Store::open(&folder.path().join("speakmux.db")).unwrap();
-        let file = ConfigFile {
-            text: &text,
-            name: "config.toml",
-        };
         let bill: Bill = Arc::new(Mutex::new(Ok(BilledCost::Pending)));
         let readings = Arc::new(Mutex::new(Vec::new()));
         let fake = Arc::new(FakeDeepgram {
@@ -121,15 +140,7 @@ impl Gateway {
         };
         let opened = Admin::open(store, false, Some(config)).unwrap();
         let code = opened.setup_code.clone().unwrap();
-        let state = check(file, &env(&[(DEEPGRAM_VARIABLE, DEEPGRAM_KEY)]))
-            .unwrap()
-            .with_providers(|providers| {
-                providers.with("deepgram", Strategy::Ordered, vec![provider])
-            })
-            .with_admin(opened.admin)
-            .ready()
-            .await
-            .unwrap();
+        let state = state_of(&text, &provider, opened.admin).await;
         let server = Running::serve(&state, app(state.clone())).await;
         let browser = browser();
         let answer = browser
@@ -141,12 +152,21 @@ impl Gateway {
         assert_eq!(answer.status(), 204);
         Self {
             state,
+            provider,
             server,
             browser,
             bill,
             readings,
             _folder: folder,
         }
+    }
+
+    /// The state the gateway has once `[billing]` is turned off: the same
+    /// store and the same Deepgram.
+    async fn with_billing_off(&self) -> AppState {
+        let text = configuration("[billing]\ndeepgram = false\n");
+        let admin = self.state.admin().unwrap().clone();
+        state_of(&text, &self.provider, admin).await
     }
 
     /// Sends a transcription to `listen`, as an app, and waits until the
@@ -298,6 +318,27 @@ async fn with_billing_off_no_bill_is_read() {
     assert_eq!(item["billed"], Value::Null);
     assert_eq!(read_bills(&gateway.state, LATER).await.unwrap(), 0);
     assert!(gateway.readings.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_bill_still_waited_for_is_not_read_once_billing_is_turned_off() {
+    let gateway = Gateway::start("").await;
+    let item = gateway.transcribe().await;
+    assert_eq!(item["billed"], "waiting");
+    gateway.bill(Ok(BilledCost::Usd(0.0039)));
+    let off = gateway.with_billing_off().await;
+
+    assert_eq!(read_bills(&off, LATER).await.unwrap(), 1);
+
+    assert!(
+        gateway.readings.lock().unwrap().is_empty(),
+        "Deepgram asked"
+    );
+    let read = gateway.again(&item).await;
+    assert_eq!(read["billed"], "unknown");
+    assert_eq!(read["cost_usd"], item["cost_usd"], "the estimate stays");
+    let services = gateway.read("/services").await;
+    assert_eq!(services[0]["keys"][0]["reads_billing"], Value::Null);
 }
 
 #[tokio::test]

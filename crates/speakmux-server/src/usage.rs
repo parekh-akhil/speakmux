@@ -322,19 +322,14 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
 }
 
 /// The calls of `answered`, the attempt that answered a request that ended
-/// at `at`, whose billed cost the gateway reads: those of a provider entry
-/// whose kind reports a bill per call ([`registry::bills_per_call`]) while
-/// `[billing]` lets the gateway read it, and none otherwise.
+/// at `at`, whose billed cost the gateway reads
+/// ([`billing::reads_bills`]), and none otherwise.
 fn billed_calls(config: &Config, answered: &Attempt, facts: &Facts, at: u64) -> Vec<Call> {
     let target = &answered.target;
     let Some(entry) = config.providers.get(&target.provider) else {
         return Vec::new();
     };
-    let reads = registry::bills_per_call(&entry.kind)
-        && match entry.kind.as_str() {
-            "deepgram" => config.billing.deepgram,
-            _ => true,
-        };
+    let reads = billing::reads_bills(config, &entry.kind);
     let Some(reference) = entry.credentials.get(target.credential).filter(|_| reads) else {
         return Vec::new();
     };
