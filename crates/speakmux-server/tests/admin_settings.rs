@@ -411,9 +411,13 @@ async fn a_gateway_that_cannot_reload_says_so() {
             (json!("gemini"), json!(false)),
             (json!("gnani"), json!(false)),
             (json!("groq"), json!(false)),
+            (json!("openai"), json!(false)),
             (json!("openai_compatible"), json!(true)),
         ]
     );
     assert_eq!(kinds[2]["name"], "Gnani Vachana");
     assert_eq!(kinds[3]["name"], "Groq");
+    assert_eq!(kinds[4]["name"], "OpenAI");
+    assert_eq!(kinds[4]["stt"], true);
+    assert_eq!(kinds[4]["tts"], false);
 }

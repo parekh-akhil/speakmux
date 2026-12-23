@@ -36,7 +36,7 @@ use speakmux_core::speech::{
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, gemini, gnani, groq};
+use crate::{deepgram, gemini, gnani, groq, openai};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
@@ -80,6 +80,12 @@ impl Sides {
     pub const BOTH: Self = Self {
         stt: true,
         tts: true,
+    };
+
+    /// Speech to text only.
+    pub const STT: Self = Self {
+        stt: true,
+        tts: false,
     };
 
     /// Whether a chain of `kind` can use a provider with these sides.
@@ -143,6 +149,17 @@ const TABLE: &[Kind] = &[
     // and which it does cannot be known without calling it. The kind is
     // declared to serve both: a chain of either kind may name such an
     // entry, and a side the server lacks shows as an error of the call.
+    // OpenAI's speech endpoint shuts down on 2027-01-06, so the kind serves
+    // speech to text only; see the module.
+    Kind {
+        name: "openai",
+        sides: Sides::STT,
+        manifest: include_str!("openai/provider.toml"),
+        builder: Builder::Fixed(
+            |context| Ok(Built::stt(openai::provider(context)?)),
+            Some(|base_url, context| Ok(Built::stt(openai::provider_at(base_url, context)))),
+        ),
+    },
     Kind {
         name: "openai_compatible",
         sides: Sides::BOTH,
@@ -218,6 +235,14 @@ impl Built {
         Self {
             stt: Some(Arc::clone(&provider) as Arc<dyn SttProvider>),
             tts: Some(provider),
+        }
+    }
+
+    /// An adapter that serves speech to text only.
+    fn stt<P: SttProvider + 'static>(provider: P) -> Self {
+        Self {
+            stt: Some(Arc::new(provider)),
+            tts: None,
         }
     }
 }

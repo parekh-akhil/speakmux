@@ -67,7 +67,12 @@ fn every_kind_declares_the_sides_its_adapter_is_built_with() {
 #[test]
 fn the_sides_of_a_kind_are_known_without_building_it() {
     for kind in kinds() {
-        assert_eq!(sides(kind), Some(Sides::BOTH), "{kind}");
+        let expected = if *kind == "openai" {
+            Sides::STT
+        } else {
+            Sides::BOTH
+        };
+        assert_eq!(sides(kind), Some(expected), "{kind}");
     }
     assert_eq!(sides(UNKNOWN), None);
     assert_eq!(sides(""), None);

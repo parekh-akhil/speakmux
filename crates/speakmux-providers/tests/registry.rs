@@ -100,7 +100,14 @@ fn assert_both_sides(built: &Built) {
 fn kinds_lists_the_table() {
     assert_eq!(
         kinds(),
-        ["deepgram", "gemini", "gnani", "groq", "openai_compatible"]
+        [
+            "deepgram",
+            "gemini",
+            "gnani",
+            "groq",
+            "openai",
+            "openai_compatible"
+        ]
     );
 }
 
