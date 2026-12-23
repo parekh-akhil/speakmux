@@ -11,7 +11,8 @@ use speakmux_core::speech::{
     AudioFormat, ErrorKind, ProviderError, Speech, TtsProvider, TtsRequest, Voice,
 };
 use speakmux_core::testkit::{
-    DEFAULT_PCM_SAMPLE_RATE, DEFAULT_SPEED, TtsCase, checks, run, silent, unsupported,
+    Beat, DEFAULT_PCM_SAMPLE_RATE, DEFAULT_SPEED, ScriptedSpeech, TtsCase, checks, run, silent,
+    unsupported,
 };
 
 const WAV: &[u8] = b"RIFF\x24\x00\x00\x00WAVEfmt ";
@@ -307,4 +308,36 @@ fn quota_detection_passes_on_quota() {
 )]
 fn quota_detection_panics_on_another_kind() {
     checks::common_quota_detection(&failure(ErrorKind::Upstream));
+}
+
+#[test]
+fn stream_passes_on_audio_that_comes_as_it_is_made() {
+    let provider = ScriptedSpeech::new([vec![Beat::audio(b""), Beat::audio(b"RIFF")]]);
+
+    run(checks::tts_stream(&provider, &case()));
+}
+
+#[test]
+#[should_panic(expected = "tts.stream: the audio is empty")]
+fn stream_panics_on_no_audio() {
+    let provider = ScriptedSpeech::new([vec![Beat::audio(b"")]]);
+
+    run(checks::tts_stream(&provider, &case()));
+}
+
+#[test]
+#[should_panic(expected = "tts.stream: the call failed with")]
+fn stream_panics_on_audio_that_breaks_off() {
+    let provider =
+        ScriptedSpeech::new([vec![Beat::audio(b"RIFF"), Beat::fail(ErrorKind::Transport)]]);
+
+    run(checks::tts_stream(&provider, &case()));
+}
+
+#[test]
+#[should_panic(expected = "tts.stream: the provider says that it streams")]
+fn stream_as_unsupported_panics_on_a_provider_that_streams() {
+    let provider = ScriptedSpeech::new([vec![Beat::audio(b"RIFF")]]);
+
+    run(unsupported::tts_stream(&provider, &case()));
 }

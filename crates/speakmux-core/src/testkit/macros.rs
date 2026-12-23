@@ -74,7 +74,9 @@
 /// For each entry of `unsupported` the macro generates
 /// `unsupported_<section>_<key>`. It runs the check of that name in
 /// [`unsupported`](crate::testkit::unsupported): the call must fail with an
-/// `UnsupportedCapability` error before any request is sent.
+/// `UnsupportedCapability` error before any request is sent. `tts.stream` is
+/// the exception: it replays `tts_synthesis`, and the provider must give the
+/// speech as a whole answer.
 ///
 /// A capability with no check, or one whose `stt` or `tts` input is missing,
 /// is a compile error that names it.
@@ -191,6 +193,9 @@ macro_rules! __conformance_cap {
     (tts voices $c:tt) => {
         $crate::__conformance_tts! { cap_tts_voices optional "tts_voices" checks::tts_voices $c }
     };
+    (tts stream $c:tt) => {
+        $crate::__conformance_tts! { cap_tts_stream plain "tts_stream" checks::tts_stream $c }
+    };
     (tts speed $c:tt) => {
         $crate::__conformance_tts! { cap_tts_speed wire "tts_speed" checks::tts_speed $c }
     };
@@ -259,6 +264,13 @@ macro_rules! __conformance_unsupported {
     };
     (tts voices $c:tt) => {
         $crate::__conformance_tts! { unsupported_tts_voices refused "" unsupported::tts_voices $c }
+    };
+    // A provider that cannot stream speaks all the same, so this one needs an
+    // answer.
+    (tts stream $c:tt) => {
+        $crate::__conformance_tts! {
+            unsupported_tts_stream plain "tts_synthesis" unsupported::tts_stream $c
+        }
     };
     (tts speed $c:tt) => {
         $crate::__conformance_tts! { unsupported_tts_speed refused "" unsupported::tts_speed $c }

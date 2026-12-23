@@ -68,6 +68,11 @@ also shows what Deepgram billed for it, read from Deepgram a few minutes after t
 same key; until then its details say the bill is not read yet. It can be narrowed by time, by speech
 or text, by result and by app. The text and the audio of a request are never kept.
 
+Speech that was streamed to an app has one line, written when it is over. Its result is
+`stream_broken` when the service failed part-way, and `client_closed` when the app left before the
+end, which does not count as a failure. The CSV file has the columns `streamed` and `first_ms`, the
+time to the first sound.
+
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
 can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published
 prices, or from your own in `[prices]`, except where a service reported what it billed: then the

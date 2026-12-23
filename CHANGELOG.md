@@ -14,6 +14,16 @@ restart.
 
 ### Added
 
+- Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
+  forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
+  off never looks complete. `X-Speakmux-Streamed` says how the audio comes. No adapter passes audio on
+  while its provider makes it yet, so a short text comes when it is finished and a long one piece by
+  piece. `[streaming]` has the switch and the longest silence. An app that already sent
+  `stream_format: "audio"` now gets a stream without a `Content-Length`.
+- The usage log keeps how an answer was streamed and the time to its first sound (`streamed` and
+  `first_ms`, also in the CSV export), and two outcomes: `stream_broken` and `client_closed`. The
+  store's tables move to version 8 at the next start, and an older speakmux then refuses the file.
+- Decision record 0013: speech sent on while it is made. It is accepted.
 - The provider kind `gnani`: Prisma for speech to text and Timbre for speech, over Gnani's Vachana
   REST API, in ten Indian languages, priced in rupees. Its 15 live tests passed on 2026-12-21; their
   recordings are not in the repository yet and no run through the gateway is recorded, so what it

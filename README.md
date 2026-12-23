@@ -194,7 +194,9 @@ What does not exist yet:
   has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
-- Streaming, outbound proxies and pass-through of provider-native APIs.
+- Live transcription, outbound proxies and pass-through of provider-native APIs. Speech can be
+  streamed, but no provider's adapter passes its audio on while the provider makes it yet: an app gets
+  it in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
   file, and `listen`, the connection limits, `[admin]` and `[store]` take effect at the next start.
 
@@ -234,7 +236,7 @@ The sections below describe the plan for v1, not what works today.
 - **Bring your own keys.** speakmux never shares or resells provider access.
 - **One small binary.** Rust core with the React dashboard embedded.
 
-Streaming, WebSocket and realtime voice are planned after v1.
+Live transcription over a WebSocket is planned for v1. Realtime voice is planned after it.
 
 ## Project documents
 

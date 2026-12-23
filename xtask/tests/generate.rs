@@ -205,7 +205,7 @@ fn a_side_with_a_reason_renders_as_not_supported_in_its_table() {
     let row = row_of(&output, "## Text-to-speech", "Bravo Voice");
     assert_eq!(
         row,
-        "| [Bravo Voice](https://bravo.example.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |"
+        "| [Bravo Voice](https://bravo.example.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |"
     );
 }
 

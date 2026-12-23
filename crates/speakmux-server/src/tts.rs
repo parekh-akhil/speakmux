@@ -56,6 +56,14 @@
 //! `X-Speakmux-Ignored` ([`headers::IGNORED`]). A language the client did
 //! not send is not named there.
 //!
+//! Every error answer is in the OpenAI shape, with a fixed message
+//! ([`error`](crate::error)), and a request whose body or model is wrong
+//! gets its error before any provider is called: a body that is not JSON,
+//! not an object or sent with another `Content-Type`, and a field that is
+//! missing, of the wrong type or out of range, get 400 `invalid_request`
+//! naming the field; a body over `max_request_bytes` gets 413
+//! `input_too_large`.
+//!
 //! # Streamed speech
 //!
 //! With `stream_format` the answer starts at the first sound, in the form
@@ -68,14 +76,6 @@
 //! pieces (`pieces`), and `X-Speakmux-Latency-Ms` is the time to the first
 //! sound. WAV has `0xFFFFFFFF` for its lengths. While `[streaming]` is off,
 //! `audio` gets a whole answer and `sse` is refused.
-//!
-//! Every error answer is in the OpenAI shape, with a fixed message
-//! ([`error`](crate::error)), and a request whose body or model is wrong
-//! gets its error before any provider is called: a body that is not JSON,
-//! not an object or sent with another `Content-Type`, and a field that is
-//! missing, of the wrong type or out of range, get 400 `invalid_request`
-//! naming the field; a body over `max_request_bytes` gets 413
-//! `input_too_large`.
 
 mod body;
 mod fields;

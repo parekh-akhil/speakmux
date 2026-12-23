@@ -1,6 +1,6 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: proposed, 2026-12-23. No code is written. The choices marked **(owner)** wait for the owner.
+Status: accepted, 2026-12-23. The owner took every suggested answer. Part 1 is built.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
 client while it is still being made, and a live microphone or call is transcribed while the person
@@ -224,8 +224,10 @@ the reason, and the other way.
 - **`[streaming]` settings:** `enabled` (true), `idle_timeout_ms`, `max_sessions` (20 live sessions at
   once), `max_session_seconds` (600 until Part 8, then 3,600), `client_idle_seconds` (60 with no audio
   from the client). With `enabled = false` the gateway behaves as today.
-- **Health and `latency` routing.** A stream counts as answered at its first sound; a break after that
-  counts as a failure of the target. Times to first sound are kept apart from times of whole answers,
+- **Health and `latency` routing.** Health hears of a stream when it is over: as answered when it ended
+  well or the client left, and as a failure of the target when it broke. (Changed while building: an
+  answer counted at the first sound would clear the count of failures each time, so a target that
+  always breaks would never be set aside.) Times to first sound are kept apart from times of whole answers,
   so the two are never compared.
 - **Usage row.** One row per stream or live session, written at the end: seconds or characters,
   `streamed`, `first_ms`, and an outcome, with two new ones: `stream_broken` (the provider failed

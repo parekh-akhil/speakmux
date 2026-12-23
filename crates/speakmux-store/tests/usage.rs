@@ -2,7 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_store::Store;
-use speakmux_store::usage::{Attempt, Entry, Filter, MAX_PAGE, OK, Request};
+use speakmux_store::usage::{
+    Attempt, CLIENT_CLOSED, Entry, Filter, MAX_PAGE, OK, Request, STREAM_BROKEN,
+};
 
 fn fresh() -> (tempfile::TempDir, Store) {
     let folder = tempfile::tempdir().unwrap();
@@ -465,4 +467,48 @@ fn removing_old_requests_removes_their_calls() {
     store.prune_usage(2_000).unwrap();
 
     assert!(store.due_calls(10_000, 50).unwrap().is_empty());
+}
+
+/// A streamed answer keeps how it was made and its first sound, which is the
+/// time the mean takes; a client that left is no failure, a break is one.
+#[test]
+fn streamed_answers_are_kept_and_counted_by_their_first_sound() {
+    let (_folder, store) = fresh();
+    let streamed = |at: u64, outcome: &str| {
+        let mut entry = answered(at);
+        entry.request.outcome = outcome.to_owned();
+        entry.request.latency_ms = 9_000;
+        entry.request.streamed = Some("pieces".to_owned());
+        entry.request.first_ms = Some(300);
+        entry
+    };
+    let mut whole = answered(4);
+    whole.request.latency_ms = 900;
+    let entries = [
+        streamed(1, OK),
+        streamed(2, CLIENT_CLOSED),
+        streamed(3, STREAM_BROKEN),
+        whole,
+    ];
+    store.record(&entries).unwrap();
+
+    let total = store.usage(0, 10, 0).unwrap().total;
+    assert_eq!((total.requests, total.failures), (4, 1));
+    assert_eq!(total.mean_latency_ms, (3 * 300 + 900) / 4);
+    let of = |answered: bool| {
+        let filter = Filter {
+            from: 0,
+            to: 10,
+            answered: Some(answered),
+            ..Filter::default()
+        };
+        let rows = store.activity(&filter, None, 10).unwrap();
+        rows.into_iter()
+            .map(|row| row.request.at)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(of(true), [4, 2, 1]);
+    assert_eq!(of(false), [3]);
+    let kept = store.requests_between(0, 2).unwrap();
+    assert_eq!(kept[0].request, entries[0].request);
 }

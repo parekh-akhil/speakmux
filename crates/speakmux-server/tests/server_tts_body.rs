@@ -65,7 +65,7 @@ async fn a_field_missing_of_the_wrong_type_or_out_of_range_names_itself() {
         ("response_format", json!("aac"), "unsupported_format"),
         ("language", json!(true), "invalid_request"),
         ("instructions", json!(1), "invalid_request"),
-        ("stream_format", json!("sse"), "invalid_request"),
+        ("stream_format", json!("zq"), "invalid_request"),
     ];
 
     for (field, value, code) in cases {

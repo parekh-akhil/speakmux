@@ -180,7 +180,7 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 | `speed` | No | Not sent | A number from 0.25 to 4.0. Passed to the provider |
 | `instructions` | No | Not sent | How to speak the text. Passed to a target that takes instructions. Another target speaks without them, and the answer says so in `X-Speakmux-Ignored` |
 | `language` | No | Found from the script of `input`, else `default_language` of the chain | The language of the text. A field of speakmux, not of OpenAI. It also chooses the voice of an alias, and the chain: when the chain you name has another for this language in its [`languages`](configuration.md#a-chain-for-each-language-chainsnamelanguages), that one runs the request. A target whose model lists its languages and not this one is refused with `unsupported_language`, and the chain moves on; a model with no list is called (`enforce` of `[language]` turns the check off). It is handed to the provider's adapter. No adapter today has a place for it in its requests, so none sends it, and the answer says so in `X-Speakmux-Ignored` when you sent one |
-| `stream_format` | No | `audio` | Only `audio`. `sse` gets 400 |
+| `stream_format` | No | Not sent: the whole audio | `audio` or `sse`: the speech [as it is made](#streamed-speech) |
 
 - The voice is the provider's own name, not OpenAI's: `alloy` works only where the provider has an
   `alloy`, or where the configuration has a voice alias of that name. An alias stands for a voice of
@@ -290,6 +290,57 @@ speech.write_to_file("speech.wav")
 The answer is the audio itself. It is sent when all of it is there, not while the provider speaks.
 Audio that came from one call is passed on as the provider sent it. The WAV files of Groq do not say
 their length, and [some tools do not read such a file](providers/groq.md#output-format).
+
+### Streamed speech
+
+With `stream_format` the answer starts at the first sound and goes on while the speech is made.
+
+| `stream_format` | The answer |
+| --- | --- |
+| `audio` | The audio itself, with the `Content-Type` of its format and no `Content-Length` |
+| `sse` | Server-sent events, as `text/event-stream`, in the shape of the OpenAI API |
+
+The events are lines `data: ` with a JSON object, and an empty line after each:
+
+```text
+data: {"type":"speech.audio.delta","audio":"UklGRv////9XQVZF..."}
+
+data: {"type":"speech.audio.done","usage":{"input_tokens":7,"output_tokens":50,"total_tokens":57}}
+```
+
+- `audio` is a part of the file in base64. The parts, decoded and put one after the other, are the
+  file. `usage` is `null` when the provider counts no tokens.
+- **What streams.** `X-Speakmux-Streamed` says how the audio comes. `provider`: the provider sends it
+  while it makes it. `pieces`: the provider gives finished audio, so a short text comes at once when it
+  is ready, and a text over the target's limit comes one piece after the other. Today every provider
+  gives `pieces`; [PROVIDERS.md](../PROVIDERS.md) has the state of `stream` for each.
+- **Fallback** works until the first sound. After it the answer stays with its provider, since another
+  would start the text again in another voice.
+- **When the provider fails part-way**, the speech ends there. As `audio`, the connection closes without
+  the end of the body, and your HTTP library reports an incomplete answer. As `sse`, the last event is
+  `{"type":"error","error":{...}}` with the error object of [every other error](#errors). The OpenAI
+  SDK raises it as an error.
+- **WAV** has `0xFFFFFFFF` in place of its two lengths, because they are not known at the start. Players
+  play to the end. A program that reads the lengths must take the end of the answer instead.
+- A text over the target's limit can be streamed as `wav` or `pcm`, as without streaming.
+- An error before the first sound is an ordinary error answer.
+
+`[streaming]` in [configuration.md](configuration.md#streaming) has the switch and the longest silence.
+While it is off, `audio` gets the whole audio as one answer, and `sse` gets 400.
+
+With the OpenAI Python SDK, playing or saving the audio as it comes:
+
+```python
+with client.audio.speech.with_streaming_response.create(
+    model="speak",
+    voice="narrator",
+    input="A long text, spoken from its first sentence on.",
+    response_format="pcm",
+    stream_format="audio",
+) as speech:
+    for piece in speech.iter_bytes():
+        ...
+```
 
 ## `GET /v1/models`
 
@@ -405,7 +456,8 @@ bare 431. Such an answer has no body and none of these headers, and is not in th
 | `X-Speakmux-Attempts` | Every answer | Every target that was tried, in order, as `provider/model` with `ok` or the [code](#errors) of its failure. Empty when none was tried |
 | `X-Speakmux-Provider` | An answer from a provider | The provider entry that answered |
 | `X-Speakmux-Model` | An answer from a provider | Its model |
-| `X-Speakmux-Latency-Ms` | An answer from a provider | How long the call that answered took, in milliseconds. For text in pieces, the sum of the pieces |
+| `X-Speakmux-Latency-Ms` | An answer from a provider | How long the call that answered took, in milliseconds. For text in pieces, the sum of the pieces. For streamed speech, the time to the first sound |
+| `X-Speakmux-Streamed` | Streamed speech | `provider` when the provider sends the audio while it makes it, `pieces` when it gives finished audio |
 | `X-Speakmux-Language` | Every answer, also an error, to a request whose chain was chosen and whose language is known | The language of the request: as you sent it, or as the configuration writes the one that was found or is the default. Absent when the `language` you sent does not have the form of a language code |
 | `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, separated by commas: `instructions`, then `language`. `language` is named only when you sent it. Absent when there are none |
 | `Retry-After` | 429 and 503 | The seconds until a key that is out of quota is tried again. Absent when the gateway does not know |
@@ -699,8 +751,9 @@ This was checked with version 3.69.1 of the SDK.
 
 ## What is not supported
 
-- **Streaming.** A transcript and speech come as one answer. There are no server-sent events, no
-  WebSocket and no realtime API. `stream` in a transcription request is ignored.
+- **Streaming of transcripts.** A transcript comes as one answer. There is no WebSocket and no
+  realtime API, and `stream` in a transcription request is ignored. Speech can be
+  [streamed](#streamed-speech).
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.
