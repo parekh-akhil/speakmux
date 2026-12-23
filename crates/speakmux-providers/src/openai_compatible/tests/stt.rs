@@ -3,12 +3,12 @@
 use bytes::Bytes;
 use serde_json::json;
 use speakmux_core::speech::{
-    AudioFormat, AudioInput, ErrorKind, Segment, SttDetail, SttProvider, SttRequest, Word,
+    AudioFormat, AudioInput, ErrorKind, Segment, SttDetail, SttProvider, SttRequest, Tokens, Word,
 };
 use speakmux_core::testkit::{replay, test_context};
 
 use super::super::{OpenAiCompatible, VendorOptions};
-use super::{WAV, answer, holds, json_answer, pairs, provider, stt_request};
+use super::{WAV, answer, holds, json_answer, pairs, provider, provider_with, stt_request};
 
 #[tokio::test]
 async fn text_detail_sends_the_file_the_model_and_the_json_format() {
@@ -398,6 +398,153 @@ async fn timings_that_were_asked_for_and_cannot_be_read_are_an_invalid_response(
             );
             assert_eq!(error.status(), Some(200));
             assert!(!error.to_string().contains("private-words"), "{error}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_vendor_that_takes_a_list_gets_the_language_as_languages() {
+    let server = replay(&json_answer(200, &json!({ "text": "hello there" }))).await;
+    let options = VendorOptions {
+        language_as_list: true,
+        ..VendorOptions::default()
+    };
+    let request = SttRequest {
+        language: Some("hi".into()),
+        ..stt_request()
+    };
+
+    provider_with(&server, options)
+        .transcribe(request)
+        .await
+        .unwrap();
+
+    let mut fields = server.last_request().unwrap().fields();
+    fields.sort();
+    assert_eq!(
+        fields,
+        pairs(&[
+            ("languages[]", "hi"),
+            ("model", "whisper-test"),
+            ("response_format", "json"),
+        ])
+    );
+}
+
+#[tokio::test]
+async fn the_first_language_found_is_the_transcripts_language() {
+    let cases = [
+        (json!([{ "code": "fr" }, { "code": "en" }]), Some("fr")),
+        (json!([{ "code": " hi " }]), Some("hi")),
+        (json!([]), None),
+        (json!([{ "code": "" }]), None),
+        (json!([{ "name": "French" }]), None),
+        (json!("fr"), None),
+        (json!(null), None),
+    ];
+    for (languages, expected) in cases {
+        let body = json!({ "text": "Bonjour", "languages": languages });
+        let server = replay(&json_answer(200, &body)).await;
+
+        let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+        assert_eq!(transcript.language.as_deref(), expected, "{languages}");
+    }
+}
+
+#[tokio::test]
+async fn a_language_field_comes_before_the_languages_found() {
+    let body = json!({ "text": "Bonjour", "language": "french",
+                       "languages": [{ "code": "fr" }] });
+    let server = replay(&json_answer(200, &body)).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(transcript.language.as_deref(), Some("french"));
+}
+
+#[tokio::test]
+async fn usage_in_tokens_gives_the_tokens_billed() {
+    let detailed = json!({ "type": "tokens", "input_tokens": 14, "output_tokens": 45,
+                           "total_tokens": 59,
+                           "input_token_details": { "text_tokens": 4, "audio_tokens": 10 } });
+    let plain = json!({ "type": "tokens", "input_tokens": 14, "output_tokens": 45,
+                        "total_tokens": 59 });
+    let cases = [
+        (
+            detailed,
+            Tokens {
+                audio_in: 10,
+                text_in: 4,
+                audio_out: 0,
+                text_out: 45,
+            },
+        ),
+        (
+            plain,
+            Tokens {
+                audio_in: 14,
+                text_in: 0,
+                audio_out: 0,
+                text_out: 45,
+            },
+        ),
+    ];
+    for (usage, expected) in cases {
+        let body = json!({ "text": "hello", "usage": usage });
+        let server = replay(&json_answer(200, &body)).await;
+
+        let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+        assert_eq!(transcript.tokens, Some(expected), "{usage}");
+        assert_eq!(transcript.duration_seconds, None);
+    }
+}
+
+#[tokio::test]
+async fn usage_in_seconds_is_the_duration_when_the_answer_gives_none() {
+    let usage = json!({ "type": "duration", "seconds": 7 });
+    let server = replay(&json_answer(
+        200,
+        &json!({ "text": "hello", "usage": usage }),
+    ))
+    .await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(transcript.duration_seconds, Some(7.0));
+    assert_eq!(transcript.tokens, None);
+
+    let both = json!({ "text": "hello", "duration": 6.5, "usage": usage });
+    let server = replay(&json_answer(200, &both)).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(transcript.duration_seconds, Some(6.5));
+}
+
+#[tokio::test]
+async fn usage_in_another_shape_costs_nothing() {
+    let shapes = [
+        json!({ "type": "tokens", "input_tokens": "many" }),
+        json!({ "type": "duration", "seconds": -1 }),
+        json!({ "type": "minutes", "minutes": 1 }),
+        json!("free"),
+    ];
+    for detail in [SttDetail::Text, SttDetail::Segments] {
+        for usage in &shapes {
+            let body = json!({ "text": "hello", "segments": [], "usage": usage });
+            let server = replay(&json_answer(200, &body)).await;
+            let request = SttRequest {
+                detail,
+                ..stt_request()
+            };
+
+            let transcript = provider(&server).transcribe(request).await.unwrap();
+
+            assert_eq!(transcript.text, "hello", "{detail:?} {usage}");
+            assert_eq!(transcript.tokens, None);
+            assert_eq!(transcript.duration_seconds, None);
         }
     }
 }
