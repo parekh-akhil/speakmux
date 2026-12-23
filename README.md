@@ -10,8 +10,9 @@ changing configuration, not code.
 
 > **Status: early development.** The gateway runs from source and routes requests to
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
-> [Gemini](docs/providers/gemini.md) and [Gnani](docs/providers/gnani.md). Groq, Deepgram and
-> Gemini have been checked against the providers themselves; Gnani has not yet.
+> [Gemini](docs/providers/gemini.md) and [Gnani](docs/providers/gnani.md), and each has passed live
+> tests against the provider itself. Gnani's recordings and its run through the gateway are still to
+> come.
 > There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
@@ -146,17 +147,20 @@ What works today:
   speak found from its script (Hindi and Gujarati by default, eight more scripts to choose from); a
   model refused for a language it does not list; and a chain that hands a language to another chain.
   See [docs/configuration.md](docs/configuration.md#voices-and-languages).
-- **One provider, [Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and
-  word timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
-  2026-12-15, called with the OpenAI Python SDK.
-- **Two more providers, run live**: [Deepgram](docs/providers/deepgram.md) (Nova-3 and Aura-2) and
-  [Gemini](docs/providers/gemini.md) (its transcription and speech models), each with an adapter of
-  its own. Both passed their live tests on 2026-12-20, and the test suite replays the answers
-  recorded then; [scripts/e2e](scripts/e2e/README.md) has the run through the gateway.
-- **[Gnani](docs/providers/gnani.md), built and not yet run live**: Prisma for transcription and
-  Timbre for speech, in ten Indian languages, priced in rupees. It is tested against answers written
-  from Gnani's documentation, and through the gateway with a fallback from Groq. Its capabilities stay
-  `planned` until a run against Gnani itself, except those it refuses before sending.
+- **Four providers**, each called live with a real key:
+  - **[Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and word
+    timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
+    2026-12-15, called with the OpenAI Python SDK.
+  - **[Deepgram](docs/providers/deepgram.md)** (Nova-3 and Aura-2) and
+    **[Gemini](docs/providers/gemini.md)** (its transcription and speech models), each with an
+    adapter of its own. Both passed their live tests and a run through the gateway on 2026-12-20, and
+    the test suite replays the answers recorded in the live tests.
+  - **[Gnani](docs/providers/gnani.md)**: Prisma for transcription and Timbre for speech, in ten
+    Indian languages, priced in rupees. Its 15 live tests passed on 2026-12-21. Their recordings are
+    not in the repository yet and no run through the gateway is recorded, so the capabilities it
+    serves are still `planned`, and the test suite uses answers written from Gnani's documentation.
+
+  [scripts/e2e](scripts/e2e/README.md) has the run through the gateway for each of them.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
@@ -178,10 +182,9 @@ What does not exist yet:
 
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
-- Speech in Hindi or Gujarati that has been heard. Gemini's speech models list both languages, and
-  the gateway sends such text to them, but no run against Gemini has checked the result yet. Groq's
-  speech models list English and Arabic, so they refuse such text with `unsupported_language`. Aura-2
-  of Deepgram has no voice for either.
+- Speech in Hindi or Gujarati from every provider. Gemini and Gnani speak both. Groq's speech models
+  list English and Arabic, so they refuse such text with `unsupported_language`. Aura-2 of Deepgram
+  has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
 - Streaming, outbound proxies and pass-through of provider-native APIs.
@@ -190,6 +193,10 @@ What does not exist yet:
 
 What is not verified:
 
+- How speech in Hindi and Gujarati sounds. Gemini, on 2026-12-20, and Gnani, on 2026-12-21, answered
+  a short sentence in each language with audio. The checks looked at whether audio came back, and for
+  Gemini at its format and length, not at what it says. No record shows that a person listened to it
+  or that it was transcribed back.
 - Long text beyond one short check. On 2026-12-16 an English text of 240 characters was spoken by Groq
   in two pieces, and the joined audio, transcribed back, matched the text word for word. Longer texts
   and other languages have not been compared.

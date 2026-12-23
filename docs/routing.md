@@ -280,7 +280,8 @@ The first target answers with status 401.
    another 10 minutes.
 
 The state of a target can be read from a chain: available, or cooling down until a time, with the
-cause (quota, rejected key, or failures in a row). A dashboard that shows it is not built yet.
+cause (quota, rejected key, or failures in a row). **Health check** on the web page shows which
+services rest and when each is back.
 
 ### Every target is cooling down
 

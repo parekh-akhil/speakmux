@@ -9,11 +9,13 @@ The base URL is `https://api.vachana.ai`. It is fixed: an entry of the kind
 `gnani` refuses a `base_url`.
 
 The adapter is built from Gnani's documentation at <https://docs.gnani.ai>,
-read on 2026-12-21, and tested against answers written from the shapes those
-pages give. It has not yet been checked against Gnani itself: every
-capability it serves stays planned in [PROVIDERS.md](../../PROVIDERS.md)
-until the live tests have run and their recordings are replayed. See
-[Run the live tests](#run-the-live-tests).
+read on 2026-12-21, and was checked against Gnani itself the same day: all 15
+live tests passed. The recordings of that run are not in the repository yet,
+so the test suite still uses answers written from the shapes Gnani's pages
+give, and no run through a gateway in front of Gnani is recorded. So the
+capabilities it serves stay planned in [PROVIDERS.md](../../PROVIDERS.md):
+`partial` needs a test that replays a recording, and `done` needs the gateway
+run too. See [What the live run checked](#what-the-live-run-checked).
 
 ## Get a key
 
@@ -226,6 +228,35 @@ Gnani's documented 429 and says so in its note. It is written by the same
 command with `SPEAKMUX_RECORD=1`.
 
 Read every file under `recordings/` before you commit it.
+
+### What the live run checked
+
+The live tests ran on 2026-12-21 and all 15 passed:
+
+| What | Checked with |
+| --- | --- |
+| Transcription | `prisma-v3.0`, the English clip |
+| Language hint | `prisma-v3.0`, the English, Hindi and Gujarati clips; `prisma-v2.5`, the English clip |
+| Language found | `prisma-v3.0`, the same three clips with no language |
+| Prompt | `prisma-v3.0`, `en-names.wav` with one key term; whether it improves the spelling was not measured |
+| Clip over 30 seconds | Gnani's refusal is read as `input_too_large` |
+| Speech | `timbre-v3.0` with `Avinash` in English, Hindi and Gujarati; `timbre-v2.5` with `Falak` in English |
+| Voices | Each of the 34 voices of `timbre-v3.0` spoke; of `timbre-v2.5` only `Falak` was called |
+| Speed | 1.2 on `timbre-v3.0` |
+| Formats | WAV, PCM at 24000 Hz, MP3 and Opus on `timbre-v3.0` |
+| Errors | A key Gnani does not know, and a model it does not have |
+| Key test | A key that works and one that does not |
+
+The speech tests check that audio came back, and for WAV that it is a WAV
+file. They do not judge how it sounds, and the transcription tests do not
+measure accuracy.
+
+Still open:
+
+- The recordings of the run are not committed, so no test replays an answer
+  of Gnani.
+- No run of [scripts/e2e](../../scripts/e2e/README.md) through a gateway in
+  front of Gnani is recorded.
 
 ## Terms
 

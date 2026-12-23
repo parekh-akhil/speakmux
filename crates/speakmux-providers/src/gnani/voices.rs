@@ -22,7 +22,7 @@ pub(super) const LANGUAGES: [&str; 10] = [
 /// changelog of 2026-10-14 also says 34; its voices page lists only the first
 /// 13, with genders: Avinash, Shubham, Prakash, Devansh, Yashraj and Harshad
 /// are male, Shivani, Lakshmi, Kalpana, Chetana, Vasudha, Riyaa and Tarika
-/// female. The live run speaks with each.
+/// female. The live run of 2026-12-21 spoke with each.
 const TIMBRE_3_VOICES: [&str; 34] = [
     "Avinash",
     "Shivani",

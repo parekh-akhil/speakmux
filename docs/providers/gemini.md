@@ -58,10 +58,18 @@ Limits were read from Google's pages on 2026-12-18. They were not measured.
 | `gemini-3.8-flash-tts` | Text to speech | No limit on the text stated |
 | `gemini-3.8-flash-lite-tts` | Text to speech | No limit on the text stated |
 
-**Prices are not given here.** Google prices speech per million audio tokens,
-and its pricing page, read on 2026-12-18, does not list these three models.
-Check the pricing page on the day you use them, and again before you move a
-key to a paid project.
+The paid tier's prices, in dollars per million tokens, are from Google's
+[pricing page](https://aistudio.google.com/docs/pricing), read on 2026-12-21:
+
+| Model | Read | Written | From 2027-01-01 |
+| --- | --- | --- | --- |
+| `gemini-3.5-transcribe` | $2.00, audio | $12.00, text | No change listed |
+| `gemini-3.8-flash-tts` | $0.50, text | $9.00, audio | $1.00 and $18.00 |
+| `gemini-3.8-flash-lite-tts` | $0.50, text | $6.00, audio | $1.00 and $12.00 |
+
+The free tier costs nothing. The gateway's estimates use these prices, so they
+are too high for a key on the free tier. Check the pricing page before you move
+a key to a paid project.
 
 Google's audio page gives 20 MB per request, and its file input page 100 MB
 per payload. speakmux takes the smaller. A clip goes in the JSON body in
