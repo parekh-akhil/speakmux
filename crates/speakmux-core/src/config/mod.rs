@@ -1,6 +1,6 @@
 //! The gateway's configuration file, `config.toml`: the provider entries, the
 //! chains, the routing sections, `[voices]` and `[language]`, and the
-//! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`,
+//! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`, `[streaming]`,
 //! `[admin]`, `[store]`, `[usage]`, `[prices]` and `[billing]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
@@ -64,7 +64,7 @@ pub use routing::{
 };
 pub use secret::{Origin, ProcessEnv, SecretRef, SecretSource, is_variable_name};
 pub use secrets::{SECRETS_FILE, SecretsError, SecretsFile, WithSecrets, last_four};
-pub use server::{AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig};
+pub use server::{AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig, StreamingConfig, StreamingOverride};
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
 };

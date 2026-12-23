@@ -28,7 +28,7 @@ use super::fallback::FallbackRule;
 use super::health::{Cause, HealthTracker, State};
 use super::limits::Limits;
 use super::retry::RetryPolicy;
-use super::select::Selector;
+use super::select::Selectors;
 use super::target::TargetId;
 use crate::config::{ChainConfig, ChainKind, Config, Effective, MAX_MILLIS, TargetRef};
 use crate::speech::{SttProvider, TtsProvider, Voice};
@@ -88,7 +88,7 @@ pub(super) struct Written<P> {
     /// The target as the step writes it.
     pub(super) target: TargetRef,
     /// The order among the credentials: the provider entry's strategy.
-    pub(super) selector: Selector,
+    pub(super) selectors: Selectors,
     /// The target of each credential, in the order of the entry's list.
     pub(super) ids: Vec<TargetId>,
     /// The provider of each credential, at the same places as `ids`.
@@ -105,7 +105,7 @@ pub(super) struct Step<P> {
     /// The time the step may take, never more than the chain's deadline.
     pub(super) deadline: Duration,
     /// The order among the written targets: the step's strategy.
-    pub(super) selector: Selector,
+    pub(super) selectors: Selectors,
     /// One name for each written target, for the step's selector: the
     /// written target with its first credential.
     pub(super) keys: Vec<TargetId>,
@@ -149,7 +149,7 @@ pub(super) enum Steps {
 ///
 /// For the step's `latency` strategy the time of a written target is the
 /// average over the calls of all its credentials (see
-/// [`Selector`]). Each written target of each step has a round robin and
+/// [`Selector`](super::select::Selector)). Each written target of each step has a round robin and
 /// latencies of its own for its credentials: the same provider entry
 /// written in two steps, or with two models, is not spread as one.
 ///
@@ -185,7 +185,7 @@ pub struct Chain {
     pub(super) steps: Steps,
     pub(super) retry: RetryPolicy,
     pub(super) fallback: FallbackRule,
-    pub(super) health: HealthTracker,
+    pub(super) health: Arc<HealthTracker>,
     pub(super) settings: Arc<GatewaySettings>,
 }
 
@@ -270,7 +270,7 @@ impl Chain {
             steps,
             retry: RetryPolicy::new(&effective.retry),
             fallback: FallbackRule::new(&effective.fallback),
-            health: HealthTracker::new(&effective.health),
+            health: Arc::new(HealthTracker::new(&effective.health)),
             settings,
         })
     }

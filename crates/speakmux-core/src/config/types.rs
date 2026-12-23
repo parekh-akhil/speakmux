@@ -10,7 +10,7 @@ use super::names::is_model;
 use super::{
     AdminConfig, ByLanguage, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig,
     HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
-    SecretRef, ServerConfig, StoreConfig, UsageConfig, VoicesConfig,
+    SecretRef, ServerConfig, StoreConfig, StreamingConfig, UsageConfig, VoicesConfig,
 };
 use super::{BillingConfig, PricesConfig};
 
@@ -34,6 +34,8 @@ pub struct Config {
     pub server: ServerConfig,
     /// `[chunking]`.
     pub chunking: ChunkingConfig,
+    /// `[streaming]`.
+    pub streaming: StreamingConfig,
     /// `[admin]`.
     pub admin: AdminConfig,
     /// `[store]`.

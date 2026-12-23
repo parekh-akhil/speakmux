@@ -16,6 +16,7 @@ use crate::routing::chain::{Chain, Step};
 use crate::routing::fallback::Outcome;
 use crate::routing::health::State;
 use crate::routing::pick::{Pick, Unit, written};
+use crate::routing::select::Timing;
 use crate::routing::time::Jitter;
 use crate::routing::trace::{Attempt, ChainError, Routed};
 use crate::speech::{ErrorKind, ProviderError};
@@ -131,7 +132,7 @@ impl<'a, P, T> Run<'a, P, T> {
         step: &'a Step<P>,
         window: Window,
     ) -> Result<Option<Routed<T>>, ChainError> {
-        for unit in written(step, self.jitter) {
+        for unit in written(step, self.request.timing(), self.jitter) {
             // A written target the step has no time for is not reached: its
             // credentials are not ordered.
             if self.now >= window.end {
@@ -253,10 +254,10 @@ fn answered_time(attempts: &[Attempt]) -> Duration {
         .fold(Duration::ZERO, Duration::saturating_add)
 }
 
-/// Tells the selectors that the target of `pick` answered in `latency`.
-fn answered<P>(pick: Pick<'_, P>, latency: Duration) {
-    pick.step.selector.record(pick.key, latency);
-    pick.written.selector.record(pick.id, latency);
+/// Tells the selectors that the target of `pick` answered in `latency`, a time of `timing`.
+fn answered<P>(pick: Pick<'_, P>, timing: Timing, latency: Duration) {
+    pick.step.selectors.of(timing).record(pick.key, latency);
+    pick.written.selectors.of(timing).record(pick.id, latency);
 }
 
 /// The failure the retry policy, the fallback rule and the trace get for a

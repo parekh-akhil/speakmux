@@ -9,6 +9,7 @@ use tokio::time::Instant;
 use super::{Run, Window, answered, cut_by_the_deadline};
 use crate::routing::call::Call;
 use crate::routing::pick::Pick;
+use crate::routing::select::Timing;
 use crate::routing::trace::Attempt;
 use crate::speech::ProviderError;
 
@@ -102,7 +103,7 @@ impl<'a, P, T> Run<'a, P, T> {
     /// Records an answer of the target of `pick` to a call that began at
     /// `began` and took `latency`: told to health and the selectors at
     /// once, or, for a piece of text in pieces, kept for the end of the
-    /// text.
+    /// text. Health does not hear of the first sound of a stream here.
     fn record_answer(&mut self, pick: Pick<'a, P>, began: Instant, latency: Duration) {
         match &mut self.split {
             Some(split) => {
@@ -110,8 +111,13 @@ impl<'a, P, T> Run<'a, P, T> {
                 split.last = began;
             }
             None => {
-                self.chain.health.record_success(pick.id, began, self.now);
-                answered(pick, latency);
+                let timing = self.request.timing();
+                // Speech that has only begun may still break: it tells
+                // health itself when it is over.
+                if timing == Timing::Whole {
+                    self.chain.health.record_success(pick.id, began, self.now);
+                }
+                answered(pick, timing, latency);
             }
         }
     }
@@ -121,8 +127,11 @@ impl<'a, P, T> Run<'a, P, T> {
     pub(super) fn cut(&self, pick: Pick<'a, P>, window: Window, had: Duration, began: Instant) {
         let health = &self.chain.health;
         health.record_cut(pick.id, had, window.whole, began, self.now);
-        pick.step.selector.record_cut(pick.key, had, window.whole);
-        pick.written.selector.record_cut(pick.id, had, window.whole);
+        let timing = self.request.timing();
+        let step = pick.step.selectors.of(timing);
+        step.record_cut(pick.key, had, window.whole);
+        let written = pick.written.selectors.of(timing);
+        written.record_cut(pick.id, had, window.whole);
     }
 
     /// Tells health and the selectors that the target of `pick` failed with
@@ -139,11 +148,10 @@ impl<'a, P, T> Run<'a, P, T> {
             .health
             .record_failure(pick.id, error, began, self.now);
         let fault = error.is_providers_fault();
-        pick.step
-            .selector
-            .record_failure(pick.key, window.whole, fault);
-        pick.written
-            .selector
-            .record_failure(pick.id, window.whole, fault);
+        let timing = self.request.timing();
+        let step = pick.step.selectors.of(timing);
+        step.record_failure(pick.key, window.whole, fault);
+        let written = pick.written.selectors.of(timing);
+        written.record_failure(pick.id, window.whole, fault);
     }
 }

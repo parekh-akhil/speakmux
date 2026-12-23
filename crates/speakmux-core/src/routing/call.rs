@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use super::chain::{GatewaySettings, Written};
 use super::limits::{Limits, Spoken, check_stt, check_tts, spoken};
+use super::select::Timing;
 use super::voices::voice_for;
 use crate::config::ChunkingConfig;
 use crate::speech::{
@@ -36,6 +37,11 @@ pub(super) trait Request<P, T>: Send + Sync {
         target: &Written<P>,
         settings: &'r GatewaySettings,
     ) -> Result<Ready<'r, P, T>, ProviderError>;
+
+    /// What the time of an answer to the request is measured to.
+    fn timing(&self) -> Timing {
+        Timing::Whole
+    }
 }
 
 /// A request that passed the check of one written target, shared by the
@@ -91,14 +97,15 @@ impl Call<Arc<dyn SttProvider>, Transcript> for Clip<'_> {
 /// A text-to-speech request.
 pub(super) struct Synthesize(pub(super) TtsRequest);
 
-impl Request<Arc<dyn TtsProvider>, Speech> for Synthesize {
-    /// The voice for the target is found first and checked in its place
+impl Synthesize {
+    /// The voice for `target`, when the request passes the check of what the
+    /// target accepts. The voice is found first and checked in its place
     /// among the checks, as the target's voice and not as the request's.
-    fn for_target<'r>(
+    pub(super) fn voice_for<'r>(
         &'r self,
         target: &Written<Arc<dyn TtsProvider>>,
         settings: &'r GatewaySettings,
-    ) -> Result<Ready<'r, Arc<dyn TtsProvider>, Speech>, ProviderError> {
+    ) -> Result<&'r str, ProviderError> {
         let request = &self.0;
         let found = voice_for(
             &settings.voices,
@@ -106,18 +113,27 @@ impl Request<Arc<dyn TtsProvider>, Speech> for Synthesize {
             &target.target,
             request.language.as_deref(),
         );
-        let voice = check_tts(
+        check_tts(
             &target.limits,
             request,
             found,
             Some(&target.voices),
             &settings.chunking,
             &settings.language,
-        )?;
+        )
+    }
+}
+
+impl Request<Arc<dyn TtsProvider>, Speech> for Synthesize {
+    fn for_target<'r>(
+        &'r self,
+        target: &Written<Arc<dyn TtsProvider>>,
+        settings: &'r GatewaySettings,
+    ) -> Result<Ready<'r, Arc<dyn TtsProvider>, Speech>, ProviderError> {
         Ok(Arc::new(Utterance {
-            request,
-            voice,
-            text: &request.input,
+            request: &self.0,
+            voice: self.voice_for(target, settings)?,
+            text: &self.0.input,
         }))
     }
 }

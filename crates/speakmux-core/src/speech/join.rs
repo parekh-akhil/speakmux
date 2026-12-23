@@ -8,7 +8,7 @@ use super::wav::{self, Layout, PCM};
 use super::{AudioFormat, ErrorKind, ProviderError, Speech, Tokens, TtsField};
 
 /// The length of the header [`join`] writes before the samples of a WAV file.
-const WAV_HEADER: usize = 44;
+pub(super) const WAV_HEADER: usize = 44;
 
 /// The bytes of a `fmt ` chunk's content for integer PCM.
 const FORMAT_LENGTH: u32 = 16;
@@ -18,14 +18,14 @@ const FORMAT_LENGTH: u32 = 16;
 const RIFF_OVERHEAD: u32 = 36;
 
 /// Bytes in one frame of [`AudioFormat::Pcm16`]: one 16-bit sample.
-const PCM16_FRAME: usize = 2;
+pub(super) const PCM16_FRAME: usize = 2;
 
 const NO_PIECES: &str = "there is no audio to join";
-const MIXED: &str = "the pieces of audio differ in format";
-const NOT_JOINABLE: &str = "audio in this format cannot be joined";
-const UNREADABLE: &str = "a piece of WAV audio has a header that cannot be read";
-const NOT_PCM: &str = "a piece of WAV audio is not integer PCM";
-const DIFFERENT_LAYOUT: &str = "the pieces of audio differ in sample rate, channels or sample size";
+pub(super) const MIXED: &str = "the pieces of audio differ in format";
+pub(super) const NOT_JOINABLE: &str = "audio in this format cannot be joined";
+pub(super) const UNREADABLE: &str = "a piece of WAV audio has a header that cannot be read";
+pub(super) const NOT_PCM: &str = "a piece of WAV audio is not integer PCM";
+pub(super) const DIFFERENT_LAYOUT: &str = "the pieces of audio differ in sample rate, channels or sample size";
 const NO_FRAMES: &str = "a piece of WAV audio holds no whole frame of samples";
 const TOO_LONG: &str = "the joined audio is too long for a WAV file";
 const TOO_WIDE: &str = "the audio layout is too wide to write as WAV";
@@ -90,7 +90,7 @@ pub fn join(pieces: &[Speech]) -> Result<Speech, ProviderError> {
     }
 }
 
-fn invalid(message: &'static str) -> ProviderError {
+pub(super) fn invalid(message: &'static str) -> ProviderError {
     ProviderError::new(ErrorKind::InvalidResponse, message)
 }
 
@@ -181,6 +181,18 @@ fn header(layout: Layout, data_len: usize) -> Result<Vec<u8>, &'static str> {
         .checked_add(data % 2)
         .and_then(|padded| padded.checked_add(RIFF_OVERHEAD))
         .ok_or(TOO_LONG)?;
+    header_with(layout, riff, data)
+}
+
+/// The header of a WAV file whose length is not known yet: as [`header`]
+/// writes it, with `0xFFFFFFFF` for both lengths. Decoders then play every
+/// byte that follows.
+pub(super) fn open_header(layout: Layout) -> Result<Vec<u8>, &'static str> {
+    header_with(layout, u32::MAX, u32::MAX)
+}
+
+/// A header with `riff` and `data` as its lengths, or [`TOO_WIDE`].
+fn header_with(layout: Layout, riff: u32, data: u32) -> Result<Vec<u8>, &'static str> {
     let frame = u16::try_from(layout.frame_bytes()).map_err(|_| TOO_WIDE)?;
     let byte_rate = layout
         .sample_rate

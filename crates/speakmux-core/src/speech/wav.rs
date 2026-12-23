@@ -158,6 +158,17 @@ fn parse_format(body: &[u8]) -> Option<(Layout, bool)> {
 }
 
 impl Wav {
+    /// Where the content of the first `data` chunk starts.
+    pub(super) fn data_start(&self) -> usize {
+        self.data_start
+    }
+
+    /// The length the first `data` chunk gives, or `None` when it says that
+    /// it is not known.
+    pub(super) fn data_length(&self) -> Option<usize> {
+        self.data_end.map(|end| end - self.data_start)
+    }
+
     /// The runs of `bytes`, the file this header was read from, that hold
     /// samples, each cut to whole frames.
     ///
@@ -173,8 +184,10 @@ impl Wav {
         let end = bytes.len();
         let known = self.data_end.filter(|&data_end| data_end < end);
         let runs: Option<Vec<_>> = known.and_then(|data_end| {
-            let pad = usize::from((data_end - self.data_start) % 2 == 1);
-            let later = later_data(bytes, data_end + pad)?;
+            let later = samples_after(data_end - self.data_start, &bytes[data_end..])?;
+            let later = later
+                .into_iter()
+                .map(|run| run.start + data_end..run.end + data_end);
             Some(iter::once(self.data_start..data_end).chain(later).collect())
         });
         runs.unwrap_or_else(|| iter::once(self.data_start..end).collect())
@@ -187,6 +200,13 @@ impl Wav {
         let length = run.len();
         run.start..run.end - length % self.layout.frame_bytes()
     }
+}
+
+/// The runs of `rest`, what follows a `data` chunk of `length` bytes, that
+/// hold samples, by the rule of [`Wav::sample_runs`]; `None` when `rest` is
+/// not a row of chunks, so all of it is samples.
+pub(super) fn samples_after(length: usize, rest: &[u8]) -> Option<Vec<Range<usize>>> {
+    later_data(rest, length % 2)
 }
 
 /// The contents of the `data` chunks in a row of chunks from `start` to the

@@ -1,4 +1,5 @@
-//! The gateway's own settings: `[server]`, `[server.auth]` and `[chunking]`.
+//! The gateway's own settings: `[server]`, `[server.auth]`, `[chunking]`
+//! and `[streaming]`.
 //!
 //! They hold for the whole gateway; a chain has no table of them. The
 //! defaults are in the `Default` implementation of each type and nowhere
@@ -234,6 +235,30 @@ section! {
         /// target, at that target's `max_chars`, is refused for that target
         /// with `input_too_large` before any call. Default 32.
         max_pieces: u32 = 32,
+    }
+}
+
+section! {
+    /// `[streaming]`: speech that is sent on to the client while it is made.
+    StreamingConfig,
+    /// The fields of `[streaming]` that the file sets.
+    StreamingOverride {
+        /// Whether a speech request may ask for it with `stream_format`.
+        /// With `false`, `"audio"` gets a whole answer and `"sse"` is
+        /// refused. Default `true`.
+        enabled: bool = true,
+        /// The longest wait for the next piece of audio from a provider
+        /// after the first, in milliseconds; the first has the deadline of
+        /// its step. Speech that waits longer is broken off. Default 15000.
+        idle_timeout_ms: u64 = 15_000,
+    }
+}
+
+impl StreamingConfig {
+    /// `idle_timeout_ms` as a [`Duration`].
+    #[must_use]
+    pub fn idle_timeout(&self) -> Duration {
+        Duration::from_millis(self.idle_timeout_ms)
     }
 }
 

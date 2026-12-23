@@ -61,6 +61,7 @@ pub(super) struct RawConfig {
     pub latency: RawLatency,
     pub server: RawServer,
     pub chunking: RawChunking,
+    pub streaming: RawStreaming,
     pub admin: RawAdmin,
     pub store: RawStore,
     pub usage: RawUsage,
@@ -193,6 +194,14 @@ pub(super) struct RawAuth {
 pub(super) struct RawChunking {
     pub enabled: Option<bool>,
     pub max_pieces: Option<Spanned<Whole>>,
+}
+
+/// `[streaming]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawStreaming {
+    pub enabled: Option<bool>,
+    pub idle_timeout_ms: Option<Spanned<Whole>>,
 }
 
 /// `[admin]`.

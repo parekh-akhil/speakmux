@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use super::{ChainBuildError, Provider, Providers, Step, Written};
 use crate::config::{ChainConfig, ChainKind, LatencyConfig, StepConfig, TargetRef};
-use crate::routing::select::Selector;
+use crate::routing::select::Selectors;
 use crate::routing::target::{TargetId, expand};
 
 /// What building the steps of one chain needs.
@@ -47,7 +47,7 @@ impl Build<'_> {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Step {
             deadline: step.deadline_or(self.config).min(self.longest),
-            selector: Selector::new(step.strategy, self.latency),
+            selectors: Selectors::new(step.strategy, self.latency),
             keys: step
                 .targets
                 .iter()
@@ -91,7 +91,7 @@ impl Build<'_> {
         };
         Ok(Written {
             target: target.clone(),
-            selector: Selector::new(entry.strategy, self.latency),
+            selectors: Selectors::new(entry.strategy, self.latency),
             ids: expand(target, providers.len()),
             providers,
             limits: self.providers.limits(&target.provider, &target.model, kind),
