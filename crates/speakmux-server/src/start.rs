@@ -10,7 +10,8 @@ use speakmux_core::config::{
     Config, ConfigError, ConfigErrorKind, Position, SecretSource, ServerConfig, load,
 };
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
-use speakmux_providers::registry::{direct_models, targets};
+use speakmux_providers::check::{WRONG_SIDE, file_problems};
+use speakmux_providers::registry::{self, direct_models, targets};
 use tokio::net::TcpListener;
 
 use crate::admin::Admin;
@@ -58,9 +59,10 @@ pub struct Checked {
 ///
 /// Returns [`ServeError::Refused`] with one line per problem, each printed
 /// as `check-config` prints it: what [`load`] refuses; a gateway key or a
-/// credential whose variable is not set; a provider entry the registry
-/// cannot build or a model it does not serve. A message names a variable,
-/// never its value. Authentication on with no key in the file is refused
+/// credential whose variable is not set; a chain target whose provider's
+/// kind has no side of the chain's kind (an `openai` entry in a speech
+/// chain); a provider entry the registry cannot build or a model it does
+/// not serve. A message names a variable, never its value. Authentication on with no key in the file is refused
 /// by [`Checked::ready`] when the state has no admin API, whose store keeps
 /// the access keys of apps.
 pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, ServeError> {
@@ -72,6 +74,16 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         .partition(|error| error.kind == ConfigErrorKind::NoKeys);
     if !serving.is_empty() {
         return Err(refused_config(serving));
+    }
+    let wrong_side: Vec<String> = file_problems(&config, text, &registry::sides)
+        .into_iter()
+        .filter(|problem| problem.code == WRONG_SIDE)
+        .map(|problem| problem.printed(name))
+        .collect();
+    if !wrong_side.is_empty() {
+        return Err(ServeError::Refused {
+            problems: wrong_side,
+        });
     }
     let providers = targets(&config, env)
         .map_err(|errors| refused(name, errors))?

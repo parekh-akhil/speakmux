@@ -1,7 +1,7 @@
 //! Gateways whose entries are served by the adapters of the registry, each
 //! pointed at a local server instead of its provider, and the checks that
 //! nothing secret leaves such a gateway. Shared by the end-to-end tests of
-//! Deepgram, Gemini and Gnani.
+//! Deepgram, Gemini, Gnani and OpenAI.
 //!
 //! Each test of those files captures the log, even when it does not read
 //! it: a test that logs with no subscriber of its own while another test of
@@ -18,7 +18,7 @@ use serde_json::Value;
 use speakmux_core::config::Strategy;
 use speakmux_core::routing::chain::{Provider, Providers};
 use speakmux_core::speech::{Credential, ProviderContext, SttProvider, TtsProvider, http_client};
-use speakmux_providers::{deepgram, gemini, gnani, groq};
+use speakmux_providers::{deepgram, gemini, gnani, groq, openai};
 use speakmux_server::{ConfigFile, app, check};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request};
@@ -32,6 +32,7 @@ pub const GROQ: (&str, &str) = ("ZQ_GROQ_KEY", "zq-groq-key-5150");
 pub const DEEPGRAM: (&str, &str) = ("ZQ_DEEPGRAM_KEY", "zq-deepgram-key-7a7a");
 pub const GEMINI: (&str, &str) = ("ZQ_GEMINI_KEY", "zq-gemini-key-AIza0000");
 pub const GNANI: (&str, &str) = ("ZQ_GNANI_KEY", "zq-gnani-key-6e6e");
+pub const OPENAI: (&str, &str) = ("ZQ_OPENAI_KEY", "zq-openai-key-0a0a");
 
 /// The start of every configuration: the gateway key, a port the system
 /// chooses, a body limit of 1 MiB, no retries, and an entry for each of
@@ -58,6 +59,7 @@ fn key_of(kind: &str) -> (&'static str, &'static str) {
         "deepgram" => DEEPGRAM,
         "gemini" => GEMINI,
         "gnani" => GNANI,
+        "openai" => OPENAI,
         _ => panic!("no key for {kind}"),
     }
 }
@@ -107,6 +109,16 @@ pub fn gnani_at(server: &MockServer) -> Provider {
     both(gnani::provider_at(at(server, ""), context(GNANI.1)))
 }
 
+/// OpenAI's adapter, talking to `server`: speech to text only, as the
+/// registry builds it.
+pub fn openai_at(server: &MockServer) -> Provider {
+    let adapter = openai::provider_at(at(server, "/v1"), context(OPENAI.1));
+    Provider {
+        stt: Some(Arc::new(adapter)),
+        tts: None,
+    }
+}
+
 /// A server in Groq's place: it answers a transcription as Groq answers a
 /// wrong key, and a speech request with Groq's recorded speech when
 /// `speaks`, else as Groq answers a wrong key.
@@ -135,7 +147,7 @@ pub async fn gateway(config: &str, served: Vec<(&'static str, Provider)>) -> Run
                 providers.with(entry, Strategy::Ordered, vec![provider])
             })
     };
-    let state = check(file, &env(&[GROQ, DEEPGRAM, GEMINI, GNANI]))
+    let state = check(file, &env(&[GROQ, DEEPGRAM, GEMINI, GNANI, OPENAI]))
         .unwrap()
         .with_providers(local)
         .ready()
@@ -162,7 +174,7 @@ pub fn sent_header(request: &Request, name: &str) -> String {
 /// What must never leave the gateway: the gateway key, every provider key,
 /// the address of every provider server, and `more`.
 pub fn secrets(servers: &[&MockServer], more: &[&str]) -> Vec<String> {
-    let keys = [KEY, GROQ.1, DEEPGRAM.1, GEMINI.1];
+    let keys = [KEY, GROQ.1, DEEPGRAM.1, GEMINI.1, OPENAI.1];
     let addresses = servers.iter().map(|server| server.address().to_string());
     keys.iter()
         .chain(more)

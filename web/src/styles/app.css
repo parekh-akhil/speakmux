@@ -217,6 +217,10 @@
     --service: var(--sm-gnani);
     --service-soft: var(--sm-gnani-soft);
   }
+  .service-openai {
+    --service: var(--sm-openai);
+    --service-soft: var(--sm-openai-soft);
+  }
   .service-other {
     --service: var(--sm-other);
     --service-soft: var(--sm-other-soft);
