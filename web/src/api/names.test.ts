@@ -17,6 +17,8 @@ describe('service names', () => {
     expect(serviceOf('openai-backup')).toBe('openai');
     expect(serviceOf('local/whisper-small')).toBeNull();
     expect(serviceOf('openaicompat')).toBeNull();
+    expect(serviceOf('openai_compatible')).toBeNull();
+    expect(serviceOf('openai-compatible/whisper-small')).toBeNull();
   });
 
   it('shows an entry it does not know as written', () => {
