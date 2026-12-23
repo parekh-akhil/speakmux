@@ -160,7 +160,8 @@ What works today:
     not in the repository yet and no run through the gateway is recorded, so the capabilities it
     serves are still `planned`, and the test suite uses answers written from Gnani's documentation.
 
-  [scripts/e2e](scripts/e2e/README.md) has the run through the gateway for each of them.
+  [scripts/e2e](scripts/e2e/README.md) has the scripts for a run through the gateway. Groq, Deepgram
+  and Gemini have passed theirs; Gnani's is still to be made or recorded.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
