@@ -187,8 +187,8 @@ A `voice` that is no alias is the provider's own voice and is passed on as writt
 lists its voices and does not have it refuses the request, and so does a target that an alias has no
 voice for. A chain then moves on to the next target.
 
-Clients authenticate with gateway API keys (`Authorization: Bearer`). Today the keys are environment
-variables named in `config.toml`. Keys created in the dashboard and stored hashed come with it.
+Clients authenticate with gateway API keys (`Authorization: Bearer`): environment variables named in
+`config.toml`, or access keys made on the web page, one per app, which the store keeps as a hash.
 
 ### 5.2 Provider traits
 
@@ -254,14 +254,16 @@ Confidence is therefore an optional field of the STT result, never compared acro
   `[chunking]`). `speakmux serve` runs the gateway from the file. Anything the loader does not
   understand is an error with its file, line and column; nothing is ignored.
   `speakmux check-config` checks a file and prints what it will do.
-  [configuration.md](configuration.md) lists every field. Not built: proxies, reloading the file
-  while the gateway runs (a change needs a restart), and the dashboard.
+  [configuration.md](configuration.md) lists every field. The web page changes services, keys and
+  routes in the file, and reloads a file changed by hand, without a restart; `[admin]`, `[store]` and
+  part of `[server]` take effect at the next start. Not built: proxies.
 - A secret is referenced as `env:NAME` and is never written in `config.toml`. A provider entry
   needs at least one such reference today, so a provider without a key (a local engine) cannot be
-  configured until the local-engine milestone. A `secrets.toml` with owner-only permissions is
-  planned with the dashboard and is not built. Secrets are never written to logs or returned by
-  the admin API after entry. **(call)**
-- A SQLite file holds the usage log and saved playground runs. Not built.
+  configured until the local-engine milestone. A key pasted on the web page goes to a `secrets.toml`
+  with owner-only permissions and is referenced as `secret:NAME`. Secrets are never written to logs
+  or returned by the admin API after entry. **(call)**
+- A SQLite file holds the usage log, the admin password's hash, the sessions and the access keys.
+  Saved playground runs are not built.
 - The server binds `127.0.0.1` by default, and needs a gateway key on any address that is not a
   loopback address. The dashboard needs an admin password set on first run.
   **(call)**
@@ -405,11 +407,11 @@ provider documents. Such a recording says so in its `note`.
 A capability is marked `done` only after both of these pass against the real provider (decided
 by the owner): a smoke test (one live call per capability through the adapter) and an end-to-end
 test (the same call through the running gateway: public API, chain, usage log, and the
-playground). Until the usage log and the playground are built, the end-to-end test covers the public
-API and a chain. When they exist, it is run again, with them, for the capabilities that are already
-`done`. Passing recorded-response tests alone leaves it at `partial`. The manifest records
-the date of the last passing live run in two places, both named `live_verified`: on a
-capability, where a `done` capability backed by a test or a live test must have it, and on each
+playground). `scripts/e2e/openai_sdk.py` covers the public API and a chain, and
+`scripts/e2e/dashboard.py` the playground and the usage log. No run of the second is recorded for the
+capabilities that are `done` today, so it is still to be made for them. Passing recorded-response
+tests alone leaves it at `partial`. The manifest records the date of the last passing live run in two
+places, both named `live_verified`: on a capability, where a `done` capability backed by a test or a live test must have it, and on each
 model, as the date of that model's last passing live call. A model without the date is listed
 as untested.
 
@@ -504,7 +506,8 @@ The implementation plan should be written per milestone; each ends with CI green
 5. (Joined into milestone 4.)
 6. The remaining cloud adapters, and the other vendors that use the OpenAI-compatible adapter.
    Started with stage 6a: Gnani, and the prices left from milestone 5 (prices in tokens and
-   rupees, on set days, with minimums and prompt add-ons, and the rating on Speak).
+   rupees, on set days, with minimums and prompt add-ons, and the rating on Speak). Gnani's live
+   tests passed on 2026-12-21; their recordings and the run through the gateway are still to come.
    [Plan](plans/2026-12-21-m6a-gnani-and-prices.md),
    [decision record 0010](adr/0010-gnani-and-prices.md).
 7. Local engines and the model download manager.

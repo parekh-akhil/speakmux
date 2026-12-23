@@ -3,8 +3,8 @@
 //! instead of Gnani, beside a `groq` entry whose server answers as Groq
 //! answers a wrong key, or speaks. A client calls the gateway over HTTP.
 //!
-//! No answer of Gnani has been recorded yet, so the local server's answers
-//! are written by hand from the shapes of Gnani's pages
+//! No recording of Gnani's answers is committed yet, so the local server's
+//! answers are written by hand from the shapes of Gnani's pages
 //! (<https://docs.gnani.ai/api/STT/speech-to-text>,
 //! <https://docs.gnani.ai/api/TTS/tts-inference> and
 //! <https://docs.gnani.ai/resources/errors>), and its audio is a WAV file of

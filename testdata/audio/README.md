@@ -31,17 +31,19 @@ The Groq tests send clips, in `crates/speakmux-providers/src/groq/tests.rs`. The
 same clips as the recorded tests. The routing test in
 `crates/speakmux-providers/tests/routing_groq.rs` sends `en-weather.wav` through a chain.
 
-The live tests of Deepgram and Gemini, in `crates/speakmux-providers/src/deepgram/tests.rs` and
-`crates/speakmux-providers/src/gemini/tests.rs`, send the clips below and `gu-weather.wav` too. Their
-answers become recordings once the live tests have run with recording on; until then no recorded test
-of these two providers sends a clip. The live script of the gateway, `scripts/e2e/openai_sdk.py`,
-sends clips of this table through the gateway to each of the three providers.
+The tests of Deepgram and Gemini, in `crates/speakmux-providers/src/deepgram/tests.rs` and
+`crates/speakmux-providers/src/gemini/tests.rs`, send the clips below and `gu-weather.wav` too, live
+and recorded. The live tests of Gnani, in `crates/speakmux-providers/src/gnani/live.rs`, send the
+weather clips and `en-names.wav`, and `en-long.wav` three times over as a clip that is too long; no
+recorded test of Gnani sends a clip until its recordings are committed. The live script of the
+gateway, `scripts/e2e/openai_sdk.py`, sends clips of this table through the gateway to each provider
+it has a run for.
 
 | File             | Used by the checks for                                             |
 | ---------------- | ------------------------------------------------------------------ |
 | `en-weather.wav` | Plain transcription, the English language hint, the error answers  |
 | `hi-weather.wav` | The Hindi language hint                                            |
-| `gu-weather.wav` | The Gujarati language hint (Deepgram and Gemini)                   |
+| `gu-weather.wav` | The Gujarati language hint (Deepgram, Gemini and Gnani)            |
 | `en-names.wav`   | The prompt                                                         |
 | `en-long.wav`    | Segment timings and word timings                                   |
 

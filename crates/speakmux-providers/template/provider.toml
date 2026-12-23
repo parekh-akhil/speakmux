@@ -27,8 +27,8 @@
 #                cap_<section>_<key> test. Record the date of the last passing
 #                live run in live_verified. A maintainer sets done, after
 #                running the live tests again and making the end-to-end run;
-#                scripts/e2e is the run for Groq. docs_page is the exception:
-#                it is done when the page exists.
+#                scripts/e2e has the runs. docs_page is the exception: it is
+#                done when the page exists.
 #
 # Rules the checker enforces (cargo xtask check-manifests):
 #   - Every key listed in a section must be present. Unknown keys are errors.
@@ -145,5 +145,6 @@ languages = ["en"]
 # price = { amount = 15.0, unit = "usd_per_million_chars", as_of = "2026-12-10", source = "https://example.com/pricing" }
 
 # Price units: usd_per_audio_hour and inr_per_audio_hour for stt;
-# usd_per_million_chars and inr_per_million_chars for tts. An amount is a
-# finite number of zero or more.
+# usd_per_million_chars and inr_per_million_chars for tts;
+# usd_per_million_tokens for both, with a tokens table in place of amount (see
+# the gemini manifest). An amount is a finite number of zero or more.

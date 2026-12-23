@@ -250,8 +250,8 @@ pub(super) fn documented_quota() -> Recording {
 }
 
 /// What the adapter refuses before sending anything, which needs no
-/// recording. The capabilities checked against recordings are added after
-/// the owner's recording run.
+/// recording. The capabilities checked against recordings are added once the
+/// recordings of the live tests are committed.
 mod conformance {
     speakmux_core::provider_conformance! {
         provider: super::super::provider_at,

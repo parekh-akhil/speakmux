@@ -7,13 +7,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-There is no release yet. The gateway runs from source and has three providers: Groq, Deepgram and
-Gemini, each checked against the provider itself. The web page has Speak, Listen, Activity, Usage,
+There is no release yet. The gateway runs from source and has four providers: Groq, Deepgram, Gemini
+and Gnani, each run live against the provider itself. The web page has Speak, Listen, Activity, Usage,
 Services, Routes, Access keys and Health check, and changes services, keys and routes without a
 restart.
 
 ### Added
 
+- The provider kind `gnani`: Prisma for speech to text and Timbre for speech, over Gnani's Vachana
+  REST API, in ten Indian languages, priced in rupees. Its 15 live tests passed on 2026-12-21; their
+  recordings are not in the repository yet and no run through the gateway is recorded, so what it
+  serves is still `planned` in `PROVIDERS.md`. See `docs/providers/gnani.md`.
 - The models each key can use. Testing a key on **Services** also reads the models the service
   lists for it, with calls that cost nothing: Groq's and an OpenAI-compatible server's list of
   models, the models of each of a Deepgram key's projects (each speech voice under its model), and
@@ -124,7 +128,7 @@ restart.
 - Both adapters are tested against answers written from the providers' documentation, and through
   the gateway end to end: chains that fall back from Groq to each of them, voice aliases and chains
   for a language, and that no key, provider message or provider address reaches an answer, a header
-  or the log. Their live tests and recording scrubbers are written and have not run yet.
+  or the log. Each has live tests and a scrubber for its recordings.
 - `scripts/e2e/openai_sdk.py --provider deepgram|gemini`, with a configuration for each in
   `scripts/e2e/`, runs the OpenAI Python SDK through the gateway against Deepgram or Gemini. Its
   README gives the steps and the number of requests each run makes.

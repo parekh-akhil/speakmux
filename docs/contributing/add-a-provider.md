@@ -23,22 +23,20 @@ wire format and code of its own.
 - One provider, Groq, built on that adapter. Its speech to text and its text
   to speech are checked against recorded and live answers, and end to end
   through the gateway.
-- Two providers with adapters of their own, Deepgram and Gemini. Each is
-  checked against answers written from the provider's documentation, and end
-  to end through the gateway. Their live tests are written and have not run
-  yet, so every capability of theirs is `planned`.
+- Three providers with adapters of their own. Deepgram and Gemini are checked
+  against recorded and live answers, and end to end through the gateway.
+  Gnani passed its live tests, but its recordings are not committed and no run
+  through the gateway is recorded, so what it serves is still `planned`.
 - The configuration file, the registry that builds providers from it, and the
   chains that route a request. See
   [docs/configuration.md](../configuration.md) and
   [docs/routing.md](../routing.md).
-
 - The gateway, `speakmux serve`, with its public API. See
   [docs/api.md](../api.md). It checks a request against the limits in a
   provider's manifest before the provider is called, and it splits text that is
   longer than a model accepts.
-
-The dashboard, the usage log and the playground do not exist yet. They come in
-later milestones.
+- The web page, with the Speak and Listen playgrounds and the usage log. See
+  [docs/dashboard.md](../dashboard.md).
 
 A provider in the registry can be run through the gateway. The best status you
 set yourself is `partial`; a maintainer sets `done`. See
@@ -537,7 +535,9 @@ or a key that is not in the lists below, is an error.
 
 The last two columns say whether `provider_conformance!` has a check for the
 capability in `cap` and in `unsupported`. A capability without a `cap` check
-stays `planned` today: it needs a check, or a feature, that is not built yet. If
+stays `planned` today: it needs a check, or a feature, that is not built yet.
+`cost_estimate` is the exception: each provider writes its own
+`cap_common_cost_estimate` test of the prices in its manifest. If
 a provider needs an `unsupported` check that does not exist, open an issue.
 
 ### Speech to text (`[stt.capabilities]`)
@@ -646,11 +646,11 @@ provider:
 2. An end-to-end run: the same call through the running gateway, covering the
    public API, the chain, the usage log and the playground.
 
-The usage log and the playground do not exist yet, so for now the run covers
-the public API and a chain. When they exist, the run is made again with them
-for the capabilities that are already `done`. [scripts/e2e](../../scripts/e2e/README.md) is the
-run for Groq. Passing recorded and live tests alone leaves a capability at
-`partial`.
+[scripts/e2e](../../scripts/e2e/README.md) has two scripts: `openai_sdk.py`
+covers the public API and a chain, with checks for each provider, and
+`dashboard.py` covers the playground and the usage log. The second is newer,
+and no run of it is recorded yet for the capabilities that are already `done`.
+Passing recorded and live tests alone leaves a capability at `partial`.
 
 A contributor does not set `done`. A maintainer runs the live tests again
 with their own account, makes the end-to-end run, and then sets `done` and
@@ -694,7 +694,7 @@ The manifest rules:
   `docs_page`. `planned` and `unsupported` do not have one.
 - A model's kind has a matching section, a model is not listed twice, and its
   price unit fits its kind (audio hours for speech to text, million
-  characters for text to speech).
+  characters for text to speech, million tokens for both).
 - Each filled-in `stt` or `tts` section has at least one model of that kind
   (`SectionWithoutModel`).
 - A model's capability override names a capability of its kind, is never
@@ -803,8 +803,9 @@ tier for speech to text or has retired a model, that side ships as
 `unsupported` with the reason in the note. Alternatively the adapter moves to
 the next release. Neither blocks v1.
 
-No provider meets the bar today. The outbound proxy and the cost estimate are
-not built, and `max_clip` and `chunking` have no conformance check yet.
+No provider meets the bar today. The outbound proxy is not built, no cost
+estimate has been compared with an invoice, and `max_clip` and `chunking` have
+no conformance check yet.
 
 ## Check your work
 
