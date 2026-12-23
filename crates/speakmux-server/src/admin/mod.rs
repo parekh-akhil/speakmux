@@ -12,13 +12,15 @@
 //!
 //! # Who may call it
 //!
-//! Every request passes the guard (module `guard`) first. Without `allow_remote` in
-//! `[admin]`, a request whose peer is not a loopback address gets 403
-//! `admin_not_local`, whatever `listen` is. A request that changes
-//! something (any method but `GET` and `HEAD`) must carry
-//! `X-Speakmux-Request: 1` and come from the gateway's own page
-//! (`Sec-Fetch-Site: same-origin`, or an `Origin` that names the host it
-//! was sent to); otherwise 403 `forbidden_origin`, and nothing changes.
+//! Every request passes the guard (module `guard`) first. Without
+//! `allow_remote` in `[admin]`, a request gets 403 `admin_not_local`,
+//! whatever `listen` is, when its peer is not a loopback address, when it
+//! carries a header that a proxy adds, or when its `Host` or its `Origin`
+//! does not name this computer. A request that changes something (any method
+//! but `GET` and `HEAD`) must carry `X-Speakmux-Request: 1` and come from the
+//! gateway's own page (`Sec-Fetch-Site: same-origin`, or an `Origin` that
+//! names the host it was sent to); otherwise 403 `forbidden_origin`, and
+//! nothing changes.
 //! Every endpoint but the session's state, setup and sign-in needs a
 //! running session: 401 `not_signed_in` otherwise. The gateway keys of
 //! `[server.auth]` play no part: the admin signs in with the admin

@@ -763,8 +763,10 @@ may change between versions.
 The [commands](commands.md) use it too, with a key of their own: see [Requests of the
 commands](#requests-of-the-commands). Every other request to it is refused unless all of these hold:
 
-- **It comes from this computer**, unless `[admin] allow_remote = true` (see
-  [`[admin]`](configuration.md#admin)): otherwise 403 `admin_not_local`.
+- **It comes from this computer**, unless `[admin] allow_remote = true`: from a loopback address, with a
+  `Host` (and an `Origin`, if it has one) that names this computer, and without a header that a proxy
+  adds, such as `X-Forwarded-For`. Otherwise 403 `admin_not_local`. [`[admin]`](configuration.md#admin)
+  has the rules, and says which proxies they do not catch.
 - **A change comes from the page itself.** A `POST` must carry `X-Speakmux-Request: 1`, and either
   `Sec-Fetch-Site: same-origin` or an `Origin` that matches `Host`: otherwise 403
   `forbidden_origin`. A form or a page of another site cannot set either.

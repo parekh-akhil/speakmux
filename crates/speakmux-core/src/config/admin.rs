@@ -19,9 +19,10 @@ pub const MAX_PATH_LENGTH: usize = 1024;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AdminConfig {
     /// Whether the admin API answers a request from another computer.
-    /// Default `false`: only a request whose peer is a loopback address is
-    /// answered. With `true` the session cookie is sent over HTTPS only, so
-    /// the gateway needs a proxy with HTTPS in front of it.
+    /// Default `false`: only a request that a program on this computer sends
+    /// to a loopback address, not through a proxy, is answered. With `true`
+    /// the session cookie is sent over HTTPS only, so the gateway needs a
+    /// proxy with HTTPS in front of it.
     pub allow_remote: bool,
 }
 

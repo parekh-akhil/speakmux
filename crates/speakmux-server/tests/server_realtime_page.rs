@@ -54,11 +54,18 @@ async fn nobody_else_opens_one_there() {
         assert_eq!(status, 401);
         assert_eq!(body["error"]["code"], "not_signed_in");
     }
-    let other = [cookie, ("origin", "http://other.example")];
-    let refused = Client::open_at(&gateway.server, PAGE, &other).await;
-    let (status, body) = refused.err().unwrap();
-    assert_eq!(status, 403);
-    assert_eq!(body["error"]["code"], "forbidden_origin");
+    // The admin API refuses a page of another site before the session is asked
+    // for; a page of another program on this computer gets that far.
+    for (origin, code) in [
+        ("http://other.example", "admin_not_local"),
+        ("http://localhost:1", "forbidden_origin"),
+    ] {
+        let other = [cookie, ("origin", origin)];
+        let refused = Client::open_at(&gateway.server, PAGE, &other).await;
+        let (status, body) = refused.err().unwrap();
+        assert_eq!(status, 403, "{origin}");
+        assert_eq!(body["error"]["code"], code, "{origin}");
+    }
     assert!(script.requests().is_empty());
 }
 
