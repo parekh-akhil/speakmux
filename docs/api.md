@@ -915,7 +915,17 @@ whatever happens. Setting a new password ends every session.
 further try from it is refused with 429 `too_many_tries` and a `Retry-After` header for 1 second,
 then 2, doubling up to 60. After 50 failures in an hour from all addresses together, every try waits
 5 seconds after the last failure. A success forgets the address's failures. The counts are in memory
-and start again with the gateway.
+and start again with the gateway. Behind a proxy every client has the proxy's address, so they share
+one count.
+
+A sign-in counts as failed from the moment its password is checked, and the count is taken back when the
+password is right. So sign-ins sent together get no more tries than sent one by one: of many at once from
+one address, five are checked and the rest get 429, even if the password is right. A client that
+disconnects before the answer has used its try. A request that tests no password, such as one with a
+body that cannot be read, counts nothing.
+
+At most two passwords are hashed at a time, and at most 16 requests are hashed or wait for their turn; one
+more gets 429 `too_many_tries` with `Retry-After: 1`, and does not count as a failure.
 
 ## Errors
 

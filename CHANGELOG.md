@@ -487,6 +487,14 @@ restart.
   invalid escape such as a lone surrogate, or a number out of range inside it no longer makes the
   body invalid.
 
+### Security
+
+- The limit on failed sign-ins and setup codes also holds for tries sent at the same time. A sign-in
+  now counts before its password is checked, and a right password takes the count back; before, tries
+  that arrived together were all checked. At most two passwords are hashed at a time and at most 16
+  requests wait for that or run, so sign-ins can no longer make the gateway's memory grow without
+  bound.
+
 ### Planned
 
 - A sponsor button (`.github/FUNDING.yml`), once the maintainer's sponsorship accounts exist.

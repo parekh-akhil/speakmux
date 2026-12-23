@@ -28,7 +28,8 @@ pub enum AdminError {
     ForbiddenOrigin,
     /// The request comes from another computer and `allow_remote` is off.
     NotLocal,
-    /// Too many failed tries; the next is taken after `retry_after` seconds.
+    /// Too many failed tries, or too many passwords under check; the next try
+    /// is taken after `retry_after` seconds.
     TooManyTries {
         /// The seconds to wait.
         retry_after: u64,

@@ -37,6 +37,7 @@ mod command;
 mod config;
 mod error;
 mod guard;
+mod hashing;
 mod local_models;
 pub mod password;
 mod proxy_settings;
