@@ -17,9 +17,19 @@ restart.
 - OpenAI as a service of its own, the kind `openai`: speech to text with `gpt-transcribe`, its
   language hint sent as a list and the language it found read back. Segments and word timings are
   refused before sending, and so is speech: OpenAI shuts its speech endpoint down on 2027-01-06.
-  Not yet run against OpenAI. See `docs/providers/openai.md`.
+  The owner stated on 2026-12-23 that its live tests have been done; the recordings are not
+  committed yet, so its capabilities stay `planned`. See `docs/providers/openai.md`.
 - The OpenAI-compatible adapter reads the `usage` of an answer: the tokens a provider billed, and
   the seconds when the answer gives no duration.
+- What Deepgram billed for each request, read from Deepgram with the key that made it 2, 10 and 30
+  minutes after the request, and shown beside the estimate on **Activity**, **Usage**, **Services**
+  and in the CSV export (`price_from`, `billed_usd`, `billed`). The key needs Deepgram's
+  `usage:read` scope. `[billing] deepgram = false` turns it off. Not yet checked against Deepgram
+  itself: see `KNOWN_ISSUES.md`. The store's tables move to version 7 at the next start, and an
+  older speakmux then refuses the file.
+- `[prices]` in `config.toml`: a price of your own for any model of a service, in place of the one
+  speakmux ships. Removing a service on **Services** removes its prices too.
+- Decision record 0011: what providers billed, and prices of the owner's own. It is accepted.
 - The gateway refuses to start with a chain whose target's service lacks the chain's side, as
   `speakmux check-config` already reported.
 - The models each key can use. Testing a key on **Services** also reads the models the service

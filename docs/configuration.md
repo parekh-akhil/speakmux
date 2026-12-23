@@ -77,7 +77,8 @@ The kinds, and where each sends its requests:
 The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
 suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
-has not been run against Gnani yet, nor the OpenAI provider against OpenAI.
+has not been run against Gnani yet. The owner stated on 2026-12-23 that OpenAI's live
+tests have been done; no answer of OpenAI is in the test suite yet.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
@@ -484,7 +485,7 @@ sites. See [decision record 0011](adr/0011-billed-costs-and-prices.md).
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `deepgram` | `true` | `true`, `false` | Whether the cost Deepgram billed for each request is read from Deepgram, with the key that made the request. It needs the usage log (`[usage]`). Each request is read 2, 10 and 30 minutes after it ended, until Deepgram has recorded it; a key that may not read usage (Deepgram's `usage:read` scope, which the Member role and above have) keeps the estimates, and **Services** says so |
+| `deepgram` | `true` | `true`, `false` | Whether the cost Deepgram billed for each request is read from Deepgram, with the key that made the request. It needs the usage log (`[usage]`). Each request is read 2, 10 and 30 minutes after it ended, until Deepgram has recorded it; a key that may not read usage (Deepgram's `usage:read` scope, which the Member role and above have) keeps the estimates, and **Services** says so. Turned off, it also stops for requests whose bill is still waited for: they keep their estimates |
 
 ### `[prices]`
 

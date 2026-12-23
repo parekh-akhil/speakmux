@@ -14,10 +14,12 @@ The kind serves **speech to text only**. A speech chain cannot name an
 
 The provider is built from OpenAI's documentation at
 <https://developers.openai.com/api/docs>, read on 2026-12-21, and tested
-against answers written from its API reference. It has not yet been checked
-against OpenAI itself: every capability it serves stays planned in
-[PROVIDERS.md](../../PROVIDERS.md) until the live tests have run and their
-recordings are replayed. See [Run the live tests](#run-the-live-tests).
+against answers written from its API reference. The project's owner stated on
+2026-12-23 that the live tests against OpenAI have been done; the day of the
+run was not given, and the recordings are not committed yet. Every capability it
+serves therefore stays planned in [PROVIDERS.md](../../PROVIDERS.md) until
+the tests replay OpenAI's own answers. See
+[Run the live tests](#run-the-live-tests).
 
 ## Get a key
 
@@ -146,7 +148,8 @@ The rate-limit answer, `error_quota`, is not provoked. It is built from the
 error shape of OpenAI's reference and says so in its note. It is written by
 the same command with `SPEAKMUX_RECORD` set to `1`.
 
-Read every file under `recordings/` before you commit it.
+Read every file under `recordings/` before you commit it. None is committed
+yet.
 
 ## Terms
 

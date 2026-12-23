@@ -18,7 +18,7 @@
 //! key is not saved and fails the test: see [`fit_to_save`].
 //!
 //! Run them one at a time, as above, and seldom: every call is billed. All
-//! of them together send about ten short clips.
+//! of them together transcribe five short clips.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::env;

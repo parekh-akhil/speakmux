@@ -12,7 +12,8 @@ changing configuration, not code.
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
 > [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
 > [OpenAI](docs/providers/openai.md). Groq, Deepgram and Gemini have been checked against the
-> providers themselves; Gnani and OpenAI have not yet.
+> providers themselves; Gnani has not yet. OpenAI's live tests are reported done, and their
+> recordings are not committed yet.
 > There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
@@ -158,17 +159,18 @@ What works today:
   Timbre for speech, in ten Indian languages, priced in rupees. It is tested against answers written
   from Gnani's documentation, and through the gateway with a fallback from Groq. Its capabilities stay
   `planned` until a run against Gnani itself, except those it refuses before sending.
-- **[OpenAI](docs/providers/openai.md), built and not yet run live**: `gpt-transcribe` for
-  transcription, through the OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its
-  speech endpoint down on 2027-01-06. It is tested against answers written from OpenAI's API
-  reference, and through the gateway with a fallback from Groq.
+- **[OpenAI](docs/providers/openai.md)**: `gpt-transcribe` for transcription, through the
+  OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its speech endpoint down on
+  2027-01-06. It is tested against answers written from OpenAI's API reference, and through the
+  gateway with a fallback from Groq. The owner stated on 2026-12-23 that its live tests have
+  been done; its capabilities stay `planned` until the recordings are committed.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
 - **A web page to try and check it**, served by the gateway at its own address behind an admin
   password: **Speak** turns text into speech and **Listen** turns a recording, a file or your
   microphone into text, each showing which service answered and what was tried first. **Activity**
-  and **Usage** show each request and what each service may have cost. **Services** and **Routes**
+  and **Usage** show each request, what each service may have cost and what Deepgram billed. **Services** and **Routes**
   add services and keys, test a key for free and reorder routes without a restart, with Undo,
   **Access keys** gives each app a key of its own that can be turned off, and **Health check** says what is wrong with the settings file in plain words and which services rest
   after failing. It works by keyboard and screen reader, in light and
