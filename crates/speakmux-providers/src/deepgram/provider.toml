@@ -62,6 +62,7 @@ id = "nova-3"
 kind = "stt"
 group = "free"
 badge = "Signup credit"
+live_verified = "2026-12-20"
 languages = [
   "ab", "ady", "af", "af-ZA", "ak", "sq", "am", "ar", "ar-AE", "ar-SA", "ar-QA", "ar-KW",
   "ar-SY", "ar-LB", "ar-PS", "ar-JO", "ar-EG", "ar-SD", "ar-TD", "ar-MA", "ar-DZ", "ar-TN",
@@ -91,6 +92,7 @@ id = "aura-2"
 kind = "tts"
 group = "free"
 badge = "Signup credit"
+live_verified = "2026-12-20"
 languages = ["en", "es", "nl", "fr", "de", "it", "ja"]
 max_chars = 2000
 # FLAC has no live test of the adapter; only the live-run script

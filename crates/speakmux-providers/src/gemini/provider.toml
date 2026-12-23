@@ -74,6 +74,7 @@ id = "gemini-3.5-transcribe"
 kind = "stt"
 group = "free"
 badge = "Free tier"
+live_verified = "2026-12-20"
 languages = [
   "af-ZA", "am-ET", "ar-EG", "hy-AM", "as-IN", "az-AZ", "be-BY", "bn-BD", "bn-IN", "bs-BA",
   "bg-BG", "rup-BG", "my-MM", "yue-Hant-HK", "ca-ES", "ceb", "km-KH", "hr-HR", "cs-CZ",
@@ -114,6 +115,7 @@ id = "gemini-3.8-flash-tts"
 kind = "tts"
 group = "free"
 badge = "Free tier"
+live_verified = "2026-12-20"
 languages = [
   "ace-Arab", "af", "ak", "am", "hy", "as", "awa", "ban", "bn", "bjn-Latn", "eu", "be", "bho",
   "bs", "bug", "bg", "yue", "ca", "ceb", "ckb", "hne", "zh-Hans", "zh-Hant", "hr", "cs", "da",
@@ -138,6 +140,7 @@ id = "gemini-3.8-flash-lite-tts"
 kind = "tts"
 group = "free"
 badge = "Free tier"
+live_verified = "2026-12-20"
 languages = [
   "ace-Arab", "af", "ak", "am", "hy", "as", "awa", "ban", "bn", "bjn-Latn", "eu", "be", "bho",
   "bs", "bug", "bg", "yue", "ca", "ceb", "ckb", "hne", "zh-Hans", "zh-Hant", "hr", "cs", "da",

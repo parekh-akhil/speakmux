@@ -36,11 +36,11 @@
 
 ## Models
 
-- deepgram · stt · nova-3 (untested)
-- deepgram · tts · aura-2 (untested)
-- gemini · stt · gemini-3.5-transcribe (untested)
-- gemini · tts · gemini-3.8-flash-tts (untested)
-- gemini · tts · gemini-3.8-flash-lite-tts (untested)
+- deepgram · stt · nova-3
+- deepgram · tts · aura-2
+- gemini · stt · gemini-3.5-transcribe
+- gemini · tts · gemini-3.8-flash-tts
+- gemini · tts · gemini-3.8-flash-lite-tts
 - gnani · stt · prisma-v3.0
 - gnani · stt · prisma-v2.5
 - gnani · tts · timbre-v3.0
