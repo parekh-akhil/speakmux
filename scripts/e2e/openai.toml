@@ -1,0 +1,27 @@
+# The gateway configuration of the end-to-end run in front of OpenAI. See
+# README.md in this folder. Run the checks with
+# `python scripts/e2e/openai_sdk.py --provider openai`.
+#
+# OpenAI serves speech to text only in speakmux, so there is no speech
+# chain here.
+
+[server]
+listen = "127.0.0.1:8471"
+
+[server.auth]
+keys = ["env:SPEAKMUX_E2E_GATEWAY_KEY"]
+
+[providers.openai]
+credentials = ["env:OPENAI_API_KEY"]
+
+# The same service with a key it rejects, to show the fallback.
+[providers.openai-rejected]
+kind = "openai"
+credentials = ["env:SPEAKMUX_E2E_REJECTED_KEY"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen.steps]]
+targets = ["openai-rejected/gpt-transcribe", "openai/gpt-transcribe"]

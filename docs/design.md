@@ -347,7 +347,7 @@ How the page is built, signed in to and tested is decided in
 | Adapter | STT | TTS | Group |
 |---|---|---|---|
 | Local (sherpa-onnx) | yes | yes | Free |
-| OpenAI-compatible (OpenAI, Groq, Together, OpenRouter, Mistral, self-hosted) | yes | yes | Free (Groq) / Paid |
+| OpenAI-compatible (OpenAI, Groq, Together, OpenRouter, Mistral, self-hosted) | yes | yes (not OpenAI: its speech endpoint shuts down on 2027-01-06) | Free (Groq) / Paid |
 | Deepgram | yes | yes | Free (credit) |
 | Gemini API | yes | yes | Free |
 | Cloudflare Workers AI | yes | yes | Free |
@@ -517,6 +517,8 @@ The implementation plan should be written per milestone; each ends with CI green
    Stage 6b: what Deepgram billed for each request, and prices of the owner's own.
    [Plan](plans/2026-12-21-m6b-billed-costs.md),
    [decision record 0011](adr/0011-billed-costs-and-prices.md).
+   Stage 6c: OpenAI, speech to text with `gpt-transcribe`, and later what OpenAI billed.
+   [Plan](plans/2026-12-21-m6c-openai.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.
