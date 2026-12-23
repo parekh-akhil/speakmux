@@ -13,7 +13,7 @@
 //! | `speed` | no | A number from 0.25 to 4.0, passed on to the provider |
 //! | `language` | no | A language code: a field of the gateway, not of OpenAI. It chooses the chain that runs the request, when the chain named has one for it in its `languages`, and the voice of an alias, and it is handed to the provider's adapter. When the adapter has no place for it, the answer says so in `X-Speakmux-Ignored` |
 //! | `instructions` | no | How to speak the text, passed on to a target that takes instructions; a target that does not is not sent them, and the answer says so in `X-Speakmux-Ignored` |
-//! | `stream_format` | no | Only `audio`, which is what the answer is; `sse` is refused |
+//! | `stream_format` | no | `audio` for the audio as it is made, `sse` for it in server-sent events, as with OpenAI ([Streamed speech](#streamed-speech)); the whole audio when absent |
 //!
 //! `pcm` is 16-bit mono PCM at 24000 Hz, as with OpenAI. OpenAI's `aac` is
 //! refused with `unsupported_format`: the gateway has no AAC format. When
@@ -56,6 +56,19 @@
 //! `X-Speakmux-Ignored` ([`headers::IGNORED`]). A language the client did
 //! not send is not named there.
 //!
+//! # Streamed speech
+//!
+//! With `stream_format` the answer starts at the first sound, in the form
+//! asked for: the audio, or OpenAI's events `speech.audio.delta` and
+//! `speech.audio.done`. Until the first sound the request is routed as any
+//! other; from then on it belongs to its target, and a provider that fails
+//! breaks the answer off: the audio ends without the end of the body, the
+//! events with one of type `error`. `X-Speakmux-Streamed` says whether the
+//! provider sends the audio while making it (`provider`) or gives finished
+//! pieces (`pieces`), and `X-Speakmux-Latency-Ms` is the time to the first
+//! sound. WAV has `0xFFFFFFFF` for its lengths. While `[streaming]` is off,
+//! `audio` gets a whole answer and `sse` is refused.
+//!
 //! Every error answer is in the OpenAI shape, with a fixed message
 //! ([`error`](crate::error)), and a request whose body or model is wrong
 //! gets its error before any provider is called: a body that is not JSON,
@@ -67,26 +80,35 @@
 mod body;
 mod fields;
 
-use axum::Json;
+use std::sync::Arc;
+
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
-use axum::http::header;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::language::{Request, Source};
+use speakmux_core::routing::stream::StreamedSpeech;
 use speakmux_core::routing::time::RandomJitter;
-use speakmux_core::routing::trace::ChainError;
+use speakmux_core::routing::trace::{ChainError, Routed};
 use speakmux_core::speech::{Refusal, Speech, TtsField, TtsRequest, wav_duration};
+use speakmux_store::usage::CLIENT_CLOSED;
 
 use self::fields::Payload;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::headers;
+use crate::log::{Arrival, Line, Routing};
 use crate::routed::Route;
+use crate::streamed::StreamForm;
 use crate::usage::{Facts, note};
+use crate::{headers, streamed};
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
+
+/// The status the log keeps for a client that left before it had an answer.
+const LEFT: u16 = 499;
 
 const VOICE_NOT_OFFERED: &str =
     "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices";
@@ -102,9 +124,11 @@ const DEFAULT_LANGUAGE: &str = "the model does not support the `default_language
 /// Answers one speech request.
 pub(crate) async fn speech(
     State(state): State<AppState>,
+    Extension(arrival): Extension<Arrival>,
     body: Result<Json<Payload>, JsonRejection>,
 ) -> Response {
-    let spoken = match body::read(body, state.server().default_speech_format) {
+    let format = state.server().default_speech_format;
+    let spoken = match body::read(body, format, state.config().streaming.enabled) {
         Ok(spoken) => spoken,
         Err(error) => return error.into_response(),
     };
@@ -143,9 +167,20 @@ pub(crate) async fn speech(
         speed: spoken.speed,
         instructions: spoken.instructions,
     };
+    if let Some(form) = spoken.stream {
+        let facts = facts(language, None);
+        let waiting = Waiting::new(&state, arrival, route.untried(), facts.clone());
+        let opened = route.chain().stream(request, Arc::new(RandomJitter)).await;
+        waiting.answered();
+        let answer = match opened {
+            Ok(routed) => streamed(&route, routed, form, source),
+            Err(error) => route.failed(&error, failed(&error, source, defaulted)),
+        };
+        return note(answer, facts);
+    }
     match route.chain().synthesize(request, &RandomJitter).await {
         Ok(routed) => {
-            let ignored = sent_and_ignored(&routed.value, source);
+            let ignored = sent_and_ignored(&routed.value.ignored, source);
             let answer = headers::ignored(audio(&routed.value), &ignored);
             let seconds = wav_duration(&routed.value.audio).map(|length| length.as_secs_f64());
             let facts = Facts {
@@ -162,14 +197,80 @@ pub(crate) async fn speech(
     }
 }
 
-/// The fields the client sent that `speech` was made without. The language
-/// is the client's only when its `source` says so.
-fn sent_and_ignored(speech: &Speech, source: Option<Source>) -> Vec<TtsField> {
+/// The answer that sends the speech of `routed` on in `form` while it is
+/// made, with its headers.
+fn streamed(
+    route: &Route<'_>,
+    routed: Routed<StreamedSpeech>,
+    form: StreamForm,
+    source: Option<Source>,
+) -> Response {
+    let Routed {
+        value: speech,
+        target,
+        attempts,
+        latency,
+    } = routed;
+    let ignored = sent_and_ignored(speech.ignored(), source);
+    let how = streamed::how(&speech);
+    let answer = headers::ignored(streamed::answer(speech, form), &ignored);
+    let answer = headers::streamed(answer, how);
+    let routed = Routed {
+        value: (),
+        target,
+        attempts,
+        latency,
+    };
+    route.answered(answer, &routed)
+}
+
+/// A request for streamed speech that has no answer yet. Dropped before it
+/// has one, because its client left, it writes the line and the row of the
+/// request.
+struct Waiting<'s> {
+    state: &'s AppState,
+    arrival: Arrival,
+    line: Option<Line>,
+}
+
+impl<'s> Waiting<'s> {
+    fn new(state: &'s AppState, arrival: Arrival, routing: Routing, facts: Facts) -> Self {
+        Self {
+            state,
+            arrival,
+            line: Some(Line {
+                status: StatusCode::from_u16(LEFT).unwrap_or_default(),
+                code: None,
+                routing: Some(routing),
+                facts: Some(facts),
+                streamed: None,
+                cut_short: Some(CLIENT_CLOSED),
+            }),
+        }
+    }
+
+    /// The request has an answer: the log layer writes its line.
+    fn answered(mut self) {
+        self.line = None;
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        if let Some(line) = self.line.take() {
+            self.arrival.ended(self.state, &line);
+        }
+    }
+}
+
+/// The fields among `ignored`, those the speech was made without, that the
+/// client sent. The language is the client's only when its `source` says so.
+fn sent_and_ignored(ignored: &[TtsField], source: Option<Source>) -> Vec<TtsField> {
     let sent = |field: &TtsField| match field {
         TtsField::Language => source == Some(Source::Sent),
         TtsField::Instructions => true,
     };
-    speech.ignored.iter().copied().filter(sent).collect()
+    ignored.iter().copied().filter(sent).collect()
 }
 
 /// Whether the request ended because the gateway refused its voice.

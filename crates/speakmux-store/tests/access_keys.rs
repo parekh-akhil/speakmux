@@ -41,6 +41,8 @@ fn request(at: u64, app_key: Option<i64>, app: Option<&str>) -> Entry {
         calls: Vec::new(),
         request: Request {
             billed: None,
+            streamed: None,
+            first_ms: None,
             billed_usd: None,
             price_from: None,
             at,

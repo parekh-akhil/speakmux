@@ -25,7 +25,8 @@ pub(super) const MIXED: &str = "the pieces of audio differ in format";
 pub(super) const NOT_JOINABLE: &str = "audio in this format cannot be joined";
 pub(super) const UNREADABLE: &str = "a piece of WAV audio has a header that cannot be read";
 pub(super) const NOT_PCM: &str = "a piece of WAV audio is not integer PCM";
-pub(super) const DIFFERENT_LAYOUT: &str = "the pieces of audio differ in sample rate, channels or sample size";
+pub(super) const DIFFERENT_LAYOUT: &str =
+    "the pieces of audio differ in sample rate, channels or sample size";
 const NO_FRAMES: &str = "a piece of WAV audio holds no whole frame of samples";
 const TOO_LONG: &str = "the joined audio is too long for a WAV file";
 const TOO_WIDE: &str = "the audio layout is too wide to write as WAV";

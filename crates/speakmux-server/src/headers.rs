@@ -1,7 +1,7 @@
 //! The headers that say how a request was routed. Every answer of the
 //! server carries the first, success or error; an answer that comes from a
-//! provider carries the last three; the second and the third are there when
-//! they apply:
+//! provider carries the last three; those between are there when they
+//! apply:
 //!
 //! - `X-Speakmux-Attempts`: every target tried, in order, each as
 //!   `provider/model` and the code of its outcome (`ok` for an answer), with
@@ -25,6 +25,11 @@
 //!   target that answered could not use and was not sent, with `, ` between
 //!   two: `instructions`, then `language`, which is named only when the
 //!   client sent it; absent when there are none.
+//! - `X-Speakmux-Streamed`, on speech that is sent on while it is made only:
+//!   `provider` when the provider sends it while making it, `pieces` when the
+//!   provider gives finished audio, for each piece of the text or for all of
+//!   it. `X-Speakmux-Latency-Ms` is then the time to the first sound, and
+//!   `X-Speakmux-Attempts` holds what was tried until then.
 //! - `X-Speakmux-Provider`, `X-Speakmux-Model` and `X-Speakmux-Latency-Ms`,
 //!   only when a provider answered: the provider entry and the model of the
 //!   target that answered, and how long it took, in whole milliseconds: the
@@ -59,6 +64,9 @@ pub const LANGUAGE: HeaderName = HeaderName::from_static("x-speakmux-language");
 
 /// The fields of a speech request the answering target did not use.
 pub const IGNORED: HeaderName = HeaderName::from_static("x-speakmux-ignored");
+
+/// How the audio of an answer that is sent on while it is made comes.
+pub const STREAMED: HeaderName = HeaderName::from_static("x-speakmux-streamed");
 
 /// The longest `X-Speakmux-Attempts` value, in bytes, the count of the
 /// attempts left out included.
@@ -105,6 +113,12 @@ pub(crate) fn ignored(mut response: Response, fields: &[TtsField]) -> Response {
         let names: Vec<&str> = fields.iter().map(|field| field.name()).collect();
         insert(response.headers_mut(), IGNORED, &names.join(", "));
     }
+    response
+}
+
+/// `response` with `X-Speakmux-Streamed` saying `how`.
+pub(crate) fn streamed(mut response: Response, how: &str) -> Response {
+    insert(response.headers_mut(), STREAMED, how);
     response
 }
 

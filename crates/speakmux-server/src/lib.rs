@@ -87,6 +87,7 @@ mod model;
 pub mod models;
 mod routed;
 mod start;
+mod streamed;
 pub mod stt;
 pub mod tts;
 pub mod usage;

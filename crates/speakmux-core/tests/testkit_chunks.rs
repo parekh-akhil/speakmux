@@ -17,10 +17,7 @@ async fn pieces_arrive_apart_and_in_order() {
         Chunk::Send(Bytes::from_static(b"two")),
     ];
     let server = ChunkServer::start(200, "audio/wav", body).await;
-    let request = http_client()
-        .unwrap()
-        .post(server.url())
-        .body("some text");
+    let request = http_client().unwrap().post(server.url()).body("some text");
 
     let mut answer = request.send().await.unwrap();
 

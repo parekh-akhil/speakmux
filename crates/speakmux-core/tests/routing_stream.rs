@@ -18,15 +18,11 @@ use speakmux_core::routing::limits::Limits;
 use speakmux_core::routing::stream::StreamedSpeech;
 use speakmux_core::routing::time::FixedJitter;
 use speakmux_core::routing::trace::{ChainError, Routed};
-use speakmux_core::speech::{
-    AudioFormat, ErrorKind, Tokens, TtsProvider, TtsRequest,
-};
+use speakmux_core::speech::{AudioFormat, ErrorKind, Tokens, TtsProvider, TtsRequest};
 use speakmux_core::testkit::{Beat, ScriptedSpeech};
 use tokio::time::Instant;
 
-const PCM: AudioFormat = AudioFormat::Pcm16 {
-    sample_rate: 8_000,
-};
+const PCM: AudioFormat = AudioFormat::Pcm16 { sample_rate: 8_000 };
 
 /// Providers named `a`, `b` and so on, each with the model `v`, which takes
 /// `max_chars`.
@@ -283,10 +279,7 @@ async fn a_later_piece_that_cannot_be_retried_breaks_the_speech_once() {
         vec![Beat::audio(b"aa")],
         vec![Beat::fail(ErrorKind::Auth)],
     ]));
-    let chain = chain(
-        vec![ordered(&["a/v"])],
-        &providers(vec![speaker], Some(10)),
-    );
+    let chain = chain(vec![ordered(&["a/v"])], &providers(vec![speaker], Some(10)));
 
     let mut routed = open(&chain, pcm("Aaaa bbbb. Cccc dddd.")).await.unwrap();
     let (audio, error) = rest(&mut routed.value).await;

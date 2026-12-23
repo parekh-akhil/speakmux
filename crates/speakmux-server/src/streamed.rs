@@ -1,0 +1,293 @@
+//! Speech sent on to the client while it is made.
+//!
+//! The answer has one of two bodies ([`StreamForm`]): the audio itself, or
+//! server-sent events in the shape of the OpenAI API, each a line `data: `
+//! with a JSON object:
+//!
+//! - `{"type": "speech.audio.delta", "audio": "<base64>"}` for each piece,
+//! - `{"type": "speech.audio.done", "usage": {...}}` once at the end, with
+//!   the tokens the provider counted, or `null` when it counts none,
+//! - `{"type": "error", "error": {...}}` in place of that when the speech
+//!   breaks off, with the error object of every other error answer.
+//!
+//! Audio that breaks off has no place for an error. The connection is then
+//! closed without the end of the body, so the client's library reports an
+//! answer that is not complete, and not a short one.
+//!
+//! A task of its own reads the speech and fills a buffer the connection
+//! empties. When the client reads slowly the buffer fills, at most
+//! [`HELD`] pieces of [`PIECE`] bytes, and the task reads no more from the
+//! provider. When the client leaves, the task drops the speech, which ends
+//! the call to the provider. At its end it says how the speech went
+//! ([`Over`]) for the log.
+
+use std::fmt;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll, ready};
+
+use axum::body::{Body, HttpBody};
+use axum::http::{HeaderValue, header};
+use axum::response::{IntoResponse, Response};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use bytes::Bytes;
+use hyper::body::Frame;
+use serde_json::{Value, json};
+use speakmux_core::routing::stream::StreamedSpeech;
+use speakmux_core::routing::trace::Attempt;
+use speakmux_core::speech::{ProviderError, Tokens};
+use speakmux_store::usage::{CLIENT_CLOSED, STREAM_BROKEN};
+use tokio::sync::{mpsc, oneshot};
+
+use crate::error::{ApiError, Code};
+use crate::log::Line;
+
+/// The most audio sent as one piece, in bytes.
+const PIECE: usize = 32 * 1_024;
+
+/// The most pieces held for a client that reads slowly: with [`PIECE`] and
+/// base64, 1 MiB.
+const HELD: usize = 24;
+
+const BROKE_OFF: &str = "the provider failed before the end of the speech, which is not complete";
+
+/// How a client wants speech sent on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StreamForm {
+    /// The audio itself.
+    Audio,
+    /// Server-sent events.
+    Events,
+}
+
+/// `X-Speakmux-Streamed` for `speech`.
+pub(crate) fn how(speech: &StreamedSpeech) -> &'static str {
+    if speech.as_made() {
+        "provider"
+    } else {
+        "pieces"
+    }
+}
+
+/// The answer that sends `speech` on in `form`, from now on.
+pub(crate) fn answer(speech: StreamedSpeech, form: StreamForm) -> Response {
+    let (sender, receiver) = mpsc::channel(HELD);
+    let (over, waiting) = oneshot::channel();
+    let content_type = match form {
+        StreamForm::Audio => speech.format().mime(),
+        StreamForm::Events => "text/event-stream; charset=utf-8",
+    };
+    tokio::spawn(send(speech, form, sender, over));
+    let mut response = Body::new(Sent {
+        receiver,
+        held_back: false,
+    })
+    .into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.extensions_mut().insert(Ending::of(waiting));
+    response
+}
+
+/// How a speech went, once it is over.
+pub(crate) struct Over {
+    how: &'static str,
+    end: End,
+    later: Vec<Attempt>,
+    seconds: Option<f64>,
+    tokens: Option<Tokens>,
+    provider_requests: Vec<String>,
+}
+
+enum End {
+    Complete,
+    Broken,
+    ClientLeft,
+}
+
+impl Over {
+    /// Adds what is known now to `line`, that of the answer, whose first
+    /// sound came after `first_ms`.
+    pub(crate) fn complete(self, line: &mut Line, first_ms: u64) {
+        line.streamed = Some((self.how, first_ms));
+        line.cut_short = match self.end {
+            End::Complete => None,
+            End::Broken => Some(STREAM_BROKEN),
+            End::ClientLeft => Some(CLIENT_CLOSED),
+        };
+        if let Some(routing) = &mut line.routing {
+            routing.attempts.extend(self.later);
+        }
+        if let Some(facts) = &mut line.facts {
+            facts.audio_seconds = self.seconds;
+            facts.tokens = self.tokens;
+            facts.provider_requests = self.provider_requests;
+        }
+    }
+}
+
+/// Where the log layer waits for the end of a speech. It is kept with the
+/// answer, whose extensions must be `Clone`; the first to ask gets it.
+#[derive(Clone)]
+pub(crate) struct Ending(Arc<Mutex<Option<oneshot::Receiver<Over>>>>);
+
+impl Ending {
+    fn of(waiting: oneshot::Receiver<Over>) -> Self {
+        Self(Arc::new(Mutex::new(Some(waiting))))
+    }
+
+    /// Waits until the speech is over.
+    pub(crate) async fn over(self) -> Option<Over> {
+        let waiting = self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()?;
+        waiting.await.ok()
+    }
+}
+
+/// Sends `speech` to `sender` until it ends or the client leaves, then says
+/// how it went.
+async fn send(
+    mut speech: StreamedSpeech,
+    form: StreamForm,
+    sender: mpsc::Sender<Result<Bytes, BrokeOff>>,
+    over: oneshot::Sender<Over>,
+) {
+    let end = tokio::select! {
+        biased;
+        () = sender.closed() => End::ClientLeft,
+        end = pieces(&mut speech, form, &sender) => end,
+    };
+    // Nobody waits only when the server stops.
+    let _ = over.send(Over {
+        how: how(&speech),
+        end,
+        later: speech.later_attempts().to_vec(),
+        seconds: speech.seconds(),
+        tokens: speech.tokens(),
+        provider_requests: speech.provider_requests().to_vec(),
+    });
+}
+
+/// Sends the pieces of `speech` and its end in `form`.
+async fn pieces(
+    speech: &mut StreamedSpeech,
+    form: StreamForm,
+    sender: &mpsc::Sender<Result<Bytes, BrokeOff>>,
+) -> End {
+    let (last, end) = loop {
+        match (speech.next().await, form) {
+            (Ok(Some(audio)), _) => {
+                if !piece(audio, form, sender).await {
+                    return End::ClientLeft;
+                }
+            }
+            (Ok(None), StreamForm::Audio) => return End::Complete,
+            (Ok(None), StreamForm::Events) => break (Ok(done(speech.tokens())), End::Complete),
+            (Err(_), StreamForm::Audio) => break (Err(BrokeOff), End::Broken),
+            (Err(error), StreamForm::Events) => break (Ok(broken(&error)), End::Broken),
+        }
+    };
+    match sender.send(last).await {
+        Ok(()) => end,
+        Err(_) => End::ClientLeft,
+    }
+}
+
+/// Sends `audio` in `form`, cut at [`PIECE`]; `false` when the client left.
+async fn piece(
+    mut audio: Bytes,
+    form: StreamForm,
+    sender: &mpsc::Sender<Result<Bytes, BrokeOff>>,
+) -> bool {
+    while !audio.is_empty() {
+        let cut = audio.split_to(audio.len().min(PIECE));
+        let sent = match form {
+            StreamForm::Audio => cut,
+            StreamForm::Events => delta(&cut),
+        };
+        if sender.send(Ok(sent)).await.is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+/// `object` as one event.
+fn event(object: &Value) -> Bytes {
+    Bytes::from(format!("data: {object}\n\n"))
+}
+
+fn delta(audio: &[u8]) -> Bytes {
+    event(&json!({ "type": "speech.audio.delta", "audio": STANDARD.encode(audio) }))
+}
+
+fn done(tokens: Option<Tokens>) -> Bytes {
+    let usage = tokens.map(|tokens| {
+        let input = tokens.text_in.saturating_add(tokens.audio_in);
+        let output = tokens.text_out.saturating_add(tokens.audio_out);
+        json!({
+            "input_tokens": input,
+            "output_tokens": output,
+            "total_tokens": input.saturating_add(output),
+        })
+    });
+    event(&json!({ "type": "speech.audio.done", "usage": usage }))
+}
+
+/// The event of a speech that `error` broke. It repeats nothing of the
+/// provider's.
+fn broken(error: &ProviderError) -> Bytes {
+    let error = ApiError::new(Code::of_kind(error.kind()), BROKE_OFF);
+    event(&json!({ "type": "error", "error": error.object() }))
+}
+
+/// Ends a body without its end, which closes the connection.
+#[derive(Debug)]
+struct BrokeOff;
+
+impl fmt::Display for BrokeOff {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the speech broke off")
+    }
+}
+
+impl std::error::Error for BrokeOff {}
+
+/// The body: what the task has sent. Dropping it tells the task that the
+/// client has left.
+struct Sent {
+    receiver: mpsc::Receiver<Result<Bytes, BrokeOff>>,
+    /// Whether the end of a broken speech was held back once.
+    held_back: bool,
+}
+
+impl HttpBody for Sent {
+    type Data = Bytes;
+    type Error = BrokeOff;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, BrokeOff>>> {
+        if self.held_back {
+            return Poll::Ready(Some(Err(BrokeOff)));
+        }
+        match ready!(self.receiver.poll_recv(context)) {
+            None => Poll::Ready(None),
+            Some(Ok(piece)) => Poll::Ready(Some(Ok(Frame::data(piece)))),
+            Some(Err(BrokeOff)) => {
+                // The connection throws away what it has not written yet
+                // when a body fails, and writes when a body has to wait. So
+                // the audio before the break gets its turn first.
+                self.held_back = true;
+                context.waker().wake_by_ref();
+                Poll::Pending
+            }
+        }
+    }
+}

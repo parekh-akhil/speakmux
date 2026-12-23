@@ -122,6 +122,11 @@ impl<'r> Route<'r> {
         self.said(answer.into_response(), &[])
     }
 
+    /// What the log keeps of the route, with nothing tried.
+    pub(crate) fn untried(&self) -> Routing {
+        routing(self.model, &self.choice, &[])
+    }
+
     /// `response` with the language of the request and what the log keeps
     /// of its route; see [`said`].
     fn said(&self, response: Response, attempts: &[Attempt]) -> Response {
@@ -134,17 +139,23 @@ impl<'r> Route<'r> {
 /// what the request was routed to: there a known language that may not be
 /// shown is [`HIDDEN_LANGUAGE`].
 fn said(model: &str, choice: &Choice<'_>, response: Response, attempts: &[Attempt]) -> Response {
+    let shown = choice.language.and_then(|language| language.shown());
+    let mut response = headers::language(response, shown);
+    log::keep(&mut response, routing(model, choice, attempts));
+    response
+}
+
+/// What the log keeps of a request that named `model` and was routed by
+/// `choice`.
+fn routing(model: &str, choice: &Choice<'_>, attempts: &[Attempt]) -> Routing {
     let known = choice.language;
     let shown = known.and_then(|language| language.shown());
-    let mut response = headers::language(response, shown);
-    let routing = Routing {
+    Routing {
         model: model.to_owned(),
         language: known.map(|_| shown.unwrap_or(HIDDEN_LANGUAGE).to_owned()),
         chain: (choice.chain != model).then(|| choice.chain.to_owned()),
         attempts: attempts.to_vec(),
-    };
-    log::keep(&mut response, routing);
-    response
+    }
 }
 
 /// The answer when the configuration names a chain, `name`, that was not

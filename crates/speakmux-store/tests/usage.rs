@@ -16,6 +16,8 @@ fn answered(at: u64) -> Entry {
         calls: Vec::new(),
         request: Request {
             billed: None,
+            streamed: None,
+            first_ms: None,
             billed_usd: None,
             price_from: None,
             at,
@@ -61,6 +63,8 @@ fn failed(at: u64) -> Entry {
         calls: Vec::new(),
         request: Request {
             billed: None,
+            streamed: None,
+            first_ms: None,
             billed_usd: None,
             price_from: None,
             at,

@@ -64,7 +64,10 @@ pub use routing::{
 };
 pub use secret::{Origin, ProcessEnv, SecretRef, SecretSource, is_variable_name};
 pub use secrets::{SECRETS_FILE, SecretsError, SecretsFile, WithSecrets, last_four};
-pub use server::{AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig, StreamingConfig, StreamingOverride};
+pub use server::{
+    AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig, StreamingConfig,
+    StreamingOverride,
+};
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
 };
