@@ -108,3 +108,22 @@ request until the one before has ended and its second is over, with a bound
 on how long a request may wait, set per provider kind. Until then, give a
 gateway that serves several clients more than one Gnani key
 (`credentials = [...]` of the entry), or put another target after Gnani.
+
+## Deepgram's bill has not been read from Deepgram itself yet
+
+**What you see.** A Deepgram request shows "not read yet" for a few minutes,
+then the cost Deepgram billed. If Deepgram's answers differ from what the
+adapter expects, the bill stays unknown after 30 minutes and Usage counts the
+estimate.
+
+**Why.** The reading follows Deepgram's documentation and the answers of its
+request log as its documentation and a published client describe them
+(`response.details.usd`, read on 2026-12-21). No live run has yet checked the
+`dg-request-id` header of a speech answer, the shape of a real answer of the
+request log, or how long Deepgram takes to record a request.
+
+**What a fix would need.** A run of the two live tests
+`live_billed_cost_of_a_transcription` and `live_billed_cost_of_speech` (see
+[docs/providers/deepgram.md](docs/providers/deepgram.md#run-the-live-tests))
+with a key that may read usage, and a change to the adapter if they fail. A
+passing run removes this entry.

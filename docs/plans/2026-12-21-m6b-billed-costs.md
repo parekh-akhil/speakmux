@@ -69,3 +69,17 @@ estimates. This stage builds on `gnani-and-dated-prices` (stage 6a).
 5. Store, admin API, the page (Activity, Usage, CSV), page and browser tests, pictures.
 6. Live tests for the owner's PC: Deepgram cost of one request, OpenAI costs of 7 days.
 7. Docs: configuration, dashboard, provider pages, design section 5.8 and 9.
+
+## Outcome: what differs from the plan
+
+- The owner chose all six suggested picks, then, on learning that speakmux has
+  no OpenAI kind, chose to read OpenAI's daily costs with an OpenAI adapter
+  instead (decision 4). This stage is Deepgram and `[prices]`.
+- The calls are kept in a table of their own, `billed_calls`, not as columns of
+  `requests`, because a text spoken in pieces makes one call per piece.
+- `[billing]` holds `deepgram` only.
+- A `[prices]` price has no `source`, and its `as_of` is required.
+- The bill is read with the provider built for the key in the state that
+  serves now, not with a key read again from the secrets file, so a test can
+  give a fake provider and a reload changes nothing for the reading.
+- Record [0011](../adr/0011-billed-costs-and-prices.md) gives the rules.
