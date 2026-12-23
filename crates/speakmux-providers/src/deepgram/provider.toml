@@ -39,7 +39,7 @@ chunking = { status = "planned", note = "The gateway splits text over max_chars,
 [common.capabilities]
 error_mapping = { status = "done", live_verified = "2026-12-20", note = "Built from Deepgram's errors page: 401 is an auth error, 402 and 429 quota, 413 too large, 400, 403 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. Passed the live test: a key Deepgram does not know got 401, and a model it does not have got 403, \"Project does not have access to the requested model\". Passed the gateway run for a rejected key: the chain went on to its next target." }
 quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none." }
-multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
+multi_credential = { status = "planned", note = "Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Deepgram with two keys is recorded." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. The multilingual price is not modelled: the gateway never asks for the multilingual model, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice." }
@@ -62,6 +62,7 @@ id = "nova-3"
 kind = "stt"
 group = "free"
 badge = "Signup credit"
+live_verified = "2026-12-20"
 languages = [
   "ab", "ady", "af", "af-ZA", "ak", "sq", "am", "ar", "ar-AE", "ar-SA", "ar-QA", "ar-KW",
   "ar-SY", "ar-LB", "ar-PS", "ar-JO", "ar-EG", "ar-SD", "ar-TD", "ar-MA", "ar-DZ", "ar-TN",
@@ -91,6 +92,7 @@ id = "aura-2"
 kind = "tts"
 group = "free"
 badge = "Signup credit"
+live_verified = "2026-12-20"
 languages = ["en", "es", "nl", "fr", "de", "it", "ja"]
 max_chars = 2000
 # FLAC has no live test of the adapter; only the live-run script

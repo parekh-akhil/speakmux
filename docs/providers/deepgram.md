@@ -31,16 +31,17 @@ see [Run the live tests](#run-the-live-tests).
 
 ## Models
 
-Prices and limits were read from Deepgram's pages on 2026-12-18. They were
-not measured. Check Deepgram's pages for current values.
+Limits were read from Deepgram's pages on 2026-12-18, the price of Nova-3 on
+2026-12-21 and that of Aura-2 on 2026-12-20. They were not measured. Check
+Deepgram's pages for current values.
 
 | Model | Kind | Price | Limit |
 | --- | --- | --- | --- |
-| `nova-3` | Speech to text | $0.0048 a minute, $0.288 an hour | 2 GB per request; 10 minutes of processing |
+| `nova-3` | Speech to text | $0.0043 a minute, $0.258 an hour | 2 GB per request; 10 minutes of processing |
 | `aura-2` | Text to speech | $0.030 per 1,000 characters | 2,000 characters per request |
 
-The Nova-3 price is for one language. Deepgram's table may give the price of
-streaming; it says pre-recorded audio costs less. Keyterm prompting costs
+The Nova-3 price is for pre-recorded audio in one language, which is what
+speakmux sends; streaming costs more. Keyterm prompting costs
 $0.0013 a minute more; see [Prompt](#prompt). Smart formatting, which speakmux
 always asks for, costs nothing extra.
 

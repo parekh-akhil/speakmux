@@ -11,7 +11,8 @@ a public issue for it.
 
 The project is in early development. The gateway runs: it serves speech to
 text and text to speech in the OpenAI format, routes requests through chains
-and has one provider. The dashboard and most providers do not exist yet.
+to several providers, and has a web page to try it and change its settings.
+Most of the planned providers and the local engines do not exist yet.
 The status section of [README.md](README.md) says what is built. Read
 [docs/design.md](docs/design.md) to see where the project is going, and the
 [decision records](docs/adr/README.md) to see why some choices were made.
@@ -406,10 +407,10 @@ capability, one status: `planned`, `partial`, `unsupported` or `done`.
   live tests again and sets `done`. The manifest then records the date of the
   last passing live run in `live_verified`.
 
-The end-to-end run covers the public API and a chain today. The usage log and
-the playground are part of it once they are built, and it is then run again for
-the capabilities that are already `done`. `docs_page` needs no run: it is
-`done` when the page exists.
+The end-to-end run has two scripts in `scripts/e2e/`: `openai_sdk.py` covers the
+public API and a chain, and `dashboard.py` the playground and the usage log. The
+second is newer, and no run of it is recorded yet for the capabilities that are
+already `done`. `docs_page` needs no run: it is `done` when the page exists.
 
 The full rules, the capability list and the release bar are in
 [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md).
