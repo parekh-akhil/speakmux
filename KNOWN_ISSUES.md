@@ -108,3 +108,53 @@ request until the one before has ended and its second is over, with a bound
 on how long a request may wait, set per provider kind. Until then, give a
 gateway that serves several clients more than one Gnani key
 (`credentials = [...]` of the entry), or put another target after Gnani.
+
+## Deepgram's bill has not been read from Deepgram itself yet
+
+**What you see.** A Deepgram request shows "not read yet" for a few minutes,
+then the cost Deepgram billed. If Deepgram's answers differ from what the
+adapter expects, the bill stays unknown after 30 minutes and Usage counts the
+estimate.
+
+**Why.** The reading follows Deepgram's documentation and the answers of its
+request log as its documentation and a published client describe them
+(`response.details.usd`, read on 2026-12-21). No live run has yet checked the
+`dg-request-id` header of a speech answer, the shape of a real answer of the
+request log, or how long Deepgram takes to record a request.
+
+**What a fix would need.** A run of the two live tests
+`live_billed_cost_of_a_transcription` and `live_billed_cost_of_speech` (see
+[docs/providers/deepgram.md](docs/providers/deepgram.md#run-the-live-tests))
+with a key that may read usage, and a change to the adapter if they fail. A
+passing run removes this entry.
+
+## OpenAI gives no timings or segments
+
+**What you see.** A transcription with `verbose_json`, with word or segment
+timings or with none, is refused by the `openai` targets with `400` and the
+code `unsupported_capability`, before OpenAI is called. In a chain the gateway
+moves on to the next target. A plain transcription works, but the language
+OpenAI found does not reach the client, because only `verbose_json` carries
+it.
+
+**Why.** `gpt-transcribe`, the one OpenAI model speakmux lists, answers in
+`json` only. OpenAI's reference says `timestamp_granularities[]` is for
+`whisper-1` only, and `whisper-1` shuts down on 2027-02-26.
+
+**What a fix would need.** OpenAI documents no timings for `gpt-transcribe`.
+Until it does, put Groq or Deepgram after OpenAI in a chain that needs them.
+
+## OpenAI has no speech
+
+**What you see.** A speech chain that names an `openai` target is refused
+when the gateway starts, and by `speakmux check-config`: the `openai` kind
+has no `tts` side.
+
+**Why.** OpenAI shuts its speech endpoint, `POST /v1/audio/speech`, and its
+three models down on 2027-01-06. The successor OpenAI names,
+`gpt-realtime-2.1-mini`, works only on its Realtime API, a WebSocket session.
+
+**What a fix would need.** An adapter for OpenAI's Realtime API that sends the
+text, asks for audio only and joins the PCM it streams back, with a check that
+the model read the text as written rather than answering it. It needs a
+WebSocket client, a new dependency.

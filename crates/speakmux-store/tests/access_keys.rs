@@ -38,7 +38,11 @@ fn made(store: &Store, name: &str, byte: u8) -> AccessKey {
 /// A request of the app whose key is `app_key`, named `app`, at `at`.
 fn request(at: u64, app_key: Option<i64>, app: Option<&str>) -> Entry {
     Entry {
+        calls: Vec::new(),
         request: Request {
+            billed: None,
+            billed_usd: None,
+            price_from: None,
             at,
             source: "app".to_owned(),
             side: "tts".to_owned(),

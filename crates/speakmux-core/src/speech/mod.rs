@@ -3,9 +3,11 @@
 //! context an adapter is built from, the constructor for the HTTP client that
 //! context holds, the helpers that split long text into pieces, join the
 //! pieces' audio and read a WAV clip's length, and the finding of a text's
-//! language from its script, and the tokens a provider counted.
+//! language from its script, the tokens a provider counted, and what a
+//! provider billed for one call.
 
 mod audio;
+mod billed;
 mod context;
 mod error;
 mod hidden;
@@ -21,6 +23,7 @@ mod tts;
 mod wav;
 
 pub use audio::{AudioFormat, AudioInput};
+pub use billed::BilledCost;
 pub use context::{Credential, ProviderContext};
 pub use error::{ErrorKind, ProviderError, Refusal};
 pub use hidden::LengthOnly;

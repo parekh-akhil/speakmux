@@ -233,6 +233,7 @@ struct Silent;
 impl TtsProvider for Silent {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from_static(b"spoken"),
             format: request.format,
             ignored: Vec::new(),

@@ -98,6 +98,9 @@ pub(crate) async fn transcriptions(
             .or_else(|| transcript.and_then(|transcript| transcript.language.clone())),
         tokens: transcript.and_then(|transcript| transcript.tokens),
         prompted,
+        provider_requests: transcript
+            .map(|transcript| transcript.provider_requests.clone())
+            .unwrap_or_default(),
     };
     let sent = upload.language.as_deref();
     let route = match Route::find(&state, &upload.model, sent, Request::Transcription) {

@@ -213,6 +213,24 @@ Deepgram's message, with the key removed, only with
 Deepgram documents no `retry-after` header for a 429 and advises waiting with
 growing pauses. When one is sent, speakmux passes its wait on.
 
+## What Deepgram billed
+
+Deepgram gives every request an id: `metadata.request_id` of a transcription,
+and the `dg-request-id` header of an answer. speakmux keeps the id with the
+request in the usage log, and reads what Deepgram billed for it with
+`GET /v1/projects/{project}/requests/{id}`, using the key that made the
+request, 2, 10 and 30 minutes after the request ended, until Deepgram has
+recorded it. The cost is `response.details.usd` of the answer. Activity and
+Usage show it in place of the estimate; see
+[decision record 0011](../adr/0011-billed-costs-and-prices.md).
+
+The key needs Deepgram's `usage:read` scope, which the Member role and above
+have; a key that may not read usage gets 403, keeps the estimates, and the
+Services page says so. `[billing] deepgram = false` turns the reading off; see
+[configuration.md](../configuration.md#billing). Deepgram keeps its request log
+for 90 days. A text spoken in pieces has one id for each piece, and its bill
+is their sum once every piece is billed.
+
 ## Not supported
 
 - Streaming, callbacks, diarization and Deepgram's audio intelligence options.
@@ -231,9 +249,12 @@ They are skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib deepgram::live -- --ignored --test-threads=1
 ```
 
-One run makes 25 requests: ten for speech to text, thirteen for speech (seven
-of them speak with the first voice of each language) and two errors, a key
-Deepgram does not know and a model it does not have. No live test asks for
+One run makes 27 requests: eleven for speech to text, fourteen for speech
+(seven of them speak with the first voice of each language) and two errors, a
+key Deepgram does not know and a model it does not have. Two of them,
+`live_billed_cost_of_a_transcription` and `live_billed_cost_of_speech`, then
+read what Deepgram billed for their request, every 20 seconds for up to ten
+minutes, with the key; the key needs `usage:read`. They save nothing. No live test asks for
 FLAC; the live-run script in [scripts/e2e](../../scripts/e2e/README.md) does. The prompt test uses key
 terms, which cost extra. To run the speech tests alone, use
 `deepgram::live::live_tts` in place of `deepgram::live`.

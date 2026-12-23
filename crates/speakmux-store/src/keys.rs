@@ -56,6 +56,10 @@ pub struct KeyNote {
     pub tested: Option<(u64, Test, Option<String>)>,
     /// The models its last test listed, when that test read a list.
     pub models: Option<KeyModels>,
+    /// Whether the provider let it read what it billed, the last time the
+    /// gateway asked: `Some(true)` when it did, `Some(false)` when it
+    /// refused; `None` when it was never asked.
+    pub reads_billing: Option<bool>,
 }
 
 /// The models a test of a key listed.
@@ -157,6 +161,20 @@ impl Store {
         Ok(())
     }
 
+    /// Notes whether the provider let `reference` read what it billed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Sqlite`] when the statement fails.
+    pub fn key_reads_billing(&self, reference: &str, reads: bool) -> Result<(), StoreError> {
+        self.connection().execute(
+            "INSERT INTO keys (reference, billing) VALUES (?1, ?2) \
+             ON CONFLICT (reference) DO UPDATE SET billing = ?2",
+            params![reference, if reads { "reads" } else { "refused" }],
+        )?;
+        Ok(())
+    }
+
     /// Forgets `reference`.
     ///
     /// # Errors
@@ -181,8 +199,8 @@ impl Store {
         let connection = self.connection();
         let found = connection
             .query_row(
-                "SELECT reference, service, added_at, tested_at, test, note, models_read_at \
-                 FROM keys WHERE reference = ?1",
+                "SELECT reference, service, added_at, tested_at, test, note, models_read_at, \
+                 billing FROM keys WHERE reference = ?1",
                 params![reference],
                 note,
             )
@@ -204,7 +222,7 @@ impl Store {
     pub fn keys(&self) -> Result<Vec<KeyNote>, StoreError> {
         let connection = self.connection();
         let mut statement = connection.prepare(
-            "SELECT reference, service, added_at, tested_at, test, note, models_read_at \
+            "SELECT reference, service, added_at, tested_at, test, note, models_read_at, billing \
              FROM keys ORDER BY reference",
         )?;
         let mut notes = statement
@@ -262,5 +280,8 @@ fn note(row: &rusqlite::Row<'_>) -> rusqlite::Result<KeyNote> {
             read_at,
             models: Vec::new(),
         }),
+        reads_billing: row
+            .get::<_, Option<String>>(7)?
+            .map(|billing| billing == "reads"),
     })
 }

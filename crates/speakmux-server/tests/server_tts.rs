@@ -316,6 +316,7 @@ impl TtsProvider for Heard {
         let format = request.format;
         self.0.lock().unwrap().push(request);
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: recorded_audio().into(),
             format,
             ignored: Vec::new(),
@@ -407,6 +408,7 @@ async fn long_text_is_spoken_in_pieces_and_joined() {
         .unwrap();
     assert!(latency >= 3 * delay.as_millis(), "{latency}");
     let piece = Speech {
+        provider_requests: Vec::new(),
         audio: recorded_audio().into(),
         format: AudioFormat::Wav,
         ignored: Vec::new(),

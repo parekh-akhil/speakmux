@@ -31,7 +31,8 @@ pub enum Change {
         /// Its one key.
         key: SecretRef,
     },
-    /// Removes the service `name`.
+    /// Removes the service `name`, and the prices `[prices]` sets for its
+    /// models: a price of a service the file does not have is refused.
     RemoveService {
         /// The service.
         name: String,
@@ -327,10 +328,9 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
         ),
         Change::RemoveService { name } => {
             let providers = section(document, "providers")?;
-            providers
-                .remove(name)
-                .map(|_| ())
-                .ok_or_else(|| no_service(name))
+            providers.remove(name).ok_or_else(|| no_service(name))?;
+            remove_prices(document, name);
+            Ok(())
         }
         Change::AddKey { service, key } => {
             let credentials = credentials(document, service)?;
@@ -699,6 +699,25 @@ fn section<'a>(document: &'a mut DocumentMut, name: &str) -> Result<&'a mut Tabl
         .get_mut(name)
         .and_then(Item::as_table_mut)
         .ok_or_else(|| EditError::new(format!("the configuration has no `[{name}]` tables")))
+}
+
+/// Removes every price `[prices]` sets for a model of `service`.
+fn remove_prices(document: &mut DocumentMut, service: &str) {
+    let Some(prices) = document.get_mut("prices").and_then(Item::as_table_like_mut) else {
+        return;
+    };
+    let of_service: Vec<String> = prices
+        .iter()
+        .map(|(key, _)| key)
+        .filter(|key| {
+            key.split_once('/')
+                .is_some_and(|(entry, _)| entry == service)
+        })
+        .map(str::to_owned)
+        .collect();
+    for key in of_service {
+        prices.remove(&key);
+    }
 }
 
 fn service_table<'a>(

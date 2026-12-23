@@ -37,6 +37,7 @@ impl SttProvider for Fake {
             return Err(ProviderError::new(ErrorKind::Auth, "zq rejected"));
         }
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text: self.name.to_owned(),
             language: None,
             duration_seconds: Some(3.0),
@@ -52,6 +53,7 @@ impl SttProvider for Fake {
 impl TtsProvider for Fake {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from_static(b"spoken"),
             format: request.format,
             ignored: Vec::new(),

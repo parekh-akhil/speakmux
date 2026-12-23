@@ -78,12 +78,12 @@ Turns a clip into text. The body is `multipart/form-data`.
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
-  for segments, alone or together with words, and Gnani refuses `verbose_json` and clips over 30
-  seconds; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  for segments, alone or together with words, Gnani refuses `verbose_json` and clips over 30
+  seconds, and OpenAI's `gpt-transcribe` refuses `verbose_json`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
   [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text),
-  [Gnani](providers/gnani.md#speech-to-text) and [Groq](providers/groq.md#speech-to-text) have the
-  details.
+  [Gnani](providers/gnani.md#speech-to-text), [Groq](providers/groq.md#speech-to-text) and
+  [OpenAI](providers/openai.md#speech-to-text) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
   ignored. A field written twice gets 400, except `timestamp_granularities[]`, which may be repeated,
@@ -544,7 +544,7 @@ changes, each an object with an `op`:
 | `op` | Fields | What it does |
 | --- | --- | --- |
 | `add_service` | `name`, `kind`, `base_url`, `display_name`, `key` | Adds a provider entry with one key, after the last one |
-| `remove_service` | `name` | Removes a provider entry |
+| `remove_service` | `name` | Removes a provider entry and the prices `[prices]` sets for its models |
 | `add_key` | `service`, `key` | Adds a key at the end of a service's `credentials`, or turns one on again |
 | `remove_key` | `service`, `key` (`env:NAME` or `secret:NAME`) | Turns a key off: it leaves `credentials`; a key of the secrets file stays there |
 | `service_display_name`, `route_display_name` | `service` or `route`, `display_name` | Sets the name the page shows, or removes it with `null` |

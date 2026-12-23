@@ -5,18 +5,26 @@
  */
 
 /** The services the page has a colour and a name for. */
-export type KnownService = 'groq' | 'gemini' | 'deepgram' | 'gnani';
+export type KnownService = 'groq' | 'gemini' | 'deepgram' | 'gnani' | 'openai';
 
 const KNOWN: Record<KnownService, string> = {
   groq: 'Groq',
   gemini: 'Gemini',
   deepgram: 'Deepgram',
   gnani: 'Gnani',
+  openai: 'OpenAI',
 };
+
+/**
+ * The kind of any server that speaks OpenAI's format, and an entry named
+ * after it: not OpenAI's own service, though the name starts with it.
+ */
+const OPENAI_FORMAT = /^openai[-_]compatible/;
 
 /** The service a provider entry or a `provider/model` belongs to, when known. */
 export function serviceOf(name: string): KnownService | null {
   const entry = (name.split('/')[0] ?? '').toLowerCase();
+  if (OPENAI_FORMAT.test(entry)) return null;
   for (const service of Object.keys(KNOWN) as KnownService[]) {
     if (entry === service || entry.startsWith(`${service}-`) || entry.startsWith(`${service}_`)) {
       return service;

@@ -10,8 +10,8 @@ use std::ops::RangeInclusive;
 use async_trait::async_trait;
 use serde::Serialize;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, TtsField, TtsProvider, TtsRequest,
-    Voice,
+    AudioFormat, BilledCost, ErrorKind, ProviderError, Refusal, Speech, TtsField, TtsProvider,
+    TtsRequest, Voice,
 };
 use url::Url;
 
@@ -85,6 +85,7 @@ impl TtsProvider for Deepgram {
             format: request.format,
             ignored,
             tokens: None,
+            provider_requests: answer.request_id.into_iter().collect(),
         })
     }
 
@@ -97,6 +98,12 @@ impl TtsProvider for Deepgram {
     /// None: the list is fixed in code.
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {
         Ok(voices::of(model))
+    }
+
+    /// What Deepgram billed for the request it numbered `request`
+    /// ([`Deepgram::billed_cost`]).
+    async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {
+        Some(Deepgram::billed_cost(self, request).await)
     }
 }
 

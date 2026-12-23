@@ -154,9 +154,9 @@ function Today() {
         </div>
         <div className="flex flex-col">
           <dt className="text-sm text-text-2">
-            <Trans>Estimated cost</Trans>
+            {total.billed > 0 ? <Trans>Cost</Trans> : <Trans>Estimated cost</Trans>}
           </dt>
-          <dd className="m-0 font-heading text-2xl font-bold">{dollars(total.cost_usd)}</dd>
+          <dd className="m-0 font-heading text-2xl font-bold">{dollars(total.spent_usd)}</dd>
         </div>
       </dl>
     </Panel>

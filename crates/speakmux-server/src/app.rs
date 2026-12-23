@@ -12,7 +12,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use speakmux_core::config::{Config, ConfigFiles, ServerConfig, is_shown_model, is_shown_name};
-use speakmux_core::routing::chain::{Chain, Direct};
+use speakmux_core::routing::chain::{Chain, Direct, Providers};
 
 use crate::admin::{self, Admin};
 use crate::auth::{Door, GatewayKeys, require_key};
@@ -56,6 +56,8 @@ struct Shared {
     usage: Option<UsageLog>,
     /// How to build the next state, when the gateway may reload.
     reload: Option<Reload>,
+    /// The built providers the chains call, by entry and credential.
+    providers: Providers,
 }
 
 /// What a state is built from besides its chains: the configuration, its
@@ -67,6 +69,7 @@ pub(crate) struct Source {
     pub admin: Option<Admin>,
     pub usage: Option<UsageLog>,
     pub reload: Option<Reload>,
+    pub providers: Providers,
 }
 
 impl AppState {
@@ -88,6 +91,7 @@ impl AppState {
             admin,
             usage,
             reload,
+            providers,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -101,7 +105,14 @@ impl AppState {
             admin,
             usage,
             reload,
+            providers,
         }))
+    }
+
+    /// The built providers the chains of this state call: what the billed
+    /// cost of a call is read with, by the same key that made it.
+    pub(crate) fn providers(&self) -> &Providers {
+        &self.0.providers
     }
 
     /// The configuration the state was built from, by which the language
@@ -218,15 +229,29 @@ impl std::fmt::Debug for AppState {
 /// each request is served by the newest state: saving settings on the web
 /// page, or reloading the file, switches to a new one without a restart.
 /// Otherwise `state` serves every request.
+///
+/// The usage log reads what providers billed with the providers of the
+/// state that serves now ([`billing`](crate::billing)).
 pub fn app(state: AppState) -> Router {
     let file = state.admin().and_then(|admin| admin.config_path().cloned());
     match (state.0.reload.clone(), file) {
         (Some(reload), Some(file)) => {
             let shown = state.config_name().to_owned();
+            let usage = state.usage().cloned();
             let live = Live::new(state, reload, ConfigFiles::at(file), shown);
+            if let Some(usage) = usage {
+                let weak = Arc::downgrade(&live);
+                usage.serve_from(Arc::new(move || weak.upgrade().map(|live| live.state())));
+            }
             Router::new().fallback_service(Switched(live))
         }
-        _ => routes(state),
+        _ => {
+            if let Some(usage) = state.usage() {
+                let weak = Arc::downgrade(&state.0);
+                usage.serve_from(Arc::new(move || weak.upgrade().map(AppState)));
+            }
+            routes(state)
+        }
     }
 }
 

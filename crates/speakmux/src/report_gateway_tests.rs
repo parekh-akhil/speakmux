@@ -68,6 +68,9 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "enabled = true",
             "retention_days = 90",
             "inr_per_usd = 92.37",
+            "[billing]",
+            "deepgram = true",
+            "[prices] (0)",
             "[voices]",
             "enabled = true",
             "aliases (0)",
@@ -137,6 +140,9 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
             "enabled = false  (default true)",
             "retention_days = 30  (default 90)",
             "inr_per_usd = 92.37",
+            "[billing]",
+            "deepgram = true",
+            "[prices] (0)",
             "[voices]",
             "enabled = true",
             "aliases (0)",
@@ -154,4 +160,30 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
          while the variables of 2 gateway keys and credentials are not set.\n"
     ));
     assert!(!report.contains(SECRET));
+}
+
+#[test]
+fn billing_off_is_marked_and_each_price_is_listed_under_its_target() {
+    let more = "[billing]\ndeepgram = false\n\n\
+                [prices.\"groq/whisper-large-v3\"]\nunit = \"usd_per_audio_hour\"\namount = 0.12\n\
+                min_billed_seconds = 10\nas_of = \"2026-12-21\"\n\n\
+                [prices.\"groq/canopylabs/orpheus-v1-english\"]\nunit = \"usd_per_million_tokens\"\n\
+                tokens = { text_in = 0.5, audio_out = 10.0 }\nas_of = \"2026-12-20\"\n";
+
+    let report = report_of(&small(more), &set(&[]));
+
+    let block = block(&report, "[server]");
+    let at = block.iter().position(|line| *line == "[billing]").unwrap();
+    assert_eq!(
+        block[at..at + 5],
+        [
+            "[billing]",
+            "deepgram = false  (default true)",
+            "[prices] (2)",
+            "\"groq/canopylabs/orpheus-v1-english\": unit = \"usd_per_million_tokens\", \
+             tokens.text_in = 0.5, tokens.audio_out = 10, as_of = \"2026-12-20\"",
+            "\"groq/whisper-large-v3\": unit = \"usd_per_audio_hour\", amount = 0.12, \
+             min_billed_seconds = 10, as_of = \"2026-12-21\"",
+        ]
+    );
 }

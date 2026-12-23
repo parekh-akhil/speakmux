@@ -6,7 +6,7 @@ The gateway passes the calls on to one provider, so a run needs that
 provider's key and uses some of its quota or credit. It is started by hand and
 never in CI.
 
-There is one run for each of four providers. Each has its gateway
+There is one run for each of five providers. Each has its gateway
 configuration in this folder and its checks:
 
 | `--provider` | Configuration | Checks | Key |
@@ -15,6 +15,7 @@ configuration in this folder and its checks:
 | `deepgram` | `deepgram.toml` | `checks_deepgram.py` | `DEEPGRAM_API_KEY` |
 | `gemini` | `gemini.toml` | `checks_gemini.py` | `GEMINI_API_KEY` |
 | `gnani` | `gnani.toml` | `checks_gnani.py` | `GNANI_API_KEY` |
+| `openai` | `openai.toml` | `checks_openai.py` | `OPENAI_API_KEY` |
 
 The script prints one line per check, `PASS` or `FAIL`, and no key. It exits
 with 0 when every check passed and with 1 otherwise. It stops at the first
@@ -118,6 +119,25 @@ key, and 8 speech requests. The 14 with your key cost well under a rupee of
 the signup credit at the prices of
 [the page about Gnani](../../docs/providers/gnani.md).
 
+### OpenAI
+
+OpenAI serves speech to text only in speakmux, so the run has no speech.
+
+- the model list, with `gpt-transcribe` and no other OpenAI model;
+- `gpt-transcribe` transcription of the English and Hindi weather clips, each
+  with its language;
+- the Hindi clip sent without a language;
+- the prompt `Priya Deshmukh, Ahmedabad`;
+- the fallback of the chain `listen`, whose first target has a key OpenAI
+  rejects;
+- segments and word timings, each refused by the gateway without a request to
+  OpenAI.
+
+One run makes 6 transcription requests to OpenAI, one of them with the
+rejected key. `gpt-transcribe` has no free tier, so the key's account needs a
+paid balance; the 5 with your key cost under one cent at the price of
+[the page about OpenAI](../../docs/providers/openai.md).
+
 ## Notes on the SDK
 
 The SDK has no `language` field for speech: the Groq run sends it with
@@ -130,10 +150,11 @@ body, and `voice=None` sends `null`, which the gateway takes as not sent.
 
 For Groq, accept the terms of both Orpheus models in the Groq console, as
 [the page about Groq](../../docs/providers/groq.md#accept-the-model-terms-first)
-says. For Deepgram, Gemini and Gnani, get a key as
+says. For Deepgram, Gemini, Gnani and OpenAI, get a key as
 [the page about Deepgram](../../docs/providers/deepgram.md#get-a-key),
-[the page about Gemini](../../docs/providers/gemini.md#get-a-key) and
-[the page about Gnani](../../docs/providers/gnani.md#get-a-key) say.
+[the page about Gemini](../../docs/providers/gemini.md#get-a-key),
+[the page about Gnani](../../docs/providers/gnani.md#get-a-key) and
+[the page about OpenAI](../../docs/providers/openai.md#get-a-key) say.
 
 Create a virtual environment outside the repository and install the SDK in it.
 Run every command on this page in the root of the repository:
@@ -151,7 +172,7 @@ On Windows, in PowerShell, the second line is
 
 | Variable | Needed by | Value |
 | --- | --- | --- |
-| `GROQ_API_KEY`, `DEEPGRAM_API_KEY`, `GEMINI_API_KEY` or `GNANI_API_KEY` | The gateway | Your key of the provider of the run |
+| `GROQ_API_KEY`, `DEEPGRAM_API_KEY`, `GEMINI_API_KEY`, `GNANI_API_KEY` or `OPENAI_API_KEY` | The gateway | Your key of the provider of the run |
 | `SPEAKMUX_E2E_REJECTED_KEY` | The gateway | Any text that is not a key of that provider, such as `not-a-real-key`. The provider must reject it |
 | `SPEAKMUX_E2E_GATEWAY_KEY` | The gateway and the script | A key you make up for this run. Both need the same value |
 | `SPEAKMUX_E2E_BASE_URL` | The script | Only when the gateway is not at `http://127.0.0.1:8471/v1`, the address every configuration of this folder sets |
@@ -168,6 +189,7 @@ cargo run -p speakmux -- serve --config scripts/e2e/gateway.toml
 cargo run -p speakmux -- serve --config scripts/e2e/deepgram.toml
 cargo run -p speakmux -- serve --config scripts/e2e/gemini.toml
 cargo run -p speakmux -- serve --config scripts/e2e/gnani.toml
+cargo run -p speakmux -- serve --config scripts/e2e/openai.toml
 ```
 
 It logs `speakmux is listening` with its address. If the port is taken, the
@@ -182,6 +204,7 @@ python scripts/e2e/openai_sdk.py
 python scripts/e2e/openai_sdk.py --provider deepgram
 python scripts/e2e/openai_sdk.py --provider gemini
 python scripts/e2e/openai_sdk.py --provider gnani --pause 1.2
+python scripts/e2e/openai_sdk.py --provider openai
 ```
 
 The script first checks that the server at the base URL is speakmux, and stops

@@ -1040,6 +1040,21 @@
             "format": "double",
             "description": "The length of the audio in seconds, when it is known."
           },
+          "billed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the reading of the service's bill stands: `waiting`, `billed`\nor `unknown`; `null` for a service that reports no bill."
+          },
+          "billed_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "What the service billed, in US dollars, once it is known."
+          },
           "characters": {
             "type": [
               "integer",
@@ -1104,6 +1119,13 @@
               "null"
             ],
             "description": "The date of the price the cost comes from."
+          },
+          "price_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whose price the cost comes from: `manifest`, the price speakmux\nships, or `settings`, one the owner set in `[prices]`."
           },
           "route": {
             "type": [
@@ -2691,6 +2713,13 @@
             "type": "boolean",
             "description": "Whether the service uses it. A key turned off on the page is listed\nuntil it is removed from the secrets file."
           },
+          "reads_billing": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the service let it read what it billed, the last time the\ngateway asked: `true` when it did, `false` when it refused, so the\nrequests it makes keep their estimates; `null` when it was never\nasked."
+          },
           "set": {
             "type": "boolean",
             "description": "Whether the gateway has its value."
@@ -3115,13 +3144,27 @@
           "characters",
           "mean_latency_ms",
           "cost_usd",
-          "unpriced"
+          "unpriced",
+          "billed_usd",
+          "billed",
+          "spent_usd"
         ],
         "properties": {
           "audio_seconds": {
             "type": "number",
             "format": "double",
             "description": "Their audio, in seconds, where known."
+          },
+          "billed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many requests have a known bill.",
+            "minimum": 0
+          },
+          "billed_usd": {
+            "type": "number",
+            "format": "double",
+            "description": "The sum of what services billed, for the requests whose bill is\nknown, in US dollars."
           },
           "characters": {
             "type": "integer",
@@ -3132,7 +3175,7 @@
           "cost_usd": {
             "type": "number",
             "format": "double",
-            "description": "The sum of the costs that are known, in US dollars."
+            "description": "The sum of the estimated costs that are known, in US dollars."
           },
           "failures": {
             "type": "integer",
@@ -3152,10 +3195,15 @@
             "description": "How many requests.",
             "minimum": 0
           },
+          "spent_usd": {
+            "type": "number",
+            "format": "double",
+            "description": "The best sum of what the requests cost, in US dollars: the bill where\nit is known, the estimate elsewhere."
+          },
           "unpriced": {
             "type": "integer",
             "format": "int64",
-            "description": "How many requests that answered have no known cost.",
+            "description": "How many requests that answered have neither an estimate nor a\nbilled cost.",
             "minimum": 0
           }
         }

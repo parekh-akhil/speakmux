@@ -333,6 +333,13 @@ set day. A provider's own token counts are used when it gives them. Rupees are c
 dollars at `inr_per_usd` of `[usage]`, which each logged request keeps
 ([decision record 0010](adr/0010-gnani-and-prices.md)).
 
+An owner may set a price of their own for any model of an entry in `[prices]`, which replaces the
+manifest's. Where a service reports what it billed through its API, the gateway reads it after the
+request with the same key and shows it beside the estimate, and sums count it in place of the
+estimate. Only Deepgram reports a bill per request; OpenAI reports costs by day, which the gateway
+does not read yet; the others show a bill only on their own sites
+([decision record 0011](adr/0011-billed-costs-and-prices.md)).
+
 How the page is built, signed in to and tested is decided in
 [decision record 0009](adr/0009-web-app-and-admin-api.md); the pages are drawn in
 [the design mockup](frontend-design/README.md).
@@ -342,7 +349,7 @@ How the page is built, signed in to and tested is decided in
 | Adapter | STT | TTS | Group |
 |---|---|---|---|
 | Local (sherpa-onnx) | yes | yes | Free |
-| OpenAI-compatible (OpenAI, Groq, Together, OpenRouter, Mistral, self-hosted) | yes | yes | Free (Groq) / Paid |
+| OpenAI-compatible (OpenAI, Groq, Together, OpenRouter, Mistral, self-hosted) | yes | yes (not OpenAI: its speech endpoint shuts down on 2027-01-06) | Free (Groq) / Paid |
 | Deepgram | yes | yes | Free (credit) |
 | Gemini API | yes | yes | Free |
 | Cloudflare Workers AI | yes | yes | Free |
@@ -510,6 +517,14 @@ The implementation plan should be written per milestone; each ends with CI green
    tests passed on 2026-12-21; their recordings and the run through the gateway are still to come.
    [Plan](plans/2026-12-21-m6a-gnani-and-prices.md),
    [decision record 0010](adr/0010-gnani-and-prices.md).
+   Stage 6b (built; its two live tests of Deepgram's bill have not run): what Deepgram billed for
+   each request, and prices of the owner's own.
+   [Plan](plans/2026-12-21-m6b-billed-costs.md),
+   [decision record 0011](adr/0011-billed-costs-and-prices.md).
+   Stage 6c: OpenAI, speech to text with `gpt-transcribe` (built; the owner stated on
+   2026-12-23 that its live tests have been done, and the recordings are not committed yet), and
+   later what OpenAI billed (not built).
+   [Plan](plans/2026-12-21-m6c-openai.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

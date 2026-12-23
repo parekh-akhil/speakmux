@@ -94,6 +94,32 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE requests ADD COLUMN cost_basis TEXT
          CHECK (cost_basis IN ('length', 'tokens', 'tokens_from_length'));
      ALTER TABLE requests ADD COLUMN inr_per_usd REAL;",
+    // 7: whose price an estimate came from, what the provider billed, and
+    // the calls whose billed cost is read from the provider: by the
+    // provider entry, the place and the reference of the key that made
+    // each, never the key. `billed_usd` is set once every call of the
+    // request is billed; `billed` says where the reading stands.
+    "ALTER TABLE requests ADD COLUMN price_from TEXT
+         CHECK (price_from IN ('manifest', 'settings'));
+     ALTER TABLE requests ADD COLUMN billed_usd REAL;
+     ALTER TABLE requests ADD COLUMN billed TEXT
+         CHECK (billed IN ('waiting', 'billed', 'unknown'));
+     CREATE TABLE billed_calls (
+         request_id INTEGER NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+         position INTEGER NOT NULL,
+         call TEXT NOT NULL,
+         side TEXT NOT NULL CHECK (side IN ('stt', 'tts')),
+         entry TEXT NOT NULL,
+         credential INTEGER NOT NULL,
+         reference TEXT NOT NULL,
+         state TEXT NOT NULL CHECK (state IN ('waiting', 'billed', 'unknown')),
+         usd REAL,
+         looks INTEGER NOT NULL,
+         next_at INTEGER,
+         PRIMARY KEY (request_id, position)
+     ) STRICT, WITHOUT ROWID;
+     CREATE INDEX billed_calls_due ON billed_calls (next_at) WHERE state = 'waiting';
+     ALTER TABLE keys ADD COLUMN billing TEXT CHECK (billing IN ('reads', 'refused'));",
 ];
 
 /// The newest version of the tables this speakmux knows.
@@ -126,4 +152,102 @@ pub(crate) fn run(connection: &Connection, path: &Path) -> Result<(), StoreError
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+    use crate::Store;
+    use crate::usage::{Call, Looked, UNKNOWN, WAITING};
+
+    /// A file at `path` as a speakmux of version `version` left it, with
+    /// `rows` in it.
+    fn old_file(path: &Path, version: usize, rows: &str) {
+        let connection = Connection::open(path).unwrap();
+        for migration in &MIGRATIONS[..version] {
+            connection.execute_batch(migration).unwrap();
+        }
+        connection.execute_batch(rows).unwrap();
+        connection
+            .pragma_update(None, "user_version", i64::try_from(version).unwrap())
+            .unwrap();
+    }
+
+    fn count(path: &Path, table: &str) -> i64 {
+        Connection::open(path)
+            .unwrap()
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn a_store_from_before_the_bills_keeps_its_rows_and_gains_them() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("speakmux.db");
+        old_file(
+            &path,
+            6,
+            "INSERT INTO admin VALUES (1, 'hash', 5);
+             INSERT INTO keys (reference, service, added_at, test, tested_at)
+                 VALUES ('env:DEEPGRAM_KEY', 'deepgram', 10, 'works', 20);
+             INSERT INTO requests (id, at, source, side, model, route, service, answered_model,
+                 outcome, status, latency_ms, audio_seconds, cost_usd, price_as_of, cost_basis)
+                 VALUES (3, 1000, 'app', 'stt', 'listen', 'listen', 'deepgram', 'nova-3',
+                 'ok', 200, 700, 60.0, 0.0043, '2026-12-20', 'length');
+             INSERT INTO attempts VALUES (3, 0, 'deepgram/nova-3', 'ok', 690, NULL);",
+        );
+
+        let store = Store::open(&path).unwrap();
+
+        assert_eq!(store.password().unwrap().as_deref(), Some("hash"));
+        let key = store.key("env:DEEPGRAM_KEY").unwrap().unwrap();
+        assert_eq!(key.service.as_deref(), Some("deepgram"));
+        assert_eq!(key.reads_billing, None);
+        let (old, attempts) = store.request(3).unwrap().unwrap();
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(old.request.cost_usd, Some(0.0043));
+        assert_eq!(old.request.price_from, None);
+        assert_eq!(old.request.billed_usd, None);
+        assert_eq!(old.request.billed, None);
+        let total = store.usage(0, 2_000, 0).unwrap().total;
+        assert_eq!((total.requests, total.billed, total.unpriced), (1, 0, 0));
+        assert!((total.spent_usd - 0.0043).abs() < 1e-12);
+        assert!(
+            store.due_calls(u64::MAX, 50).unwrap().is_empty(),
+            "a request from before has no call to read"
+        );
+
+        let mut entry = crate::usage::Entry {
+            request: old.request,
+            attempts,
+            calls: vec![Call {
+                call: "a-1".to_owned(),
+                side: "stt".to_owned(),
+                entry: "deepgram".to_owned(),
+                credential: 0,
+                reference: "env:DEEPGRAM_KEY".to_owned(),
+                first_look_at: 1_320,
+            }],
+        };
+        entry.request.at = 1_200;
+        entry.request.price_from = Some("manifest".to_owned());
+        store.record(&[entry]).unwrap();
+        let due = store.due_calls(1_320, 50).unwrap();
+        assert_eq!(due.len(), 1);
+        let id = due[0].request_id;
+        let billed = |store: &Store| store.request(id).unwrap().unwrap().0.request.billed;
+        assert_eq!(billed(&store).as_deref(), Some(WAITING));
+        store.call_looked(id, 0, Looked::Unknown).unwrap();
+        assert_eq!(billed(&store).as_deref(), Some(UNKNOWN));
+        store.key_reads_billing("env:DEEPGRAM_KEY", false).unwrap();
+        assert_eq!(count(&path, "billed_calls"), 1);
+
+        store.prune_usage(2_000).unwrap();
+
+        assert_eq!(count(&path, "requests"), 0);
+        assert_eq!(count(&path, "billed_calls"), 0, "removed with its request");
+    }
 }

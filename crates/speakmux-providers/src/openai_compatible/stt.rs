@@ -6,8 +6,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 use speakmux_core::speech::{
-    ErrorKind, KeyCheck, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Transcript,
-    Word,
+    ErrorKind, KeyCheck, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Tokens,
+    Transcript, Word,
 };
 
 use super::error::invalid_response;
@@ -108,9 +108,12 @@ impl SttProvider for OpenAiCompatible {
     ///
     /// The clip goes up as the form's `file`, named `audio.<extension>` with
     /// the format's media type, beside `model`, and `language` and `prompt`
-    /// when set. `SttDetail::Text` asks for the `json` response format and
-    /// the other two for `verbose_json`; a detail with words also asks for
-    /// the `word` and `segment` timestamp granularities. The format has no
+    /// when set; a vendor whose options set
+    /// [`language_as_list`](super::VendorOptions::language_as_list) gets the
+    /// language as `languages[]` instead. `SttDetail::Text` asks for the
+    /// `json` response format and the other two for `verbose_json`; a detail
+    /// with words also asks for the `word` and `segment` timestamp
+    /// granularities. The format has no
     /// confidence score, so `confidence` is always `None`. A segment keeps
     /// the Whisper fields the provider sent (`seek`, `tokens`, `temperature`,
     /// `avg_logprob`, `compression_ratio`, `no_speech_prob`); one that is
@@ -121,6 +124,12 @@ impl SttProvider for OpenAiCompatible {
     /// With `SttDetail::Text` only the text matters: a language, a duration,
     /// a segment list or a word list that cannot be read is left out, and the
     /// transcript is returned without it.
+    ///
+    /// An answer without `language` may name what it found as `languages`,
+    /// `[{"code": ...}]`, as `gpt-transcribe` does; the first code is the
+    /// transcript's language. An answer's `usage` gives the tokens billed,
+    /// or the seconds billed when the answer has no `duration`. Neither is
+    /// ever a reason to refuse an answer.
     ///
     /// # Errors
     ///
@@ -137,7 +146,7 @@ impl SttProvider for OpenAiCompatible {
             self.options.require(capability)?;
         }
         let detail = request.detail;
-        let form = form(request)?;
+        let form = form(request, self.options.language_as_list)?;
         let post = self.context.http.post(self.transcriptions.clone());
         let answer = self.send(post.multipart(form)).await?;
         transcript(&answer, detail)
@@ -163,8 +172,9 @@ fn needed(request: &SttRequest) -> Vec<Capability> {
     needed
 }
 
-/// The multipart form for `request`.
-fn form(request: SttRequest) -> Result<Form, ProviderError> {
+/// The multipart form for `request`. With `language_as_list` the language
+/// goes in `languages[]`, a list of one, instead of `language`.
+fn form(request: SttRequest, language_as_list: bool) -> Result<Form, ProviderError> {
     let format = request.audio.format;
     let length = request.audio.bytes.len() as u64;
     let file = Part::stream_with_length(request.audio.bytes, length)
@@ -185,7 +195,12 @@ fn form(request: SttRequest) -> Result<Form, ProviderError> {
         .text("model", request.model)
         .text("response_format", response_format);
     if let Some(language) = request.language {
-        form = form.text("language", language);
+        let field = if language_as_list {
+            "languages[]"
+        } else {
+            "language"
+        };
+        form = form.text(field, language);
     }
     if let Some(prompt) = request.prompt {
         form = form.text("prompt", prompt);
@@ -219,13 +234,16 @@ fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, Provider
     };
     let mut read = |name: &str| fields.remove(name).unwrap_or_default();
     let language: Option<String> = part(read("language"), detail, answer.status)?;
+    let found = found_language(read("languages"));
     let duration: Option<Seconds> = part(read("duration"), detail, answer.status)?;
+    let usage = Usage::read(read("usage"));
     let segments: Option<Vec<TimedText>> = part(read("segments"), detail, answer.status)?;
     let words: Option<Vec<TimedWord>> = part(read("words"), detail, answer.status)?;
     Ok(Transcript {
+        provider_requests: Vec::new(),
         text,
-        language,
-        duration_seconds: duration.map(|Seconds(seconds)| seconds),
+        language: language.or(found),
+        duration_seconds: duration.map(|Seconds(seconds)| seconds).or(usage.seconds),
         segments: segments
             .unwrap_or_default()
             .into_iter()
@@ -241,8 +259,92 @@ fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, Provider
             })
             .collect(),
         confidence: None,
-        tokens: None,
+        tokens: usage.tokens,
     })
+}
+
+/// The first language of a `languages` list, `[{"code": "fr"}]`, as
+/// OpenAI's `gpt-transcribe` names the languages it found. `None` for an
+/// empty list, a first entry without a code, or anything else: the list is
+/// never needed for the transcript, so a list in another shape costs nothing.
+fn found_language(value: Value) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Found {
+        code: String,
+    }
+    let found: Vec<Found> = serde_json::from_value(value).ok()?;
+    found
+        .into_iter()
+        .next()
+        .map(|first| first.code.trim().to_owned())
+        .filter(|code| !code.is_empty())
+}
+
+/// What an answer's `usage` says was billed: the tokens counted, or the
+/// seconds of audio.
+#[derive(Default)]
+struct Usage {
+    tokens: Option<Tokens>,
+    seconds: Option<f64>,
+}
+
+impl Usage {
+    /// Reads `usage` in either shape of OpenAI's reference:
+    /// `{"type": "tokens", "input_tokens", "output_tokens",
+    /// "input_token_details": {"audio_tokens", "text_tokens"}}` or
+    /// `{"type": "duration", "seconds"}`. Input tokens without details count
+    /// as audio, the clip being what a transcription reads. Anything else,
+    /// or nothing, is no usage: the transcript never depends on it.
+    fn read(value: Value) -> Self {
+        #[derive(Deserialize)]
+        #[serde(tag = "type", rename_all = "lowercase")]
+        enum Read {
+            Tokens {
+                input_tokens: u64,
+                output_tokens: u64,
+                #[serde(default)]
+                input_token_details: Option<Details>,
+            },
+            Duration {
+                seconds: Seconds,
+            },
+        }
+        #[derive(Deserialize)]
+        struct Details {
+            #[serde(default)]
+            audio_tokens: u64,
+            #[serde(default)]
+            text_tokens: u64,
+        }
+        match serde_json::from_value(value) {
+            Ok(Read::Tokens {
+                input_tokens,
+                output_tokens,
+                input_token_details,
+            }) => {
+                let (audio_in, text_in) = input_token_details
+                    .map_or((input_tokens, 0), |details| {
+                        (details.audio_tokens, details.text_tokens)
+                    });
+                Self {
+                    tokens: Some(Tokens {
+                        audio_in,
+                        text_in,
+                        audio_out: 0,
+                        text_out: output_tokens,
+                    }),
+                    seconds: None,
+                }
+            }
+            Ok(Read::Duration {
+                seconds: Seconds(seconds),
+            }) => Self {
+                tokens: None,
+                seconds: Some(seconds),
+            },
+            Err(_) => Self::default(),
+        }
+    }
 }
 
 /// Reads one optional part of an answer. A missing or `null` part is `None`.

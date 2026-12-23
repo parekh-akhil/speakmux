@@ -2,7 +2,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 
-use super::{AudioInput, KeyCheck, LengthOnly, ProviderError, Tokens};
+use super::{AudioInput, BilledCost, KeyCheck, LengthOnly, ProviderError, Tokens};
 
 /// How much timing detail a transcription should carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +111,10 @@ pub struct Transcript {
     /// The tokens the provider counted for the request, when it reports
     /// them; what a price per token is estimated from.
     pub tokens: Option<Tokens>,
+    /// The ids the provider gave the calls that made the transcript, when
+    /// it gives them, in order; what its billed cost is read by
+    /// ([`SttProvider::billed_cost`]). Empty for most providers.
+    pub provider_requests: Vec<String>,
 }
 
 /// A speech-to-text adapter.
@@ -135,6 +139,20 @@ pub trait SttProvider: Send + Sync {
     /// The [`ProviderError`] of the call: of kind `Auth` when the provider
     /// rejected the credential.
     async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
+        None
+    }
+
+    /// What the provider billed for the call it numbered `request`, one of
+    /// a transcript's [`provider_requests`](Transcript::provider_requests):
+    /// `None` when the provider has no such call. It is asked with the
+    /// credential that made the call, and it costs nothing.
+    ///
+    /// # Errors
+    ///
+    /// The [`ProviderError`] of the call: of kind `Auth` when the credential
+    /// may not read what was billed.
+    async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {
+        let _ = request;
         None
     }
 }

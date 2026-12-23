@@ -10,9 +10,10 @@ changing configuration, not code.
 
 > **Status: early development.** The gateway runs from source and routes requests to
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
-> [Gemini](docs/providers/gemini.md) and [Gnani](docs/providers/gnani.md), and each has passed live
-> tests against the provider itself. Gnani's recordings and its run through the gateway are still to
-> come.
+> [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
+> [OpenAI](docs/providers/openai.md). Groq, Deepgram, Gemini and Gnani have passed live tests
+> against the provider itself; Gnani's recordings and its run through the gateway are still to
+> come. OpenAI's live tests are reported done, and their recordings are not committed yet.
 > There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
@@ -147,7 +148,7 @@ What works today:
   speak found from its script (Hindi and Gujarati by default, eight more scripts to choose from); a
   model refused for a language it does not list; and a chain that hands a language to another chain.
   See [docs/configuration.md](docs/configuration.md#voices-and-languages).
-- **Four providers**, each called live with a real key:
+- **Five providers**, each called live with a real key:
   - **[Groq](docs/providers/groq.md)**: transcription, language hint, prompt, segment and word
     timings, speech, voices and WAV output. Each passed against Groq itself through the gateway on
     2026-12-15, called with the OpenAI Python SDK.
@@ -159,6 +160,11 @@ What works today:
     Indian languages, priced in rupees. Its 15 live tests passed on 2026-12-21. Their recordings are
     not in the repository yet and no run through the gateway is recorded, so the capabilities it
     serves are still `planned`, and the test suite uses answers written from Gnani's documentation.
+  - **[OpenAI](docs/providers/openai.md)**: `gpt-transcribe` for transcription, through the
+    OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its speech endpoint down on
+    2027-01-06. It is tested against answers written from OpenAI's API reference, and through the
+    gateway with a fallback from Groq. The owner stated on 2026-12-23 that its live tests have
+    been done; its capabilities stay `planned` until the recordings are committed.
 
   [scripts/e2e](scripts/e2e/README.md) has the scripts for a run through the gateway. Groq, Deepgram
   and Gemini have passed theirs; Gnani's is still to be made or recorded.
@@ -168,7 +174,7 @@ What works today:
 - **A web page to try and check it**, served by the gateway at its own address behind an admin
   password: **Speak** turns text into speech and **Listen** turns a recording, a file or your
   microphone into text, each showing which service answered and what was tried first. **Activity**
-  and **Usage** show each request and what each service may have cost. **Services** and **Routes**
+  and **Usage** show each request, what each service may have cost and what Deepgram billed. **Services** and **Routes**
   add services and keys, test a key for free and reorder routes without a restart, with Undo,
   **Access keys** gives each app a key of its own that can be turned off, and **Health check** says what is wrong with the settings file in plain words and which services rest
   after failing. It works by keyboard and screen reader, in light and

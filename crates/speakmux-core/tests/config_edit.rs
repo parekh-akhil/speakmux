@@ -176,6 +176,34 @@ fn a_service_that_exists_is_not_added_again_and_one_is_removed() {
 }
 
 #[test]
+fn a_service_is_removed_with_its_own_prices_and_no_others() {
+    let tables = "\n[prices.\"other/whisper-1\"]\nunit = \"usd_per_audio_hour\"\namount = 0.1\n\
+                  as_of = \"2026-12-21\"\n\n[prices.\"groq/whisper-large-v3\"]\n\
+                  unit = \"usd_per_audio_hour\"\namount = 0.2\nas_of = \"2026-12-21\"\n";
+    let inline = "\n[prices]\n\"other/whisper-1\" = { unit = \"usd_per_audio_hour\", \
+                  amount = 0.1, as_of = \"2026-12-21\" }\n\"groq/whisper-large-v3\" = { \
+                  unit = \"usd_per_audio_hour\", amount = 0.2, as_of = \"2026-12-21\" }\n";
+    for prices in [tables, inline] {
+        // A route that uses the service changes first.
+        let file = format!("{FILE}{prices}").replace(", \"other/whisper-1\"]", "]");
+        load(&file, "config.toml").unwrap();
+
+        let text = apply(
+            &file,
+            &[Change::RemoveService {
+                name: "other".into(),
+            }],
+        )
+        .unwrap();
+
+        let config = load(&text, "config.toml").unwrap_or_else(|errors| panic!("{errors}"));
+        assert!(!config.providers.contains_key("other"));
+        assert!(config.prices.get("other", "whisper-1").is_none());
+        assert!(config.prices.get("groq", "whisper-large-v3").is_some());
+    }
+}
+
+#[test]
 fn display_names_are_set_and_removed() {
     let text = edited(&[
         Change::ServiceDisplayName {

@@ -131,6 +131,7 @@ struct BuiltInVoices;
 impl TtsProvider for BuiltInVoices {
     async fn synthesize(&self, _request: TtsRequest) -> Result<Speech, ProviderError> {
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from_static(WAV),
             format: AudioFormat::Wav,
             ignored: Vec::new(),

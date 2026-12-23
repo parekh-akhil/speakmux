@@ -21,6 +21,17 @@ describe('Usage', () => {
     expect(within(totals).getByText(/At prices as of Dec 11, 2026/)).toBeVisible();
   });
 
+  it('counts the bills services reported in place of their estimates', async () => {
+    Object.assign(admin.usage.total, { billed_usd: 0.0015, billed: 2, spent_usd: 0.0017 });
+    renderAt('/usage');
+    const totals = await screen.findByRole('region', { name: 'Totals' });
+    expect(within(totals).getByText('Cost')).toBeVisible();
+    expect(within(totals).getByText('$0.0017')).toBeVisible();
+    expect(
+      within(totals).getByText('$0.0015 as billed for 2 requests, the rest estimated'),
+    ).toBeVisible();
+  });
+
   it('shows each service, requests no service answered, each model and each day', async () => {
     renderAt('/usage');
     const services = await screen.findByRole('region', { name: 'By service' });

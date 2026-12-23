@@ -186,6 +186,7 @@ fn audio_input_debug_shows_length_and_format_not_bytes() {
 #[test]
 fn speech_debug_shows_length_and_format_not_bytes() {
     let speech = Speech {
+        provider_requests: Vec::new(),
         audio: Bytes::from_static(b"spoken-words"),
         format: AudioFormat::Pcm16 { sample_rate: 24000 },
         ignored: Vec::new(),
@@ -193,7 +194,7 @@ fn speech_debug_shows_length_and_format_not_bytes() {
     };
     assert_eq!(
         format!("{speech:?}"),
-        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 }, ignored: [], tokens: None }"
+        "Speech { audio: 12 bytes, format: Pcm16 { sample_rate: 24000 }, ignored: [], tokens: None, provider_requests: 0 }"
     );
 }
 
@@ -221,6 +222,7 @@ struct Fake;
 impl SttProvider for Fake {
     async fn transcribe(&self, _request: SttRequest) -> Result<Transcript, ProviderError> {
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text: "hello".into(),
             language: None,
             duration_seconds: None,
@@ -236,6 +238,7 @@ impl SttProvider for Fake {
 impl TtsProvider for Fake {
     async fn synthesize(&self, _request: TtsRequest) -> Result<Speech, ProviderError> {
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::new(),
             format: AudioFormat::Wav,
             ignored: Vec::new(),

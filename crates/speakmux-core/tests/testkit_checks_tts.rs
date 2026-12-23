@@ -28,6 +28,7 @@ impl Fixed {
     fn speaking(audio: &'static [u8], format: AudioFormat) -> Self {
         Self {
             speech: Ok(Speech {
+                provider_requests: Vec::new(),
                 audio: Bytes::from_static(audio),
                 format,
                 ignored: Vec::new(),

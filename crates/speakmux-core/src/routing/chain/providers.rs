@@ -89,6 +89,13 @@ impl Providers {
         self
     }
 
+    /// The provider built for the credential at place `credential` of the
+    /// entry named `entry`; `None` when there is none.
+    #[must_use]
+    pub fn provider(&self, entry: &str, credential: usize) -> Option<&Provider> {
+        self.entries.get(entry)?.credentials.get(credential)
+    }
+
     /// These providers with the limits of `model` known for the entry named
     /// `entry`, on the side `model.kind`. It replaces what was known of the
     /// same model on the same side. The entry need not be added yet.

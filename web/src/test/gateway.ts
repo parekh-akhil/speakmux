@@ -205,6 +205,9 @@ function initialAdmin() {
         mean_latency_ms: 660,
         cost_usd: 0.002,
         unpriced: 0,
+        billed_usd: 0,
+        billed: 0,
+        spent_usd: 0.002,
       },
       by_service: [
         {
@@ -219,6 +222,9 @@ function initialAdmin() {
             mean_latency_ms: 700,
             cost_usd: 0.002,
             unpriced: 0,
+            billed_usd: 0,
+            billed: 0,
+            spent_usd: 0.002,
           },
         },
         {
@@ -233,6 +239,9 @@ function initialAdmin() {
             mean_latency_ms: 300,
             cost_usd: 0,
             unpriced: 0,
+            billed_usd: 0,
+            billed: 0,
+            spent_usd: 0,
           },
         },
       ] as unknown[],
@@ -249,6 +258,9 @@ function initialAdmin() {
             mean_latency_ms: 700,
             cost_usd: 0.002,
             unpriced: 0,
+            billed_usd: 0,
+            billed: 0,
+            spent_usd: 0.002,
           },
         },
       ] as unknown[],
@@ -264,6 +276,9 @@ function initialAdmin() {
             mean_latency_ms: 660,
             cost_usd: 0.002,
             unpriced: 0,
+            billed_usd: 0,
+            billed: 0,
+            spent_usd: 0.002,
           },
         },
       ] as unknown[],
@@ -306,6 +321,7 @@ interface ServiceKeyShape {
     per_key: boolean;
     models: { id: string; side: string | null; voices: string[] }[];
   } | null;
+  reads_billing?: boolean | null;
 }
 
 /** The models the fake Groq lists for a key that works. */

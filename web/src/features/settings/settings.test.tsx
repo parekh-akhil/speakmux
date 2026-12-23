@@ -28,6 +28,16 @@ describe('Services', () => {
     expect(await within(card).findAllByText(/^Works/)).toHaveLength(2);
   });
 
+  it('says when a key may not read what the service billed', async () => {
+    admin.services[0]!.keys[0]!.reads_billing = false;
+    renderAt('/services');
+    const card = await screen.findByRole('region', { name: 'Groq' });
+
+    expect(
+      await within(card).findByText(/This key may not read what the service billed/),
+    ).toBeVisible();
+  });
+
   it('adds a pasted key, shows it by its last characters, and undoes the save', async () => {
     const user = userEvent.setup();
     renderAt('/services');

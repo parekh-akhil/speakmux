@@ -36,11 +36,12 @@ use speakmux_core::speech::{
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, gemini, gnani, groq};
+use crate::{deepgram, gemini, gnani, groq, openai};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
-    direct_models, known_models, lists, lists_per_key, manifest, models, price, usable_models,
+    bills_per_call, direct_models, known_models, lists, lists_per_key, manifest, models, price,
+    usable_models,
 };
 pub use targets::{Targets, targets};
 
@@ -79,6 +80,12 @@ impl Sides {
     pub const BOTH: Self = Self {
         stt: true,
         tts: true,
+    };
+
+    /// Speech to text only.
+    pub const STT: Self = Self {
+        stt: true,
+        tts: false,
     };
 
     /// Whether a chain of `kind` can use a provider with these sides.
@@ -137,6 +144,17 @@ const TABLE: &[Kind] = &[
         sides: Sides::BOTH,
         manifest: include_str!("groq/provider.toml"),
         builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?)), None),
+    },
+    // OpenAI's speech endpoint shuts down on 2027-01-06, so the kind serves
+    // speech to text only; see the module.
+    Kind {
+        name: "openai",
+        sides: Sides::STT,
+        manifest: include_str!("openai/provider.toml"),
+        builder: Builder::Fixed(
+            |context| Ok(Built::stt(openai::provider(context)?)),
+            Some(|base_url, context| Ok(Built::stt(openai::provider_at(base_url, context)))),
+        ),
     },
     // A server that speaks the OpenAI API may offer either side or both,
     // and which it does cannot be known without calling it. The kind is
@@ -217,6 +235,14 @@ impl Built {
         Self {
             stt: Some(Arc::clone(&provider) as Arc<dyn SttProvider>),
             tts: Some(provider),
+        }
+    }
+
+    /// An adapter that serves speech to text only.
+    fn stt<P: SttProvider + 'static>(provider: P) -> Self {
+        Self {
+            stt: Some(Arc::new(provider)),
+            tts: None,
         }
     }
 }

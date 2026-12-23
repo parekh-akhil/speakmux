@@ -60,6 +60,18 @@ pub struct Request {
     /// The rupees to a dollar the cost was converted at, when its price was
     /// in rupees.
     pub inr_per_usd: Option<f64>,
+    /// Whose price the cost comes from: `manifest`, the price speakmux
+    /// ships, or `settings`, one of `[prices]`; when there is a cost.
+    pub price_from: Option<String>,
+    /// What the provider billed for the request, in US dollars, once every
+    /// call of it is billed. Kept as [`None`] by [`Store::record`]; read
+    /// back as the provider's own figure.
+    pub billed_usd: Option<f64>,
+    /// Where the reading of the provider's bill stands: [`WAITING`],
+    /// [`BILLED`] or [`UNKNOWN`]; `None` for a request whose provider
+    /// reports no bill. Kept by [`Store::record`] as [`WAITING`] when the
+    /// entry has calls.
+    pub billed: Option<String>,
     /// The app that made it: the access key's number, when it was one.
     pub app_key: Option<i64>,
     /// The app that made it: the name of its access key, or of the
@@ -88,7 +100,65 @@ pub struct Entry {
     pub request: Request,
     /// Its attempts, in order.
     pub attempts: Vec<Attempt>,
+    /// The calls whose billed cost is to be read from the provider, in
+    /// order; empty when the provider reports no bill.
+    pub calls: Vec<Call>,
 }
+
+/// One call of a request whose billed cost is read from the provider later,
+/// with the key that made it, so that the same key asks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Call {
+    /// The id the provider gave the call.
+    pub call: String,
+    /// `stt` or `tts`.
+    pub side: String,
+    /// The provider entry that made it.
+    pub entry: String,
+    /// The place of the key in the entry's list, from 0.
+    pub credential: usize,
+    /// The reference of that key, `env:NAME` or `secret:NAME`; never the
+    /// key.
+    pub reference: String,
+    /// When to read it first, in seconds since 1970.
+    pub first_look_at: u64,
+}
+
+/// A call whose billed cost is due to be read ([`Store::due_calls`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DueCall {
+    /// The number of the request it belongs to.
+    pub request_id: i64,
+    /// Its place among the calls of the request.
+    pub position: u32,
+    /// How many times it was read before.
+    pub looks: u32,
+    /// When the request ended, in seconds since 1970.
+    pub at: u64,
+    /// The call, with the key that made it.
+    pub call: Call,
+}
+
+/// What a reading of one call found ([`Store::call_looked`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Looked {
+    /// The provider billed this many US dollars.
+    Billed(f64),
+    /// Not known yet: read it again at this time, in seconds since 1970.
+    Again(u64),
+    /// It will not be known: the provider did not record it in time, the
+    /// key may not read it, or the key is gone.
+    Unknown,
+}
+
+/// A request whose provider's bill is being read.
+pub const WAITING: &str = "waiting";
+
+/// A request every call of which the provider billed.
+pub const BILLED: &str = "billed";
+
+/// A request whose provider's bill will not be known.
+pub const UNKNOWN: &str = "unknown";
 
 /// A request read back, with its number and how many attempts it had.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,10 +204,19 @@ pub struct Sums {
     pub characters: u64,
     /// The mean time an answer took, in milliseconds; 0 without requests.
     pub mean_latency_ms: u64,
-    /// The sum of the costs that are known, in US dollars.
+    /// The sum of the estimated costs that are known, in US dollars.
     pub cost_usd: f64,
-    /// How many requests that answered have no known cost.
+    /// How many requests that answered have neither an estimate nor a
+    /// billed cost.
     pub unpriced: u64,
+    /// The sum of what providers billed, for the requests whose bill is
+    /// known, in US dollars.
+    pub billed_usd: f64,
+    /// How many requests have a known bill.
+    pub billed: u64,
+    /// The best sum of what the requests cost, in US dollars: the bill
+    /// where it is known, the estimate elsewhere.
+    pub spent_usd: f64,
 }
 
 /// The sums of the requests of one service, or of one model of it.
@@ -199,7 +278,7 @@ const COLUMNS: &str = "id, at, source, side, model, route, service, answered_mod
                        price_as_of, (SELECT count(*) FROM attempts WHERE request_id = id), \
                        app_key, \
                        coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app), \
-                       cost_basis, inr_per_usd";
+                       cost_basis, inr_per_usd, price_from, billed_usd, billed";
 
 /// The name of the app of a request: its access key's name now, or the
 /// name it had.
@@ -212,7 +291,10 @@ const SUMS: &str = "count(*), \
                     coalesce(sum(characters), 0), \
                     coalesce(avg(latency_ms), 0.0), \
                     coalesce(sum(cost_usd), 0.0), \
-                    coalesce(sum(outcome = 'ok' AND cost_usd IS NULL), 0)";
+                    coalesce(sum(outcome = 'ok' AND cost_usd IS NULL AND billed_usd IS NULL), 0), \
+                    coalesce(sum(billed_usd), 0.0), \
+                    count(billed_usd), \
+                    coalesce(sum(coalesce(billed_usd, cost_usd)), 0.0)";
 
 impl Store {
     /// Keeps `entries`, in one transaction: all or none.
@@ -327,6 +409,86 @@ impl Store {
         Ok(Some((found, attempts)))
     }
 
+    /// Up to `limit` calls whose billed cost is due to be read at `now`,
+    /// the earliest due first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError::Sqlite`] when the statement fails.
+    pub fn due_calls(&self, now: u64, limit: u32) -> Result<Vec<DueCall>, StoreError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(
+            "SELECT b.request_id, b.position, b.looks, r.at, b.call, b.side, b.entry, \
+             b.credential, b.reference, b.next_at FROM billed_calls b \
+             JOIN requests r ON r.id = b.request_id \
+             WHERE b.state = 'waiting' AND b.next_at <= ?1 \
+             ORDER BY b.next_at, b.request_id, b.position LIMIT ?2",
+        )?;
+        let rows = statement.query_map(params![seconds(now), limit], |row| {
+            Ok(DueCall {
+                request_id: row.get(0)?,
+                position: u32::try_from(row.get::<_, i64>(1)?).unwrap_or(u32::MAX),
+                looks: u32::try_from(row.get::<_, i64>(2)?).unwrap_or(u32::MAX),
+                at: whole(row.get(3)?),
+                call: Call {
+                    call: row.get(4)?,
+                    side: row.get(5)?,
+                    entry: row.get(6)?,
+                    credential: usize::try_from(row.get::<_, i64>(7)?).unwrap_or(usize::MAX),
+                    reference: row.get(8)?,
+                    first_look_at: whole(row.get(9)?),
+                },
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Keeps what a reading of the call at `position` of the request
+    /// numbered `request_id` found. Once no call of the request waits, the
+    /// request's bill is set: [`BILLED`] with the sum of the calls when
+    /// every call was billed, [`UNKNOWN`] otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError::Sqlite`] when a statement fails; then nothing
+    /// is kept.
+    pub fn call_looked(
+        &self,
+        request_id: i64,
+        position: u32,
+        looked: Looked,
+    ) -> Result<(), StoreError> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        let (state, usd, next_at) = match looked {
+            Looked::Billed(usd) => (BILLED, Some(usd), None),
+            Looked::Again(at) => (WAITING, None, Some(seconds(at))),
+            Looked::Unknown => (UNKNOWN, None, None),
+        };
+        transaction.execute(
+            "UPDATE billed_calls SET state = ?3, usd = ?4, next_at = ?5, looks = looks + 1 \
+             WHERE request_id = ?1 AND position = ?2",
+            params![request_id, position, state, usd, next_at],
+        )?;
+        transaction.execute(
+            "UPDATE requests SET \
+             billed = CASE \
+                 WHEN EXISTS (SELECT 1 FROM billed_calls WHERE request_id = ?1 \
+                     AND state = 'waiting') THEN 'waiting' \
+                 WHEN EXISTS (SELECT 1 FROM billed_calls WHERE request_id = ?1 \
+                     AND state = 'unknown') THEN 'unknown' \
+                 ELSE 'billed' END, \
+             billed_usd = CASE \
+                 WHEN EXISTS (SELECT 1 FROM billed_calls WHERE request_id = ?1 \
+                     AND state != 'billed') THEN NULL \
+                 ELSE (SELECT sum(usd) FROM billed_calls WHERE request_id = ?1) END \
+             WHERE id = ?1",
+            params![request_id],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
     /// The sums of the requests that ended from `from` to before `to`, by
     /// service, by model and by day. A day starts at midnight
     /// `offset_seconds` east of UTC, so that the days are those of the
@@ -419,9 +581,9 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
     transaction.execute(
         "INSERT INTO requests (at, source, side, model, route, service, answered_model, outcome, \
          status, latency_ms, audio_seconds, characters, language, cost_usd, price_as_of, \
-         app_key, app, cost_basis, inr_per_usd) \
+         app_key, app, cost_basis, inr_per_usd, price_from, billed) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-         ?18, ?19)",
+         ?18, ?19, ?20, ?21)",
         params![
             seconds(request.at),
             request.source,
@@ -442,9 +604,28 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
             request.app,
             request.cost_basis,
             request.inr_per_usd,
+            request.price_from,
+            (!entry.calls.is_empty()).then_some(WAITING),
         ],
     )?;
     let id = transaction.last_insert_rowid();
+    for (position, call) in (0_i64..).zip(&entry.calls) {
+        transaction.execute(
+            "INSERT INTO billed_calls (request_id, position, call, side, entry, credential, \
+             reference, state, looks, next_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9)",
+            params![
+                id,
+                position,
+                call.call,
+                call.side,
+                call.entry,
+                i64::try_from(call.credential).unwrap_or(i64::MAX),
+                call.reference,
+                WAITING,
+                seconds(call.first_look_at),
+            ],
+        )?;
+    }
     for (position, attempt) in (0_i64..).zip(&entry.attempts) {
         transaction.execute(
             "INSERT INTO attempts (request_id, position, target, outcome, latency_ms, \
@@ -535,6 +716,9 @@ fn logged(row: &Row<'_>) -> rusqlite::Result<Logged> {
             app: row.get(18)?,
             cost_basis: row.get(19)?,
             inr_per_usd: row.get(20)?,
+            price_from: row.get(21)?,
+            billed_usd: row.get(22)?,
+            billed: row.get(23)?,
         },
         attempts: u32::try_from(row.get::<_, i64>(16)?).unwrap_or(u32::MAX),
     })
@@ -553,6 +737,9 @@ fn sums(row: &Row<'_>, first: usize) -> rusqlite::Result<Sums> {
         mean_latency_ms: mean.round().max(0.0) as u64,
         cost_usd: row.get(first + 5)?,
         unpriced: whole(row.get(first + 6)?),
+        billed_usd: row.get(first + 7)?,
+        billed: whole(row.get(first + 8)?),
+        spent_usd: row.get(first + 9)?,
     })
 }
 

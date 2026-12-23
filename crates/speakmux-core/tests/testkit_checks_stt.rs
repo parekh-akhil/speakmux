@@ -63,6 +63,7 @@ fn word(start: f64, end: f64) -> Word {
 
 fn transcript() -> Transcript {
     Transcript {
+        provider_requests: Vec::new(),
         text: "hello there".into(),
         language: Some("en".into()),
         duration_seconds: Some(1.5),

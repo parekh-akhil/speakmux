@@ -129,6 +129,7 @@ impl Heard {
 impl TtsProvider for Heard {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
         let speech = Speech {
+            provider_requests: Vec::new(),
             audio: b"audio".to_vec().into(),
             format: request.format,
             ignored: request
@@ -159,6 +160,7 @@ impl SttProvider for Heard {
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
         self.clips.lock().unwrap().push(request);
         self.answer(Transcript {
+            provider_requests: Vec::new(),
             text: "heard".to_owned(),
             language: None,
             duration_seconds: None,
