@@ -120,6 +120,14 @@ pub fn price(kind: &str, side: ChainKind, model: &str, day: Date) -> Option<&'st
         .price_on(day)
 }
 
+/// Whether the adapter of `kind` gives each call an id and reads what the
+/// provider billed for it ([`SttProvider::billed_cost`](speakmux_core::speech::SttProvider::billed_cost)):
+/// `deepgram` only.
+#[must_use]
+pub fn bills_per_call(kind: &str) -> bool {
+    kind == "deepgram"
+}
+
 /// The models `entry` may serve directly, each with the side it serves and
 /// its limits: first those of speech to text, then those of text to speech.
 /// Each side is stated, never assumed:

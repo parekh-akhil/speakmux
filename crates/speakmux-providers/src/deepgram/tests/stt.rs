@@ -368,3 +368,126 @@ async fn a_key_that_may_not_list_projects_is_not_called_rejected() {
     let error = key_check(403).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidRequest);
 }
+
+/// The key of the fakes of the billed cost.
+const BILLING_KEY: &str = "key-abc.123_XYZ";
+
+/// A fake Deepgram whose key has the projects `p-1` and `p-2`, which answer
+/// a read of the request `r-1` with `first` and `second`.
+async fn billed(first: ResponseTemplate, second: ResponseTemplate) -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "projects": [{ "project_id": "p-1" }, { "project_id": "p-2" }]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects/p-1/requests/r-1"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .respond_with(first)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/projects/p-2/requests/r-1"))
+        .and(header("authorization", "Token key-abc.123_XYZ"))
+        .respond_with(second)
+        .mount(&server)
+        .await;
+    server
+}
+
+/// What the adapter reads of the request `r-1` from `server`.
+async fn billed_cost(
+    server: &MockServer,
+) -> Result<speakmux_core::speech::BilledCost, speakmux_core::speech::ProviderError> {
+    let context = ProviderContext::new(
+        http_client().unwrap(),
+        Credential::new(BILLING_KEY.to_owned()),
+    );
+    let base_url = Url::parse(&format!("{}/v1/", server.uri())).unwrap();
+    provider_at(base_url, context).billed_cost("r-1").await
+}
+
+/// A request as Deepgram's request log gives it, with `details`.
+fn logged(details: serde_json::Value) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(json!({
+        "request": {
+            "request_id": "r-1",
+            "created": "2026-12-21T10:00:00Z",
+            "path": "/v1/listen",
+            "api_key_id": "k-1",
+            "response": { "details": details, "code": 200, "completed": "2026-12-21T10:00:01Z" }
+        }
+    }))
+}
+
+#[tokio::test]
+async fn the_billed_cost_is_read_from_the_project_that_knows_the_request() {
+    use speakmux_core::speech::BilledCost;
+    let server = billed(
+        ResponseTemplate::new(404),
+        logged(json!({ "usd": 0.0102, "duration": 9.5 })),
+    )
+    .await;
+
+    assert_eq!(billed_cost(&server).await.unwrap(), BilledCost::Usd(0.0102));
+}
+
+#[tokio::test]
+async fn an_older_answer_with_the_request_at_its_top_is_read_too() {
+    use speakmux_core::speech::BilledCost;
+    let top = ResponseTemplate::new(200).set_body_json(json!({
+        "request_id": "r-1", "response": { "details": { "usd": 0.5 } }
+    }));
+    let server = billed(top, ResponseTemplate::new(404)).await;
+
+    assert_eq!(billed_cost(&server).await.unwrap(), BilledCost::Usd(0.5));
+}
+
+#[tokio::test]
+async fn a_request_without_its_cost_yet_is_pending() {
+    use speakmux_core::speech::BilledCost;
+    let pending = ResponseTemplate::new(200).set_body_json(json!({
+        "request": { "request_id": "r-1", "response": null }
+    }));
+    let server = billed(pending, ResponseTemplate::new(404)).await;
+
+    assert_eq!(billed_cost(&server).await.unwrap(), BilledCost::Pending);
+}
+
+#[tokio::test]
+async fn a_request_no_project_knows_is_not_found() {
+    use speakmux_core::speech::BilledCost;
+    let server = billed(ResponseTemplate::new(404), ResponseTemplate::new(404)).await;
+
+    assert_eq!(billed_cost(&server).await.unwrap(), BilledCost::NotFound);
+}
+
+#[tokio::test]
+async fn a_key_that_may_not_read_requests_fails_as_a_key_error() {
+    let refused = ResponseTemplate::new(403).set_body_json(json!({
+        "err_code": "FORBIDDEN", "err_msg": "Insufficient permissions."
+    }));
+    let server = billed(refused, ResponseTemplate::new(404)).await;
+
+    let error = billed_cost(&server).await.unwrap_err();
+
+    assert_eq!(error.kind(), ErrorKind::Auth);
+    assert!(error.message().contains("usage:read"), "{error}");
+    assert!(!error.to_string().contains(BILLING_KEY));
+}
+
+#[tokio::test]
+async fn a_transcription_keeps_the_id_deepgram_gave_it() {
+    let server = replay(&json_answer(200, &listened())).await;
+
+    let transcript = provider(&server).transcribe(stt_request()).await.unwrap();
+
+    assert_eq!(
+        transcript.provider_requests,
+        ["6f2b8d0e-0000-4000-8000-000000000001"]
+    );
+}

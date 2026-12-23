@@ -75,6 +75,7 @@ pub mod access;
 pub mod admin;
 mod app;
 pub mod auth;
+pub mod billing;
 mod body;
 pub mod error;
 pub mod headers;

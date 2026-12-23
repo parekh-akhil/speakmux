@@ -85,6 +85,7 @@ pub fn seconds(count: usize) -> Vec<u8> {
 
 pub fn speech(audio: Vec<u8>, format: AudioFormat) -> Speech {
     Speech {
+        provider_requests: Vec::new(),
         audio: Bytes::from(audio),
         format,
         ignored: Vec::new(),

@@ -34,6 +34,7 @@ struct FakeGroq;
 impl SttProvider for FakeGroq {
     async fn transcribe(&self, _request: SttRequest) -> Result<Transcript, ProviderError> {
         Ok(Transcript {
+            provider_requests: Vec::new(),
             text: "zq-heard-words".to_owned(),
             language: Some("english".to_owned()),
             duration_seconds: Some(90.0),
@@ -49,6 +50,7 @@ impl SttProvider for FakeGroq {
 impl TtsProvider for FakeGroq {
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: Bytes::from_static(b"spoken"),
             format: request.format,
             ignored: Vec::new(),

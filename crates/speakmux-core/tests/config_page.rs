@@ -4,8 +4,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::{
-    AdminConfig, AuthConfig, ChunkingConfig, FallbackConfig, HealthConfig, LanguageConfig,
-    LatencyConfig, RetryConfig, ServerConfig, StoreConfig, UsageConfig, VoicesConfig,
+    AdminConfig, AuthConfig, BillingConfig, ChunkingConfig, FallbackConfig, HealthConfig,
+    LanguageConfig, LatencyConfig, RetryConfig, ServerConfig, StoreConfig, UsageConfig,
+    VoicesConfig,
 };
 
 const PAGE: &str = include_str!("../../../docs/configuration.md");
@@ -61,6 +62,7 @@ fn the_page_lists_every_gateway_field_with_the_default_of_the_code() {
         ("`[admin]`", AdminConfig::default().fields()),
         ("`[store]`", StoreConfig::default().fields()),
         ("`[usage]`", UsageConfig::default().fields()),
+        ("`[billing]`", BillingConfig::default().fields()),
     ];
     for (title, fields) in sections {
         assert_eq!(documented(title), built(fields), "{title}");

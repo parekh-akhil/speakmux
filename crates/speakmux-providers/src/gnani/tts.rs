@@ -114,6 +114,7 @@ impl TtsProvider for Gnani {
             .into_iter()
             .collect();
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: answer.body,
             format: request.format,
             ignored,

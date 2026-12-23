@@ -98,6 +98,7 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "added_at": null,
                 "test": null,
                 "models": null,
+                "reads_billing": null,
             }],
             "models": [
                 { "id": "voice-model", "side": "tts", "formats": [], "segments": false },

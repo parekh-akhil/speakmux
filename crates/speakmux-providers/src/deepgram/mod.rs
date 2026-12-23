@@ -11,6 +11,13 @@
 //! Deepgram's query holds the terms of a prompt, so no error of this module
 //! repeats a URL: a failed send is reported in fixed words, as for every
 //! HTTP adapter of this crate.
+//!
+//! Deepgram gives every request an id: `metadata.request_id` of a
+//! transcription and the `dg-request-id` header of an answer. The adapter
+//! keeps it on the transcript or the speech, and reads what Deepgram billed
+//! for it with `GET <base URL>/projects/{project}/requests/{id}`, for the
+//! projects the key may read, with the same key
+//! ([`Deepgram::billed_cost`]).
 
 mod error;
 #[cfg(test)]
@@ -27,7 +34,9 @@ mod voices;
 use bytes::Bytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use speakmux_core::config::ChainKind;
-use speakmux_core::speech::{ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError};
+use speakmux_core::speech::{
+    BilledCost, ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError,
+};
 use url::Url;
 
 use crate::upstream;
@@ -37,6 +46,9 @@ pub const BASE_URL: &str = "https://api.deepgram.com/v1";
 
 /// What goes before the key in the `Authorization` header.
 const AUTH_SCHEME: &str = "Token ";
+
+/// The header of an answer that holds the id Deepgram gave the request.
+pub const REQUEST_ID_HEADER: &str = "dg-request-id";
 
 /// A provider that talks to Deepgram.
 pub struct Deepgram {
@@ -132,6 +144,70 @@ impl Deepgram {
         Some(url)
     }
 
+    /// What Deepgram billed for the request it numbered `request`: read with
+    /// `GET <base URL>/projects/{project}/requests/{request}` for each of
+    /// the key's projects (at most [`MOST_PROJECTS`]) until one knows it.
+    /// The cost is `response.details.usd` of the request, which Deepgram
+    /// fills in once it has recorded the request; before that the request
+    /// is pending. A key whose projects all answer 404 does not know the
+    /// request, yet or at all.
+    ///
+    /// # Errors
+    ///
+    /// The error of the list of projects, or of a project's answer that is
+    /// neither a success nor 404: of kind `Auth` for 401 or 403, when the key
+    /// may not read the requests, which takes the `usage:read` scope of
+    /// Deepgram's Member role and above.
+    pub async fn billed_cost(&self, request: &str) -> Result<BilledCost, ProviderError> {
+        self.read_billed_cost(request)
+            .await
+            .map_err(|error| match error.status() {
+                Some(status @ (401 | 403)) => ProviderError::new(
+                    ErrorKind::Auth,
+                    "the key may not read what Deepgram billed: it needs the usage:read scope, \
+                     which the Member role and above have",
+                )
+                .with_status(status),
+                _ => error,
+            })
+    }
+
+    /// [`Self::billed_cost`], with Deepgram's own error for a refusal.
+    async fn read_billed_cost(&self, request: &str) -> Result<BilledCost, ProviderError> {
+        let answer = self
+            .send(self.context.http.get(self.projects.clone()))
+            .await?;
+        let projects = read_projects(&answer.body).ok_or_else(|| {
+            error::invalid_response(
+                answer.status,
+                "the provider's list of projects cannot be read",
+            )
+        })?;
+        for project in projects.iter().take(MOST_PROJECTS) {
+            let Some(url) = self.project_request(project, request) else {
+                continue;
+            };
+            match self.send(self.context.http.get(url)).await {
+                Ok(answer) => return Ok(read_billed(&answer.body)),
+                Err(error) if error.status() == Some(404) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(BilledCost::NotFound)
+    }
+
+    /// `<base URL>/projects/{project}/requests/{request}`; `None` when the
+    /// base URL cannot take segments.
+    fn project_request(&self, project: &str, request: &str) -> Option<Url> {
+        let mut url = self.projects.clone();
+        url.path_segments_mut()
+            .ok()?
+            .push(project)
+            .push("requests")
+            .push(request);
+        Some(url)
+    }
+
     /// Sends `request` with the key and reads the whole answer.
     ///
     /// # Errors
@@ -162,9 +238,14 @@ impl Deepgram {
             .get(CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
+        let request_id = headers
+            .get(REQUEST_ID_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
         Ok(Answer {
             status,
             content_type,
+            request_id,
             body: body.map_err(|failure| upstream::from_send(&failure))?,
         })
     }
@@ -250,7 +331,24 @@ fn endpoint(base_url: &Url, rest: &str) -> Url {
 struct Answer {
     status: u16,
     content_type: Option<String>,
+    /// The `dg-request-id` header.
+    request_id: Option<String>,
     body: Bytes,
+}
+
+/// What one request of `GET /projects/{project}/requests/{id}` says was
+/// billed: `request.response.details.usd`, or `response.details.usd` at
+/// the top of an older answer. A request without it is pending.
+fn read_billed(body: &[u8]) -> BilledCost {
+    let Ok(answer) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return BilledCost::Pending;
+    };
+    let usd = answer
+        .pointer("/request/response/details/usd")
+        .or_else(|| answer.pointer("/response/details/usd"))
+        .and_then(serde_json::Value::as_f64)
+        .filter(|usd| usd.is_finite() && *usd >= 0.0);
+    usd.map_or(BilledCost::Pending, BilledCost::Usd)
 }
 
 impl Answer {

@@ -206,6 +206,7 @@ fn read(answer: &Answer, sent: Option<String>) -> Result<Transcript, ProviderErr
         .filter(|code| !code.trim().is_empty())
         .or(sent);
     Ok(Transcript {
+        provider_requests: Vec::new(),
         text,
         language,
         duration_seconds: None,

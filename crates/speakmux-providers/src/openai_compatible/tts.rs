@@ -91,6 +91,7 @@ impl TtsProvider for OpenAiCompatible {
             ));
         }
         Ok(Speech {
+            provider_requests: Vec::new(),
             audio: answer.body,
             format,
             ignored,

@@ -228,6 +228,7 @@ function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
   const answered = item.service ? serviceName(item.service) : null;
   const when = moment(item.at);
   const what = asked(item);
+  const billed = item.billed_usd != null ? dollars(item.billed_usd) : null;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-panel px-4 py-3 shadow-panel">
       <span
@@ -271,7 +272,9 @@ function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
           </Badge>
         )}
         <span className="text-sm text-text-2">{took(item.latency_ms)}</span>
-        {item.cost_usd != null ? (
+        {billed !== null ? (
+          <span className="text-sm font-semibold">{t`${billed} billed`}</span>
+        ) : item.cost_usd != null ? (
           <span className="text-sm font-semibold">{dollars(item.cost_usd)}</span>
         ) : null}
       </div>
@@ -321,10 +324,20 @@ function Detail({ id }: { id: number }) {
   if (request.cost_usd != null) {
     const basis = estimatedFrom(request.cost_basis ?? null);
     if (basis !== null) facts.push([t`Estimated from`, i18n._(basis)]);
+    if (request.price_from === 'settings') facts.push([t`Price`, t`Your own, from [prices]`]);
     if (request.inr_per_usd != null) {
       const rate = rupees(request.inr_per_usd);
       facts.push([t`Converted`, t`From rupees, at ${rate} a dollar`]);
     }
+  }
+  const service = request.service ? serviceName(request.service) : '';
+  if (request.billed === 'billed' && request.billed_usd != null) {
+    const amount = dollars(request.billed_usd);
+    facts.push([t`Billed`, t`${amount}, as ${service} reports it`]);
+  } else if (request.billed === 'waiting') {
+    facts.push([t`Billed`, t`Not read yet: ${service} reports a bill a few minutes later`]);
+  } else if (request.billed === 'unknown') {
+    facts.push([t`Billed`, t`Not known: ${service} did not report it to this key`]);
   }
   return (
     <div className="flex flex-col gap-4">

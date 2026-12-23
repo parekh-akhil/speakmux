@@ -254,6 +254,7 @@ impl Checked {
             admin,
             usage,
             reload,
+            providers,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

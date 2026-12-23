@@ -411,3 +411,64 @@ async fn live_key_check_lists_models() {
     assert_eq!(ids, ["nova-3", "aura-2"], "{models:?}");
     assert!(!usable[1].voices.is_empty(), "aura-2 lists its voices");
 }
+
+/// How long the billed-cost tests wait for Deepgram to record a request.
+const BILLED_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// How often they ask while they wait.
+const BILLED_EVERY: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Asks Deepgram what it billed for `request` until it knows, for at most
+/// [`BILLED_WAIT`], and gives the cost in US dollars.
+async fn billed_usd(provider: &Deepgram, request: &str) -> f64 {
+    use speakmux_core::speech::BilledCost;
+    let until = tokio::time::Instant::now() + BILLED_WAIT;
+    loop {
+        let found = provider
+            .billed_cost(request)
+            .await
+            .expect("the key reads what Deepgram billed (usage:read)");
+        match found {
+            BilledCost::Usd(usd) => return usd,
+            BilledCost::Pending | BilledCost::NotFound => {
+                assert!(
+                    tokio::time::Instant::now() < until,
+                    "Deepgram did not bill the request within {BILLED_WAIT:?}: {found:?}"
+                );
+                tokio::time::sleep(BILLED_EVERY).await;
+            }
+        }
+    }
+}
+
+/// A transcription keeps the id Deepgram gave it, and the same key reads
+/// what Deepgram billed for it. Nothing is saved: the addresses name the
+/// key's project. It waits up to ten minutes for Deepgram to record the
+/// request.
+#[tokio::test]
+#[ignore = "calls Deepgram"]
+async fn live_billed_cost_of_a_transcription() {
+    let live = Live::start().await;
+    let provider = live.provider();
+    let transcript = provider.transcribe(short_case().request()).await.unwrap();
+    let [request] = transcript.provider_requests.as_slice() else {
+        panic!("one request id: {:?}", transcript.provider_requests);
+    };
+    let usd = billed_usd(&provider, request).await;
+    assert!(usd > 0.0 && usd < 0.01, "{usd}");
+}
+
+/// Speech keeps the id of the `dg-request-id` header, and the same key
+/// reads what Deepgram billed for it.
+#[tokio::test]
+#[ignore = "calls Deepgram"]
+async fn live_billed_cost_of_speech() {
+    let live = Live::start().await;
+    let provider = live.provider();
+    let speech = provider.synthesize(speech_case().request()).await.unwrap();
+    let [request] = speech.provider_requests.as_slice() else {
+        panic!("one request id: {:?}", speech.provider_requests);
+    };
+    let usd = billed_usd(&provider, request).await;
+    assert!(usd > 0.0 && usd < 0.01, "{usd}");
+}

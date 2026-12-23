@@ -12,6 +12,7 @@ use super::{
     HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
     SecretRef, ServerConfig, StoreConfig, UsageConfig, VoicesConfig,
 };
+use super::{BillingConfig, PricesConfig};
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
 /// checks everything this type promises.
@@ -43,6 +44,10 @@ pub struct Config {
     pub voices: VoicesConfig,
     /// `[language]` and `[language.scripts]`.
     pub language: LanguageConfig,
+    /// `[prices]`: the owner's prices of models.
+    pub prices: PricesConfig,
+    /// `[billing]`.
+    pub billing: BillingConfig,
 }
 
 impl Config {

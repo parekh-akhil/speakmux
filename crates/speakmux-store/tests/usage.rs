@@ -13,7 +13,11 @@ fn fresh() -> (tempfile::TempDir, Store) {
 /// A transcription that `groq` answered at `at`, after `busy` failed.
 fn answered(at: u64) -> Entry {
     Entry {
+        calls: Vec::new(),
         request: Request {
+            billed: None,
+            billed_usd: None,
+            price_from: None,
             at,
             source: "app".to_owned(),
             side: "stt".to_owned(),
@@ -54,7 +58,11 @@ fn answered(at: u64) -> Entry {
 /// A synthesis from the playground at `at` that no service answered.
 fn failed(at: u64) -> Entry {
     Entry {
+        calls: Vec::new(),
         request: Request {
+            billed: None,
+            billed_usd: None,
+            price_from: None,
             at,
             source: "playground".to_owned(),
             side: "tts".to_owned(),
@@ -343,4 +351,114 @@ fn a_store_from_before_the_usage_log_gains_it() {
     assert_eq!(store.password().unwrap().as_deref(), Some("hash"));
     store.record(&[answered(1_000)]).unwrap();
     assert_eq!(store.activity(&all(0, 2_000), None, 5).unwrap().len(), 1);
+}
+
+/// [`answered`] at `at` with `count` calls whose bill is read from the
+/// provider, each first due at `at + 120`.
+fn with_calls(at: u64, count: usize) -> Entry {
+    let mut entry = answered(at);
+    entry.calls = (0..count)
+        .map(|place| speakmux_store::usage::Call {
+            call: format!("call-{place}"),
+            side: "tts".to_owned(),
+            entry: "deepgram".to_owned(),
+            credential: 1,
+            reference: "env:DEEPGRAM_KEY".to_owned(),
+            first_look_at: at + 120,
+        })
+        .collect();
+    entry
+}
+
+#[test]
+fn a_request_with_calls_waits_and_each_call_is_due_from_its_first_look() {
+    use speakmux_store::usage::WAITING;
+    let (_folder, store) = fresh();
+    store
+        .record(&[with_calls(1_000, 2), answered(1_001)])
+        .unwrap();
+
+    assert!(store.due_calls(1_119, 50).unwrap().is_empty());
+    let due = store.due_calls(1_120, 50).unwrap();
+
+    assert_eq!(due.len(), 2);
+    assert_eq!(due[0].call.call, "call-0");
+    assert_eq!(due[1].position, 1);
+    assert_eq!(due[0].at, 1_000);
+    assert_eq!(due[0].looks, 0);
+    assert_eq!(due[0].call.credential, 1);
+    assert_eq!(due[0].call.reference, "env:DEEPGRAM_KEY");
+    let rows = store.requests_between(0, 2_000).unwrap();
+    assert_eq!(rows[0].request.billed.as_deref(), Some(WAITING));
+    assert_eq!(rows[1].request.billed, None, "a request without calls");
+    assert_eq!(store.due_calls(1_120, 1).unwrap().len(), 1, "the limit");
+}
+
+#[test]
+fn the_bill_of_a_request_is_the_sum_of_its_calls_once_every_call_is_billed() {
+    use speakmux_store::usage::{BILLED, Looked, WAITING};
+    let (_folder, store) = fresh();
+    store.record(&[with_calls(1_000, 2)]).unwrap();
+    let id = store.requests_between(0, 2_000).unwrap()[0].id;
+
+    store.call_looked(id, 0, Looked::Billed(0.25)).unwrap();
+    let half = store.request(id).unwrap().unwrap().0.request;
+    assert_eq!(half.billed.as_deref(), Some(WAITING));
+    assert_eq!(half.billed_usd, None);
+    store.call_looked(id, 1, Looked::Again(5_000)).unwrap();
+    assert!(store.due_calls(4_999, 50).unwrap().is_empty());
+    assert_eq!(store.due_calls(5_000, 50).unwrap()[0].looks, 1);
+    store.call_looked(id, 1, Looked::Billed(0.5)).unwrap();
+
+    let whole = store.request(id).unwrap().unwrap().0.request;
+    assert_eq!(whole.billed.as_deref(), Some(BILLED));
+    assert_eq!(whole.billed_usd, Some(0.75));
+    assert!(store.due_calls(10_000, 50).unwrap().is_empty());
+    let usage = store.usage(0, 2_000, 0).unwrap();
+    assert_eq!(usage.total.billed, 1);
+    assert!((usage.total.billed_usd - 0.75).abs() < 1e-12);
+    assert!((usage.total.spent_usd - 0.75).abs() < 1e-12);
+    assert!((usage.total.cost_usd - 0.001).abs() < 1e-12);
+}
+
+#[test]
+fn one_call_whose_bill_is_unknown_leaves_the_estimate() {
+    use speakmux_store::usage::{Looked, UNKNOWN};
+    let (_folder, store) = fresh();
+    store.record(&[with_calls(1_000, 2)]).unwrap();
+    let id = store.requests_between(0, 2_000).unwrap()[0].id;
+
+    store.call_looked(id, 0, Looked::Billed(0.25)).unwrap();
+    store.call_looked(id, 1, Looked::Unknown).unwrap();
+
+    let request = store.request(id).unwrap().unwrap().0.request;
+    assert_eq!(request.billed.as_deref(), Some(UNKNOWN));
+    assert_eq!(request.billed_usd, None);
+    let total = store.usage(0, 2_000, 0).unwrap().total;
+    assert!((total.spent_usd - 0.001).abs() < 1e-12);
+}
+
+#[test]
+fn a_request_without_estimate_but_with_a_bill_is_not_unpriced() {
+    use speakmux_store::usage::Looked;
+    let (_folder, store) = fresh();
+    let mut entry = with_calls(1_000, 1);
+    entry.request.cost_usd = None;
+    store.record(&[entry]).unwrap();
+    let id = store.requests_between(0, 2_000).unwrap()[0].id;
+    assert_eq!(store.usage(0, 2_000, 0).unwrap().total.unpriced, 1);
+
+    store.call_looked(id, 0, Looked::Billed(0.01)).unwrap();
+
+    assert_eq!(store.usage(0, 2_000, 0).unwrap().total.unpriced, 0);
+}
+
+#[test]
+fn removing_old_requests_removes_their_calls() {
+    let (_folder, store) = fresh();
+    store.record(&[with_calls(1_000, 2)]).unwrap();
+
+    store.prune_usage(2_000).unwrap();
+
+    assert!(store.due_calls(10_000, 50).unwrap().is_empty());
 }

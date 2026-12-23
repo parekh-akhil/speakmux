@@ -7,8 +7,8 @@
 use async_trait::async_trait;
 use reqwest::header::CONTENT_TYPE;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider, SttRequest,
-    Transcript,
+    AudioFormat, BilledCost, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider,
+    SttRequest, Transcript,
 };
 use url::Url;
 
@@ -38,7 +38,9 @@ impl SttProvider for Deepgram {
     /// the duration is `metadata.duration`. Segments come from
     /// `results.utterances` and words from the alternative's `words`, each as
     /// its `punctuated_word`, only when the request asks for them. A clip of
-    /// silence gives empty text, which is a success.
+    /// silence gives empty text, which is a success. The transcript keeps
+    /// the id Deepgram gave the request, `metadata.request_id`, or the
+    /// `dg-request-id` header when the body has none.
     ///
     /// # Errors
     ///
@@ -71,7 +73,19 @@ impl SttProvider for Deepgram {
             .header(CONTENT_TYPE, request.audio.format.mime())
             .body(request.audio.bytes);
         let answer = self.send(post).await?;
-        transcript::read(answer.status, &answer.body, request.detail, language)
+        let mut transcript =
+            transcript::read(answer.status, &answer.body, request.detail, language)?;
+        transcript.provider_requests = transcript::request_id(&answer.body)
+            .or(answer.request_id)
+            .into_iter()
+            .collect();
+        Ok(transcript)
+    }
+
+    /// What Deepgram billed for the request it numbered `request`
+    /// ([`Deepgram::billed_cost`]).
+    async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {
+        Some(Deepgram::billed_cost(self, request).await)
     }
 }
 

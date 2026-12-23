@@ -268,6 +268,14 @@ function KeyRow({
         {key.test ? <TestResult tested={key.test} withTime /> : null}
       </div>
       {key.test?.result === 'works' ? <KeyModelList models={key.models ?? null} /> : null}
+      {key.reads_billing === false ? (
+        <p className="text-sm">
+          <Trans>
+            This key may not read what the service billed, so its requests keep their estimates.
+            Give it a role that may read usage.
+          </Trans>
+        </p>
+      ) : null}
       <p className="text-sm text-text-2">
         {key.source === 'secret' ? (
           key.added_at != null ? (

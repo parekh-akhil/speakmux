@@ -147,6 +147,11 @@ pub struct ServiceKey {
     pub test: Option<KeyTestNote>,
     /// The models its last test listed, when that test read a list.
     pub models: Option<KeyModels>,
+    /// Whether the service let it read what it billed, the last time the
+    /// gateway asked: `true` when it did, `false` when it refused, so the
+    /// requests it makes keep their estimates; `null` when it was never
+    /// asked.
+    pub reads_billing: Option<bool>,
 }
 
 /// The models a test of a key listed.
@@ -335,6 +340,7 @@ fn service_key(
         models: note
             .and_then(|note| note.models.as_ref())
             .map(|models| KeyModels::of(kind, models)),
+        reads_billing: note.and_then(|note| note.reads_billing),
         key: reference,
     }
 }

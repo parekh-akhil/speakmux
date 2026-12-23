@@ -116,6 +116,7 @@ pub(crate) async fn speech(
         language,
         tokens: None,
         prompted: false,
+        provider_requests: Vec::new(),
     };
     let sent = spoken.language.as_deref();
     let text = Request::Speech(&spoken.input);
@@ -149,6 +150,7 @@ pub(crate) async fn speech(
             let seconds = wav_duration(&routed.value.audio).map(|length| length.as_secs_f64());
             let facts = Facts {
                 tokens: routed.value.tokens,
+                provider_requests: routed.value.provider_requests.clone(),
                 ..facts(language, seconds)
             };
             note(route.answered(answer, &routed), facts)
