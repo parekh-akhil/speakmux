@@ -57,7 +57,10 @@ pub use names::{
     MAX_SHOWN_NAME_LENGTH, MAX_VOICE_LENGTH, is_entry_name, is_shown_model, is_shown_name,
     is_shown_voice,
 };
-pub use prices::{BillingConfig, MAX_MIN_BILLED_SECONDS, MAX_PRICE, PricesConfig, UNITS};
+pub use prices::{
+    BillingConfig, MAX_MIN_BILLED_SECONDS, MAX_PRICE, OpenAiBilling, PricesConfig, UNITS,
+    is_openai_key_id,
+};
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
     RetryConfig, RetryOverride,

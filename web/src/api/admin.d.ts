@@ -1048,6 +1048,56 @@ export interface components {
             /** @description The key itself. It is not kept and is never shown again. */
             secret: string;
         };
+        /**
+         * @description What OpenAI billed by day, read from its costs API with the admin key of
+         *     `[billing.openai]`. OpenAI counts days in UTC, so these days are days in
+         *     UTC, whatever the reader's clock.
+         */
+        OpenAiBilled: {
+            /** @description Each day that has a bill or a request, the earliest first. */
+            days: components["schemas"]["OpenAiBilledDay"][];
+            /**
+             * @description Whether only the costs of one OpenAI API key count
+             *     (`[billing.openai] api_key_id`); otherwise every speech-to-text cost of
+             *     the organization counts, including requests made without the gateway.
+             */
+            one_key: boolean;
+            /**
+             * Format: int64
+             * @description When the newest reading was, in seconds since 1970; `null` until the
+             *     first reading.
+             */
+            read_at?: number | null;
+            /**
+             * @description The provider entries of kind `openai`, whose requests the estimates
+             *     are of.
+             */
+            services: string[];
+        };
+        /** @description One day in UTC of [`OpenAiBilled`]. */
+        OpenAiBilledDay: {
+            /**
+             * Format: double
+             * @description What OpenAI billed that day, in US dollars; `null` when no reading
+             *     has covered the day.
+             */
+            billed_usd?: number | null;
+            /**
+             * Format: double
+             * @description The sum of the estimates of the day's requests, in US dollars.
+             */
+            estimated_usd: number;
+            /**
+             * Format: int64
+             * @description How many requests the `openai` entries answered that day.
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description The start of the day, at midnight UTC, in seconds since 1970.
+             */
+            start: number;
+        };
         /** @description One problem of the file. */
         ProblemItem: {
             /**
@@ -1364,6 +1414,7 @@ export interface components {
              *     at.
              */
             inr_per_usd: number;
+            openai_billed?: components["schemas"]["OpenAiBilled"] | null;
             /** @description The oldest date of a price that a cost of the range comes from. */
             prices_as_of?: string | null;
             /**

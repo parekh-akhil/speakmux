@@ -124,6 +124,7 @@ impl UsageLog {
         tokio::spawn(write(Arc::clone(&store), receiver));
         tokio::spawn(prune(store, retention_days));
         tokio::spawn(billing::run(serving.clone()));
+        tokio::spawn(crate::daily_bills::run(serving.clone()));
         Self {
             sender,
             dropped: Arc::new(AtomicU64::new(0)),

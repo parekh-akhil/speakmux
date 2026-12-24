@@ -52,6 +52,7 @@ fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
         reload: None,
         providers,
         sessions: crate::realtime::Places::default(),
+        openai_reader: None,
     };
     let state = AppState::new(chains, BTreeMap::new(), None, source, 1024);
     let find = |sent| Route::find(&state, "listen", sent, Request::Transcription);

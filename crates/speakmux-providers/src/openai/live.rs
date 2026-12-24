@@ -276,3 +276,68 @@ fn a_committed_recording_is_fit_to_save_as_it_is() {
         assert_eq!(fit_to_save(recording.clone()), Ok(recording), "{name}");
     }
 }
+
+/// The environment variable that holds an OpenAI admin key, for the costs
+/// API.
+const ADMIN_KEY_VARIABLE: &str = "OPENAI_ADMIN_KEY";
+
+/// Reads the last seven days of costs with the admin key in
+/// `OPENAI_ADMIN_KEY`, which costs nothing, and prints each day's speech to
+/// text and the line items OpenAI named, so that the filter of
+/// [`is_transcription`](super::costs::is_transcription) can be checked
+/// against them. Nothing is saved.
+#[tokio::test]
+#[ignore = "calls OpenAI"]
+async fn live_daily_costs_are_read() {
+    let key = env::var(ADMIN_KEY_VARIABLE).unwrap_or_default();
+    assert!(
+        !key.trim().is_empty(),
+        "{ADMIN_KEY_VARIABLE} is not set: this test needs an OpenAI admin key"
+    );
+    let http = http_client().unwrap();
+    let base = Url::parse(BASE_URL).unwrap();
+    let admin = Credential::new(key.clone());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let start = now - 6 * 86_400;
+
+    let costs = super::costs::daily_costs(&http, &base, &admin, start, 7, None)
+        .await
+        .unwrap();
+    assert!(!costs.is_empty(), "OpenAI gave no day");
+    for cost in &costs {
+        println!(
+            "day starting {}: ${:.4} of speech to text",
+            cost.start, cost.usd
+        );
+    }
+
+    let mut url = base.clone();
+    url.set_path("/v1/organization/costs");
+    url.query_pairs_mut()
+        .append_pair("start_time", &(start - start % 86_400).to_string())
+        .append_pair("bucket_width", "1d")
+        .append_pair("limit", "7")
+        .append_pair("group_by", "line_item");
+    let answer: serde_json::Value = http
+        .get(url)
+        .bearer_auth(key)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let mut items: Vec<String> = answer["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|bucket| bucket["results"].as_array().cloned().unwrap_or_default())
+        .filter_map(|result| result["line_item"].as_str().map(str::to_owned))
+        .collect();
+    items.sort();
+    items.dedup();
+    println!("line items: {items:?}");
+}

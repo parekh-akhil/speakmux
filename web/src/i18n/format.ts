@@ -122,3 +122,12 @@ export function shortDay(unixSeconds: number): string {
     new Date(unixSeconds * 1000),
   );
 }
+
+/** A day in UTC, from the second it starts at, as `shortDay` writes it. */
+export function utcDay(unixSeconds: number): string {
+  return new Intl.DateTimeFormat(i18n.locale, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(unixSeconds * 1000));
+}

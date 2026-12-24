@@ -79,6 +79,7 @@ mod app;
 pub mod auth;
 pub mod billing;
 mod body;
+pub mod daily_bills;
 mod ending;
 pub mod error;
 pub mod headers;

@@ -257,6 +257,15 @@ pub(super) struct RawTokenRates {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawBilling {
     pub deepgram: Option<bool>,
+    pub openai: Option<Spanned<RawOpenAiBilling>>,
+}
+
+/// `[billing.openai]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawOpenAiBilling {
+    pub admin_key: Option<Spanned<String>>,
+    pub api_key_id: Option<Spanned<String>>,
 }
 
 /// `[voices]`.

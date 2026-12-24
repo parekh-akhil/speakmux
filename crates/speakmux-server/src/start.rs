@@ -17,6 +17,7 @@ use tokio::net::TcpListener;
 use crate::admin::Admin;
 use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
+use crate::daily_bills::OpenAiReader;
 use crate::live::{ProviderHook, Reload};
 use crate::realtime::Places;
 use crate::usage::UsageLog;
@@ -47,6 +48,8 @@ pub struct Checked {
     /// Authentication on with no gateway key in the file: served only with
     /// the access keys of an admin API's store.
     no_keys: Option<ConfigError>,
+    /// The resolved admin key of `[billing.openai]`.
+    openai_reader: Option<OpenAiReader>,
 }
 
 /// Checks the configuration `file`, with the secrets of `env`, in this
@@ -94,6 +97,16 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         .providers();
     let direct = direct_models(&config).map_err(|errors| refused_at(name, errors.placed(text)))?;
     let keys = gateway_keys(&config, env, name)?;
+    let openai_reader = match &config.billing.openai {
+        None => None,
+        Some(openai) => Some(OpenAiReader {
+            admin_key: openai
+                .admin_key
+                .resolve(env)
+                .map_err(|error| refused(name, [error.message]))?,
+            api_key_id: openai.api_key_id.clone(),
+        }),
+    };
     Ok(Checked {
         config,
         text: text.to_owned(),
@@ -107,6 +120,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         usage: None,
         sessions: Places::default(),
         no_keys: no_keys.into_iter().next(),
+        openai_reader,
     })
 }
 
@@ -242,6 +256,7 @@ impl Checked {
             usage,
             sessions,
             no_keys,
+            openai_reader,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
@@ -275,6 +290,7 @@ impl Checked {
             reload,
             providers,
             sessions,
+            openai_reader,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

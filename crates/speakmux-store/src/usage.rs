@@ -338,14 +338,20 @@ impl Store {
     }
 
     /// Removes every request that ended before `before`, with its attempts,
-    /// and gives how many requests were removed.
+    /// and every daily bill of a day that ended before it, and gives how
+    /// many requests were removed.
     ///
     /// # Errors
     ///
     /// Returns [`StoreError::Sqlite`] when the statement fails.
     pub fn prune_usage(&self, before: u64) -> Result<usize, StoreError> {
-        let removed = self.connection().execute(
+        let connection = self.connection();
+        let removed = connection.execute(
             "DELETE FROM requests WHERE at < ?1",
+            params![seconds(before)],
+        )?;
+        connection.execute(
+            "DELETE FROM daily_bills WHERE day + 86400 <= ?1",
             params![seconds(before)],
         )?;
         Ok(removed)

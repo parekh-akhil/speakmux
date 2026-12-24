@@ -296,6 +296,7 @@ function initialAdmin() {
       ] as unknown[],
       prices_as_of: '2026-12-11' as string | null,
       dropped: 0,
+      openai_billed: null as Record<string, unknown> | null,
       inr_per_usd: 92.37,
       default_inr_per_usd: 92.37,
     },
