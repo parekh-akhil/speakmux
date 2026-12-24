@@ -22,8 +22,7 @@ const START: Duration = Duration::from_secs(20);
 const LOOK_EVERY: Duration = Duration::from_millis(100);
 
 /// The sentence for a command that needs a running gateway.
-pub const NOT_RUNNING: &str =
-    "speakmux is not running. Start it with `speakmux serve` in another terminal.";
+pub const NOT_RUNNING: &str = "speakmux is not running. Start it with `speakmux start`.";
 
 /// A running gateway to call.
 pub struct Gateway {

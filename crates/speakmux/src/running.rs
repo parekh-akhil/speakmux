@@ -14,15 +14,16 @@
 //!   is left without a lock tells of a gateway that ended unexpectedly.
 //!
 //! They are two files because Windows may keep others from reading a locked
-//! one.
+//! one. A third, `config.toml.failed.txt`, says why a gateway in the background
+//! did not start; the next one that does removes it.
 
 use std::ffi::OsString;
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use speakmux_core::config::write_private;
@@ -31,6 +32,14 @@ use speakmux_core::config::write_private;
 /// command that looks at the lock holds it for a moment.
 const TRY_EVERY: Duration = Duration::from_millis(50);
 const TRIES: u32 = 20;
+
+/// How long a look waits for a note that fits the lock, as long as
+/// [`Held::take`] tries for it.
+const SETTLES: Duration = TRY_EVERY.saturating_mul(TRIES);
+
+/// How long the address of a note may take to accept a connection. It is on
+/// this computer.
+const CONNECTS: Duration = Duration::from_millis(250);
 
 /// What a running gateway says of itself. Its `Debug` output has no key.
 #[derive(Clone, Serialize, Deserialize)]
@@ -41,6 +50,9 @@ pub struct RunNote {
     pub version: String,
     /// When it started, in seconds since 1970.
     pub started_at: u64,
+    /// Whether it runs in the background and not in a terminal.
+    #[serde(default)]
+    pub background: bool,
     /// How to reach it, once it answers.
     pub reach: Option<Reach>,
 }
@@ -60,6 +72,7 @@ impl fmt::Debug for RunNote {
             .field("pid", &self.pid)
             .field("version", &self.version)
             .field("started_at", &self.started_at)
+            .field("background", &self.background)
             .field("address", &self.reach.as_ref().map(|reach| reach.address))
             .finish()
     }
@@ -80,23 +93,52 @@ pub enum Seen {
 ///
 /// What the operating system says when the lock cannot be opened or asked.
 pub fn look(config: &Path) -> io::Result<Seen> {
+    // One that has just taken the lock removes the note that a crash left and
+    // writes its own a moment later, and one that ends removes its note a
+    // moment before it lets go. So a lock without a note, or with one whose
+    // address nobody answers at, is looked at again for a while.
+    let until = Instant::now() + SETTLES;
+    loop {
+        if !is_held(config)? {
+            return Ok(Seen::Stopped(note(config)));
+        }
+        let note = note(config);
+        if note.as_ref().is_some_and(fits) || Instant::now() >= until {
+            return Ok(Seen::Running(note));
+        }
+        std::thread::sleep(TRY_EVERY);
+    }
+}
+
+/// Whether a gateway holds the lock of the settings file `config`.
+///
+/// # Errors
+///
+/// What the operating system says when the lock cannot be opened or asked.
+pub fn is_held(config: &Path) -> io::Result<bool> {
     let lock = match OpenOptions::new()
         .read(true)
         .write(true)
         .open(lock_path(config))
     {
         Ok(lock) => lock,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(Seen::Stopped(note(config)));
-        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error),
     };
+    // The lock goes when `lock` is closed, at the end of this function.
     match lock.try_lock_shared() {
-        // The lock goes when `lock` is closed, at the end of this function.
-        Ok(()) => Ok(Seen::Stopped(note(config))),
-        Err(TryLockError::WouldBlock) => Ok(Seen::Running(note_soon(config))),
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
         Err(TryLockError::Error(error)) => Err(error),
     }
+}
+
+/// Whether `note` can be that of the gateway which holds the lock: it is
+/// starting, or something answers where it says.
+fn fits(note: &RunNote) -> bool {
+    note.reach
+        .as_ref()
+        .is_none_or(|reach| TcpStream::connect_timeout(&reach.address, CONNECTS).is_ok())
 }
 
 /// Why a gateway could not take the lock.
@@ -114,6 +156,7 @@ pub enum NotHeld {
 pub struct Held {
     // Closed last, after the note is gone.
     note: NotePath,
+    background: bool,
     _lock: File,
 }
 
@@ -132,13 +175,14 @@ impl NotePath {
 
 impl Held {
     /// Takes the lock of the settings file `config` for this process, and
-    /// writes a note that it is starting.
+    /// writes a note that it is starting, in the `background` or not. What
+    /// kept an earlier one from starting is forgotten.
     ///
     /// # Errors
     ///
     /// [`NotHeld::Taken`] when another gateway holds it, and
     /// [`NotHeld::Io`] when the files cannot be written.
-    pub fn take(config: &Path) -> Result<Self, NotHeld> {
+    pub fn take(config: &Path, background: bool) -> Result<Self, NotHeld> {
         let lock = OpenOptions::new()
             .read(true)
             .write(true)
@@ -160,11 +204,13 @@ impl Held {
         }
         let held = Self {
             note: NotePath(note_path(config)),
+            background,
             _lock: lock,
         };
         // Whatever an earlier run left no longer counts, its process number
         // above all: it may be another program's by now.
         held.note.remove();
+        forget_failure(config);
         held.write(None).map_err(NotHeld::Io)?;
         Ok(held)
     }
@@ -192,6 +238,7 @@ impl Held {
             pid: std::process::id(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             started_at: now(),
+            background: self.background,
             reach,
         };
         let text = serde_json::to_string_pretty(&note)?;
@@ -210,6 +257,24 @@ pub fn forget(config: &Path) {
     NotePath(note_path(config)).remove();
 }
 
+/// Writes down why a gateway in the background did not start, for the command
+/// that started it: nobody sees what it prints.
+pub fn write_failure(config: &Path, problems: &str) {
+    // The log has it too, so nothing is lost when this cannot be written.
+    let _ = write_private(&failure_path(config), problems.as_bytes());
+}
+
+/// Why the last gateway in the background did not start.
+pub fn failure(config: &Path) -> Option<String> {
+    std::fs::read_to_string(failure_path(config)).ok()
+}
+
+/// Removes what [`write_failure`] wrote.
+pub fn forget_failure(config: &Path) {
+    // One that is gone already needs no removing.
+    let _ = std::fs::remove_file(failure_path(config));
+}
+
 /// The seconds since 1970.
 pub fn now() -> u64 {
     SystemTime::now()
@@ -223,26 +288,16 @@ fn note(config: &Path) -> Option<RunNote> {
     serde_json::from_str(&text).ok()
 }
 
-/// The note of a gateway that runs. One that has just taken the lock writes
-/// it a moment later, so this waits for it as long as [`Held::take`] waits
-/// for the lock.
-fn note_soon(config: &Path) -> Option<RunNote> {
-    for _ in 0..TRIES {
-        let found = note(config);
-        if found.is_some() {
-            return found;
-        }
-        std::thread::sleep(TRY_EVERY);
-    }
-    note(config)
-}
-
 fn lock_path(config: &Path) -> PathBuf {
     beside(config, ".lock")
 }
 
 fn note_path(config: &Path) -> PathBuf {
     beside(config, ".run.json")
+}
+
+fn failure_path(config: &Path) -> PathBuf {
+    beside(config, ".failed.txt")
 }
 
 /// The path of `config` with `end` after its name. The name of the settings
@@ -267,6 +322,8 @@ fn reachable(address: SocketAddr) -> SocketAddr {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
+    use std::net::TcpListener;
+
     use super::*;
 
     fn folder() -> (tempfile::TempDir, PathBuf) {
@@ -280,21 +337,26 @@ mod tests {
         let (_folder, config) = folder();
         assert!(matches!(look(&config).unwrap(), Seen::Stopped(None)));
 
-        let held = Held::take(&config).unwrap();
+        let held = Held::take(&config, false).unwrap();
         let Seen::Running(Some(starting)) = look(&config).unwrap() else {
             panic!("a gateway that starts");
         };
         assert_eq!(starting.pid, std::process::id());
         assert!(starting.reach.is_none());
 
-        held.answers(([0, 0, 0, 0], 8080).into(), "smxrun_zq".to_owned())
-            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        held.answers(
+            ([0, 0, 0, 0], address.port()).into(),
+            "smxrun_zq".to_owned(),
+        )
+        .unwrap();
         let Seen::Running(Some(note)) = look(&config).unwrap() else {
             panic!("a gateway that answers");
         };
         assert!(!format!("{note:?}").contains("smxrun_zq"));
         let reach = note.reach.unwrap();
-        assert_eq!(reach.address, ([127, 0, 0, 1], 8080).into());
+        assert_eq!(reach.address, address);
         assert_eq!(reach.key, "smxrun_zq");
 
         drop(held);
@@ -304,27 +366,55 @@ mod tests {
     #[test]
     fn a_note_without_a_lock_tells_of_an_unexpected_end() {
         let (_folder, config) = folder();
-        let held = Held::take(&config).unwrap();
+        let held = Held::take(&config, false).unwrap();
         let text = std::fs::read(note_path(&config)).unwrap();
         drop(held);
         std::fs::write(note_path(&config), text).unwrap();
 
         assert!(matches!(look(&config).unwrap(), Seen::Stopped(Some(_))));
 
-        let _next = Held::take(&config).unwrap();
+        let _next = Held::take(&config, false).unwrap();
         assert!(matches!(
             look(&config).unwrap(),
             Seen::Running(Some(RunNote { reach: None, .. }))
         ));
     }
 
+    /// The lock is taken a moment before the note that a crash left is gone.
+    #[test]
+    fn a_note_that_a_crash_left_is_not_taken_for_the_next_gateway() {
+        let (_folder, config) = folder();
+        let held = Held::take(&config, false).unwrap();
+        let gone = TcpListener::bind("127.0.0.1:0").unwrap();
+        held.answers(gone.local_addr().unwrap(), "smxrun_old".to_owned())
+            .unwrap();
+        drop(gone);
+
+        let next = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = next.local_addr().unwrap();
+        let seen = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(TRY_EVERY * 3);
+                held.answers(address, "smxrun_next".to_owned()).unwrap();
+            });
+            look(&config).unwrap()
+        });
+        let Seen::Running(Some(note)) = seen else {
+            panic!("{seen:?}");
+        };
+        assert_eq!(note.reach.unwrap().address, address);
+    }
+
     #[test]
     fn a_second_gateway_does_not_get_the_lock() {
         let (_folder, config) = folder();
-        let _held = Held::take(&config).unwrap();
-        assert!(matches!(Held::take(&config), Err(NotHeld::Taken(Some(_)))));
+        let _held = Held::take(&config, false).unwrap();
+        assert!(matches!(
+            Held::take(&config, false),
+            Err(NotHeld::Taken(Some(_)))
+        ));
         // Another settings file of the same folder is another gateway's.
-        assert!(Held::take(&config.with_file_name("other.toml")).is_ok());
+        assert!(Held::take(&config.with_file_name("other.toml"), true).is_ok());
     }
 
     #[cfg(unix)]
@@ -332,7 +422,7 @@ mod tests {
     fn only_its_owner_may_read_the_note() {
         use std::os::unix::fs::PermissionsExt as _;
         let (_folder, config) = folder();
-        let held = Held::take(&config).unwrap();
+        let held = Held::take(&config, false).unwrap();
         held.answers(([127, 0, 0, 1], 1).into(), "smxrun_zq".to_owned())
             .unwrap();
         let mode = std::fs::metadata(note_path(&config)).unwrap().permissions();

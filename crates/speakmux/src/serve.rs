@@ -11,8 +11,8 @@ use speakmux_server::admin::{Admin, Opened, setup_link};
 use speakmux_server::{Checked, ConfigFile, ServeError, app, check, run as run_server};
 
 use crate::check_config::{read, secrets};
-use crate::running::{Held, NotHeld, NotePath, RunNote};
-use crate::store;
+use crate::running::{Held, NotHeld, NotePath, RunNote, write_failure};
+use crate::{log, store};
 
 /// The exit code of a process ended by a second Ctrl+C: 128 plus the number
 /// of the interrupt signal, as shells report it.
@@ -29,13 +29,28 @@ const TERMINATED: i32 = 143;
 /// `check-config` prints it, and the exit code is 1; after a stop on Ctrl+C,
 /// SIGTERM or `speakmux stop` it is 0. A second signal while it stops ends
 /// the process at once, with exit code [`INTERRUPTED`] for Ctrl+C.
-pub fn run(path: &Path) -> ExitCode {
+///
+/// In the `background` it logs to files instead, prints no setup link, goes
+/// on when its terminal is closed, and leaves its problems for the command
+/// that started it.
+pub fn run(path: &Path, background: bool) -> ExitCode {
     let shown = path.display().to_string();
-    let outcome = read(path, &shown).and_then(|text| serve_text(&text, path, &shown));
+    let logs = if background {
+        log::to_files(path).map_err(|problem| vec![problem])
+    } else {
+        Ok(())
+    };
+    let outcome = logs
+        .and_then(|()| read(path, &shown))
+        .and_then(|text| serve_text(&text, path, &shown, background));
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(problems) => {
             let lines: String = problems.iter().map(|line| format!("{line}\n")).collect();
+            if background {
+                write_failure(path, &lines);
+                tracing::error!("speakmux did not start:\n{}", lines.trim_end());
+            }
             // Nothing more can be done when standard error is closed.
             let _ = io::stderr().lock().write_all(lines.as_bytes());
             ExitCode::FAILURE
@@ -48,20 +63,23 @@ pub fn run(path: &Path) -> ExitCode {
 /// that tells the other commands of this gateway is taken; then its store
 /// is opened, and while no admin password is set the setup link is
 /// printed to standard error.
-fn serve_text(text: &str, path: &Path, file: &str) -> Result<(), Vec<String>> {
+fn serve_text(text: &str, path: &Path, file: &str, background: bool) -> Result<(), Vec<String>> {
     let secrets = secrets(path)?;
     let env = WithSecrets {
         env: &ProcessEnv,
         secrets: &secrets,
     };
     let checked = check(ConfigFile { text, name: file }, &env).map_err(lines)?;
-    let held = take(path, file)?;
+    // It is let go after all that follows, so that the next gateway finds the
+    // store closed.
+    let held = take(path, file, background)?;
     let config = checked.config();
     let store = store::open(config, path, file).map_err(|problem| vec![problem])?;
     let Opened { admin, setup_code } =
         Admin::open(store, config.admin.allow_remote, Some(path.to_owned()))
             .map_err(|error| vec![format!("{file}: {error}")])?;
-    if let Some(code) = setup_code {
+    // The command that starts it in the background asks for a link itself.
+    if let Some(code) = setup_code.filter(|_| !background) {
         let link = setup_link(&config.server.listen, &code);
         // The link is shown once, here, to whoever runs the gateway.
         let _ = writeln!(
@@ -81,15 +99,15 @@ fn serve_text(text: &str, path: &Path, file: &str) -> Result<(), Vec<String>> {
         .with_admin(admin.clone())
         .reloads_with(Arc::new(ProcessEnv));
     runtime
-        .block_on(serve(checked, &admin, held))
+        .block_on(serve(checked, &admin, held.as_ref(), background))
         .map_err(lines)
 }
 
 /// Takes the lock of the configuration at `path`, shown as `file`. A folder
 /// nothing can be written to, as a read-only one in a container, is no
 /// reason not to serve: the other commands then do not find this gateway.
-fn take(path: &Path, file: &str) -> Result<Option<Held>, Vec<String>> {
-    match Held::take(path) {
+fn take(path: &Path, file: &str, background: bool) -> Result<Option<Held>, Vec<String>> {
+    match Held::take(path, background) {
         Ok(held) => Ok(Some(held)),
         Err(NotHeld::Taken(note)) => Err(vec![already_running(file, note.as_ref())]),
         Err(NotHeld::Io(error)) => {
@@ -113,7 +131,15 @@ fn already_running(file: &str, note: Option<&RunNote>) -> String {
 
 /// Serves `checked` until it is asked to stop. Once it can answer, `held`
 /// says how the other commands reach it.
-async fn serve(checked: Checked, admin: &Admin, held: Option<Held>) -> Result<(), ServeError> {
+async fn serve(
+    checked: Checked,
+    admin: &Admin,
+    held: Option<&Held>,
+    background: bool,
+) -> Result<(), ServeError> {
+    if background {
+        outlive_the_terminal();
+    }
     let mut signals = Signals::listen();
     let listener = checked.bind().await?;
     let state = tokio::select! {
@@ -124,7 +150,7 @@ async fn serve(checked: Checked, admin: &Admin, held: Option<Held>) -> Result<()
             return Ok(());
         }
     };
-    if let (Some(held), Ok(address)) = (&held, listener.local_addr()) {
+    if let (Some(held), Ok(address)) = (held, listener.local_addr()) {
         let told = match admin.take_commands(address) {
             Some(key) => held.answers(address, key),
             None => Err(io::Error::other("the system gave no random bytes")),
@@ -133,10 +159,20 @@ async fn serve(checked: Checked, admin: &Admin, held: Option<Held>) -> Result<()
             tracing::warn!(%error, "`speakmux status`, `stop` and `web` cannot reach this gateway");
         }
     }
-    let note = held.as_ref().map(Held::note);
+    let note = held.map(Held::note);
     let stop = asked_to_stop(signals, admin.clone(), note);
     run_server(listener, app(state.clone()), state.server(), stop).await;
     Ok(())
+}
+
+/// Makes this process go on when the terminal that started it is closed.
+fn outlive_the_terminal() {
+    // Once the signal has been listened for, it does not end the process any
+    // more, whether or not somebody still listens.
+    #[cfg(unix)]
+    if let Err(error) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup()) {
+        tracing::warn!(%error, "closing the terminal will end this gateway");
+    }
 }
 
 /// The lines of an error that stopped the server.

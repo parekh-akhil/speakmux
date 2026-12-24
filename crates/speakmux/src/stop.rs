@@ -7,9 +7,10 @@ use std::time::Duration;
 use speakmux_server::admin::STOP;
 use tokio::time::{Instant, sleep};
 
+use crate::background::{Manager, Service};
 use crate::gateway::{Gateway, cannot_look, seen_answering, unreachable};
 use crate::outcome::{run as run_command, say};
-use crate::running::{RunNote, Seen, look};
+use crate::running::{RunNote, Seen, is_held, look};
 
 /// How long the gateway may take to end after the time it gives requests in
 /// progress.
@@ -35,7 +36,7 @@ pub fn run(config: &Path, force: bool) -> ExitCode {
 }
 
 /// Asks the gateway to stop, and waits for the requests in progress.
-async fn in_order(config: &Path) -> Result<ExitCode, String> {
+pub async fn in_order(config: &Path) -> Result<ExitCode, String> {
     let gateway = match seen_answering(config).await? {
         Seen::Stopped(_) => return Ok(nothing_to_stop()),
         Seen::Running(Some(RunNote {
@@ -70,6 +71,7 @@ async fn in_order(config: &Path) -> Result<ExitCode, String> {
 
 /// Ends the process of the gateway.
 async fn at_once(config: &Path) -> Result<ExitCode, String> {
+    let background = matches!(look(config), Ok(Seen::Running(Some(note))) if note.background);
     // The process number is used only while the lock says that a gateway
     // runs. A gateway replaces the note that a crash left as soon as it has
     // the lock, so a number that stands for a moment is its own and not that
@@ -89,6 +91,10 @@ async fn at_once(config: &Path) -> Result<ExitCode, String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+    if background && let Ok(service) = Service::of(config) {
+        // Otherwise it looks like a crash, and it is started again.
+        Manager::found().settle(&service);
+    }
     if !stopped_within(config, MARGIN).await? {
         let why = match ended {
             Err(error) => format!(": {error}"),
@@ -134,10 +140,12 @@ fn nothing_to_stop() -> ExitCode {
 async fn stopped_within(config: &Path, time: Duration) -> Result<bool, String> {
     let until = Instant::now() + time;
     loop {
-        match look(config).map_err(|error| cannot_look(config, &error))? {
-            Seen::Stopped(_) => return Ok(true),
-            Seen::Running(_) if Instant::now() >= until => return Ok(false),
-            Seen::Running(_) => sleep(LOOK_EVERY).await,
+        if !is_held(config).map_err(|error| cannot_look(config, &error))? {
+            return Ok(true);
         }
+        if Instant::now() >= until {
+            return Ok(false);
+        }
+        sleep(LOOK_EVERY).await;
     }
 }

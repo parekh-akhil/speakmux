@@ -17,12 +17,8 @@ use crate::outcome::{run as run_command, say};
 pub fn run(config: &Path, print: bool) -> ExitCode {
     run_command(async {
         let gateway = Gateway::running(config).await?;
-        let answer = gateway.post(SETUP_LINK).await?;
-        if let Some(link) = answer["link"].as_str() {
-            say(&format!(
-                "No admin password is set yet. To choose one, open this link in a browser on \
-                 this computer; it works once, within an hour:\n\n    {link}\n"
-            ));
+        if let Some(link) = setup_link(&gateway).await? {
+            say(&link);
             return Ok(ExitCode::SUCCESS);
         }
         let url = format!("{}/", gateway.url());
@@ -37,6 +33,18 @@ pub fn run(config: &Path, print: bool) -> ExitCode {
         }
         Ok(ExitCode::SUCCESS)
     })
+}
+
+/// What to tell the user of `gateway` while no admin password is set: a new
+/// link to choose one, which ends any older one.
+pub async fn setup_link(gateway: &Gateway) -> Result<Option<String>, String> {
+    let answer = gateway.post(SETUP_LINK).await?;
+    Ok(answer["link"].as_str().map(|link| {
+        format!(
+            "No admin password is set yet. To choose one, open this link in a browser on this \
+             computer; it works once, within an hour:\n\n    {link}\n"
+        )
+    }))
 }
 
 /// Asks the system to open `url` in the user's browser; whether it took it.
