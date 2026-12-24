@@ -1,6 +1,8 @@
 # speakmux Stage 6e (Command Line and Background Running) Implementation Plan
 
-Status: proposed, 2026-12-24. Nothing is built. The points marked **(owner)** wait for an answer.
+Status: accepted, 2026-12-24. The owner took every suggested answer and asked for two things more: the
+command that opens the web page is `speakmux web`, and every command has help (Decision 11). Part 1 is
+being built.
 
 **Goal:** someone installs speakmux, answers a few questions in a terminal, and from then on it runs in
 the background while they work on their own project. Later they start, stop and check it, and add or
@@ -11,6 +13,7 @@ overwrite each other.
 speakmux setup           # once: providers, keys, a key for your app
 speakmux start           # runs in the background; the terminal can be closed
 speakmux status          # is it running, where, and is anything wrong
+speakmux web             # opens the web page
 speakmux provider add    # asks which provider, takes the key hidden, tests it
 speakmux stop
 ```
@@ -155,7 +158,7 @@ works with `serve` and fails when it starts at sign-in.
 
 ### 9. Which other commands come first **(owner)**
 
-- **Suggested:** the table in "The commands". Beyond running and providers: `key` for app keys, `open`
+- **Suggested:** the table in "The commands". Beyond running and providers: `key` for app keys, `web`
   for the web page, `models`, `voices`, `say`, `transcribe`, `usage` and `logs`.
 - Or: only running, setup and providers (Parts 1 to 4), and the rest when someone asks.
 
@@ -175,11 +178,22 @@ works with `serve` and fails when it starts at sign-in.
   `serve`. A second `start` says that it already runs, and where.
 - **`restart` checks the settings first** and leaves the running gateway alone when they have a problem.
 - **Logs:** in the background the gateway writes one file a day in `logs/` and keeps seven. `serve` in a
-  terminal prints, as today. The setup link never goes to a log file: `speakmux open` shows a new one.
+  terminal prints, as today. The setup link never goes to a log file: `speakmux web` shows a new one.
 - **`speakmux update`** waits for milestone 9, because there is no release to fetch. `status` already
   says when the running gateway is older than the command, so `restart` is not forgotten.
 - **A sample of code at the end of `setup`:** the base URL, the model name and a few lines with the
   OpenAI SDK, with the key's place marked and not filled in.
+
+### 11. Help at every level (asked for by the owner)
+
+- `speakmux help`, `speakmux provider help`, `speakmux provider add --help` and
+  `speakmux provider add help` all show the help of the command they name. The one exception is
+  `speakmux say help`, which speaks the word.
+- Each help says what the command does and ends with examples to copy.
+- A wrong or unfinished command says what is wrong, then shows the help of the level it got to, on
+  standard error, with exit code 2. A misspelt command is met with the nearest one.
+- A test walks every command and fails for one with no help or no example, so a later command cannot
+  come without them.
 
 ### Not in this plan
 
@@ -206,7 +220,8 @@ works with `serve` and fails when it starts at sign-in.
 | `speakmux provider remove NAME` | Removes it after a question; refuses while a route uses it and names the route | No |
 | `speakmux provider import-keys` | Decision 7 | No |
 | `speakmux key create NAME`, `list`, `remove NAME` | Keys for apps. A new key is shown once | No |
-| `speakmux open` | Opens the web page; before a password is set, with a new setup link | No |
+| `speakmux web` | Opens the web page; before a password is set, with a new setup link. `--print` only prints the address | No |
+| `speakmux help`, or `help` after any command | Decision 11 | No |
 | `speakmux models`, `voices [MODEL]` | What an app can name | No |
 | `speakmux say TEXT --out FILE` | Speaks a text to a file, and shows who answered, the time and the cost | **Yes, a paid call** |
 | `speakmux transcribe FILE` | Turns a clip into text, with the same details | **Yes, a paid call** |
@@ -340,10 +355,10 @@ opening and merging wait for the owner, as in the other stages.
 
 | Part | Branch | What it adds |
 | --- | --- | --- |
-| 1 | `command-line-status-and-stop` | The home folder, the lock and `run.json`, the local key, `POST /admin/api/stop`, `SIGTERM`, `status`, `stop`, the decision record |
+| 1 | `command-line-status-and-stop` | The home folder, the lock and `run.json`, the local key, `POST /admin/api/stop`, `SIGTERM`, `status`, `stop`, `web`, help at every level, the decision record |
 | 2 | `command-line-background` | `start`, `restart`, `logs`, `autostart` on the three systems, daily log files |
 | 3 | `command-line-providers` | `provider` and `key`, the shared code for changes, `import-keys` |
-| 4 | `command-line-setup` | `setup`, `speakmux` alone, `open`, the "add a route" change, the README's quick start rewritten around it |
+| 4 | `command-line-setup` | `setup`, `speakmux` alone, the "add a route" change, the README's quick start rewritten around it |
 | 5 | `command-line-tools` | `models`, `voices`, `say`, `transcribe`, `usage` |
 
 This plan is on `command-line-and-background-service-8xdv8g`.
