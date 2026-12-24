@@ -247,12 +247,7 @@ async fn live_tts_stream() {
             model: model.to_owned(),
             ..speech_case()
         };
-        for format in [
-            AudioFormat::Wav,
-            AudioFormat::Pcm16 {
-                sample_rate: 16_000,
-            },
-        ] {
+        for format in [AudioFormat::Wav, speech_case().pcm()] {
             speech_comes_in_pieces(&live.direct(), &case, format).await;
         }
     }

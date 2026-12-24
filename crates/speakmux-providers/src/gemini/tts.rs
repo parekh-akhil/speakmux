@@ -146,25 +146,31 @@ impl TtsProvider for Gemini {
     /// asked for, at 24000 Hz, and the header is written here. The tokens
     /// come with the last event.
     ///
+    /// Google's speech page names 8000 and 16000 Hz too, but Google refused
+    /// 16000 Hz with a 400 in the live run of 2026-12-24.
+    ///
     /// # Errors
     ///
     /// Those of [`synthesize`](Self::synthesize) that are known when the
-    /// headers of the answer arrive. The audio gives the error of an `error`
+    /// headers of the answer arrive, and an `UnsupportedFormat` refusal for
+    /// PCM at any rate but 24000 Hz, before anything is sent. The audio gives the error of an `error`
     /// event, `Upstream` when the interaction did not complete, `Transport`
     /// when the answer ends before it did, and `InvalidResponse` when an
     /// event cannot be read, when there is no audio or it has another sample
     /// rate, and when a WAV file comes in place of raw PCM.
     async fn stream(&self, request: TtsRequest) -> Result<SpeechStream, ProviderError> {
         voices::check(&request.model, &request.voice)?;
-        let (asked, sample_rate) = match request.format {
-            AudioFormat::Pcm16 { sample_rate } => (request.format, sample_rate),
-            AudioFormat::Wav => (
-                AudioFormat::Pcm16 {
-                    sample_rate: WAV_RATE,
-                },
-                WAV_RATE,
-            ),
-            other => (other, WAV_RATE),
+        let asked = match request.format {
+            AudioFormat::Pcm16 { sample_rate } if sample_rate != WAV_RATE => {
+                return Err(ProviderError::refused(
+                    ErrorKind::UnsupportedFormat,
+                    Refusal::Other("this provider streams PCM at 24000 Hz only"),
+                ));
+            }
+            AudioFormat::Wav => AudioFormat::Pcm16 {
+                sample_rate: WAV_RATE,
+            },
+            other => other,
         };
         let response_format = response_format(asked)?;
         refuse_a_speed(request.speed)?;
@@ -177,7 +183,7 @@ impl TtsProvider for Gemini {
         }
         let reader = Deltas {
             credential: self.context.credential.clone(),
-            sample_rate,
+            sample_rate: WAV_RATE,
             tokens: None,
         };
         Ok(SpeechStream {
