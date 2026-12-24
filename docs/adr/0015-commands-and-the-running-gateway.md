@@ -67,6 +67,21 @@ off, which is what `docker stop`, systemd and launchd send.
 is followed by the help of the level it got to. A test walks every command and
 fails for one without a help text or an example.
 
+### 6. The system runs it in the background, as the user
+
+`speakmux start` uses what each system has for a program of a user: a systemd
+user service, a launchd agent, or on Windows a hidden process with an entry in
+the user's list of startup apps. None needs an administrator, and the gateway
+reads and writes the user's files as the user. A Windows service would need an
+administrator and run as another account; a process that speakmux watches itself
+would be a second thing to keep alive.
+
+- The service runs `speakmux serve --background`, so there is one way to serve.
+- Settings that name environment variables are refused: they would work from the
+  terminal and fail at the next sign-in or after a crash.
+- An exit code of 1, for settings or an address that do not work, is not answered
+  with another start.
+
 ## Consequences
 
 - The web page and the commands change settings in one place, with one check for a

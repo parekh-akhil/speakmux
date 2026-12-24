@@ -26,7 +26,8 @@ While the gateway is stopped, the commands make the same change with the same co
 
 **Tech stack:** Rust, `clap` (in use), `reqwest` (in use) for the calls to the running gateway,
 `std::fs::File::try_lock` (Rust 1.89 and later). Three new packages: `rpassword` (hidden input),
-`tracing-appender` (daily log files) and, on Windows only, `windows-registry` (Microsoft's). `cargo-deny`
+`tracing-appender` (daily log files) and, on Windows only, `windows-registry` (Microsoft's; part 2 took
+`winsafe` instead, see the end). `cargo-deny`
 checks their licences in CI. No `unsafe`, as the workspace forbids it.
 
 **Spec:** `docs/design.md` sections 5, 5.4 and 9; decision record 0009; and a new decision record that
@@ -409,6 +410,21 @@ Part 1:
 - The two endpoints for commands, `stop` and `setup-link`, are not in the page's OpenAPI description.
 - The decision record is 0015. 0014 is kept for live transcription.
 - A signal while the gateway still starts ends it at once: nothing is in progress yet.
+
+Part 2:
+
+- One Windows crate, `winsafe`, in place of `windows-registry`. The standard library hands every handle of
+  a command to the programs it starts, so a script that reads the output of `speakmux start` would wait
+  until the gateway ends. `winsafe` starts a program without them, and also writes the `Run` entry.
+- A gateway in the background that cannot start writes why to `config.toml.failed.txt`, because nobody sees
+  what it prints. `start` prints it, and `status` too.
+- launchd starts whatever is in `~/Library/LaunchAgents` at sign-in, so the agent is in that folder only
+  while `autostart` is on, and next to the settings otherwise.
+- Settings files other than the one in your own `.speakmux` have a service of their own, named after a
+  hash of the path.
+- `SPEAKMUX_SERVICE=none` was added for the tests, and for a systemd that is there and does not work.
+- A systemd user session was made in a Linux container, and start, crash, sign-in, stop and a taken port
+  were tried in it. Windows and macOS are run by CI only.
 
 ## Pages
 

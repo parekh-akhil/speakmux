@@ -1,7 +1,9 @@
 //! What a configuration that loads still needs before a server can serve it.
 
+use std::collections::BTreeSet;
+
 use super::load::{auth_places, credential_places};
-use super::{Config, ConfigError, ConfigErrorKind, Position, SecretRef, SecretSource};
+use super::{Config, ConfigError, ConfigErrorKind, Origin, Position, SecretRef, SecretSource};
 
 impl Config {
     /// Every reason a server could not start with this configuration as it
@@ -70,6 +72,22 @@ impl Config {
             problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
         }
         problems
+    }
+
+    /// The names of the environment variables that serving reads, for the
+    /// gateway keys, the credentials and the admin key of `[billing.openai]`,
+    /// in the order of the names.
+    #[must_use]
+    pub fn environment_variables(&self) -> BTreeSet<&str> {
+        let auth = &self.server.auth;
+        let keys = auth.keys.iter().filter(|_| auth.enabled);
+        let credentials = self.providers.values().flat_map(|entry| &entry.credentials);
+        let billing = self.billing.openai.iter().map(|openai| &openai.admin_key);
+        keys.chain(credentials)
+            .chain(billing)
+            .filter(|secret| secret.origin() == Origin::Env)
+            .map(SecretRef::name)
+            .collect()
     }
 
     /// What serving needs of `[server.auth]`.

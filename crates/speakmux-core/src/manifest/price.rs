@@ -217,7 +217,7 @@ impl Price {
                 inr_per_usd: None,
             });
         }
-        (inr_per_usd.is_finite() && inr_per_usd > 0.0).then(|| Estimate {
+        (inr_per_usd.is_finite() && inr_per_usd > 0.0).then_some(Estimate {
             usd: amount / inr_per_usd,
             basis,
             inr_per_usd: Some(inr_per_usd),
