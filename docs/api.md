@@ -422,10 +422,10 @@ What the gateway sends:
 | `type` | When, and what it holds |
 | --- | --- |
 | `session.created` | At once |
-| `session.updated` | A provider has opened its session. `speakmux` has the `provider`, `model`, `attempts` and `language`, as the headers of another answer do |
+| `session.updated` | A provider has opened its session, or another one goes on with it. `speakmux` has the `provider`, `model`, `attempts` and `language`, as the headers of another answer do |
 | `input_audio_buffer.speech_started` | Someone began to speak, at `audio_start_ms`, from a provider that says so |
-| `speakmux.transcript.partial` | `transcript`: the words of the phrase that may still change. Each replaces the one before. This event is not OpenAI's. Gnani gives a phrase whole, so it has none |
-| `conversation.item.input_audio_transcription.delta` | `delta`: words that will not change. Put after each other they are the text of the phrase |
+| `speakmux.transcript.partial` | `transcript`: all words of the phrase so far, of which some may still change. Each replaces the one before. This event is not OpenAI's. Gnani gives a phrase whole, so it has none |
+| `conversation.item.input_audio_transcription.delta` | `delta`: words that are settled. Put after each other they are the text of the phrase, unless another session went on with it: `completed` always has the right text |
 | `input_audio_buffer.committed` | The phrase was ended, by the app or by a silence |
 | `conversation.item.input_audio_transcription.completed` | `transcript`: the whole phrase. `speakmux` has its `start` and `end` in seconds, its `language`, and its `words` with their times, where the provider gives them |
 | `error` | `error` is the object of [every other error](#errors), with the `event_id` of the message at fault |
@@ -433,18 +433,22 @@ What the gateway sends:
 The events of one phrase share an `item_id`. An error about a message leaves the session open.
 
 - **Fallback** works until a provider has opened its session. Audio sent meanwhile is held, up to five
-  seconds of it. From then on the session stays with its provider, and a target without live sessions is
-  passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
+  seconds of it. A target without live sessions is passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
   and `prisma-v3.0` and `prisma-v2.5` of Gnani, whose live tests passed on 2026-12-24, and for
   `gpt-live-transcribe` of OpenAI, which has not been tried with OpenAI itself yet;
   `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
+- **One session over several.** When the provider's session breaks, or gets close to the longest the
+  provider allows, the gateway opens another one, with the same target or the next that can, and sends it
+  the audio whose words are not complete. The app does nothing: the `item_id`s and the times go on, and
+  `session.updated` comes again when another target took over. The details are in
+  [routing.md](routing.md#live-transcription).
 - **A silent provider.** When someone has been speaking and the provider answers nothing for
-  `idle_timeout_ms`, the session ends with an `error`.
+  `idle_timeout_ms`, its session counts as broken.
 - **The end.** Close the socket when the speaker is done; to get the last words first, send
   `input_audio_buffer.commit` and wait for `completed`. At `max_session_seconds`, or after
   `client_idle_seconds` without audio, the gateway sends the last words, an `error` with the code
   `session_expired`, and closes with 1000. It closes with 1001 when it stops, and with 1011 after an
-  `error` when no target could open a session or the provider failed part-way.
+  `error` when no target could open a session, or go on with one that broke.
 - **Many at once.** At most `max_sessions` are open; one more gets 429 `too_many_sessions`.
 - `input_audio_buffer.clear` is refused, because the audio has already been passed on.
 

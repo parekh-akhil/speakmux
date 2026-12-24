@@ -17,6 +17,7 @@ use crate::routing::fallback::Outcome;
 use crate::routing::health::State;
 use crate::routing::pick::{Pick, Unit, written};
 use crate::routing::select::Timing;
+use crate::routing::target::TargetId;
 use crate::routing::time::Jitter;
 use crate::routing::trace::{Attempt, ChainError, Routed};
 use crate::speech::{ErrorKind, ProviderError};
@@ -76,6 +77,8 @@ pub(in crate::routing) struct Run<'a, P, T> {
     skipped: Vec<Skipped<'a, P, T>>,
     /// The target being sent text in pieces, while it is.
     split: Option<Split>,
+    /// A target that is not asked, as if it were not in the chain.
+    without: Option<&'a TargetId>,
 }
 
 impl<'a, P, T> Run<'a, P, T> {
@@ -97,7 +100,14 @@ impl<'a, P, T> Run<'a, P, T> {
             failures: Failures::None,
             skipped: Vec::new(),
             split: None,
+            without: None,
         }
+    }
+
+    /// The same request, for which `target` is not asked.
+    pub(in crate::routing) fn without(mut self, target: Option<&'a TargetId>) -> Self {
+        self.without = target;
+        self
     }
 
     /// Takes the request through `steps` in order.
@@ -155,6 +165,9 @@ impl<'a, P, T> Run<'a, P, T> {
                 },
             };
             for pick in unit.credentials(self.jitter) {
+                if self.without == Some(pick.id) {
+                    continue;
+                }
                 match self.next(pick, window, &call) {
                     Next::Call => {}
                     Next::Skip => continue,

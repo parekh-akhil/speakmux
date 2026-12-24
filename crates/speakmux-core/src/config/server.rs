@@ -255,8 +255,8 @@ section! {
         /// The most live transcriptions at once, a count from 1 to 1000.
         /// Default 20.
         max_sessions: u32 = 20,
-        /// How long a live transcription may last, in seconds. Default 600.
-        max_session_seconds: u32 = 600,
+        /// How long a live transcription may last, in seconds. Default 3600.
+        max_session_seconds: u32 = 3_600,
         /// How long a live transcription may go without audio from its
         /// client, in seconds. Default 60.
         client_idle_seconds: u32 = 60,

@@ -129,8 +129,8 @@ of an utterance to give its words, so speakmux waits up to ten.
 
 There are no words before an utterance is over, so an app that shows words
 early gets none from Gnani, and there are no times of words. A session ends
-after 15 minutes, and speakmux does not carry it on yet: see
-[KNOWN_ISSUES.md](../../KNOWN_ISSUES.md). Gnani allows 20 sessions at once.
+after 15 minutes, and before that speakmux
+[goes on in a new one](../routing.md#live-transcription). Gnani allows 20 sessions at once.
 
 ## Text to speech
 

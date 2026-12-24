@@ -21,6 +21,7 @@ mod scrub;
 mod tests;
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
 use url::Url;
@@ -70,6 +71,7 @@ fn options() -> VendorOptions {
         unsupported: BTreeSet::from([Capability::Segments, Capability::WordTimestamps]),
         language_as_list: true,
         realtime: true,
+        live_lasts: Some(Duration::from_secs(3_600)),
         streams_text: true,
         ..VendorOptions::default()
     }

@@ -232,17 +232,20 @@ async fn when_no_target_opens_the_client_is_told_and_the_session_closes() {
     assert_eq!(attempts.len(), 2);
 }
 
+/// The session is over once nobody goes on with it.
 #[tokio::test]
 async fn a_provider_that_breaks_off_ends_the_session_with_an_error() {
-    let (gateway, _) = Gateway::of(
-        [vec![
+    let refuses = || vec![Cue::fail(ErrorKind::Auth)];
+    let first = Arc::new(ScriptedLive::new([
+        vec![
             Cue::Heard(2),
             Cue::settled("he"),
             Cue::fail(ErrorKind::Transport),
-        ]],
-        "",
-    )
-    .await;
+        ],
+        refuses(),
+    ]));
+    let second = Arc::new(ScriptedLive::new([refuses()]));
+    let gateway = Gateway::start([&first, &second], "", "").await;
     let mut client = gateway.client().await.ready(by_hand()).await;
 
     client.audio(b"aa").await;
@@ -252,9 +255,68 @@ async fn a_provider_that_breaks_off_ends_the_session_with_an_error() {
     assert_eq!(error["error"]["code"], "provider_error");
     assert!(!error.to_string().contains("scripted"), "{error}");
     assert_eq!(client.closed().await, 1011);
-    let (row, _) = gateway.row().await;
+    let (row, attempts) = gateway.row().await;
     assert_eq!(row["outcome"], "stream_broken");
     assert_eq!(row["service"], "first");
+    assert_eq!(attempts.len(), 3);
+}
+
+/// Another provider goes on with the phrase, the client is told who, and
+/// each of the two has a row with what it heard.
+#[tokio::test]
+async fn a_session_that_breaks_goes_on_with_the_next_provider() {
+    let first = Arc::new(ScriptedLive::new([
+        vec![
+            Cue::Heard(4),
+            Cue::settled("he"),
+            Cue::fail(ErrorKind::Transport),
+        ],
+        vec![Cue::fail(ErrorKind::Auth)],
+    ]));
+    let second = Arc::new(ScriptedLive::new([vec![
+        Cue::Commits(1),
+        Cue::settled("hello"),
+        Cue::committed("hello"),
+    ]]));
+    let gateway = Gateway::start([&first, &second], "", "").await;
+    let mut client = gateway.client().await.ready(by_hand()).await;
+
+    client.audio(b"aabb").await;
+    let delta = client.next().await;
+    assert_eq!(delta["delta"], "he");
+    client.commit().await;
+
+    let mut told = Vec::new();
+    while told.len() < 4 {
+        told.push(client.next().await);
+    }
+    told.sort_by_key(|event| event["type"] != "input_audio_buffer.committed");
+    let [committed, updated, partial, completed] = told.try_into().unwrap();
+    assert_eq!(committed["item_id"], delta["item_id"]);
+    assert_eq!(updated["type"], "session.updated");
+    assert_eq!(updated["speakmux"]["provider"], "second");
+    assert_eq!(
+        updated["session"]["audio"]["input"]["turn_detection"],
+        Value::Null
+    );
+    assert_eq!(partial["type"], "speakmux.transcript.partial");
+    assert_eq!(partial["transcript"], "hello");
+    assert_eq!(completed["transcript"], "hello");
+    assert_eq!(completed["item_id"], delta["item_id"]);
+    client.close().await;
+
+    assert_eq!(second.sent()[0].audio, b"aabb");
+    let (row, attempts) = gateway.row().await;
+    assert_eq!(
+        (&row["service"], &row["outcome"]),
+        (&json!("second"), &json!("ok"))
+    );
+    assert_eq!(attempts.len(), 2);
+    let page = gateway.read("/activity").await;
+    let rows = page["items"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1]["service"], "first");
+    assert_eq!(rows[1]["outcome"], "stream_broken");
 }
 
 /// What cannot be used gets an error that repeats the client's own id, and

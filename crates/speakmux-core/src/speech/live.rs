@@ -2,6 +2,7 @@
 //! open, with audio going in and words coming out at the same time.
 
 use std::fmt;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -63,6 +64,9 @@ pub struct LiveSession {
     /// Whether the provider ends phrases at pauses. `false` when only
     /// [`LiveInput::commit`] ends one.
     pub finds_pauses: bool,
+    /// The longest the provider lets a session go on, when it says. The
+    /// gateway opens another one before.
+    pub lasts: Option<Duration>,
     /// Where the audio goes in.
     pub input: Box<dyn LiveInput>,
     /// Where the words come out.
@@ -74,6 +78,7 @@ impl fmt::Debug for LiveSession {
         f.debug_struct("LiveSession")
             .field("sample_rate", &self.sample_rate)
             .field("finds_pauses", &self.finds_pauses)
+            .field("lasts", &self.lasts)
             .finish_non_exhaustive()
     }
 }

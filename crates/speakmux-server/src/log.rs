@@ -33,7 +33,8 @@
 //! status is 101, `latency_ms` is how long it was open, and it holds
 //! `live=true` and as `first_ms` the time from its first audio to its first
 //! words, when there were any. When it ended with an error the line holds
-//! the `code`.
+//! the `code`. It is one line however many sessions of providers it took,
+//! while the usage log has a row for each target that heard it.
 //!
 //! ```text
 //! INFO speakmux::request: request method=GET path=/v1/realtime status=101 latency_ms=61200 live=true first_ms=410 model="listen" attempts=1
@@ -80,6 +81,7 @@ use axum::response::Response;
 use speakmux_core::routing::trace::Attempt;
 use speakmux_store::usage::Entry;
 
+use crate::access::App;
 use crate::admin::PLAYGROUND;
 use crate::app::AppState;
 use crate::auth::AppSlot;
@@ -166,6 +168,21 @@ pub(crate) struct Line {
     pub(crate) first_ms: Option<u64>,
     /// The outcome of an answer that was not completed.
     pub(crate) cut_short: Option<&'static str>,
+    /// Who heard the start of a live transcription that moved, in order.
+    /// Their attempts are the first of `routing`.
+    pub(crate) earlier: Vec<Earlier>,
+}
+
+/// The part of a live transcription that a target heard before another one
+/// went on: a row of its own, because each is priced for itself.
+pub(crate) struct Earlier {
+    /// How many attempts are its.
+    pub(crate) attempts: usize,
+    pub(crate) facts: Facts,
+    /// How long it had the session.
+    pub(crate) lasted: Duration,
+    /// Whether it broke.
+    pub(crate) cut_short: Option<&'static str>,
 }
 
 /// Runs `request` and writes its line and those of its attempts once the
@@ -195,6 +212,7 @@ pub(crate) async fn log_request(
         live: false,
         first_ms: None,
         cut_short: None,
+        earlier: Vec::new(),
         status: StatusCode::OK,
     };
     let ending = extensions.remove::<Ending>();
@@ -234,14 +252,17 @@ impl Arrival {
     }
 
     /// Writes the lines of the request, which ended now as `line` says, and
-    /// gives its row to the usage log. The row is `None` for a request that
-    /// has none, and while the log is off.
+    /// gives its row to the usage log, after those of `earlier`. The row is
+    /// `None` for a request that has none, and while the log is off.
     pub(crate) fn ended(&self, state: &AppState, line: &Line) -> Option<Entry> {
         let latency_ms = millis(self.began.elapsed());
-        let entry = self.row(state, line, latency_ms);
-        if let (Some(entry), Some(log)) = (&entry, state.usage()) {
-            log.send(entry.clone());
+        let rows = self.rows(state, line, latency_ms);
+        if let Some(log) = state.usage() {
+            for row in &rows {
+                log.send(row.clone());
+            }
         }
+        let entry = rows.into_iter().next_back();
         let routing = line.routing.as_ref();
         let shown = |name| {
             if state.shows(name) {
@@ -274,24 +295,58 @@ impl Arrival {
         entry
     }
 
-    /// The row of the usage log, when it keeps one for the request.
-    fn row(&self, state: &AppState, line: &Line, latency_ms: u64) -> Option<Entry> {
-        state.usage()?;
-        let routing = line.routing.as_ref()?;
+    /// The rows of the usage log, when it keeps any for the request: one, and
+    /// one more for each time a live transcription moved.
+    fn rows(&self, state: &AppState, line: &Line, latency_ms: u64) -> Vec<Entry> {
+        let (Some(_), Some(routing), Some(facts)) = (state.usage(), &line.routing, &line.facts)
+        else {
+            return Vec::new();
+        };
+        let app = self.slot.take();
+        let mut attempts = routing.attempts.as_slice();
+        let mut left = latency_ms;
+        let mut rows = Vec::new();
+        for earlier in &line.earlier {
+            let (own, rest) = attempts.split_at(earlier.attempts.min(attempts.len()));
+            attempts = rest;
+            let lasted = millis(earlier.lasted).min(left);
+            left -= lasted;
+            let ended = Ended {
+                attempts: own,
+                code: None,
+                latency_ms: lasted,
+                first_ms: line.first_ms.filter(|_| rows.is_empty()),
+                cut_short: earlier.cut_short,
+                ..self.ending(line, &routing.model, app.clone())
+            };
+            rows.push(usage::entry(state, &earlier.facts, &ended));
+        }
         let ended = Ended {
-            model: &routing.model,
-            attempts: &routing.attempts,
+            attempts,
+            latency_ms: left,
+            first_ms: line.first_ms.filter(|_| rows.is_empty()),
+            ..self.ending(line, &routing.model, app)
+        };
+        rows.push(usage::entry(state, facts, &ended));
+        rows
+    }
+
+    /// What every row of the request says of its end, without its attempts
+    /// and times.
+    fn ending<'l>(&self, line: &Line, model: &'l str, app: Option<App>) -> Ended<'l> {
+        Ended {
+            model,
+            attempts: &[],
             status: line.status,
             code: line.code,
-            latency_ms,
+            latency_ms: 0,
             playground: self.playground,
-            app: self.slot.take(),
+            app,
             streamed: line.streamed,
             live: line.live,
-            first_ms: line.first_ms,
+            first_ms: None,
             cut_short: line.cut_short,
-        };
-        Some(usage::entry(state, line.facts.as_ref()?, &ended))
+        }
     }
 }
 

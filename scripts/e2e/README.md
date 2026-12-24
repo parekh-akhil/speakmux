@@ -193,6 +193,16 @@ It sends clips at the speed of speech and prints when the first words came:
 `--words` prints the transcripts too. One run opens 7 sessions with your key and one with the rejected
 one, and sends about 40 seconds of audio, which costs less than one cent, or about one cent with OpenAI. It takes about a minute.
 
+`--long` checks one session that is longer than the provider allows, in place of the checks above: 11
+minutes for Gemini, whose sessions end after 10, and 16 for Gnani, whose end after 15. The weather clip is
+said again and again, and every round must come back, also around the moment the gateway goes on in a new
+session. It runs for as long as it says and costs about $0.07 with Gemini and ₹6 with Gnani:
+
+```sh
+python scripts/e2e/live.py --provider gemini --long 11
+python scripts/e2e/live.py --provider gnani --long 16
+```
+
 ## Notes on the SDK
 
 The SDK has no `language` field for speech: the Groq run sends it with

@@ -50,7 +50,7 @@ the same day.
 | Model | Kind | Price | Limit |
 | --- | --- | --- | --- |
 | `gpt-transcribe` | Speech to text | $0.0045 a minute ($0.27 an hour) | 25 MB a file |
-| `gpt-live-transcribe` | Live transcription | $0.017 a minute ($1.02 an hour) | None stated |
+| `gpt-live-transcribe` | Live transcription | $0.017 a minute ($1.02 an hour) | 60 minutes a session |
 
 The live price is from the
 [model page](https://developers.openai.com/api/docs/models/gpt-live-transcribe),

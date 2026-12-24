@@ -62,6 +62,7 @@ impl Deepgram {
         Ok(LiveSession {
             sample_rate: request.sample_rate,
             finds_pauses: request.turns != Turns::Committed,
+            lasts: None,
             input: Box::new(Input {
                 sender,
                 tell,
