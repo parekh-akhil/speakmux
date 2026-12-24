@@ -79,8 +79,7 @@ suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives e
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
 passed its live tests against Gnani on 2026-12-21; the answers of that run are not in the test suite
 yet.
-The owner stated on 2026-12-23 that OpenAI's live tests have been done; no answer of OpenAI
-is in the test suite yet.
+OpenAI's live tests passed on 2026-12-24, and the test suite replays the answers recorded then.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
@@ -500,6 +499,29 @@ sites. See [decision record 0011](adr/0011-billed-costs-and-prices.md).
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `deepgram` | `true` | `true`, `false` | Whether the cost Deepgram billed for each request is read from Deepgram, with the key that made the request. It needs the usage log (`[usage]`). Each request is read 2, 10 and 30 minutes after it ended, until Deepgram has recorded it; a key that may not read usage (Deepgram's `usage:read` scope, which the Member role and above have) keeps the estimates, and **Services** says so. Turned off, it also stops for requests whose bill is still waited for: they keep their estimates |
+
+#### `[billing.openai]`
+
+What OpenAI billed for speech to text, by day. OpenAI reports its costs only by day, in UTC,
+through its costs API, and only to an admin key, which is not the key that makes requests. Make one
+in OpenAI's dashboard under the organization's admin keys. Without this table nothing is read. See
+[decision record 0012](adr/0012-openai-daily-costs.md).
+
+```toml
+[billing.openai]
+admin_key = "env:OPENAI_ADMIN_KEY"
+api_key_id = "key_abc123"
+```
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `admin_key` | Yes | `env:NAME` or `secret:NAME` | The admin key that reads the costs. It is never shown on the page or written to the log |
+| `api_key_id` | No | `key_` and 1 to 64 letters and digits | The id of the API key the `openai` entry uses, as OpenAI's dashboard shows it. With it, only that key's costs count; without it, all speech to text of the organization counts, including requests that did not go through speakmux |
+
+The gateway reads the last seven days a minute after it starts and then once an hour, and keeps them
+in the usage log, so it needs `[usage]`. **Usage** shows each day beside the estimates of that day's
+`openai` requests; the totals keep the estimates, since a day's cost cannot be matched to single
+requests.
 
 ### `[prices]`
 

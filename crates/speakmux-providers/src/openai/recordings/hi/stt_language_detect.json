@@ -1,0 +1,23 @@
+{
+  "name": "stt_language_detect",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ],
+    [
+      "x-ratelimit-limit-requests",
+      "30000"
+    ],
+    [
+      "x-ratelimit-remaining-requests",
+      "29999"
+    ],
+    [
+      "x-ratelimit-reset-requests",
+      "2ms"
+    ]
+  ],
+  "body_file": "stt_language_detect.body"
+}

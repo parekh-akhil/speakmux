@@ -27,6 +27,7 @@ import { Panel } from '../../ui/Panel';
 import { TableScroll } from '../../ui/TableScroll';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { ByApp } from './ByApp';
+import { OpenAiBills } from './OpenAiBills';
 import { RupeeRate } from './RupeeRate';
 import { LoadState } from '../shared/LoadState';
 
@@ -76,6 +77,7 @@ export function UsagePage() {
         {(sums) => (
           <>
             <Sums usage={sums} />
+            <OpenAiBills billed={sums.openai_billed} />
             <RupeeRate usage={sums} />
           </>
         )}

@@ -23,6 +23,7 @@ export type Usage = Schemas['Usage'];
 export type UsageGroup = Schemas['UsageGroup'];
 export type UsageApp = Schemas['UsageApp'];
 export type UsageSums = Schemas['UsageSums'];
+export type OpenAiBilled = Schemas['OpenAiBilled'];
 export type ServiceKey = Schemas['ServiceKey'];
 export type Change = Schemas['ChangeBody'];
 export type KeyBody = Schemas['KeyBody'];

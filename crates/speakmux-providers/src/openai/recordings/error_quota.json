@@ -1,0 +1,12 @@
+{
+  "name": "error_quota",
+  "status": 429,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "error_quota.body",
+  "note": "Not captured: built from the error shape of OpenAI's API reference, because the live tests do not provoke a rate limit. The message is written for this recording, not quoted from OpenAI."
+}

@@ -7,9 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use toml::Spanned;
 
 use super::ConfigErrorKind;
+use super::SecretRef;
 use super::error::Findings;
 use super::names::is_model;
-use super::raw::{RawBilling, RawPrice, RawTokenRates};
+use super::raw::{RawBilling, RawOpenAiBilling, RawPrice, RawTokenRates};
 use crate::manifest::{Date, Price, PriceUnit, TokenRates};
 
 /// The largest amount or rate of a price of `[prices]`, in its currency.
@@ -64,29 +65,127 @@ pub struct BillingConfig {
     /// Deepgram, with the key that made the request. Default `true`. It
     /// needs the usage log (`[usage]`).
     pub deepgram: bool,
+    /// `[billing.openai]`: what OpenAI billed each day, read with an admin
+    /// key. `None`, the default, reads nothing.
+    pub openai: Option<OpenAiBilling>,
+}
+
+/// `[billing.openai]`: OpenAI's costs by day, read from its costs API with
+/// an admin key of the organization. A day's cost cannot be matched to the
+/// requests of that day, so it is kept beside the day's estimate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenAiBilling {
+    /// Where the admin key is: `env:NAME` or `secret:NAME`. It is never a
+    /// key that makes requests.
+    pub admin_key: SecretRef,
+    /// The id of the API key whose costs count, `key_...`, as OpenAI's
+    /// dashboard shows it. `None` counts every key of the organization.
+    pub api_key_id: Option<String>,
 }
 
 impl Default for BillingConfig {
     fn default() -> Self {
-        Self { deepgram: true }
+        Self {
+            deepgram: true,
+            openai: None,
+        }
     }
 }
 
 impl BillingConfig {
     /// Every field of `[billing]` in the order of the declaration: its name
-    /// as the file writes it, and its value as the file would write it.
+    /// as the file writes it, and its value as the file would write it. The
+    /// fields of `[billing.openai]` are listed only when the table is set;
+    /// the admin key is shown as its reference, never its value.
     #[must_use]
     pub fn fields(&self) -> Vec<(&'static str, String)> {
-        let Self { deepgram } = self;
-        vec![("deepgram", deepgram.to_string())]
+        let Self { deepgram, openai } = self;
+        let mut fields = vec![("deepgram", deepgram.to_string())];
+        if let Some(OpenAiBilling {
+            admin_key,
+            api_key_id,
+        }) = openai
+        {
+            fields.push(("openai.admin_key", admin_key.to_string()));
+            if let Some(id) = api_key_id {
+                fields.push(("openai.api_key_id", id.clone()));
+            }
+        }
+        fields
     }
 }
 
-/// What `[billing]` sets.
-pub(super) fn billing(raw: &RawBilling) -> BillingConfig {
+/// Whether `id` may be the id of an OpenAI API key: `key_` and then 1 to 64
+/// ASCII letters and digits.
+#[must_use]
+pub fn is_openai_key_id(id: &str) -> bool {
+    id.strip_prefix("key_").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest.len() <= 64
+            && rest.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    })
+}
+
+/// What `[billing]` sets. A `[billing.openai]` that is refused is left out,
+/// and a finding says why.
+pub(super) fn billing(raw: &RawBilling, out: &mut Findings) -> BillingConfig {
     BillingConfig {
         deepgram: raw.deepgram.unwrap_or(BillingConfig::default().deepgram),
+        openai: raw
+            .openai
+            .as_ref()
+            .and_then(|openai| openai_billing(openai, out)),
     }
+}
+
+/// `[billing.openai]`, or `None` with findings when it is refused.
+fn openai_billing(raw: &Spanned<RawOpenAiBilling>, out: &mut Findings) -> Option<OpenAiBilling> {
+    let at = raw.span().start;
+    let raw = raw.get_ref();
+    let admin_key = match &raw.admin_key {
+        None => {
+            out.push(
+                at,
+                ConfigErrorKind::MissingKey,
+                "`[billing.openai]` needs an `admin_key`, written `env:NAME` or `secret:NAME`"
+                    .to_owned(),
+            );
+            None
+        }
+        Some(written) => {
+            let reference = SecretRef::parse(written.get_ref());
+            if reference.is_none() {
+                out.push(
+                    written.span().start,
+                    ConfigErrorKind::InvalidSecretRef,
+                    "`admin_key` of `[billing.openai]` must be written `env:NAME`, where NAME is \
+                     an environment variable, or `secret:NAME`, where NAME is a key of the \
+                     secrets file; what is written here is not shown because it may be a secret"
+                        .to_owned(),
+                );
+            }
+            reference
+        }
+    };
+    let api_key_id = match &raw.api_key_id {
+        None => Some(None),
+        Some(id) if is_openai_key_id(id.get_ref()) => Some(Some(id.get_ref().clone())),
+        Some(id) => {
+            out.push(
+                id.span().start,
+                ConfigErrorKind::OutOfRange,
+                "`api_key_id` of `[billing.openai]` must be the id of an API key as OpenAI's \
+                 dashboard shows it, `key_` and then letters and digits; what is written here \
+                 is not shown because it may be a secret"
+                    .to_owned(),
+            );
+            None
+        }
+    };
+    Some(OpenAiBilling {
+        admin_key: admin_key?,
+        api_key_id: api_key_id?,
+    })
 }
 
 /// What `[prices]` sets, with `entries` the names of the provider entries

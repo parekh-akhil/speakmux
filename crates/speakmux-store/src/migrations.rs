@@ -125,6 +125,16 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE requests ADD COLUMN streamed TEXT
          CHECK (streamed IN ('provider', 'pieces'));
      ALTER TABLE requests ADD COLUMN first_ms INTEGER;",
+    // 9: what a provider that reports costs only by day billed each day: the
+    // kind of the provider, the start of the day in UTC, the cost in US
+    // dollars and when it was read. A later reading of a day replaces it.
+    "CREATE TABLE daily_bills (
+         kind TEXT NOT NULL,
+         day INTEGER NOT NULL,
+         usd REAL NOT NULL,
+         read_at INTEGER NOT NULL,
+         PRIMARY KEY (kind, day)
+     ) STRICT, WITHOUT ROWID;",
 ];
 
 /// The newest version of the tables this speakmux knows.

@@ -11,6 +11,7 @@
 //! 2027-01-06; the registry builds this provider for speech to text, so a
 //! speech chain cannot name it.
 
+pub mod costs;
 #[cfg(test)]
 mod live;
 #[cfg(test)]

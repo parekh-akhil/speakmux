@@ -1,6 +1,7 @@
 //! The application: the state every request shares, the routes, and the
 //! layers each request goes through.
 
+use crate::daily_bills::OpenAiReader;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -58,6 +59,8 @@ struct Shared {
     reload: Option<Reload>,
     /// The built providers the chains call, by entry and credential.
     providers: Providers,
+    /// The resolved admin key of `[billing.openai]`, when it is set.
+    openai_reader: Option<OpenAiReader>,
 }
 
 /// What a state is built from besides its chains: the configuration, its
@@ -70,6 +73,7 @@ pub(crate) struct Source {
     pub usage: Option<UsageLog>,
     pub reload: Option<Reload>,
     pub providers: Providers,
+    pub openai_reader: Option<OpenAiReader>,
 }
 
 impl AppState {
@@ -92,6 +96,7 @@ impl AppState {
             usage,
             reload,
             providers,
+            openai_reader,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -106,7 +111,14 @@ impl AppState {
             usage,
             reload,
             providers,
+            openai_reader,
         }))
+    }
+
+    /// The resolved admin key of `[billing.openai]`, when it is set: what
+    /// OpenAI's costs by day are read with.
+    pub(crate) fn openai_reader(&self) -> Option<&OpenAiReader> {
+        self.0.openai_reader.as_ref()
     }
 
     /// The built providers the chains of this state call: what the billed

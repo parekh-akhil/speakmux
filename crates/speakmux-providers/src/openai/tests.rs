@@ -114,6 +114,46 @@ fn plain() -> SttRequest {
     short_case().request()
 }
 
+/// The capabilities checked with the short English clip against the answers
+/// the live tests saved, and the error answers. `error_quota` is built from
+/// OpenAI's reference, as [`documented_quota`] says.
+mod short {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::short_case(),
+        cap: [
+            stt.sync,
+            stt.language_hint,
+            common.error_mapping,
+            common.quota_detection,
+        ],
+        unsupported: [],
+    }
+}
+
+/// The language hint and the language found, with the Hindi clip.
+mod hindi {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::hindi_recordings(),
+        stt: super::hindi_case(),
+        cap: [stt.language_hint, stt.language_detect],
+        unsupported: [],
+    }
+}
+
+/// The prompt, with the clip that holds a name and a place.
+mod names {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::names_case(),
+        cap: [stt.prompt],
+        unsupported: [],
+    }
+}
+
 /// What refuses before sending: segment and word timings.
 mod refused {
     speakmux_core::provider_conformance! {

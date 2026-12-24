@@ -31,8 +31,13 @@ restart.
 - OpenAI as a service of its own, the kind `openai`: speech to text with `gpt-transcribe`, its
   language hint sent as a list and the language it found read back. Segments and word timings are
   refused before sending, and so is speech: OpenAI shuts its speech endpoint down on 2027-01-06.
-  The owner stated on 2026-12-23 that its live tests have been done; the recordings are not
-  committed yet, so its capabilities stay `planned`. See `docs/providers/openai.md`.
+  Its live tests passed on 2026-12-24, and the test suite replays the answers recorded then. See
+  `docs/providers/openai.md`.
+- What OpenAI billed, by day. With an admin key in `[billing.openai]`, the gateway reads OpenAI's
+  costs API once an hour for the last seven days, counts only speech to text (and only one API
+  key's, with `api_key_id`), and **Usage** shows each day in UTC beside that day's estimates.
+  `GET /admin/api/usage` gains `openai_billed`. Not yet read from OpenAI with an admin key. The
+  store's tables move to version 9 at the next start.
 - The OpenAI-compatible adapter reads the `usage` of an answer: the tokens a provider billed, and
   the seconds when the answer gives no duration.
 - What Deepgram billed for each request, read from Deepgram with the key that made it 2, 10 and 30
