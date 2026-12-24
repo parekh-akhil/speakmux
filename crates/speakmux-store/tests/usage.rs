@@ -20,6 +20,7 @@ fn answered(at: u64) -> Entry {
             billed: None,
             streamed: None,
             first_ms: None,
+            live: false,
             billed_usd: None,
             price_from: None,
             at,
@@ -67,6 +68,7 @@ fn failed(at: u64) -> Entry {
             billed: None,
             streamed: None,
             first_ms: None,
+            live: false,
             billed_usd: None,
             price_from: None,
             at,
@@ -511,4 +513,27 @@ fn streamed_answers_are_kept_and_counted_by_their_first_sound() {
     assert_eq!(of(false), [3]);
     let kept = store.requests_between(0, 2).unwrap();
     assert_eq!(kept[0].request, entries[0].request);
+}
+
+/// A live transcription keeps the time to its first words; how long it was
+/// open is no time of an answer, so the mean leaves it out.
+#[test]
+fn a_live_transcription_is_kept_and_not_in_the_mean() {
+    let (_folder, store) = fresh();
+    let mut live = answered(1);
+    live.request.live = true;
+    live.request.status = 101;
+    live.request.latency_ms = 240_000;
+    live.request.first_ms = Some(450);
+    let mut whole = answered(2);
+    whole.request.latency_ms = 900;
+    store.record(&[live.clone(), whole]).unwrap();
+
+    let total = store.usage(0, 10, 0).unwrap().total;
+    assert_eq!((total.requests, total.failures), (2, 0));
+    assert_eq!(total.mean_latency_ms, 900);
+    assert_eq!(
+        store.requests_between(0, 1).unwrap()[0].request,
+        live.request
+    );
 }

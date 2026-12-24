@@ -18,6 +18,7 @@ use crate::admin::Admin;
 use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
 use crate::live::{ProviderHook, Reload};
+use crate::realtime::Places;
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
@@ -40,6 +41,9 @@ pub struct Checked {
     hook: Option<ProviderHook>,
     /// The usage log of the state this one comes after, on a reload.
     usage: Option<UsageLog>,
+    /// The live transcriptions that are open, those of the state before on
+    /// a reload.
+    sessions: Places,
     /// Authentication on with no gateway key in the file: served only with
     /// the access keys of an admin API's store.
     no_keys: Option<ConfigError>,
@@ -101,6 +105,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         env: None,
         hook: None,
         usage: None,
+        sessions: Places::default(),
         no_keys: no_keys.into_iter().next(),
     })
 }
@@ -189,6 +194,7 @@ impl Checked {
             env: Some(reload.env),
             hook: reload.hook,
             usage: now.usage().cloned(),
+            sessions: now.sessions().clone(),
             ..self
         }
     }
@@ -234,6 +240,7 @@ impl Checked {
             env,
             hook,
             usage,
+            sessions,
             no_keys,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
@@ -267,6 +274,7 @@ impl Checked {
             usage,
             reload,
             providers,
+            sessions,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

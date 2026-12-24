@@ -21,6 +21,7 @@ argon2.workspace = true
 axum.workspace = true
 base64.workspace = true
 bytes.workspace = true
+futures-util.workspace = true
 getrandom.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
@@ -49,6 +50,7 @@ reqwest = { workspace = true, features = ["cookies"] }
 # The recordings of the providers and the server that replays them.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
 tempfile.workspace = true
+tokio-tungstenite = { workspace = true, features = ["connect"] }
 wiremock.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread", "sync", "test-util", "time"] }
 # Captures the log in memory to check what each line holds.
