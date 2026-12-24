@@ -1,0 +1,98 @@
+# 0014. Live transcription over a WebSocket
+
+## Status
+
+Accepted, 2026-12-24.
+
+This record adds to [record 0005](0005-routing-retries-and-health.md): a call may
+end when a session is open (point 2). It adds an endpoint and three error codes to
+[record 0006](0006-http-server-and-public-api.md). It follows
+[record 0013](0013-streamed-speech.md), whose rules for a break, for health and for
+the usage row hold here too. The plan that builds it is
+[stage 6d](../plans/2026-12-23-m6d-streaming.md).
+
+## Context
+
+A transcription took a finished clip. Deepgram, Gemini, Gnani and OpenAI can
+transcribe speech while it is spoken, read on 2026-12-23, each over a WebSocket
+with messages of its own. An app should need one form for all of them.
+
+Audio goes in and words come out at the same time, for minutes. Neither the
+request and answer of the other endpoints nor events in one direction fit that.
+
+## Decision
+
+### 1. The form is OpenAI's Realtime transcription session
+
+`GET /v1/realtime?intent=transcription` takes `session.update`,
+`input_audio_buffer.append` and `input_audio_buffer.commit`, and gives OpenAI's
+events. What OpenAI has no place for goes in a field `speakmux`: the provider
+that answers, and the words with their times.
+
+OpenAI's `delta` holds words that stay. Providers also give words that may still
+change, seconds earlier, and a client that knows only OpenAI's events must not
+take them for settled. They come as an event of our own,
+`speakmux.transcript.partial`, which such a client skips.
+
+A field of the settings that the gateway does not know is skipped. A setting it
+knows and cannot follow is an error that names it. Settings cannot change once a
+session is open, because no provider can change all of them.
+
+### 2. The open session is the commit point
+
+An adapter opens a session with `SttProvider::live`; the default refuses with
+`unsupported_capability`, so a chain passes over it. Until a provider has opened
+one, retries, fallback, limits and the deadline of the step work as for any
+request, and at most 5 seconds of audio are held. After that the session belongs
+to its target. Another provider could only start again without the audio that is
+gone.
+
+### 3. The gateway brings the audio to the provider's rate
+
+A client may send mono 16-bit PCM at 8, 16, 24 or 48 kHz. A provider that
+takes other rates gets the audio converted, so that a chain can hold providers
+with different needs.
+
+### 4. A phrase is ended by a silence or by the client
+
+The default is a silence of 500 milliseconds, as OpenAI's. With
+`turn_detection: null` only `commit` ends a phrase, and every `commit` gets one
+`completed`, also when nothing was said, so that a client can wait for it.
+
+### 5. Without a language, a session asks for many
+
+Deepgram finds the language of a clip, not that of live audio. A session that
+names none gets `language=multi`, its model for ten languages, at the higher
+price of that model. The estimate uses that price.
+
+### 6. Sessions have limits of their own
+
+`max_sessions` (20) counts them apart from `max_connections`, because a
+connection leaves that count when it becomes a WebSocket. `max_session_seconds`
+(600) and `client_idle_seconds` (60) end one that was forgotten, since a provider
+bills by the time. At a limit the last words are still sent. When the server
+stops, each session is asked to finish within `shutdown_grace_ms`.
+
+A browser lets any page open a WebSocket to any address, without asking. A
+request whose `Origin` is another site is therefore refused, with
+authentication on or off.
+
+### 7. One row for a session
+
+It is written when the session is over, with `live`, the seconds of audio that
+were sent, and the time from the first audio to the first words. A client that
+closes the socket ended the session well. One that vanishes is `client_closed`.
+
+## Consequences
+
+- An app of OpenAI's Realtime transcription changes its address and key. One that
+  relies on `input_audio_buffer.clear`, noise reduction or log probabilities does
+  not work the same.
+- A web page cannot send `Authorization` with a WebSocket, so an app in a browser
+  needs a server of its own in between.
+- The database of the usage log moves to version 9, and an older speakmux then
+  refuses it.
+- A new dependency, `tokio-tungstenite`, speaks the WebSocket protocol to
+  providers. The connection itself is opened by the HTTP client the adapters
+  already share, so the same TLS rules hold for it.
+- Until a live run has been recorded, `stt.live` stays `planned`.

@@ -6,10 +6,10 @@
 
 ## Speech-to-text
 
-| Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Example Speech](https://example.com) | Free ($200 credit) | ✅ | ✅ | ⏳ | ➖ | 🟡 | ✅ | ➖ | ✅ |
-| [Bravo Voice](https://bravo.example.com) | Paid (pay as you go) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ➖ |
+| Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip | live | live_partials |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Example Speech](https://example.com) | Free ($200 credit) | ✅ | ✅ | ⏳ | ➖ | 🟡 | ✅ | ➖ | ✅ | ⏳ | ⏳ |
+| [Bravo Voice](https://bravo.example.com) | Paid (pay as you go) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ➖ | ⏳ | ⏳ |
 
 ## Text-to-speech
 
@@ -38,6 +38,8 @@
 - alpha · common.quota_detection: after milestone 5
 - alpha · stt.confidence: the provider returns no scores
 - alpha · stt.language_detect: after milestone 5
+- alpha · stt.live: tracked separately
+- alpha · stt.live_partials: tracked separately
 - alpha · stt.prompt: the provider has no prompt parameter
 - alpha · stt.word_timestamps: segment level \| words later
 - alpha · tts.chunking: after milestone 5
@@ -47,6 +49,8 @@
 - bravo · common.cost_estimate: list price only
 - bravo · common.live_test: needs a paid key
 - bravo · common.multi_credential: after milestone 5
+- bravo · stt.live: tracked separately
+- bravo · stt.live_partials: tracked separately
 - bravo · stt.max_clip: the provider has no clip limit
 - bravo · stt.verbose: first line second line
 - bravo · tts: not offered

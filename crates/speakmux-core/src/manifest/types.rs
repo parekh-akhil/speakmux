@@ -151,6 +151,13 @@ pub struct Model {
     /// Later prices, each from its `from` day on.
     #[serde(default)]
     pub price_changes: Vec<PriceChange>,
+    /// Published price of a live transcription, when it is not that of a
+    /// clip.
+    #[serde(default)]
+    pub live_price: Option<Price>,
+    /// The same for a session that names no language, when that costs more.
+    #[serde(default)]
+    pub live_price_any_language: Option<Price>,
 }
 
 impl Model {
@@ -165,6 +172,17 @@ impl Model {
             .max_by_key(|change| change.from)
             .map(|change| &change.price)
             .or(self.price.as_ref())
+    }
+
+    /// The price of a live transcription on `day`: `live_price`, or
+    /// `live_price_any_language` when the session `names_language` not, and
+    /// that of a clip for a model that lists neither.
+    #[must_use]
+    pub fn live_price_on(&self, day: Date, names_language: bool) -> Option<&Price> {
+        let any = self.live_price_any_language.as_ref();
+        any.filter(|_| !names_language)
+            .or(self.live_price.as_ref())
+            .or_else(|| self.price_on(day))
     }
 }
 

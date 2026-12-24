@@ -14,6 +14,18 @@ restart.
 
 ### Added
 
+- Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
+  OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
+  said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
+  A chain falls back until a provider has opened a session. Deepgram's `nova-3` is the first; it is
+  tested offline, and its live run is still to come. `[streaming]` has `max_sessions`,
+  `max_session_seconds` and `client_idle_seconds`. Three error codes are new: `forbidden_origin`,
+  `too_many_sessions` and `session_expired`.
+- The usage log marks live transcriptions (`live`, also in the CSV export) and prices them with a
+  model's streaming price. The store's tables move to version 9 at the next start, and an older
+  speakmux then refuses the file.
+- The capabilities `stt.live` and `stt.live_partials` in every provider manifest.
+- Decision record 0014: live transcription. It is accepted.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,

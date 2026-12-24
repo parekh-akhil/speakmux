@@ -251,8 +251,13 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             return Some((price, PRICE_FROM_SETTINGS));
         }
         let entry = config.providers.get(&target.provider)?;
-        registry::price(&entry.kind, facts.side, &target.model, utc_day(at))
-            .map(|price| (price, PRICE_FROM_MANIFEST))
+        let day = utc_day(at);
+        let price = if facts.live {
+            registry::live_price(&entry.kind, &target.model, day, facts.language.is_some())
+        } else {
+            registry::price(&entry.kind, facts.side, &target.model, day)
+        };
+        price.map(|price| (price, PRICE_FROM_MANIFEST))
     });
     let billed = Billed {
         kind: match facts.side {

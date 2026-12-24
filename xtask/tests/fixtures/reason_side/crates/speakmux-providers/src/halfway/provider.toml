@@ -15,6 +15,8 @@ word_timestamps = { status = "planned", note = "later" }
 verbose = { status = "planned", note = "later" }
 confidence = { status = "planned", note = "later" }
 max_clip = { status = "planned", note = "later" }
+live = { status = "planned", note = "tracked separately" }
+live_partials = { status = "planned", note = "tracked separately" }
 
 [tts]
 unsupported_reason = "The free tier has no text-to-speech."

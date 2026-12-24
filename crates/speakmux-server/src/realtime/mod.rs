@@ -6,14 +6,14 @@
 //! The request is that of a WebSocket, with the gateway key in
 //! `Authorization`. It is refused before the upgrade, with an error answer
 //! as any other: while `[streaming]` is off, without `intent=transcription`,
-//! from a page of another site ([`own_origin`]) and while `max_sessions` are
+//! from a page of another site (`own_origin`) and while `max_sessions` are
 //! open.
 //!
 //! # What a client sends
 //!
 //! | Message | What it does |
 //! | --- | --- |
-//! | `session.update` | Names the `model` (a chain or `provider/model`), the language, prompt, rate and turn detection, once ([`settings`]) |
+//! | `session.update` | Names the `model` (a chain or `provider/model`), the language, prompt, rate and turn detection, once (`settings.rs`) |
 //! | `input_audio_buffer.append` | `audio`: base64 of mono PCM, signed 16-bit little-endian |
 //! | `input_audio_buffer.commit` | Ends the phrase |
 //!

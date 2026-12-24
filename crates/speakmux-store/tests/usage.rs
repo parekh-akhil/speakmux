@@ -533,7 +533,7 @@ fn a_live_transcription_is_kept_and_not_in_the_mean() {
     assert_eq!((total.requests, total.failures), (2, 0));
     assert_eq!(total.mean_latency_ms, 900);
     assert_eq!(
-        store.requests_between(0, 1).unwrap()[0].request,
+        store.requests_between(0, 2).unwrap()[0].request,
         live.request
     );
 }

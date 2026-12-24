@@ -264,7 +264,7 @@ mod short {
             common.error_mapping,
             common.quota_detection,
         ],
-        unsupported: [stt.verbose, stt.word_timestamps],
+        unsupported: [stt.verbose, stt.word_timestamps, stt.live_partials],
     }
 }
 

@@ -537,7 +537,8 @@ export interface components {
             /**
              * Format: int64
              * @description The time until the first sound of a streamed answer, in
-             *     milliseconds.
+             *     milliseconds; for a live transcription, from its first audio to its
+             *     first words.
              */
             first_ms?: number | null;
             /**
@@ -556,9 +557,11 @@ export interface components {
             /**
              * Format: int64
              * @description The time the answer took, in milliseconds: for a streamed one, until
-             *     its end.
+             *     its end, and for a live transcription, how long it was open.
              */
             latency_ms: number;
+            /** @description Whether it was a live transcription. */
+            live: boolean;
             /**
              * @description The model the request named, or a note in its place when it may be a
              *     secret.

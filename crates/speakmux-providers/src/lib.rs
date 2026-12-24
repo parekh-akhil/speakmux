@@ -23,6 +23,7 @@ pub mod openai_compatible;
 #[cfg(test)]
 mod recording_check;
 pub mod registry;
+mod socket;
 mod spoken;
 mod sse;
 mod upstream;

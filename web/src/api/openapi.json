@@ -1003,6 +1003,7 @@
           "outcome",
           "status",
           "latency_ms",
+          "live",
           "attempts"
         ],
         "properties": {
@@ -1085,7 +1086,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The time until the first sound of a streamed answer, in\nmilliseconds.",
+            "description": "The time until the first sound of a streamed answer, in\nmilliseconds; for a live transcription, from its first audio to its\nfirst words.",
             "minimum": 0
           },
           "id": {
@@ -1111,8 +1112,12 @@
           "latency_ms": {
             "type": "integer",
             "format": "int64",
-            "description": "The time the answer took, in milliseconds: for a streamed one, until\nits end.",
+            "description": "The time the answer took, in milliseconds: for a streamed one, until\nits end, and for a live transcription, how long it was open.",
             "minimum": 0
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether it was a live transcription."
           },
           "model": {
             "type": "string",

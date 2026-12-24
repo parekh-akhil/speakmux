@@ -193,7 +193,9 @@ What does not exist yet:
   has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
-- Live transcription, outbound proxies and pass-through of provider-native APIs. Speech can
+- Outbound proxies and pass-through of provider-native APIs.
+- Live transcription from any provider but Deepgram, and on the web page. An app can open one at
+  `/v1/realtime`; it is tested offline and has not run against Deepgram itself. Speech can
   be streamed: Deepgram, Gemini and Gnani send it while they make it, which a live run has checked
   for Gnani only so far, and the other providers in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the

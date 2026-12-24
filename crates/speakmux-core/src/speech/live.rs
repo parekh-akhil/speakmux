@@ -153,7 +153,9 @@ pub enum LiveEvent {
     },
     /// More words of the phrase, which will not change.
     Settled {
-        /// The words, without those settled before.
+        /// The words, without those settled before. The settled texts of a
+        /// phrase, one right after the other, are its text, so this one
+        /// starts with the space that parts it from the one before.
         text: String,
     },
     /// The phrase is over.

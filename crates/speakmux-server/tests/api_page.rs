@@ -15,6 +15,7 @@ use speakmux_server::error::{ApiError, Code};
 use speakmux_server::headers::{HIDDEN_MODEL, MAX_ATTEMPTS_LENGTH};
 use speakmux_server::log::HIDDEN_LANGUAGE;
 use speakmux_server::models::MODELS;
+use speakmux_server::realtime::REALTIME;
 use speakmux_server::stt::TRANSCRIPTIONS;
 use speakmux_server::tts::SPEECH;
 use speakmux_server::voices::VOICES;
@@ -216,6 +217,7 @@ async fn the_page_lists_the_endpoints_the_server_answers() {
     let endpoints = [
         ("POST", TRANSCRIPTIONS),
         ("POST", SPEECH),
+        ("GET", REALTIME),
         ("GET", MODELS),
         ("GET", VOICES),
         ("GET", HEALTH),

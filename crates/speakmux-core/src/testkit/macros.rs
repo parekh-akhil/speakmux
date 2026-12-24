@@ -242,6 +242,14 @@ macro_rules! __conformance_unsupported {
             unsupported_stt_word_timestamps refused "" unsupported::stt_word_timestamps $c
         }
     };
+    (stt live $c:tt) => {
+        $crate::__conformance_stt! { unsupported_stt_live refused "" unsupported::stt_live $c }
+    };
+    (stt live_partials $c:tt) => {
+        $crate::__conformance_stt! {
+            unsupported_stt_live_partials refused "" unsupported::stt_live_partials $c
+        }
+    };
     (tts format_wav $c:tt) => {
         $crate::__conformance_tts! {
             unsupported_tts_format_wav refused "" unsupported::tts_format_wav $c

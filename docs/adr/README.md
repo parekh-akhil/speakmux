@@ -51,3 +51,4 @@ the two.
 | [0010](0010-gnani-and-prices.md) | The Gnani adapter, and prices in tokens, rupees, with minimums, add-ons and set days |
 | [0011](0011-billed-costs-and-prices.md) | What providers billed, read with the key that made each call, and prices of the owner's own |
 | [0013](0013-streamed-speech.md) | Speech sent on while it is made: the first sound commits, OpenAI's `stream_format`, and what a break looks like |
+| [0014](0014-live-transcription.md) | Live transcription over a WebSocket in the format of OpenAI's Realtime API: the open session commits, and an event of our own for words that may change |

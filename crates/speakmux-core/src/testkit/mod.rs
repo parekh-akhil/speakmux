@@ -39,6 +39,7 @@ mod macros;
 mod recording;
 mod replay;
 mod script;
+mod socket;
 pub mod unsupported;
 
 pub use capture::{CaptureServer, capture};
@@ -51,3 +52,4 @@ pub use live::{Cue, ScriptedLive, Sent};
 pub use recording::{Recording, load, save};
 pub use replay::{ReplayServer, SeenRequest, replay, silent};
 pub use script::{Beat, ScriptedSpeech};
+pub use socket::{Act, SocketSeen, SocketServer};

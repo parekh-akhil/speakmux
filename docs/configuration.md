@@ -453,7 +453,7 @@ next target is sent the whole text.
 ### `[streaming]`
 
 Speech that is sent on while it is made, and live transcription: see
-[Streamed speech](api.md#streamed-speech) and [Live transcription](api.md#live-transcription).
+[Streamed speech](api.md#streamed-speech) and [Live transcription](api.md#get-v1realtime).
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
@@ -465,6 +465,9 @@ Speech that is sent on while it is made, and live transcription: see
 
 The deadline of a step covers the time to the first sound. After it only `idle_timeout_ms` applies:
 there is no limit on the whole. The time an app takes to read is not counted.
+
+For a live transcription the deadline of a step covers the time until the provider has opened its
+session. A change of these settings applies to the next live transcription, not to one that is open.
 
 ### `[admin]`
 
@@ -510,7 +513,8 @@ sites. See [decision record 0011](adr/0011-billed-costs-and-prices.md).
 Prices of your own, one table for each `"<entry>/<model>"`, in place of the price speakmux ships,
 or for a model that has none, such as one of an `openai_compatible` server. The key is a provider
 entry of this file and a model, split at the first `/`, and needs quotes. The price applies to the
-model on both sides, from the next request on; a request already logged keeps its estimate. The
+model on both sides, and to live transcription too, from the next request on; a request already logged
+keeps its estimate. The
 web page marks an estimate from such a price as your own.
 
 ```toml
