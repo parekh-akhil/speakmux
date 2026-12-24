@@ -148,6 +148,13 @@ pub trait SttProvider: Send + Sync {
         ))
     }
 
+    /// Whether [`live`](Self::live) opens sessions at all; the manifest says
+    /// for which models. An adapter that has them says so here, so that the
+    /// web page offers only what can work.
+    fn hears_live(&self) -> bool {
+        false
+    }
+
     /// Checks the credential with a call that costs nothing, such as a list
     /// of models: `None` when the provider has no such call, `Ok` when the
     /// provider accepted the credential, with the models it listed for it

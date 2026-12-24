@@ -1178,6 +1178,11 @@ export interface components {
             languages: {
                 [key: string]: string;
             };
+            /**
+             * @description Whether a service of a speech-to-text route transcribes speech while
+             *     it is spoken. False for text to speech.
+             */
+            live: boolean;
             /** @description The name of the chain, which requests name as their model. */
             name: string;
             /** @description Whether a failed target is called again. */
@@ -1284,6 +1289,11 @@ export interface components {
             formats: string[];
             /** @description The model, or a note in its place when it may be a secret. */
             id: string;
+            /**
+             * @description Whether it transcribes speech while it is spoken, over a WebSocket.
+             *     False for text to speech.
+             */
+            live: boolean;
             /**
              * @description Whether it gives a transcription's timed segments: false for a
              *     speech-to-text model whose service says it gives none, and for text

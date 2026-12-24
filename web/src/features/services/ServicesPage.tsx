@@ -599,6 +599,11 @@ function ModelList({ title, models }: { title: React.ReactNode; models: Service[
                 <Trans>Sends speech as it is made</Trans>
               </Badge>
             ) : null}
+            {model.live ? (
+              <Badge tone="info">
+                <Trans>Hears live speech</Trans>
+              </Badge>
+            ) : null}
           </li>
         ))}
       </ul>

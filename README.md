@@ -194,9 +194,10 @@ What does not exist yet:
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
 - Outbound proxies and pass-through of provider-native APIs.
-- Live transcription from any provider but Deepgram, Gemini and Gnani, and on the web page. An app can
-  open one at `/v1/realtime`; it is tested offline and has not run against a provider itself. Speech can
-  be streamed: Deepgram, Gemini and Gnani send it while they make it, which a live run has checked
+- Live transcription from any provider but Deepgram, Gemini and Gnani. An app can open one at
+  `/v1/realtime`, and **Listen** under **Live**. Its live tests passed against all three, but for
+  Gnani's older model; no run through the gateway is recorded yet. Speech can be streamed:
+  Deepgram, Gemini and Gnani send it while they make it, which a recorded live run has checked
   for Gnani only so far, and the other providers in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
   file, and `listen`, the connection limits, `[admin]` and `[store]` take effect at the next start.

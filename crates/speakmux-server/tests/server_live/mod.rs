@@ -37,6 +37,8 @@ pub const BOUND: Duration = Duration::from_secs(10);
 pub struct Gateway {
     pub server: Running,
     browser: reqwest::Client,
+    /// The cookie of the signed-in admin.
+    pub cookie: String,
     _folder: tempfile::TempDir,
 }
 
@@ -87,9 +89,12 @@ impl Gateway {
             .await
             .unwrap();
         assert_eq!(answer.status(), 204);
+        let cookie = answer.headers()["set-cookie"].to_str().unwrap();
+        let cookie = cookie.split(';').next().unwrap().to_owned();
         Self {
             server,
             browser,
+            cookie,
             _folder: folder,
         }
     }
@@ -142,11 +147,22 @@ impl Client {
         query: &str,
         headers: &[(&'static str, &str)],
     ) -> Result<Self, (u16, Value)> {
-        let mut request = format!("ws://{}/v1/realtime{query}", server.addr)
+        let key = format!("Bearer {KEY}");
+        let mut sent = vec![("authorization", key.as_str())];
+        sent.extend_from_slice(headers);
+        Self::open_at(server, &format!("/v1/realtime{query}"), &sent).await
+    }
+
+    /// Opens a session at `path` with nothing but `headers`.
+    pub async fn open_at(
+        server: &Running,
+        path: &str,
+        headers: &[(&'static str, &str)],
+    ) -> Result<Self, (u16, Value)> {
+        let mut request = format!("ws://{}{path}", server.addr)
             .into_client_request()
             .unwrap();
         let sent = request.headers_mut();
-        sent.insert("authorization", format!("Bearer {KEY}").parse().unwrap());
         for (name, value) in headers {
             sent.insert(*name, value.parse().unwrap());
         }

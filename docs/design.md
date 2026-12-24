@@ -332,7 +332,9 @@ Settings: Gateway API keys · Outbound proxies · Pass-through · Usage · Local
   recorded per capability in the manifest, so a provider can be Free for STT and Paid for TTS.
 - STT playground: press Speak, press again to stop; the clip is sent to every selected provider.
   Each result shows transcript, detected language, latency and estimated cost. If the user enters
-  the reference text, word error rate is shown per provider.
+  the reference text, word error rate is shown per provider. Under **Live** the microphone goes to
+  the selected providers while the user speaks: settled words are shown in full, words that may still
+  change in grey, with the time to the first words and the running cost.
 - TTS playground: type text, pick providers and voices, press Generate. Each result shows a
   player, latency, audio length and estimated cost, with an optional 1 to 5 rating saved locally.
 - Usage: per request time, kind, provider, model, audio seconds or characters, latency, for streamed
@@ -543,8 +545,8 @@ The implementation plan should be written per milestone; each ends with CI green
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
    Deepgram, Gemini and Gnani, are built; the live run of part 2 has passed for Gnani and is still to come
    for the other two. Part 3, streamed speech on the page, part 4, live transcription with Deepgram,
-   and part 5, the same with Gemini and Gnani, are built too; no live session with a provider itself has
-   run yet.
+   part 5, the same with Gemini and Gnani, and part 6, live transcription on the page, are built too; no
+   live session with a provider itself has run yet.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md),
    [decision record 0014](adr/0014-live-transcription.md).

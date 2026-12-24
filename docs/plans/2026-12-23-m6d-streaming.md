@@ -1,6 +1,6 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 5 are built;
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 6 are built;
 live run B is to come, and live run A has passed for Gnani and is still to come for Deepgram and Gemini.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
@@ -457,6 +457,10 @@ gateway refuses a mix-up before it calls Google.
 ### Part 6: Live on the Listen page
 
 The Live tab, side by side, with costs; `/admin/api/playground/realtime`; Activity's rows for sessions.
+
+As built: Live is a choice at the top of Listen, beside a recording. The page brings the microphone down
+to 16 kHz itself and sends pieces of 100 milliseconds. It offers what an adapter can open, not what a
+manifest calls `done`, so that live run B can be done from the page too.
 
 ### Part 7: OpenAI live, and events for finished clips
 

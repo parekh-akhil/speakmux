@@ -75,6 +75,10 @@ impl SttProvider for Gnani {
     async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
         self.open_session(request).await
     }
+
+    fn hears_live(&self) -> bool {
+        true
+    }
 }
 
 /// The language `request` names, as Gnani names it; `None` when it names

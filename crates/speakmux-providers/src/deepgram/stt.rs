@@ -87,6 +87,10 @@ impl SttProvider for Deepgram {
         self.open_session(request).await
     }
 
+    fn hears_live(&self) -> bool {
+        true
+    }
+
     /// What Deepgram billed for the request it numbered `request`
     /// ([`Deepgram::billed_cost`]).
     async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {

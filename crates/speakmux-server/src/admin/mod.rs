@@ -58,6 +58,7 @@ pub use state::{Admin, Opened, SESSION_LIMITS, SETUP_CODE_LIFETIME, setup_link};
 use crate::app::AppState;
 use crate::body::{read_whole, set_aside};
 use crate::models;
+use crate::realtime;
 use crate::stt::transcriptions;
 use crate::tts::speech;
 use crate::voices::voices;
@@ -80,6 +81,10 @@ pub const PLAYGROUND_MODELS: &str = "/playground/models";
 /// The playground's list of voices, under [`ADMIN_API`]: `GET
 /// /v1/audio/voices`.
 pub const PLAYGROUND_VOICES: &str = "/playground/voices";
+
+/// The playground's live transcription, under [`ADMIN_API`]: `GET
+/// /v1/realtime`.
+pub const PLAYGROUND_REALTIME: &str = "/playground/realtime";
 
 /// The description of the admin API as a whole.
 #[derive(OpenApi)]
@@ -168,6 +173,10 @@ pub(crate) fn router(state: &AppState) -> Router<AppState> {
             get(models::list),
         )
         .route(&format!("{ADMIN_API}{PLAYGROUND_VOICES}"), get(voices))
+        .route(
+            &format!("{ADMIN_API}{PLAYGROUND_REALTIME}"),
+            get(realtime::playground),
+        )
         .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
     let signed_in =
         signed_in

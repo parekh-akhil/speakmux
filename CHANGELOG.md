@@ -26,6 +26,11 @@ restart.
 - The usage log marks live transcriptions (`live`, also in the CSV export) and prices them with a
   model's streaming price. The store's tables move to version 10 at the next start, and an older
   speakmux then refuses the file.
+- Live transcription on the web page. **Listen** has **Live**: the words appear while you speak, from up
+  to three services side by side, with the time to the first words and the running cost. **Activity**
+  marks a live transcription and gives the time to its first words, and **Services** marks the models
+  that hear live speech, from the new field `live` of `GET /admin/api/services` and
+  `GET /admin/api/routes`.
 - `scripts/e2e/live.py`: checks live transcription through a running gateway, with nothing to install.
 - `clips` for the models of `GET /admin/api/services` and the routes of `GET /admin/api/routes`: whether
   a finished recording can be sent there. **Listen** does not offer a model that only hears live speech.

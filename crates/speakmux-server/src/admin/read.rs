@@ -230,6 +230,9 @@ pub struct ServiceModel {
     /// Whether it transcribes a finished clip: false for a speech-to-text
     /// model that only transcribes live audio, and for text to speech.
     pub clips: bool,
+    /// Whether it transcribes speech while it is spoken, over a WebSocket.
+    /// False for text to speech.
+    pub live: bool,
     /// Whether it sends its speech while it makes it, by its service's
     /// manifest. The speech of any other text-to-speech model can be
     /// streamed too, in finished pieces.
@@ -287,6 +290,7 @@ pub(crate) async fn services(
                                 segments: kind == ChainKind::Stt
                                     && gives_segments(&entry.kind, model),
                                 clips: kind == ChainKind::Stt && takes_clips(&entry.kind, model),
+                                live: direct.get(kind).is_some_and(Chain::hears_live),
                                 streams: kind == ChainKind::Tts
                                     && speakmux_providers::registry::manifest(&entry.kind)
                                         .is_some_and(|manifest| streams_speech(manifest, model)),
@@ -394,6 +398,9 @@ pub struct Route {
     /// Whether a service of a speech-to-text route transcribes a finished
     /// clip. False for text to speech.
     pub clips: bool,
+    /// Whether a service of a speech-to-text route transcribes speech while
+    /// it is spoken. False for text to speech.
+    pub live: bool,
 }
 
 /// One step of a route.
@@ -468,6 +475,7 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
                                 .get(&target.provider)
                                 .is_some_and(|entry| takes_clips(&entry.kind, &target.model))
                         }),
+                live: state.chain(name).is_some_and(Chain::hears_live),
             })
         })
         .collect();

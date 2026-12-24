@@ -29,6 +29,15 @@ export function takesClips(
   return find(model, routes, services)?.clips ?? true;
 }
 
+/** Whether `model` transcribes speech while it is spoken; false until the lists are read. */
+export function hearsLive(
+  model: string,
+  routes: Route[] | undefined,
+  services: Service[] | undefined,
+): boolean {
+  return find(model, routes, services)?.live ?? false;
+}
+
 /** What the gateway says of `model`, a route or a service's own model. */
 function find(model: string, routes: Route[] | undefined, services: Service[] | undefined) {
   const route = routes?.find((found) => found.name === model);

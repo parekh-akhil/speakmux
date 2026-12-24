@@ -18,6 +18,7 @@ use super::items::Ended;
 use super::settings::Settings;
 use crate::error::ApiError;
 use crate::headers::{attempts_value, shown_model};
+use crate::usage::LiveRate;
 
 /// The most events that wait for a client that reads slowly.
 const WAITING: usize = 256;
@@ -77,7 +78,7 @@ impl Voice {
     /// The session is open, or was already open with these `settings`:
     /// `opened` says with whom.
     pub(super) async fn updated(&self, settings: &Settings, opened: &Opened) {
-        self.say(json!({
+        let mut event = json!({
             "type": "session.updated",
             "session": self.session(&settings.shown()),
             "speakmux": {
@@ -86,8 +87,12 @@ impl Voice {
                 "attempts": opened.attempts,
                 "language": opened.language,
             },
-        }))
-        .await;
+        });
+        if let Some(rate) = &opened.rate {
+            event["speakmux"]["cost"] =
+                json!({ "usd_per_hour": rate.usd_per_hour, "price_as_of": rate.as_of });
+        }
+        self.say(event).await;
     }
 
     pub(super) async fn error(&self, error: &ApiError, event_id: Option<String>) {
@@ -178,17 +183,24 @@ pub(super) struct Opened {
     model: String,
     attempts: String,
     language: Option<String>,
+    /// What it costs, for the playground.
+    rate: Option<LiveRate>,
 }
 
 impl Opened {
     /// The target of `routed`; `language` is the one it was asked for.
-    pub(super) fn of<T>(routed: &Routed<T>, language: Option<&str>) -> Self {
+    pub(super) fn of<T>(
+        routed: &Routed<T>,
+        language: Option<&str>,
+        rate: Option<LiveRate>,
+    ) -> Self {
         let attempts: &[Attempt] = &routed.attempts;
         Self {
             provider: routed.target.provider.clone(),
             model: shown_model(&routed.target.model).to_owned(),
             attempts: attempts_value(attempts),
             language: language.map(str::to_owned),
+            rate,
         }
     }
 }

@@ -191,6 +191,10 @@ impl SttProvider for ScriptedLive {
         ))
     }
 
+    fn hears_live(&self) -> bool {
+        true
+    }
+
     async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
         let sample_rate = self.sample_rate.unwrap_or(request.sample_rate);
         let number = {

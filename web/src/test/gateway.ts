@@ -82,6 +82,7 @@ function initialAdmin() {
             formats: [] as string[],
             segments: true,
             clips: true,
+            live: false,
             streams: false,
           },
           {
@@ -90,6 +91,7 @@ function initialAdmin() {
             formats: ['wav'],
             segments: false,
             clips: false,
+            live: false,
             streams: false,
           },
         ],
@@ -117,6 +119,7 @@ function initialAdmin() {
         formats: [] as string[],
         segments: true,
         clips: true,
+        live: false,
       },
       {
         name: 'everyday-voice',
@@ -139,6 +142,7 @@ function initialAdmin() {
         formats: [] as string[],
         segments: false,
         clips: false,
+        live: false,
       },
     ],
     voices: {
@@ -458,6 +462,7 @@ function make(change: Record<string, unknown>) {
           formats: [] as string[],
           segments: side === 'stt',
           clips: side === 'stt',
+          live: false,
           streams: false,
         })),
       ];

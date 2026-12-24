@@ -83,3 +83,49 @@ for (const { service, name, voice, listening, listed, heading } of [
     });
   });
 }
+
+test.describe('Live transcription', () => {
+  test('shows the words while the microphone is on, and then the row in Activity', async ({
+    page,
+    browserName,
+    checkA11y,
+  }) => {
+    test.skip(browserName !== 'chromium', "needs Chromium's fake microphone");
+    await page.goto(`${GATEWAY}/listen`);
+    await page.getByText('Live', { exact: true }).click();
+    await expect(page.getByRole('button', { name: /Route or service/ })).toContainText(
+      'deepgram-listening',
+    );
+    await page.getByRole('button', { name: 'Start listening' }).click();
+
+    const results = page.getByRole('region', { name: 'Results' });
+    await expect(results.getByText('What is the weather in Mumbai today?')).toBeVisible();
+    await expect(results.getByText(/First words after/)).toBeVisible();
+    await expect(results.getByText(/^About \$/)).toBeVisible();
+    await checkA11y();
+    await page.getByRole('button', { name: 'Stop listening' }).click();
+    await expect(results.getByRole('button', { name: 'Copy text' })).toBeVisible();
+
+    await page.goto(`${GATEWAY}/activity`);
+    await expect(page.getByText('Live', { exact: true }).first()).toBeVisible();
+  });
+
+  // Browsers differ in whether `connect-src 'self'` covers a WebSocket.
+  test('the policy of the page lets it open its own WebSocket', async ({ page }) => {
+    await page.goto(`${GATEWAY}/listen`);
+    const said = await page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const { host } = window.location;
+          const path = '/admin/api/playground/realtime?intent=transcription';
+          const socket = new WebSocket(`ws://${host}${path}`);
+          socket.onmessage = (message: MessageEvent<string>) => {
+            socket.close();
+            resolve(message.data);
+          };
+          socket.onerror = () => resolve('refused');
+        }),
+    );
+    expect(said).toContain('session.created');
+  });
+});

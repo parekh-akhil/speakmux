@@ -22,7 +22,8 @@ use std::time::Duration;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use speakmux_core::config::{ChainKind, Config};
-use speakmux_core::manifest::{Billed, Date, Kind};
+use speakmux_core::manifest::{Billed, Date, Kind, Price};
+use speakmux_core::routing::target::TargetId;
 use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::Tokens;
 use speakmux_providers::registry;
@@ -248,17 +249,13 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
     let config = state.config();
     let price = answered.and_then(|attempt| {
         let target = &attempt.target;
-        if let Some(price) = config.prices.get(&target.provider, &target.model) {
-            return Some((price, PRICE_FROM_SETTINGS));
-        }
-        let entry = config.providers.get(&target.provider)?;
-        let day = utc_day(at);
-        let price = if facts.live {
-            registry::live_price(&entry.kind, &target.model, day, facts.language.is_some())
-        } else {
-            registry::price(&entry.kind, facts.side, &target.model, day)
-        };
-        price.map(|price| (price, PRICE_FROM_MANIFEST))
+        priced(config, target, utc_day(at), |kind, day| {
+            if facts.live {
+                registry::live_price(kind, &target.model, day, facts.language.is_some())
+            } else {
+                registry::price(kind, facts.side, &target.model, day)
+            }
+        })
     });
     let billed = Billed {
         kind: match facts.side {
@@ -342,6 +339,55 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             .collect(),
         calls,
     }
+}
+
+/// The price of `target` on `day` and where it is from: the settings, or
+/// else what `listed` finds in the manifest of the target's kind.
+fn priced<'c>(
+    config: &'c Config,
+    target: &TargetId,
+    day: Date,
+    listed: impl FnOnce(&str, Date) -> Option<&'static Price>,
+) -> Option<(&'c Price, &'static str)> {
+    if let Some(price) = config.prices.get(&target.provider, &target.model) {
+        return Some((price, PRICE_FROM_SETTINGS));
+    }
+    let entry = config.providers.get(&target.provider)?;
+    listed(&entry.kind, day).map(|price| (price, PRICE_FROM_MANIFEST))
+}
+
+/// What a live transcription costs while it goes on.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct LiveRate {
+    /// The estimate for one hour of audio, in US dollars.
+    pub(crate) usd_per_hour: f64,
+    /// The date the price was read.
+    pub(crate) as_of: String,
+}
+
+/// The rate of a live transcription with `target` that starts now: the one
+/// its row is priced at in the end. `named` says whether it names a
+/// language, and `prompted` whether it has a prompt.
+pub(crate) fn live_rate(
+    config: &Config,
+    target: &TargetId,
+    named: bool,
+    prompted: bool,
+) -> Option<LiveRate> {
+    let (price, _) = priced(config, target, utc_day(unix_now()), |kind, day| {
+        registry::live_price(kind, &target.model, day, named)
+    })?;
+    let hour = Billed {
+        kind: Kind::Stt,
+        audio_seconds: Some(3_600.0),
+        characters: None,
+        tokens: None,
+        prompted,
+    };
+    Some(LiveRate {
+        usd_per_hour: price.estimate(&hour, config.usage.inr_per_usd)?.usd,
+        as_of: price.as_of.to_string(),
+    })
 }
 
 /// Whether `status` is that of an answer: 2xx, or the 101 of a live

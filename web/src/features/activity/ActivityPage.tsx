@@ -282,6 +282,11 @@ function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
             <Trans>Streamed</Trans>
           </Badge>
         ) : null}
+        {item.live ? (
+          <Badge tone="info">
+            <Trans>Live</Trans>
+          </Badge>
+        ) : null}
         <span className="text-sm text-text-2">{took(item.latency_ms)}</span>
         {billed !== null ? (
           <span className="text-sm font-semibold">{t`${billed} billed`}</span>
@@ -327,6 +332,10 @@ function Detail({ id }: { id: number }) {
       t`Sent`,
       request.streamed === 'provider' ? t`While it was made` : t`In finished pieces`,
     ]);
+  }
+  if (request.live) {
+    facts.push([t`Kind`, t`Live, while someone spoke`]);
+    if (request.first_ms != null) facts.push([t`First words`, took(request.first_ms)]);
   }
   if (request.audio_seconds != null) facts.push([t`Audio`, seconds(request.audio_seconds)]);
   if (request.characters != null) facts.push([t`Characters`, String(request.characters)]);
