@@ -19,11 +19,10 @@
 //! [`HELD`] pieces of [`PIECE`] bytes, and the task reads no more from the
 //! provider. When the client leaves, the task drops the speech, which ends
 //! the call to the provider. At its end it says how the speech went
-//! ([`Over`]) for the log.
+//! ([`Over`]) for the log ([`Ending`]).
 
 use std::fmt;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, ready};
 
 use axum::body::{Body, HttpBody};
@@ -40,6 +39,7 @@ use speakmux_core::speech::{ProviderError, Tokens};
 use speakmux_store::usage::{CLIENT_CLOSED, STREAM_BROKEN};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::ending::{Complete, Ending};
 use crate::error::{ApiError, Code};
 use crate::log::Line;
 
@@ -73,7 +73,7 @@ pub(crate) fn how(speech: &StreamedSpeech) -> &'static str {
 /// The answer that sends `speech` on in `form`, from now on.
 pub(crate) fn answer(speech: StreamedSpeech, form: StreamForm) -> Response {
     let (sender, receiver) = mpsc::channel(HELD);
-    let (over, waiting) = oneshot::channel();
+    let (over, ending) = Ending::new();
     let content_type = match form {
         StreamForm::Audio => speech.format().mime(),
         StreamForm::Events => "text/event-stream; charset=utf-8",
@@ -87,12 +87,12 @@ pub(crate) fn answer(speech: StreamedSpeech, form: StreamForm) -> Response {
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    response.extensions_mut().insert(Ending::of(waiting));
+    response.extensions_mut().insert(ending);
     response
 }
 
 /// How a speech went, once it is over.
-pub(crate) struct Over {
+struct Over {
     how: &'static str,
     end: End,
     later: Vec<Attempt>,
@@ -108,10 +108,9 @@ enum End {
 }
 
 impl Over {
-    /// Adds what is known now to `line`, that of the answer, whose first
-    /// sound came after `first_ms`.
-    pub(crate) fn complete(self, line: &mut Line, first_ms: u64) {
-        line.streamed = Some((self.how, first_ms));
+    /// Adds what is known now to `line`, that of the answer.
+    fn complete(self, line: &mut Line) {
+        line.streamed = Some(self.how);
         line.cut_short = match self.end {
             End::Complete => None,
             End::Broken => Some(STREAM_BROKEN),
@@ -128,49 +127,29 @@ impl Over {
     }
 }
 
-/// Where the log layer waits for the end of a speech. It is kept with the
-/// answer, whose extensions must be `Clone`; the first to ask gets it.
-#[derive(Clone)]
-pub(crate) struct Ending(Arc<Mutex<Option<oneshot::Receiver<Over>>>>);
-
-impl Ending {
-    fn of(waiting: oneshot::Receiver<Over>) -> Self {
-        Self(Arc::new(Mutex::new(Some(waiting))))
-    }
-
-    /// Waits until the speech is over.
-    pub(crate) async fn over(self) -> Option<Over> {
-        let waiting = self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()?;
-        waiting.await.ok()
-    }
-}
-
 /// Sends `speech` to `sender` until it ends or the client leaves, then says
 /// how it went.
 async fn send(
     mut speech: StreamedSpeech,
     form: StreamForm,
     sender: mpsc::Sender<Result<Bytes, BrokeOff>>,
-    over: oneshot::Sender<Over>,
+    over: oneshot::Sender<Complete>,
 ) {
     let end = tokio::select! {
         biased;
         () = sender.closed() => End::ClientLeft,
         end = pieces(&mut speech, form, &sender) => end,
     };
-    // Nobody waits only when the server stops.
-    let _ = over.send(Over {
+    let how = Over {
         how: how(&speech),
         end,
         later: speech.later_attempts().to_vec(),
         seconds: speech.seconds(),
         tokens: speech.tokens(),
         provider_requests: speech.provider_requests().to_vec(),
-    });
+    };
+    // Nobody waits only when the server stops.
+    let _ = over.send(Box::new(|line| how.complete(line)));
 }
 
 /// Sends the pieces of `speech` and its end in `form`.

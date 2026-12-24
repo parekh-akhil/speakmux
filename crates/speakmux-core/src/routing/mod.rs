@@ -26,8 +26,9 @@
 //! [`voices`]: [`chain`] builds a [`Chain`](chain::Chain) from a chain of the
 //! configuration and the built providers, and [`engine`] takes a request
 //! through it. [`stream`] is what the engine opens for speech that is
-//! sent on while it is made, and what gives the rest of it. [`trace`] holds
-//! what a chain reports about a request.
+//! sent on while it is made, and what gives the rest of it, and [`live`]
+//! what it opens for speech that is transcribed while it is spoken.
+//! [`trace`] holds what a chain reports about a request.
 //!
 //! Which chain a request goes to is decided before a chain is given it. The
 //! caller asks [`language::choose`] for the language of the request and the
@@ -42,6 +43,7 @@ pub mod fallback;
 pub mod health;
 pub mod language;
 pub mod limits;
+pub mod live;
 mod pick;
 pub mod retry;
 pub mod select;

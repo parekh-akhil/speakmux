@@ -19,14 +19,17 @@ fake-addresses = []
 async-trait.workspace = true
 base64.workspace = true
 bytes.workspace = true
+futures-util.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 speakmux-core = { path = "../speakmux-core" }
+tokio = { workspace = true, features = ["sync", "time"] }
+tokio-tungstenite.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 # The conformance kit is test support: only test builds enable it.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 wiremock.workspace = true

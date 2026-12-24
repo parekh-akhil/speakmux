@@ -22,6 +22,26 @@ pub(super) fn check_prices(key: &str, model: &Model, out: &mut Vec<Violation>) {
             ),
         ));
     }
+    let live = [
+        ("live_price", &model.live_price),
+        ("live_price_any_language", &model.live_price_any_language),
+    ];
+    for (name, price) in live {
+        let Some(price) = price else { continue };
+        let at = format!("{key}.{name}");
+        if model.kind != Kind::Stt || model.live_price.is_none() {
+            out.push(violation(
+                Rule::InvalidPrice,
+                at.clone(),
+                format!(
+                    "model {:?} gives {name}, which only a speech-to-text model takes, the one \
+                     for any language beside a live_price",
+                    model.id
+                ),
+            ));
+        }
+        check_price(&at, key, model, price, out);
+    }
     for (index, change) in model.price_changes.iter().enumerate() {
         let at = format!("{key}.price_changes[{index}]");
         check_price(&format!("{at}.price"), &at, model, &change.price, out);

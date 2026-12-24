@@ -452,15 +452,22 @@ next target is sent the whole text.
 
 ### `[streaming]`
 
-Speech that is sent on while it is made: see [Streamed speech](api.md#streamed-speech).
+Speech that is sent on while it is made, and live transcription: see
+[Streamed speech](api.md#streamed-speech) and [Live transcription](api.md#get-v1realtime).
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `enabled` | `true` | `true`, `false` | Whether an app may ask for it with `stream_format`. With `false`, `audio` gets the whole audio as one answer and `sse` is refused with 400 |
+| `enabled` | `true` | `true`, `false` | Whether an app may ask for speech with `stream_format`, and open a live transcription. With `false`, `audio` gets the whole audio as one answer, and `sse` and `/v1/realtime` are refused with 400 |
 | `idle_timeout_ms` | `15000` | 1 to 86400000 | The longest wait for the next audio from a provider, after the first. Speech that waits longer is broken off |
+| `max_sessions` | `20` | 1 to 1000 | The most live transcriptions at once. One more is refused with 429. They do not count toward `max_connections` |
+| `max_session_seconds` | `600` | 1 to 86400 | How long a live transcription may last. At the end of this time its last words are sent and it is closed |
+| `client_idle_seconds` | `60` | 1 to 86400 | How long a live transcription may go without audio from its app. It is then ended in the same way |
 
 The deadline of a step covers the time to the first sound. After it only `idle_timeout_ms` applies:
 there is no limit on the whole. The time an app takes to read is not counted.
+
+For a live transcription the deadline of a step covers the time until the provider has opened its
+session. A change of these settings applies to the next live transcription, not to one that is open.
 
 ### `[admin]`
 
@@ -529,7 +536,8 @@ requests.
 Prices of your own, one table for each `"<entry>/<model>"`, in place of the price speakmux ships,
 or for a model that has none, such as one of an `openai_compatible` server. The key is a provider
 entry of this file and a model, split at the first `/`, and needs quotes. The price applies to the
-model on both sides, from the next request on; a request already logged keeps its estimate. The
+model on both sides, and to live transcription too, from the next request on; a request already logged
+keeps its estimate. The
 web page marks an estimate from such a price as your own.
 
 ```toml

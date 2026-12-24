@@ -89,6 +89,7 @@ pub(crate) async fn transcriptions(
         .is_some_and(|prompt| !prompt.trim().is_empty());
     let facts = |language: Option<String>, transcript: Option<&Transcript>| Facts {
         side: ChainKind::Stt,
+        live: false,
         audio_seconds: transcript
             .and_then(|transcript| transcript.duration_seconds)
             .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)

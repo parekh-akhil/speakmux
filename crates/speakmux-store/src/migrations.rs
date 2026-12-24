@@ -135,6 +135,9 @@ const MIGRATIONS: &[&str] = &[
          read_at INTEGER NOT NULL,
          PRIMARY KEY (kind, day)
      ) STRICT, WITHOUT ROWID;",
+    // 10: whether a request was a live transcription.
+    "ALTER TABLE requests ADD COLUMN live INTEGER NOT NULL DEFAULT 0
+         CHECK (live IN (0, 1));",
 ];
 
 /// The newest version of the tables this speakmux knows.
@@ -214,6 +217,7 @@ mod tests {
         let (old, _) = store.request(3).unwrap().unwrap();
         assert_eq!(old.request.streamed, None);
         assert_eq!(old.request.first_ms, None);
+        assert!(!old.request.live);
         assert_eq!(store.usage(0, 2_000, 0).unwrap().total.mean_latency_ms, 700);
     }
 

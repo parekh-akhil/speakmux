@@ -33,6 +33,8 @@ word_timestamps = { status = "done", live_verified = "2026-12-15", note = "Passe
 verbose = { status = "done", live_verified = "2026-12-15", note = "Passed end to end through the gateway with the OpenAI Python SDK, on whisper-large-v3: the language, the duration and the segments of a 12-second clip." }
 confidence = { status = "planned", note = "Decided with the language retry, in a later milestone. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob." }
 max_clip = { status = "planned", note = "The gateway refuses a clip over a model's max_bytes before anything is sent. This has no conformance test for Groq, and no clip over the limit was sent to Groq. No longest clip in seconds is set below." }
+live = { status = "unsupported", note = "Groq has no live transcription." }
+live_partials = { status = "unsupported", note = "Groq has no live transcription." }
 
 [tts.capabilities]
 synthesis = { status = "done", live_verified = "2026-12-15", note = "Passed end to end through the gateway with the OpenAI Python SDK, on canopylabs/orpheus-v1-english and canopylabs/orpheus-arabic-saudi. The recording is from the English model." }

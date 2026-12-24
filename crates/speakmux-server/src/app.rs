@@ -24,6 +24,7 @@ use crate::host::{Gate, same_machine};
 use crate::live::{Live, Reload, Switched};
 use crate::log::log_request;
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
+use crate::realtime::{Places, REALTIME, realtime};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
 use crate::usage::UsageLog;
@@ -61,6 +62,8 @@ struct Shared {
     providers: Providers,
     /// The resolved admin key of `[billing.openai]`, when it is set.
     openai_reader: Option<OpenAiReader>,
+    /// The live transcriptions of the running server.
+    sessions: Places,
 }
 
 /// What a state is built from besides its chains: the configuration, its
@@ -74,6 +77,7 @@ pub(crate) struct Source {
     pub reload: Option<Reload>,
     pub providers: Providers,
     pub openai_reader: Option<OpenAiReader>,
+    pub sessions: Places,
 }
 
 impl AppState {
@@ -97,6 +101,7 @@ impl AppState {
             reload,
             providers,
             openai_reader,
+            sessions,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -112,6 +117,7 @@ impl AppState {
             reload,
             providers,
             openai_reader,
+            sessions,
         }))
     }
 
@@ -119,6 +125,12 @@ impl AppState {
     /// OpenAI's costs by day are read with.
     pub(crate) fn openai_reader(&self) -> Option<&OpenAiReader> {
         self.0.openai_reader.as_ref()
+    }
+
+    /// How many live transcriptions are open, on this state and on those
+    /// before it.
+    pub(crate) fn sessions(&self) -> &Places {
+        &self.0.sessions
     }
 
     /// The built providers the chains of this state call: what the billed
@@ -291,6 +303,7 @@ pub fn app(state: AppState) -> Router {
 ///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),
+/// `GET /v1/realtime` ([`realtime`](crate::realtime)),
 /// `GET /v1/models` and `GET /v1/models/{model}`
 /// ([`models`](crate::models)), and `GET /v1/audio/voices`
 /// ([`voices`](crate::voices)).
@@ -305,6 +318,7 @@ pub(crate) fn routes(state: AppState) -> Router {
         .route(MODELS, get(models::list))
         .route(ONE_MODEL, get(models::one))
         .route(VOICES, get(voices))
+        .route(REALTIME, get(realtime))
         .route_layer(middleware::from_fn_with_state(state.clone(), set_aside));
     let mut router = with_body
         .merge(without_body)

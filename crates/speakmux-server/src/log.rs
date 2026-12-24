@@ -29,6 +29,16 @@
 //! INFO speakmux::request: request method=POST path=/v1/audio/speech status=200 latency_ms=4100 streamed="provider" first_ms=380 model="speak" attempts=1
 //! ```
 //!
+//! The line of a live transcription is written when it is over too. Its
+//! status is 101, `latency_ms` is how long it was open, and it holds
+//! `live=true` and as `first_ms` the time from its first audio to its first
+//! words, when there were any. When it ended with an error the line holds
+//! the `code`.
+//!
+//! ```text
+//! INFO speakmux::request: request method=GET path=/v1/realtime status=101 latency_ms=61200 live=true first_ms=410 model="listen" attempts=1
+//! ```
+//!
 //! An attempt line follows for each attempt, in order: the target `tried`
 //! as `provider/model` (never with a key's number), the `code` of its
 //! outcome (`ok` for an answer), its `latency_ms`, and the HTTP status the
@@ -73,10 +83,10 @@ use speakmux_store::usage::Entry;
 use crate::admin::PLAYGROUND;
 use crate::app::AppState;
 use crate::auth::AppSlot;
+use crate::ending::Ending;
 use crate::error::Code;
 use crate::headers::{HIDDEN_MODEL, shown_model};
 use crate::models::ONE_MODEL;
-use crate::streamed::Ending;
 use crate::usage::{self, Ended, Facts};
 
 /// The target of the request lines, by which a subscriber can choose them.
@@ -147,9 +157,13 @@ pub(crate) struct Line {
     pub(crate) routing: Option<Routing>,
     /// What the endpoint of a speech request noted.
     pub(crate) facts: Option<Facts>,
-    /// How the answer was sent on while it was made, and the time until its
-    /// first sound, in milliseconds.
-    pub(crate) streamed: Option<(&'static str, u64)>,
+    /// How the answer was sent on while it was made.
+    pub(crate) streamed: Option<&'static str>,
+    /// Whether it was a live transcription.
+    pub(crate) live: bool,
+    /// The time until the first sound of such an answer, or the first words
+    /// of a live transcription, in milliseconds.
+    pub(crate) first_ms: Option<u64>,
     /// The outcome of an answer that was not completed.
     pub(crate) cut_short: Option<&'static str>,
 }
@@ -178,16 +192,18 @@ pub(crate) async fn log_request(
         facts: extensions.remove::<Facts>(),
         code: extensions.get::<Code>().copied(),
         streamed: None,
+        live: false,
+        first_ms: None,
         cut_short: None,
         status: StatusCode::OK,
     };
-    let speaking = extensions.remove::<Ending>();
+    let ending = extensions.remove::<Ending>();
     line.status = response.status();
-    if let Some(speaking) = speaking {
-        let first_ms = millis(arrival.began.elapsed());
+    if let Some(ending) = ending {
+        line.first_ms = Some(millis(arrival.began.elapsed()));
         tokio::spawn(async move {
-            if let Some(over) = speaking.over().await {
-                over.complete(&mut line, first_ms);
+            if let Some(complete) = ending.over().await {
+                complete(&mut line);
                 arrival.ended(&state, &line);
             }
         });
@@ -241,9 +257,11 @@ impl Arrival {
             path = %self.path,
             status = line.status.as_u16(),
             latency_ms,
-            streamed = line.streamed.map(|(how, _)| how),
-            first_ms = line.streamed.map(|(_, first_ms)| first_ms),
+            streamed = line.streamed,
+            live = line.live.then_some(true),
+            first_ms = line.first_ms,
             cut_short = line.cut_short,
+            code = line.live.then(|| line.code.map(Code::as_str)).flatten(),
             model = routing.map_or("-", |routing| shown(&routing.model)),
             language = routing.and_then(|routing| routing.language.as_deref()),
             chain = routing.and_then(|routing| routing.chain.as_deref()).map(shown),
@@ -269,6 +287,8 @@ impl Arrival {
             playground: self.playground,
             app: self.slot.take(),
             streamed: line.streamed,
+            live: line.live,
+            first_ms: line.first_ms,
             cut_short: line.cut_short,
         };
         Some(usage::entry(state, line.facts.as_ref()?, &ended))
@@ -317,6 +337,6 @@ fn attempt_line(attempt: &Attempt, provider_messages: bool) {
 }
 
 /// `time` in whole milliseconds.
-fn millis(time: Duration) -> u64 {
+pub(crate) fn millis(time: Duration) -> u64 {
     u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
 }

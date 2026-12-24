@@ -55,14 +55,17 @@ pub struct ActivityItem {
     /// was one.
     pub status: u16,
     /// The time the answer took, in milliseconds: for a streamed one, until
-    /// its end.
+    /// its end, and for a live transcription, how long it was open.
     pub latency_ms: u64,
+    /// Whether it was a live transcription.
+    pub live: bool,
     /// How a streamed answer was made: `provider`, sent on as the service
     /// made it, or `pieces`, one finished piece of the text after the other.
     /// `null` for a whole answer.
     pub streamed: Option<String>,
     /// The time until the first sound of a streamed answer, in
-    /// milliseconds.
+    /// milliseconds; for a live transcription, from its first audio to its
+    /// first words.
     pub first_ms: Option<u64>,
     /// The length of the audio in seconds, when it is known.
     pub audio_seconds: Option<f64>,
@@ -548,7 +551,7 @@ pub(crate) async fn usage_csv(
 const CSV_HEADER: &str = "id,time_utc,source,side,model,route,service,answered_model,outcome,\
                           status,latency_ms,audio_seconds,characters,language,cost_usd,\
                           price_as_of,attempts,app,cost_basis,inr_per_usd,price_from,\
-                          billed_usd,billed,streamed,first_ms\n";
+                          billed_usd,billed,streamed,first_ms,live\n";
 
 /// Adds the line of `row` to `text`.
 fn csv_line(text: &mut String, row: &Logged) {
@@ -600,6 +603,7 @@ fn csv_line(text: &mut String, row: &Logged) {
             .first_ms
             .map(|millis| millis.to_string())
             .unwrap_or_default(),
+        request.live.to_string(),
     ];
     let line: Vec<String> = cells.iter().map(|cell| csv_cell(cell)).collect();
     text.push_str(&line.join(","));
@@ -645,6 +649,7 @@ fn item(row: Logged) -> ActivityItem {
         latency_ms: request.latency_ms,
         streamed: request.streamed,
         first_ms: request.first_ms,
+        live: request.live,
         audio_seconds: request.audio_seconds,
         characters: request.characters,
         language: request.language,

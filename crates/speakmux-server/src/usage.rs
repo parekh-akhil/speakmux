@@ -73,6 +73,8 @@ pub const PRICE_FROM_SETTINGS: &str = "settings";
 pub(crate) struct Facts {
     /// Which way the request went.
     pub side: ChainKind,
+    /// Whether it was a live transcription, which may have its own price.
+    pub live: bool,
     /// The length of the audio, when it is known.
     pub audio_seconds: Option<f64>,
     /// The characters of the text of a synthesis.
@@ -214,9 +216,13 @@ pub(crate) struct Ended<'a> {
     pub playground: bool,
     /// The app whose key let it through, while authentication is on.
     pub app: Option<App>,
-    /// How the answer was sent on while it was made, when it was, and the
-    /// time until its first sound, in milliseconds.
-    pub streamed: Option<(&'static str, u64)>,
+    /// How the answer was sent on while it was made, when it was.
+    pub streamed: Option<&'static str>,
+    /// Whether it was a live transcription.
+    pub live: bool,
+    /// The time until its first sound or its first words, in milliseconds,
+    /// when it was one of these two.
+    pub first_ms: Option<u64>,
     /// The outcome of an answer that began and was not completed, or of a
     /// client that left before it.
     pub cut_short: Option<&'static str>,
@@ -237,7 +243,7 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
         .iter()
         .rev()
         .find(|attempt| attempt.outcome.is_ok())
-        .filter(|_| ended.status.is_success());
+        .filter(|_| went_well(ended.status));
     let at = unix_now();
     let config = state.config();
     let price = answered.and_then(|attempt| {
@@ -246,8 +252,13 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             return Some((price, PRICE_FROM_SETTINGS));
         }
         let entry = config.providers.get(&target.provider)?;
-        registry::price(&entry.kind, facts.side, &target.model, utc_day(at))
-            .map(|price| (price, PRICE_FROM_MANIFEST))
+        let day = utc_day(at);
+        let price = if facts.live {
+            registry::live_price(&entry.kind, &target.model, day, facts.language.is_some())
+        } else {
+            registry::price(&entry.kind, facts.side, &target.model, day)
+        };
+        price.map(|price| (price, PRICE_FROM_MANIFEST))
     });
     let billed = Billed {
         kind: match facts.side {
@@ -269,13 +280,12 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
         .unwrap_or_default();
     let outcome = if let Some(outcome) = ended.cut_short {
         outcome.to_owned()
-    } else if ended.status.is_success() {
+    } else if let Some(code) = ended.code {
+        code.as_str().to_owned()
+    } else if went_well(ended.status) {
         OK.to_owned()
     } else {
-        ended.code.map_or_else(
-            || format!("status_{}", ended.status.as_u16()),
-            |code| code.as_str().to_owned(),
-        )
+        format!("status_{}", ended.status.as_u16())
     };
     Entry {
         request: Request {
@@ -294,8 +304,9 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             outcome,
             status: ended.status.as_u16(),
             latency_ms: ended.latency_ms,
-            streamed: ended.streamed.map(|(how, _)| how.to_owned()),
-            first_ms: ended.streamed.map(|(_, first_ms)| first_ms),
+            streamed: ended.streamed.map(str::to_owned),
+            live: ended.live,
+            first_ms: ended.first_ms,
             audio_seconds: facts.audio_seconds,
             characters: facts.characters,
             language: facts.language.clone(),
@@ -331,6 +342,12 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             .collect(),
         calls,
     }
+}
+
+/// Whether `status` is that of an answer: 2xx, or the 101 of a live
+/// transcription.
+fn went_well(status: StatusCode) -> bool {
+    status.is_success() || status == StatusCode::SWITCHING_PROTOCOLS
 }
 
 /// The calls of `answered`, the attempt that answered a request that ended
@@ -402,6 +419,7 @@ mod tests {
                 billed: None,
                 streamed: None,
                 first_ms: None,
+                live: false,
                 billed_usd: None,
                 price_from: None,
                 at: 1,

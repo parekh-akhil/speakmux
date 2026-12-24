@@ -124,7 +124,7 @@ mod short {
         recordings: super::recordings(),
         stt: super::short_case(super::MODEL),
         cap: [stt.sync, stt.language_hint, common.error_mapping, common.quota_detection],
-        unsupported: [],
+        unsupported: [stt.live, stt.live_partials],
     }
 }
 

@@ -5,6 +5,7 @@
 mod answers;
 mod cases;
 mod errors;
+mod session;
 mod stream;
 mod stt;
 mod tts;
@@ -346,6 +347,14 @@ fn cap_common_cost_estimate() {
         };
         let cost = cost.unwrap();
         assert!((cost - price.amount).abs() < 1e-12, "{}", model.id);
+    }
+
+    // A live session costs more, and more again without a language.
+    for (names_language, amount) in [(true, 0.288), (false, 0.348)] {
+        let day = crate::registry::PRICED_ON;
+        let live = crate::registry::live_price("deepgram", "nova-3", day, names_language);
+        let cost = crate::registry::cost(live.unwrap(), Kind::Stt, Some(3_600.0), None).unwrap();
+        assert!((cost - amount).abs() < 1e-12, "{cost}");
     }
 
     // Key terms cost more: a request with a prompt adds their rate.

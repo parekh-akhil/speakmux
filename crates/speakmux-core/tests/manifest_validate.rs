@@ -705,6 +705,44 @@ fn price_changes_need_a_price_and_different_days() {
 }
 
 #[test]
+fn a_live_price_is_that_of_a_model_that_transcribes() {
+    let price = valid().models[0].price.clone();
+    let mut manifest = valid();
+    manifest.models[0].live_price = price.clone();
+    manifest.models[0].live_price_any_language = price.clone();
+    assert_eq!(validate(&manifest), Vec::new());
+    let day = Date::constant(2027, 1, 1);
+    let mut dearer = price.clone().unwrap();
+    dearer.amount += 1.0;
+    manifest.models[0].live_price_any_language = Some(dearer.clone());
+    let model = &manifest.models[0];
+    assert_eq!(model.live_price_on(day, true), price.as_ref());
+    assert_eq!(model.live_price_on(day, false), Some(&dearer));
+
+    manifest.models[0].live_price = None;
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-1.live_price_any_language",
+    );
+    manifest.models[0].live_price_any_language = None;
+    let model = &manifest.models[0];
+    assert_eq!(model.live_price_on(day, false), price.as_ref(), "a clip's");
+
+    let voice = manifest
+        .models
+        .iter_mut()
+        .find(|model| model.kind == Kind::Tts);
+    let voice = voice.unwrap();
+    voice.live_price = voice.price.clone();
+    assert_single(
+        &validate(&manifest),
+        Rule::InvalidPrice,
+        "models.example-voice-1.live_price",
+    );
+}
+
+#[test]
 fn a_price_change_is_checked_as_a_price() {
     let mut manifest = valid();
     let mut later = manifest.models[0].price.clone().unwrap();

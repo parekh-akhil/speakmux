@@ -16,6 +16,8 @@ word_timestamps = { status = "partial", note = "segment level | words later" }
 verbose = { status = "done", live_verified = "2026-12-20" }
 confidence = { status = "unsupported", note = "the provider returns no scores" }
 max_clip = { status = "done", live_verified = "2026-12-20" }
+live = { status = "planned", note = "tracked separately" }
+live_partials = { status = "planned", note = "tracked separately" }
 
 [tts.capabilities]
 synthesis = { status = "done", live_verified = "2026-12-20" }

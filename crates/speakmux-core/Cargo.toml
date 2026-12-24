@@ -14,11 +14,12 @@ workspace = true
 # Test support for provider crates: recordings, the server that replays them,
 # the conformance checks and the `provider_conformance!` macro. Off by default,
 # so a normal build does not compile a mock HTTP server.
-testkit = ["dep:serde_json", "dep:wiremock", "tokio/io-util", "tokio/net", "tokio/rt"]
+testkit = ["dep:futures-util", "dep:serde_json", "dep:tokio-tungstenite", "dep:wiremock", "tokio/io-util", "tokio/net", "tokio/rt", "tokio/sync"]
 
 [dependencies]
 async-trait.workspace = true
 bytes.workspace = true
+futures-util = { workspace = true, optional = true }
 jiff.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
@@ -29,6 +30,7 @@ sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
+tokio-tungstenite = { workspace = true, optional = true }
 toml.workspace = true
 toml_edit.workspace = true
 url.workspace = true

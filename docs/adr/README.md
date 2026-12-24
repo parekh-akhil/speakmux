@@ -52,4 +52,5 @@ the two.
 | [0011](0011-billed-costs-and-prices.md) | What providers billed, read with the key that made each call, and prices of the owner's own |
 | [0012](0012-openai-daily-costs.md) | What OpenAI billed, read by day with an admin key and shown beside the day's estimates |
 | [0013](0013-streamed-speech.md) | Speech sent on while it is made: the first sound commits, OpenAI's `stream_format`, and what a break looks like |
+| [0014](0014-live-transcription.md) | Live transcription over a WebSocket in the format of OpenAI's Realtime API: the open session commits, and an event of our own for words that may change |
 | [0015](0015-commands-and-the-running-gateway.md) | The commands and the running gateway: one settings file, a lock, a key for each run, and one way to stop |

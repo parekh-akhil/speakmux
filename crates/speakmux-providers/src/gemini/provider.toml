@@ -27,6 +27,8 @@ word_timestamps = { status = "done", live_verified = "2026-12-20", note = "mode 
 verbose = { status = "unsupported", note = "Gemini documents word timings and no segments, so a request for segments, alone or together with words, is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 confidence = { status = "planned", note = "Google's documentation shows no confidence in the answer, so none is returned." }
 max_clip = { status = "planned", note = "Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies." }
+live = { status = "planned", note = "Google's gemini-transcribe-live-1 over its Live API, in part 5 of the streaming plan (docs/plans/2026-12-23-m6d-streaming.md)." }
+live_partials = { status = "planned", note = "Comes with live." }
 
 [tts.capabilities]
 synthesis = { status = "done", live_verified = "2026-12-20", note = "POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows, store set to false; the audio is the base64 of the answer's last audio part. Passed the live test on gemini-3.8-flash-tts with Kore, and the gateway run on gemini-3.8-flash-tts in English and Hindi and on the lite model in Gujarati." }

@@ -143,6 +143,8 @@ built. [api.md](api.md) describes them as they are, and
   `default_voice`), optional `response_format` (`wav`,
   `pcm`, `mp3`, `opus` and others where the provider supports it), `speed`, `instructions`,
   `language`, `stream_format` (`audio` or `sse`) for speech that is sent on while it is made.
+- `GET /v1/realtime?intent=transcription`: a WebSocket for live transcription, with the messages of
+  OpenAI's Realtime API ([decision record 0014](adr/0014-live-transcription.md)).
 - `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
   them.
 - `GET /v1/audio/voices?model=...`: voices for a TTS model.
@@ -206,6 +208,11 @@ An adapter whose provider sends speech while it makes it implements `TtsProvider
 default gives the whole answer as one piece. The engine commits to a target at the first sound:
 before it, retries and fallback work as for any request, and after it a failure breaks the speech off
 ([decision record 0013](adr/0013-streamed-speech.md)).
+
+An adapter whose provider transcribes speech while it is spoken implements `SttProvider::live`; the
+default refuses, so a chain passes over the target. The engine commits to a target when its session is
+open, and the client's audio is brought to a rate the provider takes
+([decision record 0014](adr/0014-live-transcription.md)).
 
 An STT clip over a model's limit is not split **(call)**: that step fails with `input_too_large`
 and the chain moves to the next target or step. "Max clip handling" in the manifest means this check.
@@ -329,7 +336,7 @@ Settings: Gateway API keys · Outbound proxies · Pass-through · Usage · Local
 - TTS playground: type text, pick providers and voices, press Generate. Each result shows a
   player, latency, audio length and estimated cost, with an optional 1 to 5 rating saved locally.
 - Usage: per request time, kind, provider, model, audio seconds or characters, latency, for streamed
-  speech the time to its first sound, outcome and estimated cost. Audio and text are not stored. A store that keeps them when the user turns
+  speech the time to its first sound and for a live transcription to its first words, outcome and estimated cost. Audio and text are not stored. A store that keeps them when the user turns
   it on is a later idea, outside v1: it needs disk limits, a delete flow and a privacy notice, and
   nothing in v1 needs it ([decision record 0010](adr/0010-gnani-and-prices.md)).
 
@@ -392,7 +399,8 @@ Each adapter folder has a `provider.toml`:
 Capabilities tracked:
 
 - STT: sync transcription, language hint, language auto-detect, prompt or keywords, word
-  timestamps, verbose response, confidence score, max clip handling.
+  timestamps, verbose response, confidence score, max clip handling, live transcription and its
+  words so far.
 - TTS: synthesis, voice list, speed, each output format, long-text chunking, streaming.
 - Common: error mapping, rate-limit and quota detection, multiple credentials, outbound proxy,
   pass-through, cost estimate, recorded-response tests, live test, documentation page.
@@ -534,9 +542,10 @@ The implementation plan should be written per milestone; each ends with CI green
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
    Deepgram, Gemini and Gnani, are built, and their live tests have passed. Part 3, streamed speech on
-   the page, is built too.
+   the page, and part 4, live transcription with Deepgram, are built too.
    [Plan](plans/2026-12-23-m6d-streaming.md),
-   [decision record 0013](adr/0013-streamed-speech.md).
+   [decision record 0013](adr/0013-streamed-speech.md),
+   [decision record 0014](adr/0014-live-transcription.md).
    Stage 6e, beside it: the command line, so that the gateway runs in the background and is set up from
    a terminal. Its five parts are built.
    [Plan](plans/2026-12-24-m6e-command-line.md),

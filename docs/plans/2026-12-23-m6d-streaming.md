@@ -1,6 +1,6 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 3 are built;
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 4 are built;
 live run A has passed for all three providers, but for its run through the gateway.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
@@ -439,6 +439,10 @@ whole answers.
 can upgrade, the session counter and the stop signal; the origin check; the resampler; the WebSocket
 server of the test kit; live prices in manifests; Deepgram's `nova-3`. The largest part. If its pull
 request passes about 3,000 lines, it splits in two: the endpoint with a fake provider, then Deepgram.
+
+As built: the recording of a WebSocket (`<name>.frames.jsonl`), its replay and the conformance checks of
+`stt.live` move to Part 5, because only live run B gives something to record. Until then the tests of
+Deepgram's sessions run against a WebSocket server of the test kit, and `stt.live` stays `planned`.
 
 ### Part 5: Gemini and Gnani live
 

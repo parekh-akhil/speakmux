@@ -12,6 +12,8 @@ pub const STT_CAPABILITIES: &[&str] = &[
     "verbose",
     "confidence",
     "max_clip",
+    "live",
+    "live_partials",
 ];
 
 /// Capability names valid in the `[tts.capabilities]` table.

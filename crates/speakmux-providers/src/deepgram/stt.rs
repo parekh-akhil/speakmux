@@ -7,8 +7,8 @@
 use async_trait::async_trait;
 use reqwest::header::CONTENT_TYPE;
 use speakmux_core::speech::{
-    AudioFormat, BilledCost, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider,
-    SttRequest, Transcript,
+    AudioFormat, BilledCost, ErrorKind, KeyCheck, LiveRequest, LiveSession, ProviderError, Refusal,
+    SttDetail, SttProvider, SttRequest, Transcript,
 };
 use url::Url;
 
@@ -80,6 +80,11 @@ impl SttProvider for Deepgram {
             .into_iter()
             .collect();
         Ok(transcript)
+    }
+
+    /// Opens a live session (`session.rs`).
+    async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
+        self.open_session(request).await
     }
 
     /// What Deepgram billed for the request it numbered `request`

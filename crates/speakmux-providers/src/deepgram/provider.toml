@@ -25,6 +25,8 @@ word_timestamps = { status = "done", live_verified = "2026-12-20", note = "Words
 verbose = { status = "done", live_verified = "2026-12-20", note = "utterances=true is sent, and each utterance becomes a segment; the duration is metadata.duration. Passed the live test and the gateway run with en-long.wav." }
 confidence = { status = "done", live_verified = "2026-12-20", note = "The confidence of the first alternative, from 0 to 1. Passed the live test with the English clip; the gateway run does not check it." }
 max_clip = { status = "planned", note = "Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies." }
+live = { status = "planned", note = "A WebSocket at /v1/listen with linear16 audio at the client's rate: 8000, 16000, 24000 or 48000 Hz. A pause ends a phrase (endpointing, and utterance_end_ms over noise), or the client does with Finalize. A session that names no language asks for language=multi, Deepgram's model for ten languages. Passed the live test on 2026-12-24 with the English and Gujarati clips, and the Hindi one without a language; waits for its recording to be replayed and for the gateway run." }
+live_partials = { status = "planned", note = "interim_results=true: the words so far come while the person speaks, then once more when they are settled. Checked with live." }
 
 [tts.capabilities]
 synthesis = { status = "done", live_verified = "2026-12-20", note = "POST /v1/speak with {\"text\": ...}, the model and voice joined as Deepgram names them (aura-2 and thalia-en give aura-2-thalia-en). Passed the live test and the gateway run with thalia-en." }
@@ -43,7 +45,7 @@ quota_detection = { status = "partial", note = "The recorded check passes. Its r
 multi_credential = { status = "planned", note = "Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Deepgram with two keys is recorded." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
-cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. The multilingual price is not modelled: the gateway never asks for the multilingual model, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. Live transcription has the streaming prices, that of the multilingual model when a session names no language. For a clip the multilingual price is not modelled: the gateway never asks for that model there, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice." }
 recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-20, or on 2026-12-24 for streamed speech, with the Hindi and Gujarati clips in hi/ and gu/, except error_quota, which is built from Deepgram's documentation and says so in its note. A test checks every saved recording for ids of the call." }
 live_test = { status = "done", live_verified = "2026-12-20", note = "One live_ test per capability. All 16 passed on 2026-12-20 with recording on. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it, and it passed there." }
 docs_page = { status = "done" }
@@ -57,6 +59,10 @@ docs_page = { status = "done" }
 # the multilingual model $0.0052 pre-recorded. Keyterm prompting costs
 # $0.0013 a minute more ($0.078 an hour), the prompt_addon. New accounts get
 # a $200 credit, with no card and no expiry.
+#
+# The live prices are from the same page, read on 2026-12-23: streaming is
+# $0.0048 a minute ($0.288 an hour), and $0.0058 ($0.348) with the
+# multilingual model, which a session that names no language gets.
 
 [[models]]
 id = "nova-3"
@@ -79,6 +85,8 @@ languages = [
   "uk", "ur", "ug", "uz", "uz-UZ", "ve", "vi", "cy", "fy", "yo", "zu",
 ]
 price = { amount = 0.258, unit = "usd_per_audio_hour", prompt_addon = 0.078, as_of = "2026-12-21", source = "https://deepgram.com/pricing" }
+live_price = { amount = 0.288, unit = "usd_per_audio_hour", prompt_addon = 0.078, as_of = "2026-12-23", source = "https://deepgram.com/pricing" }
+live_price_any_language = { amount = 0.348, unit = "usd_per_audio_hour", prompt_addon = 0.078, as_of = "2026-12-23", source = "https://deepgram.com/pricing" }
 
 # Aura-2's languages are those of its voices on
 # https://developers.deepgram.com/docs/tts-models, read on 2026-12-18; each

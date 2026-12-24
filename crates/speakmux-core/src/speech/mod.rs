@@ -3,8 +3,9 @@
 //! context an adapter is built from, the constructor for the HTTP client that
 //! context holds, the helpers that split long text into pieces, join the
 //! pieces' audio, also while it arrives, and read a WAV clip's length, and the finding of a text's
-//! language from its script, the tokens a provider counted, and what a
-//! provider billed for one call.
+//! language from its script, the tokens a provider counted, what a
+//! provider billed for one call, and the transcription of speech while it is
+//! spoken, with the change of its rate.
 
 mod audio;
 mod billed;
@@ -14,6 +15,8 @@ mod hidden;
 mod http;
 mod join;
 mod key_check;
+mod live;
+mod resample;
 mod script;
 mod script_table;
 mod split;
@@ -32,6 +35,8 @@ pub use hidden::LengthOnly;
 pub use http::{http_client, http_client_from};
 pub use join::{can_join, join};
 pub use key_check::{KeyCheck, OfferedModel};
+pub use live::{LiveEvent, LiveEvents, LiveInput, LiveRequest, LiveSession, Phrase, Turns};
+pub(crate) use resample::Resampler;
 pub use script::detect;
 pub use split::split;
 pub(crate) use stitch::Stitch;

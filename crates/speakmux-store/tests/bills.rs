@@ -23,6 +23,7 @@ fn answered(service: &str, at: u64, usd: Option<f64>) -> Entry {
             billed: None,
             streamed: None,
             first_ms: None,
+            live: false,
             billed_usd: None,
             price_from: None,
             at,

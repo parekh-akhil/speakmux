@@ -1,12 +1,13 @@
-//! Deepgram: Nova-3 speech to text and Aura-2 speech, over Deepgram's own
-//! REST API.
+//! Deepgram: Nova-3 speech to text, also live, and Aura-2 speech, over
+//! Deepgram's own API.
 //!
 //! Deepgram does not speak the OpenAI audio format, so this adapter has code
 //! of its own. A transcription is `POST <base URL>/listen`, with the clip as
 //! the raw request body, its media type as `Content-Type`, and every option
 //! in the query. Speech is `POST <base URL>/speak`, with `{"text": ...}` as a
 //! JSON body and every option in the query. The key goes as
-//! `Authorization: Token <key>`. Streaming and callbacks are not used.
+//! `Authorization: Token <key>`. A live transcription is a WebSocket at
+//! `<base URL>/listen` (`session.rs`). Callbacks are not used.
 //!
 //! Deepgram's query holds the terms of a prompt, so no error of this module
 //! repeats a URL: a failed send is reported in fixed words, as for every
@@ -22,8 +23,10 @@
 mod error;
 #[cfg(test)]
 mod live;
+mod phrases;
 #[cfg(test)]
 mod scrub;
+mod session;
 mod stt;
 #[cfg(test)]
 mod tests;
@@ -32,6 +35,7 @@ mod tts;
 mod voices;
 
 use bytes::Bytes;
+use reqwest::StatusCode;
 use reqwest::header::AUTHORIZATION;
 use speakmux_core::config::ChainKind;
 use speakmux_core::speech::{
@@ -232,7 +236,7 @@ impl Deepgram {
     }
 
     /// Sends `request` with the key and gives the answer once its headers
-    /// have arrived, with the body still to read.
+    /// have arrived, with the body or the WebSocket still to read.
     ///
     /// # Errors
     ///
@@ -250,10 +254,11 @@ impl Deepgram {
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;
-        if response.status().is_success() {
+        let status = response.status();
+        if status.is_success() || status == StatusCode::SWITCHING_PROTOCOLS {
             return Ok(response);
         }
-        let status = response.status().as_u16();
+        let status = status.as_u16();
         let headers = response.headers().clone();
         let body = response.bytes().await.unwrap_or_default();
         Err(error::from_status(status, &headers, &body, credential))
