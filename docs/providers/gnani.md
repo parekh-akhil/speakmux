@@ -9,13 +9,12 @@ The base URL is `https://api.vachana.ai`. It is fixed: an entry of the kind
 `gnani` refuses a `base_url`.
 
 The adapter is built from Gnani's documentation at <https://docs.gnani.ai>,
-read on 2026-12-21, and was checked against Gnani itself the same day: all 15
-live tests passed. The recordings of that run are not in the repository yet,
-so the test suite still uses answers written from the shapes Gnani's pages
-give, and no run through a gateway in front of Gnani is recorded. So the
-capabilities it serves stay planned in [PROVIDERS.md](../../PROVIDERS.md):
-`partial` needs a test that replays a recording, and `done` needs the gateway
-run too. See [What the live run checked](#what-the-live-run-checked).
+read on 2026-12-21. Its live tests ran against Gnani itself, last on
+2026-12-24, and the test suite replays the answers they saved. The owner
+stated that day that the run through a gateway in front of Gnani passed too.
+Streamed speech passed its live test, and its own gateway run is still to be
+reported, so it is `partial` in [PROVIDERS.md](../../PROVIDERS.md). See
+[What the live run checked](#what-the-live-run-checked).
 
 ## Get a key
 
@@ -167,7 +166,8 @@ that ends without `complete`, is a failure.
 
 The events are those of
 [Gnani's page](https://docs.gnani.ai/api/TTS/tts-sse), read on 2026-12-24,
-which does not show what an `error` event holds. The live run is still to come.
+which does not show what an `error` event holds. The live run of 2026-12-24
+had the `start`, `chunk` and `complete` events of that page.
 
 ### Speaking speed
 
@@ -251,7 +251,8 @@ Read every file under `recordings/` before you commit it.
 
 ### What the live run checked
 
-The live tests ran on 2026-12-21 and all 15 passed:
+The live tests ran on 2026-12-21, when all 15 passed, and again on 2026-12-24
+with recording on and a test of streamed speech:
 
 | What | Checked with |
 | --- | --- |
@@ -264,6 +265,7 @@ The live tests ran on 2026-12-21 and all 15 passed:
 | Voices | Each of the 34 voices of `timbre-v3.0` spoke; of `timbre-v2.5` only `Falak` was called |
 | Speed | 1.2 on `timbre-v3.0` |
 | Formats | WAV, PCM at 24000 Hz, MP3 and Opus on `timbre-v3.0` |
+| Streamed speech | An English sentence on `timbre-v3.0` |
 | Errors | A key Gnani does not know, and a model it does not have |
 | Key test | A key that works and one that does not |
 
@@ -273,10 +275,9 @@ measure accuracy.
 
 Still open:
 
-- The recordings of the run are not committed, so no test replays an answer
-  of Gnani.
-- No run of [scripts/e2e](../../scripts/e2e/README.md) through a gateway in
-  front of Gnani is recorded.
+- The run of [scripts/e2e](../../scripts/e2e/README.md) through a gateway in
+  front of Gnani is reported as passed on 2026-12-24 by the owner; its output
+  was not kept. Its part for streamed speech, `--stream`, is not reported yet.
 
 ## Terms
 

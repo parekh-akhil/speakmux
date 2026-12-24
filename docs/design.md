@@ -521,7 +521,7 @@ The implementation plan should be written per milestone; each ends with CI green
 6. The remaining cloud adapters, and the other vendors that use the OpenAI-compatible adapter.
    Started with stage 6a: Gnani, and the prices left from milestone 5 (prices in tokens and
    rupees, on set days, with minimums and prompt add-ons, and the rating on Speak). Gnani's live
-   tests passed on 2026-12-21; their recordings and the run through the gateway are still to come.
+   tests and its run through the gateway passed, last on 2026-12-24.
    [Plan](plans/2026-12-21-m6a-gnani-and-prices.md),
    [decision record 0010](adr/0010-gnani-and-prices.md).
    Stage 6b (built; its two live tests of Deepgram's bill have not run): what Deepgram billed for
@@ -534,7 +534,8 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-21-m6c-openai.md).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
-   Deepgram, Gemini and Gnani, are built; the live run of part 2 is still to come.
+   Deepgram, Gemini and Gnani, are built; the live run of part 2 has passed for Gnani and is still to come
+   for the other two.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md).
 7. Local engines and the model download manager.

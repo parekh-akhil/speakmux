@@ -1,7 +1,7 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
 Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 3 are built;
-live run A is still to come.
+live run A has passed for Gnani and is still to come for Deepgram and Gemini.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
 client while it is still being made, and a live microphone or call is transcribed while the person

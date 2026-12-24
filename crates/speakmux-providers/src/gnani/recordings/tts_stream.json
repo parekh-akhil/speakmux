@@ -1,0 +1,11 @@
+{
+  "name": "tts_stream",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "text/event-stream; charset=utf-8"
+    ]
+  ],
+  "body_file": "tts_stream.body"
+}

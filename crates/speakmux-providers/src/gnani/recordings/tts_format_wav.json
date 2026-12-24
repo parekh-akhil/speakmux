@@ -1,0 +1,11 @@
+{
+  "name": "tts_format_wav",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "audio/wav"
+    ]
+  ],
+  "body_file": "tts_format_wav.body"
+}
