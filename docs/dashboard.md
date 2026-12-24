@@ -15,11 +15,12 @@ gateway:
 
 ```sh
 cargo xtask web
-cargo run -p speakmux -- serve
+cargo run -p speakmux -- serve --config config.toml
 ```
 
-The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
-password. After that the page asks for that password, and a password manager may fill it in. If you
+The first time, `serve` prints a setup link, and `speakmux web` gives a new one. Open it on the same
+computer and choose an admin password. Later `speakmux web` opens the page
+([docs/commands.md](commands.md)). After that the page asks for that password, and a password manager may fill it in. If you
 forget it, `speakmux admin reset-password --config config.toml` sets a new one and signs out every
 browser.
 
@@ -86,7 +87,10 @@ can save them as a CSV file. Each chart has a table with the same numbers. Costs
 prices, or from your own in `[prices]`, except where a service reported what it billed: then the
 bill counts in place of the estimate, and the total says how much of it was billed. Only Deepgram
 reports a bill through its API; for the other services, their own bill is what counts. A key that
-may not read Deepgram's usage keeps its estimates, and **Services** says so under the key. A price in rupees, such as Gnani's, is converted to
+may not read Deepgram's usage keeps its estimates, and **Services** says so under the key. With
+`[billing.openai]`, **What OpenAI billed** lists, for each day in UTC, what OpenAI billed for speech
+to text beside the estimates of that day's OpenAI requests; OpenAI reports costs only by day, so
+they do not change the totals. A price in rupees, such as Gnani's, is converted to
 dollars at the rate shown under **Prices in rupees**, which can be changed there, with Undo; each
 request keeps the rate it was converted at.
 

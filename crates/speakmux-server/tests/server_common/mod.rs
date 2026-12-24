@@ -140,6 +140,8 @@ pub struct WithAdmin {
     pub code: Option<String>,
     /// The configuration file the server was started from.
     pub config: std::path::PathBuf,
+    /// Its admin state.
+    pub admin: speakmux_server::admin::Admin,
     /// The folder of the store and the file; it lives as long as this.
     pub folder: tempfile::TempDir,
 }
@@ -160,7 +162,7 @@ impl WithAdmin {
         let opened =
             speakmux_server::admin::Admin::open(store, allow_remote, Some(config.clone())).unwrap();
         let state = checked
-            .with_admin(opened.admin)
+            .with_admin(opened.admin.clone())
             .reloads_with(std::sync::Arc::new(env.clone()))
             .ready()
             .await
@@ -170,6 +172,7 @@ impl WithAdmin {
             server,
             code: opened.setup_code,
             config,
+            admin: opened.admin,
             folder,
         }
     }

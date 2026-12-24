@@ -5,6 +5,10 @@ dist/
 .env.*
 secrets.toml
 *.sqlite
+*.toml.lock
+*.toml.run.json
+*.toml.failed.txt
+*.toml.????-??-??.log
 .DS_Store
 
 /web/coverage

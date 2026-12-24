@@ -90,7 +90,7 @@ impl Serving {
     }
 
     /// The state that serves now, when there is one.
-    fn state(&self) -> Option<AppState> {
+    pub(crate) fn state(&self) -> Option<AppState> {
         let current = self.0.read().ok()?.clone()?;
         current()
     }

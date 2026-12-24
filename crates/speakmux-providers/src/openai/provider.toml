@@ -2,12 +2,10 @@
 # gpt-transcribe. Every fact below is from OpenAI's pages at
 # https://developers.openai.com/api/docs, read on 2026-12-21.
 #
-# The provider is built and tested offline, against answers written from
-# OpenAI's API reference. The owner stated on 2026-12-23 that the live tests
-# have been done. The day of the run was not given and no recording is
-# committed yet, so no cap_ test replays a real answer: every capability it
-# serves stays "planned" until one does, and no live_verified date is set.
-# What it refuses before sending is "unsupported".
+# The statuses below come from the owner's live run of 2026-12-24 with
+# recording on: its recordings are committed, and each cap_ test replays one.
+# No run through the gateway is recorded yet. What it refuses before sending
+# is "unsupported".
 #
 # Speech is not offered. OpenAI's three models of POST /v1/audio/speech
 # (tts-1, tts-1-hd and gpt-4o-mini-tts) shut down on 2027-01-06, and the
@@ -25,10 +23,10 @@ terms = "https://openai.com/policies/services-agreement/"
 auth = "bearer"
 
 [stt.capabilities]
-sync = { status = "planned", note = "One clip in one multipart request to POST /v1/audio/transcriptions, with response_format json, the one format gpt-transcribe returns. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed." }
-language_hint = { status = "planned", note = "The request's language is sent as languages[], a list of one code: gpt-transcribe takes a list in place of the single language field, and OpenAI asks that the two are not sent together. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed." }
-language_detect = { status = "planned", note = "gpt-transcribe answers with languages, a list of the codes it found, empty when it is not sure; the first code is the transcript's language. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed." }
-prompt = { status = "planned", note = "The prompt is sent as prompt, as OpenAI's own clients send it. gpt-transcribe also takes keywords[], literal terms, which speakmux does not send. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed." }
+sync = { status = "done", live_verified = "2026-12-24", note = "One clip in one multipart request to POST /v1/audio/transcriptions, with response_format json, the one format gpt-transcribe returns. Passed the live test with the English clip on 2026-12-24." }
+language_hint = { status = "done", live_verified = "2026-12-24", note = "The request's language is sent as languages[], a list of one code: gpt-transcribe takes a list in place of the single language field, and OpenAI asks that the two are not sent together. Passed the live test with the English and Hindi clips on 2026-12-24: each came back in its own script." }
+language_detect = { status = "done", live_verified = "2026-12-24", note = "gpt-transcribe answers with languages, a list of the codes it found, empty when it is not sure; the first code is the transcript's language. Passed the live test with the Hindi clip on 2026-12-24: OpenAI found hi." }
+prompt = { status = "done", live_verified = "2026-12-24", note = "The prompt is sent as prompt, as OpenAI's own clients send it. gpt-transcribe also takes keywords[], literal terms, which speakmux does not send. Passed the live test with en-names.wav on 2026-12-24: both names came back spelt as in the prompt." }
 word_timestamps = { status = "unsupported", note = "OpenAI's reference says timestamp_granularities[] is for whisper-1 only, which shuts down on 2027-02-26, so a request for word timings is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 verbose = { status = "unsupported", note = "gpt-transcribe returns response_format json only, with no segments, so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 confidence = { status = "planned", note = "gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned." }
@@ -38,14 +36,14 @@ max_clip = { status = "planned", note = "OpenAI takes a file of at most 25 MB an
 unsupported_reason = "OpenAI's speech endpoint, POST /v1/audio/speech, and its three models shut down on 2027-01-06. The successor OpenAI names, gpt-realtime-2.1-mini, works only on its Realtime API, which speakmux does not use yet."
 
 [common.capabilities]
-error_mapping = { status = "planned", note = "The shared adapter's mapping: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400, 404 and 422 invalid requests, and the rest upstream errors; the message is OpenAI's error.message. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed." }
-quota_detection = { status = "planned", note = "402 and 429 are quota errors, with the wait of a retry-after header when one is sent. No recording yet: the live tests do not provoke a rate limit." }
+error_mapping = { status = "done", live_verified = "2026-12-24", note = "The shared adapter's mapping: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400, 404 and 422 invalid requests, and the rest upstream errors; the message is OpenAI's error.message. Passed the live test on 2026-12-24: a key OpenAI does not know got 401, invalid_api_key, and a model it does not have got 404, model_not_found." }
+quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from the error shape of OpenAI's reference, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent." }
 multi_credential = { status = "planned", note = "Built in the gateway, in a later milestone." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice." }
-recorded_tests = { status = "planned", note = "No recording is committed yet: a live run with SPEAKMUX_RECORD=1 saves them. A test checks every saved recording for ids of the account that made the call." }
-live_test = { status = "partial", note = "One live_ test per capability and the key test. The owner stated on 2026-12-23 that they have been done. The day of the run was not given, their recordings are not committed yet, and no run through the gateway is recorded." }
+recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-24, with the Hindi clip in hi/, except error_quota, which is built from OpenAI's reference and says so in its note. A test checks every saved recording for ids of the account that made the call." }
+live_test = { status = "done", live_verified = "2026-12-24", note = "One live_ test per capability and the key test, run by the owner on 2026-12-24 with recording on. The reading of daily costs has a live test of its own, which needs an admin key; no run of it is recorded. No run through the gateway is recorded yet." }
 docs_page = { status = "done" }
 
 # The model, its limit and its formats are from
@@ -59,6 +57,7 @@ docs_page = { status = "done" }
 [[models]]
 id = "gpt-transcribe"
 kind = "stt"
+live_verified = "2026-12-24"
 group = "paid"
 max_bytes = 25000000
 input_formats = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm"]

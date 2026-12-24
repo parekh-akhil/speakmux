@@ -1,0 +1,11 @@
+{
+  "name": "error_auth",
+  "status": 401,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "error_auth.body"
+}

@@ -1,7 +1,9 @@
 //! What a configuration that loads still needs before a server can serve it.
 
+use std::collections::BTreeSet;
+
 use super::load::{auth_places, credential_places};
-use super::{Config, ConfigError, ConfigErrorKind, Position, SecretRef, SecretSource};
+use super::{Config, ConfigError, ConfigErrorKind, Origin, Position, SecretRef, SecretSource};
 
 impl Config {
     /// Every reason a server could not start with this configuration as it
@@ -21,10 +23,14 @@ impl Config {
     ///   same sense is an error of kind [`ConfigErrorKind::SecretNotSet`] at
     ///   the place of the credential, naming the entry.
     ///
+    /// - the admin key of `[billing.openai]`, when the table is set and its
+    ///   variable is not set, is an error of kind
+    ///   [`ConfigErrorKind::SecretNotSet`] with no place.
+    ///
     /// A message names the variable, never a value. With authentication off
     /// no gateway key is required, whether keys are listed or not. The
     /// errors come in this order: the gateway's, then those of each entry by
-    /// its name, each in the order of its list.
+    /// its name, each in the order of its list, then the admin key's.
     ///
     /// `text` and `file_name` are the text this configuration was loaded
     /// from and the name given to `load`; they serve only to say where each
@@ -56,7 +62,32 @@ impl Config {
                 },
             ));
         }
+        if let Some(openai) = &self.billing.openai
+            && !openai.admin_key.is_set(env)
+        {
+            let message = format!(
+                "`admin_key` of `[billing.openai]`: {}",
+                openai.admin_key.missing()
+            );
+            problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
+        }
         problems
+    }
+
+    /// The names of the environment variables that serving reads, for the
+    /// gateway keys, the credentials and the admin key of `[billing.openai]`,
+    /// in the order of the names.
+    #[must_use]
+    pub fn environment_variables(&self) -> BTreeSet<&str> {
+        let auth = &self.server.auth;
+        let keys = auth.keys.iter().filter(|_| auth.enabled);
+        let credentials = self.providers.values().flat_map(|entry| &entry.credentials);
+        let billing = self.billing.openai.iter().map(|openai| &openai.admin_key);
+        keys.chain(credentials)
+            .chain(billing)
+            .filter(|secret| secret.origin() == Origin::Env)
+            .map(SecretRef::name)
+            .collect()
     }
 
     /// What serving needs of `[server.auth]`.

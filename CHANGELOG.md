@@ -14,12 +14,35 @@ restart.
 
 ### Added
 
+- `speakmux models`, `voices`, `say`, `transcribe` and `usage`: what an app can name, a text spoken into a
+  file, a clip written down, and what was used and what it cost, from the terminal. See
+  `docs/commands.md`.
+- `speakmux setup`: a guided first use, from a provider's key to a running gateway with the routes
+  `default-stt` and `default-tts` and a key for your app; `--yes` does it from a script. `speakmux` alone
+  says what to do next. The README's quick start is now built on it. The admin API has a new change,
+  `add_route`. See `docs/commands.md`.
+- `speakmux provider add`, `list`, `test`, `remove` and `import-keys`, and `speakmux key create`, `list`
+  and `remove`: providers and app keys from the terminal, with the gateway running or stopped. A key is
+  typed hidden, piped or read from a variable, never an argument, and is tested before it is saved. The
+  admin API has a new change, `import_key`. See `docs/commands.md`.
+- `speakmux start`, `speakmux restart`, `speakmux logs` and `speakmux autostart on` and `off`: the gateway
+  in the background, on a systemd user service, a launchd agent or a hidden Windows process, with a log
+  file for each day and a start at sign-in when you ask for it. A second program, `speakmuxw`, starts it
+  at sign-in on Windows without a window. Settings that name environment variables are refused there. See
+  `docs/commands.md`.
+- `speakmux status`, `speakmux stop` and `speakmux web`: whether the gateway runs, where and whether
+  anything is wrong; an orderly stop from any terminal, or an immediate one with `--force`; and the web
+  page, or a new setup link while no password is set. See `docs/commands.md`.
+- Help at every level: `help` after any command, examples in each help, and the right help after a
+  command that is wrong or unfinished.
+- A second `serve` with the same settings file is refused, and says where the first one listens.
+- Decision record 0015: the commands and the running gateway. It is accepted.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,
-  Gemini and Gnani send it while they make it, from Gnani all but Opus; the live run of that is still
-  to come. From the other providers a short text comes when it is finished and a long one piece by
-  piece. `[streaming]` has the switch and the longest silence. An app that already sent
+  Gemini and Gnani send it while they make it, from Gnani all but Opus and from Gemini at 24000 Hz
+  only; that passed its live test for all three on 2026-12-24. From the other providers a
+  short text comes when it is finished and a long one piece by piece. `[streaming]` has the switch and the longest silence. An app that already sent
   `stream_format: "audio"` now gets a stream without a `Content-Length`.
 - The usage log keeps how an answer was streamed and the time to its first sound (`streamed` and
   `first_ms`, also in the CSV export), and two outcomes: `stream_broken` and `client_closed`. The
@@ -29,16 +52,21 @@ restart.
   sound and says how long that and the whole answer took. **Activity** marks a streamed answer, gives
   the time to its first sound, and says when an app left early or a service stopped part-way.
   **Services** marks the models that send speech while they make it, from the new field `streams` of
-  `GET /admin/api/services`; none is marked until its live run is recorded.
+  `GET /admin/api/services`: today those of Deepgram, Gemini and Gnani.
 - The provider kind `gnani`: Prisma for speech to text and Timbre for speech, over Gnani's Vachana
-  REST API, in ten Indian languages, priced in rupees. Its 15 live tests passed on 2026-12-21; their
-  recordings are not in the repository yet and no run through the gateway is recorded, so what it
-  serves is still `planned` in `PROVIDERS.md`. See `docs/providers/gnani.md`.
+  REST API, in ten Indian languages, priced in rupees. Its live tests passed, last on 2026-12-24,
+  with their answers recorded and replayed, and the owner stated that day that the run through the
+  gateway passed. See `docs/providers/gnani.md`.
 - OpenAI as a service of its own, the kind `openai`: speech to text with `gpt-transcribe`, its
   language hint sent as a list and the language it found read back. Segments and word timings are
   refused before sending, and so is speech: OpenAI shuts its speech endpoint down on 2027-01-06.
-  The owner stated on 2026-12-23 that its live tests have been done; the recordings are not
-  committed yet, so its capabilities stay `planned`. See `docs/providers/openai.md`.
+  Its live tests passed on 2026-12-24, and the test suite replays the answers recorded then. See
+  `docs/providers/openai.md`.
+- What OpenAI billed, by day. With an admin key in `[billing.openai]`, the gateway reads OpenAI's
+  costs API once an hour for the last seven days, counts only speech to text (and only one API
+  key's, with `api_key_id`), and **Usage** shows each day in UTC beside that day's estimates.
+  `GET /admin/api/usage` gains `openai_billed`. Not yet read from OpenAI with an admin key. The
+  store's tables move to version 9 at the next start.
 - The OpenAI-compatible adapter reads the `usage` of an answer: the tokens a provider billed, and
   the seconds when the answer gives no duration.
 - What Deepgram billed for each request, read from Deepgram with the key that made it 2, 10 and 30

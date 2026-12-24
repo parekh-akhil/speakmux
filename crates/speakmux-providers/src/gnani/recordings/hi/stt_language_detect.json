@@ -1,0 +1,12 @@
+{
+  "name": "stt_language_detect",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "stt_language_detect.body",
+  "note": "Edited after capture: `request_id` replaced with zeros, because they belong to the call that was made. Nothing else was changed."
+}

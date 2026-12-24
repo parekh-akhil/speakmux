@@ -1,0 +1,255 @@
+# The commands
+
+`speakmux` is one program: it is the gateway, and it holds the commands that look after it. Every
+command has help with examples: `speakmux help`, `speakmux status --help` and `speakmux status help`
+all work. After a command that is wrong or unfinished, the help of that command follows the problem.
+
+| Command | What it does |
+| --- | --- |
+| `speakmux setup` | Sets everything up, step by step |
+| `speakmux provider add` | Adds a provider, or another key for one, and tests the key first |
+| `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
+| `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
+| `speakmux key create`, `list`, `remove` | The keys your apps use |
+| `speakmux models`, `voices` | What an app can name as its model and its voice |
+| `speakmux say`, `transcribe` | Speaks a text into a file, and writes down what is said in one. **Paid calls** |
+| `speakmux usage` | How much was used, and what it cost |
+| `speakmux start` | Starts the gateway in the background |
+| `speakmux restart` | Checks the settings, then stops it and starts it again |
+| `speakmux autostart on`, `off` | Starts it when you sign in, or no longer |
+| `speakmux logs` | Shows the log of the gateway in the background |
+| `speakmux serve` | Runs the gateway in this terminal, until Ctrl+C |
+| `speakmux status` | Says whether it runs, where, and whether anything is wrong |
+| `speakmux stop` | Stops it, also when it runs in another terminal |
+| `speakmux web` | Opens its web page |
+| `speakmux check-config` | Checks the settings file and prints what it will do. See [Checking a file](configuration.md#checking-a-file) |
+| `speakmux admin reset-password` | Sets a new admin password for the web page, read from standard input |
+| `speakmux help` | Lists the commands, or shows the help of one: `speakmux help stop` |
+
+
+From a copy of the repository, write `cargo run -p speakmux --` in place of `speakmux`, or install the
+program once with `cargo install --path crates/speakmux --locked`. Install it before you use `start` on
+Windows: a program that runs cannot be built again there, so a gateway started with `cargo run` stops the
+next build.
+
+## Which settings file
+
+Every command reads `config.toml` in the home folder of speakmux: `.speakmux` in your own folder, such
+as `C:\Users\you\.speakmux` or `/home/you/.speakmux`. The store and the secrets file stand next to it.
+
+- `--config <PATH>` names another file, for this one command. A relative path starts at the current
+  folder.
+- The variable `SPEAKMUX_HOME` names another home folder.
+
+A `config.toml` in the current folder is not read on its own, because you use speakmux from any project,
+and many projects have a file of that name. When there is one and the home folder has none, the message
+says so.
+
+A gateway and the commands that look for it must name the same file: after
+`speakmux serve --config config.toml`, it is `speakmux status --config config.toml`.
+
+## `speakmux setup`
+
+Asks one question at a time, in a terminal, and does this:
+
+1. Makes the settings file. When another program uses port 8080, the gateway gets the next free one.
+2. Adds a provider, tests its key at no cost, and offers another one.
+3. Offers to copy keys that the settings take from environment variables into `secrets.toml`, because a
+   gateway in the background does not have your terminal's variables.
+4. Makes the routes `default-stt` and `default-tts` from the models you choose, in your order. Your app
+   names a route, so you can change the provider later without changing the app. `default-tts` speaks with
+   the voice alias `default`, the first voice of each model; the web page changes it.
+5. Makes a key for your app, and takes a password for the web page.
+6. Starts the gateway, and offers to start it each time you sign in.
+
+It ends with the base URL, the models, the key and a few lines of Python. Run it again whenever you like:
+it asks only for what is missing and takes nothing away.
+
+For a script, `--yes` takes the suggested answers and asks nothing:
+
+```bash
+speakmux setup --yes --provider groq --key-env GROQ_API_KEY --app my-app
+```
+
+`--key-stdin` reads the key from standard input, `--no-start` leaves the gateway stopped, `--autostart`
+starts it at each sign-in, and `--untested` saves a key that could not be tested. The password is then left
+for later: `speakmux web` prints the link to choose one.
+
+`speakmux` with nothing after it says whether it is set up and runs, and what to do next.
+
+## `speakmux provider`
+
+```bash
+speakmux provider add                                # asks for everything
+speakmux provider add groq                           # asks for the key only
+speakmux provider add groq --key-env GROQ_API_KEY    # asks for nothing
+```
+
+`add` tests the key with a call that costs nothing, saves it in
+[`secrets.toml`](configuration.md#the-secrets-file) and names it in the settings file, which it makes when
+there is none. A key that the provider rejects is not saved. When the test cannot tell, as without a
+network, it asks; `--untested` answers yes. For a provider that is there already, the key becomes another
+key of it, and the gateway uses the next one when one has run out.
+
+**A key is never an argument,** because other users of a computer can see those and a shell keeps them.
+Type it when you are asked, which does not show it; pipe it with `--key-stdin`; or name a variable that has
+it with `--key-env NAME`.
+
+A server of your own needs its address and its models:
+
+```bash
+speakmux provider add openai_compatible --name local \
+  --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small
+```
+
+- `list` shows each provider with its keys, by name and last four characters, and its models. It calls
+  nothing. `--json` prints it for a script.
+- `test` tests the keys again, of one provider or of all, and shows the models a key may use. The exit
+  code is 1 when one does not work.
+- `remove` asks first, or takes `--yes`. A provider that a route uses stays, and the route is named. The
+  key stays in `secrets.toml`.
+- `import-keys` is for settings with `env:NAME`. It copies each variable that the settings name from this
+  terminal into `secrets.toml` and writes `secret:NAME` in its place, so that the gateway can run in the
+  background. It copies all or none.
+
+These commands work while the gateway runs, which then uses the change at once, and while it does not. A
+settings file that you changed by hand and that the gateway does not use yet is never written over: run
+`speakmux restart` first.
+
+A command asks questions only in a terminal. In a script it names the missing option and ends.
+
+## `speakmux key`
+
+`speakmux key create my-app` makes a key for an app and prints it once, with the base URL to use.
+`speakmux key list` shows the names, the last four characters and when each was last used, and
+`speakmux key remove my-app` takes one away: the app is refused from the next request on. They are the
+[access keys](dashboard.md) of the web page.
+
+## Trying it: `models`, `voices`, `say`, `transcribe` and `usage`
+
+```bash
+speakmux say "Good morning" --out morning.wav
+speakmux transcribe morning.wav
+```
+
+- `models` lists the routes and every `provider/model`, for each side. `voices` lists the voices of
+  `default-tts`, or of the model you name after it. Neither costs anything, and both take `--json`.
+- `say` writes speech to the file after `--out`. The end of its name is the format: `wav`, `mp3`, `flac`,
+  `ogg`, `opus`, `webm`, `m4a` or `pcm`, of which a provider may have only some. `-` in place of the text
+  reads it from standard input.
+- `transcribe` prints the text on standard output, so `> meeting.txt` saves it.
+- Both use the routes `default-tts` and `default-stt` unless you name another with `--model`, and take
+  `--language`; `say` takes `--voice`. Both are **paid calls** and need the gateway to run. They say who
+  answered, in what time and at about what cost, and the usage log counts them with the web page's own
+  Speak and Listen.
+- `usage` shows requests, failures and cost for each model, for the last 30 days or `--days N`. The cost is
+  what a provider billed where that is known, and an estimate elsewhere.
+
+## `speakmux start`
+
+Starts the gateway in the background and waits until it answers. You can close the terminal. It checks the
+settings first and prints every problem as `serve` does, with exit code 1. While no admin password is set,
+it prints a link to choose one.
+
+**Keys must be in `secrets.toml`.** A gateway in the background does not have the environment variables of
+your terminal, so settings with `env:NAME` are refused, and the message lists the names.
+`speakmux provider import-keys` copies them.
+
+| | Windows | macOS | Linux with systemd | Linux without it |
+| --- | --- | --- | --- | --- |
+| It runs as | A hidden process of yours | A launchd agent of yours | A systemd user service of yours | A process of yours |
+| After a crash | It stays stopped | It is started again | It is started again | It stays stopped |
+| When you sign out | It ends | It ends | It ends, unless lingering is on | It goes on, as a rule |
+| At sign-in | Offered | Offered | Offered | Not offered |
+
+None of them needs an administrator.
+
+On a Linux server, services of a user end when the user signs out. `loginctl enable-linger` keeps them
+running, and starts the enabled ones with the computer. speakmux names the command where it matters and
+does not run it.
+
+`SPEAKMUX_SERVICE=none` keeps speakmux away from systemd and launchd: `start` then makes a plain process.
+In a container, use `speakmux serve`.
+
+For a service of the whole computer, write a systemd unit of your own that runs `speakmux serve --config
+/etc/speakmux/config.toml` as a user of its own. `SIGTERM` stops it in order, and an `EnvironmentFile`
+gives it variables for `env:NAME`.
+
+## `speakmux restart`
+
+For a change made by hand to the settings, or a new version of speakmux. A mistake in the settings is
+printed and the running gateway is left alone. So is one that runs in a terminal with `serve`. When none
+runs, it is started.
+
+## `speakmux autostart on` and `off`
+
+`on` starts the gateway each time you sign in; `off` ends that. Neither starts or stops one now. `status`
+says which it is. Each `start` writes the path of the program again, so after you have moved speakmux, run
+`start` once.
+
+On Windows it is an entry in your own list of startup apps, which Task Manager shows too. A second program
+next to `speakmux.exe`, `speakmuxw.exe`, starts the gateway there without a window. `cargo install` puts
+both in place.
+
+## `speakmux logs`
+
+Prints the last 100 lines; `--lines N` prints another number, and `--follow` goes on until Ctrl+C. The log
+has a line for each request and every warning, and no key and no setup link.
+
+There is a file for each day, by the date in UTC, in the folder `logs` next to the settings file, such as
+`logs/config.toml.2026-12-24.log`. The last 7 are kept. `serve` logs in its own terminal instead.
+
+## `speakmux status`
+
+```text
+speakmux is running at http://127.0.0.1:8080
+  Base URL   http://127.0.0.1:8080/v1
+  Web page   http://127.0.0.1:8080/
+  Running    for 2 h 5 min in the background, version 0.0.0, process 11589
+  Providers  deepgram, groq
+  Routes     2
+  Settings   /home/you/.speakmux/config.toml
+  Sign-in    does not start when you sign in
+```
+
+Below that comes a line for everything that waits for you: a problem in the settings file, a change made
+by hand and not loaded yet, a key without a value, or a gateway older than the command. It calls no
+provider. `--json` prints the same for a script.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | It runs, or is starting |
+| 3 | It does not run. When the last one crashed, was cut off or could not start, `status` says so |
+| 1 | That could not be found out |
+
+## `speakmux stop`
+
+The gateway takes no new connection, finishes the requests in progress within
+[`shutdown_grace_ms`](configuration.md#server) and ends. The command waits until it has. `--force` ends
+it at once and cuts those requests off. When nothing runs it says so, with exit code 0.
+
+Ctrl+C in the terminal of `serve` and the signal `SIGTERM`, which `docker stop` and
+`systemctl stop` send, stop it in the same order. A second signal ends it at once.
+
+## `speakmux web`
+
+Opens the page in your browser; `--print` only prints the address. While no admin password is set, it
+prints a link to choose one and opens nothing. The link works once, for an hour, and any link given
+before it stops working.
+
+## How the commands find the gateway
+
+These files stand next to the settings file while the gateway runs, here for `config.toml`:
+
+- `config.toml.lock`, which the gateway holds locked. The operating system lets go of the lock when the
+  process ends, however it ends. The file stays behind, empty.
+- `config.toml.run.json`, with the address, the process and a key made for this run. On Linux and macOS
+  only you can read it. On Windows it has the access of its folder, as the secrets file has, so keep the
+  settings in your own folder. An orderly stop removes it.
+- `config.toml.failed.txt`, only after a gateway in the background could not start, with the reason.
+
+A second gateway with the same settings file is refused. The key opens the admin API from this computer
+only, and nothing under `/v1`. Whoever can read it can read the secrets file next to it too, so do not
+share the folder. When nothing can be written there, as in a read-only mount of a container, `serve` says
+so and runs without the two files, and the other commands do not find it.
+[Decision record 0015](adr/0015-commands-and-the-running-gateway.md) gives the reasons.

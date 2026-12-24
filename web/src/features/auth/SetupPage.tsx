@@ -76,14 +76,11 @@ export function SetupPage() {
         </h1>
         <p className="text-text-2">
           <Trans>
-            No admin password is set yet. When the gateway starts, it prints a setup link in the
-            terminal. Open that link on this computer to choose the password.
+            No admin password is set yet. This command prints a setup link. Open that link on this
+            computer to choose the password. It works once, within an hour.
           </Trans>
         </p>
-        <p className="text-text-2">
-          <Trans>Lost the link, or is it more than an hour old? Start the gateway again:</Trans>
-        </p>
-        <CodeBlock label={t`In a terminal`} code="speakmux serve" />
+        <CodeBlock label={t`In a terminal`} code="speakmux web" />
       </Panel>
     );
   }
@@ -121,8 +118,8 @@ export function SetupPage() {
         {invalid ? (
           <Notice tone="bad" title={<Trans>This setup link no longer works</Trans>}>
             <Trans>
-              It was used already, or it is more than an hour old. Start the gateway again with
-              speakmux serve for a new link.
+              It was used already, or it is more than an hour old. The command speakmux web prints a
+              new one.
             </Trans>
           </Notice>
         ) : null}

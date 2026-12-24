@@ -185,3 +185,65 @@ fn billing_of_deepgram_may_be_turned_off() {
     assert!(!config.billing.deepgram);
     assert_eq!(config.billing.fields(), [("deepgram", "false".to_owned())]);
 }
+
+#[test]
+fn billing_openai_takes_an_admin_key_and_a_key_id() {
+    let text = "[providers.openai]\ncredentials = [\"env:OPENAI_API_KEY\"]\n\n\
+                [billing.openai]\nadmin_key = \"env:OPENAI_ADMIN_KEY\"\napi_key_id = \"key_Ab12\"\n";
+    let config = load(text, "c.toml").unwrap();
+
+    let openai = config.billing.openai.clone().unwrap();
+    assert_eq!(openai.admin_key.to_string(), "env:OPENAI_ADMIN_KEY");
+    assert_eq!(openai.api_key_id.as_deref(), Some("key_Ab12"));
+    assert_eq!(
+        config.billing.fields(),
+        [
+            ("deepgram", "true".to_owned()),
+            ("openai.admin_key", "env:OPENAI_ADMIN_KEY".to_owned()),
+            ("openai.api_key_id", "key_Ab12".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn billing_openai_refuses_a_key_written_in_the_file() {
+    let cases = [
+        (
+            "admin_key = \"sk-admin-zq9\"\n",
+            ConfigErrorKind::InvalidSecretRef,
+        ),
+        ("api_key_id = \"key_A\"\n", ConfigErrorKind::MissingKey),
+        (
+            "admin_key = \"env:A\"\napi_key_id = \"sk-proj-zq9\"\n",
+            ConfigErrorKind::OutOfRange,
+        ),
+        (
+            "admin_key = \"env:A\"\nkey = \"x\"\n",
+            ConfigErrorKind::UnknownKey,
+        ),
+    ];
+    for (table, kind) in cases {
+        let text = format!("[billing.openai]\n{table}");
+        let errors: Vec<_> = load(&text, "c.toml").unwrap_err().into_iter().collect();
+
+        assert!(
+            errors.iter().any(|error| error.kind == kind),
+            "{table}: {errors:?}"
+        );
+        for error in &errors {
+            assert!(!error.message.contains("zq9"), "{error:?}");
+        }
+    }
+}
+
+#[test]
+fn an_unset_admin_key_is_a_serving_problem() {
+    let text = "[server.auth]\nenabled = false\n\n[billing.openai]\nadmin_key = \"env:ZZ_NOT_SET_ADMIN\"\n";
+    let config = load(text, "c.toml").unwrap();
+
+    let problems = config.serving_problems(text, "c.toml", &speakmux_core::config::ProcessEnv);
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].kind, ConfigErrorKind::SecretNotSet);
+    assert!(problems[0].message.contains("ZZ_NOT_SET_ADMIN"));
+}

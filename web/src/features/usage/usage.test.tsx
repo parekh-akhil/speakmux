@@ -93,4 +93,40 @@ describe('Usage', () => {
     await act(() => user.type(field, '0'));
     expect(within(panel).getByRole('button', { name: 'Save rate' })).toBeDisabled();
   });
+
+  it('shows no OpenAI bills without [billing.openai]', async () => {
+    renderAt('/usage');
+    await screen.findByRole('region', { name: 'Totals' });
+    expect(screen.queryByRole('region', { name: 'What OpenAI billed' })).toBeNull();
+  });
+
+  it('says when OpenAI has not been read yet', async () => {
+    admin.usage.openai_billed = { one_key: false, services: ['openai'], read_at: null, days: [] };
+    renderAt('/usage');
+    const panel = await screen.findByRole('region', { name: 'What OpenAI billed' });
+    expect(within(panel).getByText(/Not read yet/)).toBeVisible();
+    expect(within(panel).getByText(/did not go through speakmux/)).toBeVisible();
+  });
+
+  it('shows what OpenAI billed each day in UTC beside the estimates', async () => {
+    admin.usage.openai_billed = {
+      one_key: true,
+      services: ['openai'],
+      read_at: 1_766_300_000,
+      days: [
+        { start: 1_766_188_800, billed_usd: 0.5, estimated_usd: 0.45, requests: 100 },
+        { start: 1_766_275_200, billed_usd: null, estimated_usd: 0.0045, requests: 1 },
+      ],
+    };
+    renderAt('/usage');
+    const panel = await screen.findByRole('region', { name: 'What OpenAI billed' });
+    expect(within(panel).getByText(/one API key the settings file names/)).toBeVisible();
+    const first = within(panel).getByRole('row', { name: /Dec 20/ });
+    expect(within(first).getByText('$0.50')).toBeVisible();
+    expect(within(first).getByText('$0.45')).toBeVisible();
+    expect(within(first).getByText('100')).toBeVisible();
+    const second = within(panel).getByRole('row', { name: /Dec 21/ });
+    expect(within(second).getByText('Not read')).toBeVisible();
+    expect(within(panel).getByText(/Last read on/)).toBeVisible();
+  });
 });

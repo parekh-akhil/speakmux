@@ -227,6 +227,43 @@ pub struct Usage {
     /// How many requests were not logged since the gateway started, because
     /// they came faster than the log could keep them.
     pub dropped: u64,
+    /// What OpenAI billed each day of the range, beside the estimates of the
+    /// requests the `openai` entries answered; `null` when the settings file
+    /// has no `[billing.openai]`.
+    pub openai_billed: Option<OpenAiBilled>,
+}
+
+/// What OpenAI billed by day, read from its costs API with the admin key of
+/// `[billing.openai]`. OpenAI counts days in UTC, so these days are days in
+/// UTC, whatever the reader's clock.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct OpenAiBilled {
+    /// Whether only the costs of one OpenAI API key count
+    /// (`[billing.openai] api_key_id`); otherwise every speech-to-text cost of
+    /// the organization counts, including requests made without the gateway.
+    pub one_key: bool,
+    /// The provider entries of kind `openai`, whose requests the estimates
+    /// are of.
+    pub services: Vec<String>,
+    /// When the newest reading was, in seconds since 1970; `null` until the
+    /// first reading.
+    pub read_at: Option<u64>,
+    /// Each day that has a bill or a request, the earliest first.
+    pub days: Vec<OpenAiBilledDay>,
+}
+
+/// One day in UTC of [`OpenAiBilled`].
+#[derive(Debug, Serialize, ToSchema)]
+pub struct OpenAiBilledDay {
+    /// The start of the day, at midnight UTC, in seconds since 1970.
+    pub start: u64,
+    /// What OpenAI billed that day, in US dollars; `null` when no reading
+    /// has covered the day.
+    pub billed_usd: Option<f64>,
+    /// The sum of the estimates of the day's requests, in US dollars.
+    pub estimated_usd: f64,
+    /// How many requests the `openai` entries answered that day.
+    pub requests: u64,
 }
 
 /// The query of Activity.
@@ -309,7 +346,7 @@ pub(crate) async fn activity(
     let full = u32::try_from(items.len()).is_ok_and(|count| count == limit);
     let next_cursor = items.last().filter(|_| full).map(|last| last.id);
     Ok(Json(Activity {
-        enabled: state.usage().is_some(),
+        enabled: state.config().usage.enabled,
         items: items.into_iter().map(item).collect(),
         next_cursor,
     }))
@@ -373,8 +410,12 @@ pub(crate) async fn usage(
         store.usage(from, to, offset_minutes * 60)
     })
     .await?;
+    let openai_billed = match state.openai_reader() {
+        Some(reader) => Some(openai_billed(&state, admin, reader, from, to).await?),
+        None => None,
+    };
     Ok(Json(Usage {
-        enabled: state.usage().is_some(),
+        enabled: state.config().usage.enabled,
         retention_days: state.config().usage.retention_days,
         inr_per_usd: state.config().usage.inr_per_usd,
         default_inr_per_usd: speakmux_core::config::DEFAULT_INR_PER_USD,
@@ -402,7 +443,69 @@ pub(crate) async fn usage(
             .collect(),
         prices_as_of: sums.prices_as_of,
         dropped: state.usage().map_or(0, crate::usage::UsageLog::dropped),
+        openai_billed,
     }))
+}
+
+/// The length of a day, in seconds.
+const DAY: u64 = 86_400;
+
+/// What OpenAI billed on the days in UTC that the range from `from` to
+/// before `to` touches, beside the estimates of those days.
+async fn openai_billed(
+    state: &AppState,
+    admin: &Admin,
+    reader: &crate::daily_bills::OpenAiReader,
+    from: u64,
+    to: u64,
+) -> Result<OpenAiBilled, AdminError> {
+    let services: Vec<String> = state
+        .config()
+        .providers
+        .iter()
+        .filter(|(_, entry)| entry.kind == crate::daily_bills::KIND)
+        .map(|(name, _)| name.clone())
+        .collect();
+    let start = from - from % DAY;
+    let end = to.div_ceil(DAY).saturating_mul(DAY);
+    let named = services.clone();
+    let (bills, estimates) = blocking(admin, move |store| {
+        Ok((
+            store.daily_bills(crate::daily_bills::KIND, start, end)?,
+            store.estimates_by_utc_day(&named, start, end)?,
+        ))
+    })
+    .await?;
+    let read_at = bills.iter().map(|bill| bill.read_at).max();
+    let mut days: std::collections::BTreeMap<u64, OpenAiBilledDay> =
+        std::collections::BTreeMap::new();
+    for estimate in estimates {
+        days.insert(
+            estimate.day,
+            OpenAiBilledDay {
+                start: estimate.day,
+                billed_usd: None,
+                estimated_usd: estimate.estimated_usd,
+                requests: estimate.requests,
+            },
+        );
+    }
+    for bill in bills {
+        days.entry(bill.day)
+            .or_insert(OpenAiBilledDay {
+                start: bill.day,
+                billed_usd: None,
+                estimated_usd: 0.0,
+                requests: 0,
+            })
+            .billed_usd = Some(bill.usd);
+    }
+    Ok(OpenAiBilled {
+        one_key: reader.api_key_id.is_some(),
+        services,
+        read_at,
+        days: days.into_values().collect(),
+    })
 }
 
 /// The requests of a range as CSV, one line each, the earliest first.

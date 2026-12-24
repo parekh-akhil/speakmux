@@ -17,7 +17,8 @@ use tokio::net::TcpListener;
 use crate::admin::Admin;
 use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
-use crate::live::{ProviderHook, Reload};
+use crate::daily_bills::OpenAiReader;
+use crate::live::{LeftOut, ProviderHook, Reload};
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
@@ -40,9 +41,13 @@ pub struct Checked {
     hook: Option<ProviderHook>,
     /// The usage log of the state this one comes after, on a reload.
     usage: Option<UsageLog>,
+    /// What is left out for a command that answers itself.
+    left_out: LeftOut,
     /// Authentication on with no gateway key in the file: served only with
     /// the access keys of an admin API's store.
     no_keys: Option<ConfigError>,
+    /// The resolved admin key of `[billing.openai]`.
+    openai_reader: Option<OpenAiReader>,
 }
 
 /// Checks the configuration `file`, with the secrets of `env`, in this
@@ -90,6 +95,16 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         .providers();
     let direct = direct_models(&config).map_err(|errors| refused_at(name, errors.placed(text)))?;
     let keys = gateway_keys(&config, env, name)?;
+    let openai_reader = match &config.billing.openai {
+        None => None,
+        Some(openai) => Some(OpenAiReader {
+            admin_key: openai
+                .admin_key
+                .resolve(env)
+                .map_err(|error| refused(name, [error.message]))?,
+            api_key_id: openai.api_key_id.clone(),
+        }),
+    };
     Ok(Checked {
         config,
         text: text.to_owned(),
@@ -101,7 +116,9 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         env: None,
         hook: None,
         usage: None,
+        left_out: LeftOut::default(),
         no_keys: no_keys.into_iter().next(),
+        openai_reader,
     })
 }
 
@@ -177,6 +194,20 @@ impl Checked {
         }
     }
 
+    /// The same configuration for a command that reads or changes settings
+    /// while no gateway runs ([`Inside`](crate::Inside)): no usage is logged,
+    /// and unless `voices`, none are asked for, now or after a change.
+    #[must_use]
+    pub(crate) fn inside(self, voices: bool) -> Self {
+        Self {
+            left_out: LeftOut {
+                usage: true,
+                voices: !voices,
+            },
+            ..self
+        }
+    }
+
     /// The same configuration as the one to follow `now` on a reload: with
     /// its usage log and with `reload`, whose hook changes the providers.
     pub(crate) fn after(self, now: &AppState, reload: Reload) -> Self {
@@ -189,6 +220,7 @@ impl Checked {
             env: Some(reload.env),
             hook: reload.hook,
             usage: now.usage().cloned(),
+            left_out: reload.left_out,
             ..self
         }
     }
@@ -234,12 +266,18 @@ impl Checked {
             env,
             hook,
             usage,
+            left_out,
             no_keys,
+            openai_reader,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
         }
-        let providers = providers.load_voices(&config, &direct).await;
+        let providers = if left_out.voices {
+            providers
+        } else {
+            providers.load_voices(&config, &direct).await
+        };
         let chains = build_all(&config, &providers).map_err(|errors| refused(&file, errors))?;
         let direct =
             build_direct(&config, &providers, &direct).map_err(|errors| refused(&file, errors))?;
@@ -254,11 +292,15 @@ impl Checked {
         // runtime, which this function has.
         let usage = admin
             .as_ref()
-            .filter(|_| config.usage.enabled)
+            .filter(|_| config.usage.enabled && !left_out.usage)
             .map(|admin| {
                 usage.unwrap_or_else(|| UsageLog::start(admin.store(), config.usage.retention_days))
             });
-        let reload = env.map(|env| Reload { env, hook });
+        let reload = env.map(|env| Reload {
+            env,
+            hook,
+            left_out,
+        });
         let source = Source {
             config,
             text,
@@ -267,6 +309,7 @@ impl Checked {
             usage,
             reload,
             providers,
+            openai_reader,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }
