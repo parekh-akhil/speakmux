@@ -76,8 +76,20 @@ function initialAdmin() {
         ] as ServiceKeyShape[],
         strategy: 'ordered',
         models: [
-          { id: 'whisper-large-v3-turbo', side: 'stt', formats: [] as string[], segments: true },
-          { id: 'canopylabs/orpheus-v1-english', side: 'tts', formats: ['wav'], segments: false },
+          {
+            id: 'whisper-large-v3-turbo',
+            side: 'stt',
+            formats: [] as string[],
+            segments: true,
+            streams: false,
+          },
+          {
+            id: 'canopylabs/orpheus-v1-english',
+            side: 'tts',
+            formats: ['wav'],
+            segments: false,
+            streams: false,
+          },
         ],
       },
     ],
@@ -435,7 +447,13 @@ function make(change: Record<string, unknown>) {
           .map(({ id }) => id);
       service.models = [
         ...service.models.filter((model) => model.side !== side),
-        ...chosen.map((id) => ({ id, side, formats: [] as string[], segments: side === 'stt' })),
+        ...chosen.map((id) => ({
+          id,
+          side,
+          formats: [] as string[],
+          segments: side === 'stt',
+          streams: false,
+        })),
       ];
       break;
     }

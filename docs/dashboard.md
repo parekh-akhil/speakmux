@@ -47,6 +47,12 @@ average rating for the route or model it was rated on. Ratings are kept in this 
 the route, the voice, the service that answered and the day, never the text or the audio; they are
 not sent to the gateway.
 
+**Play as it arrives**, under **More options**, plays the speech from its first sound instead of
+waiting for all of it, for one service at a time and as WAV. **Stop the sound** silences it, and the
+rest of the answer still comes. Once it has been heard, the result says how long the first sound and the whole
+answer took, and it can be played again and downloaded like any other. When `[streaming]` is off in
+the settings file, the page asks for the whole answer instead.
+
 **Listen** turns speech into text. Record with the microphone, add a recording or use a sample clip,
 and the words come back, with when each word was said if you ask for it and the service gives it. If
 the browser did not allow the microphone, the page says how to allow it.
@@ -68,9 +74,11 @@ also shows what Deepgram billed for it, read from Deepgram a few minutes after t
 same key; until then its details say the bill is not read yet. It can be narrowed by time, by speech
 or text, by result and by app. The text and the audio of a request are never kept.
 
-Speech that was streamed to an app has one line, written when it is over. Its result is
-`stream_broken` when the service failed part-way, and `client_closed` when the app left before the
-end, which does not count as a failure. The CSV file has the columns `streamed` and `first_ms`, the
+Speech that was streamed has one line, marked **Streamed** and written when it is over. Its details
+give the time to the first sound, and whether the service sent the speech while it made it or in
+finished pieces. A line reads **Stopped early** when the app left before the end, which does not
+count as a failure; when the service failed part-way, the details say so. In the CSV file these two
+results are `client_closed` and `stream_broken`. The CSV file has the columns `streamed` and `first_ms`, the
 time to the first sound.
 
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
@@ -102,7 +110,8 @@ under it; Groq, OpenAI and a server of your own list the key's models, and of Op
 keeps `gpt-transcribe` only. Gemini gives every key the same list,
 so it shows that a model exists, not that a free key has quota left today. Gnani lists no models,
 so its test says only whether the key works. A key is tested only when
-**Test** is pressed, never when the gateway starts. **Choose models** turns the models a service
+**Test** is pressed, never when the gateway starts. A speech model whose service sends its speech
+while it makes it is marked, once that is `done` or `partial` in [PROVIDERS.md](../PROVIDERS.md). **Choose models** turns the models a service
 serves on and off, each marked by whether its key can use it.
 
 **Routes** are the names apps ask for. Each route lists services in order; the gateway tries them in

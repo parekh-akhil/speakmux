@@ -15,7 +15,7 @@ use speakmux_core::config::{
     ChainKind, Config, Origin, ProcessEnv, SecretRef, SecretSource, SecretsFile, TargetRef,
     WithSecrets, last_four,
 };
-use speakmux_core::manifest::{Capability, Kind as ManifestKind, Status as CapabilityStatus};
+use speakmux_core::manifest::{Kind as ManifestKind, Manifest, Status as CapabilityStatus};
 use speakmux_core::routing::chain::Chain;
 use speakmux_core::routing::health::{Cause, State as TargetState};
 use speakmux_providers::check::{self, shown};
@@ -227,6 +227,10 @@ pub struct ServiceModel {
     /// speech-to-text model whose service says it gives none, and for text
     /// to speech.
     pub segments: bool,
+    /// Whether it sends its speech while it makes it, by its service's
+    /// manifest. The speech of any other text-to-speech model can be
+    /// streamed too, in finished pieces.
+    pub streams: bool,
 }
 
 /// The services of the configuration.
@@ -279,6 +283,9 @@ pub(crate) async fn services(
                                 formats: formats(direct.get(kind)?),
                                 segments: kind == ChainKind::Stt
                                     && gives_segments(&entry.kind, model),
+                                streams: kind == ChainKind::Tts
+                                    && speakmux_providers::registry::manifest(&entry.kind)
+                                        .is_some_and(|manifest| streams_speech(manifest, model)),
                             })
                         })
                 })
@@ -453,24 +460,42 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
 /// to text, gives timed segments: not when it marks `verbose` unsupported.
 /// A kind or model the manifest does not list is taken to give them.
 fn gives_segments(kind: &str, model: &str) -> bool {
-    let Some(manifest) = speakmux_providers::registry::manifest(kind) else {
-        return true;
-    };
-    let unsupported = |capabilities: &BTreeMap<String, Capability>| {
-        capabilities
-            .get("verbose")
-            .map(|capability| capability.status == CapabilityStatus::Unsupported)
-    };
+    speakmux_providers::registry::manifest(kind).is_none_or(|manifest| {
+        capability(manifest, ManifestKind::Stt, model, "verbose")
+            != Some(CapabilityStatus::Unsupported)
+    })
+}
+
+/// Whether `manifest` says `model`, or else its text to speech, sends its
+/// speech while it makes it: when it marks `stream` done or partly done.
+fn streams_speech(manifest: &Manifest, model: &str) -> bool {
+    matches!(
+        capability(manifest, ManifestKind::Tts, model, "stream"),
+        Some(CapabilityStatus::Done | CapabilityStatus::Partial)
+    )
+}
+
+/// How well `manifest` says `model` supports a capability of `side`: its
+/// own status when it has one, or else the side's.
+fn capability(
+    manifest: &Manifest,
+    side: ManifestKind,
+    model: &str,
+    name: &str,
+) -> Option<CapabilityStatus> {
     let of_model = manifest
         .models
         .iter()
-        .find(|found| found.id == model && found.kind == ManifestKind::Stt)
-        .and_then(|found| unsupported(&found.capabilities));
-    let of_side = manifest
-        .stt
+        .find(|found| found.id == model && found.kind == side)
+        .and_then(|found| found.capabilities.get(name));
+    let section = match side {
+        ManifestKind::Stt => &manifest.stt,
+        ManifestKind::Tts => &manifest.tts,
+    };
+    let of_side = section
         .as_ref()
-        .and_then(|section| unsupported(&section.capabilities));
-    !of_model.or(of_side).unwrap_or(false)
+        .and_then(|section| section.capabilities.get(name));
+    of_model.or(of_side).map(|found| found.status)
 }
 
 /// The speech formats of `chain`, as [`Chain::speech_formats`] gives them.
@@ -908,5 +933,36 @@ fn cause_name(cause: Cause) -> &'static str {
         Cause::Quota => "quota",
         Cause::Auth => "rejected_key",
         Cause::Failures => "failures",
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_streams_when_its_manifest_says_so() {
+        const MODEL: &str = "canopylabs/orpheus-v1-english";
+        let mut manifest = speakmux_providers::registry::manifest("groq")
+            .unwrap()
+            .clone();
+        let streams_with = |manifest: &mut Manifest, status| {
+            let section = manifest.tts.as_mut().unwrap();
+            section.capabilities.get_mut("stream").unwrap().status = status;
+            streams_speech(manifest, MODEL)
+        };
+        assert!(streams_with(&mut manifest, CapabilityStatus::Done));
+        assert!(streams_with(&mut manifest, CapabilityStatus::Partial));
+        assert!(!streams_with(&mut manifest, CapabilityStatus::Planned));
+        assert!(!streams_with(&mut manifest, CapabilityStatus::Unsupported));
+
+        // What the manifest says of one model wins over the rest.
+        let mut own = manifest.tts.as_ref().unwrap().capabilities["stream"].clone();
+        own.status = CapabilityStatus::Done;
+        let model = manifest.models.iter_mut().find(|model| model.id == MODEL);
+        model.unwrap().capabilities.insert("stream".to_owned(), own);
+        assert!(streams_speech(&manifest, MODEL));
+        assert!(!streams_speech(&manifest, "another-voice"));
     }
 }

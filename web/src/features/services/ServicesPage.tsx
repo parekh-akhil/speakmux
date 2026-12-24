@@ -188,8 +188,8 @@ function ServiceCard({
           </p>
         ) : null}
       </div>
-      <ModelList title={<Trans>Listens with</Trans>} models={listens.map((model) => model.id)} />
-      <ModelList title={<Trans>Speaks with</Trans>} models={speaks.map((model) => model.id)} />
+      <ModelList title={<Trans>Listens with</Trans>} models={listens} />
+      <ModelList title={<Trans>Speaks with</Trans>} models={speaks} />
       {settings.canChange ? (
         <div className="mt-auto flex flex-wrap gap-2">
           <Button onPress={() => open('key')}>
@@ -585,15 +585,20 @@ export function OfferText({ offer }: { offer: Offer }) {
   }
 }
 
-function ModelList({ title, models }: { title: React.ReactNode; models: string[] }) {
+function ModelList({ title, models }: { title: React.ReactNode; models: Service['models'] }) {
   if (models.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
       <h3 className="m-0 text-base">{title}</h3>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {models.map((model) => (
-          <li key={model}>
-            <code className="rounded-lg bg-subtle px-2 py-1 text-sm">{model}</code>
+          <li key={model.id} className="flex flex-wrap items-center gap-2">
+            <code className="rounded-lg bg-subtle px-2 py-1 text-sm">{model.id}</code>
+            {model.streams ? (
+              <Badge tone="info">
+                <Trans>Sends speech as it is made</Trans>
+              </Badge>
+            ) : null}
           </li>
         ))}
       </ul>
