@@ -616,6 +616,7 @@ changes, each an object with an `op`:
 | `remove_service` | `name` | Removes a provider entry and the prices `[prices]` sets for its models |
 | `add_key` | `service`, `key` | Adds a key at the end of a service's `credentials`, or turns one on again |
 | `remove_key` | `service`, `key` (`env:NAME` or `secret:NAME`) | Turns a key off: it leaves `credentials`; a key of the secrets file stays there |
+| `import_key` | `name`, `value` | Keeps `value` in the secrets file under `name`, the name of an environment variable, and writes `secret:NAME` in every place that has `env:NAME`, `[server.auth]` and `[billing.openai]` included |
 | `service_display_name`, `route_display_name` | `service` or `route`, `display_name` | Sets the name the page shows, or removes it with `null` |
 | `move_step` | `route`, `from`, `to` | Moves a step of a route, counted from 0 |
 | `move_target` | `route`, `step`, `from`, `to` | Moves a target within a step |

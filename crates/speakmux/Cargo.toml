@@ -22,6 +22,7 @@ fake-addresses = ["speakmux-providers/fake-addresses"]
 [dependencies]
 clap.workspace = true
 reqwest.workspace = true
+rpassword.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 speakmux-core = { path = "../speakmux-core" }

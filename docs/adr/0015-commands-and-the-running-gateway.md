@@ -55,6 +55,10 @@ could set a new admin password. The key gives nothing away that they did not
 have. Asking for the admin password at each command was the other way: it would
 have stopped scripts, and not such a person.
 
+While no gateway runs, a command that changes settings answers itself: it builds the
+same application in its own process and calls it without a network, holding the lock
+so that none starts meanwhile. There is one implementation of each change.
+
 ### 4. Every way to stop is the same stop
 
 Ctrl+C, `SIGTERM` and `speakmux stop` each end the listener, let requests finish

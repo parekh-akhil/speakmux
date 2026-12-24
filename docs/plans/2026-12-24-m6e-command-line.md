@@ -426,6 +426,15 @@ Part 2:
 - A systemd user session was made in a Linux container, and start, crash, sign-in, stop and a taken port
   were tried in it. Windows and macOS are run by CI only.
 
+Part 3:
+
+- While no gateway runs, a command runs the admin API inside itself, without a network, and calls it as it
+  would call a gateway. So no code moved out of the HTTP handlers, and both ways pass the same checks. It
+  holds the gateway's lock meanwhile, and asks no provider for its voices.
+- `import-keys` is one new change of the admin API, `import_key`, because the keys of `[server.auth]` and
+  `[billing.openai]` could not be changed by the ones there were.
+- `provider add` for a provider that is there adds another key to it.
+
 ## Pages
 
 | Product | Pages |

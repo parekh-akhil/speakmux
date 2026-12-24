@@ -1,15 +1,18 @@
 //! The `speakmux` command line.
 
 mod admin;
+mod ask;
 mod autostart;
 mod background;
 mod check_config;
 mod gateway;
 mod help;
 mod home;
+mod keys;
 mod log;
 mod logs;
 mod outcome;
+mod provider;
 mod report;
 mod running;
 mod serve;
@@ -153,6 +156,26 @@ enum Command {
         speakmux autostart off")]
     #[command(subcommand)]
     Autostart(AutostartCommand),
+    /// Add, list, test and remove speech providers
+    ///
+    /// The same as the Services page of the web page. It works while the
+    /// gateway runs, which then uses the change at once, and while it does
+    /// not.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider add\n  \
+        speakmux provider list\n  \
+        speakmux provider help add")]
+    #[command(subcommand)]
+    Provider(ProviderCommand),
+    /// Make, list and remove the keys that your apps use
+    ///
+    /// An app sends its key to this gateway, and never sees the keys of the
+    /// providers.
+    #[command(after_help = "Examples:\n  \
+        speakmux key create my-app\n  \
+        speakmux key list")]
+    #[command(subcommand)]
+    Key(KeyCommand),
     /// Run the gateway in this terminal, until Ctrl+C
     ///
     /// Reads the configuration file and refuses to start on any problem
@@ -243,6 +266,147 @@ enum Command {
 }
 
 #[derive(Subcommand)]
+enum ProviderCommand {
+    /// Add a provider, or another key for one that is there
+    ///
+    /// Asks for what you leave out. The key is tested first, with a call that
+    /// costs nothing, and is saved in `secrets.toml` next to the settings
+    /// file. A key that the provider rejects is not saved.
+    ///
+    /// A key is never an argument, because other users of a computer can see
+    /// those: type it when asked, pipe it, or name a variable that has it.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider add\n  \
+        speakmux provider add groq\n  \
+        speakmux provider add groq --key-env GROQ_API_KEY\n  \
+        speakmux provider add openai_compatible --name local \\\n      \
+        --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small")]
+    Add {
+        /// Which provider: deepgram, gemini, gnani, groq, openai or
+        /// openai_compatible
+        #[arg(value_name = "PROVIDER")]
+        kind: Option<String>,
+        /// The name your apps use for it [default: the provider's]
+        #[arg(long)]
+        name: Option<String>,
+        /// The address of an openai_compatible server
+        #[arg(long, value_name = "URL")]
+        base_url: Option<String>,
+        /// A speech to text model to offer; may be given more than once
+        #[arg(long = "stt-model", value_name = "MODEL")]
+        stt_models: Vec<String>,
+        /// A text to speech model to offer; may be given more than once
+        #[arg(long = "tts-model", value_name = "MODEL")]
+        tts_models: Vec<String>,
+        /// Read the key from standard input
+        #[arg(long, conflicts_with = "key_env")]
+        key_stdin: bool,
+        /// Take the key from this environment variable
+        #[arg(long, value_name = "NAME")]
+        key_env: Option<String>,
+        /// Save the key even when the test could not tell whether it works
+        #[arg(long)]
+        untested: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the providers, their keys and their models
+    ///
+    /// A key is shown by its name and its last four characters. No provider
+    /// is called.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider list\n  \
+        speakmux provider list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Test the keys, which costs nothing
+    ///
+    /// Shows the models that each key may use, where the provider says so.
+    /// The exit code is 1 when a key does not work.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider test\n  \
+        speakmux provider test groq")]
+    Test {
+        /// The provider, by its name [default: all]
+        name: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Remove a provider
+    ///
+    /// One that a route uses stays, and the command names the route. The key
+    /// stays in `secrets.toml`.
+    #[command(after_help = "Example:\n  \
+        speakmux provider remove groq")]
+    Remove {
+        /// The provider, by its name
+        name: String,
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Copy keys from environment variables into `secrets.toml`
+    ///
+    /// A gateway in the background does not have the variables of your
+    /// terminal. This copies every variable that the settings name
+    /// (`env:NAME`) from this terminal, and writes `secret:NAME` in its place.
+    /// The settings before the change are kept, as Undo on the web page
+    /// needs them.
+    #[command(after_help = "Example:\n  \
+        speakmux provider import-keys")]
+    ImportKeys {
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
+enum KeyCommand {
+    /// Make a key for an app and print it, once
+    #[command(after_help = "Example:\n  \
+        speakmux key create my-app")]
+    Create {
+        /// The name of the app
+        name: String,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the keys by name, with their last four characters
+    #[command(after_help = "Examples:\n  \
+        speakmux key list\n  \
+        speakmux key list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Remove the key of an app, which is then refused
+    #[command(after_help = "Example:\n  \
+        speakmux key remove my-app")]
+    Remove {
+        /// The name of the app
+        name: String,
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
 enum AutostartCommand {
     /// Start the gateway in the background each time you sign in
     ///
@@ -285,6 +449,51 @@ enum AdminCommand {
     },
 }
 
+impl ProviderCommand {
+    fn run(self) -> ExitCode {
+        match self {
+            Self::Add {
+                kind,
+                name,
+                base_url,
+                stt_models,
+                tts_models,
+                key_stdin,
+                key_env,
+                untested,
+                settings,
+            } => {
+                let given = provider::Given {
+                    kind,
+                    name,
+                    base_url,
+                    stt_models,
+                    tts_models,
+                    key: match key_env {
+                        Some(name) => provider::KeyFrom::Variable(name),
+                        None if key_stdin => provider::KeyFrom::Piped,
+                        None => provider::KeyFrom::Asked,
+                    },
+                    untested,
+                };
+                settings.read(|path| provider::add(path, given))
+            }
+            Self::List { json, settings } => settings.read(|path| provider::list(path, json)),
+            Self::Test { name, settings } => {
+                settings.read(|path| provider::test(path, name.as_deref()))
+            }
+            Self::Remove {
+                name,
+                yes,
+                settings,
+            } => settings.read(|path| provider::remove(path, &name, yes)),
+            Self::ImportKeys { yes, settings } => {
+                settings.read(|path| provider::import_keys(path, yes))
+            }
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let cli: Cli = match help::read(std::env::args_os().collect()) {
         Ok(cli) => cli,
@@ -301,6 +510,18 @@ fn main() -> ExitCode {
         } => settings.read(|path| logs::run(path, lines, follow)),
         Command::Autostart(AutostartCommand::On { settings }) => settings.read(autostart::on),
         Command::Autostart(AutostartCommand::Off { settings }) => settings.read(autostart::off),
+        Command::Provider(command) => command.run(),
+        Command::Key(KeyCommand::Create { name, settings }) => {
+            settings.read(|path| keys::create(path, &name))
+        }
+        Command::Key(KeyCommand::List { json, settings }) => {
+            settings.read(|path| keys::list(path, json))
+        }
+        Command::Key(KeyCommand::Remove {
+            name,
+            yes,
+            settings,
+        }) => settings.read(|path| keys::remove(path, &name, yes)),
         Command::Serve {
             settings,
             background,

@@ -127,9 +127,8 @@ fn only_the_file(config: &Config, file: &str) -> Result<(), String> {
     }
     Err(format!(
         "{file}: these keys come from environment variables, which a gateway in the background \
-         does not have: {}.\nSave each one in `secrets.toml` next to the file, as `NAME = \
-         \"value\"`, and write `secret:NAME` in place of `env:NAME`. `speakmux serve` runs with \
-         the variables of its terminal.",
+         does not have: {}.\n`speakmux provider import-keys` copies them from this terminal \
+         into `secrets.toml`. `speakmux serve` runs with the variables of its terminal.",
         names.join(", ")
     ))
 }

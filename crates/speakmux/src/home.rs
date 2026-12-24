@@ -9,6 +9,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use speakmux_core::config::folder_of;
+
 /// The variable that names another home folder.
 pub const HOME_VARIABLE: &str = "SPEAKMUX_HOME";
 
@@ -32,6 +34,41 @@ pub fn settings(given: Option<PathBuf>) -> Result<PathBuf, String> {
     }
 }
 
+/// What a new settings file holds.
+const NEW: &str = "\
+# The settings of speakmux. The web page and commands such as `speakmux provider
+# add` change this file, and so may you: `speakmux restart` uses what you changed.
+# Every setting: https://github.com/parekh-akhil/speakmux/blob/main/docs/configuration.md
+
+[server]
+listen = \"127.0.0.1:8080\"
+";
+
+/// Makes the settings file at `path`, and its folder, when there is none.
+/// The folder is for its owner only on Unix. Whether it was made.
+///
+/// # Errors
+///
+/// The one problem that it could not be made.
+pub fn make(path: &Path) -> Result<bool, String> {
+    if path.exists() {
+        return Ok(false);
+    }
+    let make = || {
+        let folder = folder_of(path);
+        if !folder.is_dir() {
+            let mut builder = std::fs::DirBuilder::new();
+            builder.recursive(true);
+            #[cfg(unix)]
+            std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+            builder.create(folder)?;
+        }
+        std::fs::write(path, NEW)
+    };
+    make().map_err(|error| format!("{}: could not be made: {error}", path.display()))?;
+    Ok(true)
+}
+
 /// What to do about a settings file at `path` that does not exist.
 pub fn missing(path: &Path) -> &'static str {
     let asked_for = of_home().is_none_or(|home| home != path);
@@ -40,7 +77,7 @@ pub fn missing(path: &Path) -> &'static str {
     } else if Path::new(FILE).is_file() {
         "this folder has a `config.toml`: add `--config config.toml` to use it"
     } else {
-        "save your settings there, or name another file with `--config <PATH>`"
+        "`speakmux provider add` makes it, and `--config <PATH>` names another file"
     }
 }
 

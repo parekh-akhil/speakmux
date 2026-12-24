@@ -50,7 +50,7 @@ pub async fn in_order(config: &Path) -> Result<ExitCode, String> {
         }
     };
     let answer = gateway
-        .post(STOP)
+        .post(STOP, None)
         .await
         .map_err(|problem| format!("{problem}; `speakmux stop --force` ends it at once"))?;
     let grace = Duration::from_millis(answer["shutdown_grace_ms"].as_u64().unwrap_or_default());

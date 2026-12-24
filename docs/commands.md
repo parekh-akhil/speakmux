@@ -6,6 +6,10 @@ all work. After a command that is wrong or unfinished, the help of that command 
 
 | Command | What it does |
 | --- | --- |
+| `speakmux provider add` | Adds a provider, or another key for one, and tests the key first |
+| `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
+| `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
+| `speakmux key create`, `list`, `remove` | The keys your apps use |
 | `speakmux start` | Starts the gateway in the background |
 | `speakmux restart` | Checks the settings, then stops it and starts it again |
 | `speakmux autostart on`, `off` | Starts it when you sign in, or no longer |
@@ -18,7 +22,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux admin reset-password` | Sets a new admin password for the web page, read from standard input |
 | `speakmux help` | Lists the commands, or shows the help of one: `speakmux help stop` |
 
-Adding providers from the terminal and a guided setup are planned: see the [plan](plans/2026-12-24-m6e-command-line.md).
+A guided setup is planned: see the [plan](plans/2026-12-24-m6e-command-line.md).
 
 From a copy of the repository, write `cargo run -p speakmux --` in place of `speakmux`, or install the
 program once with `cargo install --path crates/speakmux --locked`. Install it before you use `start` on
@@ -41,6 +45,54 @@ says so.
 A gateway and the commands that look for it must name the same file: after
 `speakmux serve --config config.toml`, it is `speakmux status --config config.toml`.
 
+## `speakmux provider`
+
+```bash
+speakmux provider add                                # asks for everything
+speakmux provider add groq                           # asks for the key only
+speakmux provider add groq --key-env GROQ_API_KEY    # asks for nothing
+```
+
+`add` tests the key with a call that costs nothing, saves it in
+[`secrets.toml`](configuration.md#the-secrets-file) and names it in the settings file, which it makes when
+there is none. A key that the provider rejects is not saved. When the test cannot tell, as without a
+network, it asks; `--untested` answers yes. For a provider that is there already, the key becomes another
+key of it, and the gateway uses the next one when one has run out.
+
+**A key is never an argument,** because other users of a computer can see those and a shell keeps them.
+Type it when you are asked, which does not show it; pipe it with `--key-stdin`; or name a variable that has
+it with `--key-env NAME`.
+
+A server of your own needs its address and its models:
+
+```bash
+speakmux provider add openai_compatible --name local \
+  --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small
+```
+
+- `list` shows each provider with its keys, by name and last four characters, and its models. It calls
+  nothing. `--json` prints it for a script.
+- `test` tests the keys again, of one provider or of all, and shows the models a key may use. The exit
+  code is 1 when one does not work.
+- `remove` asks first, or takes `--yes`. A provider that a route uses stays, and the route is named. The
+  key stays in `secrets.toml`.
+- `import-keys` is for settings with `env:NAME`. It copies each variable that the settings name from this
+  terminal into `secrets.toml` and writes `secret:NAME` in its place, so that the gateway can run in the
+  background. It copies all or none.
+
+These commands work while the gateway runs, which then uses the change at once, and while it does not. A
+settings file that you changed by hand and that the gateway does not use yet is never written over: run
+`speakmux restart` first.
+
+A command asks questions only in a terminal. In a script it names the missing option and ends.
+
+## `speakmux key`
+
+`speakmux key create my-app` makes a key for an app and prints it once, with the base URL to use.
+`speakmux key list` shows the names, the last four characters and when each was last used, and
+`speakmux key remove my-app` takes one away: the app is refused from the next request on. They are the
+[access keys](dashboard.md) of the web page.
+
 ## `speakmux start`
 
 Starts the gateway in the background and waits until it answers. You can close the terminal. It checks the
@@ -48,8 +100,8 @@ settings first and prints every problem as `serve` does, with exit code 1. While
 it prints a link to choose one.
 
 **Keys must be in `secrets.toml`.** A gateway in the background does not have the environment variables of
-your terminal, so settings with `env:NAME` are refused, and the message lists the names. Save each value in
-[`secrets.toml`](configuration.md#the-secrets-file) and write `secret:NAME`.
+your terminal, so settings with `env:NAME` are refused, and the message lists the names.
+`speakmux provider import-keys` copies them.
 
 | | Windows | macOS | Linux with systemd | Linux without it |
 | --- | --- | --- | --- | --- |

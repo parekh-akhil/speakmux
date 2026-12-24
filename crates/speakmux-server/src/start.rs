@@ -41,6 +41,8 @@ pub struct Checked {
     hook: Option<ProviderHook>,
     /// The usage log of the state this one comes after, on a reload.
     usage: Option<UsageLog>,
+    /// Whether it is for a program that only looks and changes settings.
+    inside: bool,
     /// Authentication on with no gateway key in the file: served only with
     /// the access keys of an admin API's store.
     no_keys: Option<ConfigError>,
@@ -114,6 +116,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         env: None,
         hook: None,
         usage: None,
+        inside: false,
         no_keys: no_keys.into_iter().next(),
         openai_reader,
     })
@@ -191,6 +194,17 @@ impl Checked {
         }
     }
 
+    /// The same configuration for a command that reads or changes settings
+    /// while no gateway runs ([`Inside`](crate::Inside)): no voices are asked
+    /// for, now or after a change, and no usage is logged.
+    #[must_use]
+    pub(crate) fn inside(self) -> Self {
+        Self {
+            inside: true,
+            ..self
+        }
+    }
+
     /// The same configuration as the one to follow `now` on a reload: with
     /// its usage log and with `reload`, whose hook changes the providers.
     pub(crate) fn after(self, now: &AppState, reload: Reload) -> Self {
@@ -203,6 +217,7 @@ impl Checked {
             env: Some(reload.env),
             hook: reload.hook,
             usage: now.usage().cloned(),
+            inside: reload.inside,
             ..self
         }
     }
@@ -248,13 +263,18 @@ impl Checked {
             env,
             hook,
             usage,
+            inside,
             no_keys,
             openai_reader,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
         }
-        let providers = providers.load_voices(&config, &direct).await;
+        let providers = if inside {
+            providers
+        } else {
+            providers.load_voices(&config, &direct).await
+        };
         let chains = build_all(&config, &providers).map_err(|errors| refused(&file, errors))?;
         let direct =
             build_direct(&config, &providers, &direct).map_err(|errors| refused(&file, errors))?;
@@ -269,11 +289,11 @@ impl Checked {
         // runtime, which this function has.
         let usage = admin
             .as_ref()
-            .filter(|_| config.usage.enabled)
+            .filter(|_| config.usage.enabled && !inside)
             .map(|admin| {
                 usage.unwrap_or_else(|| UsageLog::start(admin.store(), config.usage.retention_days))
             });
-        let reload = env.map(|env| Reload { env, hook });
+        let reload = env.map(|env| Reload { env, hook, inside });
         let source = Source {
             config,
             text,
