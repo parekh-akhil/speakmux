@@ -20,7 +20,7 @@ msgstr "(done)"
 msgid "(not done yet)"
 msgstr "(not done yet)"
 
-#: src/features/listen/ListenPage.tsx:234
+#: src/features/listen/ListenPage.tsx:235
 #: src/features/speak/SpeakOptions.tsx:87
 msgid "(optional)"
 msgstr "(optional)"
@@ -274,7 +274,7 @@ msgstr "Add a key"
 msgid "Add a key to {0}"
 msgstr "Add a key to {0}"
 
-#: src/features/listen/ListenPage.tsx:262
+#: src/features/listen/ListenPage.tsx:263
 msgid "Add a recording first: record, choose a file or pick a sample."
 msgstr "Add a recording first: record, choose a file or pick a sample."
 
@@ -311,12 +311,12 @@ msgstr "Add a text-to-speech service to the settings file of the gateway, then o
 msgid "Add a voice"
 msgstr "Add a voice"
 
-#: src/features/listen/ListenPage.tsx:193
+#: src/features/listen/ListenPage.tsx:194
 #: src/features/speak/SpeakPage.tsx:218
 msgid "Add another"
 msgstr "Add another"
 
-#: src/features/listen/ListenPage.tsx:150
+#: src/features/listen/ListenPage.tsx:151
 msgid "Add one to the settings file of the gateway, then open this page again."
 msgstr "Add one to the settings file of the gateway, then open this page again."
 
@@ -433,12 +433,12 @@ msgstr "Apps still send {0}. Leave it empty to show that."
 msgid "Asked for"
 msgstr "Asked for"
 
-#: src/features/listen/ListenPage.tsx:258
+#: src/features/listen/ListenPage.tsx:259
 #: src/features/speak/SpeakPage.tsx:251
 msgid "Asking the gateway…"
 msgstr "Asking the gateway…"
 
-#: src/features/auth/SetupPage.tsx:114
+#: src/features/auth/SetupPage.tsx:111
 msgid "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 msgstr "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 
@@ -546,7 +546,7 @@ msgstr "Changes not saved"
 msgid "Characters"
 msgstr "Characters"
 
-#: src/features/listen/ListenPage.tsx:287
+#: src/features/listen/ListenPage.tsx:288
 msgid "Check how accurate it was"
 msgstr "Check how accurate it was"
 
@@ -584,7 +584,7 @@ msgstr "Choose models"
 msgid "Choose one"
 msgstr "Choose one"
 
-#: src/features/auth/SetupPage.tsx:97
+#: src/features/auth/SetupPage.tsx:94
 msgid "Choose the admin password"
 msgstr "Choose the admin password"
 
@@ -597,7 +597,7 @@ msgstr "Close"
 msgid "Code copied"
 msgstr "Code copied"
 
-#: src/features/listen/ListenPage.tsx:139
+#: src/features/listen/ListenPage.tsx:140
 #: src/features/speak/SpeakPage.tsx:146
 msgid "Compare services side by side"
 msgstr "Compare services side by side"
@@ -733,7 +733,7 @@ msgstr "Each one is asked once, side by side, so you hear what each really sound
 msgid "Each request apps and this page sent, which service answered and what it cost. The text and the audio are never kept."
 msgstr "Each request apps and this page sent, which service answered and what it cost. The text and the audio are never kept."
 
-#: src/features/listen/ListenPage.tsx:295
+#: src/features/listen/ListenPage.tsx:296
 msgid "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
 msgstr "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
 
@@ -743,7 +743,7 @@ msgstr "Each result then shows its word error rate: the share of words that diff
 msgid "ending in {0}"
 msgstr "ending in {0}"
 
-#: src/features/listen/ListenPage.tsx:223
+#: src/features/listen/ListenPage.tsx:224
 #: src/features/speak/SpeakOptions.tsx:106
 msgid "English"
 msgstr "English"
@@ -798,7 +798,7 @@ msgstr "Fastest first, by how long recent calls took."
 msgid "File type"
 msgstr "File type"
 
-#: src/features/listen/ListenPage.tsx:209
+#: src/features/listen/ListenPage.tsx:210
 msgid "Find it for me"
 msgstr "Find it for me"
 
@@ -850,7 +850,7 @@ msgstr "from this page"
 msgid "Full menu"
 msgstr "Full menu"
 
-#: src/features/listen/ListenPage.tsx:255
+#: src/features/listen/ListenPage.tsx:256
 msgid "Get the words"
 msgstr "Get the words"
 
@@ -879,7 +879,7 @@ msgstr "Gives up after {0} in all."
 msgid "goes to"
 msgstr "goes to"
 
-#: src/features/listen/ListenPage.tsx:225
+#: src/features/listen/ListenPage.tsx:226
 #: src/features/speak/SpeakOptions.tsx:108
 msgid "Gujarati"
 msgstr "Gujarati"
@@ -894,7 +894,7 @@ msgstr "Gujarati: the weather in Surat"
 msgid "Health check"
 msgstr "Health check"
 
-#: src/features/listen/ListenPage.tsx:237
+#: src/features/listen/ListenPage.tsx:238
 msgid "Helps the service spell names like Ahmedabad or speakmux."
 msgstr "Helps the service spell names like Ahmedabad or speakmux."
 
@@ -906,7 +906,7 @@ msgstr "Hide password"
 msgid "Hide the key"
 msgstr "Hide the key"
 
-#: src/features/listen/ListenPage.tsx:224
+#: src/features/listen/ListenPage.tsx:225
 #: src/features/speak/SpeakOptions.tsx:107
 msgid "Hindi"
 msgstr "Hindi"
@@ -928,7 +928,7 @@ msgstr "How good was this voice?"
 msgid "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 msgstr "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 
-#: src/features/listen/ListenPage.tsx:136
+#: src/features/listen/ListenPage.tsx:137
 msgid "How to listen"
 msgstr "How to listen"
 
@@ -937,7 +937,7 @@ msgstr "How to listen"
 msgid "How to say it"
 msgstr "How to say it"
 
-#: src/features/listen/ListenPage.tsx:212
+#: src/features/listen/ListenPage.tsx:213
 msgid "I'll choose"
 msgstr "I'll choose"
 
@@ -945,7 +945,7 @@ msgstr "I'll choose"
 msgid "If every service above fails"
 msgstr "If every service above fails"
 
-#: src/features/auth/SetupPage.tsx:86
+#: src/features/auth/SetupPage.tsx:83
 msgid "In a terminal"
 msgstr "In a terminal"
 
@@ -1029,7 +1029,7 @@ msgstr "It may have stopped, or this page lost its connection. The page keeps tr
 msgid "it needs a gateway key"
 msgstr "it needs a gateway key"
 
-#: src/features/auth/SetupPage.tsx:100
+#: src/features/auth/SetupPage.tsx:97
 msgid "It opens this page, where you try voices and see how the gateway is doing. Apps keep using their gateway keys."
 msgstr "It opens this page, where you try voices and see how the gateway is doing. Apps keep using their gateway keys."
 
@@ -1045,9 +1045,9 @@ msgstr "it took too long to answer"
 msgid "It was answered."
 msgstr "It was answered."
 
-#: src/features/auth/SetupPage.tsx:123
-msgid "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
-msgstr "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
+#: src/features/auth/SetupPage.tsx:120
+msgid "It was used already, or it is more than an hour old. The command speakmux web prints a new one."
+msgstr "It was used already, or it is more than an hour old. The command speakmux web prints a new one."
 
 #: src/features/routes/RoutesPage.tsx:661
 #: src/features/services/ServicesPage.tsx:574
@@ -1117,7 +1117,7 @@ msgid "Keys that are not set"
 msgstr "Keys that are not set"
 
 #: src/features/activity/ActivityPage.tsx:333
-#: src/features/listen/ListenPage.tsx:219
+#: src/features/listen/ListenPage.tsx:220
 #: src/features/speak/SpeakOptions.tsx:98
 #: src/features/speak/SpeakResult.tsx:116
 msgid "Language"
@@ -1127,7 +1127,7 @@ msgstr "Language"
 msgid "Language of the example"
 msgstr "Language of the example"
 
-#: src/features/listen/ListenPage.tsx:205
+#: src/features/listen/ListenPage.tsx:206
 msgid "Language of the recording"
 msgstr "Language of the recording"
 
@@ -1184,7 +1184,7 @@ msgstr "Line {0}, column {1}"
 #: src/app/nav.ts:42
 #: src/features/activity/ActivityPage.tsx:105
 #: src/features/listen/ListenPage.tsx:38
-#: src/features/listen/ListenPage.tsx:323
+#: src/features/listen/ListenPage.tsx:324
 msgid "Listen"
 msgstr "Listen"
 
@@ -1192,7 +1192,7 @@ msgstr "Listen"
 msgid "Listen:"
 msgstr "Listen:"
 
-#: src/features/listen/ListenPage.tsx:255
+#: src/features/listen/ListenPage.tsx:256
 msgid "Listening"
 msgstr "Listening"
 
@@ -1210,7 +1210,7 @@ msgstr "Listens with"
 msgid "Loading more…"
 msgstr "Loading more…"
 
-#: src/features/listen/ListenPage.tsx:143
+#: src/features/listen/ListenPage.tsx:144
 #: src/features/speak/SpeakPage.tsx:152
 msgid "Loading routes and services"
 msgstr "Loading routes and services"
@@ -1218,10 +1218,6 @@ msgstr "Loading routes and services"
 #: src/features/speak/VoicePicker.tsx:83
 msgid "Loading voices"
 msgstr "Loading voices"
-
-#: src/features/auth/SetupPage.tsx:84
-msgid "Lost the link, or is it more than an hour old? Start the gateway again:"
-msgstr "Lost the link, or is it more than an hour old? Start the gateway again:"
 
 #: src/features/auth/SignInPage.tsx:89
 msgid "Lost the password? On the computer that runs the gateway, run <0>speakmux admin reset-password</0> and type a new one."
@@ -1286,7 +1282,7 @@ msgstr "Models of {shown}"
 msgid "More"
 msgstr "More"
 
-#: src/features/listen/ListenPage.tsx:230
+#: src/features/listen/ListenPage.tsx:231
 #: src/features/speak/SpeakOptions.tsx:53
 msgid "More options"
 msgstr "More options"
@@ -1337,7 +1333,7 @@ msgstr "Name it"
 msgid "Name on this page"
 msgstr "Name on this page"
 
-#: src/features/auth/SetupPage.tsx:108
+#: src/features/auth/SetupPage.tsx:105
 msgid "New admin password"
 msgstr "New admin password"
 
@@ -1346,8 +1342,8 @@ msgid "Next"
 msgstr "Next"
 
 #: src/features/auth/SetupPage.tsx:78
-msgid "No admin password is set yet. When the gateway starts, it prints a setup link in the terminal. Open that link on this computer to choose the password."
-msgstr "No admin password is set yet. When the gateway starts, it prints a setup link in the terminal. Open that link on this computer to choose the password."
+msgid "No admin password is set yet. This command prints a setup link. Open that link on this computer to choose the password. It works once, within an hour."
+msgstr "No admin password is set yet. This command prints a setup link. Open that link on this computer to choose the password. It works once, within an hour."
 
 #: src/features/access-keys/AccessKeysPage.tsx:147
 msgid "No app can use the gateway yet"
@@ -1405,7 +1401,7 @@ msgstr "no service of the route could answer"
 msgid "No services yet"
 msgstr "No services yet"
 
-#: src/features/listen/ListenPage.tsx:149
+#: src/features/listen/ListenPage.tsx:150
 msgid "No speech-to-text service is set up yet"
 msgstr "No speech-to-text service is set up yet"
 
@@ -1650,7 +1646,7 @@ msgstr "Read from the environment variable"
 msgid "Ready. {answered} answered in {0}."
 msgstr "Ready. {answered} answered in {0}."
 
-#: src/features/listen/ListenPage.tsx:324
+#: src/features/listen/ListenPage.tsx:325
 msgid "Record yourself or add a recording, and get the words back as text."
 msgstr "Record yourself or add a recording, and get the words back as text."
 
@@ -1696,7 +1692,7 @@ msgid "Remove {shown}?"
 msgstr "Remove {shown}?"
 
 #. placeholder {0}: index + 1
-#: src/features/listen/ListenPage.tsx:169
+#: src/features/listen/ListenPage.tsx:170
 #: src/features/speak/SpeakPage.tsx:188
 msgid "Remove choice {0}"
 msgstr "Remove choice {0}"
@@ -1762,7 +1758,7 @@ msgstr "Rests a service that keeps failing"
 msgid "Result"
 msgstr "Result"
 
-#: src/features/listen/ListenPage.tsx:269
+#: src/features/listen/ListenPage.tsx:270
 #: src/features/speak/SpeakPage.tsx:260
 msgid "Results"
 msgstr "Results"
@@ -1777,7 +1773,7 @@ msgstr "Route {0}"
 msgid "Route {route}, key {0}."
 msgstr "Route {route}, key {0}."
 
-#: src/features/listen/ListenPage.tsx:158
+#: src/features/listen/ListenPage.tsx:159
 #: src/features/speak/SpeakPage.tsx:176
 msgid "Route or service"
 msgstr "Route or service"
@@ -1809,7 +1805,7 @@ msgstr "Rupees to a dollar"
 msgid "Save"
 msgstr "Save"
 
-#: src/features/auth/SetupPage.tsx:145
+#: src/features/auth/SetupPage.tsx:142
 msgid "Save and sign in"
 msgstr "Save and sign in"
 
@@ -1821,7 +1817,7 @@ msgstr "Save rate"
 msgid "Saved and in use"
 msgstr "Saved and in use"
 
-#: src/features/auth/SetupPage.tsx:135
+#: src/features/auth/SetupPage.tsx:132
 msgid "Saving the password did not work"
 msgstr "Saving the password did not work"
 
@@ -1843,7 +1839,7 @@ msgid "Service"
 msgstr "Service"
 
 #. placeholder {0}: index + 1
-#: src/features/listen/ListenPage.tsx:158
+#: src/features/listen/ListenPage.tsx:159
 #: src/features/speak/SpeakPage.tsx:176
 msgid "Service or route {0}"
 msgstr "Service or route {0}"
@@ -1895,7 +1891,7 @@ msgstr "Show password"
 msgid "Show the key"
 msgstr "Show the key"
 
-#: src/features/listen/ListenPage.tsx:240
+#: src/features/listen/ListenPage.tsx:241
 msgid "Show when each word was said"
 msgstr "Show when each word was said"
 
@@ -1991,8 +1987,8 @@ msgid "Spoken as {0}."
 msgstr "Spoken as {0}."
 
 #: src/features/home/HomePage.tsx:44
-msgid "Start it again with speakmux serve, then reload this page."
-msgstr "Start it again with speakmux serve, then reload this page."
+msgid "Start it again with speakmux start, then reload this page."
+msgstr "Start it again with speakmux start, then reload this page."
 
 #: src/features/listen/ClipPicker.tsx:149
 msgid "Start recording"
@@ -2211,7 +2207,7 @@ msgstr "The next request uses it."
 msgid "The part before /audio, such as https://api.example.com/v1."
 msgstr "The part before /audio, such as https://api.example.com/v1."
 
-#: src/features/listen/ListenPage.tsx:106
+#: src/features/listen/ListenPage.tsx:107
 msgid "The recording"
 msgstr "The recording"
 
@@ -2384,7 +2380,7 @@ msgstr "This service lists the same models for every key, so the list does not s
 msgid "This setting is not one speakmux knows. Check its spelling, or remove it."
 msgstr "This setting is not one speakmux knows. Check its spelling, or remove it."
 
-#: src/features/auth/SetupPage.tsx:122
+#: src/features/auth/SetupPage.tsx:119
 msgid "This setup link no longer works"
 msgstr "This setup link no longer works"
 
@@ -2400,7 +2396,7 @@ msgstr "Today"
 msgid "Tokens worked out from the length"
 msgstr "Tokens worked out from the length"
 
-#: src/features/auth/SetupPage.tsx:130
+#: src/features/auth/SetupPage.tsx:127
 #: src/features/auth/SignInPage.tsx:70
 msgid "Too many tries"
 msgstr "Too many tries"
@@ -2436,7 +2432,7 @@ msgstr "Try {target} later"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/features/auth/SetupPage.tsx:136
+#: src/features/auth/SetupPage.tsx:133
 #: src/features/auth/SignInPage.tsx:79
 msgid "Try again in a moment."
 msgstr "Try again in a moment."
@@ -2510,7 +2506,7 @@ msgstr "Undo"
 msgid "Usage"
 msgstr "Usage"
 
-#: src/features/listen/ListenPage.tsx:118
+#: src/features/listen/ListenPage.tsx:119
 msgid "Use a different recording"
 msgstr "Use a different recording"
 
@@ -2599,7 +2595,7 @@ msgstr "Voices"
 msgid "Voices for each language stay as the settings file has them."
 msgstr "Voices for each language stay as the settings file has them."
 
-#: src/features/auth/SetupPage.tsx:131
+#: src/features/auth/SetupPage.tsx:128
 #: src/features/auth/SignInPage.tsx:71
 msgid "Wait {wait} seconds, then try again."
 msgstr "Wait {wait} seconds, then try again."
@@ -2632,7 +2628,7 @@ msgstr "What OpenAI billed"
 msgid "What should it say?"
 msgstr "What should it say?"
 
-#: src/features/listen/ListenPage.tsx:289
+#: src/features/listen/ListenPage.tsx:290
 msgid "What was really said"
 msgstr "What was really said"
 
@@ -2676,7 +2672,7 @@ msgstr "Which requests"
 msgid "Which service"
 msgstr "Which service"
 
-#: src/features/listen/ListenPage.tsx:136
+#: src/features/listen/ListenPage.tsx:137
 #: src/features/speak/SpeakPage.tsx:143
 msgid "Which services?"
 msgstr "Which services?"
@@ -2718,7 +2714,7 @@ msgstr "Without a key"
 msgid "Word error rate {0}: {1} of {2} words differ from what was said."
 msgstr "Word error rate {0}: {1} of {2} words differ from what was said."
 
-#: src/features/listen/ListenPage.tsx:233
+#: src/features/listen/ListenPage.tsx:234
 msgid "Words to listen for"
 msgstr "Words to listen for"
 

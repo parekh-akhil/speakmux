@@ -19,8 +19,8 @@
 
 | Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking | stream |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
-| [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ |
+| [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | 🟡 |
+| [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ | 🟡 |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | 🟡 |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ | ➖ |
 | [OpenAI](https://openai.com/api) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
@@ -68,7 +68,7 @@
 - deepgram · stt.live_partials: interim_results=true: the words so far come while the person speaks, then once more when they are settled. Checked with live.
 - deepgram · stt.max_clip: Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies.
 - deepgram · tts.chunking: The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram.
-- deepgram · tts.stream: The body of POST /v1/speak is passed on as it arrives, in every format. Written from Deepgram's pages and tested offline; waits for the live run, its recording and a recorded gateway run.
+- deepgram · tts.stream: The body of POST /v1/speak is passed on as it arrives, in every format. Passed the live test in all five formats with thalia-en, and its WAV recording is replayed. Partial until the gateway run with --stream is reported.
 - gemini · common.cost_estimate: The gateway estimates the cost of each answered request from the tokens Google reports in the answer's usage, at the paid tier's prices below, and from 25 audio tokens a second when an answer has none; the web page shows it. The prices double on 2027-01-01, which the manifest lists as a price change. A free-tier key pays nothing, so its estimate is too high, and no estimate has been compared with an invoice.
 - gemini · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Google with two keys is recorded.
 - gemini · common.outbound_proxy: Built in the gateway, in a later milestone.
@@ -84,7 +84,7 @@
 - gemini · tts.format_mp3: Gemini returns WAV, raw PCM, mu-law and A-law only; MP3 is refused before anything is sent.
 - gemini · tts.format_opus: Gemini returns WAV, raw PCM, mu-law and A-law only; Opus is refused before anything is sent.
 - gemini · tts.speed: Gemini has no speaking speed; a speed other than 1.0 is refused before anything is sent.
-- gemini · tts.stream: Sent with stream set to true, and the audio of each step.delta event is passed on as it arrives; for WAV, raw PCM at 24000 Hz is asked for and the header is written by the adapter. PCM at another rate is refused before anything is sent: Google refused to stream at 16000 Hz on 2026-12-24. Written from Google's pages, which show no audio event on the wire, and tested offline; waits for the live run, its recording and a recorded gateway run.
+- gemini · tts.stream: Sent with stream set to true, and the audio of each step.delta event is passed on as it arrives; for WAV, raw PCM at 24000 Hz is asked for and the header is written by the adapter. PCM at another rate is refused before anything is sent: Google refused to stream at 16000 Hz on 2026-12-24. Passed the live test on both speech models with Kore, and its recordings in English, Hindi and Gujarati are replayed. Partial until the gateway run with --stream is reported.
 - gnani · common.cost_estimate: The gateway estimates the cost of each answered request from the rupee prices below, converted to dollars at inr_per_usd of [usage], and the web page shows it. Gnani's prices are before GST, and no estimate has been compared with an invoice.
 - gnani · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Gnani with two keys is recorded.
 - gnani · common.outbound_proxy: Built in the gateway, in a later milestone.

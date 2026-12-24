@@ -60,10 +60,10 @@ struct Shared {
     reload: Option<Reload>,
     /// The built providers the chains call, by entry and credential.
     providers: Providers,
-    /// The live transcriptions of the running server.
-    sessions: Places,
     /// The resolved admin key of `[billing.openai]`, when it is set.
     openai_reader: Option<OpenAiReader>,
+    /// The live transcriptions of the running server.
+    sessions: Places,
 }
 
 /// What a state is built from besides its chains: the configuration, its
@@ -76,8 +76,8 @@ pub(crate) struct Source {
     pub usage: Option<UsageLog>,
     pub reload: Option<Reload>,
     pub providers: Providers,
-    pub sessions: Places,
     pub openai_reader: Option<OpenAiReader>,
+    pub sessions: Places,
 }
 
 impl AppState {
@@ -100,8 +100,8 @@ impl AppState {
             usage,
             reload,
             providers,
-            sessions,
             openai_reader,
+            sessions,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -116,21 +116,21 @@ impl AppState {
             usage,
             reload,
             providers,
-            sessions,
             openai_reader,
+            sessions,
         }))
-    }
-
-    /// How many live transcriptions are open, on this state and on those
-    /// before it.
-    pub(crate) fn sessions(&self) -> &Places {
-        &self.0.sessions
     }
 
     /// The resolved admin key of `[billing.openai]`, when it is set: what
     /// OpenAI's costs by day are read with.
     pub(crate) fn openai_reader(&self) -> Option<&OpenAiReader> {
         self.0.openai_reader.as_ref()
+    }
+
+    /// How many live transcriptions are open, on this state and on those
+    /// before it.
+    pub(crate) fn sessions(&self) -> &Places {
+        &self.0.sessions
     }
 
     /// The built providers the chains of this state call: what the billed

@@ -675,12 +675,31 @@ export interface components {
             /** @description The service. */
             service: string;
         } | {
+            /** @description The name of the variable. */
+            name: string;
+            /** @enum {string} */
+            op: "import_key";
+            /** @description The key. It is never sent back. */
+            value: string;
+        } | {
             /** @description The name, or none to remove it. */
             display_name?: string | null;
             /** @enum {string} */
             op: "service_display_name";
             /** @description The service. */
             service: string;
+        } | {
+            /**
+             * @description Its name, which a request names as its model: letters, digits,
+             *     `_` and `-`.
+             */
+            name: string;
+            /** @enum {string} */
+            op: "add_route";
+            /** @description `stt` or `tts`. */
+            side: components["schemas"]["SideName"];
+            /** @description Its targets, each `service/model`, at least one. */
+            targets: string[];
         } | {
             /** @description The name, or none to remove it. */
             display_name?: string | null;

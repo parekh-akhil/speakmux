@@ -1,11 +1,12 @@
 [package]
 name = "speakmux"
-description = "Command line for speakmux, a self-hosted speech-to-text and text-to-speech gateway: `serve` runs the gateway and `check-config` checks a configuration file."
+description = "Command line for speakmux, a self-hosted speech-to-text and text-to-speech gateway: sets it up, runs it in the background or in a terminal, and manages its providers and keys."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+default-run = "speakmux"
 
 [lints]
 workspace = true
@@ -20,13 +21,22 @@ fake-addresses = ["speakmux-providers/fake-addresses"]
 
 [dependencies]
 clap.workspace = true
+reqwest.workspace = true
+rpassword.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 speakmux-core = { path = "../speakmux-core" }
 speakmux-providers = { path = "../speakmux-providers" }
 speakmux-server = { path = "../speakmux-server" }
 speakmux-store = { path = "../speakmux-store" }
-tokio = { workspace = true, features = ["rt-multi-thread", "signal"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "time"] }
 tracing.workspace = true
+tracing-appender.workspace = true
 tracing-subscriber.workspace = true
+url.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winsafe.workspace = true
 
 [dev-dependencies]
 speakmux-store = { path = "../speakmux-store" }

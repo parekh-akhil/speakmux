@@ -349,7 +349,7 @@ pub(crate) async fn activity(
     let full = u32::try_from(items.len()).is_ok_and(|count| count == limit);
     let next_cursor = items.last().filter(|_| full).map(|last| last.id);
     Ok(Json(Activity {
-        enabled: state.usage().is_some(),
+        enabled: state.config().usage.enabled,
         items: items.into_iter().map(item).collect(),
         next_cursor,
     }))
@@ -418,7 +418,7 @@ pub(crate) async fn usage(
         None => None,
     };
     Ok(Json(Usage {
-        enabled: state.usage().is_some(),
+        enabled: state.config().usage.enabled,
         retention_days: state.config().usage.retention_days,
         inr_per_usd: state.config().usage.inr_per_usd,
         default_inr_per_usd: speakmux_core::config::DEFAULT_INR_PER_USD,

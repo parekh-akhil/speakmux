@@ -347,8 +347,8 @@ Rules for this code:
 - The tables of codes, headers, formats and endpoints in `docs/api.md` are
   compared with the code by `tests/api_page.rs`. Change both together.
 
-To run the gateway from a checkout, follow the quick start in
-[README.md](README.md#quick-start).
+To run the gateway from a checkout without installing it, see
+[README.md](README.md#in-a-terminal-or-without-installing).
 
 ## Documentation
 

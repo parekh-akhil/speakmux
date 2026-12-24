@@ -32,11 +32,23 @@ use crate::{ConfigFile, ServeError};
 pub type ProviderHook = Arc<dyn Fn(Providers) -> Providers + Send + Sync>;
 
 /// What a reload needs besides the files: the environment that `env:NAME`
-/// is read from, and the hook of the providers.
+/// is read from, the hook of the providers, and whether it is for a command.
 #[derive(Clone)]
 pub(crate) struct Reload {
     pub env: Arc<dyn SecretSource + Send + Sync>,
     pub hook: Option<ProviderHook>,
+    /// What a command that answers itself leaves out.
+    pub left_out: LeftOut,
+}
+
+/// What a state does without, for a command that answers itself
+/// ([`Inside`](crate::Inside)). A gateway leaves nothing out.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct LeftOut {
+    /// No usage is logged, and no bill is read.
+    pub usage: bool,
+    /// No provider is asked for its voices.
+    pub voices: bool,
 }
 
 /// The state that serves the requests, and how to build the next one.

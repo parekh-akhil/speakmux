@@ -53,6 +53,8 @@ impl Ran {
 pub fn check_in(dir: &Path, args: &[&str], set: &[&str]) -> Ran {
     let mut command = Command::new(env!("CARGO_BIN_EXE_speakmux"));
     command.current_dir(dir).arg("check-config").args(args);
+    // Whoever runs the tests may have settings of their own.
+    command.env("SPEAKMUX_HOME", home());
     for variable in VARIABLES {
         command.env_remove(variable);
     }
@@ -60,6 +62,12 @@ pub fn check_in(dir: &Path, args: &[&str], set: &[&str]) -> Ran {
         command.env(variable, SECRET);
     }
     Ran::of(command.output().expect("the binary runs"))
+}
+
+/// The home folder of speakmux in these checks, which holds a
+/// `config.toml`.
+pub fn home() -> PathBuf {
+    fixtures().join("default")
 }
 
 pub fn check(file: &str, set: &[&str]) -> Ran {

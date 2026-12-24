@@ -1,31 +1,115 @@
 //! The `speakmux` command line.
 
 mod admin;
+mod ask;
+mod autostart;
+mod background;
 mod check_config;
+mod gateway;
+mod help;
+mod home;
+mod keys;
+mod log;
+mod logs;
+mod outcome;
+mod provider;
 mod report;
+mod running;
 mod serve;
+mod setup;
+mod start;
+mod status;
+mod stop;
 mod store;
+mod tools;
+mod web;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 
 /// Self-hosted gateway for speech-to-text and text-to-speech providers.
 #[derive(Parser)]
 #[command(
     name = "speakmux",
     version,
-    subcommand_required = true,
-    arg_required_else_help = true
+    after_help = "Examples:\n  \
+        speakmux setup            Set it up, step by step\n  \
+        speakmux start            Run the gateway in the background\n  \
+        speakmux status           See whether it runs, and where\n  \
+        speakmux web              Open its web page\n  \
+        speakmux help status      Read about one command"
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
+}
+
+/// Which settings file a command reads.
+#[derive(Args)]
+struct Settings {
+    /// The configuration file. A relative path starts at the current
+    /// directory [default: config.toml in the folder SPEAKMUX_HOME names,
+    /// or in .speakmux in your home folder]
+    #[arg(long, value_name = "PATH")]
+    config: Option<PathBuf>,
+}
+
+impl Settings {
+    /// Runs `command` with the settings file.
+    fn read(self, command: impl FnOnce(&Path) -> ExitCode) -> ExitCode {
+        match home::settings(self.config) {
+            Ok(path) => command(&path),
+            Err(problem) => outcome::failed(&problem),
+        }
+    }
 }
 
 #[derive(Subcommand)]
 enum Command {
+    /// Set speakmux up, step by step
+    ///
+    /// Asks for a provider and its key, makes the routes `default-stt` and
+    /// `default-tts`, makes a key for your app, lets you choose a password
+    /// for the web page, and starts the gateway. It ends with what your app
+    /// needs. Run it again whenever you like: it asks only for what is
+    /// missing and takes nothing away.
+    ///
+    /// `--yes` takes the suggested answers and asks nothing, for a script;
+    /// then name the provider and where its key comes from.
+    #[command(after_help = "Examples:\n  \
+        speakmux setup\n  \
+        speakmux setup --yes --provider groq --key-env GROQ_API_KEY --app my-app")]
+    #[command(display_order = 10)]
+    Setup {
+        /// The first provider to add, such as groq
+        #[arg(long, value_name = "PROVIDER")]
+        provider: Option<String>,
+        /// Read its key from standard input
+        #[arg(long, conflicts_with = "key_env", requires = "provider")]
+        key_stdin: bool,
+        /// Take its key from this environment variable
+        #[arg(long, value_name = "NAME", requires = "provider")]
+        key_env: Option<String>,
+        /// Save the key even when the test could not tell whether it works
+        #[arg(long, requires = "provider")]
+        untested: bool,
+        /// Make a key for the app of this name
+        #[arg(long, value_name = "NAME")]
+        app: Option<String>,
+        /// Start the gateway when you sign in
+        #[arg(long)]
+        autostart: bool,
+        /// Do not start the gateway now
+        #[arg(long)]
+        no_start: bool,
+        /// Take the suggested answers and ask nothing
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
     /// Check a configuration file and print what it will do
     ///
     /// When the file is valid, the provider entries, the chains and, for
@@ -49,13 +133,197 @@ enum Command {
     /// set. While authentication is on, a file that lists no gateway key is
     /// not an error: the report notes that apps are served only with access
     /// keys made on the web page.
+    #[command(after_help = "Examples:\n  \
+        speakmux check-config\n  \
+        speakmux check-config --config config.toml")]
+    #[command(display_order = 51)]
     CheckConfig {
-        /// The configuration file. A relative path starts at the current
-        /// directory
-        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
-        config: PathBuf,
+        #[command(flatten)]
+        settings: Settings,
     },
-    /// Run the gateway until Ctrl+C
+    /// Start the gateway in the background
+    ///
+    /// The settings file is checked first, and every problem is printed as
+    /// `serve` prints it, with exit code 1. The command ends when the gateway
+    /// answers; the gateway goes on when this terminal is closed. It logs to
+    /// files, which `speakmux logs` shows. While no admin password is set,
+    /// the command prints a link to choose one.
+    ///
+    /// Keys that the settings take from environment variables (`env:NAME`)
+    /// are refused: a gateway in the background does not have the variables
+    /// of this terminal. Keep them in `secrets.toml` instead.
+    ///
+    /// On Linux it is a systemd service of yours and on macOS a launchd
+    /// agent, and both start it again after a crash. On Windows it is a
+    /// hidden process, which runs until you stop it or sign out.
+    #[command(after_help = "Examples:\n  \
+        speakmux start\n  \
+        speakmux start --config config.toml")]
+    #[command(display_order = 20)]
+    Start {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Stop the gateway and start it again in the background
+    ///
+    /// The settings file is checked first: a gateway that works is not
+    /// stopped for a file with a mistake. One that does not run is started.
+    /// One that runs in a terminal is left alone, and the command says what
+    /// to do.
+    #[command(after_help = "Example:\n  \
+        speakmux restart")]
+    #[command(display_order = 22)]
+    Restart {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Show the log of the gateway in the background
+    ///
+    /// The log has one line per request, and every warning. There is a file
+    /// for each day in the folder `logs` next to the settings file, and the
+    /// last 7 are kept.
+    #[command(after_help = "Examples:\n  \
+        speakmux logs\n  \
+        speakmux logs --lines 500\n  \
+        speakmux logs --follow    Go on until Ctrl+C")]
+    #[command(display_order = 24)]
+    Logs {
+        #[command(flatten)]
+        settings: Settings,
+        /// How many of the last lines to print
+        #[arg(long, short = 'n', value_name = "N", default_value_t = 100)]
+        lines: usize,
+        /// Print new lines as they come, until Ctrl+C
+        #[arg(long, short)]
+        follow: bool,
+    },
+    /// Start the gateway when you sign in, or no longer
+    #[command(after_help = "Examples:\n  \
+        speakmux autostart on\n  \
+        speakmux autostart off")]
+    #[command(subcommand)]
+    #[command(display_order = 25)]
+    Autostart(AutostartCommand),
+    /// Add, list, test and remove speech providers
+    ///
+    /// The same as the Services page of the web page. It works while the
+    /// gateway runs, which then uses the change at once, and while it does
+    /// not.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider add\n  \
+        speakmux provider list\n  \
+        speakmux provider help add")]
+    #[command(subcommand)]
+    #[command(display_order = 30)]
+    Provider(ProviderCommand),
+    /// Make, list and remove the keys that your apps use
+    ///
+    /// An app sends its key to this gateway, and never sees the keys of the
+    /// providers.
+    #[command(after_help = "Examples:\n  \
+        speakmux key create my-app\n  \
+        speakmux key list")]
+    #[command(subcommand)]
+    #[command(display_order = 31)]
+    Key(KeyCommand),
+    /// List what your apps may name as their model
+    ///
+    /// The routes, and every model of every provider as `provider/model`.
+    #[command(display_order = 40)]
+    #[command(after_help = "Examples:\n  \
+        speakmux models\n  \
+        speakmux models --json")]
+    Models {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the voices of a model
+    ///
+    /// It costs nothing. Some providers are asked for their list.
+    #[command(display_order = 41)]
+    #[command(after_help = "Examples:\n  \
+        speakmux voices\n  \
+        speakmux voices deepgram/aura-2")]
+    Voices {
+        /// The model or route [default: the route default-tts]
+        model: Option<String>,
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Speak a text into a file. This is a paid call
+    ///
+    /// The gateway must run. The end of the file's name chooses the format:
+    /// wav, mp3, flac, ogg, opus, webm, m4a or pcm, of which a provider may
+    /// have only some. Then it says who answered, in what time and at what
+    /// cost.
+    #[command(display_order = 42)]
+    #[command(after_help = "Examples:\n  \
+        speakmux say \"Good morning\" --out morning.wav\n  \
+        speakmux say \"Good morning\" --out morning.mp3 --model deepgram/aura-2 --voice thalia-en\n  \
+        speakmux say - --out page.wav < page.txt")]
+    Say {
+        /// The text, or - to read it from standard input
+        text: String,
+        /// The file to write. One that is there is replaced
+        #[arg(long, short, value_name = "FILE")]
+        out: PathBuf,
+        /// The model or route [default: the route default-tts]
+        #[arg(long)]
+        model: Option<String>,
+        /// The voice [default: the one of the route]
+        #[arg(long)]
+        voice: Option<String>,
+        /// The language of the text, such as en or hi
+        #[arg(long)]
+        language: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Write down what is said in a file. This is a paid call
+    ///
+    /// The gateway must run. The text goes to standard output, and who
+    /// answered, in what time and at what cost, to standard error.
+    #[command(display_order = 43)]
+    #[command(after_help = "Examples:\n  \
+        speakmux transcribe meeting.mp3\n  \
+        speakmux transcribe meeting.mp3 > meeting.txt")]
+    Transcribe {
+        /// The audio file
+        file: PathBuf,
+        /// The model or route [default: the route default-stt]
+        #[arg(long)]
+        model: Option<String>,
+        /// The language that is spoken, such as en or hi
+        #[arg(long)]
+        language: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Show how much was used and what it cost
+    ///
+    /// Requests, failures and cost for each model. The cost is what a
+    /// provider billed where that is known, and an estimate elsewhere.
+    #[command(display_order = 44)]
+    #[command(after_help = "Examples:\n  \
+        speakmux usage\n  \
+        speakmux usage --days 7")]
+    Usage {
+        /// How many days back
+        #[arg(long, value_name = "N", default_value_t = 30, value_parser = clap::value_parser!(u32).range(1..=3650))]
+        days: u32,
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Run the gateway in this terminal, until Ctrl+C
     ///
     /// Reads the configuration file and refuses to start on any problem
     /// that `check-config` reports or that would stop the gateway from
@@ -68,16 +336,251 @@ enum Command {
     /// One line per request is logged to standard error. On Ctrl+C no new
     /// connection is taken; requests in progress are answered within
     /// `shutdown_grace_ms` of `[server]`, then the gateway stops with exit
-    /// code 0. A second Ctrl+C stops it at once, with exit code 130.
+    /// code 0. A second Ctrl+C stops it at once, with exit code 130. The
+    /// signal SIGTERM and `speakmux stop` stop it in the same order.
+    ///
+    /// While it runs, the files `config.toml.lock` and
+    /// `config.toml.run.json` stand next to the configuration file: `status`,
+    /// `stop` and `web` find the gateway by them. A second gateway with the
+    /// same file is refused.
+    #[command(after_help = "Examples:\n  \
+        speakmux serve\n  \
+        speakmux serve --config config.toml")]
+    #[command(display_order = 50)]
     Serve {
-        /// The configuration file. A relative path starts at the current
-        /// directory
-        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
-        config: PathBuf,
+        #[command(flatten)]
+        settings: Settings,
+        /// Run as `speakmux start` runs it: with a log in files, and going
+        /// on when the terminal is closed
+        #[arg(long, hide = true)]
+        background: bool,
+    },
+    /// Say whether the gateway runs, where, and whether anything is wrong
+    ///
+    /// Prints its address, how long it has run, its providers and routes,
+    /// and then anything that waits for you: a problem in the configuration
+    /// file, a change made by hand and not loaded yet, a key without a
+    /// value. It calls no provider.
+    ///
+    /// The exit code is 0 while it runs, 3 when it does not, and 1 when that
+    /// could not be found out.
+    #[command(after_help = "Examples:\n  \
+        speakmux status\n  \
+        speakmux status --json")]
+    #[command(display_order = 23)]
+    Status {
+        #[command(flatten)]
+        settings: Settings,
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+    },
+    /// Stop the gateway
+    ///
+    /// It takes no new connection, finishes the requests in progress within
+    /// `shutdown_grace_ms` of `[server]` and ends; the command waits until
+    /// it has. It stops a gateway started in another terminal too. When none
+    /// runs it says so, and the exit code is 0.
+    #[command(after_help = "Examples:\n  \
+        speakmux stop\n  \
+        speakmux stop --force")]
+    #[command(display_order = 21)]
+    Stop {
+        #[command(flatten)]
+        settings: Settings,
+        /// End it at once and cut off the requests in progress
+        #[arg(long)]
+        force: bool,
+    },
+    /// Open the web page of the running gateway
+    ///
+    /// The page has the playgrounds, the providers, the routes, the keys for
+    /// your apps and what you have used. While no admin password is set, the
+    /// command prints a link to choose one; a link printed before then stops
+    /// working.
+    #[command(after_help = "Examples:\n  \
+        speakmux web\n  \
+        speakmux web --print      Only print the address")]
+    #[command(display_order = 26)]
+    Web {
+        #[command(flatten)]
+        settings: Settings,
+        /// Print the address and open nothing
+        #[arg(long)]
+        print: bool,
     },
     /// Manage the admin of the web page
+    #[command(after_help = "Example:\n  \
+        speakmux admin help reset-password")]
     #[command(subcommand)]
+    #[command(display_order = 52)]
     Admin(AdminCommand),
+}
+
+#[derive(Subcommand)]
+enum ProviderCommand {
+    /// Add a provider, or another key for one that is there
+    ///
+    /// Asks for what you leave out. The key is tested first, with a call that
+    /// costs nothing, and is saved in `secrets.toml` next to the settings
+    /// file. A key that the provider rejects is not saved.
+    ///
+    /// A key is never an argument, because other users of a computer can see
+    /// those: type it when asked, pipe it, or name a variable that has it.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider add\n  \
+        speakmux provider add groq\n  \
+        speakmux provider add groq --key-env GROQ_API_KEY\n  \
+        speakmux provider add openai_compatible --name local \\\n      \
+        --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small")]
+    Add {
+        /// Which provider: deepgram, gemini, gnani, groq, openai or
+        /// openai_compatible
+        #[arg(value_name = "PROVIDER")]
+        kind: Option<String>,
+        /// The name your apps use for it [default: the provider's]
+        #[arg(long)]
+        name: Option<String>,
+        /// The address of an openai_compatible server
+        #[arg(long, value_name = "URL")]
+        base_url: Option<String>,
+        /// A speech to text model to offer; may be given more than once
+        #[arg(long = "stt-model", value_name = "MODEL")]
+        stt_models: Vec<String>,
+        /// A text to speech model to offer; may be given more than once
+        #[arg(long = "tts-model", value_name = "MODEL")]
+        tts_models: Vec<String>,
+        /// Read the key from standard input
+        #[arg(long, conflicts_with = "key_env")]
+        key_stdin: bool,
+        /// Take the key from this environment variable
+        #[arg(long, value_name = "NAME")]
+        key_env: Option<String>,
+        /// Save the key even when the test could not tell whether it works
+        #[arg(long)]
+        untested: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the providers, their keys and their models
+    ///
+    /// A key is shown by its name and its last four characters. No provider
+    /// is called.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider list\n  \
+        speakmux provider list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Test the keys, which costs nothing
+    ///
+    /// Shows the models that each key may use, where the provider says so.
+    /// The exit code is 1 when a key does not work.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider test\n  \
+        speakmux provider test groq")]
+    Test {
+        /// The provider, by its name [default: all]
+        name: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Remove a provider
+    ///
+    /// One that a route uses stays, and the command names the route. The key
+    /// stays in `secrets.toml`.
+    #[command(after_help = "Example:\n  \
+        speakmux provider remove groq")]
+    Remove {
+        /// The provider, by its name
+        name: String,
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Copy keys from environment variables into `secrets.toml`
+    ///
+    /// A gateway in the background does not have the variables of your
+    /// terminal. This copies every variable that the settings name
+    /// (`env:NAME`) from this terminal, and writes `secret:NAME` in its place.
+    /// The settings before the change are kept, as Undo on the web page
+    /// needs them.
+    #[command(after_help = "Example:\n  \
+        speakmux provider import-keys")]
+    ImportKeys {
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
+enum KeyCommand {
+    /// Make a key for an app and print it, once
+    #[command(after_help = "Example:\n  \
+        speakmux key create my-app")]
+    Create {
+        /// The name of the app
+        name: String,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the keys by name, with their last four characters
+    #[command(after_help = "Examples:\n  \
+        speakmux key list\n  \
+        speakmux key list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Remove the key of an app, which is then refused
+    #[command(after_help = "Example:\n  \
+        speakmux key remove my-app")]
+    Remove {
+        /// The name of the app
+        name: String,
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
+enum AutostartCommand {
+    /// Start the gateway in the background each time you sign in
+    ///
+    /// The settings file is checked first, as `start` checks it. A gateway
+    /// that does not run now is not started. No administrator is needed: it
+    /// is a systemd service of yours on Linux, a launchd agent on macOS, and
+    /// an entry in your own list of startup apps on Windows.
+    #[command(after_help = "Example:\n  \
+        speakmux autostart on")]
+    On {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Do not start the gateway when you sign in
+    ///
+    /// A gateway that runs goes on.
+    #[command(after_help = "Example:\n  \
+        speakmux autostart off")]
+    Off {
+        #[command(flatten)]
+        settings: Settings,
+    },
 }
 
 #[derive(Subcommand)]
@@ -89,18 +592,166 @@ enum AdminCommand {
     /// the store of the configuration file (`[store] path`), and every
     /// session of the web page is signed out. Use it when the password is
     /// lost; a running gateway takes the new one at the next sign-in.
+    #[command(after_help = "Examples:\n  \
+        speakmux admin reset-password\n  \
+        speakmux admin reset-password --config config.toml")]
     ResetPassword {
-        /// The configuration file. A relative path starts at the current
-        /// directory
-        #[arg(long, value_name = "PATH", default_value = check_config::DEFAULT_PATH)]
-        config: PathBuf,
+        #[command(flatten)]
+        settings: Settings,
     },
 }
 
-fn main() -> ExitCode {
-    match Cli::parse().command {
-        Command::CheckConfig { config } => check_config::run(&config),
-        Command::Serve { config } => serve::run(&config),
-        Command::Admin(AdminCommand::ResetPassword { config }) => admin::reset_password(&config),
+/// Where a key comes from: the options `--key-env` and `--key-stdin`.
+fn key_from(variable: Option<String>, piped: bool) -> provider::KeyFrom {
+    match variable {
+        Some(name) => provider::KeyFrom::Variable(name),
+        None if piped => provider::KeyFrom::Piped,
+        None => provider::KeyFrom::Asked,
     }
 }
+
+impl ProviderCommand {
+    fn run(self) -> ExitCode {
+        match self {
+            Self::Add {
+                kind,
+                name,
+                base_url,
+                stt_models,
+                tts_models,
+                key_stdin,
+                key_env,
+                untested,
+                settings,
+            } => {
+                let given = provider::Given {
+                    kind,
+                    name,
+                    base_url,
+                    stt_models,
+                    tts_models,
+                    key: key_from(key_env, key_stdin),
+                    untested,
+                };
+                settings.read(|path| provider::add(path, given))
+            }
+            Self::List { json, settings } => settings.read(|path| provider::list(path, json)),
+            Self::Test { name, settings } => {
+                settings.read(|path| provider::test(path, name.as_deref()))
+            }
+            Self::Remove {
+                name,
+                yes,
+                settings,
+            } => settings.read(|path| provider::remove(path, &name, yes)),
+            Self::ImportKeys { yes, settings } => {
+                settings.read(|path| provider::import_keys(path, yes))
+            }
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let cli: Cli = match help::read(std::env::args_os().collect()) {
+        Ok(cli) => cli,
+        Err(code) => return code,
+    };
+    let Some(command) = cli.command else {
+        return Settings { config: None }.read(status::first_look);
+    };
+    match command {
+        Command::Setup {
+            provider,
+            key_stdin,
+            key_env,
+            untested,
+            app,
+            autostart,
+            no_start,
+            yes,
+            settings,
+        } => {
+            let given = setup::Given {
+                provider,
+                key: key_from(key_env, key_stdin),
+                untested,
+                app,
+                autostart,
+                no_start,
+                yes,
+            };
+            settings.read(|path| setup::run(path, given))
+        }
+        Command::CheckConfig { settings } => settings.read(check_config::run),
+        Command::Start { settings } => settings.read(start::run),
+        Command::Restart { settings } => settings.read(start::again),
+        Command::Logs {
+            settings,
+            lines,
+            follow,
+        } => settings.read(|path| logs::run(path, lines, follow)),
+        Command::Autostart(AutostartCommand::On { settings }) => settings.read(autostart::on),
+        Command::Autostart(AutostartCommand::Off { settings }) => settings.read(autostart::off),
+        Command::Models { json, settings } => settings.read(|path| tools::models(path, json)),
+        Command::Voices {
+            model,
+            json,
+            settings,
+        } => settings.read(|path| tools::voices(path, model.as_deref(), json)),
+        Command::Say {
+            text,
+            out,
+            model,
+            voice,
+            language,
+            settings,
+        } => settings.read(|path| {
+            let spoken = tools::Spoken {
+                text: &text,
+                out: &out,
+                model: model.as_deref(),
+                voice: voice.as_deref(),
+                language: language.as_deref(),
+            };
+            tools::say(path, &spoken)
+        }),
+        Command::Transcribe {
+            file,
+            model,
+            language,
+            settings,
+        } => settings
+            .read(|path| tools::transcribe(path, &file, model.as_deref(), language.as_deref())),
+        Command::Usage {
+            days,
+            json,
+            settings,
+        } => settings.read(|path| tools::usage(path, days, json)),
+        Command::Provider(command) => command.run(),
+        Command::Key(KeyCommand::Create { name, settings }) => {
+            settings.read(|path| keys::create(path, &name))
+        }
+        Command::Key(KeyCommand::List { json, settings }) => {
+            settings.read(|path| keys::list(path, json))
+        }
+        Command::Key(KeyCommand::Remove {
+            name,
+            yes,
+            settings,
+        }) => settings.read(|path| keys::remove(path, &name, yes)),
+        Command::Serve {
+            settings,
+            background,
+        } => settings.read(|path| serve::run(path, background)),
+        Command::Status { settings, json } => settings.read(|path| status::run(path, json)),
+        Command::Stop { settings, force } => settings.read(|path| stop::run(path, force)),
+        Command::Web { settings, print } => settings.read(|path| web::run(path, print)),
+        Command::Admin(AdminCommand::ResetPassword { settings }) => {
+            settings.read(admin::reset_password)
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod tests;

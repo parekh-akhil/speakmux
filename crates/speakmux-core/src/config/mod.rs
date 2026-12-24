@@ -66,7 +66,9 @@ pub use routing::{
     RetryConfig, RetryOverride,
 };
 pub use secret::{Origin, ProcessEnv, SecretRef, SecretSource, is_variable_name};
-pub use secrets::{SECRETS_FILE, SecretsError, SecretsFile, WithSecrets, last_four};
+pub use secrets::{
+    SECRETS_FILE, SecretsError, SecretsFile, WithSecrets, folder_of, last_four, write_private,
+};
 pub use server::{
     AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig, StreamingConfig,
     StreamingOverride,

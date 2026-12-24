@@ -290,6 +290,7 @@ mod conformance {
             tts.format_wav,
             tts.format_pcm,
             tts.voices,
+            tts.stream,
             stt.live,
             stt.live_partials,
             common.error_mapping,
@@ -349,7 +350,7 @@ fn speech_at(index: usize) -> (TtsCase, PathBuf) {
     speech_cases().swap_remove(index)
 }
 
-/// WAV and PCM of the other five sentences of [`speech_cases`]: Hindi and
+/// WAV, PCM and streaming of the other five sentences of [`speech_cases`]: Hindi and
 /// Gujarati on the first speech model, and all three on the lite model.
 macro_rules! formats_of {
     ($($name:ident => $index:literal: $doc:literal),* $(,)?) => {
@@ -360,7 +361,7 @@ macro_rules! formats_of {
                     provider: super::super::provider_at,
                     recordings: super::speech_at($index).1,
                     tts: super::speech_at($index).0,
-                    cap: [tts.format_wav, tts.format_pcm],
+                    cap: [tts.format_wav, tts.format_pcm, tts.stream],
                     unsupported: [],
                 }
             }

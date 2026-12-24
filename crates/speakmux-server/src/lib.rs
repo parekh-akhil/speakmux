@@ -84,6 +84,7 @@ mod ending;
 pub mod error;
 pub mod headers;
 mod host;
+mod inside;
 mod listen;
 mod live;
 pub mod log;
@@ -107,6 +108,7 @@ use std::io;
 use speakmux_core::config::SecretSource;
 
 pub use app::{AppState, HEALTH, app};
+pub use inside::Inside;
 pub use listen::run;
 pub use live::ProviderHook;
 pub use start::{Checked, check, prepare};

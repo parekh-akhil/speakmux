@@ -11,9 +11,15 @@ use std::fmt;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
 
 use super::SecretRef;
+use super::secret::ENV_PREFIX;
 
 #[path = "edit_voices.rs"]
 mod voices;
+
+/// The `deadline_ms` of a route that [`Change::AddRoute`] adds: the time a
+/// clip of a few minutes or a long text needs, with a second provider after
+/// the first.
+pub const ROUTE_DEADLINE_MS: i64 = 60_000;
 
 /// A change to a configuration.
 #[derive(Clone, PartialEq, Eq)]
@@ -51,12 +57,29 @@ pub enum Change {
         /// The key.
         key: SecretRef,
     },
+    /// Writes `secret:NAME` wherever the file names the environment variable
+    /// `env:NAME`: in the `credentials` of the services, the gateway keys and
+    /// the admin key of `[billing.openai]`.
+    ImportKey {
+        /// The name, of the variable and of the key in the secrets file.
+        name: String,
+    },
     /// Sets or, with `None`, removes the `display_name` of a service.
     ServiceDisplayName {
         /// The service.
         service: String,
         /// The name.
         display_name: Option<String>,
+    },
+    /// Adds the route `name`, with one step that tries `targets` in order and
+    /// [`ROUTE_DEADLINE_MS`] for a request.
+    AddRoute {
+        /// The name of the new `[chains.NAME]` table.
+        name: String,
+        /// Its side.
+        kind: super::ChainKind,
+        /// Its targets, each `provider/model`.
+        targets: Vec<String>,
     },
     /// Sets or, with `None`, removes the `display_name` of a route.
     RouteDisplayName {
@@ -251,7 +274,9 @@ impl Change {
             Self::RemoveService { .. } => "remove_service",
             Self::AddKey { .. } => "add_key",
             Self::RemoveKey { .. } => "remove_key",
+            Self::ImportKey { .. } => "import_key",
             Self::ServiceDisplayName { .. } => "service_display_name",
+            Self::AddRoute { .. } => "add_route",
             Self::RouteDisplayName { .. } => "route_display_name",
             Self::MoveStep { .. } => "move_step",
             Self::MoveTarget { .. } => "move_target",
@@ -349,6 +374,7 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             credentials.remove(place);
             Ok(())
         }
+        Change::ImportKey { name } => import_key(document, name),
         Change::ServiceDisplayName {
             service,
             display_name,
@@ -357,6 +383,11 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             set_name(table, display_name.as_deref());
             Ok(())
         }
+        Change::AddRoute {
+            name,
+            kind,
+            targets,
+        } => add_route(document, name, *kind, targets),
         Change::RouteDisplayName {
             route,
             display_name,
@@ -504,6 +535,58 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
     }
 }
 
+/// Writes `secret:NAME` in every place that has `env:NAME`.
+fn import_key(document: &mut DocumentMut, name: &str) -> Result<(), EditError> {
+    let old = format!("{ENV_PREFIX}{name}");
+    let new = SecretRef::secret(name)
+        .ok_or_else(|| EditError::new("this is not the name of a variable"))?
+        .to_string();
+    let mut found = false;
+    let mut replace = |value: &mut Value| {
+        if value.as_str() == Some(&old) {
+            let decor = value.decor().clone();
+            *value = Value::from(new.as_str());
+            *value.decor_mut() = decor;
+            found = true;
+        }
+    };
+    let mut in_list = |item: Option<&mut Item>| {
+        let list = item.and_then(Item::as_array_mut);
+        list.into_iter()
+            .flat_map(Array::iter_mut)
+            .for_each(&mut replace);
+    };
+    if let Some(providers) = below(document.as_item_mut(), "providers") {
+        for (_, service) in providers.iter_mut() {
+            in_list(service.get_mut("credentials"));
+        }
+    }
+    if let Some(auth) = document
+        .get_mut("server")
+        .and_then(|server| server.get_mut("auth"))
+    {
+        in_list(auth.get_mut("keys"));
+    }
+    let admin_key = document
+        .get_mut("billing")
+        .and_then(|billing| billing.get_mut("openai")?.get_mut("admin_key"));
+    if let Some(admin_key) = admin_key.and_then(Item::as_value_mut) {
+        replace(admin_key);
+    }
+    if found {
+        Ok(())
+    } else {
+        Err(EditError::new(format!(
+            "the configuration does not name the variable `{name}`"
+        )))
+    }
+}
+
+/// The table `name` below `item`, however it is written.
+fn below<'a>(item: &'a mut Item, name: &str) -> Option<&'a mut dyn toml_edit::TableLike> {
+    item.get_mut(name)?.as_table_like_mut()
+}
+
 /// Writes `enabled = on` in `[server.auth]`, which is made when it is not
 /// there, after the rest of `[server]`.
 fn require_keys(document: &mut DocumentMut, on: bool) -> Result<(), EditError> {
@@ -567,6 +650,41 @@ fn add_service(
         table.set_position(Some(last + 1));
     }
     section(document, "providers")?.insert(name, Item::Table(table));
+    Ok(())
+}
+
+fn add_route(
+    document: &mut DocumentMut,
+    name: &str,
+    kind: super::ChainKind,
+    targets: &[String],
+) -> Result<(), EditError> {
+    let last = last_position(document, "chains");
+    let root = document.as_table_mut();
+    if !root.contains_key("chains") {
+        let mut chains = Table::new();
+        chains.set_implicit(true);
+        root.insert("chains", Item::Table(chains));
+    }
+    if section(document, "chains")?.contains_key(name) {
+        return Err(EditError::new(format!("there is already a route `{name}`")));
+    }
+    let mut route = Table::new();
+    route.insert("kind", value(kind.name()));
+    route.insert("deadline_ms", value(ROUTE_DEADLINE_MS));
+    let mut step = Table::new();
+    step.insert("targets", value(targets.iter().collect::<Array>()));
+    if let Some(last) = last {
+        // Two places: the route, then its step.
+        shift_after(document.as_table_mut(), last);
+        shift_after(document.as_table_mut(), last + 1);
+        route.set_position(Some(last + 1));
+        step.set_position(Some(last + 2));
+    }
+    let mut steps = ArrayOfTables::new();
+    steps.push(step);
+    route.insert("steps", Item::ArrayOfTables(steps));
+    section(document, "chains")?.insert(name, Item::Table(route));
     Ok(())
 }
 
