@@ -120,12 +120,12 @@ async fn the_deltas_are_given_in_order_as_a_wav_file_with_the_tokens_at_the_end(
     assert_eq!(all(&mut speech).await.unwrap().len(), 44 + 4);
 }
 
-/// The error of an answer of `sent` to a request for PCM at 16000 Hz.
+/// The error of an answer of `sent` to a request for PCM.
 async fn error_of(sent: &[Value]) -> ProviderError {
     let server = replay(&events(sent)).await;
     let request = TtsRequest {
         format: AudioFormat::Pcm16 {
-            sample_rate: 16_000,
+            sample_rate: 24_000,
         },
         ..tts_request()
     };
@@ -140,6 +140,8 @@ fn plain_delta(data: &Value) -> Value {
 #[tokio::test]
 async fn speech_that_did_not_complete_or_cannot_be_read_is_an_error() {
     let sound = plain_delta(&json!("AAAA"));
+    let mut slower = delta(b"aabb");
+    slower["delta"]["sample_rate"] = json!(16_000);
     let cases = [
         (vec![created(), sound.clone()], ErrorKind::Transport),
         (
@@ -152,8 +154,8 @@ async fn speech_that_did_not_complete_or_cannot_be_read_is_an_error() {
             ErrorKind::InvalidResponse,
         ),
         (vec![plain_delta(&json!(7))], ErrorKind::InvalidResponse),
-        // 24000 Hz, where 16000 were asked for.
-        (vec![delta(b"aabb")], ErrorKind::InvalidResponse),
+        // 16000 Hz, where 24000 were asked for.
+        (vec![slower], ErrorKind::InvalidResponse),
     ];
     for (sent, kind) in cases {
         assert_eq!(error_of(&sent).await.kind(), kind, "{sent:?}");
@@ -218,5 +220,14 @@ async fn what_a_whole_answer_refuses_is_refused_before_sending() {
         let error = provider(&server).stream(request).await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::UnsupportedCapability);
     }
+    // Google refuses to stream at another rate than its own.
+    let slower = TtsRequest {
+        format: AudioFormat::Pcm16 {
+            sample_rate: 16_000,
+        },
+        ..tts_request()
+    };
+    let error = provider(&server).stream(slower).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
     assert!(server.last_request().is_none());
 }
