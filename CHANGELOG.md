@@ -48,6 +48,11 @@ restart.
   `first_ms`, also in the CSV export), and two outcomes: `stream_broken` and `client_closed`. The
   store's tables move to version 8 at the next start, and an older speakmux then refuses the file.
 - Decision record 0013: speech sent on while it is made. It is accepted.
+- Streamed speech on the web page. **Speak** has **Play as it arrives**, which plays from the first
+  sound and says how long that and the whole answer took. **Activity** marks a streamed answer, gives
+  the time to its first sound, and says when an app left early or a service stopped part-way.
+  **Services** marks the models that send speech while they make it, from the new field `streams` of
+  `GET /admin/api/services`: today those of Deepgram, Gemini and Gnani.
 - The provider kind `gnani`: Prisma for speech to text and Timbre for speech, over Gnani's Vachana
   REST API, in ten Indian languages, priced in rupees. Its live tests passed, last on 2026-12-24,
   with their answers recorded and replayed, and the owner stated that day that the run through the

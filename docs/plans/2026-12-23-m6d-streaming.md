@@ -1,6 +1,6 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 and 2 are built;
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 3 are built;
 live run A has passed for all three providers, but for its run through the gateway.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
@@ -428,7 +428,10 @@ which comes in one piece at the end, is a whole answer.
 
 ### Part 3: Streamed speech on the page
 
-Speak plays as it arrives; Activity and the CSV show the new facts.
+Speak plays as it arrives; Activity and the CSV show the new facts. Services marks the models whose
+service sends speech while it makes it, by the `stream` line of its manifest, so none is marked until
+run A is recorded. When comparing services, and for a file type other than WAV, the page asks for
+whole answers.
 
 ### Part 4: The live endpoint, with Deepgram
 

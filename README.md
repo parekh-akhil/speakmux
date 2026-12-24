@@ -191,8 +191,6 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- Running in the background, and setting up providers from the terminal. They are
-  [planned](docs/plans/2026-12-24-m6e-command-line.md) and being built.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
 - Speech in Hindi or Gujarati from every provider. Gemini and Gnani speak both. Groq's speech models

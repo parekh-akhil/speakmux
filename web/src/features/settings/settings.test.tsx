@@ -38,6 +38,16 @@ describe('Services', () => {
     ).toBeVisible();
   });
 
+  it('marks the models that send speech while they make it', async () => {
+    const mark = 'Sends speech as it is made';
+    admin.services[0]!.models.find((model) => model.side === 'tts')!.streams = true;
+    renderAt('/services');
+    const card = await screen.findByRole('region', { name: 'Groq' });
+
+    expect(within(card).getAllByText(mark)).toHaveLength(1);
+    expect(within(card).getByText(mark).closest('li')).toHaveTextContent('orpheus');
+  });
+
   it('adds a pasted key, shows it by its last characters, and undoes the save', async () => {
     const user = userEvent.setup();
     renderAt('/services');

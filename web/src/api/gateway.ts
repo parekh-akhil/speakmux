@@ -68,12 +68,16 @@ export class GatewayError extends Error {
 /** Where the playground is. */
 const PLAYGROUND = '/admin/api/playground';
 
+/** The playground's speech endpoint. */
+export const SPEECH = `${PLAYGROUND}/speech`;
+
 /** Whether `error` says that the session has ended and the admin must sign in. */
 export function isSignedOut(error: unknown): boolean {
   return error instanceof GatewayError && error.code === 'not_signed_in';
 }
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+/** Sends one request to the gateway; an error answer is thrown as a `GatewayError`. */
+export async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   // Every change to the admin API carries this header, which a page of
   // another site cannot add.
@@ -195,8 +199,8 @@ export interface SpeechResult {
   routing: Routing;
 }
 
-/** Speaks `request` through the gateway. */
-export async function speak(request: SpeechRequest, signal?: AbortSignal): Promise<SpeechResult> {
+/** The body that asks for `request`. */
+export function speechBody(request: SpeechRequest): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: request.model,
     input: request.input,
@@ -206,10 +210,15 @@ export async function speak(request: SpeechRequest, signal?: AbortSignal): Promi
   if (request.speed !== undefined && request.speed !== 1) body.speed = request.speed;
   if (request.instructions) body.instructions = request.instructions;
   if (request.language) body.language = request.language;
-  const response = await send(`${PLAYGROUND}/speech`, {
+  return body;
+}
+
+/** Speaks `request` through the gateway. */
+export async function speak(request: SpeechRequest, signal?: AbortSignal): Promise<SpeechResult> {
+  const response = await send(SPEECH, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(speechBody(request)),
     signal,
   });
   return { audio: await response.blob(), routing: parseRouting(response.headers) };

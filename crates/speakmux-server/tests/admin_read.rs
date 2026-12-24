@@ -101,8 +101,8 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "reads_billing": null,
             }],
             "models": [
-                { "id": "voice-model", "side": "tts", "formats": [], "segments": false },
-                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true },
+                { "id": "voice-model", "side": "tts", "formats": [], "segments": false, "streams": false },
+                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true, "streams": false },
             ],
         }])
     );

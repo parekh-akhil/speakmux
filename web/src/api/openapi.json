@@ -2896,7 +2896,8 @@
           "id",
           "side",
           "formats",
-          "segments"
+          "segments",
+          "streams"
         ],
         "properties": {
           "formats": {
@@ -2917,6 +2918,10 @@
           "side": {
             "type": "string",
             "description": "`stt` for speech to text, `tts` for text to speech."
+          },
+          "streams": {
+            "type": "boolean",
+            "description": "Whether it sends its speech while it makes it, by its service's\nmanifest. The speech of any other text-to-speech model can be\nstreamed too, in finished pieces."
           }
         }
       },

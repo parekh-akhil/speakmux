@@ -1298,6 +1298,12 @@ export interface components {
             segments: boolean;
             /** @description `stt` for speech to text, `tts` for text to speech. */
             side: string;
+            /**
+             * @description Whether it sends its speech while it makes it, by its service's
+             *     manifest. The speech of any other text-to-speech model can be
+             *     streamed too, in finished pieces.
+             */
+            streams: boolean;
         };
         /** @description Whether the admin password is set and whether the request is signed in. */
         SessionState: {

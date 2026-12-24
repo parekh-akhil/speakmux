@@ -20,6 +20,27 @@ test.describe('Speak', () => {
     await checkA11y();
   });
 
+  test('plays the answer as it arrives', async ({ page, checkA11y }) => {
+    await page.goto('/speak');
+    await ready(page);
+    await page.getByRole('textbox', { name: 'Voice' }).fill('alloy');
+    await page.getByRole('button', { name: 'More options' }).click();
+    await page.getByText('Play as it arrives').click();
+    await expect(page.getByRole('switch', { name: 'Play as it arrives' })).toBeChecked();
+    await checkA11y();
+    await page.getByRole('button', { name: 'Speak it' }).click();
+
+    const results = page.getByRole('region', { name: 'Results' });
+    await expect(results.getByRole('button', { name: 'Play speech from local' })).toBeVisible();
+    await expect(results.getByText(/^First sound after .+, all of it after .+\.$/)).toBeVisible();
+    await expect(results.getByText(/local answered with piper-en/)).toBeVisible();
+    await expect(results.getByText('0:01')).toBeVisible();
+    await checkA11y();
+
+    await page.goto('/activity');
+    await expect(page.getByText('Streamed', { exact: true }).first()).toBeVisible();
+  });
+
   test('compares two services side by side', async ({ page }) => {
     await page.goto('/speak');
     await ready(page);

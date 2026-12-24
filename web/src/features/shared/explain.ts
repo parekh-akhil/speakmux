@@ -22,6 +22,8 @@ const REASONS: Record<string, MessageDescriptor> = {
   request_timeout: msg`the upload took too long`,
   forbidden_host: msg`the gateway refused this page's address`,
   network: msg`the gateway did not answer`,
+  stream_broken: msg`the service stopped part-way`,
+  client_closed: msg`the app left before the end`,
 };
 
 /** Why an attempt or a request failed, in plain words. */
