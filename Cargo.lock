@@ -1716,6 +1716,9 @@ name = "speakmux"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "reqwest",
+ "serde",
+ "serde_json",
  "speakmux-core",
  "speakmux-providers",
  "speakmux-server",

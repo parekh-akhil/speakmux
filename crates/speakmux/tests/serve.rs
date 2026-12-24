@@ -64,7 +64,7 @@ fn an_unknown_model_is_reported_as_check_config_reports_it() {
 fn a_missing_file_stops_the_server() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/serve");
 
-    let out = serve_in(&dir, &[]);
+    let out = serve_in(&dir, &["--config", "config.toml"]);
 
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();

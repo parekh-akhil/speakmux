@@ -262,8 +262,13 @@ fn check_permissions(_path: &Path, _shown: &str) -> Result<(), SecretsError> {
 }
 
 /// Writes `bytes` to `path` through a temporary file in the same folder,
-/// which only its owner may read on Unix, renamed over `path`.
-pub(super) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+/// which only its owner may read on Unix, renamed over `path`. On other
+/// systems its access is that of the folder.
+///
+/// # Errors
+///
+/// What the operating system says when it cannot be written.
+pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let folder = folder_of(path);
     let mut file = tempfile::NamedTempFile::new_in(folder)?;
     file.write_all(bytes)?;
@@ -273,7 +278,8 @@ pub(super) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// The folder of `path`, `.` for a bare file name.
-pub(super) fn folder_of(path: &Path) -> &Path {
+#[must_use]
+pub fn folder_of(path: &Path) -> &Path {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),

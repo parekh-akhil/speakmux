@@ -6,8 +6,9 @@
 mod check_config_common;
 
 use std::path::Path;
+use std::process::Command;
 
-use check_config_common::{GATEWAY_KEY, VARIABLES, check, check_in, fixtures, golden};
+use check_config_common::{GATEWAY_KEY, Ran, VARIABLES, check, check_in, fixtures, golden, home};
 
 #[test]
 fn every_value_error_is_printed_with_its_position_and_the_exit_code_is_one() {
@@ -65,7 +66,7 @@ fn a_missing_file_is_an_error_that_names_the_path_as_given() {
     assert_eq!(ran.stdout, "");
     assert_eq!(
         ran.errors(),
-        ["nowhere/missing.toml: no such file; `--config <PATH>` names the file to check"]
+        ["nowhere/missing.toml: no such file; `--config <PATH>` names the file to read"]
     );
 }
 
@@ -78,13 +79,13 @@ fn a_directory_is_not_a_configuration_file() {
     // The same words on every platform, not the operating system's.
     assert_eq!(
         ran.errors(),
-        ["default: this is a directory; `--config <PATH>` names the file to check"]
+        ["default: this is a directory; `--config <PATH>` names the file to read"]
     );
 }
 
 #[test]
-fn without_config_the_file_is_config_toml_in_the_current_directory() {
-    let found = check_in(&fixtures().join("default"), &[], &[]);
+fn without_config_the_file_is_config_toml_in_the_home_folder() {
+    let found = check_in(&fixtures(), &[], &[]);
     assert_eq!(found.code, Some(0), "{}", found.stderr);
     assert!(
         found.stdout.starts_with("Providers (1)\n"),
@@ -92,12 +93,35 @@ fn without_config_the_file_is_config_toml_in_the_current_directory() {
         found.stdout
     );
 
-    // The fixtures directory itself has no `config.toml`.
-    let missing = check_in(&fixtures(), &[], &[]);
-    assert_eq!(missing.code, Some(1));
+    // The fixtures directory itself has no `config.toml`, and a file in the
+    // current folder is not read, only pointed out.
+    let missing = |current: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_speakmux"))
+            .arg("check-config")
+            .current_dir(current)
+            .env("SPEAKMUX_HOME", fixtures())
+            .output()
+            .unwrap();
+        Ran::of(output)
+    };
+    let file = fixtures().join("config.toml");
+    let nowhere = missing(&fixtures());
+    assert_eq!(nowhere.code, Some(1));
     assert_eq!(
-        missing.errors(),
-        ["config.toml: no such file; `--config <PATH>` names the file to check"]
+        nowhere.errors(),
+        [format!(
+            "{}: no such file; save your settings there, or name another file with \
+             `--config <PATH>`",
+            file.display()
+        )]
+    );
+    assert_eq!(
+        missing(&home()).errors(),
+        [format!(
+            "{}: no such file; this folder has a `config.toml`: add `--config config.toml` to \
+             use it",
+            file.display()
+        )]
     );
 }
 

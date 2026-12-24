@@ -121,7 +121,7 @@ Cargo workspace **(call)**:
 | `speakmux-providers` | One module per cloud provider, each with its `provider.toml`, and the registry that builds providers from configuration entries (`registry`) |
 | `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
 | `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
-| `speakmux` (binary) | Command line: `serve`, `check-config`, `models` |
+| `speakmux` (binary) | Command line: `serve`, `status`, `stop`, `web`, `check-config`; background running, provider setup and `models` in [stage 6e](plans/2026-12-24-m6e-command-line.md) |
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
@@ -535,6 +535,10 @@ The implementation plan should be written per milestone; each ends with CI green
    transcription, in eight parts. Part 1, streamed speech in the gateway, is built.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md).
+   Stage 6e, beside it: the command line, so that the gateway runs in the background and is set up from
+   a terminal, in five parts. Part 1, `status`, `stop`, `web` and help at every level, is built.
+   [Plan](plans/2026-12-24-m6e-command-line.md),
+   [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

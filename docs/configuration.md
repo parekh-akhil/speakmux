@@ -5,8 +5,9 @@ through them, the switches of the routing behaviours, and the settings of the ga
 where it listens, the keys a client must send, and whether long text is split.
 
 Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux check-config` checks
-it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the current
-directory without it. The file is read once, when the command starts: after a change, start the
+it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the home folder
+of speakmux without it: `.speakmux` in your own folder ([which settings
+file](commands.md#which-settings-file)). The file is read once, when the command starts: after a change, start the
 gateway again. Proxies are not part of the file yet.
 
 The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
@@ -730,9 +731,10 @@ you set `listen` to another address:
    out of files before the gateway reaches its own limit. The gateway then logs that a connection could
    not be accepted, waits a second and tries again, and calls to providers can fail. Raise the limit of
    the process (`ulimit -n`), or lower `max_connections`.
-7. **Stop it with an interrupt on Linux.** Only Ctrl+C, the signal `SIGINT`, starts the orderly stop that
-   waits for `shutdown_grace_ms`. The signal `SIGTERM`, which `systemctl stop` and `docker stop` send,
-   does not do so today: requests in progress are cut off.
+7. **Give it time to stop.** Ctrl+C, `speakmux stop` and the signal `SIGTERM`, which `systemctl stop` and
+   `docker stop` send, all let requests in progress finish within `shutdown_grace_ms`. Docker ends a
+   container after 10 seconds on its own, which is also the default of `shutdown_grace_ms`: give it a
+   little more with `docker stop --time 15`.
 
 What a client without a key can fill is bounded: the request line and the headers of a request may have
 64 KiB together, for each of `max_connections` connections. A request with more gets a bare 431 and its
@@ -746,7 +748,7 @@ when you use one.
 ## Checking a file
 
 `speakmux check-config` reads a file, checks it and prints what it will do. Without `--config` it
-reads `config.toml` in the current directory. From a checkout of the repository:
+reads `config.toml` in the home folder. From a checkout of the repository:
 
 ```sh
 cargo run -p speakmux -- check-config --config crates/speakmux/tests/fixtures/check_config/valid.toml

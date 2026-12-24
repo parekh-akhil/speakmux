@@ -1,15 +1,17 @@
 //! What the admin API keeps while the gateway runs: the store, the setup
 //! code, the failures of sign-in and the file the configuration came from.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use speakmux_core::config::Listen;
 use speakmux_store::{SESSION_HASH_BYTES, SessionLimits, Store, StoreError};
+use tokio::sync::Notify;
 use tokio::time::Instant;
 
+use super::command::Commands;
 use super::secret;
 use super::slow::Limiter;
 use crate::access::AccessKeys;
@@ -38,12 +40,26 @@ struct Shared {
     config_path: Option<PathBuf>,
     setup: Mutex<Option<Setup>>,
     limiter: Mutex<Limiter>,
+    /// What lets the commands call this gateway, once it listens.
+    commands: Mutex<Option<Commands>>,
+    /// Told when a command asks the gateway to stop.
+    stop: Notify,
 }
 
 /// A setup code that may still be used: its hash, and until when.
 struct Setup {
     hash: [u8; SESSION_HASH_BYTES],
     until: Instant,
+}
+
+impl Setup {
+    /// What is kept of `code`, made now.
+    fn of(code: &str) -> Self {
+        Self {
+            hash: secret::hash(code),
+            until: Instant::now() + SETUP_CODE_LIFETIME,
+        }
+    }
 }
 
 /// What [`Admin::open`] gives: the admin state, and the setup code while no
@@ -81,10 +97,7 @@ impl Admin {
         } else {
             None
         };
-        let setup = setup_code.as_deref().map(|code| Setup {
-            hash: secret::hash(code),
-            until: Instant::now() + SETUP_CODE_LIFETIME,
-        });
+        let setup = setup_code.as_deref().map(Setup::of);
         let store = Arc::new(store);
         let access_keys = AccessKeys::load(Arc::clone(&store))?;
         let admin = Self(Arc::new(Shared {
@@ -94,8 +107,46 @@ impl Admin {
             config_path,
             setup: Mutex::new(setup),
             limiter: Mutex::new(Limiter::default()),
+            commands: Mutex::new(None),
+            stop: Notify::new(),
         }));
         Ok(Opened { admin, setup_code })
+    }
+
+    /// Lets the `speakmux` commands of the user who runs this gateway call
+    /// its admin API, now that it listens on `address`: gives the key they
+    /// send. Write it only where that user
+    /// alone can read it. A second call makes a new key and ends the first.
+    /// `None` when the system gives no random bytes.
+    #[must_use]
+    pub fn take_commands(&self, address: SocketAddr) -> Option<String> {
+        let (key, commands) = Commands::new(address)?;
+        *lock(&self.0.commands) = Some(commands);
+        Some(key)
+    }
+
+    /// Completes when a command has asked the gateway to stop, now or
+    /// before.
+    pub async fn stop_asked(&self) {
+        self.0.stop.notified().await;
+    }
+
+    /// Completes [`stop_asked`](Self::stop_asked).
+    pub(crate) fn ask_to_stop(&self) {
+        self.0.stop.notify_one();
+    }
+
+    /// What lets the commands in, once the gateway takes them.
+    pub(crate) fn commands(&self) -> Option<Commands> {
+        *lock(&self.0.commands)
+    }
+
+    /// A new setup code in place of the last one, or `None` when the system
+    /// gives no random bytes. Only while no admin password is set.
+    pub(crate) fn new_setup_code(&self) -> Option<String> {
+        let code = secret::setup_code()?;
+        *lock(&self.0.setup) = Some(Setup::of(&code));
+        Some(code)
     }
 
     /// The store.
