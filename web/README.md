@@ -21,8 +21,9 @@ CI runs Node 22, the lowest supported major version.
 From the root of the repository:
 
 ```sh
-cargo xtask web                 # npm ci and npm run build, into web/dist
-cargo run -p speakmux -- serve  # embeds web/dist when it is built
+cargo xtask web  # npm ci and npm run build, into web/dist
+# embeds web/dist when it is built
+cargo run -p speakmux -- serve --config config.toml
 ```
 
 The feature `web-ui` of the `speakmux` crate, on by default, embeds `web/dist` in the binary. A

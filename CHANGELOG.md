@@ -14,6 +14,13 @@ restart.
 
 ### Added
 
+- `speakmux status`, `speakmux stop` and `speakmux web`: whether the gateway runs, where and whether
+  anything is wrong; an orderly stop from any terminal, or an immediate one with `--force`; and the web
+  page, or a new setup link while no password is set. See `docs/commands.md`.
+- Help at every level: `help` after any command, examples in each help, and the right help after a
+  command that is wrong or unfinished.
+- A second `serve` with the same settings file is refused, and says where the first one listens.
+- Decision record 0015: the commands and the running gateway. It is accepted.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. No adapter passes audio on

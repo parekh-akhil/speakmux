@@ -9,8 +9,9 @@ use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use super::AdminError;
+use super::command::{self, FromCommand};
 use super::session::current;
+use super::{Admin, AdminError};
 use crate::app::AppState;
 
 /// The header every change must carry with the value `1`. A page of another
@@ -19,28 +20,52 @@ use crate::app::AppState;
 pub const REQUEST_HEADER: &str = "x-speakmux-request";
 
 /// Refuses a request from another computer while `allow_remote` is off, and
-/// a change that does not come from the gateway's own page.
-pub(crate) async fn guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
+/// a change that does not come from the gateway's own page. A request with
+/// the key of the commands is checked by [`command::admit`] instead, and
+/// marked with [`FromCommand`].
+pub(crate) async fn guard(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
     let Some(admin) = state.admin() else {
         return AdminError::NotFound.into_response();
     };
-    let peer = peer(&request);
-    if !admin.allow_remote() && !peer.is_some_and(is_loopback) {
-        return AdminError::NotLocal.into_response();
+    if let Some(key) = command::key_of(request.headers()) {
+        if let Err(error) = command::admit(admin, peer(&request), key) {
+            return error.into_response();
+        }
+        request.extensions_mut().insert(FromCommand);
+        return next.run(request).await;
     }
-    let changes = !matches!(*request.method(), Method::GET | Method::HEAD);
-    if changes && !from_own_page(request.headers()) {
-        return AdminError::ForbiddenOrigin.into_response();
+    if let Err(error) = from_a_browser(admin, &request) {
+        return error.into_response();
     }
     next.run(request).await
 }
 
-/// Refuses a request without a running session.
+/// The checks of a request without the key of the commands.
+fn from_a_browser(admin: &Admin, request: &Request) -> Result<(), AdminError> {
+    let peer = peer(request);
+    if !admin.allow_remote() && !peer.is_some_and(is_loopback) {
+        return Err(AdminError::NotLocal);
+    }
+    let changes = !matches!(*request.method(), Method::GET | Method::HEAD);
+    if changes && !from_own_page(request.headers()) {
+        return Err(AdminError::ForbiddenOrigin);
+    }
+    Ok(())
+}
+
+/// Refuses a request without a running session that is not a command's.
 pub(crate) async fn signed_in(
     State(state): State<AppState>,
     request: Request,
     next: Next,
 ) -> Response {
+    if request.extensions().get::<FromCommand>().is_some() {
+        return next.run(request).await;
+    }
     match current(&state, request.headers()).await {
         Ok(Some(_)) => next.run(request).await,
         Ok(None) => AdminError::NotSignedIn.into_response(),
@@ -57,7 +82,7 @@ pub(crate) fn peer(request: &Request) -> Option<IpAddr> {
 
 /// Whether `address` is this computer, an IPv4 address written as IPv6
 /// included.
-fn is_loopback(address: IpAddr) -> bool {
+pub(crate) fn is_loopback(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(v4) => v4.is_loopback(),
         IpAddr::V6(v6) => {

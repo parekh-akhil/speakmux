@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-24. The owner took every suggested answer and asked for two things more: the
 command that opens the web page is `speakmux web`, and every command has help (Decision 11). Part 1 is
-being built.
+built; "Outcome" at the end says what differs.
 
 **Goal:** someone installs speakmux, answers a few questions in a terminal, and from then on it runs in
 the background while they work on their own project. Later they start, stop and check it, and add or
@@ -394,6 +394,21 @@ This plan is on `command-line-and-background-service-8xdv8g`.
 - How long systemd and launchd wait after `SIGTERM` before they kill, against `shutdown_grace_ms`.
 - Whether a user may run `loginctl enable-linger` for themselves without `sudo` on Ubuntu and Fedora.
 - macOS on a real Mac. Nobody has said that one is at hand; CI covers the plain process only.
+
+## Outcome: what differs from the plan
+
+Part 1:
+
+- The lock and the note are named after the settings file, `config.toml.lock` and
+  `config.toml.run.json`, not `speakmux.lock` and `run.json`: `scripts/e2e` keeps several settings files in
+  one folder, and each is a gateway of its own.
+- The gateway writes its note twice: when it has the lock, so that a crash's old process number is gone at
+  once, and when it can answer.
+- `web` opens nothing while no password is set. It prints the link, because the link holds a code and
+  other users of a computer can read what a program is started with.
+- The two endpoints for commands, `stop` and `setup-link`, are not in the page's OpenAPI description.
+- The decision record is 0015. 0014 is kept for live transcription.
+- A signal while the gateway still starts ends it at once: nothing is in progress yet.
 
 ## Pages
 

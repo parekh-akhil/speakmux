@@ -71,6 +71,10 @@ pub enum AdminError {
     TooManyKeys,
     /// No access key has the number.
     NoSuchKey,
+    /// The key of a `speakmux` command is not the one of this run.
+    WrongCommandKey,
+    /// The endpoint is for the `speakmux` commands, not for the page.
+    CommandsOnly,
 }
 
 impl AdminError {
@@ -97,8 +101,8 @@ impl AdminError {
                 S::FORBIDDEN,
                 PERMISSION,
                 "setup_code_invalid",
-                "the setup link is wrong, used or older than an hour; restart `speakmux serve` \
-                 for a new one",
+                "the setup link is wrong, used or older than an hour; `speakmux web` gives a new \
+                 one",
             ),
             Self::AlreadySetUp => (
                 S::CONFLICT,
@@ -110,7 +114,7 @@ impl AdminError {
                 S::CONFLICT,
                 INVALID,
                 "not_set_up",
-                "no admin password is set yet; open the setup link that `speakmux serve` printed",
+                "no admin password is set yet; `speakmux web` gives the link to choose one",
             ),
             Self::ForbiddenOrigin => (
                 S::FORBIDDEN,
@@ -223,6 +227,18 @@ impl AdminError {
                 INVALID,
                 "not_found",
                 "no access key has this number",
+            ),
+            Self::WrongCommandKey => (
+                S::UNAUTHORIZED,
+                AUTH,
+                "wrong_command_key",
+                "the key of the command is not the one this gateway made when it started",
+            ),
+            Self::CommandsOnly => (
+                S::FORBIDDEN,
+                PERMISSION,
+                "commands_only",
+                "this is for the `speakmux` commands only",
             ),
         }
     }

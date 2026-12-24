@@ -54,8 +54,8 @@ Windows too.
 4. Check the file, then start the gateway:
 
    ```sh
-   cargo run -p speakmux -- check-config
-   cargo run -p speakmux -- serve
+   cargo run -p speakmux -- check-config --config config.toml
+   cargo run -p speakmux -- serve --config config.toml
    ```
 
    The gateway logs `speakmux is listening` with its address. It listens on `127.0.0.1:8080`, which
@@ -95,7 +95,7 @@ To try it in a browser instead, build the web page into the gateway once. This n
 
 ```sh
 cargo xtask web
-cargo run -p speakmux -- serve
+cargo run -p speakmux -- serve --config config.toml
 ```
 
 The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
@@ -105,7 +105,11 @@ settings file on **Health check**. A change is saved to `config.toml` with its c
 next request, and can be undone. Forgot the password? `speakmux admin reset-password --config config.toml` sets a new one.
 [docs/dashboard.md](docs/dashboard.md) shows every page and what it does.
 
-Stop the gateway with Ctrl+C. An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
+Stop the gateway with Ctrl+C. From another terminal, `speakmux status`, `speakmux stop` and `speakmux web`
+check it, stop it and open its page. Keep `config.toml` in `.speakmux` in your home folder and no command
+needs `--config`: see [docs/commands.md](docs/commands.md).
+
+An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
 and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.
 
 To try another model or provider when one fails, name the targets in a chain. A request then uses the
@@ -179,6 +183,8 @@ What works today:
   **Access keys** gives each app a key of its own that can be turned off, and **Health check** says what is wrong with the settings file in plain words and which services rest
   after failing. It works by keyboard and screen reader, in light and
   dark, on a phone too. See [web/README.md](web/README.md).
+- **Commands for a gateway that runs**: `speakmux status`, `stop` and `web`, each with help and examples.
+  See [docs/commands.md](docs/commands.md).
 - **`speakmux check-config`**, which checks a configuration file and prints what it will do. See
   [docs/configuration.md](docs/configuration.md).
 
@@ -187,6 +193,8 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
+- Running in the background, and setting up providers from the terminal. They are
+  [planned](docs/plans/2026-12-24-m6e-command-line.md) and being built.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
 - Speech in Hindi or Gujarati from every provider. Gemini and Gnani speak both. Groq's speech models
