@@ -99,7 +99,7 @@ pub(crate) async fn set_up(State(state): State<AppState>, request: Request) -> R
     }
     if !admin.setup_code_fits(&code, now) {
         if let Some(address) = address {
-            admin.failed(address, now);
+            admin.failed(address, Instant::now());
         }
         return AdminError::SetupCodeInvalid.into_response();
     }
@@ -153,7 +153,8 @@ pub(crate) async fn sign_in(State(state): State<AppState>, request: Request) -> 
         .unwrap_or(false);
     if !right {
         if let Some(address) = address {
-            admin.failed(address, now);
+            // Checking a password takes a while, and the wait begins after it.
+            admin.failed(address, Instant::now());
         }
         tracing::warn!("a sign-in to the web page failed");
         return AdminError::WrongPassword.into_response();
