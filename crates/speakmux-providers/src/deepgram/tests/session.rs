@@ -6,12 +6,13 @@ use std::time::Duration;
 use bytes::Bytes;
 use serde_json::json;
 use speakmux_core::speech::{
-    ErrorKind, LiveEvent, LiveEvents, LiveRequest, LiveSession, ProviderError, SttProvider, Turns,
+    ErrorKind, LiveEvent, LiveRequest, LiveSession, ProviderError, SttProvider, Turns,
 };
 use speakmux_core::testkit::{Act, SocketServer, replay, test_context};
 
 use super::{CREDENTIAL, json_answer, provider};
 use crate::deepgram::provider_at;
+use crate::session::tests::said;
 
 const ID: &str = "00000000-0000-0000-0000-000000000000";
 
@@ -43,25 +44,6 @@ fn results(text: &str, start: f64, end: f64, fields: &[&str]) -> Act {
         message[*field] = json!(true);
     }
     Act::Say(message.to_string())
-}
-
-/// Every text until the end: `!` before a phrase the client ended, `.`
-/// before another, and the kind of the error that broke the session.
-async fn said(events: &mut Box<dyn LiveEvents>) -> (Vec<String>, Option<ErrorKind>) {
-    let mut said = Vec::new();
-    loop {
-        let next = tokio::time::timeout(Duration::from_secs(5), events.next()).await;
-        match next.expect("the session says nothing") {
-            Ok(Some(LiveEvent::Phrase(phrase))) if phrase.committed => {
-                said.push(format!("!{}", phrase.text));
-            }
-            Ok(Some(LiveEvent::Phrase(phrase))) => said.push(format!(".{}", phrase.text)),
-            Ok(Some(LiveEvent::Partial { text } | LiveEvent::Settled { text })) => said.push(text),
-            Ok(Some(LiveEvent::SpeechStarted { .. })) => {}
-            Ok(None) => return (said, None),
-            Err(error) => return (said, Some(error.kind())),
-        }
-    }
 }
 
 #[tokio::test]

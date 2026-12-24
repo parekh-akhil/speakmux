@@ -23,6 +23,9 @@ use serde::Deserialize;
 use speakmux_core::speech::{ErrorKind, LiveEvent, Phrase, ProviderError, Word};
 use tokio::time::Instant;
 
+use crate::session::Reading;
+use crate::turns;
+
 /// How long Deepgram may say nothing after a `Finalize` before the phrase is
 /// taken as complete.
 const QUIET: Duration = Duration::from_millis(1_500);
@@ -34,10 +37,6 @@ const SHORT_OF: f64 = 0.25;
 /// How far before the end of a phrase the first `Results` after it may
 /// begin, in seconds.
 const EARLY: f64 = 0.05;
-
-/// The languages written without spaces between words, by their first two
-/// letters.
-const UNSPACED: [&str; 3] = ["ja", "th", "zh"];
 
 /// The phrases of one session.
 #[derive(Debug)]
@@ -114,14 +113,9 @@ struct HeardWord {
 
 impl Phrases {
     pub(super) fn new(language: Option<String>) -> Self {
-        let unspaced = language.as_deref().is_some_and(|language| {
-            UNSPACED
-                .iter()
-                .any(|code| language.get(..2).is_some_and(|start| start == *code))
-        });
         Self {
+            space: turns::space(language.as_deref()),
             language,
-            space: if unspaced { "" } else { " " },
             text: String::new(),
             words: Vec::new(),
             heard: None,
@@ -130,32 +124,31 @@ impl Phrases {
             events: VecDeque::new(),
         }
     }
+}
 
-    /// What is to be said next.
-    pub(super) fn next(&mut self) -> Option<LiveEvent> {
+impl Reading for Phrases {
+    fn next(&mut self) -> Option<LiveEvent> {
         self.events.pop_front()
     }
 
-    /// The client ended a phrase after `at` seconds of audio.
-    pub(super) fn end_at(&mut self, at: f64) {
+    fn end_at(&mut self, at: f64) {
         self.ended.push_back(at);
         self.last = Instant::now();
     }
 
     /// When the first phrase the client ended is over without an answer.
-    pub(super) fn quiet_at(&self) -> Option<Instant> {
+    fn quiet_at(&self) -> Option<Instant> {
         (!self.ended.is_empty()).then(|| self.last + QUIET)
     }
 
-    /// Nothing came until [`quiet_at`](Self::quiet_at).
-    pub(super) fn quiet(&mut self) {
+    fn quiet(&mut self) {
         if self.ended.pop_front().is_some() {
             self.over(true);
         }
     }
 
     /// Deepgram has said all: what is left is said too.
-    pub(super) fn finish(&mut self) {
+    fn finish(&mut self) {
         while self.ended.pop_front().is_some() {
             self.over(true);
         }
@@ -170,9 +163,9 @@ impl Phrases {
     ///
     /// Returns an `InvalidResponse` error for a message that cannot be read
     /// and an `Upstream` error for one that reports an error.
-    pub(super) fn read(&mut self, message: &str) -> Result<(), ProviderError> {
+    fn read(&mut self, message: &[u8]) -> Result<(), ProviderError> {
         self.last = Instant::now();
-        let message = serde_json::from_str(message).map_err(|_| {
+        let message = serde_json::from_slice(message).map_err(|_| {
             ProviderError::new(
                 ErrorKind::InvalidResponse,
                 "a message of the live session cannot be read",
@@ -200,7 +193,9 @@ impl Phrases {
         }
         Ok(())
     }
+}
 
+impl Phrases {
     fn results(&mut self, results: Results) {
         let end = results.start + results.duration;
         // The last answer to a `Finalize` is never about later audio.

@@ -5,6 +5,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 use bytes::Bytes;
+use tokio::time::Instant;
 
 use super::{LengthOnly, ProviderError, Word};
 
@@ -132,6 +133,14 @@ pub trait LiveEvents: Send {
     /// says.
     fn provider_requests(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// When the provider last said anything, words or not. `None`, the
+    /// default, for a provider that may rightly say nothing for long while
+    /// someone speaks. For any other the gateway ends a session that was
+    /// sent speech and answers nothing for `idle_timeout_ms`.
+    fn heard_from(&self) -> Option<Instant> {
+        None
     }
 }
 

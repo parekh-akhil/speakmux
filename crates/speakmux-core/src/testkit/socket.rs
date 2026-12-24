@@ -13,20 +13,29 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async};
 use url::Url;
 
+use super::harness::test_context;
+use crate::speech::ProviderContext;
+
 /// One thing a [`SocketServer`] does during a session, once the one before
 /// it is done.
 #[derive(Debug, Clone)]
 pub enum Act {
     /// It sends this text.
     Say(String),
+    /// It sends this text as a binary message.
+    SayBinary(String),
     /// It waits until it has this many bytes of audio in all.
     Heard(usize),
     /// It waits for a text message that holds this.
     Told(&'static str),
+    /// It waits until it has this many text messages in all.
+    Texts(usize),
     /// It sends nothing for this long.
     Wait(Duration),
     /// It closes the session with this code.
     Close(u16),
+    /// It closes the session with this code and reason.
+    CloseFor(u16, &'static str),
     /// It drops the connection.
     Drop,
 }
@@ -40,6 +49,8 @@ pub struct SocketSeen {
     pub headers: Vec<(String, String)>,
     /// The audio, in one piece.
     pub audio: Vec<u8>,
+    /// The length of each message of it.
+    pub pieces: Vec<usize>,
     /// The text messages, in order.
     pub texts: Vec<String>,
 }
@@ -100,6 +111,12 @@ impl SocketServer {
         self.url.clone()
     }
 
+    /// Builds a provider that talks to this server: `build` is given the
+    /// server's base URL and the [`test_context`].
+    pub fn provider<P>(&self, build: impl FnOnce(Url, ProviderContext) -> P) -> P {
+        build(self.url(), test_context())
+    }
+
     /// What was sent so far.
     #[must_use]
     pub fn seen(&self) -> SocketSeen {
@@ -154,6 +171,10 @@ impl Session {
         for act in acts {
             let going = match act {
                 Act::Say(text) => socket.send(Message::text(text)).await.is_ok(),
+                Act::SayBinary(text) => socket
+                    .send(Message::binary(text.into_bytes()))
+                    .await
+                    .is_ok(),
                 Act::Heard(bytes) => {
                     self.read_until(&mut socket, |seen| seen.audio.len() >= bytes)
                         .await
@@ -164,18 +185,16 @@ impl Session {
                     })
                     .await
                 }
+                Act::Texts(count) => {
+                    self.read_until(&mut socket, |seen| seen.texts.len() >= count)
+                        .await
+                }
                 Act::Wait(time) => {
                     tokio::time::sleep(time).await;
                     true
                 }
-                Act::Close(code) => {
-                    let frame = CloseFrame {
-                        code: code.into(),
-                        reason: "".into(),
-                    };
-                    let _ = socket.close(Some(frame)).await;
-                    true
-                }
+                Act::Close(code) => close(&mut socket, code, "").await,
+                Act::CloseFor(code, reason) => close(&mut socket, code, reason).await,
                 Act::Drop => false,
             };
             if !going {
@@ -197,7 +216,9 @@ impl Session {
             }
             match socket.next().await {
                 Some(Ok(Message::Binary(audio))) => {
-                    locked(&self.seen).audio.extend_from_slice(&audio);
+                    let mut seen = locked(&self.seen);
+                    seen.pieces.push(audio.len());
+                    seen.audio.extend_from_slice(&audio);
                 }
                 Some(Ok(Message::Text(text))) => {
                     locked(&self.seen).texts.push(text.as_str().to_owned());
@@ -207,4 +228,15 @@ impl Session {
             }
         }
     }
+}
+
+/// Closes `socket`; whether the server goes on, which it does to read the
+/// answer.
+async fn close(socket: &mut WebSocketStream<TcpStream>, code: u16, reason: &'static str) -> bool {
+    let frame = CloseFrame {
+        code: code.into(),
+        reason: reason.into(),
+    };
+    let _ = socket.close(Some(frame)).await;
+    true
 }

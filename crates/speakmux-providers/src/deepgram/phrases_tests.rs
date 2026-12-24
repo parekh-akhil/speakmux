@@ -37,7 +37,7 @@ fn settled(text: &str, start: f64, end: f64) -> Value {
 /// ended by the client.
 fn said(phrases: &mut Phrases, messages: &[Value]) -> Vec<String> {
     for message in messages {
-        phrases.read(&message.to_string()).unwrap();
+        phrases.read(message.to_string().as_bytes()).unwrap();
     }
     std::iter::from_fn(|| phrases.next())
         .map(|event| match event {
@@ -175,7 +175,7 @@ async fn words_carry_their_times_and_the_language_that_was_heard() {
     ]);
     results["channel"]["alternatives"][0]["languages"] = json!(["hi", "en"]);
     let mut phrases = Phrases::new(None);
-    phrases.read(&results.to_string()).unwrap();
+    phrases.read(results.to_string().as_bytes()).unwrap();
     phrases.next().unwrap();
 
     let Some(LiveEvent::Phrase(phrase)) = phrases.next() else {
@@ -208,7 +208,7 @@ async fn what_cannot_be_read_and_an_error_break_the_session() {
             ErrorKind::Upstream,
         ),
     ] {
-        let error = in_english().read(message).unwrap_err();
+        let error = in_english().read(message.as_bytes()).unwrap_err();
         assert_eq!(error.kind(), kind, "{message}");
         assert!(!error.to_string().contains("zq"), "{error}");
     }

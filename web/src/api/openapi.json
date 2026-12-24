@@ -2571,9 +2571,14 @@
           "health",
           "languages",
           "formats",
-          "segments"
+          "segments",
+          "clips"
         ],
         "properties": {
+          "clips": {
+            "type": "boolean",
+            "description": "Whether a service of a speech-to-text route transcribes a finished\nclip. False for text to speech."
+          },
           "deadline_ms": {
             "type": "integer",
             "format": "int64",
@@ -2844,9 +2849,14 @@
           "side",
           "formats",
           "segments",
+          "clips",
           "streams"
         ],
         "properties": {
+          "clips": {
+            "type": "boolean",
+            "description": "Whether it transcribes a finished clip: false for a speech-to-text\nmodel that only transcribes live audio, and for text to speech."
+          },
           "formats": {
             "type": "array",
             "items": {

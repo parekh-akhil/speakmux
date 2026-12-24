@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod errors;
+mod session;
 mod stream;
 mod stt;
 mod tts;
@@ -264,7 +265,7 @@ mod short {
             common.error_mapping,
             common.quota_detection,
         ],
-        unsupported: [stt.verbose, stt.word_timestamps, stt.live_partials],
+        unsupported: [stt.verbose, stt.word_timestamps],
     }
 }
 

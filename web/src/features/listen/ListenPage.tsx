@@ -28,7 +28,7 @@ import { RequestError } from '../shared/RequestError';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { ClipPicker, type Clip } from './ClipPicker';
 import { ListenResult } from './ListenResult';
-import { givesSegments } from './segments';
+import { givesSegments, takesClips } from './segments';
 import { useListenRun } from './useListenRun';
 
 const MAX_CHOICES = 3;
@@ -53,7 +53,8 @@ export function ListenPage() {
   const routes = useQuery({ ...routesQuery, enabled: signedIn });
   const services = useQuery({ ...servicesQuery, enabled: signedIn });
 
-  const fallback = models.data ? defaultModel(models.data) : null;
+  const offered = models.data?.filter((model) => takesClips(model.id, routes.data, services.data));
+  const fallback = offered ? defaultModel(offered) : null;
 
   const shown = (compare ? choices : choices.slice(0, 1)).map((choice) => ({
     ...choice,
@@ -145,7 +146,7 @@ export function ListenPage() {
             </div>
           ) : models.isError ? (
             <RequestError error={models.error} />
-          ) : models.data.length === 0 ? (
+          ) : !offered?.length ? (
             <EmptyState title={<Trans>No speech-to-text service is set up yet</Trans>}>
               <Trans>Add one to the settings file of the gateway, then open this page again.</Trans>
             </EmptyState>
@@ -156,7 +157,7 @@ export function ListenPage() {
                   <Select
                     className="flex-1 tablet:max-w-md"
                     label={compare ? t`Service or route ${index + 1}` : t`Route or service`}
-                    options={modelOptions(models.data, i18n)}
+                    options={modelOptions(offered, i18n)}
                     value={choice.model}
                     onChange={(model) =>
                       setChoices((all) =>
@@ -178,7 +179,7 @@ export function ListenPage() {
               ))}
             </ul>
           )}
-          {compare && shown.length < MAX_CHOICES && models.data && models.data.length > 0 ? (
+          {compare && shown.length < MAX_CHOICES && offered?.length ? (
             <div>
               <Button
                 variant="quiet"

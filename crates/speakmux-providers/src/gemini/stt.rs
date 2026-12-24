@@ -14,8 +14,8 @@ use base64::display::Base64Display;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Serialize, Serializer};
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider, SttRequest,
-    Transcript,
+    AudioFormat, ErrorKind, KeyCheck, LiveRequest, LiveSession, ProviderError, Refusal, SttDetail,
+    SttProvider, SttRequest, Transcript,
 };
 
 use super::interaction::Way;
@@ -141,6 +141,11 @@ impl SttProvider for Gemini {
             confidence: None,
             tokens: read.tokens,
         })
+    }
+
+    /// Opens a live session (`session.rs`).
+    async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
+        self.open_session(request).await
     }
 }
 

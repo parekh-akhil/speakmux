@@ -376,7 +376,7 @@ Every message is the text of one JSON object with a `type`. The first one sets t
 | Field of `session.audio.input` | Default | What it takes |
 | --- | --- | --- |
 | `transcription.model` | Required | A chain or a `provider/model`, as in any transcription |
-| `transcription.language` | None | A language code. `languages` with one entry means the same. Name it when you know it: a live session of Deepgram without one uses its model for ten languages, which costs more and has no Gujarati |
+| `transcription.language` | None | A language code. `languages` with one entry means the same. Name it when you know it: a live session of Deepgram without one uses its model for ten languages, which costs more and has no Gujarati, and `prisma-v2.5` of Gnani needs one |
 | `transcription.prompt`, `transcription.keywords` | None | Words to expect; the list is added to the prompt, with commas |
 | `format.rate` | `24000` | `8000`, `16000`, `24000` or `48000`. The audio is `audio/pcm`: mono, signed 16 bits, little-endian |
 | `turn_detection` | `server_vad` with 500 ms | `server_vad` ends a phrase after `silence_duration_ms` of silence, from 1 to 10000. An explicit `null` leaves that to the app |
@@ -397,7 +397,7 @@ What the gateway sends:
 | `session.created` | At once |
 | `session.updated` | A provider has opened its session. `speakmux` has the `provider`, `model`, `attempts` and `language`, as the headers of another answer do |
 | `input_audio_buffer.speech_started` | Someone began to speak, at `audio_start_ms`, from a provider that says so |
-| `speakmux.transcript.partial` | `transcript`: the words of the phrase that may still change. Each replaces the one before. This event is not OpenAI's |
+| `speakmux.transcript.partial` | `transcript`: the words of the phrase that may still change. Each replaces the one before. This event is not OpenAI's. Gnani gives a phrase whole, so it has none |
 | `conversation.item.input_audio_transcription.delta` | `delta`: words that will not change. Put after each other they are the text of the phrase |
 | `input_audio_buffer.committed` | The phrase was ended, by the app or by a silence |
 | `conversation.item.input_audio_transcription.completed` | `transcript`: the whole phrase. `speakmux` has its `start` and `end` in seconds, its `language`, and its `words` with their times, where the provider gives them |
@@ -407,8 +407,11 @@ The events of one phrase share an `item_id`. An error about a message leaves the
 
 - **Fallback** works until a provider has opened its session. Audio sent meanwhile is held, up to five
   seconds of it. From then on the session stays with its provider, and a target without live sessions is
-  passed over. `stt.live` in [PROVIDERS.md](../PROVIDERS.md) says which providers have them: Deepgram so
-  far, tested offline only, with the live run still to come.
+  passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
+  and `prisma-v3.0` and `prisma-v2.5` of Gnani. They are tested offline only, with the live run still to
+  come; `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
+- **A silent provider.** When someone has been speaking and the provider answers nothing for
+  `idle_timeout_ms`, the session ends with an `error`.
 - **The end.** Close the socket when the speaker is done; to get the last words first, send
   `input_audio_buffer.commit` and wait for `completed`. At `max_session_seconds`, or after
   `client_idle_seconds` without audio, the gateway sends the last words, an `error` with the code

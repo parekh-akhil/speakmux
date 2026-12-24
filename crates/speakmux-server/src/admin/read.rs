@@ -227,6 +227,9 @@ pub struct ServiceModel {
     /// speech-to-text model whose service says it gives none, and for text
     /// to speech.
     pub segments: bool,
+    /// Whether it transcribes a finished clip: false for a speech-to-text
+    /// model that only transcribes live audio, and for text to speech.
+    pub clips: bool,
     /// Whether it sends its speech while it makes it, by its service's
     /// manifest. The speech of any other text-to-speech model can be
     /// streamed too, in finished pieces.
@@ -283,6 +286,7 @@ pub(crate) async fn services(
                                 formats: formats(direct.get(kind)?),
                                 segments: kind == ChainKind::Stt
                                     && gives_segments(&entry.kind, model),
+                                clips: kind == ChainKind::Stt && takes_clips(&entry.kind, model),
                                 streams: kind == ChainKind::Tts
                                     && speakmux_providers::registry::manifest(&entry.kind)
                                         .is_some_and(|manifest| streams_speech(manifest, model)),
@@ -387,6 +391,9 @@ pub struct Route {
     /// Whether every service of a speech-to-text route gives a
     /// transcription's timed segments. False for text to speech.
     pub segments: bool,
+    /// Whether a service of a speech-to-text route transcribes a finished
+    /// clip. False for text to speech.
+    pub clips: bool,
 }
 
 /// One step of a route.
@@ -450,6 +457,17 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
                                 .get(&target.provider)
                                 .is_some_and(|entry| gives_segments(&entry.kind, &target.model))
                         }),
+                clips: chain.kind == ChainKind::Stt
+                    && chain
+                        .steps
+                        .iter()
+                        .flat_map(|step| &step.targets)
+                        .any(|target| {
+                            config
+                                .providers
+                                .get(&target.provider)
+                                .is_some_and(|entry| takes_clips(&entry.kind, &target.model))
+                        }),
             })
         })
         .collect();
@@ -460,9 +478,20 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
 /// to text, gives timed segments: not when it marks `verbose` unsupported.
 /// A kind or model the manifest does not list is taken to give them.
 fn gives_segments(kind: &str, model: &str) -> bool {
+    may_have(kind, model, "verbose")
+}
+
+/// Whether `model` of `kind` transcribes a finished clip, read as
+/// [`gives_segments`] is: not when it marks `sync` unsupported.
+fn takes_clips(kind: &str, model: &str) -> bool {
+    may_have(kind, model, "sync")
+}
+
+/// Whether the manifest of `kind` leaves it open that `model`, or else the
+/// kind's speech to text, has the capability `name`.
+fn may_have(kind: &str, model: &str, name: &str) -> bool {
     speakmux_providers::registry::manifest(kind).is_none_or(|manifest| {
-        capability(manifest, ManifestKind::Stt, model, "verbose")
-            != Some(CapabilityStatus::Unsupported)
+        capability(manifest, ManifestKind::Stt, model, name) != Some(CapabilityStatus::Unsupported)
     })
 }
 
@@ -940,6 +969,13 @@ fn cause_name(cause: Cause) -> &'static str {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_model_for_live_audio_takes_no_clips() {
+        assert!(takes_clips("gemini", "gemini-3.5-transcribe"));
+        assert!(!takes_clips("gemini", "gemini-transcribe-live-1"));
+        assert!(takes_clips("no-such-kind", "a-model"));
+    }
 
     #[test]
     fn a_model_streams_when_its_manifest_says_so() {
