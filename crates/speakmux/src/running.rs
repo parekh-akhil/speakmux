@@ -21,9 +21,9 @@ use std::ffi::OsString;
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use speakmux_core::config::write_private;
@@ -32,6 +32,14 @@ use speakmux_core::config::write_private;
 /// command that looks at the lock holds it for a moment.
 const TRY_EVERY: Duration = Duration::from_millis(50);
 const TRIES: u32 = 20;
+
+/// How long a look waits for a note that fits the lock, as long as
+/// [`Held::take`] tries for it.
+const SETTLES: Duration = TRY_EVERY.saturating_mul(TRIES);
+
+/// How long the address of a note may take to accept a connection. It is on
+/// this computer.
+const CONNECTS: Duration = Duration::from_millis(250);
 
 /// What a running gateway says of itself. Its `Debug` output has no key.
 #[derive(Clone, Serialize, Deserialize)]
@@ -85,35 +93,52 @@ pub enum Seen {
 ///
 /// What the operating system says when the lock cannot be opened or asked.
 pub fn look(config: &Path) -> io::Result<Seen> {
+    // One that has just taken the lock removes the note that a crash left and
+    // writes its own a moment later, and one that ends removes its note a
+    // moment before it lets go. So a lock without a note, or with one whose
+    // address nobody answers at, is looked at again for a while.
+    let until = Instant::now() + SETTLES;
+    loop {
+        if !is_held(config)? {
+            return Ok(Seen::Stopped(note(config)));
+        }
+        let note = note(config);
+        if note.as_ref().is_some_and(fits) || Instant::now() >= until {
+            return Ok(Seen::Running(note));
+        }
+        std::thread::sleep(TRY_EVERY);
+    }
+}
+
+/// Whether a gateway holds the lock of the settings file `config`.
+///
+/// # Errors
+///
+/// What the operating system says when the lock cannot be opened or asked.
+pub fn is_held(config: &Path) -> io::Result<bool> {
     let lock = match OpenOptions::new()
         .read(true)
         .write(true)
         .open(lock_path(config))
     {
         Ok(lock) => lock,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(Seen::Stopped(note(config)));
-        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error),
     };
-    // One that has just taken the lock writes its note a moment later, and one
-    // that ends removes it a moment before it lets go. So a lock without a
-    // note is looked at again, as long as `Held::take` tries for the lock.
-    let mut tries = 0;
-    loop {
-        match lock.try_lock_shared() {
-            // The lock goes when `lock` is closed, at the end of this function.
-            Ok(()) => return Ok(Seen::Stopped(note(config))),
-            Err(TryLockError::Error(error)) => return Err(error),
-            Err(TryLockError::WouldBlock) => {}
-        }
-        let note = note(config);
-        if note.is_some() || tries >= TRIES {
-            return Ok(Seen::Running(note));
-        }
-        tries += 1;
-        std::thread::sleep(TRY_EVERY);
+    // The lock goes when `lock` is closed, at the end of this function.
+    match lock.try_lock_shared() {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
+        Err(TryLockError::Error(error)) => Err(error),
     }
+}
+
+/// Whether `note` can be that of the gateway which holds the lock: it is
+/// starting, or something answers where it says.
+fn fits(note: &RunNote) -> bool {
+    note.reach
+        .as_ref()
+        .is_none_or(|reach| TcpStream::connect_timeout(&reach.address, CONNECTS).is_ok())
 }
 
 /// Why a gateway could not take the lock.
@@ -297,6 +322,8 @@ fn reachable(address: SocketAddr) -> SocketAddr {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
+    use std::net::TcpListener;
+
     use super::*;
 
     fn folder() -> (tempfile::TempDir, PathBuf) {
@@ -317,14 +344,19 @@ mod tests {
         assert_eq!(starting.pid, std::process::id());
         assert!(starting.reach.is_none());
 
-        held.answers(([0, 0, 0, 0], 8080).into(), "smxrun_zq".to_owned())
-            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        held.answers(
+            ([0, 0, 0, 0], address.port()).into(),
+            "smxrun_zq".to_owned(),
+        )
+        .unwrap();
         let Seen::Running(Some(note)) = look(&config).unwrap() else {
             panic!("a gateway that answers");
         };
         assert!(!format!("{note:?}").contains("smxrun_zq"));
         let reach = note.reach.unwrap();
-        assert_eq!(reach.address, ([127, 0, 0, 1], 8080).into());
+        assert_eq!(reach.address, address);
         assert_eq!(reach.key, "smxrun_zq");
 
         drop(held);
@@ -346,6 +378,31 @@ mod tests {
             look(&config).unwrap(),
             Seen::Running(Some(RunNote { reach: None, .. }))
         ));
+    }
+
+    /// The lock is taken a moment before the note that a crash left is gone.
+    #[test]
+    fn a_note_that_a_crash_left_is_not_taken_for_the_next_gateway() {
+        let (_folder, config) = folder();
+        let held = Held::take(&config, false).unwrap();
+        let gone = TcpListener::bind("127.0.0.1:0").unwrap();
+        held.answers(gone.local_addr().unwrap(), "smxrun_old".to_owned())
+            .unwrap();
+        drop(gone);
+
+        let next = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = next.local_addr().unwrap();
+        let seen = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(TRY_EVERY * 3);
+                held.answers(address, "smxrun_next".to_owned()).unwrap();
+            });
+            look(&config).unwrap()
+        });
+        let Seen::Running(Some(note)) = seen else {
+            panic!("{seen:?}");
+        };
+        assert_eq!(note.reach.unwrap().address, address);
     }
 
     #[test]

@@ -10,7 +10,7 @@ use tokio::time::{Instant, sleep};
 use crate::background::{Manager, Service};
 use crate::gateway::{Gateway, cannot_look, seen_answering, unreachable};
 use crate::outcome::{run as run_command, say};
-use crate::running::{RunNote, Seen, look};
+use crate::running::{RunNote, Seen, is_held, look};
 
 /// How long the gateway may take to end after the time it gives requests in
 /// progress.
@@ -140,10 +140,12 @@ fn nothing_to_stop() -> ExitCode {
 async fn stopped_within(config: &Path, time: Duration) -> Result<bool, String> {
     let until = Instant::now() + time;
     loop {
-        match look(config).map_err(|error| cannot_look(config, &error))? {
-            Seen::Stopped(_) => return Ok(true),
-            Seen::Running(_) if Instant::now() >= until => return Ok(false),
-            Seen::Running(_) => sleep(LOOK_EVERY).await,
+        if !is_held(config).map_err(|error| cannot_look(config, &error))? {
+            return Ok(true);
         }
+        if Instant::now() >= until {
+            return Ok(false);
+        }
+        sleep(LOOK_EVERY).await;
     }
 }
