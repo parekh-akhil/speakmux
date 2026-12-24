@@ -47,7 +47,9 @@ it has a run for.
 | `en-names.wav`   | The prompt                                                         |
 | `en-long.wav`    | Segment timings and word timings                                   |
 
-No test uses `en-numbers.wav`, `hi-numbers.wav`, `hi-mixed.wav`, `gu-reminder.wav` or
+`scripts/e2e/live.py` sends the weather clips and `en-numbers.wav` to a live transcription.
+
+No test uses `hi-numbers.wav`, `hi-mixed.wav`, `gu-reminder.wav` or
 `gu-mixed.wav` yet.
 
 ## Adding a clip

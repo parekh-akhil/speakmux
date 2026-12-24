@@ -81,6 +81,7 @@ function initialAdmin() {
             side: 'stt',
             formats: [] as string[],
             segments: true,
+            clips: true,
             streams: false,
           },
           {
@@ -88,6 +89,7 @@ function initialAdmin() {
             side: 'tts',
             formats: ['wav'],
             segments: false,
+            clips: false,
             streams: false,
           },
         ],
@@ -114,6 +116,7 @@ function initialAdmin() {
         languages: {} as Record<string, string>,
         formats: [] as string[],
         segments: true,
+        clips: true,
       },
       {
         name: 'everyday-voice',
@@ -135,6 +138,7 @@ function initialAdmin() {
         languages: { hi: 'indian-voice' } as Record<string, string>,
         formats: [] as string[],
         segments: false,
+        clips: false,
       },
     ],
     voices: {
@@ -453,6 +457,7 @@ function make(change: Record<string, unknown>) {
           side,
           formats: [] as string[],
           segments: side === 'stt',
+          clips: side === 'stt',
           streams: false,
         })),
       ];

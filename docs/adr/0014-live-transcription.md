@@ -83,6 +83,21 @@ It is written when the session is over, with `live`, the seconds of audio that
 were sent, and the time from the first audio to the first words. A client that
 closes the socket ended the session well. One that vanishes is `client_closed`.
 
+### 8. A provider that falls silent has failed
+
+A session that stays open while nothing comes back looks the same as one in
+which nobody speaks. The gateway therefore measures the audio it sends. When a
+provider has got three seconds of sound as loud as speech since it last said
+anything, and says nothing for `idle_timeout_ms`, the session is broken off.
+Only a provider whose adapter can tell when it last heard from it is watched.
+
+### 9. Phrases of providers that do not say what they answer
+
+Gnani and Gemini give utterances, and do not say which one answers a commit.
+The phrase is then complete with the last utterance that was still open, or
+after 1.5 seconds without a word. When only the app ends phrases, the
+utterances in between are its settled words, not phrases of their own.
+
 ## Consequences
 
 - An app of OpenAI's Realtime transcription changes its address and key. One that

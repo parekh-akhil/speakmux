@@ -17,13 +17,18 @@ restart.
 - Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
   OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
   said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
-  A chain falls back until a provider has opened a session. Deepgram's `nova-3` is the first; its
-  live tests passed on 2026-12-24. `[streaming]` has `max_sessions`,
+  A chain falls back until a provider has opened a session. It is built for Deepgram's `nova-3`,
+  Gemini's `gemini-transcribe-live-1` and Gnani's two Prisma models, whose live
+  tests passed on 2026-12-24. A provider that says nothing while someone speaks for `idle_timeout_ms` ends the
+  session with an error. `[streaming]` has `max_sessions`,
   `max_session_seconds` and `client_idle_seconds`. Three error codes are new: `forbidden_origin`,
   `too_many_sessions` and `session_expired`.
 - The usage log marks live transcriptions (`live`, also in the CSV export) and prices them with a
   model's streaming price. The store's tables move to version 10 at the next start, and an older
   speakmux then refuses the file.
+- `scripts/e2e/live.py`: checks live transcription through a running gateway, with nothing to install.
+- `clips` for the models of `GET /admin/api/services` and the routes of `GET /admin/api/routes`: whether
+  a finished recording can be sent there. **Listen** does not offer a model that only hears live speech.
 - The capabilities `stt.live` and `stt.live_partials` in every provider manifest.
 - Decision record 0014: live transcription. It is accepted.
 - `speakmux models`, `voices`, `say`, `transcribe` and `usage`: what an app can name, a text spoken into a

@@ -7,8 +7,9 @@
 //! `POST <base URL>/api/v1/tts/inference`, a JSON body, and the answer is the
 //! audio itself; speech that is passed on while it is made is the same body
 //! sent to `/api/v1/tts/sse`, whose answer is events. The key goes in the
-//! `X-API-Key-ID` header. The WebSockets, the batch API, voice cloning and
-//! Gnani's LLM are not used.
+//! `X-API-Key-ID` header. A live transcription is a WebSocket at
+//! `<base URL>/stt/v3/stream` (`session.rs`). The WebSocket of speech, the
+//! batch API, voice cloning and Gnani's LLM are not used.
 //!
 //! The fields, limits and errors are those of Gnani's pages at
 //! <https://docs.gnani.ai>, read on 2026-12-21: a clip is at most 30 seconds,
@@ -20,6 +21,7 @@ mod error;
 mod live;
 #[cfg(test)]
 mod scrub;
+mod session;
 mod spoken;
 mod stt;
 #[cfg(test)]
@@ -28,6 +30,7 @@ mod tts;
 mod voices;
 
 use bytes::Bytes;
+use reqwest::StatusCode;
 use reqwest::header::HeaderName;
 use speakmux_core::speech::{ErrorKind, KeyCheck, ProviderContext, ProviderError};
 use url::Url;
@@ -47,6 +50,7 @@ const REGION: &str = "IN";
 /// A provider that talks to Gnani.
 pub struct Gnani {
     transcribe: Url,
+    stream: Url,
     speak: Url,
     speak_events: Url,
     context: ProviderContext,
@@ -81,6 +85,7 @@ pub fn provider(context: ProviderContext) -> Result<Gnani, ProviderError> {
 pub fn provider_at(base_url: Url, context: ProviderContext) -> Gnani {
     Gnani {
         transcribe: endpoint(&base_url, "stt/v3"),
+        stream: endpoint(&base_url, "stt/v3/stream"),
         speak: endpoint(&base_url, "api/v1/tts/inference"),
         speak_events: endpoint(&base_url, "api/v1/tts/sse"),
         context,
@@ -151,10 +156,11 @@ impl Gnani {
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;
-        if response.status().is_success() {
+        let status = response.status();
+        if status.is_success() || status == StatusCode::SWITCHING_PROTOCOLS {
             return Ok(response);
         }
-        let status = response.status().as_u16();
+        let status = status.as_u16();
         let headers = response.headers().clone();
         let body = response.bytes().await.unwrap_or_default();
         Err(error::from_status(status, &headers, &body, credential))

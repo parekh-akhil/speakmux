@@ -9,10 +9,11 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use speakmux_core::config::{ChunkingConfig, LanguageConfig};
+use speakmux_core::manifest::Model;
 use speakmux_core::routing::limits::{self, Limits};
 use speakmux_core::speech::{
-    AudioFormat, AudioInput, ErrorKind, ProviderError, SttDetail, SttRequest, TtsRequest, Voice,
-    wav_duration,
+    AudioFormat, AudioInput, ErrorKind, LiveRequest, ProviderError, SttDetail, SttRequest,
+    TtsRequest, Turns, Voice, wav_duration,
 };
 use speech_wav_common::{GROQ_WAV, MONO_16, seconds, wav};
 
@@ -96,6 +97,45 @@ fn no_limits_accept_anything() {
     let long = "word ".repeat(1_000);
     let request = tts(&long, MARKER, AudioFormat::Mp3);
     assert!(check_tts(&none, &request, None, &OFF).is_ok());
+}
+
+/// The limits of a manifest model that marks `capability` unsupported.
+fn without(capability: &str) -> Limits {
+    let model = format!(
+        "id = \"m\"\nkind = \"stt\"\ngroup = \"free\"\n[capabilities]\n\
+         {capability} = {{ status = \"unsupported\", note = \"A test.\" }}\n"
+    );
+    Limits::from(&toml::from_str::<Model>(&model).unwrap())
+}
+
+#[test]
+fn a_model_is_asked_only_for_what_its_manifest_does_not_rule_out() {
+    let clip = stt(vec![1; 100], AudioFormat::Mp3);
+    let session = LiveRequest {
+        model: MARKER.to_owned(),
+        language: None,
+        prompt: Some(MARKER.to_owned()),
+        sample_rate: 16_000,
+        turns: Turns::Committed,
+    };
+    let check_live =
+        |limits: &Limits| limits::check_live(limits, &session, &LanguageConfig::default());
+
+    let live_only = without("sync");
+    refused(
+        check_stt(&live_only, &clip),
+        ErrorKind::UnsupportedCapability,
+        "live audio only",
+    );
+    assert!(check_live(&live_only).is_ok());
+
+    let clips_only = without("live");
+    refused(
+        check_live(&clips_only),
+        ErrorKind::UnsupportedCapability,
+        "clips only",
+    );
+    assert!(check_stt(&clips_only, &clip).is_ok());
 }
 
 #[test]

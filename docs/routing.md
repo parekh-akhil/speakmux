@@ -377,7 +377,12 @@ until a provider has opened a session:
   refuses with `unsupported_capability`, so the next one is asked, and a language it does not list is
   refused as for a clip.
 - Audio that arrives meanwhile is held, up to five seconds of it, and goes to the target that opened.
-- After it nothing falls back: a provider that fails part-way ends the session.
+- After it nothing falls back: a provider that fails part-way ends the session. So does one that has been
+  sent at least three seconds of speech since it last said anything and says nothing for
+  `idle_timeout_ms` of `[streaming]`. Silence and faint noise are not counted as speech, so a quiet room
+  ends nothing.
+- A model may be for live audio only, or for clips only: its manifest marks `sync` or `live`
+  `unsupported`. It refuses the other with `unsupported_capability` before anything is sent.
 - For health, the request is over when the session is. A session that breaks off is a failure of its
   target. An app that leaves is none.
 - For `latency`, the time to an open session is kept apart from the times of other answers.

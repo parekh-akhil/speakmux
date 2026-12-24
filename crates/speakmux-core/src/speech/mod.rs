@@ -45,3 +45,5 @@ pub use stt::{Segment, SttDetail, SttProvider, SttRequest, Transcript, Word};
 pub use tokens::Tokens;
 pub use tts::{Speech, TtsField, TtsProvider, TtsRequest, Voice};
 pub use wav::wav_duration;
+#[cfg(feature = "testkit")]
+pub(crate) use wav::wav_pcm;

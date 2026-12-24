@@ -541,8 +541,9 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-21-m6c-openai.md).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
-   Deepgram, Gemini and Gnani, are built, and their live tests have passed. Part 3, streamed speech on
-   the page, and part 4, live transcription with Deepgram, are built too.
+   Deepgram, Gemini and Gnani, are built. Part 3, streamed speech on the page, part 4, live transcription with Deepgram,
+   and part 5, the same with Gemini and Gnani, are built too. The live tests of all
+   have passed.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md),
    [decision record 0014](adr/0014-live-transcription.md).

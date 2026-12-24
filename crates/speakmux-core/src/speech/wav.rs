@@ -235,6 +235,21 @@ fn later_data(bytes: &[u8], mut start: usize) -> Option<Vec<Range<usize>>> {
     Some(found)
 }
 
+/// The rate and the samples of a WAV file of mono 16-bit PCM whose samples
+/// are in one piece; `None` for any other.
+#[cfg(feature = "testkit")]
+pub(crate) fn wav_pcm(bytes: &[u8]) -> Option<(u32, &[u8])> {
+    let wav = read(bytes)?;
+    let layout = wav.layout;
+    let runs = wav.sample_runs(bytes);
+    let [run] = runs.as_slice() else {
+        return None;
+    };
+    (layout.tag == PCM && layout.channels == 1 && layout.bits_per_sample == 16)
+        .then(|| Some((layout.sample_rate, bytes.get(run.clone())?)))
+        .flatten()
+}
+
 /// How long the WAV clip `bytes` plays at most, from its header: the whole
 /// frames in every byte from the start of the first `data` chunk's content
 /// to the end of the file, divided by the sample rate, rounded down to the

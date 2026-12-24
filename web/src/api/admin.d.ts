@@ -1157,6 +1157,11 @@ export interface components {
         /** @description One route: a chain of the configuration. */
         Route: {
             /**
+             * @description Whether a service of a speech-to-text route transcribes a finished
+             *     clip. False for text to speech.
+             */
+            clips: boolean;
+            /**
              * Format: int64
              * @description The time one request may take over all steps, in milliseconds.
              */
@@ -1285,6 +1290,11 @@ export interface components {
         };
         /** @description A model a service serves directly. */
         ServiceModel: {
+            /**
+             * @description Whether it transcribes a finished clip: false for a speech-to-text
+             *     model that only transcribes live audio, and for text to speech.
+             */
+            clips: boolean;
             /**
              * @description The speech formats it can answer in, such as `wav` and `mp3`.
              *     Empty when its service lists none, so any may be asked for, and for

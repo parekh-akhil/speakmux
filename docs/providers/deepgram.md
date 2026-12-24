@@ -112,7 +112,8 @@ it.
 
 A [live transcription](../api.md#get-v1realtime) is a WebSocket at `/v1/listen`. It is built from
 Deepgram's [reference](https://developers.deepgram.com/reference/speech-to-text/listen-streaming), read
-on 2026-12-23. Its live tests passed on 2026-12-24; the run through the gateway is still to come.
+on 2026-12-23. Its live tests passed on 2026-12-24, and the first session is replayed by the
+conformance tests; the run through the gateway is still to come.
 
 | speakmux | Deepgram |
 | --- | --- |
@@ -271,9 +272,6 @@ is their sum once every piece is billed.
 
 ## Run the live tests
 
-There is no live test of live transcription yet; it comes with the next part of the
-[streaming plan](../plans/2026-12-23-m6d-streaming.md).
-
 The live tests need a key in the environment variable `DEEPGRAM_API_KEY`.
 They are skipped by default and never run in CI.
 
@@ -281,7 +279,8 @@ They are skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib deepgram::live -- --ignored --test-threads=1
 ```
 
-One run makes 33 requests: eleven for speech to text, twenty for speech
+One run opens 3 live sessions, the English clip with its language, the Hindi
+one without and the Gujarati one with it, and makes 33 requests: eleven for speech to text, twenty for speech
 (seven of them speak with the first voice of each language, and six are of
 streamed speech) and two errors, a
 key Deepgram does not know and a model it does not have. Two of them,
@@ -321,6 +320,11 @@ The live run of 2026-12-20 showed what Deepgram's documentation leaves open:
 The rate-limit answer, `error_quota`, is not provoked. It is built from
 Deepgram's documented 429 and says so in its note. It is written by the same
 command with `SPEAKMUX_RECORD=1`.
+
+`deepgram::live::sessions` in place of `deepgram::live` runs the live sessions
+alone: 13 seconds of audio at the speed of speech. With recording on, the
+first is saved as `stt_live.frames.jsonl`, and every id in it is replaced with
+zeros.
 
 Read every file under `recordings/` before you commit it.
 

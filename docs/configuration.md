@@ -458,7 +458,7 @@ Speech that is sent on while it is made, and live transcription: see
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `enabled` | `true` | `true`, `false` | Whether an app may ask for speech with `stream_format`, and open a live transcription. With `false`, `audio` gets the whole audio as one answer, and `sse` and `/v1/realtime` are refused with 400 |
-| `idle_timeout_ms` | `15000` | 1 to 86400000 | The longest wait for the next audio from a provider, after the first. Speech that waits longer is broken off |
+| `idle_timeout_ms` | `15000` | 1 to 86400000 | The longest wait for the next audio from a provider, after the first. Speech that waits longer is broken off. In a live transcription, the longest a provider may say nothing while someone speaks; the session then ends with an error |
 | `max_sessions` | `20` | 1 to 1000 | The most live transcriptions at once. One more is refused with 429. They do not count toward `max_connections` |
 | `max_session_seconds` | `600` | 1 to 86400 | How long a live transcription may last. At the end of this time its last words are sent and it is closed |
 | `client_idle_seconds` | `60` | 1 to 86400 | How long a live transcription may go without audio from its app. It is then ended in the same way |

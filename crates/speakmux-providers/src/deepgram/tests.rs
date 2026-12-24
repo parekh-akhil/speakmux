@@ -250,6 +250,8 @@ mod short {
             stt.language_hint,
             stt.language_detect,
             stt.confidence,
+            stt.live,
+            stt.live_partials,
             common.error_mapping,
             common.quota_detection,
         ],

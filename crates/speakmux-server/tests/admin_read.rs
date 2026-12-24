@@ -101,8 +101,8 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "reads_billing": null,
             }],
             "models": [
-                { "id": "voice-model", "side": "tts", "formats": [], "segments": false, "streams": false },
-                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true, "streams": false },
+                { "id": "voice-model", "side": "tts", "formats": [], "segments": false, "clips": false, "streams": false },
+                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true, "clips": true, "streams": false },
             ],
         }])
     );
@@ -136,6 +136,7 @@ async fn the_routes_give_their_steps_and_switches() {
             "languages": {},
             "formats": [],
             "segments": true,
+            "clips": true,
         })
     );
     assert_eq!(routes[1]["name"], "speak");

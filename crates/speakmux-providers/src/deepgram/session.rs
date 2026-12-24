@@ -7,17 +7,14 @@
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use futures_util::StreamExt;
-use speakmux_core::speech::{
-    ErrorKind, LiveEvent, LiveEvents, LiveInput, LiveRequest, LiveSession, ProviderError, Turns,
-};
+use speakmux_core::speech::{LiveInput, LiveRequest, LiveSession, ProviderError, Turns};
 use tokio::sync::mpsc;
-use tokio::time::sleep_until;
 use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
 use super::phrases::Phrases;
 use super::{Deepgram, request_id};
+use crate::session::{Events, Told};
 use crate::{key_terms, socket};
 
 /// What Deepgram is asked for when no language is named: its model for
@@ -70,14 +67,7 @@ impl Deepgram {
                 rate: request.sample_rate,
                 bytes: 0,
             }),
-            events: Box::new(Events {
-                receiver,
-                told,
-                phrases: Phrases::new(language),
-                finishing: false,
-                over: false,
-                id,
-            }),
+            events: Box::new(Events::new(receiver, told, Phrases::new(language)).with_id(id)),
         })
     }
 }
@@ -114,13 +104,6 @@ fn session_url(listen: &Url, request: &LiveRequest, language: Option<&str>) -> U
         }
     }
     url
-}
-
-/// What the half that sends tells the half that receives.
-enum Told {
-    /// A phrase was ended after this many seconds of audio.
-    Ended(f64),
-    Finishing,
 }
 
 struct Input {
@@ -164,90 +147,7 @@ impl LiveInput for Input {
     }
 
     async fn finish(&mut self) -> Result<(), ProviderError> {
-        let _ = self.tell.send(Told::Finishing);
+        let _ = self.tell.send(Told::Finishing { unended: true });
         self.say(CLOSE_STREAM).await
-    }
-}
-
-struct Events {
-    receiver: socket::Receiver,
-    told: mpsc::UnboundedReceiver<Told>,
-    phrases: Phrases,
-    /// Whether Deepgram was asked to end the session.
-    finishing: bool,
-    /// Whether it is over.
-    over: bool,
-    id: Option<String>,
-}
-
-impl Events {
-    fn hear(&mut self, told: &Told) {
-        match told {
-            Told::Ended(at) => self.phrases.end_at(*at),
-            Told::Finishing => self.finishing = true,
-        }
-    }
-
-    /// The connection is over: with the last words when it was asked for.
-    fn end(&mut self) -> Result<(), ProviderError> {
-        while let Ok(told) = self.told.try_recv() {
-            self.hear(&told);
-        }
-        self.over = true;
-        if self.finishing {
-            self.phrases.finish();
-            Ok(())
-        } else {
-            Err(ProviderError::new(
-                ErrorKind::Upstream,
-                "the provider ended the live session",
-            ))
-        }
-    }
-}
-
-#[async_trait]
-impl LiveEvents for Events {
-    async fn next(&mut self) -> Result<Option<LiveEvent>, ProviderError> {
-        // Between two waits everything is kept in `self`, so that this
-        // future may be dropped at any of them.
-        loop {
-            if let Some(event) = self.phrases.next() {
-                return Ok(Some(event));
-            }
-            if self.over {
-                return Ok(None);
-            }
-            let quiet = self.phrases.quiet_at();
-            tokio::select! {
-                biased;
-                Some(told) = self.told.recv() => self.hear(&told),
-                message = self.receiver.next() => match message {
-                    Some(Ok(Message::Text(text))) => {
-                        if let Err(error) = self.phrases.read(text.as_str()) {
-                            self.over = true;
-                            return Err(error);
-                        }
-                    }
-                    Some(Ok(Message::Close(_))) | None => self.end()?,
-                    Some(Ok(_)) => {}
-                    Some(Err(_)) if self.finishing => self.end()?,
-                    Some(Err(_)) => {
-                        self.over = true;
-                        return Err(socket::lost());
-                    }
-                },
-                () = async {
-                    match quiet {
-                        Some(at) => sleep_until(at).await,
-                        None => std::future::pending().await,
-                    }
-                } => self.phrases.quiet(),
-            }
-        }
-    }
-
-    fn provider_requests(&self) -> Vec<String> {
-        self.id.iter().cloned().collect()
     }
 }

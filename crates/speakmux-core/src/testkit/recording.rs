@@ -198,7 +198,7 @@ fn body_file(name: &str) -> String {
     format!("{name}.body")
 }
 
-fn check_name(name: &str) -> io::Result<()> {
+pub(super) fn check_name(name: &str) -> io::Result<()> {
     let plain = !name.is_empty()
         && name
             .chars()
@@ -216,6 +216,6 @@ fn invalid_input(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
 
-fn invalid_data(message: String) -> io::Error {
+pub(super) fn invalid_data(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }

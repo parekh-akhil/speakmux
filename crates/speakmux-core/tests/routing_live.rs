@@ -262,6 +262,60 @@ async fn the_fastest_to_open_is_chosen() {
     assert_eq!(routed.target, id("b", 0, "v"));
 }
 
+/// Half a second of a loud tone at 16 kHz.
+fn speech() -> Bytes {
+    let one = [3_000_i16.to_le_bytes(), (-3_000_i16).to_le_bytes()].concat();
+    Bytes::from(one.repeat(4_000))
+}
+
+/// A provider that stays connected and stops answering breaks the session
+/// `idle_timeout_ms` (15 seconds) after the first speech it left unanswered.
+#[tokio::test(start_paused = true)]
+async fn a_provider_that_stops_answering_speech_breaks_the_session() {
+    let silent = || ScriptedLive::always(vec![Cue::Heard(16_000), Cue::settled("hello")]);
+    for (live, breaks) in [(silent().watched(), true), (silent(), false)] {
+        let chain = chain(
+            vec![ordered(&["a/v"])],
+            &providers(vec![Arc::new(live)], &[]),
+        );
+        let (mut hearing, mut said) = open(&chain).await.unwrap().value;
+        hearing.audio(speech()).await.unwrap();
+        assert!(said.next().await.unwrap().is_some());
+
+        let talk = async {
+            for _ in 0..60 {
+                tokio::time::sleep(ms(500)).await;
+                hearing.audio(speech()).await.unwrap();
+            }
+        };
+        let began = Instant::now();
+        let outcome = tokio::select! {
+            said = said.next() => Some(said.unwrap_err().kind()),
+            () = talk => None,
+        };
+
+        assert_eq!(outcome, breaks.then_some(ErrorKind::Timeout));
+        if breaks {
+            let took = began.elapsed();
+            assert!(took >= ms(15_500) && took <= ms(16_500), "{took:?}");
+        }
+    }
+}
+
+/// A quiet room is no reason to give a provider up.
+#[tokio::test(start_paused = true)]
+async fn a_provider_may_say_nothing_while_nobody_speaks() {
+    let live = Arc::new(ScriptedLive::always(vec![]).watched());
+    let chain = chain(vec![ordered(&["a/v"])], &providers(vec![live], &[]));
+    let (mut hearing, mut said) = open(&chain).await.unwrap().value;
+    hearing.audio(speech()).await.unwrap();
+    hearing.audio(Bytes::from(vec![0; 320_000])).await.unwrap();
+
+    let waited = tokio::time::timeout(Duration::from_secs(120), said.next()).await;
+
+    assert!(waited.is_err());
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_text_to_speech_chain_cannot_listen() {
     let fake = routing_fake::Fake::new("a", []);

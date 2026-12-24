@@ -1,5 +1,5 @@
 # Gemini, through an adapter of its own: speech to text with
-# gemini-3.5-transcribe and speech with the two Gemini speech models, over the
+# gemini-3.5-transcribe, live with gemini-transcribe-live-1, and speech with the two Gemini speech models, over the
 # Gemini API's Interactions endpoint. The statuses below come from two live
 # runs on 2026-12-20.
 #
@@ -27,8 +27,8 @@ word_timestamps = { status = "done", live_verified = "2026-12-20", note = "mode 
 verbose = { status = "unsupported", note = "Gemini documents word timings and no segments, so a request for segments, alone or together with words, is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 confidence = { status = "planned", note = "Google's documentation shows no confidence in the answer, so none is returned." }
 max_clip = { status = "planned", note = "Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies." }
-live = { status = "planned", note = "Google's gemini-transcribe-live-1 over its Live API, in part 5 of the streaming plan (docs/plans/2026-12-23-m6d-streaming.md)." }
-live_partials = { status = "planned", note = "Comes with live." }
+live = { status = "partial", live_verified = "2026-12-24", note = "gemini-transcribe-live-1 over a WebSocket of Google's Live API, with PCM at 8000 or 16000 Hz; audio at another rate is brought to 16000. A pause ends a phrase, or the client does. Passed the live test with the English and Gujarati clips, and the Hindi one without a language; the first session is replayed. Partial until the gateway run is reported. Google ends a session after 10 minutes." }
+live_partials = { status = "partial", live_verified = "2026-12-24", note = "interimInputTranscription: the words so far come while the person speaks, then once more when they are settled. Checked with live." }
 
 [tts.capabilities]
 synthesis = { status = "done", live_verified = "2026-12-20", note = "POST /v1beta/interactions with the text as the user's turn, the voice in generation_config.speech_config as Google's speech page shows, store set to false; the audio is the base64 of the answer's last audio part. Passed the live test on gemini-3.8-flash-tts with Kore, and the gateway run on gemini-3.8-flash-tts in English and Hindi and on the lite model in Gujarati." }
@@ -92,6 +92,38 @@ languages = [
 max_bytes = 14900000
 input_formats = ["wav", "mp3", "flac", "ogg", "opus", "webm", "m4a"]
 price = { unit = "usd_per_million_tokens", tokens = { audio_in = 2.0, text_out = 12.0 }, as_of = "2026-12-21", source = "https://aistudio.google.com/docs/pricing" }
+
+[models.capabilities]
+live = { status = "unsupported", note = "This model transcribes clips only; gemini-transcribe-live-1 transcribes live audio." }
+live_partials = { status = "unsupported", note = "This model transcribes clips only." }
+
+# The live model. Its languages are those of the table on
+# https://ai.google.dev/gemini-api/docs/live-api/live-transcribe, read on
+# 2026-12-24 (the copy served was dated 2026-11-01 and is about the older
+# model): the same as those of clips. The price is Google's own estimate of
+# audio and text together, about $0.38 an hour, on
+# https://aistudio.google.com/docs/models/gemini-transcribe-live-1, read on
+# 2026-12-24: $2.50 per million audio tokens and $15 per million text tokens.
+[[models]]
+id = "gemini-transcribe-live-1"
+kind = "stt"
+group = "free"
+badge = "Free tier"
+languages = [
+  "af-ZA", "am-ET", "ar-EG", "hy-AM", "as-IN", "az-AZ", "be-BY", "bn-BD", "bn-IN", "bs-BA",
+  "bg-BG", "rup-BG", "my-MM", "yue-Hant-HK", "ca-ES", "ceb", "km-KH", "hr-HR", "cs-CZ",
+  "da-DK", "nl-NL", "en-GB", "en-IN", "en-US", "et-EE", "fa-IR", "fil-PH", "fi-FI", "fr-FR",
+  "gl-ES", "ka-GE", "de-DE", "el-GR", "gu-IN", "ha-NG", "he-IL", "hi-IN", "hu-HU", "is-IS",
+  "id-ID", "it-IT", "ja-JP", "jv-ID", "kea-CV", "kn-IN", "kk-KZ", "ko-KR", "ky-KG", "lv-LV",
+  "ln-CD", "lt-LT", "mk-MK", "ms-MY", "ml-IN", "mt-MT", "cmn-Hans-CN", "mr-IN", "mn-MN",
+  "ne-NP", "nb-NO", "or-IN", "pl-PL", "pt-BR", "pt-PT", "pa-IN", "pa-Guru-IN", "ro-RO",
+  "ru-RU", "sr-RS", "sd-Arab-IN", "sk-SK", "sl-SI", "es-419", "es-US", "sw-KE", "sv-SE",
+  "tg-TJ", "te-IN", "th-TH", "tr-TR", "uk-UA", "uz-UZ", "vi-VN",
+]
+live_price = { amount = 0.38, unit = "usd_per_audio_hour", as_of = "2026-12-24", source = "https://aistudio.google.com/docs/models/gemini-transcribe-live-1" }
+
+[models.capabilities]
+sync = { status = "unsupported", note = "This model transcribes live audio only; gemini-3.5-transcribe transcribes clips." }
 
 # The speech models' languages are those of the table on
 # https://ai.google.dev/gemini-api/docs/speech-generation, read on 2026-12-18

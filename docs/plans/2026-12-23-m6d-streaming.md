@@ -1,7 +1,7 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 4 are built;
-live run A has passed for all three providers, but for its run through the gateway.
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 5 are built;
+live runs A and B have passed for all three providers, but for their runs through the gateway.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
 client while it is still being made, and a live microphone or call is transcribed while the person
@@ -447,6 +447,12 @@ Deepgram's sessions run against a WebSocket server of the test kit, and `stt.liv
 ### Part 5: Gemini and Gnani live
 
 `gemini-transcribe-live-1`, `prisma-v3.0` and `prisma-v2.5`; the check for a silent provider; run B.
+
+As built: run B is three clips of `testdata/audio` for each provider straight, and through the gateway
+`scripts/e2e/live.py`, a script of its own that needs no package, with a commit, a pause, no language, a
+sudden close and a fallback: about 55 seconds of audio a provider. Both speech-to-text models of Gemini
+are in its manifest, one marked as taking no clips and the other as taking no live audio, and the
+gateway refuses a mix-up before it calls Google.
 
 ### Part 6: Live on the Listen page
 

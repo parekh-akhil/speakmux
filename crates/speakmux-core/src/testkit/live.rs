@@ -105,6 +105,7 @@ pub struct ScriptedLive {
     sessions: Mutex<VecDeque<Vec<Cue>>>,
     repeats: Option<Vec<Cue>>,
     sample_rate: Option<u32>,
+    watched: bool,
     requests: Mutex<Vec<LiveRequest>>,
     sent: Mutex<Vec<watch::Receiver<Sent>>>,
 }
@@ -124,6 +125,7 @@ impl ScriptedLive {
             sessions: Mutex::new(sessions.into_iter().collect()),
             repeats: None,
             sample_rate: None,
+            watched: false,
             requests: Mutex::default(),
             sent: Mutex::default(),
         }
@@ -142,6 +144,13 @@ impl ScriptedLive {
     #[must_use]
     pub fn at(mut self, sample_rate: u32) -> Self {
         self.sample_rate = Some(sample_rate);
+        self
+    }
+
+    /// The same provider, which says when it was last heard from.
+    #[must_use]
+    pub fn watched(mut self) -> Self {
+        self.watched = true;
         self
     }
 
@@ -214,6 +223,7 @@ impl SttProvider for ScriptedLive {
                 sent,
                 sender,
                 id: format!("session-{number}"),
+                heard_from: self.watched.then(Instant::now),
             }),
         })
     }
@@ -258,6 +268,7 @@ struct Events {
     sent: watch::Receiver<Sent>,
     sender: Arc<watch::Sender<Sent>>,
     id: String,
+    heard_from: Option<Instant>,
 }
 
 impl Events {
@@ -280,6 +291,7 @@ impl LiveEvents for Events {
                 }
                 Some(Cue::Say(event)) => {
                     self.cues.pop_front();
+                    self.heard_from = self.heard_from.map(|_| Instant::now());
                     return Ok(Some(event));
                 }
                 Some(Cue::Fail(error)) => {
@@ -300,6 +312,10 @@ impl LiveEvents for Events {
 
     fn provider_requests(&self) -> Vec<String> {
         vec![self.id.clone()]
+    }
+
+    fn heard_from(&self) -> Option<Instant> {
+        self.heard_from
     }
 }
 
