@@ -198,7 +198,8 @@ It is built from Google's
 [live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
 and its [Live API reference](https://ai.google.dev/api/live), read on
 2026-12-24, and tested offline. The copy of the guide served that day shows
-the older model it replaces. No session with Google itself has run yet.
+the older model it replaces. The three live tests passed that day; their
+recordings and a gateway run are still to come.
 
 | speakmux | Google |
 | --- | --- |

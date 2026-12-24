@@ -47,6 +47,20 @@ async fn live_stt_live_hindi_without_a_language() {
     session(unnamed(hindi_case()), None).await;
 }
 
+/// Beside the next one it tells the model from the language.
+#[tokio::test]
+#[ignore = "calls Gnani"]
+async fn live_stt_live_on_the_older_model() {
+    session(
+        SttCase {
+            model: OLDER_MODEL.to_owned(),
+            ..short_case()
+        },
+        None,
+    )
+    .await;
+}
+
 #[tokio::test]
 #[ignore = "calls Gnani"]
 async fn live_stt_live_gujarati_on_the_older_model() {

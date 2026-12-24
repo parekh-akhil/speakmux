@@ -18,7 +18,8 @@ use tokio::time::Instant;
 /// the phrase is taken as complete.
 const QUIET: Duration = Duration::from_millis(1_500);
 
-/// The same while it has said that someone speaks, so that words must come.
+/// The same while it has said that someone speaks, so that words must come,
+/// unless the provider is given longer.
 const EXPECTED: Duration = Duration::from_secs(4);
 
 /// The languages written without spaces between words, by the first part of
@@ -49,6 +50,8 @@ enum End {
 pub(crate) struct Turns {
     /// Whether only the client ends phrases.
     committed: bool,
+    /// How long words that must come may take.
+    expected: Duration,
     /// The language the session was asked for.
     language: Option<String>,
     /// The language the provider heard in this phrase.
@@ -70,6 +73,7 @@ impl Turns {
     pub(crate) fn new(language: Option<String>, committed: bool) -> Self {
         Self {
             committed,
+            expected: EXPECTED,
             language,
             heard: None,
             text: String::new(),
@@ -79,6 +83,12 @@ impl Turns {
             over: false,
             events: VecDeque::new(),
         }
+    }
+
+    /// The same with `expected` for words that must come.
+    pub(crate) fn expecting(mut self, expected: Duration) -> Self {
+        self.expected = expected;
+        self
     }
 
     /// A message came.
@@ -161,7 +171,7 @@ impl Turns {
 
     /// When the first end is over without an answer.
     pub(crate) fn quiet_at(&self) -> Option<Instant> {
-        let wait = if self.open == 0 { QUIET } else { EXPECTED };
+        let wait = if self.open == 0 { QUIET } else { self.expected };
         (!self.ends.is_empty()).then(|| self.last + wait)
     }
 
@@ -226,3 +236,7 @@ impl Turns {
         }));
     }
 }
+
+#[cfg(test)]
+#[path = "turns_tests.rs"]
+mod tests;

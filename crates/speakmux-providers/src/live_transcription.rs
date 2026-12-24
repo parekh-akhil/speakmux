@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::Value;
 use speakmux_core::speech::{Credential, ProviderContext, SttProvider, http_client};
@@ -30,7 +31,8 @@ const LONG: usize = 24;
 
 /// Transcribes the clip of `case` in a session with the provider that
 /// `build` makes for `base_url`, and checks it; with `partials` also that
-/// words come early. The session is saved in `keep`, when it is given.
+/// words come early. The session is saved in `keep`, when it is given. What
+/// was said when is printed, without the words, also when a check fails.
 ///
 /// # Panics
 ///
@@ -47,12 +49,66 @@ pub(crate) async fn transcribe<P: SttProvider>(
     let credential = Credential::new(key);
     let context = ProviderContext::new(http_client().unwrap(), credential.clone());
     let provider = relay.provider(build, context);
+    let printed = Printed(&relay);
     checks::stt_live_spoken(&provider, case, partials).await;
+    drop(printed);
     if let Some(dir) = keep {
         let frames = relay.frames();
         let fit = fit_to_save(frames)
             .unwrap_or_else(|reason| panic!("{NAME}: {reason}, so nothing was saved"));
         save_frames(dir, NAME, &fit, &credential).unwrap();
+    }
+}
+
+/// Prints the session of a relay when dropped, so also when a check fails.
+struct Printed<'a>(&'a Relay);
+
+impl Drop for Printed<'_> {
+    fn drop(&mut self) {
+        for line in outline(&self.0.timeline()) {
+            println!("  {line}");
+        }
+    }
+}
+
+/// What was said when, a line each: the type of each message and how many
+/// characters of text it holds, never the text. Audio sent in a row is one
+/// line.
+fn outline(timeline: &[(Duration, Frame)]) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut pieces = 0;
+    for (index, (at, frame)) in timeline.iter().enumerate() {
+        let line = match frame {
+            Frame::HeardAudio(_) => {
+                pieces += 1;
+                let more = matches!(timeline.get(index + 1), Some((_, Frame::HeardAudio(_))));
+                if more {
+                    continue;
+                }
+                format!("sent {} pieces of audio", std::mem::take(&mut pieces))
+            }
+            Frame::HeardText(_) => "sent a message".to_owned(),
+            Frame::Said(text) | Frame::SaidBinary(text) => format!("got {}", kind(text)),
+            Frame::Closed(code) => format!("closed with {code}"),
+        };
+        lines.push(format!("{:6.2} s  {line}", at.as_secs_f64()));
+    }
+    lines
+}
+
+/// The type of `message`, or the names of its fields when it has none, and
+/// the length of its text.
+fn kind(message: &str) -> String {
+    let Ok(Value::Object(fields)) = serde_json::from_str(message) else {
+        return "what is not a JSON object".to_owned();
+    };
+    let kind = match fields.get("type").and_then(Value::as_str) {
+        Some(kind) => kind.to_owned(),
+        None => fields.keys().cloned().collect::<Vec<_>>().join(", "),
+    };
+    match fields.get("text").and_then(Value::as_str) {
+        Some(text) => format!("{kind}, {} characters of text", text.chars().count()),
+        None => kind,
     }
 }
 
@@ -201,6 +257,40 @@ mod tests {
         let fit = fit_to_save(relay.frames()).unwrap();
         save_frames(&dir, NAME, &fit, &Credential::new("a-secret".to_owned())).unwrap();
         dir
+    }
+
+    /// Nothing that was said is printed: these lines may be pasted anywhere.
+    #[test]
+    fn the_outline_of_a_session_holds_no_words() {
+        let at = Duration::from_millis;
+        let timeline = [
+            (at(0), Frame::Said(r#"{"type":"connected"}"#.to_owned())),
+            (at(100), Frame::HeardAudio(1_024)),
+            (at(200), Frame::HeardAudio(1_024)),
+            (at(300), Frame::HeardText(17)),
+            (
+                at(1_400),
+                Frame::Said(r#"{"type":"transcript","text":"secret"}"#.to_owned()),
+            ),
+            (
+                at(1_500),
+                Frame::SaidBinary(r#"{"b":"secret","a":1}"#.to_owned()),
+            ),
+            (at(1_600), Frame::Said("secret".to_owned())),
+            (at(1_700), Frame::Closed(1000)),
+        ];
+        assert_eq!(
+            outline(&timeline),
+            [
+                "  0.00 s  got connected",
+                "  0.20 s  sent 2 pieces of audio",
+                "  0.30 s  sent a message",
+                "  1.40 s  got transcript, 6 characters of text",
+                "  1.50 s  got a, b",
+                "  1.60 s  got what is not a JSON object",
+                "  1.70 s  closed with 1000",
+            ]
+        );
     }
 
     #[test]

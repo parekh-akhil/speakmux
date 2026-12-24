@@ -2,6 +2,7 @@
 //! and the real vendor, so that what the vendor says can be kept.
 
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use reqwest::StatusCode;
@@ -9,6 +10,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
@@ -16,6 +18,9 @@ use url::Url;
 
 use super::frames::Frame;
 use crate::speech::{ProviderContext, http_client};
+
+/// What was said, and when.
+type Kept = Arc<Mutex<Vec<(Instant, Frame)>>>;
 
 /// The longest head of a request that is read.
 const MOST_HEAD: usize = 64 * 1_024;
@@ -28,7 +33,7 @@ const MOST_HEAD: usize = 64 * 1_024;
 /// the credential.
 pub struct Relay {
     url: Url,
-    frames: Arc<Mutex<Vec<Frame>>>,
+    frames: Kept,
     task: JoinHandle<()>,
 }
 
@@ -45,7 +50,7 @@ impl Relay {
             .await
             .expect("a local port can be bound");
         let addr = listener.local_addr().expect("a bound port has an address");
-        let frames = Arc::new(Mutex::new(Vec::new()));
+        let frames = Kept::default();
         let url =
             Url::parse(&format!("http://{addr}{}", upstream.path())).expect("the address is a URL");
         let task = {
@@ -71,7 +76,19 @@ impl Relay {
     /// What was said so far, in the order the relay saw it.
     #[must_use]
     pub fn frames(&self) -> Vec<Frame> {
-        locked(&self.frames).clone()
+        let frames = locked(&self.frames);
+        frames.iter().map(|(_, frame)| frame.clone()).collect()
+    }
+
+    /// The same, each with the time since the first.
+    #[must_use]
+    pub fn timeline(&self) -> Vec<(Duration, Frame)> {
+        let frames = locked(&self.frames);
+        let Some(&(began, _)) = frames.first() else {
+            return Vec::new();
+        };
+        let since = |(at, frame): &(Instant, Frame)| (*at - began, frame.clone());
+        frames.iter().map(since).collect()
     }
 }
 
@@ -81,17 +98,15 @@ impl Drop for Relay {
     }
 }
 
-fn locked(frames: &Mutex<Vec<Frame>>) -> std::sync::MutexGuard<'_, Vec<Frame>> {
+fn locked(
+    frames: &Mutex<Vec<(Instant, Frame)>>,
+) -> std::sync::MutexGuard<'_, Vec<(Instant, Frame)>> {
     frames.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Passes the session that `stream` asks for on to `upstream`; `None` when
 /// either side cannot be read.
-async fn pass_on(
-    mut stream: TcpStream,
-    upstream: Url,
-    frames: Arc<Mutex<Vec<Frame>>>,
-) -> Option<()> {
+async fn pass_on(mut stream: TcpStream, upstream: Url, frames: Kept) -> Option<()> {
     let (target, headers) = head(&mut stream).await?;
     let url = upstream.join(&target).ok()?;
     let request = http_client().ok()?.get(url).headers(headers);
@@ -117,7 +132,7 @@ async fn pass_on(
     let provider = answer.upgrade().await.ok()?;
     let mut provider = WebSocketStream::from_raw_socket(provider, Role::Client, None).await;
     let mut client = WebSocketStream::from_raw_socket(stream, Role::Server, None).await;
-    let keep = |frame| locked(&frames).push(frame);
+    let keep = |frame| locked(&frames).push((Instant::now(), frame));
     loop {
         tokio::select! {
             said = provider.next() => {

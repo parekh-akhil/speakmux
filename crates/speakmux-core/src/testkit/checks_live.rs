@@ -14,7 +14,7 @@ use crate::speech::{
 const PIECE: u32 = 100;
 
 /// How long a session may take after its last audio.
-const LAST_WORDS: Duration = Duration::from_secs(10);
+const LAST_WORDS: Duration = Duration::from_secs(15);
 
 /// What a session said of a clip.
 #[derive(Debug, Default)]

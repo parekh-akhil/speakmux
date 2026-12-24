@@ -56,6 +56,10 @@ const AHEAD: Duration = Duration::from_millis(200);
 /// How long Gnani may take to say why it closes a session it just opened.
 const REASON: Duration = Duration::from_secs(1);
 
+/// How long the words of an utterance may take after its end. In the live run
+/// of 2026-12-24 `prisma-v2.5` gave none within four seconds.
+const WORDS: Duration = Duration::from_secs(10);
+
 const COMMIT: &str = r#"{"type":"commit"}"#;
 
 impl Gnani {
@@ -119,7 +123,7 @@ impl Gnani {
         let (tell, told) = mpsc::unbounded_channel();
         let sent = Arc::new(AtomicU64::new(0));
         let utterances = Utterances {
-            turns: Turns::new(language, request.turns == Ending::Committed),
+            turns: Turns::new(language, request.turns == Ending::Committed).expecting(WORDS),
             sent: Arc::clone(&sent),
             rate,
         };
