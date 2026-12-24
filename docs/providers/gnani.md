@@ -111,10 +111,10 @@ extra.
 A [live transcription](../api.md#get-v1realtime) is a WebSocket at
 `/stt/v3/stream`, for both models. It is built from
 [Gnani's page](https://docs.gnani.ai/api/STT/stt-websocket), read on
-2026-12-24. In the live run of that day `prisma-v3.0` gave the words of the
-English clip, and of the Hindi clip without its language. `prisma-v2.5` gave
-none for the Gujarati clip within the four seconds speakmux then waited; it
-now waits ten, and the next live run shows whether that is enough.
+2026-12-24. The live tests passed that day on both models, and the first
+session is replayed by the conformance tests; the run through the gateway is
+still to come. `prisma-v2.5` can take more than four seconds after the end
+of an utterance to give its words, so speakmux waits up to ten.
 
 | speakmux | Gnani |
 | --- | --- |

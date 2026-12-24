@@ -197,9 +197,9 @@ model, or a live session with `gemini-3.5-transcribe`, is refused with
 It is built from Google's
 [live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
 and its [Live API reference](https://ai.google.dev/api/live), read on
-2026-12-24, and tested offline. The copy of the guide served that day shows
-the older model it replaces. The three live tests passed that day; their
-recordings and a gateway run are still to come.
+2026-12-24. The copy of the guide served that day shows the older model it
+replaces. The live tests passed that day, and the first session is replayed
+by the conformance tests; the run through the gateway is still to come.
 
 | speakmux | Google |
 | --- | --- |
@@ -303,8 +303,9 @@ before anything is sent, and so is audio that says it has another rate.
 The events are those of Google's
 [streaming guide](https://ai.google.dev/gemini-api/docs/interactions/streaming)
 and API reference, read on 2026-12-24. Neither shows an event with audio as it
-is sent. In the live run of that day streamed WAV came in pieces on
-`gemini-3.8-flash-tts`; the rest of that run is still to come.
+is sent. The live test passed that day on both speech models: each
+`step.delta` holds `audio/l16` with its `sample_rate`. Its recordings are
+replayed, and the run through the gateway is still to come.
 
 ### Speaking speed
 

@@ -105,7 +105,7 @@ utterances in between are its settled words, not phrases of their own.
   not work the same.
 - A web page cannot send `Authorization` with a WebSocket, so an app in a browser
   needs a server of its own in between.
-- The database of the usage log moves to version 10, and an older speakmux then
+- The database of the usage log moves to version 9, and an older speakmux then
   refuses it.
 - A new dependency, `tokio-tungstenite`, speaks the WebSocket protocol to
   providers. The connection itself is opened by the HTTP client the adapters

@@ -547,3 +547,53 @@ fn the_models_of_a_service_are_set_and_removed_and_its_comments_stay() {
         "there is no service `nobody`"
     );
 }
+
+#[test]
+fn a_key_of_a_variable_is_named_in_the_secrets_file_wherever_it_stands() {
+    let text = "[providers.a]\nkind = \"groq\"\ncredentials = [\"env:K\", \"env:K2\"] # mine\n\n\
+                [server.auth]\nkeys = [\n  \"env:K\", # app\n]\n\n\
+                [billing.openai]\nadmin_key = \"env:K\"\n";
+    let import = |name: &str| {
+        let name = name.to_owned();
+        apply(text, &[Change::ImportKey { name }])
+    };
+
+    assert_eq!(
+        import("K").unwrap(),
+        text.replace("\"env:K\"", "\"secret:K\"")
+    );
+    assert!(import("K3").is_err());
+    assert!(import("not a name").is_err());
+}
+
+#[test]
+fn a_route_is_added_after_the_others_and_loads() {
+    let add = |text: &str, name: &str| {
+        let change = Change::AddRoute {
+            name: name.to_owned(),
+            kind: ChainKind::Stt,
+            targets: vec!["groq/b".to_owned(), "groq/a".to_owned()],
+        };
+        apply(text, &[change])
+    };
+    let provider = "[providers.groq]\ncredentials = [\"env:K\"]\n";
+    let first = add(provider, "one").unwrap();
+    let text = format!("{first}\n[usage] # kept last\nenabled = true\n");
+
+    let second = add(&text, "two").unwrap();
+
+    let route = |name: &str| {
+        format!(
+            "\n[chains.{name}]\nkind = \"stt\"\ndeadline_ms = 60000\n\n\
+             [[chains.{name}.steps]]\ntargets = [\"groq/b\", \"groq/a\"]\n"
+        )
+    };
+    let expected = format!(
+        "{provider}{}{}\n[usage] # kept last\nenabled = true\n",
+        route("one"),
+        route("two")
+    );
+    assert_eq!(second, expected);
+    assert_eq!(load(&second, "c.toml").unwrap().chains.len(), 2);
+    assert!(add(&second, "two").is_err());
+}

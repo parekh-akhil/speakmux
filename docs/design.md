@@ -121,7 +121,7 @@ Cargo workspace **(call)**:
 | `speakmux-providers` | One module per cloud provider, each with its `provider.toml`, and the registry that builds providers from configuration entries (`registry`) |
 | `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
 | `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
-| `speakmux` (binary) | Command line: `serve`, `check-config`, `models` |
+| `speakmux` (binary) | Command line: guided setup, running in the background, providers and app keys, trying speech, `serve` and `check-config`. See [commands.md](commands.md) |
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
@@ -332,9 +332,7 @@ Settings: Gateway API keys · Outbound proxies · Pass-through · Usage · Local
   recorded per capability in the manifest, so a provider can be Free for STT and Paid for TTS.
 - STT playground: press Speak, press again to stop; the clip is sent to every selected provider.
   Each result shows transcript, detected language, latency and estimated cost. If the user enters
-  the reference text, word error rate is shown per provider. Under **Live** the microphone goes to
-  the selected providers while the user speaks: settled words are shown in full, words that may still
-  change in grey, with the time to the first words and the running cost.
+  the reference text, word error rate is shown per provider.
 - TTS playground: type text, pick providers and voices, press Generate. Each result shows a
   player, latency, audio length and estimated cost, with an optional 1 to 5 rating saved locally.
 - Usage: per request time, kind, provider, model, audio seconds or characters, latency, for streamed
@@ -543,13 +541,16 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-21-m6c-openai.md).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
-   Deepgram, Gemini and Gnani, are built; the live run of part 2 has passed for Gnani and is still to come
-   for the other two. Part 3, streamed speech on the page, part 4, live transcription with Deepgram,
-   part 5, the same with Gemini and Gnani, and part 6, live transcription on the page, are built too; no
-   live session with a provider itself has run yet.
+   Deepgram, Gemini and Gnani, are built. Part 3, streamed speech on the page, part 4, live transcription with Deepgram,
+   part 5, the same with Gemini and Gnani, and part 6, live transcription on the page, are built too. The live tests of all
+   have passed.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md),
    [decision record 0014](adr/0014-live-transcription.md).
+   Stage 6e, beside it: the command line, so that the gateway runs in the background and is set up from
+   a terminal. Its five parts are built.
+   [Plan](plans/2026-12-24-m6e-command-line.md),
+   [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

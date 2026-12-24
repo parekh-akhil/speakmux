@@ -23,12 +23,16 @@
 //! `[server.auth]` play no part: the admin signs in with the admin
 //! password, and the browser never holds a gateway key.
 //!
+//! The `speakmux` commands call the same API with a key of their own (module
+//! `command`), and two endpoints are for them only.
+//!
 //! The answers are JSON; an error is in the OpenAI shape with a code of
 //! the admin API ([`AdminError`]). [`openapi`] describes every JSON
 //! endpoint.
 
 mod access_keys;
 mod auth;
+mod command;
 mod config;
 mod error;
 mod guard;
@@ -49,6 +53,7 @@ use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+pub use command::{COMMAND_KEY_PREFIX, SETUP_LINK, STOP};
 pub use error::AdminError;
 pub use guard::REQUEST_HEADER;
 pub use password::{MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS};
@@ -186,7 +191,15 @@ pub(crate) fn router(state: &AppState) -> Router<AppState> {
                 state.clone(),
                 guard::signed_in,
             ));
+    let commands = Router::new()
+        .route(&format!("{ADMIN_API}{STOP}"), post(command::stop))
+        .route(
+            &format!("{ADMIN_API}{SETUP_LINK}"),
+            post(command::new_setup_link),
+        )
+        .route_layer(middleware::from_fn(command::commands_only));
     open.merge(signed_in)
+        .merge(commands)
         .route_layer(middleware::from_fn_with_state(state.clone(), guard::guard))
 }
 

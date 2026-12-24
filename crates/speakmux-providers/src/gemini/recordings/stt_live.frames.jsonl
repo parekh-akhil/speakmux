@@ -1,0 +1,58 @@
+{"heard_text":234}
+{"said_binary":"{\n  \"setupComplete\": {}\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {},\n  \"voiceActivity\": {\n    \"type\": \"ACTIVITY_START\",\n    \"audioOffset\": \"1.440s\"\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is the\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is the weather\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is the weather in\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is the weather in\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is the weather in Mumbai\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"interimInputTranscription\": {\n      \"text\": \"What is the weather in Mumbai today?\"\n    }\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"said_binary":"{\n  \"serverContent\": {\n    \"inputTranscription\": {\n      \"text\": \"What is the weather in Mumbai today?\"\n    }\n  },\n  \"usageMetadata\": {\n    \"promptTokenCount\": 91,\n    \"responseTokenCount\": 8,\n    \"totalTokenCount\": 99,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"AUDIO\",\n        \"tokenCount\": 91\n      }\n    ],\n    \"responseTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 8\n      }\n    ]\n  }\n}\n"}
+{"said_binary":"{\n  \"serverContent\": {\n    \"generationComplete\": true\n  }\n}\n"}
+{"said_binary":"{\n  \"serverContent\": {},\n  \"voiceActivity\": {\n    \"type\": \"ACTIVITY_END\",\n    \"audioOffset\": \"3.640s\"\n  }\n}\n"}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":4341}
+{"heard_text":1385}
+{"heard_text":41}

@@ -15,11 +15,12 @@ gateway:
 
 ```sh
 cargo xtask web
-cargo run -p speakmux -- serve
+cargo run -p speakmux -- serve --config config.toml
 ```
 
-The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
-password. After that the page asks for that password, and a password manager may fill it in. If you
+The first time, `serve` prints a setup link, and `speakmux web` gives a new one. Open it on the same
+computer and choose an admin password. Later `speakmux web` opens the page
+([docs/commands.md](commands.md)). After that the page asks for that password, and a password manager may fill it in. If you
 forget it, `speakmux admin reset-password --config config.toml` sets a new one and signs out every
 browser.
 

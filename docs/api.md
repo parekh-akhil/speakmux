@@ -19,7 +19,7 @@ HTTP/1.1, without TLS.
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
 checkout of the repository, and expect a gateway with the configuration of the
-[quick start](../README.md#quick-start) and its key in `SPEAKMUX_GATEWAY_KEY`.
+[terminal example](../README.md#in-a-terminal-or-without-installing) and its key in `SPEAKMUX_GATEWAY_KEY`.
 
 ## Authentication
 
@@ -408,8 +408,8 @@ The events of one phrase share an `item_id`. An error about a message leaves the
 - **Fallback** works until a provider has opened its session. Audio sent meanwhile is held, up to five
   seconds of it. From then on the session stays with its provider, and a target without live sessions is
   passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
-  and `prisma-v3.0` and `prisma-v2.5` of Gnani. They are tested offline only, with the live run still to
-  come; `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
+  and `prisma-v3.0` and `prisma-v2.5` of Gnani. Their live tests passed on 2026-12-24;
+  `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
 - **A silent provider.** When someone has been speaking and the provider answers nothing for
   `idle_timeout_ms`, the session ends with an `error`.
 - **The end.** Close the socket when the speaker is done; to get the last words first, send
@@ -644,8 +644,8 @@ No admin password is set yet. To choose one, open this link in a browser on this
 ```
 
 The code is after `#`, so the browser never sends it in a request, and the page removes it from the
-address bar once read. It works once, for an hour from the start; starting the gateway again makes a
-new one. `speakmux admin reset-password --config <file>` sets a new password, read from the first
+address bar once read. It works once, for an hour; `speakmux web` gives a new one, which ends the last.
+`speakmux admin reset-password --config <file>` sets a new password, read from the first
 line of standard input, and signs out every browser.
 
 The password and the sessions are kept in the store, a SQLite file next to the configuration file (see
@@ -668,7 +668,8 @@ The web page reads and changes the gateway through `/admin/api`. It is described
 `cargo xtask gen-api`; CI checks that it is up to date. It is meant for the page, not for apps, and
 may change between versions.
 
-Every request to it is refused unless all of these hold:
+The [commands](commands.md) use it too, with a key of their own: see [Requests of the
+commands](#requests-of-the-commands). Every other request to it is refused unless all of these hold:
 
 - **It comes from this computer**, unless `[admin] allow_remote = true` (see
   [`[admin]`](configuration.md#admin)): otherwise 403 `admin_not_local`.
@@ -709,6 +710,22 @@ Every request to it is refused unless all of these hold:
 A value of a query that an endpoint does not take is refused with 400 `invalid_request`, and `param`
 names the field.
 
+### Requests of the commands
+
+A gateway started with `speakmux serve` makes a key for each run and writes it to a file next to the
+settings file that only its user can read. A command sends it as `Authorization: Bearer smxrun_...`. Such
+a request needs no session, no `X-Speakmux-Request` and no origin. It must come from this computer, even
+with `allow_remote` on: otherwise 403 `admin_not_local`. A key that is not the one of this run gets 401
+`wrong_command_key`, whatever cookie comes with it. The key opens nothing under `/v1`.
+
+Two requests are for the commands only; a browser gets 403 `commands_only`. They are not in the OpenAPI
+description.
+
+| Request | What it does |
+| --- | --- |
+| `POST /admin/api/stop` | Stops the gateway as Ctrl+C does. 202 with `shutdown_grace_ms`, how long requests in progress may still take. |
+| `POST /admin/api/setup-link` | A new setup link as `link`, in place of the last one, or `null` once a password is set. |
+
 ### Changing settings
 
 `POST /admin/api/config/changes` takes the version of the settings the gateway runs and a list of
@@ -720,6 +737,8 @@ changes, each an object with an `op`:
 | `remove_service` | `name` | Removes a provider entry and the prices `[prices]` sets for its models |
 | `add_key` | `service`, `key` | Adds a key at the end of a service's `credentials`, or turns one on again |
 | `remove_key` | `service`, `key` (`env:NAME` or `secret:NAME`) | Turns a key off: it leaves `credentials`; a key of the secrets file stays there |
+| `add_route` | `name`, `side` (`stt` or `tts`), `targets` | Adds a route with one step that tries the targets, each `service/model`, in order, within 60 seconds for a request |
+| `import_key` | `name`, `value` | Keeps `value` in the secrets file under `name`, the name of an environment variable, and writes `secret:NAME` in every place that has `env:NAME`, `[server.auth]` and `[billing.openai]` included |
 | `service_display_name`, `route_display_name` | `service` or `route`, `display_name` | Sets the name the page shows, or removes it with `null` |
 | `move_step` | `route`, `from`, `to` | Moves a step of a route, counted from 0 |
 | `move_target` | `route`, `step`, `from`, `to` | Moves a target within a step |

@@ -1398,6 +1398,31 @@
           },
           {
             "type": "object",
+            "description": "Moves a key from an environment variable to the secrets file: keeps it\nthere under the name of the variable, and writes `secret:NAME` in\nevery place that has `env:NAME`.",
+            "required": [
+              "name",
+              "value",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name of the variable."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "import_key"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "description": "The key. It is never sent back."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Sets or removes the name the page shows for a service.",
             "required": [
               "service",
@@ -1420,6 +1445,39 @@
               "service": {
                 "type": "string",
                 "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Adds a route with one step, which tries its targets in order.",
+            "required": [
+              "name",
+              "side",
+              "targets",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Its name, which a request names as its model: letters, digits,\n`_` and `-`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_route"
+                ]
+              },
+              "side": {
+                "$ref": "#/components/schemas/SideName",
+                "description": "`stt` or `tts`."
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Its targets, each `service/model`, at least one."
               }
             }
           },
