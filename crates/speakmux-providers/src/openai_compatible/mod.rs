@@ -13,6 +13,7 @@ mod items;
 mod options;
 mod session;
 mod stt;
+mod stt_stream;
 #[cfg(test)]
 mod tests;
 mod tts;

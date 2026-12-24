@@ -38,7 +38,7 @@ impl Request<Arc<dyn TtsProvider>, Opened> for Open {
     }
 
     fn timing(&self) -> Timing {
-        Timing::FirstSound
+        Timing::First
     }
 }
 

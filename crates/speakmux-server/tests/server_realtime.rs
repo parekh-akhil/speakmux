@@ -317,3 +317,18 @@ async fn a_client_that_vanishes_is_kept_as_one_that_left() {
     assert_eq!(row["service"], "first");
     assert_eq!(row["first_ms"], Value::Null);
 }
+
+/// A provider that finds no pauses still serves a client that did not ask
+/// for them by name, and the session says that only the client ends phrases.
+#[tokio::test]
+async fn a_session_says_when_only_the_client_ends_phrases() {
+    let script = Arc::new(ScriptedLive::always(Vec::new()).without_pauses());
+    let gateway = Gateway::start([&script, &Arc::new(ScriptedLive::new([]))], "", "").await;
+    let mut client = gateway.client().await;
+    client.update(json!({})).await;
+    let updated = client.next().await;
+    assert_eq!(updated["type"], "session.updated", "{updated}");
+    let input = &updated["session"]["audio"]["input"];
+    assert_eq!(input["turn_detection"], Value::Null, "{updated}");
+    client.close().await;
+}

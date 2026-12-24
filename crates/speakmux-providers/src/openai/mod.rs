@@ -70,6 +70,7 @@ fn options() -> VendorOptions {
         unsupported: BTreeSet::from([Capability::Segments, Capability::WordTimestamps]),
         language_as_list: true,
         realtime: true,
+        streams_text: true,
         ..VendorOptions::default()
     }
 }

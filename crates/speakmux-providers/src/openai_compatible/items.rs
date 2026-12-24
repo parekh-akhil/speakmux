@@ -77,9 +77,9 @@ impl Fault {
             (_, "invalid_request_error") => ErrorKind::InvalidRequest,
             _ => ErrorKind::Upstream,
         };
-        let message = self.message.unwrap_or_else(|| {
-            "the provider reported an error in the live session".to_owned()
-        });
+        let message = self
+            .message
+            .unwrap_or_else(|| "the provider reported an error in the live session".to_owned());
         ProviderError::new(kind, redact(&message, credential))
     }
 }

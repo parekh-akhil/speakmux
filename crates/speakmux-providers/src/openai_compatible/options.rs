@@ -134,6 +134,10 @@ pub struct VendorOptions {
     /// transcription sessions of OpenAI's Realtime API at `<base
     /// URL>/realtime`. The default is `false`.
     pub realtime: bool,
+    /// Whether the vendor gives the text of a clip while it finds it, as
+    /// server-sent events, when the form has `stream` set. The default is
+    /// `false`: the text then comes at once, when it is complete.
+    pub streams_text: bool,
 }
 
 impl Default for VendorOptions {
@@ -144,6 +148,7 @@ impl Default for VendorOptions {
             pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
             language_as_list: false,
             realtime: false,
+            streams_text: false,
         }
     }
 }

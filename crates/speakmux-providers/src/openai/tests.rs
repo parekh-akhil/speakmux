@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod session;
+mod streamed;
 
 use std::fs;
 use std::path::{Path, PathBuf};

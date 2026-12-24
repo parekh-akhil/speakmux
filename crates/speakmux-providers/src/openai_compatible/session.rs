@@ -71,8 +71,7 @@ impl OpenAiCompatible {
             return Err(refused(NO_PAUSES));
         }
         let mut url = self.realtime.clone();
-        url.query_pairs_mut()
-            .append_pair("intent", "transcription");
+        url.query_pairs_mut().append_pair("intent", "transcription");
         let (get, key) = socket::asking(self.context.http.get(url));
         let answer = self.open(get).await?;
         let (mut sender, mut receiver) = socket::opened(answer, &key).await?;

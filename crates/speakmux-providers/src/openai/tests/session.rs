@@ -92,11 +92,7 @@ async fn the_first_message_holds_the_settings_and_a_header_the_key() {
     assert!(!session.finds_pauses);
     let seen = server.seen();
     assert_eq!(seen.target, "/v1/realtime?intent=transcription");
-    assert!(
-        seen.header("authorization")
-            .unwrap()
-            .starts_with("Bearer ")
-    );
+    assert!(seen.header("authorization").unwrap().starts_with("Bearer "));
     assert_eq!(
         sent(&server),
         [json!({

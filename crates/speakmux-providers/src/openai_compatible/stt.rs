@@ -1,13 +1,14 @@
 //! Transcription through `POST <base URL>/audio/transcriptions`.
 
 use async_trait::async_trait;
+use reqwest::RequestBuilder;
 use reqwest::multipart::{Form, Part};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 use speakmux_core::speech::{
-    ErrorKind, KeyCheck, LiveRequest, LiveSession, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Tokens,
-    Transcript, Word,
+    ErrorKind, KeyCheck, LiveRequest, LiveSession, ProviderError, Segment, SttDetail, SttProvider,
+    SttRequest, Tokens, Transcript, TranscriptStream, Word,
 };
 
 use super::error::invalid_response;
@@ -152,14 +153,52 @@ impl SttProvider for OpenAiCompatible {
     /// string `text` field, and, when the request asked for segments or words, when the
     /// answer's language, duration, segments or words cannot be read.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
+        let detail = request.detail;
+        let post = self.post_clip(request, false)?;
+        let answer = self.send(post).await?;
+        transcript(&answer, detail)
+    }
+
+    /// Transcribes one clip, and gives the text as it is found from a vendor
+    /// that does ([`stt_stream`](super::stt_stream)). A request for timings
+    /// is answered whole: the events have no place for them.
+    ///
+    /// # Errors
+    ///
+    /// As [`transcribe`](SttProvider::transcribe).
+    async fn transcribe_stream(
+        &self,
+        request: SttRequest,
+    ) -> Result<TranscriptStream, ProviderError> {
+        if !self.options.streams_text || request.detail != SttDetail::Text {
+            return self.transcribe(request).await.map(TranscriptStream::from);
+        }
+        let post = self.post_clip(request, true)?;
+        self.open_transcript(post).await
+    }
+}
+
+impl OpenAiCompatible {
+    /// The call that sends the clip of `request`; `stream` to get events.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `UnsupportedCapability` error when the request needs
+    /// something the vendor lacks.
+    fn post_clip(
+        &self,
+        request: SttRequest,
+        stream: bool,
+    ) -> Result<RequestBuilder, ProviderError> {
         for capability in needed(&request) {
             self.options.require(capability)?;
         }
-        let detail = request.detail;
-        let form = form(request, self.options.language_as_list)?;
+        let mut form = form(request, self.options.language_as_list)?;
+        if stream {
+            form = form.text("stream", "true");
+        }
         let post = self.context.http.post(self.transcriptions.clone());
-        let answer = self.send(post.multipart(form)).await?;
-        transcript(&answer, detail)
+        Ok(post.multipart(form))
     }
 }
 
@@ -230,7 +269,7 @@ fn form(request: SttRequest, language_as_list: bool) -> Result<Form, ProviderErr
 /// one with [`part`], so that one of them in an unexpected shape does not
 /// have to cost the transcript. Anything that is not an object, a list that
 /// happens to start with a string for example, is not a transcript.
-fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, ProviderError> {
+pub(super) fn transcript(answer: &Answer, detail: SttDetail) -> Result<Transcript, ProviderError> {
     let not_a_transcript = || {
         invalid_response(
             answer.status,
