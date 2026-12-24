@@ -285,7 +285,7 @@ fn beside(config: &Path, end: &str) -> PathBuf {
 
 /// The address a program on this computer connects to for a gateway that
 /// listens on `address`: the loopback address when it listens on every one.
-fn reachable(address: SocketAddr) -> SocketAddr {
+pub fn reachable(address: SocketAddr) -> SocketAddr {
     let ip = match address.ip() {
         IpAddr::V4(ip) if ip.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
         IpAddr::V6(ip) if ip.is_unspecified() => Ipv6Addr::LOCALHOST.into(),

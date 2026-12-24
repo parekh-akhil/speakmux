@@ -38,7 +38,7 @@ pub fn run(config: &Path, print: bool) -> ExitCode {
 /// What to tell the user of `gateway` while no admin password is set: a new
 /// link to choose one, which ends any older one.
 pub async fn setup_link(gateway: &Gateway) -> Result<Option<String>, String> {
-    let answer = gateway.post(SETUP_LINK).await?;
+    let answer = gateway.post(SETUP_LINK, None).await?;
     Ok(answer["link"].as_str().map(|link| {
         format!(
             "No admin password is set yet. To choose one, open this link in a browser on this \

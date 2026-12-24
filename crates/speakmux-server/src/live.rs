@@ -32,11 +32,13 @@ use crate::{ConfigFile, ServeError};
 pub type ProviderHook = Arc<dyn Fn(Providers) -> Providers + Send + Sync>;
 
 /// What a reload needs besides the files: the environment that `env:NAME`
-/// is read from, and the hook of the providers.
+/// is read from, the hook of the providers, and whether it is for a command.
 #[derive(Clone)]
 pub(crate) struct Reload {
     pub env: Arc<dyn SecretSource + Send + Sync>,
     pub hook: Option<ProviderHook>,
+    /// As [`Checked::inside`](crate::Checked) says.
+    pub inside: bool,
 }
 
 /// The state that serves the requests, and how to build the next one.

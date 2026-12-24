@@ -8,7 +8,8 @@ use std::fmt;
 use super::{ConfigError, ConfigErrorKind};
 use crate::speech::Credential;
 
-const ENV_PREFIX: &str = "env:";
+/// The start of a reference to an environment variable.
+pub(super) const ENV_PREFIX: &str = "env:";
 const SECRET_PREFIX: &str = "secret:";
 
 /// Where the secret of a [`SecretRef`] is kept.

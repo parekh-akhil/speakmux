@@ -1393,6 +1393,31 @@
           },
           {
             "type": "object",
+            "description": "Moves a key from an environment variable to the secrets file: keeps it\nthere under the name of the variable, and writes `secret:NAME` in\nevery place that has `env:NAME`.",
+            "required": [
+              "name",
+              "value",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name of the variable."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "import_key"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "description": "The key. It is never sent back."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Sets or removes the name the page shows for a service.",
             "required": [
               "service",

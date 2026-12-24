@@ -105,6 +105,16 @@ pub enum ChangeBody {
         /// The key, `env:NAME` or `secret:NAME`.
         key: String,
     },
+    /// Moves a key from an environment variable to the secrets file: keeps it
+    /// there under the name of the variable, and writes `secret:NAME` in
+    /// every place that has `env:NAME`.
+    ImportKey {
+        /// The name of the variable.
+        name: String,
+        /// The key. It is never sent back.
+        #[schema(value_type = String)]
+        value: Hidden,
+    },
     /// Sets or removes the name the page shows for a service.
     ServiceDisplayName {
         /// The service.
@@ -251,6 +261,17 @@ pub enum ChangeBody {
         /// The rate, or none for the default.
         inr_per_usd: Option<f64>,
     },
+}
+
+/// A key in a request. Its `Debug` output does not show it.
+#[derive(Deserialize)]
+#[serde(transparent)]
+pub struct Hidden(String);
+
+impl std::fmt::Debug for Hidden {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("(hidden)")
+    }
 }
 
 /// The voice of a new alias for one target.
@@ -508,7 +529,7 @@ pub(crate) async fn save(
         .await?;
     }
     let kinds: Vec<&str> = changes.iter().map(Change::kind).collect();
-    tracing::info!(changes = ?kinds, version = %new_version, "settings saved from the web page and applied");
+    tracing::info!(changes = ?kinds, version = %new_version, "settings saved and applied");
     Ok(Json(Applied {
         version: new_version,
         restart_needed,
@@ -812,6 +833,18 @@ fn change_of(
     added: &mut Vec<(String, String)>,
     wrote_secrets: &mut bool,
 ) -> Result<Vec<Change>, AdminError> {
+    let mut keep = |secrets: &mut SecretsFile, name: &str, value: &str| {
+        let reference = secret_ref(name)?;
+        let value = checked_value(value)?;
+        if secrets.get(name).is_some_and(|kept| kept != value) {
+            return Err(AdminError::InvalidChange(format!(
+                "the secrets file already has a key `{name}`; choose another name"
+            )));
+        }
+        secrets.set(name, &value);
+        *wrote_secrets = true;
+        Ok(reference)
+    };
     let mut key_of = |service: &str, key: KeyBody| -> Result<SecretRef, AdminError> {
         let reference = match key {
             KeyBody::Env(name) => env_ref(&name)?,
@@ -824,18 +857,7 @@ fn change_of(
                 }
                 reference
             }
-            KeyBody::NewSecret { name, value } => {
-                let reference = secret_ref(&name)?;
-                let value = checked_value(&value)?;
-                if secrets.get(&name).is_some_and(|kept| kept != value) {
-                    return Err(AdminError::InvalidChange(format!(
-                        "the secrets file already has a key `{name}`; choose another name"
-                    )));
-                }
-                secrets.set(&name, &value);
-                *wrote_secrets = true;
-                reference
-            }
+            KeyBody::NewSecret { name, value } => keep(secrets, &name, &value)?,
         };
         added.push((reference.to_string(), service.to_owned()));
         Ok(reference)
@@ -866,6 +888,10 @@ fn change_of(
             service,
             key: reference(&key)?,
         },
+        ChangeBody::ImportKey { name, value } => {
+            keep(secrets, &name, &value.0)?;
+            Change::ImportKey { name }
+        }
         ChangeBody::ServiceDisplayName {
             service,
             display_name,

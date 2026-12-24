@@ -547,3 +547,21 @@ fn the_models_of_a_service_are_set_and_removed_and_its_comments_stay() {
         "there is no service `nobody`"
     );
 }
+
+#[test]
+fn a_key_of_a_variable_is_named_in_the_secrets_file_wherever_it_stands() {
+    let text = "[providers.a]\nkind = \"groq\"\ncredentials = [\"env:K\", \"env:K2\"] # mine\n\n\
+                [server.auth]\nkeys = [\n  \"env:K\", # app\n]\n\n\
+                [billing.openai]\nadmin_key = \"env:K\"\n";
+    let import = |name: &str| {
+        let name = name.to_owned();
+        apply(text, &[Change::ImportKey { name }])
+    };
+
+    assert_eq!(
+        import("K").unwrap(),
+        text.replace("\"env:K\"", "\"secret:K\"")
+    );
+    assert!(import("K3").is_err());
+    assert!(import("not a name").is_err());
+}

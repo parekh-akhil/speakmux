@@ -11,6 +11,7 @@ use std::fmt;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
 
 use super::SecretRef;
+use super::secret::ENV_PREFIX;
 
 #[path = "edit_voices.rs"]
 mod voices;
@@ -50,6 +51,13 @@ pub enum Change {
         service: String,
         /// The key.
         key: SecretRef,
+    },
+    /// Writes `secret:NAME` wherever the file names the environment variable
+    /// `env:NAME`: in the `credentials` of the services, the gateway keys and
+    /// the admin key of `[billing.openai]`.
+    ImportKey {
+        /// The name, of the variable and of the key in the secrets file.
+        name: String,
     },
     /// Sets or, with `None`, removes the `display_name` of a service.
     ServiceDisplayName {
@@ -251,6 +259,7 @@ impl Change {
             Self::RemoveService { .. } => "remove_service",
             Self::AddKey { .. } => "add_key",
             Self::RemoveKey { .. } => "remove_key",
+            Self::ImportKey { .. } => "import_key",
             Self::ServiceDisplayName { .. } => "service_display_name",
             Self::RouteDisplayName { .. } => "route_display_name",
             Self::MoveStep { .. } => "move_step",
@@ -349,6 +358,7 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             credentials.remove(place);
             Ok(())
         }
+        Change::ImportKey { name } => import_key(document, name),
         Change::ServiceDisplayName {
             service,
             display_name,
@@ -502,6 +512,58 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
         Change::Language { switch, on } => voices::language_switch(document, *switch, *on),
         Change::UsageRate { hundredths } => voices::usage_rate(document, *hundredths),
     }
+}
+
+/// Writes `secret:NAME` in every place that has `env:NAME`.
+fn import_key(document: &mut DocumentMut, name: &str) -> Result<(), EditError> {
+    let old = format!("{ENV_PREFIX}{name}");
+    let new = SecretRef::secret(name)
+        .ok_or_else(|| EditError::new("this is not the name of a variable"))?
+        .to_string();
+    let mut found = false;
+    let mut replace = |value: &mut Value| {
+        if value.as_str() == Some(&old) {
+            let decor = value.decor().clone();
+            *value = Value::from(new.as_str());
+            *value.decor_mut() = decor;
+            found = true;
+        }
+    };
+    let mut in_list = |item: Option<&mut Item>| {
+        let list = item.and_then(Item::as_array_mut);
+        list.into_iter()
+            .flat_map(Array::iter_mut)
+            .for_each(&mut replace);
+    };
+    if let Some(providers) = below(document.as_item_mut(), "providers") {
+        for (_, service) in providers.iter_mut() {
+            in_list(service.get_mut("credentials"));
+        }
+    }
+    if let Some(auth) = document
+        .get_mut("server")
+        .and_then(|server| server.get_mut("auth"))
+    {
+        in_list(auth.get_mut("keys"));
+    }
+    let admin_key = document
+        .get_mut("billing")
+        .and_then(|billing| billing.get_mut("openai")?.get_mut("admin_key"));
+    if let Some(admin_key) = admin_key.and_then(Item::as_value_mut) {
+        replace(admin_key);
+    }
+    if found {
+        Ok(())
+    } else {
+        Err(EditError::new(format!(
+            "the configuration does not name the variable `{name}`"
+        )))
+    }
+}
+
+/// The table `name` below `item`, however it is written.
+fn below<'a>(item: &'a mut Item, name: &str) -> Option<&'a mut dyn toml_edit::TableLike> {
+    item.get_mut(name)?.as_table_like_mut()
 }
 
 /// Writes `enabled = on` in `[server.auth]`, which is made when it is not

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::background::{AtSignIn, Manager, Service};
 use crate::gateway::{Gateway, NOT_RUNNING, cannot_look, unreachable};
-use crate::outcome::{run as run_command, say};
+use crate::outcome::{lasted, pretty, run as run_command, say};
 use crate::running::{RunNote, Seen, failure, look, now};
 
 /// The exit code when no gateway runs, as `systemctl status` has it.
@@ -48,7 +48,7 @@ pub fn run(config: &Path, as_json: bool) -> ExitCode {
             .map_err(|problem| format!("speakmux runs (process {}), but {problem}", note.pid))?;
         let found = Found {
             config,
-            url: gateway.url(),
+            url: gateway.url().to_owned(),
             note: &note,
             status: &status,
             services: &services,
@@ -230,22 +230,6 @@ impl Found<'_> {
             let _ = write!(text, "\n- {notice}");
         }
         text
-    }
-}
-
-fn pretty(value: &Value) -> String {
-    format!("{value:#}")
-}
-
-/// `seconds` in its two largest units, such as `2 h 5 min`.
-fn lasted(seconds: u64) -> String {
-    let (days, hours) = (seconds / 86_400, seconds / 3_600 % 24);
-    let (minutes, rest) = (seconds / 60 % 60, seconds % 60);
-    match (days, hours, minutes) {
-        (0, 0, 0) => format!("{rest} s"),
-        (0, 0, _) => format!("{minutes} min"),
-        (0, _, _) => format!("{hours} h {minutes} min"),
-        _ => format!("{days} d {hours} h"),
     }
 }
 

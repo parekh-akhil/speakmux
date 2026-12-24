@@ -14,6 +14,10 @@ restart.
 
 ### Added
 
+- `speakmux provider add`, `list`, `test`, `remove` and `import-keys`, and `speakmux key create`, `list`
+  and `remove`: providers and app keys from the terminal, with the gateway running or stopped. A key is
+  typed hidden, piped or read from a variable, never an argument, and is tested before it is saved. The
+  admin API has a new change, `import_key`. See `docs/commands.md`.
 - `speakmux start`, `speakmux restart`, `speakmux logs` and `speakmux autostart on` and `off`: the gateway
   in the background, on a systemd user service, a launchd agent or a hidden Windows process, with a log
   file for each day and a start at sign-in when you ask for it. A second program, `speakmuxw`, starts it
