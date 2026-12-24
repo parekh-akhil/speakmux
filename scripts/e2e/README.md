@@ -164,6 +164,30 @@ and the last sound came.
 | `gemini` | 5 | 1,418, 95 seconds of audio | $0.02, or the free tier |
 | `gnani` | 7 | 3,642 | ₹7 |
 
+## Live transcription
+
+`live.py` checks [live transcription](../../docs/api.md#get-v1realtime) with Deepgram, Gemini or Gnani.
+It needs the gateway started as for the checks above and `SPEAKMUX_E2E_GATEWAY_KEY`, and no package:
+
+```sh
+python scripts/e2e/live.py --provider deepgram
+python scripts/e2e/live.py --provider gemini
+python scripts/e2e/live.py --provider gnani
+```
+
+It sends clips at the speed of speech and prints when the first words came:
+
+- a model that does not exist, which reaches no provider;
+- an app that goes away after one second of speech;
+- the English weather clip, with its phrase ended by the app; from Deepgram and Gemini words must come
+  before they are settled;
+- the Hindi clip with and without its language, and the Gujarati clip with it;
+- two English clips with a pause after each, which the silences end;
+- the fallback of a chain whose first target has a key the provider rejects.
+
+`--words` prints the transcripts too. One run opens 7 sessions with your key and one with the rejected
+one, and sends about 40 seconds of audio, which costs less than one cent. It takes about a minute.
+
 ## Notes on the SDK
 
 The SDK has no `language` field for speech: the Groq run sends it with
