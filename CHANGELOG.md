@@ -14,6 +14,11 @@ restart.
 
 ### Added
 
+- The feature `local-speech`, which links the speech library sherpa-onnx into the program, and
+  `cargo xtask local-engine`, which fetches the library and compares its checksum. No provider uses it
+  yet. `speakmux --version` says whether a build has it. On Windows the program now needs no Visual C++
+  runtime.
+- Decision record 0016: speech models on this computer. It is accepted.
 - Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
   OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
   said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.

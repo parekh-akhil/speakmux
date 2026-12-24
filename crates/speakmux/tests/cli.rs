@@ -10,8 +10,12 @@ fn version_flag_prints_name_and_version() {
         .expect("binary runs");
     assert!(out.status.success());
     let text = String::from_utf8(out.stdout).expect("utf-8");
-    assert_eq!(
-        text.trim(),
-        format!("speakmux {}", env!("CARGO_PKG_VERSION"))
-    );
+    let (first, second) = text.trim().split_once('\n').expect("two lines");
+    assert_eq!(first, format!("speakmux {}", env!("CARGO_PKG_VERSION")));
+    let local = if cfg!(feature = "local-speech") {
+        "local speech: sherpa-onnx "
+    } else {
+        "local speech: not in this build"
+    };
+    assert!(second.starts_with(local), "{second}");
 }

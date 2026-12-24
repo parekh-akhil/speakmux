@@ -26,6 +26,7 @@ mod web;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::OnceLock;
 
 use clap::{Args, Parser, Subcommand};
 
@@ -34,6 +35,7 @@ use clap::{Args, Parser, Subcommand};
 #[command(
     name = "speakmux",
     version,
+    long_version = long_version(),
     after_help = "Examples:\n  \
         speakmux setup            Set it up, step by step\n  \
         speakmux start            Run the gateway in the background\n  \
@@ -44,6 +46,24 @@ use clap::{Args, Parser, Subcommand};
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
+}
+
+/// What `speakmux --version` prints: the version, and the speech library that
+/// runs models on this computer, which not every build has.
+fn long_version() -> &'static str {
+    static TEXT: OnceLock<String> = OnceLock::new();
+    TEXT.get_or_init(|| {
+        let local = speakmux_local::library().map_or_else(
+            || "not in this build".to_owned(),
+            |library| {
+                format!(
+                    "sherpa-onnx {}, ONNX Runtime {}",
+                    library.sherpa_onnx, library.onnx_runtime
+                )
+            },
+        );
+        format!("{}\nlocal speech: {local}", env!("CARGO_PKG_VERSION"))
+    })
 }
 
 /// Which settings file a command reads.

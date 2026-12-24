@@ -1,6 +1,6 @@
 # speakmux Milestone 7 (Local Engines and Model Downloads) Implementation Plan
 
-Status: proposed, 2026-12-25. Nothing is built. The choices marked **(owner)** wait for an answer.
+Status: accepted, 2026-12-25. The owner took every suggested answer.
 
 **Goal:** speech to text and text to speech on the owner's own computer, with no provider account, no key
 and no network once the models are downloaded. A local model is one more target: a route can start with it
@@ -83,7 +83,8 @@ What this changes in the design:
   (`+crt-static`). It then needs no Visual C++ package on the user's computer.
 - The crate's build script downloads the library and **does not check it**. We give it a copy that we
   checked.
-- A damaged or missing model file gives an error and does not end the program.
+- A damaged or missing model file gives an error in some cases. In others the library ends the program;
+  see "Outcome".
 
 ## Decisions
 
@@ -226,6 +227,21 @@ settings, and Part 5 the Services page; whoever merges second settles those.
 - Whether Whisper's sentence timings are good enough for `verbose_json`; if not, it is refused.
 - What the per-language Gujarati and Hindi packs of AI4Bharat's IndicConformer give (137 MB, MIT). They are
   on Hugging Face only, which could not be reached from the workspace. They could replace `omnilingual-300m`.
+
+## Outcome: what differs from the plan
+
+Part 1:
+
+- **The library can end the program it is in.** A damaged list of tokens or settings file does it, and so
+  did a clip of a tenth of a second given in two pieces. A gateway must not stop because of one request,
+  so from Part 3 on it runs the models in a process of its own, a hidden command of the same program. When
+  that process ends, the one request fails, the route goes on, and the next request starts it again.
+  Letting a model go after ten minutes is then the end of that process, which gives back all its memory.
+- `cargo xtask local-engine` compares the checksum each time it runs, not each time the project is built.
+- A third permissive licence, `MIT-0`, is needed, and each of the three is allowed for one package only.
+- `speakmux --version` has a second line that says which speech library the build has.
+- A transcript that reaches the token limit is an error, so that a route moves on when a model repeats
+  itself, as Whisper does with Gujarati.
 
 ## Pages
 

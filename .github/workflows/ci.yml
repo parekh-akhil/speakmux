@@ -34,6 +34,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
+      # The speech library that `--all-features` links, with its checksum.
+      - run: cargo --locked xtask local-engine
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
@@ -59,6 +61,9 @@ jobs:
         with:
           toolchain: "1.100"
       - uses: Swatinem/rust-cache@v2
+      - run: cargo --locked xtask local-engine
+        env:
+          RUSTUP_TOOLCHAIN: "1.100"
       - run: cargo check --workspace --all-features --locked
         env:
           RUSTUP_TOOLCHAIN: "1.100"
@@ -95,7 +100,13 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --workspace --release --locked
+      - run: cargo --locked xtask local-engine
+      # As a release is built, with the speech library in it. The build
+      # without it is tested in rust-checks.
+      - run: cargo build --workspace --release --locked --features speakmux/local-speech
+      - name: The program starts and has the speech library
+        shell: bash
+        run: ./target/release/speakmux --version | tee /dev/stderr | grep "sherpa-onnx"
       - run: cargo test --workspace --all-features --locked
 
   web:

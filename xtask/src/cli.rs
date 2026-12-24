@@ -35,6 +35,8 @@ pub enum Command {
     },
     /// Build the web page into web/dist, for the gateway to embed (needs Node.js and npm).
     Web,
+    /// Fetch the speech library for this computer and check it, for `--features local-speech`.
+    LocalEngine,
     /// Write web/src/api/openapi.json, the description of the admin API.
     GenApi {
         /// Fail instead of writing when the file is not up to date.
@@ -89,6 +91,12 @@ where
         Command::CheckManifests => check_manifests(repo_root, out, load_tests),
         Command::GenProviders { check } => gen_providers(repo_root, check, out, err),
         Command::GenApi { check } => gen_api(repo_root, check, err),
+        Command::LocalEngine => crate::local_engine::fetch(repo_root, out)
+            .map(|()| true)
+            .or_else(|error| {
+                writeln!(err, "{error}")?;
+                Ok(false)
+            }),
         Command::Web => crate::web::build(repo_root, out, err).or_else(|error| {
             writeln!(err, "npm could not be started: {error}")?;
             Ok(false)

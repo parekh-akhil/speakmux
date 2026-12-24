@@ -13,6 +13,14 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
+reqwest.workspace = true
+sha2.workspace = true
 speakmux-core = { path = "../crates/speakmux-core" }
 speakmux-server = { path = "../crates/speakmux-server" }
 thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "time"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+wiremock.workspace = true

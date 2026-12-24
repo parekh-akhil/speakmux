@@ -61,6 +61,7 @@ cargo build --workspace
 | `cargo xtask check-manifests` | Checks every provider manifest, and the tests, recordings and pages that back its capabilities, against the repository rules. It asks Cargo for the list of compiled tests in `speakmux-providers`. Prints `N manifests ok` on success. |
 | `cargo xtask gen-providers` | Writes `PROVIDERS.md` from the provider manifests. |
 | `cargo xtask gen-providers --check` | Fails if `PROVIDERS.md` is out of date. Writes nothing. |
+| `cargo xtask local-engine` | Fetches the speech library for your computer (25 MB, on Windows 130 MB) into `.local-engine/` and compares its checksum. `--all-features` and `--features local-speech` need it. |
 
 Each command works on this repository by default. Add `--repo-root <path>` to run
 it on another checkout, for example `cargo xtask check-manifests --repo-root ../other`.
@@ -91,6 +92,7 @@ holds a change to. Continuous integration (CI) runs the same list on every pull
 request, so a change that passes here should pass there.
 
 ```sh
+cargo xtask local-engine
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -123,8 +125,9 @@ If you did not touch `web/`, you can skip the second list. If `cargo fmt` or
 commit the result.
 
 Clippy and the tests run twice, with `--all-features` and without. The test
-kit for providers is behind the `testkit` feature of `speakmux-core`: with the
-flag every command builds it, and without the flag the workspace is checked
+kit for providers is behind the `testkit` feature of `speakmux-core`, and the
+speech library behind `local-speech` of `speakmux`: with the
+flag every command builds them, and without the flag the workspace is checked
 with the features each crate asks for. `cargo check -p speakmux-core --locked`
 builds the core crate on its own with its default features.
 
@@ -233,9 +236,15 @@ Dependencies:
 
 - Every dependency must have a permissive licence. `cargo deny check` allows
   only MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib and
-  MPL-2.0. Do not add a GPL dependency.
+  MPL-2.0, and one more each for three packages that `deny.toml` names. Do not add a GPL
+  dependency.
 - Dependencies must come from crates.io. Git and other registries are refused
-  (see `deny.toml`).
+  (see `deny.toml`). There is one exception, the ready-made speech library of
+  sherpa-onnx, whose version and checksums are in `xtask/src/local_engine.rs`
+  ([decision record 0016](docs/adr/0016-local-engines.md)). To move to another
+  version, change the version in `Cargo.toml` and the names and checksums there,
+  from `checksum.txt` of its release, and run the live tests of
+  `crates/speakmux-local`.
 
 TypeScript:
 
