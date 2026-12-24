@@ -110,7 +110,7 @@ fn without_config_the_file_is_config_toml_in_the_home_folder() {
     assert_eq!(
         nowhere.errors(),
         [format!(
-            "{}: no such file; `speakmux provider add` makes it, and `--config <PATH>` names \
+            "{}: no such file; `speakmux setup` makes it, and `--config <PATH>` names \
              another file",
             file.display()
         )]

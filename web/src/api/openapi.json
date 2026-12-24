@@ -1445,6 +1445,39 @@
           },
           {
             "type": "object",
+            "description": "Adds a route with one step, which tries its targets in order.",
+            "required": [
+              "name",
+              "side",
+              "targets",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Its name, which a request names as its model: letters, digits,\n`_` and `-`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_route"
+                ]
+              },
+              "side": {
+                "$ref": "#/components/schemas/SideName",
+                "description": "`stt` or `tts`."
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Its targets, each `service/model`, at least one."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Sets or removes the name the page shows for a route.",
             "required": [
               "route",

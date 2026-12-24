@@ -3,7 +3,6 @@
 //! The settings file calls a provider entry by its name, such as `groq`; the
 //! web page and the admin API call it a service.
 
-use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -11,8 +10,9 @@ use serde_json::{Value, json};
 use speakmux_core::config::{ConfigFiles, SecretsFile, is_entry_name, load};
 use speakmux_providers::registry;
 
+use crate::check_config::read;
 use crate::gateway::Gateway;
-use crate::outcome::{ago, failed, pretty, run as run_command, say};
+use crate::outcome::{ago, pretty, run as run_command, say};
 use crate::{ask, home};
 
 /// What a server that needs no key is given: an entry needs one, and such a
@@ -21,6 +21,7 @@ const NO_KEY: &str = "not-needed";
 
 /// Where a key comes from. Never an argument: other users of a computer can
 /// read what a program is started with, and a shell keeps it.
+#[derive(Clone)]
 pub enum KeyFrom {
     /// Typed, and not shown.
     Asked,
@@ -65,7 +66,7 @@ pub fn add(config: &Path, given: Given) -> ExitCode {
             Value::Null
         };
         let new = asked(given, &there)?;
-        home::make(config)?;
+        home::make(config, home::PORT)?;
         let gateway = Gateway::open(config).await?;
         let mut text = save(&gateway, config, &new).await?;
         if !gateway.runs() {
@@ -598,21 +599,43 @@ fn routes_with(routes: &Value, name: &str) -> Vec<String> {
 /// variables into the secrets file, and names them there, after a question
 /// unless `sure`.
 pub fn import_keys(config: &Path, sure: bool) -> ExitCode {
-    let shown = config.display().to_string();
-    let text = match crate::check_config::read(config, &shown) {
-        Ok(text) => text,
-        Err(problems) => return failed(&problems.join("\n")),
-    };
-    let settings = match load(&text, &shown) {
-        Ok(settings) => settings,
-        Err(errors) => {
-            let mut out = std::io::stderr().lock();
-            for error in errors.into_iter() {
-                let _ = writeln!(out, "{error}");
+    run_command(async {
+        say(&match import(config, sure).await? {
+            Imported::NoneNamed => {
+                "The settings name no environment variable, so there is nothing to copy.".to_owned()
             }
-            return ExitCode::FAILURE;
-        }
-    };
+            Imported::Declined => "Nothing was changed.".to_owned(),
+            Imported::Copied(names) => format!(
+                "Copied {names}. The gateway can now run in the background: `speakmux start`."
+            ),
+        });
+        Ok(ExitCode::SUCCESS)
+    })
+}
+
+/// What came of [`import`].
+pub enum Imported {
+    /// The settings name no environment variable.
+    NoneNamed,
+    /// The answer was no.
+    Declined,
+    /// The variables with these names were copied.
+    Copied(String),
+}
+
+/// [`import_keys`], without the output.
+///
+/// # Errors
+///
+/// The one problem: a variable is not set in this terminal, for example.
+/// Nothing is copied then.
+pub async fn import(config: &Path, sure: bool) -> Result<Imported, String> {
+    let shown = config.display().to_string();
+    let text = read(config, &shown).map_err(|problems| problems.join("\n"))?;
+    let settings = load(&text, &shown).map_err(|errors| {
+        let lines: Vec<String> = errors.into_iter().map(|error| error.to_string()).collect();
+        lines.join("\n")
+    })?;
     let mut there = Vec::new();
     let mut missing = Vec::new();
     for name in settings.environment_variables() {
@@ -621,38 +644,29 @@ pub fn import_keys(config: &Path, sure: bool) -> ExitCode {
             _ => missing.push(name),
         }
     }
-    run_command(async {
-        if there.is_empty() && missing.is_empty() {
-            say("The settings name no environment variable, so there is nothing to copy.");
-            return Ok(ExitCode::SUCCESS);
-        }
-        if !missing.is_empty() {
-            return Err(format!(
-                "these variables are not set in this terminal, so nothing was copied: {}. Set \
-                 them and run the command again.",
-                missing.join(", ")
-            ));
-        }
-        let names: Vec<&str> = there.iter().map(|(name, _)| *name).collect();
-        let question = format!(
-            "Copy {} from this terminal into `secrets.toml`, and use them from there?",
-            names.join(", ")
-        );
-        if !sure && !ask::yes(&question, true, "`--yes`")? {
-            say("Nothing was changed.");
-            return Ok(ExitCode::SUCCESS);
-        }
-        let changes: Vec<Value> = there
-            .iter()
-            .map(|(name, value)| json!({ "op": "import_key", "name": name, "value": value }))
-            .collect();
-        Gateway::open(config).await?.change(&changes).await?;
-        say(&format!(
-            "Copied {}. The gateway can now run in the background: `speakmux start`.",
-            names.join(", ")
+    if !missing.is_empty() {
+        return Err(format!(
+            "the settings name environment variables that are not set in this terminal, so \
+             nothing was copied: {}. Set them and run the command again.",
+            missing.join(", ")
         ));
-        Ok(ExitCode::SUCCESS)
-    })
+    }
+    if there.is_empty() {
+        return Ok(Imported::NoneNamed);
+    }
+    let names: Vec<&str> = there.iter().map(|(name, _)| *name).collect();
+    let names = names.join(", ");
+    let question =
+        format!("Copy {names} from this terminal into `secrets.toml`, and use them from there?");
+    if !sure && !ask::yes(&question, true, "`--yes`")? {
+        return Ok(Imported::Declined);
+    }
+    let changes: Vec<Value> = there
+        .iter()
+        .map(|(name, value)| json!({ "op": "import_key", "name": name, "value": value }))
+        .collect();
+    Gateway::open(config).await?.change(&changes).await?;
+    Ok(Imported::Copied(names))
 }
 
 #[cfg(test)]

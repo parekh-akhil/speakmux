@@ -37,8 +37,18 @@ pub type ProviderHook = Arc<dyn Fn(Providers) -> Providers + Send + Sync>;
 pub(crate) struct Reload {
     pub env: Arc<dyn SecretSource + Send + Sync>,
     pub hook: Option<ProviderHook>,
-    /// As [`Checked::inside`](crate::Checked) says.
-    pub inside: bool,
+    /// What a command that answers itself leaves out.
+    pub left_out: LeftOut,
+}
+
+/// What a state does without, for a command that answers itself
+/// ([`Inside`](crate::Inside)). A gateway leaves nothing out.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct LeftOut {
+    /// No usage is logged, and no bill is read.
+    pub usage: bool,
+    /// No provider is asked for its voices.
+    pub voices: bool,
 }
 
 /// The state that serves the requests, and how to build the next one.

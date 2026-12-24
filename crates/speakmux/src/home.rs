@@ -34,23 +34,26 @@ pub fn settings(given: Option<PathBuf>) -> Result<PathBuf, String> {
     }
 }
 
-/// What a new settings file holds.
+/// The port of a new gateway.
+pub const PORT: u16 = 8080;
+
+/// What a new settings file holds, before the port and a line end.
 const NEW: &str = "\
 # The settings of speakmux. The web page and commands such as `speakmux provider
 # add` change this file, and so may you: `speakmux restart` uses what you changed.
 # Every setting: https://github.com/parekh-akhil/speakmux/blob/main/docs/configuration.md
 
 [server]
-listen = \"127.0.0.1:8080\"
-";
+listen = \"127.0.0.1:";
 
 /// Makes the settings file at `path`, and its folder, when there is none.
-/// The folder is for its owner only on Unix. Whether it was made.
+/// The folder is for its owner only on Unix. Its gateway will listen on
+/// `port`. Whether it was made.
 ///
 /// # Errors
 ///
 /// The one problem that it could not be made.
-pub fn make(path: &Path) -> Result<bool, String> {
+pub fn make(path: &Path, port: u16) -> Result<bool, String> {
     if path.exists() {
         return Ok(false);
     }
@@ -63,7 +66,7 @@ pub fn make(path: &Path) -> Result<bool, String> {
             std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
             builder.create(folder)?;
         }
-        std::fs::write(path, NEW)
+        std::fs::write(path, format!("{NEW}{port}\"\n"))
     };
     make().map_err(|error| format!("{}: could not be made: {error}", path.display()))?;
     Ok(true)
@@ -77,7 +80,7 @@ pub fn missing(path: &Path) -> &'static str {
     } else if Path::new(FILE).is_file() {
         "this folder has a `config.toml`: add `--config config.toml` to use it"
     } else {
-        "`speakmux provider add` makes it, and `--config <PATH>` names another file"
+        "`speakmux setup` makes it, and `--config <PATH>` names another file"
     }
 }
 

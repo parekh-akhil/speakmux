@@ -133,24 +133,31 @@ fn only_the_file(config: &Config, file: &str) -> Result<(), String> {
     ))
 }
 
-/// Starts a gateway and waits until it answers.
-async fn start(config: &Path, ready: Ready) -> Result<ExitCode, String> {
+/// Starts the gateway of `ready` in the background and waits until it
+/// answers. `None` when it needs longer than [`ANSWERS`].
+///
+/// # Errors
+///
+/// Every problem that kept it from starting, one per line.
+pub async fn launch(config: &Path, ready: &Ready) -> Result<Option<Gateway>, String> {
     forget_failure(config);
-    let manager = Manager::found();
-    manager.start(&ready.service, ready.grace)?;
-    let note = started(config).await?;
-    let Some(reach) = note.reach else {
+    Manager::found().start(&ready.service, ready.grace)?;
+    started(config).await?.reach.map(Gateway::at).transpose()
+}
+
+/// Starts a gateway and says where it is.
+async fn start(config: &Path, ready: Ready) -> Result<ExitCode, String> {
+    let Some(gateway) = launch(config, &ready).await? else {
         say("speakmux is still starting; `speakmux status` says when it answers.");
         return Ok(ExitCode::SUCCESS);
     };
-    let gateway = Gateway::at(reach)?;
     let url = gateway.url();
     say(&format!(
         "speakmux is running in the background at {url}\n  \
          Base URL   {url}/v1\n  \
          Web page   {url}/"
     ));
-    if let Some(warning) = manager.ends_with_the_session() {
+    if let Some(warning) = Manager::found().ends_with_the_session() {
         say(warning);
     }
     if let Some(link) = web::setup_link(&gateway).await? {

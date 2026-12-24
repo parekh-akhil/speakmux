@@ -51,13 +51,9 @@ fn the_word_help_after_a_command_asks_for_its_help() {
     ] {
         assert_eq!(read(line), Err(ExitCode::SUCCESS), "{line}");
     }
-    for line in [
-        "speakmux",
-        "speakmux admin",
-        "speakmux statsu",
-        "speakmux stop now",
-    ] {
+    for line in ["speakmux admin", "speakmux statsu", "speakmux stop now"] {
         assert_eq!(read(line), Err(ExitCode::from(2)), "{line}");
     }
     assert_eq!(read("speakmux stop --force"), Ok(()));
+    assert_eq!(read("speakmux"), Ok(()));
 }

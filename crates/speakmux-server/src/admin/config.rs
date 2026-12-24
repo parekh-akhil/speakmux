@@ -122,6 +122,16 @@ pub enum ChangeBody {
         /// The name, or none to remove it.
         display_name: Option<String>,
     },
+    /// Adds a route with one step, which tries its targets in order.
+    AddRoute {
+        /// Its name, which a request names as its model: letters, digits,
+        /// `_` and `-`.
+        name: String,
+        /// `stt` or `tts`.
+        side: SideName,
+        /// Its targets, each `service/model`, at least one.
+        targets: Vec<String>,
+    },
     /// Sets or removes the name the page shows for a route.
     RouteDisplayName {
         /// The route.
@@ -301,6 +311,15 @@ pub enum SideName {
     Stt,
     /// Text to speech.
     Tts,
+}
+
+impl From<SideName> for ChainKind {
+    fn from(side: SideName) -> Self {
+        match side {
+            SideName::Stt => Self::Stt,
+            SideName::Tts => Self::Tts,
+        }
+    }
 }
 
 /// A switch of a route.
@@ -899,6 +918,15 @@ fn change_of(
             service,
             display_name,
         },
+        ChangeBody::AddRoute {
+            name,
+            side,
+            targets,
+        } => Change::AddRoute {
+            name,
+            kind: side.into(),
+            targets,
+        },
         ChangeBody::RouteDisplayName {
             route,
             display_name,
@@ -944,10 +972,7 @@ fn change_of(
             models,
         } => Change::ServiceModels {
             service,
-            side: match side {
-                SideName::Stt => ChainKind::Stt,
-                SideName::Tts => ChainKind::Tts,
-            },
+            side: side.into(),
             models,
         },
         ChangeBody::Switch { route, switch, on } => Change::Switch {

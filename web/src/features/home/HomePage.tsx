@@ -41,7 +41,7 @@ export function HomePage() {
     <>
       <PageHeader area="home" icon={<House className="size-7" />} title={title}>
         {health.data === false ? (
-          <Trans>Start it again with speakmux serve, then reload this page.</Trans>
+          <Trans>Start it again with speakmux start, then reload this page.</Trans>
         ) : (
           <Trans>
             Apps can send it text to speak and recordings to write down. Try it here first.

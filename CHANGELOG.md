@@ -14,6 +14,10 @@ restart.
 
 ### Added
 
+- `speakmux setup`: a guided first use, from a provider's key to a running gateway with the routes
+  `default-stt` and `default-tts` and a key for your app; `--yes` does it from a script. `speakmux` alone
+  says what to do next. The README's quick start is now built on it. The admin API has a new change,
+  `add_route`. See `docs/commands.md`.
 - `speakmux provider add`, `list`, `test`, `remove` and `import-keys`, and `speakmux key create`, `list`
   and `remove`: providers and app keys from the terminal, with the gateway running or stopped. A key is
   typed hidden, piped or read from a variable, never an argument, and is tested before it is saved. The
