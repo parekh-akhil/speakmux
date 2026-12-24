@@ -8,6 +8,10 @@ speakmux is a self-hosted, open-source AI gateway for voice AI: it puts many spe
 text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Switch provider by
 changing configuration, not code.
 
+<p align="center">
+  <img src=".github/demo.gif" width="800" alt="Demo of the Listen page with test providers: a sample clip is picked, the first provider is out of quota, the second one answers, and the text appears">
+</p>
+
 > **Status: early development.** The gateway runs from source and routes requests to
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
 > [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
