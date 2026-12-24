@@ -14,6 +14,11 @@ restart.
 
 ### Added
 
+- `speakmux start`, `speakmux restart`, `speakmux logs` and `speakmux autostart on` and `off`: the gateway
+  in the background, on a systemd user service, a launchd agent or a hidden Windows process, with a log
+  file for each day and a start at sign-in when you ask for it. A second program, `speakmuxw`, starts it
+  at sign-in on Windows without a window. Settings that name environment variables are refused there. See
+  `docs/commands.md`.
 - `speakmux status`, `speakmux stop` and `speakmux web`: whether the gateway runs, where and whether
   anything is wrong; an orderly stop from any terminal, or an immediate one with `--force`; and the web
   page, or a new setup link while no password is set. See `docs/commands.md`.

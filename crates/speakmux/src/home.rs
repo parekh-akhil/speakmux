@@ -49,6 +49,12 @@ fn of_home() -> Option<PathBuf> {
     folder(std::env::var_os(HOME_VARIABLE), std::env::home_dir()).map(|folder| folder.join(FILE))
 }
 
+/// The settings file in the user's own folder, whatever [`HOME_VARIABLE`]
+/// says.
+pub fn usual() -> Option<PathBuf> {
+    folder(None, std::env::home_dir()).map(|folder| folder.join(FILE))
+}
+
 /// The home folder, from the value of [`HOME_VARIABLE`] and the user's own
 /// folder. A variable set to nothing counts as not set.
 fn folder(variable: Option<OsString>, user: Option<PathBuf>) -> Option<PathBuf> {

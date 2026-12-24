@@ -6,6 +6,10 @@ all work. After a command that is wrong or unfinished, the help of that command 
 
 | Command | What it does |
 | --- | --- |
+| `speakmux start` | Starts the gateway in the background |
+| `speakmux restart` | Checks the settings, then stops it and starts it again |
+| `speakmux autostart on`, `off` | Starts it when you sign in, or no longer |
+| `speakmux logs` | Shows the log of the gateway in the background |
 | `speakmux serve` | Runs the gateway in this terminal, until Ctrl+C |
 | `speakmux status` | Says whether it runs, where, and whether anything is wrong |
 | `speakmux stop` | Stops it, also when it runs in another terminal |
@@ -14,11 +18,12 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux admin reset-password` | Sets a new admin password for the web page, read from standard input |
 | `speakmux help` | Lists the commands, or shows the help of one: `speakmux help stop` |
 
-Running in the background, starting at sign-in, and adding providers from the terminal are planned:
-see the [plan](plans/2026-12-24-m6e-command-line.md).
+Adding providers from the terminal and a guided setup are planned: see the [plan](plans/2026-12-24-m6e-command-line.md).
 
 From a copy of the repository, write `cargo run -p speakmux --` in place of `speakmux`, or install the
-program once with `cargo install --path crates/speakmux --locked`.
+program once with `cargo install --path crates/speakmux --locked`. Install it before you use `start` on
+Windows: a program that runs cannot be built again there, so a gateway started with `cargo run` stops the
+next build.
 
 ## Which settings file
 
@@ -36,16 +41,71 @@ says so.
 A gateway and the commands that look for it must name the same file: after
 `speakmux serve --config config.toml`, it is `speakmux status --config config.toml`.
 
+## `speakmux start`
+
+Starts the gateway in the background and waits until it answers. You can close the terminal. It checks the
+settings first and prints every problem as `serve` does, with exit code 1. While no admin password is set,
+it prints a link to choose one.
+
+**Keys must be in `secrets.toml`.** A gateway in the background does not have the environment variables of
+your terminal, so settings with `env:NAME` are refused, and the message lists the names. Save each value in
+[`secrets.toml`](configuration.md#the-secrets-file) and write `secret:NAME`.
+
+| | Windows | macOS | Linux with systemd | Linux without it |
+| --- | --- | --- | --- | --- |
+| It runs as | A hidden process of yours | A launchd agent of yours | A systemd user service of yours | A process of yours |
+| After a crash | It stays stopped | It is started again | It is started again | It stays stopped |
+| When you sign out | It ends | It ends | It ends, unless lingering is on | It goes on, as a rule |
+| At sign-in | Offered | Offered | Offered | Not offered |
+
+None of them needs an administrator.
+
+On a Linux server, services of a user end when the user signs out. `loginctl enable-linger` keeps them
+running, and starts the enabled ones with the computer. speakmux names the command where it matters and
+does not run it.
+
+`SPEAKMUX_SERVICE=none` keeps speakmux away from systemd and launchd: `start` then makes a plain process.
+In a container, use `speakmux serve`.
+
+For a service of the whole computer, write a systemd unit of your own that runs `speakmux serve --config
+/etc/speakmux/config.toml` as a user of its own. `SIGTERM` stops it in order, and an `EnvironmentFile`
+gives it variables for `env:NAME`.
+
+## `speakmux restart`
+
+For a change made by hand to the settings, or a new version of speakmux. A mistake in the settings is
+printed and the running gateway is left alone. So is one that runs in a terminal with `serve`. When none
+runs, it is started.
+
+## `speakmux autostart on` and `off`
+
+`on` starts the gateway each time you sign in; `off` ends that. Neither starts or stops one now. `status`
+says which it is. Each `start` writes the path of the program again, so after you have moved speakmux, run
+`start` once.
+
+On Windows it is an entry in your own list of startup apps, which Task Manager shows too. A second program
+next to `speakmux.exe`, `speakmuxw.exe`, starts the gateway there without a window. `cargo install` puts
+both in place.
+
+## `speakmux logs`
+
+Prints the last 100 lines; `--lines N` prints another number, and `--follow` goes on until Ctrl+C. The log
+has a line for each request and every warning, and no key and no setup link.
+
+There is a file for each day, by the date in UTC, in the folder `logs` next to the settings file, such as
+`logs/config.toml.2026-12-24.log`. The last 7 are kept. `serve` logs in its own terminal instead.
+
 ## `speakmux status`
 
 ```text
 speakmux is running at http://127.0.0.1:8080
   Base URL   http://127.0.0.1:8080/v1
   Web page   http://127.0.0.1:8080/
-  Running    for 2 h 5 min, version 0.0.0, process 11589
+  Running    for 2 h 5 min in the background, version 0.0.0, process 11589
   Providers  deepgram, groq
   Routes     2
   Settings   /home/you/.speakmux/config.toml
+  Sign-in    does not start when you sign in
 ```
 
 Below that comes a line for everything that waits for you: a problem in the settings file, a change made
@@ -55,7 +115,7 @@ provider. `--json` prints the same for a script.
 | Exit code | Meaning |
 | --- | --- |
 | 0 | It runs, or is starting |
-| 3 | It does not run. When the last one crashed or was cut off, `status` says so |
+| 3 | It does not run. When the last one crashed, was cut off or could not start, `status` says so |
 | 1 | That could not be found out |
 
 ## `speakmux stop`
@@ -75,13 +135,14 @@ before it stops working.
 
 ## How the commands find the gateway
 
-Two files stand next to the settings file while the gateway runs, here for `config.toml`:
+These files stand next to the settings file while the gateway runs, here for `config.toml`:
 
 - `config.toml.lock`, which the gateway holds locked. The operating system lets go of the lock when the
   process ends, however it ends. The file stays behind, empty.
 - `config.toml.run.json`, with the address, the process and a key made for this run. On Linux and macOS
   only you can read it. On Windows it has the access of its folder, as the secrets file has, so keep the
   settings in your own folder. An orderly stop removes it.
+- `config.toml.failed.txt`, only after a gateway in the background could not start, with the reason.
 
 A second gateway with the same settings file is refused. The key opens the admin API from this computer
 only, and nothing under `/v1`. Whoever can read it can read the secrets file next to it too, so do not

@@ -1,14 +1,19 @@
 //! The `speakmux` command line.
 
 mod admin;
+mod autostart;
+mod background;
 mod check_config;
 mod gateway;
 mod help;
 mod home;
+mod log;
+mod logs;
 mod outcome;
 mod report;
 mod running;
 mod serve;
+mod start;
 mod status;
 mod stop;
 mod store;
@@ -27,7 +32,7 @@ use clap::{Args, Parser, Subcommand};
     subcommand_required = true,
     arg_required_else_help = true,
     after_help = "Examples:\n  \
-        speakmux serve            Run the gateway in this terminal\n  \
+        speakmux start            Run the gateway in the background\n  \
         speakmux status           See whether it runs, and where\n  \
         speakmux web              Open its web page\n  \
         speakmux help status      Read about one command"
@@ -89,6 +94,65 @@ enum Command {
         #[command(flatten)]
         settings: Settings,
     },
+    /// Start the gateway in the background
+    ///
+    /// The settings file is checked first, and every problem is printed as
+    /// `serve` prints it, with exit code 1. The command ends when the gateway
+    /// answers; the gateway goes on when this terminal is closed. It logs to
+    /// files, which `speakmux logs` shows. While no admin password is set,
+    /// the command prints a link to choose one.
+    ///
+    /// Keys that the settings take from environment variables (`env:NAME`)
+    /// are refused: a gateway in the background does not have the variables
+    /// of this terminal. Keep them in `secrets.toml` instead.
+    ///
+    /// On Linux it is a systemd service of yours and on macOS a launchd
+    /// agent, and both start it again after a crash. On Windows it is a
+    /// hidden process, which runs until you stop it or sign out.
+    #[command(after_help = "Examples:\n  \
+        speakmux start\n  \
+        speakmux start --config config.toml")]
+    Start {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Stop the gateway and start it again in the background
+    ///
+    /// The settings file is checked first: a gateway that works is not
+    /// stopped for a file with a mistake. One that does not run is started.
+    /// One that runs in a terminal is left alone, and the command says what
+    /// to do.
+    #[command(after_help = "Example:\n  \
+        speakmux restart")]
+    Restart {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Show the log of the gateway in the background
+    ///
+    /// The log has one line per request, and every warning. There is a file
+    /// for each day in the folder `logs` next to the settings file, and the
+    /// last 7 are kept.
+    #[command(after_help = "Examples:\n  \
+        speakmux logs\n  \
+        speakmux logs --lines 500\n  \
+        speakmux logs --follow    Go on until Ctrl+C")]
+    Logs {
+        #[command(flatten)]
+        settings: Settings,
+        /// How many of the last lines to print
+        #[arg(long, short = 'n', value_name = "N", default_value_t = 100)]
+        lines: usize,
+        /// Print new lines as they come, until Ctrl+C
+        #[arg(long, short)]
+        follow: bool,
+    },
+    /// Start the gateway when you sign in, or no longer
+    #[command(after_help = "Examples:\n  \
+        speakmux autostart on\n  \
+        speakmux autostart off")]
+    #[command(subcommand)]
+    Autostart(AutostartCommand),
     /// Run the gateway in this terminal, until Ctrl+C
     ///
     /// Reads the configuration file and refuses to start on any problem
@@ -115,6 +179,10 @@ enum Command {
     Serve {
         #[command(flatten)]
         settings: Settings,
+        /// Run as `speakmux start` runs it: with a log in files, and going
+        /// on when the terminal is closed
+        #[arg(long, hide = true)]
+        background: bool,
     },
     /// Say whether the gateway runs, where, and whether anything is wrong
     ///
@@ -175,6 +243,31 @@ enum Command {
 }
 
 #[derive(Subcommand)]
+enum AutostartCommand {
+    /// Start the gateway in the background each time you sign in
+    ///
+    /// The settings file is checked first, as `start` checks it. A gateway
+    /// that does not run now is not started. No administrator is needed: it
+    /// is a systemd service of yours on Linux, a launchd agent on macOS, and
+    /// an entry in your own list of startup apps on Windows.
+    #[command(after_help = "Example:\n  \
+        speakmux autostart on")]
+    On {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Do not start the gateway when you sign in
+    ///
+    /// A gateway that runs goes on.
+    #[command(after_help = "Example:\n  \
+        speakmux autostart off")]
+    Off {
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
 enum AdminCommand {
     /// Set a new admin password, read from standard input
     ///
@@ -199,7 +292,19 @@ fn main() -> ExitCode {
     };
     match cli.command {
         Command::CheckConfig { settings } => settings.read(check_config::run),
-        Command::Serve { settings } => settings.read(serve::run),
+        Command::Start { settings } => settings.read(start::run),
+        Command::Restart { settings } => settings.read(start::again),
+        Command::Logs {
+            settings,
+            lines,
+            follow,
+        } => settings.read(|path| logs::run(path, lines, follow)),
+        Command::Autostart(AutostartCommand::On { settings }) => settings.read(autostart::on),
+        Command::Autostart(AutostartCommand::Off { settings }) => settings.read(autostart::off),
+        Command::Serve {
+            settings,
+            background,
+        } => settings.read(|path| serve::run(path, background)),
         Command::Status { settings, json } => settings.read(|path| status::run(path, json)),
         Command::Stop { settings, force } => settings.read(|path| stop::run(path, force)),
         Command::Web { settings, print } => settings.read(|path| web::run(path, print)),

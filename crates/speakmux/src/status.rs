@@ -7,9 +7,10 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 
+use crate::background::{AtSignIn, Manager, Service};
 use crate::gateway::{Gateway, NOT_RUNNING, cannot_look, unreachable};
 use crate::outcome::{run as run_command, say};
-use crate::running::{RunNote, Seen, look, now};
+use crate::running::{RunNote, Seen, failure, look, now};
 
 /// The exit code when no gateway runs, as `systemctl status` has it.
 pub const STOPPED: u8 = 3;
@@ -21,7 +22,12 @@ pub fn run(config: &Path, as_json: bool) -> ExitCode {
     run_command(async {
         let note = match look(config).map_err(|error| cannot_look(config, &error))? {
             Seen::Stopped(crashed) => {
-                say(&stopped(config, crashed.is_some(), as_json));
+                say(&stopped(
+                    config,
+                    crashed.is_some(),
+                    at_sign_in(config),
+                    as_json,
+                ));
                 return Ok(ExitCode::from(STOPPED));
             }
             Seen::Running(note) => note.ok_or_else(|| unreachable(config))?,
@@ -47,28 +53,62 @@ pub fn run(config: &Path, as_json: bool) -> ExitCode {
             status: &status,
             services: &services,
             problems: &problems,
+            at_sign_in: at_sign_in(config),
         };
         say(&if as_json { found.json() } else { found.text() });
         Ok(ExitCode::SUCCESS)
     })
 }
 
+/// Whether the gateway of `config` starts at sign-in.
+fn at_sign_in(config: &Path) -> AtSignIn {
+    Service::of(config).map_or(AtSignIn::NotOffered, |service| {
+        Manager::found().at_sign_in(&service)
+    })
+}
+
+/// [`AtSignIn`] in JSON: `null` where it is not offered.
+fn at_sign_in_json(at_sign_in: AtSignIn) -> Value {
+    match at_sign_in {
+        AtSignIn::On => true.into(),
+        AtSignIn::Off => false.into(),
+        AtSignIn::NotOffered => Value::Null,
+    }
+}
+
+/// The row of [`AtSignIn`], with a line end before it.
+fn at_sign_in_row(at_sign_in: AtSignIn) -> &'static str {
+    match at_sign_in {
+        AtSignIn::On => "\n  Sign-in    starts when you sign in",
+        AtSignIn::Off => "\n  Sign-in    does not start when you sign in",
+        AtSignIn::NotOffered => "",
+    }
+}
+
 /// What is printed when no gateway runs.
-fn stopped(config: &Path, crashed: bool, as_json: bool) -> String {
+fn stopped(config: &Path, crashed: bool, at_sign_in: AtSignIn, as_json: bool) -> String {
     let settings = config.display().to_string();
+    let failed = failure(config);
     if as_json {
         return pretty(&json!({
             "state": "stopped",
             "ended_unexpectedly": crashed,
+            "start_failed": failed,
+            "at_sign_in": at_sign_in_json(at_sign_in),
             "settings": settings,
         }));
     }
     let crashed = if crashed {
-        "\nThe last one ended unexpectedly: it was cut off, or it crashed."
+        "\nThe last one ended unexpectedly: it was cut off, or it crashed. \
+         `speakmux logs` may say why."
     } else {
         ""
     };
-    format!("{NOT_RUNNING}{crashed}\n  Settings   {settings}")
+    let failed = failed.map_or_else(String::new, |problems| {
+        format!("\nThe last start failed:\n{}", problems.trim_end())
+    });
+    let sign_in = at_sign_in_row(at_sign_in);
+    format!("{NOT_RUNNING}{crashed}{failed}\n  Settings   {settings}{sign_in}")
 }
 
 /// What is printed while a gateway does not answer yet.
@@ -92,6 +132,7 @@ struct Found<'a> {
     status: &'a Value,
     services: &'a Value,
     problems: &'a Value,
+    at_sign_in: AtSignIn,
 }
 
 impl Found<'_> {
@@ -147,6 +188,8 @@ impl Found<'_> {
             "pid": self.note.pid,
             "version": self.note.version,
             "started_at": self.note.started_at,
+            "background": self.note.background,
+            "at_sign_in": at_sign_in_json(self.at_sign_in),
             "settings": self.config.display().to_string(),
             "providers": self.providers(),
             "routes": self.status["routes"],
@@ -160,14 +203,19 @@ impl Found<'_> {
             names => names.join(", "),
         };
         let up = lasted(now().saturating_sub(self.note.started_at));
+        let place = if self.note.background {
+            "in the background"
+        } else {
+            "in a terminal"
+        };
         let mut text = format!(
             "speakmux is running at {}\n  \
              Base URL   {}/v1\n  \
              Web page   {}/\n  \
-             Running    for {up}, version {}, process {}\n  \
+             Running    for {up} {place}, version {}, process {}\n  \
              Providers  {providers}\n  \
              Routes     {}\n  \
-             Settings   {}",
+             Settings   {}{}",
             self.url,
             self.url,
             self.url,
@@ -175,6 +223,7 @@ impl Found<'_> {
             self.note.pid,
             self.status["routes"].as_u64().unwrap_or_default(),
             self.config.display(),
+            at_sign_in_row(self.at_sign_in),
         );
         for notice in self.notices() {
             // Writing to a String does not fail.
@@ -209,6 +258,7 @@ mod tests {
             pid: 42,
             version: env!("CARGO_PKG_VERSION").to_owned(),
             started_at: now(),
+            background: true,
             reach: None,
         }
     }
@@ -221,6 +271,7 @@ mod tests {
             status: &json!({ "routes": 2 }),
             services: &json!([{ "name": "deepgram" }, { "name": "groq" }]),
             problems,
+            at_sign_in: AtSignIn::Off,
         }
         .text()
     }
