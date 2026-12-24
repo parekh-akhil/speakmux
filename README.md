@@ -195,7 +195,8 @@ What does not exist yet:
   sentence of a text. Hindi written in Latin letters is not found.
 - Outbound proxies and pass-through of provider-native APIs.
 - Live transcription from any provider but Deepgram, Gemini and Gnani, and on the web page. An app can
-  open one at `/v1/realtime`; it is tested offline and has not run against a provider itself. Speech can
+  open one at `/v1/realtime`; its live tests passed for all three, and a run
+  through the gateway is still to come. Speech can
   be streamed: Deepgram, Gemini and Gnani send it while they make it, which a live run has checked
   for Gnani only so far, and the other providers in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the

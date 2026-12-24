@@ -290,6 +290,8 @@ mod conformance {
             tts.format_wav,
             tts.format_pcm,
             tts.voices,
+            stt.live,
+            stt.live_partials,
             common.error_mapping,
             common.quota_detection,
         ],

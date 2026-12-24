@@ -262,6 +262,7 @@ mod short {
             stt.sync,
             stt.language_hint,
             stt.language_detect,
+            stt.live,
             common.error_mapping,
             common.quota_detection,
         ],

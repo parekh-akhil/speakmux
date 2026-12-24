@@ -112,7 +112,8 @@ it.
 
 A [live transcription](../api.md#get-v1realtime) is a WebSocket at `/v1/listen`. It is built from
 Deepgram's [reference](https://developers.deepgram.com/reference/speech-to-text/listen-streaming), read
-on 2026-12-23, and tested offline. No session with Deepgram itself has run yet.
+on 2026-12-23. Its live tests passed on 2026-12-24, and the first session is replayed by the
+conformance tests; the run through the gateway is still to come.
 
 | speakmux | Deepgram |
 | --- | --- |

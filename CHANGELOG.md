@@ -18,8 +18,8 @@ restart.
   OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
   said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
   A chain falls back until a provider has opened a session. It is built for Deepgram's `nova-3`,
-  Gemini's `gemini-transcribe-live-1` and Gnani's two Prisma models, and tested offline; the live runs
-  are still to come. A provider that says nothing while someone speaks for `idle_timeout_ms` ends the
+  Gemini's `gemini-transcribe-live-1` and Gnani's two Prisma models, whose live
+  tests passed on 2026-12-24. A provider that says nothing while someone speaks for `idle_timeout_ms` ends the
   session with an error. `[streaming]` has `max_sessions`,
   `max_session_seconds` and `client_idle_seconds`. Three error codes are new: `forbidden_origin`,
   `too_many_sessions` and `session_expired`.

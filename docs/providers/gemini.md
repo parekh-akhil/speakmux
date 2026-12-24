@@ -197,9 +197,9 @@ model, or a live session with `gemini-3.5-transcribe`, is refused with
 It is built from Google's
 [live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
 and its [Live API reference](https://ai.google.dev/api/live), read on
-2026-12-24, and tested offline. The copy of the guide served that day shows
-the older model it replaces. The three live tests passed that day; their
-recordings and a gateway run are still to come.
+2026-12-24. The copy of the guide served that day shows the older model it
+replaces. The live tests passed that day, and the first session is replayed
+by the conformance tests; the run through the gateway is still to come.
 
 | speakmux | Google |
 | --- | --- |

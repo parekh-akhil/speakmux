@@ -408,8 +408,8 @@ The events of one phrase share an `item_id`. An error about a message leaves the
 - **Fallback** works until a provider has opened its session. Audio sent meanwhile is held, up to five
   seconds of it. From then on the session stays with its provider, and a target without live sessions is
   passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
-  and `prisma-v3.0` and `prisma-v2.5` of Gnani. They are tested offline only, with the live run still to
-  come; `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
+  and `prisma-v3.0` and `prisma-v2.5` of Gnani. Their live tests passed on 2026-12-24;
+  `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
 - **A silent provider.** When someone has been speaking and the provider answers nothing for
   `idle_timeout_ms`, the session ends with an `error`.
 - **The end.** Close the socket when the speaker is done; to get the last words first, send
