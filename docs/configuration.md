@@ -79,8 +79,7 @@ suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives e
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
 passed its live tests against Gnani on 2026-12-21; the answers of that run are not in the test suite
 yet.
-The owner stated on 2026-12-23 that OpenAI's live tests have been done; no answer of OpenAI
-is in the test suite yet.
+OpenAI's live tests passed on 2026-12-24, and the test suite replays the answers recorded then.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of

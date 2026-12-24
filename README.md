@@ -13,7 +13,7 @@ changing configuration, not code.
 > [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
 > [OpenAI](docs/providers/openai.md). Groq, Deepgram, Gemini and Gnani have passed live tests
 > against the provider itself; Gnani's recordings and its run through the gateway are still to
-> come. OpenAI's live tests are reported done, and their recordings are not committed yet.
+> come. OpenAI passed its live tests on 2026-12-24.
 > There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
@@ -163,8 +163,8 @@ What works today:
   - **[OpenAI](docs/providers/openai.md)**: `gpt-transcribe` for transcription, through the
     OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its speech endpoint down on
     2027-01-06. It is tested against answers written from OpenAI's API reference, and through the
-    gateway with a fallback from Groq. The owner stated on 2026-12-23 that its live tests have
-    been done; its capabilities stay `planned` until the recordings are committed.
+    gateway with a fallback from Groq. It passed its live tests on 2026-12-24, and the test suite
+    replays the answers recorded then.
 
   [scripts/e2e](scripts/e2e/README.md) has the scripts for a run through the gateway. Groq, Deepgram
   and Gemini have passed theirs; Gnani's is still to be made or recorded.

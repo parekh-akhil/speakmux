@@ -14,11 +14,10 @@ The kind serves **speech to text only**. A speech chain cannot name an
 
 The provider is built from OpenAI's documentation at
 <https://developers.openai.com/api/docs>, read on 2026-12-21, and tested
-against answers written from its API reference. The project's owner stated on
-2026-12-23 that the live tests against OpenAI have been done; the day of the
-run was not given, and the recordings are not committed yet. Every capability it
-serves therefore stays planned in [PROVIDERS.md](../../PROVIDERS.md) until
-the tests replay OpenAI's own answers. See
+against answers written from its API reference. Its live tests passed against
+OpenAI on 2026-12-24, and the test suite replays the answers recorded then;
+[PROVIDERS.md](../../PROVIDERS.md) gives each capability's status. No run
+through the gateway is recorded yet. See
 [Run the live tests](#run-the-live-tests).
 
 ## Get a key
