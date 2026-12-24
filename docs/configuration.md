@@ -575,6 +575,7 @@ as_of = "2026-12-21"
 
 Proxies that calls to providers may go through, one table `[proxies.<name>]` for each. A proxy is used
 only where something names it: `[network]`, a provider entry or one of its keys, or `[billing.openai]`.
+The web page and [`speakmux proxy`](commands.md#speakmux-proxy) write them too.
 [proxies.md](proxies.md) explains them with examples, and says what a proxy can see.
 
 ```toml

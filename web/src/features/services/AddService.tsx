@@ -20,6 +20,7 @@ import {
   suggestedName,
 } from '../settings/KeyFields';
 import { Refused, type Settings } from '../settings/useSettings';
+import { ProxySelect } from './Proxies';
 
 /** A name a service may have in the file. */
 const SERVICE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
@@ -44,10 +45,13 @@ function isAddress(text: string): boolean {
 
 export function AddService({
   taken,
+  proxies,
   settings,
   onClose,
 }: {
   taken: string[];
+  /** The names of the proxies it may be called through. */
+  proxies: string[];
   settings: Settings;
   onClose: () => void;
 }) {
@@ -59,6 +63,7 @@ export function AddService({
   const [draft, setDraft] = useState<KeyDraft>({ source: 'paste', value: '', name: '' });
   const [name, setName] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [proxy, setProxy] = useState<string | null>(null);
 
   const pick = (id: string) => {
     const found = kinds.data?.find((option) => option.kind === id) ?? null;
@@ -110,7 +115,18 @@ export function AddService({
       {step === 2 && kind ? (
         <div className="flex flex-col gap-4">
           <KeyFields draft={draft} onChange={setDraft} />
-          <KeyTest toTest={keyReady ? { kind: kind.kind, base_url, key: keyBody(draft) } : null} />
+          {proxies.length > 0 ? (
+            <ProxySelect
+              label={t`Call it`}
+              value={proxy}
+              onChange={setProxy}
+              proxies={proxies}
+              usual={t`As every other service`}
+            />
+          ) : null}
+          <KeyTest
+            toTest={keyReady ? { kind: kind.kind, base_url, key: keyBody(draft), proxy } : null}
+          />
         </div>
       ) : null}
       {step === 3 ? (
@@ -165,6 +181,9 @@ export function AddService({
                     display_name: displayName.trim() === '' ? null : displayName.trim(),
                     key: keyBody(draft),
                   },
+                  ...(proxy === null
+                    ? []
+                    : [{ op: 'service_proxy' as const, service: name, proxy }]),
                 ])
                 .then((saved) => {
                   if (saved) onClose();

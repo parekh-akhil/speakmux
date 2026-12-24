@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use speakmux_core::config::ChainKind;
 use speakmux_core::config::edit::{self, Change, LanguageSwitch, RouteSwitch};
 use speakmux_core::config::{
-    ConfigFiles, Current, FilesError, MAX_INR_PER_USD, SecretRef, SecretsFile, WithSecrets,
-    is_variable_name,
+    ConfigFiles, Current, FilesError, MAX_INR_PER_USD, ProxyChoice, SecretRef, SecretsFile,
+    WithSecrets, is_variable_name,
 };
 use speakmux_core::speech::{Credential, ProviderContext};
 use speakmux_providers::registry::{self, KeyTest};
@@ -264,6 +264,62 @@ pub enum ChangeBody {
         /// On or off.
         on: bool,
     },
+    /// Adds an outbound proxy.
+    AddProxy {
+        /// Its name in the file: lowercase letters, digits, `_` and `-`.
+        name: String,
+        /// Its address, `http://`, `https://` or `socks5://`, without a user
+        /// name or a password.
+        url: String,
+        /// The user name it asks for, or `env:NAME` or `secret:NAME`.
+        username: Option<String>,
+        /// The password that goes with it.
+        password: Option<KeyBody>,
+    },
+    /// Changes the address of a proxy.
+    ProxyAddress {
+        /// The proxy.
+        name: String,
+        /// Its new address.
+        url: String,
+    },
+    /// Sets the user name and the password of a proxy, or with none,
+    /// removes them.
+    ProxySignIn {
+        /// The proxy.
+        name: String,
+        /// The user name, or `env:NAME` or `secret:NAME`.
+        username: Option<String>,
+        /// The password that goes with it.
+        password: Option<KeyBody>,
+    },
+    /// Removes a proxy. Refused while a service, a key or the gateway uses
+    /// it. Its password stays in the secrets file.
+    RemoveProxy {
+        /// The proxy.
+        name: String,
+    },
+    /// What every call goes through when nothing else names a proxy for it.
+    NetworkProxy {
+        /// A proxy, `direct` for none, or null to go by the environment.
+        proxy: Option<String>,
+    },
+    /// The proxy of a service.
+    ServiceProxy {
+        /// The service.
+        service: String,
+        /// A proxy, `direct` for none, or null for the gateway's own.
+        proxy: Option<String>,
+    },
+    /// The proxy of one key of a service.
+    KeyProxy {
+        /// The service.
+        service: String,
+        /// The key, `env:NAME` or `secret:NAME`.
+        key: String,
+        /// A proxy, `direct` for none, or null for the service's own.
+        proxy: Option<String>,
+    },
     /// Sets the rupees to a dollar that a price in rupees is converted at,
     /// `inr_per_usd` of `[usage]`, kept to two decimals; none removes it, so
     /// the default applies. It must be above 0 and at most 10000.
@@ -401,6 +457,9 @@ pub enum KeyToTest {
         base_url: Option<String>,
         /// The key.
         key: KeyBody,
+        /// The proxy the test goes through, or `direct` for none; without
+        /// it, the gateway's own.
+        proxy: Option<String>,
     },
 }
 
@@ -756,7 +815,7 @@ fn key_to_test(
         let client = state.clients().get(route).cloned();
         client
             .map(|client| ProviderContext::new(client, credential))
-            .ok_or_else(|| AdminError::InvalidChange("its proxy is not set up".to_owned()))
+            .ok_or_else(|| AdminError::InvalidChange("there is no such proxy".to_owned()))
     };
     Ok(match body {
         KeyToTest::Saved { service, key } => {
@@ -776,6 +835,7 @@ fn key_to_test(
             kind,
             base_url,
             key,
+            proxy,
         } => {
             let base_url = base_url
                 .map(|text| {
@@ -796,7 +856,12 @@ fn key_to_test(
                     .resolve(source)
                     .map_err(|error| AdminError::InvalidChange(error.message))?,
             };
-            let context = through(state.config().route_to(base_url.as_ref()), credential)?;
+            let choice = proxy.as_deref().map(ProxyChoice::of);
+            let route = choice.as_ref().map_or_else(
+                || state.config().route_to(base_url.as_ref()),
+                ProxyChoice::route,
+            );
+            let context = through(route, credential)?;
             (kind, base_url, context, None)
         }
     })
@@ -873,8 +938,8 @@ fn change_of(
         *wrote_secrets = true;
         Ok(reference)
     };
-    let mut key_of = |service: &str, key: KeyBody| -> Result<SecretRef, AdminError> {
-        let reference = match key {
+    let mut reference_of = |key: KeyBody| -> Result<SecretRef, AdminError> {
+        Ok(match key {
             KeyBody::Env(name) => env_ref(&name)?,
             KeyBody::Secret(name) => {
                 let reference = secret_ref(&name)?;
@@ -886,7 +951,10 @@ fn change_of(
                 reference
             }
             KeyBody::NewSecret { name, value } => keep(secrets, &name, &value)?,
-        };
+        })
+    };
+    let mut key_of = |service: &str, key: KeyBody| -> Result<SecretRef, AdminError> {
+        let reference = reference_of(key)?;
         added.push((reference.to_string(), service.to_owned()));
         Ok(reference)
     };
@@ -1046,10 +1114,49 @@ fn change_of(
             },
             on,
         },
+        ChangeBody::AddProxy {
+            name,
+            url,
+            username,
+            password,
+        } => Change::AddProxy {
+            name,
+            url,
+            username: filled(username),
+            password: password.map(&mut reference_of).transpose()?,
+        },
+        ChangeBody::ProxyAddress { name, url } => Change::ProxyAddress { name, url },
+        ChangeBody::ProxySignIn {
+            name,
+            username,
+            password,
+        } => Change::ProxySignIn {
+            name,
+            username: filled(username),
+            password: password.map(&mut reference_of).transpose()?,
+        },
+        ChangeBody::RemoveProxy { name } => Change::RemoveProxy { name },
+        ChangeBody::NetworkProxy { proxy } => Change::NetworkProxy { proxy },
+        ChangeBody::ServiceProxy { service, proxy } => Change::ServiceProxy { service, proxy },
+        ChangeBody::KeyProxy {
+            service,
+            key,
+            proxy,
+        } => Change::KeyProxy {
+            service,
+            key: reference(&key)?,
+            proxy,
+        },
         ChangeBody::UsageRate { inr_per_usd } => Change::UsageRate {
             hundredths: inr_per_usd.map(hundredths_of_rate).transpose()?,
         },
     }])
+}
+
+/// `text` without the spaces around it, when that leaves anything.
+fn filled(text: Option<String>) -> Option<String> {
+    text.map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
 }
 
 /// `rate`, rupees to a dollar, in hundredths, rounded.

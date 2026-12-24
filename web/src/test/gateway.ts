@@ -74,6 +74,7 @@ function initialAdmin() {
             test: { result: 'works', message: null, tested_at: 1_766_160_000 },
           },
         ] as ServiceKeyShape[],
+        proxy: null as string | null,
         strategy: 'ordered',
         models: [
           { id: 'whisper-large-v3-turbo', side: 'stt', formats: [] as string[], segments: true },
@@ -81,6 +82,11 @@ function initialAdmin() {
         ],
       },
     ],
+    proxies: {
+      proxies: [] as ProxyShape[],
+      network: null as string | null,
+      environment: [] as string[],
+    },
     routes: [
       {
         name: 'everyday-listening',
@@ -308,6 +314,14 @@ function initialAdmin() {
   };
 }
 
+interface ProxyShape {
+  name: string;
+  url: string;
+  has_username: boolean;
+  password: string | null;
+  password_in_clear: boolean;
+}
+
 interface ServiceKeyShape {
   key: string;
   name: string;
@@ -323,6 +337,7 @@ interface ServiceKeyShape {
     models: { id: string; side: string | null; voices: string[] }[];
   } | null;
   reads_billing?: boolean | null;
+  proxy?: string | null;
 }
 
 /** The models the fake Groq lists for a key that works. */
@@ -381,6 +396,7 @@ function make(change: Record<string, unknown>) {
             test: null,
           },
         ],
+        proxy: null,
         strategy: 'ordered',
         models: [],
       });
@@ -409,6 +425,48 @@ function make(change: Record<string, unknown>) {
     case 'remove_key': {
       const key = service?.keys.find((found) => found.key === change.key);
       if (key) key.on = false;
+      break;
+    }
+    case 'add_proxy': {
+      const password = change.password as Record<string, unknown> | null;
+      admin.proxies.proxies.push({
+        name: change.name as string,
+        url: change.url as string,
+        has_username: change.username != null,
+        password: password
+          ? 'env' in password
+            ? `env:${password.env as string}`
+            : `secret:${(password.new_secret as { name: string }).name}`
+          : null,
+        password_in_clear: password !== null,
+      });
+      break;
+    }
+    case 'proxy_address': {
+      const proxy = admin.proxies.proxies.find((found) => found.name === change.name);
+      if (proxy) proxy.url = change.url as string;
+      break;
+    }
+    case 'proxy_sign_in': {
+      const proxy = admin.proxies.proxies.find((found) => found.name === change.name);
+      if (proxy) {
+        proxy.has_username = change.username != null;
+        if (change.password == null) proxy.password = null;
+      }
+      break;
+    }
+    case 'remove_proxy':
+      admin.proxies.proxies = admin.proxies.proxies.filter((proxy) => proxy.name !== change.name);
+      break;
+    case 'network_proxy':
+      admin.proxies.network = (change.proxy as string | null) ?? null;
+      break;
+    case 'service_proxy':
+      if (service) service.proxy = (change.proxy as string | null) ?? null;
+      break;
+    case 'key_proxy': {
+      const key = service?.keys.find((found) => found.key === change.key);
+      if (key) key.proxy = (change.proxy as string | null) ?? null;
       break;
     }
     case 'service_display_name':
@@ -543,6 +601,7 @@ const handlers = [
   }),
   http.get('*/admin/api/status', () => HttpResponse.json(admin.status)),
   http.get('*/admin/api/services', () => HttpResponse.json(admin.services)),
+  http.get('*/admin/api/proxies', () => HttpResponse.json(admin.proxies)),
   http.get('*/admin/api/routes', () => HttpResponse.json(admin.routes)),
   http.get('*/admin/api/voices', () => HttpResponse.json(admin.voices)),
   http.get('*/admin/api/health', () => HttpResponse.json(admin.health)),

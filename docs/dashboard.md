@@ -109,6 +109,11 @@ so its test says only whether the key works. A key is tested only when
 **Test** is pressed, never when the gateway starts. **Choose models** turns the models a service
 serves on and off, each marked by whether its key can use it.
 
+**Proxies**, below the services, is for a network that lets nothing out directly. Add a proxy with its
+address and, if it asks for them, a user name and a password, which are never shown again. Then choose what
+every service is called through. Once there is a proxy, **Choose a proxy** on a service gives it, or one of
+its keys, another way or none. The test of a key goes the way its calls go. See [proxies.md](proxies.md).
+
 **Routes** are the names apps ask for. Each route lists services in order; the gateway tries them in
 that order and moves on when one fails. The buttons next to each step move it up or down. **Add a
 service** adds one to a step, and the pencil next to a service changes it or its model; the models

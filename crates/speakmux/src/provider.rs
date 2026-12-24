@@ -41,6 +41,8 @@ pub struct Given {
     pub key: KeyFrom,
     /// Whether a key is saved when nobody can say whether it works.
     pub untested: bool,
+    /// The proxy its calls go through, or `direct`.
+    pub proxy: Option<String>,
 }
 
 /// A provider to add, or a key for one that is there.
@@ -53,6 +55,9 @@ pub struct New {
     /// Its key.
     pub value: String,
     pub untested: bool,
+    /// The proxy of the provider, or, for another key of one that is there,
+    /// of the key.
+    pub proxy: Option<String>,
 }
 
 /// Adds a provider to the settings file `config`, which is made when there
@@ -147,6 +152,7 @@ pub fn asked(given: Given, services: &Value) -> Result<New, String> {
         tts_models,
         value,
         untested: given.untested,
+        proxy: given.proxy,
     })
 }
 
@@ -209,11 +215,7 @@ fn key(from: &KeyFrom, provider: &str, optional: bool) -> Result<String, String>
     const FLAGS: &str = "`--key-stdin` or `--key-env NAME`";
     let value = match from {
         KeyFrom::Piped => return ask::piped(),
-        KeyFrom::Variable(name) => std::env::var(name)
-            .map(|value| value.trim().to_owned())
-            .map_err(|_| {
-                format!("the environment variable `{name}` is not set in this terminal")
-            })?,
+        KeyFrom::Variable(name) => variable(name)?,
         KeyFrom::Asked if optional => {
             ask::hidden("Its API key, not shown (Enter if it needs none):", FLAGS)?
         }
@@ -224,6 +226,13 @@ fn key(from: &KeyFrom, provider: &str, optional: bool) -> Result<String, String>
         (true, true) => Ok(NO_KEY.to_owned()),
         (true, false) => Err("the key is empty, so nothing was saved".to_owned()),
     }
+}
+
+/// The value of the variable `name` of this terminal.
+pub fn variable(name: &str) -> Result<String, String> {
+    std::env::var(name)
+        .map(|value| value.trim().to_owned())
+        .map_err(|_| format!("the environment variable `{name}` is not set in this terminal"))
 }
 
 /// Tests the key of `new`, saves it with its provider in the settings file
@@ -247,12 +256,18 @@ pub async fn save(gateway: &Gateway, config: &Path, new: &New) -> Result<String,
     }
     let provider = shown_name(&new.kind);
     let secret = json!({ "new_secret": {
-        "name": free_name(&new.name, &secrets, &new.value),
+        "name": free_name(&new.name, "_API_KEY", &secrets, &new.value),
         "value": new.value,
     }});
 
     ask::show("Testing the key, which costs nothing...\n");
-    let to_test = json!({ "kind": new.kind, "base_url": new.base_url, "key": secret });
+    let own = there.and_then(|there| there["proxy"].as_str());
+    let to_test = json!({
+        "kind": new.kind,
+        "base_url": new.base_url,
+        "key": secret,
+        "proxy": new.proxy.as_deref().or(own),
+    });
     let tested = gateway.post("/keys/test", Some(&to_test)).await?;
     let message = tested["message"].as_str().unwrap_or_default();
     let works = tested["result"] == "works";
@@ -299,15 +314,22 @@ pub async fn save(gateway: &Gateway, config: &Path, new: &New) -> Result<String,
             }));
         }
     }
+    let reference = format!(
+        "secret:{}",
+        secret["new_secret"]["name"].as_str().unwrap_or("")
+    );
+    if let Some(proxy) = &new.proxy {
+        changes.push(if there.is_some() {
+            json!({ "op": "key_proxy", "service": new.name, "key": reference, "proxy": proxy })
+        } else {
+            json!({ "op": "service_proxy", "service": new.name, "proxy": proxy })
+        });
+    }
     gateway.change(&changes).await?;
 
     if works {
         // This test is kept, with the models that the key may use, so the
         // web page and `provider list` show it.
-        let reference = format!(
-            "secret:{}",
-            secret["new_secret"]["name"].as_str().unwrap_or("")
-        );
         let saved = json!({ "service": new.name, "key": reference });
         gateway.post("/keys/test", Some(&saved)).await?;
     }
@@ -348,9 +370,10 @@ fn has_key(there: &Value, secrets: &SecretsFile, value: &str) -> bool {
         .any(|kept| kept == value)
 }
 
-/// The name to keep `value` under for the provider `name`: `GROQ_API_KEY`, or
-/// with a number after it when `secrets` has another key there.
-fn free_name(name: &str, secrets: &SecretsFile, value: &str) -> String {
+/// The name to keep `value` under for `name`, which ends with `what`:
+/// `GROQ_API_KEY` for the key of a provider, or with a number after it when
+/// `secrets` has another value there.
+pub fn free_name(name: &str, what: &str, secrets: &SecretsFile, value: &str) -> String {
     let mut base: String = name
         .chars()
         .map(|c| {
@@ -364,7 +387,7 @@ fn free_name(name: &str, secrets: &SecretsFile, value: &str) -> String {
     if base.starts_with(|c: char| c.is_ascii_digit()) {
         base.insert(0, '_');
     }
-    base.push_str("_API_KEY");
+    base.push_str(what);
     let mut found = base.clone();
     let mut number = 1;
     while secrets.get(&found).is_some_and(|kept| kept != value) {
@@ -380,6 +403,22 @@ fn entry<'a>(services: &'a Value, name: &str) -> Option<&'a Value> {
         .as_array()?
         .iter()
         .find(|entry| entry["name"] == name)
+}
+
+/// How the settings file names the key `key`, a name that `provider list`
+/// shows, of the provider `name`.
+pub fn key_reference(services: &Value, name: &str, key: &str) -> Result<String, String> {
+    let service = entry(services, name).ok_or_else(|| not_there(name))?;
+    keys_of(service)
+        .filter(|there| there["on"] == true && there["name"] == key)
+        .find_map(|there| there["key"].as_str())
+        .map(str::to_owned)
+        .ok_or_else(|| {
+            format!(
+                "`{name}` has no key named `{}`; `speakmux provider list` shows them",
+                key.escape_debug()
+            )
+        })
 }
 
 fn keys_of(service: &Value) -> impl Iterator<Item = &Value> {
@@ -471,9 +510,15 @@ fn listed(service: &Value) -> String {
     if let Some(address) = service["base_url"].as_str() {
         text.push_str(&format!("\n  Address         {address}"));
     }
+    if let Some(proxy) = service["proxy"].as_str() {
+        text.push_str(&format!("\n  Proxy           {proxy}"));
+    }
     for key in keys_of(service) {
+        let proxy = key["proxy"]
+            .as_str()
+            .map_or_else(String::new, |proxy| format!(", proxy {proxy}"));
         text.push_str(&format!(
-            "\n  Key             {}: {}",
+            "\n  Key             {}: {}{proxy}",
             key_name(key),
             key_state(key)
         ));
@@ -676,17 +721,26 @@ mod tests {
     #[test]
     fn a_key_gets_the_first_name_that_is_free() {
         let mut secrets = SecretsFile::default();
-        assert_eq!(free_name("groq", &secrets, "a"), "GROQ_API_KEY");
+        assert_eq!(free_name("groq", "_API_KEY", &secrets, "a"), "GROQ_API_KEY");
         secrets.set("GROQ_API_KEY", "a");
-        assert_eq!(free_name("groq", &secrets, "a"), "GROQ_API_KEY");
-        assert_eq!(free_name("groq", &secrets, "b"), "GROQ_API_KEY_2");
-        secrets.set("GROQ_API_KEY_2", "b");
-        assert_eq!(free_name("groq", &secrets, "c"), "GROQ_API_KEY_3");
+        assert_eq!(free_name("groq", "_API_KEY", &secrets, "a"), "GROQ_API_KEY");
         assert_eq!(
-            free_name("my-server.2", &secrets, "c"),
+            free_name("groq", "_API_KEY", &secrets, "b"),
+            "GROQ_API_KEY_2"
+        );
+        secrets.set("GROQ_API_KEY_2", "b");
+        assert_eq!(
+            free_name("groq", "_API_KEY", &secrets, "c"),
+            "GROQ_API_KEY_3"
+        );
+        assert_eq!(
+            free_name("my-server.2", "_API_KEY", &secrets, "c"),
             "MY_SERVER_2_API_KEY"
         );
-        assert_eq!(free_name("11labs", &secrets, "c"), "_11LABS_API_KEY");
+        assert_eq!(
+            free_name("11labs", "_API_KEY", &secrets, "c"),
+            "_11LABS_API_KEY"
+        );
     }
 
     #[test]

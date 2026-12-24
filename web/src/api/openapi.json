@@ -519,6 +519,27 @@
         }
       }
     },
+    "/admin/api/proxies": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The outbound proxies.",
+        "operationId": "proxy_settings",
+        "responses": {
+          "200": {
+            "description": "The outbound proxies and what every call goes through",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxySettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/api/routes": {
       "get": {
         "tags": [
@@ -1946,6 +1967,213 @@
           },
           {
             "type": "object",
+            "description": "Adds an outbound proxy.",
+            "required": [
+              "name",
+              "url",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Its name in the file: lowercase letters, digits, `_` and `-`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add_proxy"
+                ]
+              },
+              "password": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/KeyBody",
+                    "description": "The password that goes with it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "url": {
+                "type": "string",
+                "description": "Its address, `http://`, `https://` or `socks5://`, without a user\nname or a password."
+              },
+              "username": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The user name it asks for, or `env:NAME` or `secret:NAME`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Changes the address of a proxy.",
+            "required": [
+              "name",
+              "url",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The proxy."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "proxy_address"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "description": "Its new address."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets the user name and the password of a proxy, or with none,\nremoves them.",
+            "required": [
+              "name",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The proxy."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "proxy_sign_in"
+                ]
+              },
+              "password": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/KeyBody",
+                    "description": "The password that goes with it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "username": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The user name, or `env:NAME` or `secret:NAME`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Removes a proxy. Refused while a service, a key or the gateway uses\nit. Its password stays in the secrets file.",
+            "required": [
+              "name",
+              "op"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The proxy."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "remove_proxy"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What every call goes through when nothing else names a proxy for it.",
+            "required": [
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "network_proxy"
+                ]
+              },
+              "proxy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A proxy, `direct` for none, or null to go by the environment."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The proxy of a service.",
+            "required": [
+              "service",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "service_proxy"
+                ]
+              },
+              "proxy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A proxy, `direct` for none, or null for the gateway's own."
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The proxy of one key of a service.",
+            "required": [
+              "service",
+              "key",
+              "op"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key, `env:NAME` or `secret:NAME`."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "key_proxy"
+                ]
+              },
+              "proxy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A proxy, `direct` for none, or null for the service's own."
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Sets the rupees to a dollar that a price in rupees is converted at,\n`inr_per_usd` of `[usage]`, kept to two decimals; none removes it, so\nthe default applies. It must be above 0 and at most 10000.",
             "required": [
               "op"
@@ -2329,6 +2557,13 @@
               "kind": {
                 "type": "string",
                 "description": "The kind of service."
+              },
+              "proxy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The proxy the test goes through, or `direct` for none; without\nit, the gateway's own."
               }
             }
           }
@@ -2611,6 +2846,72 @@
           }
         }
       },
+      "ProxyItem": {
+        "type": "object",
+        "description": "One outbound proxy. Never its password or its user name.",
+        "required": [
+          "name",
+          "url",
+          "has_username",
+          "password_in_clear"
+        ],
+        "properties": {
+          "has_username": {
+            "type": "boolean",
+            "description": "Whether it has a user name."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name in the file."
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its password is, when it has one: `env:NAME` or `secret:NAME`."
+          },
+          "password_in_clear": {
+            "type": "boolean",
+            "description": "Whether its password crosses the network to it unencrypted."
+          },
+          "url": {
+            "type": "string",
+            "description": "Its address, which holds no user name and no password."
+          }
+        }
+      },
+      "ProxySettings": {
+        "type": "object",
+        "description": "The outbound proxies of the configuration.",
+        "required": [
+          "proxies",
+          "environment"
+        ],
+        "properties": {
+          "environment": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The variables of the environment that name a proxy, when calls go\nthrough it: empty when there are none, and when every service names\nits own way out."
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What calls go through when nothing else names a proxy for them: the\nname of a proxy, or `direct` for none. Null when the file does not\nsay, so a proxy of the environment is used."
+          },
+          "proxies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProxyItem"
+            },
+            "description": "The proxies, in the order of their names."
+          }
+        }
+      },
       "Route": {
         "type": "object",
         "description": "One route: a chain of the configuration.",
@@ -2805,6 +3106,13 @@
             "type": "string",
             "description": "The name of the entry in the file."
           },
+          "proxy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The proxy its calls go through, or `direct` for none. Null when the\nentry names none, so the gateway's own applies (`GET /proxies`)."
+          },
           "strategy": {
             "type": "string",
             "description": "The order its keys are tried in: `ordered`, `round_robin` or\n`latency`."
@@ -2860,6 +3168,13 @@
           "on": {
             "type": "boolean",
             "description": "Whether the service uses it. A key turned off on the page is listed\nuntil it is removed from the secrets file."
+          },
+          "proxy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The proxy its calls go through, or `direct` for none, when the\nservice names one for this key alone."
           },
           "reads_billing": {
             "type": [

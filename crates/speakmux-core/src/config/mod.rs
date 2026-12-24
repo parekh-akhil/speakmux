@@ -64,8 +64,8 @@ pub use prices::{
     is_openai_key_id,
 };
 pub use proxies::{
-    DIRECT, MAX_USERNAME_LENGTH, NetworkConfig, ProxyChoice, ProxyConfig, ProxyRoute, ProxyUser,
-    is_this_computer,
+    DIRECT, MAX_USERNAME_LENGTH, NetworkConfig, PROXY_VARIABLES, ProxyChoice, ProxyConfig,
+    ProxyRoute, ProxyUser, is_this_computer,
 };
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,
