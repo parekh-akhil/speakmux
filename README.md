@@ -194,8 +194,8 @@ What does not exist yet:
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
 - Live transcription, outbound proxies and pass-through of provider-native APIs. Speech can
-  be streamed: Deepgram, Gemini and Gnani send it while they make it, which a live run has checked
-  for Gnani only so far, and the other providers in finished pieces.
+  be streamed: Deepgram, Gemini and Gnani send it while they make it, which live runs have
+  checked but not yet through the gateway, and the other providers in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
   file, and `listen`, the connection limits, `[admin]` and `[store]` take effect at the next start.
 
