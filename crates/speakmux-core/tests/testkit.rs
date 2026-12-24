@@ -174,7 +174,7 @@ mod full {
             common.error_mapping,
             common.quota_detection,
         ],
-        unsupported: [],
+        unsupported: [tts.stream],
     }
 }
 

@@ -536,6 +536,12 @@ export interface components {
             cost_usd?: number | null;
             /**
              * Format: int64
+             * @description The time until the first sound of a streamed answer, in
+             *     milliseconds.
+             */
+            first_ms?: number | null;
+            /**
+             * Format: int64
              * @description Its number, larger for a later request.
              */
             id: number;
@@ -549,7 +555,8 @@ export interface components {
             language?: string | null;
             /**
              * Format: int64
-             * @description The time the answer took, in milliseconds.
+             * @description The time the answer took, in milliseconds: for a streamed one, until
+             *     its end.
              */
             latency_ms: number;
             /**
@@ -557,7 +564,12 @@ export interface components {
              *     secret.
              */
             model: string;
-            /** @description `ok`, or the code of the error the request was answered with. */
+            /**
+             * @description `ok`, the code of the error the request was answered with,
+             *     `stream_broken` for an answer that broke off because the service
+             *     failed part-way, or `client_closed` for a streamed one whose client
+             *     left before the end.
+             */
             outcome: string;
             /** @description The date of the price the cost comes from. */
             price_as_of?: string | null;
@@ -576,9 +588,16 @@ export interface components {
             source: string;
             /**
              * Format: int32
-             * @description The HTTP status of the answer.
+             * @description The HTTP status of the answer; 499 when the client left before there
+             *     was one.
              */
             status: number;
+            /**
+             * @description How a streamed answer was made: `provider`, sent on as the service
+             *     made it, or `pieces`, one finished piece of the text after the other.
+             *     `null` for a whole answer.
+             */
+            streamed?: string | null;
         };
         /** @description One voice alias: a name that stands for one voice of each service. */
         AliasItem: {
@@ -1414,12 +1433,13 @@ export interface components {
             cost_usd: number;
             /**
              * Format: int64
-             * @description How many of them failed.
+             * @description How many of them failed; a client that left is no failure.
              */
             failures: number;
             /**
              * Format: int64
-             * @description The mean time an answer took, in milliseconds.
+             * @description The mean time until an answer, in milliseconds: until the first
+             *     sound of a streamed one.
              */
             mean_latency_ms: number;
             /**
@@ -1616,7 +1636,10 @@ export interface operations {
                 to?: number;
                 /** @description `stt` or `tts`. */
                 side?: string;
-                /** @description `ok` for requests that answered, `failed` for the others. */
+                /**
+                 * @description `ok` for requests that answered, those whose client left before the
+                 *     end included; `failed` for the others.
+                 */
                 outcome?: string;
                 /** @description A service that answered or was tried. */
                 service?: string;

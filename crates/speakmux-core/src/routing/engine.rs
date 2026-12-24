@@ -126,6 +126,14 @@
 //! request ends with [`ChainError::Deadline`]; when the targets are used up
 //! before that, as the next section says.
 //!
+//! # Speech that is sent on while it is made
+//!
+//! A request for streamed speech goes through the same loop, and a call
+//! ends at the first sound. What the loop does then differs in two ways:
+//! text in pieces is opened with its first piece alone, and health is told
+//! nothing of an answer yet. The rest is
+//! [`StreamedSpeech`](super::stream::StreamedSpeech)'s.
+//!
 //! # When the targets are used up
 //!
 //! When every call that failed failed with the same code, the request ends
@@ -172,6 +180,7 @@ mod run;
 use self::run::Run;
 use super::call::{Synthesize, Transcribe};
 use super::chain::{Chain, Steps};
+use super::stream::{Open, Opened};
 use super::time::Jitter;
 use super::trace::{ChainError, Routed};
 use crate::config::ChainKind;
@@ -238,6 +247,21 @@ impl Chain {
             return Err(self.wrong_kind(ChainKind::Tts));
         };
         Run::new(self, jitter, &Synthesize(request))
+            .through(steps)
+            .await
+    }
+
+    /// Opens speech with the first target of the chain that gives a sound
+    /// ([`stream`](super::stream)).
+    pub(super) async fn open(
+        &self,
+        request: TtsRequest,
+        jitter: &dyn Jitter,
+    ) -> Result<Routed<Opened>, ChainError> {
+        let Steps::Tts(steps) = &self.steps else {
+            return Err(self.wrong_kind(ChainKind::Tts));
+        };
+        Run::new(self, jitter, &Open(Synthesize(request)))
             .through(steps)
             .await
     }

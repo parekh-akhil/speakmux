@@ -16,7 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use speakmux_core::config::{
     AdminConfig, AuthConfig, BillingConfig, ChainConfig, ChunkingConfig, Config, Effective,
     FallbackConfig, HealthConfig, LatencyConfig, Origin, RetryConfig, SecretRef, SecretSource,
-    ServerConfig, StepConfig, StoreConfig, Strategy, TargetRef, UsageConfig, is_shown_model,
+    ServerConfig, StepConfig, StoreConfig, Strategy, StreamingConfig, TargetRef, UsageConfig,
+    is_shown_model,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -62,7 +63,8 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 /// value of every field of `[retry]`, `[fallback]`, `[health]` and
 /// `[latency]`, by the names the file uses, and what the chain sets of
 /// `default_voice`, `default_language` (text to speech only) and `languages`.
-/// Then every field of `[server]`, `[server.auth]` and `[chunking]`, each
+/// Then every field of `[server]`, `[server.auth]`, `[chunking]` and
+/// `[streaming]`, each
 /// gateway key by the name of its variable and whether `env` has it set, and
 /// `[voices]` with its aliases and `[language]` with its scripts. A mark on
 /// a value says where it comes from: the default, the gateway's section or
@@ -164,7 +166,7 @@ const NO_GATEWAY_KEY: &str = "no key is listed: an app is served only with an ac
                               the web page (Access keys)";
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
-/// and whether its variable is set, `[chunking]`, `[admin]`, `[store]`,
+/// and whether its variable is set, `[chunking]`, `[streaming]`, `[admin]`, `[store]`,
 /// `[usage]`, `[billing]` and `[prices]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
@@ -192,6 +194,7 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
         lines.add(3, NO_GATEWAY_KEY);
     }
     gateway_section("[chunking]", &config.chunking, ChunkingConfig::fields).print(1, lines);
+    gateway_section("[streaming]", &config.streaming, StreamingConfig::fields).print(1, lines);
     gateway_section("[admin]", &config.admin, AdminConfig::fields).print(1, lines);
     gateway_section("[store]", &config.store, StoreConfig::fields).print(1, lines);
     gateway_section("[usage]", &config.usage, UsageConfig::fields).print(1, lines);

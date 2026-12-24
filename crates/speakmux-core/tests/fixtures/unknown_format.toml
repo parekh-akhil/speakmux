@@ -26,6 +26,7 @@ format_pcm = { status = "done", live_verified = "2026-12-20" }
 format_mp3 = { status = "done", live_verified = "2026-12-20" }
 format_opus = { status = "unsupported", note = "the provider offers no opus output" }
 chunking = { status = "planned", note = "after milestone 5" }
+stream = { status = "planned", note = "after milestone 5" }
 
 [common.capabilities]
 error_mapping = { status = "partial", note = "quota errors not yet distinguished" }

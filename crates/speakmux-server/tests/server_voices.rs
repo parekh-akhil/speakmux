@@ -127,7 +127,7 @@ async fn a_missing_voice_is_reported_after_the_other_fields_and_the_model() {
     let cases = [
         (
             "silent",
-            json!({ "stream_format": "sse" }),
+            json!({ "stream_format": "zq" }),
             400,
             "stream_format",
         ),

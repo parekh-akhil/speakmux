@@ -14,7 +14,7 @@
 use axum::Json;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use serde_json::json;
+use serde_json::{Value, json};
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::ErrorKind;
 
@@ -316,6 +316,18 @@ impl ApiError {
     }
 }
 
+impl ApiError {
+    /// The `error` object of the OpenAI shape.
+    pub(crate) fn object(&self) -> Value {
+        json!({
+            "message": self.message,
+            "type": self.code.kind(),
+            "param": self.param,
+            "code": self.code.as_str(),
+        })
+    }
+}
+
 impl IntoResponse for ApiError {
     /// The status of the code and the body in the OpenAI shape. An answer
     /// with `invalid_api_key` also carries `WWW-Authenticate: Bearer`, the
@@ -323,14 +335,7 @@ impl IntoResponse for ApiError {
     /// `x-should-retry: false`, which the OpenAI SDKs heed: they would
     /// otherwise repeat a 502, and a rejected provider key stays rejected.
     fn into_response(self) -> Response {
-        let body = json!({
-            "error": {
-                "message": self.message,
-                "type": self.code.kind(),
-                "param": self.param,
-                "code": self.code.as_str(),
-            }
-        });
+        let body = json!({ "error": self.object() });
         let mut response = (self.code.status(), Json(body)).into_response();
         // The usage log reads the code from here, not from the body.
         response.extensions_mut().insert(self.code);

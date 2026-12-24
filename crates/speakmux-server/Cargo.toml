@@ -19,6 +19,7 @@ web-ui = ["dep:rust-embed"]
 arc-swap.workspace = true
 argon2.workspace = true
 axum.workspace = true
+base64.workspace = true
 bytes.workspace = true
 getrandom.workspace = true
 hyper.workspace = true
@@ -41,8 +42,6 @@ utoipa-axum.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
-# Writes and reads the base64 of the Gemini API's answers and requests.
-base64.workspace = true
 
 # Counts the memory a request takes, in a test binary of its own.
 peak_alloc = "0.3.0"

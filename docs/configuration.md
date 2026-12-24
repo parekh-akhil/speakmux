@@ -450,6 +450,18 @@ whole text, with the time the target had when its first piece started, so a targ
 long text is set aside like one too slow for a single call. If the target gives up on a piece, the
 next target is sent the whole text.
 
+### `[streaming]`
+
+Speech that is sent on while it is made: see [Streamed speech](api.md#streamed-speech).
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `true` | `true`, `false` | Whether an app may ask for it with `stream_format`. With `false`, `audio` gets the whole audio as one answer and `sse` is refused with 400 |
+| `idle_timeout_ms` | `15000` | 1 to 86400000 | The longest wait for the next audio from a provider, after the first. Speech that waits longer is broken off |
+
+The deadline of a step covers the time to the first sound. After it only `idle_timeout_ms` applies:
+there is no limit on the whole. The time an app takes to read is not counted.
+
 ### `[admin]`
 
 Who may use the web page's admin API: signing in, seeing the gateway, Speak and Listen.
@@ -798,8 +810,8 @@ What the report shows:
   `[latency]` is marked as not used when no strategy of the chain is `"latency"`.
 - For a chain of text to speech, its `default_voice` and `default_language`, and for a chain of
   either kind, its `languages` with the chain each language names, as far as the chain sets them.
-- Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`, `[admin]`,
-  `[store]` and `[usage]`, marked
+- Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`,
+  `[streaming]`, `[admin]`, `[store]` and `[usage]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
 - Then `[voices]` and `[language]`, marked the same way. Under `[voices]` each alias is listed by

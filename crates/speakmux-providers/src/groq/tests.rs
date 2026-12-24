@@ -170,7 +170,13 @@ mod speech {
         recordings: super::recordings(),
         tts: super::speech_case(),
         cap: [tts.synthesis, tts.format_wav, tts.voices],
-        unsupported: [tts.format_pcm, tts.format_mp3, tts.format_opus, tts.speed],
+        unsupported: [
+            tts.format_pcm,
+            tts.format_mp3,
+            tts.format_opus,
+            tts.speed,
+            tts.stream,
+        ],
     }
 }
 

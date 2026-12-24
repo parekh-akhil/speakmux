@@ -29,6 +29,7 @@ format_pcm = { status = "planned", note = "No self-hosted server has been tested
 format_mp3 = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 format_opus = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 chunking = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+stream = { status = "planned", note = "The adapter waits for the whole answer. Whether a server sends its audio while it makes it depends on the server." }
 
 [common.capabilities]
 error_mapping = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }

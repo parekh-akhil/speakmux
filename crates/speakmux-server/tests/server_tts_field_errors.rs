@@ -26,8 +26,7 @@ const UNKNOWN_FORMAT: &str =
     "`response_format` must be `wav`, `mp3`, `opus`, `flac`, `pcm`, `ogg`, `webm` or `m4a`";
 const AAC: &str = "`response_format` `aac` is not supported by the gateway";
 const SPEED_RANGE: &str = "`speed` must be a number from 0.25 to 4.0";
-const STREAM_FORMATS: &str =
-    "`stream_format` must be `audio`: the answer is the audio, not server-sent events";
+const STREAM_FORMATS: &str = "`stream_format` must be `audio` or `sse`";
 
 /// The gateway over `provider`, with a body limit of 1 MiB.
 async fn start(provider: &MockServer) -> Running {
@@ -72,7 +71,7 @@ NOT_TEXT language invalid_request {BASE,"language":true}
 NOT_TEXT language invalid_request {BASE,"language":{"a":[1]}}
 NOT_TEXT instructions invalid_request {BASE,"instructions":1.5}
 NOT_TEXT instructions invalid_request {BASE,"instructions":["a",{"b":null}]}
-STREAM_FORMATS stream_format invalid_request {BASE,"stream_format":"sse"}
+STREAM_FORMATS stream_format invalid_request {BASE,"stream_format":"zq"}
 NOT_TEXT stream_format invalid_request {BASE,"stream_format":5}
 UNKNOWN_FORMAT response_format invalid_request {BASE,"response_format":"zq"}
 UNKNOWN_FORMAT response_format invalid_request {BASE,"response_format":"WAV"}
@@ -98,9 +97,9 @@ NOT_TEXT model invalid_request {"model":7,"input":7,"voice":7,"speed":7}
 MISSING model invalid_request {"instructions":1,"language":1,"speed":9,"input":7}
 NOT_TEXT input invalid_request {"model":"speak","voice":7,"input":7}
 NOTHING_TO_SAY input invalid_request {"model":"speak","input":" ","voice":7}
-VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":7,"stream_format":"sse"}
-NO_VOICE voice invalid_request {"model":"speak","input":"Hi.","voice":" ","stream_format":"sse"}
-STREAM_FORMATS stream_format invalid_request {BASE,"response_format":"zq","stream_format":"sse"}
+VOICE_SHAPE voice invalid_request {"model":"speak","input":"Hi.","voice":7,"stream_format":"zq"}
+NO_VOICE voice invalid_request {"model":"speak","input":"Hi.","voice":" ","stream_format":"zq"}
+STREAM_FORMATS stream_format invalid_request {BASE,"response_format":"zq","stream_format":"zq"}
 NOT_TEXT stream_format invalid_request {BASE,"response_format":"zq","stream_format":7}
 NOT_TEXT response_format invalid_request {BASE,"speed":9,"response_format":3}
 AAC response_format unsupported_format {BASE,"speed":9,"response_format":"aac"}

@@ -14,7 +14,7 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::atomic::{self, AtomicUsize};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use super::target::TargetId;
@@ -54,6 +54,44 @@ fn compare(one: Option<Known>, other: Option<Known>) -> Ordering {
     match (one, other) {
         (Some(Known::Measured(a)), Some(Known::Measured(b))) => a.total_cmp(&b),
         _ => rank(one).cmp(&rank(other)),
+    }
+}
+
+/// What the time of a call is measured to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Timing {
+    /// To the end of the answer.
+    Whole,
+    /// To the first sound of speech that is sent on as it is made.
+    FirstSound,
+}
+
+/// The selectors of one list of targets: one for each [`Timing`], so that
+/// the time to a first sound is never compared with that of a whole answer.
+/// They share one turn, so a round robin spreads both kinds of request
+/// together.
+#[derive(Debug)]
+pub(super) struct Selectors {
+    whole: Selector,
+    first_sound: Selector,
+}
+
+impl Selectors {
+    /// Selectors for `strategy`, as [`Selector::new`] makes one.
+    pub(super) fn new(strategy: Strategy, latency: &LatencyConfig) -> Self {
+        let whole = Selector::new(strategy, latency);
+        Self {
+            first_sound: whole.beside(),
+            whole,
+        }
+    }
+
+    /// The one for calls of `timing`.
+    pub(super) fn of(&self, timing: Timing) -> &Selector {
+        match timing {
+            Timing::Whole => &self.whole,
+            Timing::FirstSound => &self.first_sound,
+        }
     }
 }
 
@@ -120,7 +158,7 @@ pub struct Selector {
     weight: f64,
     explore_one_in: u32,
     /// How many round-robin orders were given, or how many calls explored.
-    turn: AtomicUsize,
+    turn: Arc<AtomicUsize>,
     /// What is known of each target that was called. A target that is not
     /// here was never called.
     known: Mutex<HashMap<TargetId, Known>>,
@@ -146,7 +184,20 @@ impl Selector {
             strategy,
             weight,
             explore_one_in: latency.explore_one_in.max(MIN_EXPLORE_ONE_IN),
-            turn: AtomicUsize::new(0),
+            turn: Arc::new(AtomicUsize::new(0)),
+            known: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// A selector with the same settings that has measured nothing and
+    /// shares the turn of `self`: a round robin goes on from one to the
+    /// other.
+    fn beside(&self) -> Self {
+        Self {
+            strategy: self.strategy,
+            weight: self.weight,
+            explore_one_in: self.explore_one_in,
+            turn: Arc::clone(&self.turn),
             known: Mutex::new(HashMap::new()),
         }
     }

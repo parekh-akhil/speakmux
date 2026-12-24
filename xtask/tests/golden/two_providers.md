@@ -13,10 +13,10 @@
 
 ## Text-to-speech
 
-| Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Example Speech](https://example.com) | Paid | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ➖ | ⏳ |
-| [Bravo Voice](https://bravo.example.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| Provider | Group | synthesis | voices | speed | format_wav | format_pcm | format_mp3 | format_opus | chunking | stream |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Example Speech](https://example.com) | Paid | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ➖ | ⏳ | ⏳ |
+| [Bravo Voice](https://bravo.example.com) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 
 ## Common
 
@@ -43,6 +43,7 @@
 - alpha · tts.chunking: after milestone 5
 - alpha · tts.format_opus: the provider offers no opus output
 - alpha · tts.speed: 0.5 to 2.0 only
+- alpha · tts.stream: after milestone 5
 - bravo · common.cost_estimate: list price only
 - bravo · common.live_test: needs a paid key
 - bravo · common.multi_credential: after milestone 5

@@ -2,8 +2,9 @@
 //! page's Activity and Usage, in the store, without ever slowing a request.
 //!
 //! The endpoint of a speech request notes its side and size on its answer
-//! (`note`). Once the answer is ready, the log layer ([`log`](crate::log))
-//! builds the row (`entry`) and hands it to the [`UsageLog`], which puts
+//! (`note`). Once the answer is ready, or, for one that is sent on while it
+//! is made, once it is over, the log layer ([`log`](crate::log)) builds the
+//! row (`entry`) and hands it to the [`UsageLog`], which puts
 //! it on a queue of [`QUEUE`] rows and returns at once: when the queue is
 //! full the row is dropped and counted. One writer takes up to [`BATCH`]
 //! rows, or what arrives within [`BATCH_WINDOW`] of the first, and keeps
@@ -212,6 +213,12 @@ pub(crate) struct Ended<'a> {
     pub playground: bool,
     /// The app whose key let it through, while authentication is on.
     pub app: Option<App>,
+    /// How the answer was sent on while it was made, when it was, and the
+    /// time until its first sound, in milliseconds.
+    pub streamed: Option<(&'static str, u64)>,
+    /// The outcome of an answer that began and was not completed, or of a
+    /// client that left before it.
+    pub cut_short: Option<&'static str>,
 }
 
 /// The row of a speech request that ended as `ended`, with what its
@@ -259,7 +266,9 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
     let calls = answered
         .map(|attempt| billed_calls(config, attempt, facts, at))
         .unwrap_or_default();
-    let outcome = if ended.status.is_success() {
+    let outcome = if let Some(outcome) = ended.cut_short {
+        outcome.to_owned()
+    } else if ended.status.is_success() {
         OK.to_owned()
     } else {
         ended.code.map_or_else(
@@ -284,6 +293,8 @@ pub(crate) fn entry(state: &AppState, facts: &Facts, ended: &Ended<'_>) -> Entry
             outcome,
             status: ended.status.as_u16(),
             latency_ms: ended.latency_ms,
+            streamed: ended.streamed.map(|(how, _)| how.to_owned()),
+            first_ms: ended.streamed.map(|(_, first_ms)| first_ms),
             audio_seconds: facts.audio_seconds,
             characters: facts.characters,
             language: facts.language.clone(),
@@ -388,6 +399,8 @@ mod tests {
             calls: Vec::new(),
             request: Request {
                 billed: None,
+                streamed: None,
+                first_ms: None,
                 billed_usd: None,
                 price_from: None,
                 at: 1,

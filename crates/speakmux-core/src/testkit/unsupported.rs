@@ -6,12 +6,15 @@
 //! anything. A provider must refuse what it cannot do itself and not leave
 //! the refusal to the vendor.
 //!
+//! [`tts_stream`] is the exception: a provider that cannot stream speaks all
+//! the same, in a whole answer.
+//!
 //! There is a check for each capability that a request can ask for.
 //! `stt.language_detect` and `stt.confidence` are about what an answer
 //! holds, so no request asks for them and they have no check here.
 
 use super::case::{SttCase, TtsCase};
-use super::checks::{assert_case_has, describe, named};
+use super::checks::{assert_case_has, describe, named, streamed};
 use super::replay::ReplayServer;
 use crate::speech::{
     AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, TtsProvider,
@@ -85,6 +88,14 @@ pub async fn tts_format_opus(provider: &dyn TtsProvider, case: &TtsCase, server:
 /// [`TtsCase::pcm_sample_rate`] names is refused.
 pub async fn tts_format_pcm(provider: &dyn TtsProvider, case: &TtsCase, server: &ReplayServer) {
     format_refused("tts.format_pcm", provider, case, case.pcm(), server).await;
+}
+
+/// `tts.stream`: a synthesis asked for as it is made is a whole answer, and
+/// says so.
+pub async fn tts_stream(provider: &dyn TtsProvider, case: &TtsCase) {
+    let (as_made, _, audio) = streamed("tts.stream", provider, case).await;
+    assert!(!as_made, "tts.stream: the provider says that it streams");
+    assert!(audio > 0, "tts.stream: the audio is empty");
 }
 
 /// `tts.voices`: asking for the voice list of the case's model is refused.

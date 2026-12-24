@@ -120,6 +120,11 @@ const MIGRATIONS: &[&str] = &[
      ) STRICT, WITHOUT ROWID;
      CREATE INDEX billed_calls_due ON billed_calls (next_at) WHERE state = 'waiting';
      ALTER TABLE keys ADD COLUMN billing TEXT CHECK (billing IN ('reads', 'refused'));",
+    // 8: whether an answer was sent on while it was made, and the time to
+    // its first sound.
+    "ALTER TABLE requests ADD COLUMN streamed TEXT
+         CHECK (streamed IN ('provider', 'pieces'));
+     ALTER TABLE requests ADD COLUMN first_ms INTEGER;",
 ];
 
 /// The newest version of the tables this speakmux knows.
@@ -181,6 +186,25 @@ mod tests {
                 row.get(0)
             })
             .unwrap()
+    }
+
+    #[test]
+    fn a_store_from_before_streams_keeps_its_rows_as_whole_answers() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("speakmux.db");
+        old_file(
+            &path,
+            7,
+            "INSERT INTO requests (id, at, source, side, model, outcome, status, latency_ms)
+                 VALUES (3, 1000, 'app', 'tts', 'speak', 'ok', 200, 700);",
+        );
+
+        let store = Store::open(&path).unwrap();
+
+        let (old, _) = store.request(3).unwrap().unwrap();
+        assert_eq!(old.request.streamed, None);
+        assert_eq!(old.request.first_ms, None);
+        assert_eq!(store.usage(0, 2_000, 0).unwrap().total.mean_latency_ms, 700);
     }
 
     #[test]

@@ -351,6 +351,22 @@ larger body gets 413 before any chain is asked.
   voice for refuses the request, even when it lists no voices. Any other name is checked and sent as
   written.
 
+## Streamed speech
+
+An app that sends `stream_format` gets speech while it is made
+([api.md](api.md#streamed-speech)). The chain treats such a request like any other until the first
+sound:
+
+- A call counts as answered at its first sound, and the deadline of the step covers the time to it. An
+  error, an empty answer or a silence before it moves the chain on.
+- After it nothing falls back. The provider may be silent for `idle_timeout_ms` of `[streaming]` at
+  most, and then the speech is broken off.
+- For health, the request is over when the speech is. Speech that breaks off is a failure of its
+  target, and three in a row set the target aside, by default. An app that leaves early is no failure.
+- For `latency`, the time to the first sound is kept apart from the time of whole answers.
+- Of a text in pieces, the first piece is spoken before the answer starts, and each later one after it.
+  A later piece that fails before its first sound is sent again by the usual retries.
+
 ## Long text
 
 Text longer than the longest text of a target is split into pieces, which the same target speaks one

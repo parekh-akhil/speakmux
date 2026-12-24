@@ -12,6 +12,7 @@ use super::fields::{
 };
 use crate::error::{ApiError, Code};
 use crate::model::MODEL;
+use crate::streamed::StreamForm;
 
 /// The slowest and the fastest speaking rate OpenAI's API takes.
 const MIN_SPEED: f64 = 0.25;
@@ -29,8 +30,9 @@ const UNKNOWN_FORMAT: &str =
     "`response_format` must be `wav`, `mp3`, `opus`, `flac`, `pcm`, `ogg`, `webm` or `m4a`";
 const AAC: &str = "`response_format` `aac` is not supported by the gateway";
 const SPEED_RANGE: &str = "`speed` must be a number from 0.25 to 4.0";
-const STREAM_FORMATS: &str =
-    "`stream_format` must be `audio`: the answer is the audio, not server-sent events";
+const STREAM_FORMATS: &str = "`stream_format` must be `audio` or `sse`";
+const NO_EVENTS: &str = "`stream_format` `sse` is not available: `[streaming]` is off on this \
+                         gateway; leave the field out for the whole audio";
 
 /// A speech request as its body gives it, checked. Its `Debug` output gives
 /// the lengths of the text and of the instructions, not what they say.
@@ -44,6 +46,9 @@ pub(super) struct Spoken {
     pub(super) speed: Option<f32>,
     pub(super) language: Option<String>,
     pub(super) instructions: Option<String>,
+    /// How the client wants the speech sent on while it is made; `None` for
+    /// a whole answer.
+    pub(super) stream: Option<StreamForm>,
 }
 
 impl fmt::Debug for Spoken {
@@ -57,12 +62,15 @@ impl fmt::Debug for Spoken {
             .field("speed", &self.speed)
             .field("language", &self.language)
             .field("instructions", &instructions)
+            .field("stream", &self.stream)
             .finish()
     }
 }
 
 /// Checks the fields of the body of a speech request, with `default` as
-/// the format when it names none.
+/// the format when it names none. While `streaming` is off, a
+/// `stream_format` of `audio` asks for nothing that a whole answer is not,
+/// and `sse` is refused.
 ///
 /// # Errors
 ///
@@ -70,7 +78,7 @@ impl fmt::Debug for Spoken {
 /// `application/json`, a field of the wrong type, a missing `model` or
 /// `input`, a `voice` that is neither a string nor an object with a string
 /// `id`, an `input` or voice of whitespace only, a `speed`
-/// out of range, a `stream_format` other than `audio` and a
+/// out of range, a `stream_format` the gateway does not know or give and a
 /// `response_format` the gateway does not know; and `unsupported_format`
 /// for `aac`. Each names its field when there is one. When several fields
 /// are wrong, the error is that of the first of `model`, `input`, `voice`,
@@ -80,6 +88,7 @@ impl fmt::Debug for Spoken {
 pub(super) fn read(
     body: Result<Json<Payload>, JsonRejection>,
     default: AudioFormat,
+    streaming: bool,
 ) -> Result<Spoken, ApiError> {
     let Json(Payload::Object(fields)) = body.map_err(|rejection| rejected(&rejection))? else {
         return Err(ApiError::new(Code::InvalidRequest, NOT_AN_OBJECT));
@@ -106,9 +115,7 @@ pub(super) fn read(
     {
         return Err(invalid(NO_VOICE, VOICE));
     }
-    if text(stream_format, STREAM_FORMAT)?.is_some_and(|stream| stream != "audio") {
-        return Err(invalid(STREAM_FORMATS, STREAM_FORMAT));
-    }
+    let stream = stream(text(stream_format, STREAM_FORMAT)?.as_deref(), streaming)?;
     Ok(Spoken {
         model,
         input,
@@ -117,6 +124,7 @@ pub(super) fn read(
         speed: speed(speed_field)?,
         language: not_empty(text(language, LANGUAGE)?),
         instructions: not_empty(text(instructions, INSTRUCTIONS)?),
+        stream,
     })
 }
 
@@ -187,6 +195,17 @@ fn format(written: Option<&str>, default: AudioFormat) -> Result<AudioFormat, Ap
     }
 }
 
+/// The form `written`, one of the two of the OpenAI API, asks for.
+fn stream(written: Option<&str>, streaming: bool) -> Result<Option<StreamForm>, ApiError> {
+    match written {
+        None => Ok(None),
+        Some("audio") => Ok(streaming.then_some(StreamForm::Audio)),
+        Some("sse") if streaming => Ok(Some(StreamForm::Events)),
+        Some("sse") => Err(invalid(NO_EVENTS, STREAM_FORMAT)),
+        Some(_) => Err(invalid(STREAM_FORMATS, STREAM_FORMAT)),
+    }
+}
+
 /// The `speed`, a number from [`MIN_SPEED`] to [`MAX_SPEED`].
 fn speed(field: Field) -> Result<Option<f32>, ApiError> {
     let speed = match field {
@@ -215,6 +234,7 @@ mod tests {
             speed: None,
             language: None,
             instructions: Some("zq-manner".to_owned()),
+            stream: None,
         };
 
         let debug = format!("{spoken:?}");

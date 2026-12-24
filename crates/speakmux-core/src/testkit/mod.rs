@@ -8,6 +8,10 @@
 //!   recording and remembers the last request it saw;
 //! - [`capture`] starts a local server that passes a live test's requests on
 //!   to the real provider and keeps the answer as a recording;
+//! - a [`ChunkServer`] answers in timed pieces and can break off, for an
+//!   adapter that streams;
+//! - a [`ScriptedSpeech`] is a provider that does the same without a server,
+//!   for what uses providers;
 //! - [`checks`] holds one function per capability that panics when the
 //!   capability's contract is broken, and [`unsupported`] holds the checks for
 //!   capabilities a provider refuses;
@@ -27,17 +31,21 @@
 mod capture;
 mod case;
 pub mod checks;
+mod chunks;
 mod fields;
 mod harness;
 mod macros;
 mod recording;
 mod replay;
+mod script;
 pub mod unsupported;
 
 pub use capture::{CaptureServer, capture};
 pub use case::{DEFAULT_PCM_SAMPLE_RATE, DEFAULT_PROMPT, DEFAULT_SPEED, SttCase, TtsCase};
+pub use chunks::{Chunk, ChunkServer};
 pub use harness::{
     replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,
 };
 pub use recording::{Recording, load, save};
 pub use replay::{ReplayServer, SeenRequest, replay, silent};
+pub use script::{Beat, ScriptedSpeech};

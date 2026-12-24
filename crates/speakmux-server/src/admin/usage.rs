@@ -46,12 +46,24 @@ pub struct ActivityItem {
     pub service: Option<String>,
     /// The model that answered.
     pub answered_model: Option<String>,
-    /// `ok`, or the code of the error the request was answered with.
+    /// `ok`, the code of the error the request was answered with,
+    /// `stream_broken` for an answer that broke off because the service
+    /// failed part-way, or `client_closed` for a streamed one whose client
+    /// left before the end.
     pub outcome: String,
-    /// The HTTP status of the answer.
+    /// The HTTP status of the answer; 499 when the client left before there
+    /// was one.
     pub status: u16,
-    /// The time the answer took, in milliseconds.
+    /// The time the answer took, in milliseconds: for a streamed one, until
+    /// its end.
     pub latency_ms: u64,
+    /// How a streamed answer was made: `provider`, sent on as the service
+    /// made it, or `pieces`, one finished piece of the text after the other.
+    /// `null` for a whole answer.
+    pub streamed: Option<String>,
+    /// The time until the first sound of a streamed answer, in
+    /// milliseconds.
+    pub first_ms: Option<u64>,
     /// The length of the audio in seconds, when it is known.
     pub audio_seconds: Option<f64>,
     /// The characters of the text of a synthesis.
@@ -124,13 +136,14 @@ pub struct ActivityDetail {
 pub struct UsageSums {
     /// How many requests.
     pub requests: u64,
-    /// How many of them failed.
+    /// How many of them failed; a client that left is no failure.
     pub failures: u64,
     /// Their audio, in seconds, where known.
     pub audio_seconds: f64,
     /// Their characters.
     pub characters: u64,
-    /// The mean time an answer took, in milliseconds.
+    /// The mean time until an answer, in milliseconds: until the first
+    /// sound of a streamed one.
     pub mean_latency_ms: u64,
     /// The sum of the estimated costs that are known, in US dollars.
     pub cost_usd: f64,
@@ -228,7 +241,8 @@ pub struct ActivityQuery {
     to: Option<u64>,
     /// `stt` or `tts`.
     side: Option<String>,
-    /// `ok` for requests that answered, `failed` for the others.
+    /// `ok` for requests that answered, those whose client left before the
+    /// end included; `failed` for the others.
     outcome: Option<String>,
     /// A service that answered or was tried.
     service: Option<String>,
@@ -431,7 +445,7 @@ pub(crate) async fn usage_csv(
 const CSV_HEADER: &str = "id,time_utc,source,side,model,route,service,answered_model,outcome,\
                           status,latency_ms,audio_seconds,characters,language,cost_usd,\
                           price_as_of,attempts,app,cost_basis,inr_per_usd,price_from,\
-                          billed_usd,billed\n";
+                          billed_usd,billed,streamed,first_ms\n";
 
 /// Adds the line of `row` to `text`.
 fn csv_line(text: &mut String, row: &Logged) {
@@ -478,6 +492,11 @@ fn csv_line(text: &mut String, row: &Logged) {
             .map(|billed| format!("{billed:.8}"))
             .unwrap_or_default(),
         request.billed.clone().unwrap_or_default(),
+        request.streamed.clone().unwrap_or_default(),
+        request
+            .first_ms
+            .map(|millis| millis.to_string())
+            .unwrap_or_default(),
     ];
     let line: Vec<String> = cells.iter().map(|cell| csv_cell(cell)).collect();
     text.push_str(&line.join(","));
@@ -521,6 +540,8 @@ fn item(row: Logged) -> ActivityItem {
         outcome: request.outcome,
         status: request.status,
         latency_ms: request.latency_ms,
+        streamed: request.streamed,
+        first_ms: request.first_ms,
         audio_seconds: request.audio_seconds,
         characters: request.characters,
         language: request.language,

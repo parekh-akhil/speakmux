@@ -14,7 +14,7 @@ workspace = true
 # Test support for provider crates: recordings, the server that replays them,
 # the conformance checks and the `provider_conformance!` macro. Off by default,
 # so a normal build does not compile a mock HTTP server.
-testkit = ["dep:serde_json", "dep:wiremock", "tokio/rt"]
+testkit = ["dep:serde_json", "dep:wiremock", "tokio/io-util", "tokio/net", "tokio/rt"]
 
 [dependencies]
 async-trait.workspace = true

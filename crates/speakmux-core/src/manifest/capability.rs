@@ -24,6 +24,7 @@ pub const TTS_CAPABILITIES: &[&str] = &[
     "format_mp3",
     "format_opus",
     "chunking",
+    "stream",
 ];
 
 /// Capability names valid in the `[common.capabilities]` table.

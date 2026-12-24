@@ -28,7 +28,8 @@ adapters for the long tail of speech vendors, built-in local engines and side-by
 
 Goals for v1:
 
-1. One OpenAI-compatible API for STT and TTS, clip in and text out (no streaming).
+1. One OpenAI-compatible API for STT and TTS: a clip in and its text out, a text in and its speech
+   out, which can be streamed; and live transcription.
 2. 13 provider adapters (section 6), each behind the same trait.
 3. Local offline STT and TTS in the default build.
 4. Fallback chains with deadlines, selectable per language.
@@ -40,7 +41,7 @@ Goals for v1:
 
 Non-goals for v1 (planned later):
 
-- Streaming and WebSocket STT or TTS, realtime voice.
+- Realtime voice (speech in, speech out) and text sent in pieces to be spoken.
 - OAuth or subscription logins (Codex, Grok Build).
 - Azure, Google Cloud and AWS adapters (service-account OAuth and SigV4), Smallest, Krutrim,
   Speechmatics, Gladia, Cartesia, Edge TTS and other unofficial routes.
@@ -141,7 +142,7 @@ built. [api.md](api.md) describes them as they are, and
 - `POST /v1/audio/speech`: JSON `model`, `input`, `voice` (optional when the chain has a
   `default_voice`), optional `response_format` (`wav`,
   `pcm`, `mp3`, `opus` and others where the provider supports it), `speed`, `instructions`,
-  `language`.
+  `language`, `stream_format` (`audio` or `sse`) for speech that is sent on while it is made.
 - `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
   them.
 - `GET /v1/audio/voices?model=...`: voices for a TTS model.
@@ -150,8 +151,9 @@ built. [api.md](api.md) describes them as they are, and
 `model` is either `provider/model` (for example `deepgram/nova-3`) or the name of a chain (for
 example `default-stt`). Responses carry `X-Speakmux-Provider`, `X-Speakmux-Model`,
 `X-Speakmux-Latency-Ms` and `X-Speakmux-Attempts`, `X-Speakmux-Language` when the language of the
-request is known, and `X-Speakmux-Ignored` when a field of a speech request was not used. Errors use
-the OpenAI error shape with a stable gateway `code`:
+request is known, `X-Speakmux-Ignored` when a field of a speech request was not used, and
+`X-Speakmux-Streamed` for speech that is sent on while it is made
+([decision record 0013](adr/0013-streamed-speech.md)). Errors use the OpenAI error shape with a stable gateway `code`:
 
 | Group | Codes |
 |---|---|
@@ -199,6 +201,11 @@ boundaries and joins the audio, and maps every provider failure to the shared er
 this is built. The language of a request is compared with the languages a model's manifest lists, and
 a target that does not list it is refused with `unsupported_language`; this is on by default and
 `enforce` in `[language]` turns it off. Audio can be joined in WAV and PCM.
+
+An adapter whose provider sends speech while it makes it implements `TtsProvider::stream`; the
+default gives the whole answer as one piece. The engine commits to a target at the first sound:
+before it, retries and fallback work as for any request, and after it a failure breaks the speech off
+([decision record 0013](adr/0013-streamed-speech.md)).
 
 An STT clip over a model's limit is not split **(call)**: that step fails with `input_too_large`
 and the chain moves to the next target or step. "Max clip handling" in the manifest means this check.
@@ -321,8 +328,8 @@ Settings: Gateway API keys · Outbound proxies · Pass-through · Usage · Local
   the reference text, word error rate is shown per provider.
 - TTS playground: type text, pick providers and voices, press Generate. Each result shows a
   player, latency, audio length and estimated cost, with an optional 1 to 5 rating saved locally.
-- Usage: per request time, kind, provider, model, audio seconds or characters, latency, outcome
-  and estimated cost. Audio and text are not stored. A store that keeps them when the user turns
+- Usage: per request time, kind, provider, model, audio seconds or characters, latency, for streamed
+  speech the time to its first sound, outcome and estimated cost. Audio and text are not stored. A store that keeps them when the user turns
   it on is a later idea, outside v1: it needs disk limits, a delete flow and a privacy notice, and
   nothing in v1 needs it ([decision record 0010](adr/0010-gnani-and-prices.md)).
 
@@ -386,7 +393,7 @@ Capabilities tracked:
 
 - STT: sync transcription, language hint, language auto-detect, prompt or keywords, word
   timestamps, verbose response, confidence score, max clip handling.
-- TTS: synthesis, voice list, speed, each output format, long-text chunking.
+- TTS: synthesis, voice list, speed, each output format, long-text chunking, streaming.
 - Common: error mapping, rate-limit and quota detection, multiple credentials, outbound proxy,
   pass-through, cost estimate, recorded-response tests, live test, documentation page.
 
@@ -525,6 +532,10 @@ The implementation plan should be written per milestone; each ends with CI green
    2026-12-23 that its live tests have been done, and the recordings are not committed yet), and
    later what OpenAI billed (not built).
    [Plan](plans/2026-12-21-m6c-openai.md).
+   Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
+   transcription, in eight parts. Part 1, streamed speech in the gateway, is built.
+   [Plan](plans/2026-12-23-m6d-streaming.md),
+   [decision record 0013](adr/0013-streamed-speech.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

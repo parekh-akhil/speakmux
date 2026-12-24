@@ -18,6 +18,14 @@ pub const MAX_EXPORT: u32 = 100_000;
 /// The outcome of a request or an attempt that answered.
 pub const OK: &str = "ok";
 
+/// The outcome of a request whose answer began and broke off, because the
+/// provider failed part-way.
+pub const STREAM_BROKEN: &str = "stream_broken";
+
+/// The outcome of a request for a streamed answer whose client left before
+/// the end. It is no failure.
+pub const CLIENT_CLOSED: &str = "client_closed";
+
 /// One speech request, as the gateway logs it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
@@ -37,12 +45,21 @@ pub struct Request {
     pub service: Option<String>,
     /// The model that answered.
     pub answered_model: Option<String>,
-    /// [`OK`], or the code of the error the request was answered with.
+    /// [`OK`], the code of the error the request was answered with,
+    /// [`STREAM_BROKEN`] or [`CLIENT_CLOSED`].
     pub outcome: String,
-    /// The HTTP status of the answer.
+    /// The HTTP status of the answer; 499 when the client left before there
+    /// was one.
     pub status: u16,
-    /// The time the answer took, in milliseconds.
+    /// The time the answer took, in milliseconds: for one that was sent on
+    /// while it was made, until its end.
     pub latency_ms: u64,
+    /// How an answer was sent on while it was made: `provider`, as the
+    /// provider made it, or `pieces`, one finished piece of the text after
+    /// the other. `None` for a whole answer.
+    pub streamed: Option<String>,
+    /// The time until the first sound of such an answer, in milliseconds.
+    pub first_ms: Option<u64>,
     /// The length of the audio: the upload of a transcription, the speech
     /// of a synthesis. `None` when it is not known.
     pub audio_seconds: Option<f64>,
@@ -180,8 +197,8 @@ pub struct Filter {
     pub to: u64,
     /// Only this side, `stt` or `tts`.
     pub side: Option<String>,
-    /// Only requests that answered (`Some(true)`) or failed
-    /// (`Some(false)`).
+    /// Only requests that answered (`Some(true)`), those whose client left
+    /// before the end included, or failed (`Some(false)`).
     pub answered: Option<bool>,
     /// Only requests this provider entry answered or was tried for.
     pub service: Option<String>,
@@ -196,13 +213,14 @@ pub struct Filter {
 pub struct Sums {
     /// How many requests.
     pub requests: u64,
-    /// How many of them failed.
+    /// How many of them failed; a client that left is no failure.
     pub failures: u64,
     /// Their audio, in seconds, where known.
     pub audio_seconds: f64,
     /// Their characters.
     pub characters: u64,
-    /// The mean time an answer took, in milliseconds; 0 without requests.
+    /// The mean time until an answer, in milliseconds: until the first
+    /// sound of one that was sent on while it was made. 0 without requests.
     pub mean_latency_ms: u64,
     /// The sum of the estimated costs that are known, in US dollars.
     pub cost_usd: f64,
@@ -278,7 +296,7 @@ const COLUMNS: &str = "id, at, source, side, model, route, service, answered_mod
                        price_as_of, (SELECT count(*) FROM attempts WHERE request_id = id), \
                        app_key, \
                        coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app), \
-                       cost_basis, inr_per_usd, price_from, billed_usd, billed";
+                       cost_basis, inr_per_usd, price_from, billed_usd, billed, streamed, first_ms";
 
 /// The name of the app of a request: its access key's name now, or the
 /// name it had.
@@ -286,10 +304,10 @@ const APP: &str = "coalesce((SELECT name FROM access_keys WHERE access_keys.id =
 
 /// The sums of the requests in `FROM requests WHERE ...`.
 const SUMS: &str = "count(*), \
-                    coalesce(sum(outcome != 'ok'), 0), \
+                    coalesce(sum(outcome NOT IN ('ok', 'client_closed')), 0), \
                     coalesce(sum(audio_seconds), 0.0), \
                     coalesce(sum(characters), 0), \
-                    coalesce(avg(latency_ms), 0.0), \
+                    coalesce(avg(coalesce(first_ms, latency_ms)), 0.0), \
                     coalesce(sum(cost_usd), 0.0), \
                     coalesce(sum(outcome = 'ok' AND cost_usd IS NULL AND billed_usd IS NULL), 0), \
                     coalesce(sum(billed_usd), 0.0), \
@@ -581,9 +599,9 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
     transaction.execute(
         "INSERT INTO requests (at, source, side, model, route, service, answered_model, outcome, \
          status, latency_ms, audio_seconds, characters, language, cost_usd, price_as_of, \
-         app_key, app, cost_basis, inr_per_usd, price_from, billed) \
+         app_key, app, cost_basis, inr_per_usd, price_from, billed, streamed, first_ms) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-         ?18, ?19, ?20, ?21)",
+         ?18, ?19, ?20, ?21, ?22, ?23)",
         params![
             seconds(request.at),
             request.source,
@@ -606,6 +624,8 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
             request.inr_per_usd,
             request.price_from,
             (!entry.calls.is_empty()).then_some(WAITING),
+            request.streamed,
+            request.first_ms.map(seconds),
         ],
     )?;
     let id = transaction.last_insert_rowid();
@@ -664,8 +684,8 @@ fn filtered(filter: &Filter) -> (Vec<String>, Vec<Value>) {
         values.push(Value::Text(app.clone()));
     }
     match filter.answered {
-        Some(true) => conditions.push("outcome = 'ok'".to_owned()),
-        Some(false) => conditions.push("outcome != 'ok'".to_owned()),
+        Some(true) => conditions.push("outcome IN ('ok', 'client_closed')".to_owned()),
+        Some(false) => conditions.push("outcome NOT IN ('ok', 'client_closed')".to_owned()),
         None => {}
     }
     if let Some(service) = &filter.service {
@@ -719,6 +739,8 @@ fn logged(row: &Row<'_>) -> rusqlite::Result<Logged> {
             price_from: row.get(21)?,
             billed_usd: row.get(22)?,
             billed: row.get(23)?,
+            streamed: row.get(24)?,
+            first_ms: row.get::<_, Option<i64>>(25)?.map(whole),
         },
         attempts: u32::try_from(row.get::<_, i64>(16)?).unwrap_or(u32::MAX),
     })

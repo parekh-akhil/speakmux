@@ -1,15 +1,16 @@
-//! Checks of the gateway's own tables: `[server]`, `[server.auth]` and
-//! `[chunking]`.
+//! Checks of the gateway's own tables: `[server]`, `[server.auth]`,
+//! `[chunking]` and `[streaming]`.
 
 use toml::Spanned;
 
 use super::error::Findings;
 use super::names::quoted;
 use super::providers::reference;
-use super::raw::{RawAuth, RawChunking, RawServer, Whole};
+use super::raw::{RawAuth, RawChunking, RawServer, RawStreaming, Whole};
 use super::values::{connections, count, millis, no_duplicates, request_bytes};
 use super::{
     AuthConfig, ChunkingConfig, ChunkingOverride, ConfigErrorKind, Listen, SecretRef, ServerConfig,
+    StreamingConfig, StreamingOverride,
 };
 use crate::speech::AudioFormat;
 
@@ -56,6 +57,15 @@ pub(super) fn chunking(raw: &RawChunking, out: &mut Findings) -> ChunkingConfig 
     ChunkingConfig::default().with(&ChunkingOverride {
         enabled: raw.enabled,
         max_pieces: count(raw.max_pieces.as_ref(), "max_pieces", out),
+    })
+}
+
+/// What `[streaming]` sets. An `idle_timeout_ms` that is refused leaves its
+/// default in place, and a finding says why.
+pub(super) fn streaming(raw: &RawStreaming, out: &mut Findings) -> StreamingConfig {
+    StreamingConfig::default().with(&StreamingOverride {
+        enabled: raw.enabled,
+        idle_timeout_ms: millis(raw.idle_timeout_ms.as_ref(), "idle_timeout_ms", out),
     })
 }
 

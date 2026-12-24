@@ -254,6 +254,9 @@ Gateway settings
   [chunking]
     enabled = true
     max_pieces = 32
+  [streaming]
+    enabled = true
+    idle_timeout_ms = 15000
   [admin]
     allow_remote = false
   [store]

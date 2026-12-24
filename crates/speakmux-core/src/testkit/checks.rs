@@ -180,6 +180,45 @@ pub async fn tts_format_pcm(provider: &dyn TtsProvider, case: &TtsCase) {
     format_comes_back("tts.format_pcm", provider, case, case.pcm()).await;
 }
 
+/// `tts.stream`: a synthesis asked for as it is made gives audio in the
+/// format asked for, says that it comes as it is made, and ends well.
+pub async fn tts_stream(provider: &dyn TtsProvider, case: &TtsCase) {
+    let (as_made, format, audio) = streamed("tts.stream", provider, case).await;
+    assert!(
+        as_made,
+        "tts.stream: the provider waits for the whole answer"
+    );
+    assert_eq!(
+        format, case.format,
+        "tts.stream: the audio is not in the format asked for"
+    );
+    assert!(audio > 0, "tts.stream: the audio is empty");
+}
+
+/// The speech of `case`, asked for as it is made and read to its end:
+/// whether it says that it comes so, its format and its length in bytes.
+pub(super) async fn streamed(
+    capability: &str,
+    provider: &dyn TtsProvider,
+    case: &TtsCase,
+) -> (bool, AudioFormat, usize) {
+    let failed = |error: ProviderError| -> ! {
+        panic!("{capability}: the call failed with {}", describe(&error))
+    };
+    let mut stream = match provider.stream(case.request()).await {
+        Ok(stream) => stream,
+        Err(error) => failed(error),
+    };
+    let mut length = 0;
+    loop {
+        match stream.audio.next().await {
+            Ok(Some(piece)) => length += piece.len(),
+            Ok(None) => return (stream.as_made, stream.format, length),
+            Err(error) => failed(error),
+        }
+    }
+}
+
 /// `tts.voices`: the voice list of the case's model is not empty and no id
 /// appears twice.
 pub async fn tts_voices(provider: &dyn TtsProvider, case: &TtsCase) {

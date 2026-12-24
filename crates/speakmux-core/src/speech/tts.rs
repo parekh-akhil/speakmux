@@ -3,7 +3,7 @@ use std::fmt;
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, BilledCost, KeyCheck, LengthOnly, ProviderError, Tokens};
+use super::{AudioFormat, BilledCost, KeyCheck, LengthOnly, ProviderError, SpeechStream, Tokens};
 
 /// A request to synthesize speech. Its `Debug` output gives the lengths of
 /// the text and of the instructions, not what they say.
@@ -124,6 +124,22 @@ pub trait TtsProvider: Send + Sync {
     /// cannot be reached, answers too slowly, or returns audio the adapter
     /// cannot read. The error's kind says which.
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError>;
+
+    /// Synthesizes speech for one request and gives the audio as it is
+    /// made.
+    ///
+    /// The default is for a provider that cannot do that: it waits for the
+    /// whole answer of [`synthesize`](Self::synthesize) and gives it as one
+    /// piece, with [`SpeechStream::as_made`] `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] as [`synthesize`](Self::synthesize) does,
+    /// for everything the provider says before the first audio. What goes
+    /// wrong later is an error of the [`SpeechStream::audio`].
+    async fn stream(&self, request: TtsRequest) -> Result<SpeechStream, ProviderError> {
+        self.synthesize(request).await.map(SpeechStream::from)
+    }
 
     /// Lists the voices of one model.
     ///

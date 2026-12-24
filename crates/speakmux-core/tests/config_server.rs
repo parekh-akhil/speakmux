@@ -10,7 +10,7 @@ use std::time::Duration;
 use config_common::single;
 use speakmux_core::config::{
     AuthConfig, ChunkingConfig, Config, ConfigErrorKind, Listen, MAX_CONNECTIONS, MAX_MILLIS,
-    MAX_REQUEST_BYTES, MIN_REQUEST_BYTES, ServerConfig, load,
+    MAX_REQUEST_BYTES, MIN_REQUEST_BYTES, ServerConfig, StreamingConfig, load,
 };
 use speakmux_core::speech::AudioFormat;
 
@@ -63,6 +63,7 @@ fn absent_sections_have_their_defaults() {
 
     assert_eq!(config.server, ServerConfig::default());
     assert_eq!(config.chunking, ChunkingConfig::default());
+    assert_eq!(config.streaming, StreamingConfig::default());
 }
 
 #[test]
@@ -72,7 +73,7 @@ fn every_field_can_be_written() {
                 header_read_timeout_ms = 2000\nbody_read_timeout_ms = 3000\n\
                 write_timeout_ms = 3500\nshutdown_grace_ms = 4000\nmax_connections = 9\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
                 keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n\
-                max_pieces = 7\n";
+                max_pieces = 7\n\n[streaming]\nenabled = false\nidle_timeout_ms = 2500\n";
 
     let config = loaded(text);
 
@@ -95,6 +96,8 @@ fn every_field_can_be_written() {
     assert_eq!(names, ["GATEWAY_A", "GATEWAY_B"]);
     assert!(!config.chunking.enabled);
     assert_eq!(config.chunking.max_pieces, 7);
+    assert!(!config.streaming.enabled);
+    assert_eq!(config.streaming.idle_timeout_ms, 2500);
 }
 
 #[test]
@@ -132,6 +135,19 @@ fn the_fields_are_listed_as_the_file_writes_them() {
             ("max_pieces", "32".to_owned())
         ]
     );
+}
+
+#[test]
+fn idle_timeout_ms_is_a_time_of_at_most_a_day() {
+    for allowed in [1, 86_400_000] {
+        let config = loaded(&format!("[streaming]\nidle_timeout_ms = {allowed}\n"));
+        assert_eq!(config.streaming.idle_timeout_ms, allowed);
+    }
+    for refused in ["0", "86400001"] {
+        let text = format!("[streaming]\nidle_timeout_ms = {refused}\n");
+        let error = single(&text, ConfigErrorKind::OutOfRange, 2);
+        assert!(error.message.contains("`idle_timeout_ms`"), "{error}");
+    }
 }
 
 #[test]
@@ -295,6 +311,7 @@ fn a_misspelt_key_of_a_gateway_table_is_refused() {
         ("[server]\nlistenn = \"127.0.0.1:1\"\n", 2),
         ("[server.auth]\nenabled = false\nkey = []\n", 3),
         ("[chunking]\nenable = false\n", 2),
+        ("[streaming]\nenable = false\n", 2),
     ] {
         let error = single(text, ConfigErrorKind::UnknownKey, line);
         assert!(error.message.contains("expected"), "{error}");
@@ -304,7 +321,7 @@ fn a_misspelt_key_of_a_gateway_table_is_refused() {
 /// The settings are for the whole gateway: a chain has no table of them.
 #[test]
 fn a_chain_has_no_server_or_chunking_table() {
-    for table in ["server", "chunking", "auth"] {
+    for table in ["server", "chunking", "streaming", "auth"] {
         let text = format!(
             "[providers.groq]\ncredentials = [\"env:K\"]\n[chains.c]\nkind = \"stt\"\n\
              deadline_ms = 1000\n[[chains.c.steps]]\ntargets = [\"groq/m\"]\n\

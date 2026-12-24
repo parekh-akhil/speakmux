@@ -75,7 +75,7 @@ impl<'a, P, T> Run<'a, P, T> {
                 if let Some(split) = split {
                     let health = &self.chain.health;
                     health.record_success(pick.id, split.last, self.now);
-                    answered(pick, split.spent);
+                    answered(pick, self.request.timing(), split.spent);
                 }
                 Ok(value)
             }

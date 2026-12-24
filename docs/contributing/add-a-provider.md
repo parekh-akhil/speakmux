@@ -566,6 +566,7 @@ a provider needs an `unsupported` check that does not exist, open an issue.
 | `format_mp3` | Produce MP3 audio. | Yes | Yes |
 | `format_opus` | Produce Opus audio. | Yes | Yes |
 | `chunking` | Split text longer than the provider limit into pieces and join the audio. | No | No |
+| `stream` | Give the audio while the provider makes it. An adapter that does not implement `stream` of `TtsProvider` waits for the whole answer; its `unsupported` check replays `tts_synthesis` and expects that. | Yes | Yes |
 
 ### Common (`[common.capabilities]`)
 

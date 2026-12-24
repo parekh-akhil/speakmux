@@ -17,6 +17,18 @@
 //! INFO speakmux::request: request method=POST path=/v1/audio/speech status=200 latency_ms=930 model="speak" language="ar" chain="speak-arabic" attempts=1
 //! ```
 //!
+//! The line of an answer that is sent on while it is made is written when it
+//! is over. After `latency_ms`, then the time until its end, it holds
+//! `streamed` (`provider` or `pieces`), the time to the first sound as
+//! `first_ms` and, when the answer was not completed, why as `cut_short`:
+//! `stream_broken` when the provider failed part-way, `client_closed` when
+//! the client left. A client that left before the first sound has the status
+//! 499, which no client sees.
+//!
+//! ```text
+//! INFO speakmux::request: request method=POST path=/v1/audio/speech status=200 latency_ms=4100 streamed="provider" first_ms=380 model="speak" attempts=1
+//! ```
+//!
 //! An attempt line follows for each attempt, in order: the target `tried`
 //! as `provider/model` (never with a key's number), the `code` of its
 //! outcome (`ok` for an answer), its `latency_ms`, and the HTTP status the
@@ -52,10 +64,11 @@
 use std::time::{Duration, Instant};
 
 use axum::extract::{MatchedPath, Request, State};
-use axum::http::Method;
+use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
 use speakmux_core::routing::trace::Attempt;
+use speakmux_store::usage::Entry;
 
 use crate::admin::PLAYGROUND;
 use crate::app::AppState;
@@ -63,6 +76,7 @@ use crate::auth::AppSlot;
 use crate::error::Code;
 use crate::headers::{HIDDEN_MODEL, shown_model};
 use crate::models::ONE_MODEL;
+use crate::streamed::Ending;
 use crate::usage::{self, Ended, Facts};
 
 /// The target of the request lines, by which a subscriber can choose them.
@@ -113,71 +127,152 @@ pub(crate) fn keep(response: &mut Response, routing: Routing) {
     response.extensions_mut().insert(routing);
 }
 
+/// A request that has arrived: what its line says of it, and when it came.
+#[derive(Clone)]
+pub(crate) struct Arrival {
+    method: &'static str,
+    path: String,
+    playground: bool,
+    slot: AppSlot,
+    began: Instant,
+}
+
+/// How a request ended, for its line and its row.
+pub(crate) struct Line {
+    /// The status of the answer.
+    pub(crate) status: StatusCode,
+    /// The code of an error answer.
+    pub(crate) code: Option<Code>,
+    /// What it was routed to.
+    pub(crate) routing: Option<Routing>,
+    /// What the endpoint of a speech request noted.
+    pub(crate) facts: Option<Facts>,
+    /// How the answer was sent on while it was made, and the time until its
+    /// first sound, in milliseconds.
+    pub(crate) streamed: Option<(&'static str, u64)>,
+    /// The outcome of an answer that was not completed.
+    pub(crate) cut_short: Option<&'static str>,
+}
+
 /// Runs `request` and writes its line and those of its attempts once the
-/// answer is ready. With `log_provider_messages` of the server on, the
-/// attempt lines hold the provider's own error text.
+/// answer is ready or, when it is sent on while it is made, once it is over.
+/// With `log_provider_messages` of the server on, the attempt lines hold the
+/// provider's own error text.
+///
+/// A client that leaves before there is an answer ends the request without
+/// a line, except one that asked for a streamed answer: its endpoint has
+/// the [`Arrival`] of the request and writes it.
 pub(crate) async fn log_request(
     State(state): State<AppState>,
     request: Request,
     next: Next,
 ) -> Response {
-    let method = shown_method(request.method());
-    let route = request.extensions().get::<MatchedPath>().cloned();
-    let path = match route.as_ref().map_or(OTHER, MatchedPath::as_str) {
-        ONE_MODEL => ONE_MODEL_LOGGED,
-        path => path,
-    };
-    let playground = path.starts_with(PLAYGROUND);
-    let slot = AppSlot::default();
+    let arrival = Arrival::of(&request);
     let mut request = request;
-    request.extensions_mut().insert(slot.clone());
-    let began = Instant::now();
+    request.extensions_mut().insert(arrival.slot.clone());
+    request.extensions_mut().insert(arrival.clone());
     let mut response = next.run(request).await;
-    let latency_ms = millis(began.elapsed());
-    let routing = response.extensions_mut().remove::<Routing>();
-    let facts = response.extensions_mut().remove::<Facts>();
-    let code = response.extensions().get::<Code>().copied();
-    if let (Some(facts), Some(routing), Some(log)) = (&facts, &routing, state.usage()) {
+    let extensions = response.extensions_mut();
+    let mut line = Line {
+        routing: extensions.remove::<Routing>(),
+        facts: extensions.remove::<Facts>(),
+        code: extensions.get::<Code>().copied(),
+        streamed: None,
+        cut_short: None,
+        status: StatusCode::OK,
+    };
+    let speaking = extensions.remove::<Ending>();
+    line.status = response.status();
+    if let Some(speaking) = speaking {
+        let first_ms = millis(arrival.began.elapsed());
+        tokio::spawn(async move {
+            if let Some(over) = speaking.over().await {
+                over.complete(&mut line, first_ms);
+                arrival.ended(&state, &line);
+            }
+        });
+        return response;
+    }
+    let entry = arrival.ended(&state, &line);
+    if let Some(entry) = entry.filter(|_| arrival.playground) {
+        usage::cost_headers(&mut response, &entry);
+    }
+    response
+}
+
+impl Arrival {
+    /// `request` as it arrives now.
+    fn of(request: &Request) -> Self {
+        let route = request.extensions().get::<MatchedPath>();
+        let path = match route.map_or(OTHER, MatchedPath::as_str) {
+            ONE_MODEL => ONE_MODEL_LOGGED,
+            path => path,
+        };
+        Self {
+            method: shown_method(request.method()),
+            path: path.to_owned(),
+            playground: path.starts_with(PLAYGROUND),
+            slot: AppSlot::default(),
+            began: Instant::now(),
+        }
+    }
+
+    /// Writes the lines of the request, which ended now as `line` says, and
+    /// gives its row to the usage log. The row is `None` for a request that
+    /// has none, and while the log is off.
+    pub(crate) fn ended(&self, state: &AppState, line: &Line) -> Option<Entry> {
+        let latency_ms = millis(self.began.elapsed());
+        let entry = self.row(state, line, latency_ms);
+        if let (Some(entry), Some(log)) = (&entry, state.usage()) {
+            log.send(entry.clone());
+        }
+        let routing = line.routing.as_ref();
+        let shown = |name| {
+            if state.shows(name) {
+                name
+            } else {
+                HIDDEN_MODEL
+            }
+        };
+        let attempts = routing.map_or([].as_slice(), |routing| routing.attempts.as_slice());
+        tracing::info!(
+            target: TARGET,
+            method = %self.method,
+            path = %self.path,
+            status = line.status.as_u16(),
+            latency_ms,
+            streamed = line.streamed.map(|(how, _)| how),
+            first_ms = line.streamed.map(|(_, first_ms)| first_ms),
+            cut_short = line.cut_short,
+            model = routing.map_or("-", |routing| shown(&routing.model)),
+            language = routing.and_then(|routing| routing.language.as_deref()),
+            chain = routing.and_then(|routing| routing.chain.as_deref()).map(shown),
+            attempts = attempts.len(),
+            "request"
+        );
+        for attempt in attempts {
+            attempt_line(attempt, state.server().log_provider_messages);
+        }
+        entry
+    }
+
+    /// The row of the usage log, when it keeps one for the request.
+    fn row(&self, state: &AppState, line: &Line, latency_ms: u64) -> Option<Entry> {
+        state.usage()?;
+        let routing = line.routing.as_ref()?;
         let ended = Ended {
             model: &routing.model,
             attempts: &routing.attempts,
-            status: response.status(),
-            code,
+            status: line.status,
+            code: line.code,
             latency_ms,
-            playground,
-            app: slot.take(),
+            playground: self.playground,
+            app: self.slot.take(),
+            streamed: line.streamed,
+            cut_short: line.cut_short,
         };
-        let entry = usage::entry(&state, facts, &ended);
-        if playground {
-            usage::cost_headers(&mut response, &entry);
-        }
-        log.send(entry);
+        Some(usage::entry(state, line.facts.as_ref()?, &ended))
     }
-    let routing = routing.as_ref();
-    let shown = |name| {
-        if state.shows(name) {
-            name
-        } else {
-            HIDDEN_MODEL
-        }
-    };
-    let attempts = routing.map_or([].as_slice(), |routing| routing.attempts.as_slice());
-    tracing::info!(
-        target: TARGET,
-        method = %method,
-        path = %path,
-        status = response.status().as_u16(),
-        latency_ms,
-        model = routing.map_or("-", |routing| shown(&routing.model)),
-        language = routing.and_then(|routing| routing.language.as_deref()),
-        chain = routing.and_then(|routing| routing.chain.as_deref()).map(shown),
-        attempts = attempts.len(),
-        "request"
-    );
-    for attempt in attempts {
-        attempt_line(attempt, state.server().log_provider_messages);
-    }
-    response
 }
 
 /// The name of `method` when it is one a request line names, and [`OTHER`]

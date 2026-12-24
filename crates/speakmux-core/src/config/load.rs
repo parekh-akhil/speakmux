@@ -321,6 +321,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         latency: gateway.latency,
         server: gateway::server(&raw.server, out),
         chunking: gateway::chunking(&raw.chunking, out),
+        streaming: gateway::streaming(&raw.streaming, out),
         admin: admin::admin(&raw.admin),
         store: admin::store(&raw.store, out),
         usage: admin::usage(&raw.usage, out),
