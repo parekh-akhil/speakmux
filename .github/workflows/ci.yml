@@ -76,7 +76,8 @@ jobs:
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The slowest one needs 20 without a cache, as after each release of Rust.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
