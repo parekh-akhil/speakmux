@@ -705,7 +705,7 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
 | `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). |
 | `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
-| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. |
+| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. `realtime` is the WebSocket of [`GET /v1/realtime`](#get-v1realtime) for a signed-in admin, from the gateway's own page only. Its `session.updated` adds `speakmux.cost`: `usd_per_hour`, the estimated price of an hour, and `price_as_of`, its date, when the price is known. |
 
 A value of a query that an endpoint does not take is refused with 400 `invalid_request`, and `param`
 names the field.
@@ -780,8 +780,8 @@ same. Each save, reload and undo logs one line with the kinds of change and the 
 ### The usage log
 
 With `[usage] enabled` (the default; see [`[usage]`](configuration.md#usage)), the gateway keeps a row
-for each request to `/v1/audio/transcriptions`, `/v1/audio/speech`, their two playground paths and
-`/v1/realtime`, once the request names a model. A live transcription has one row, written when it is
+for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and `/v1/realtime`, and their
+three playground paths, once the request names a model. A live transcription has one row, written when it is
 over, with `live`, all its audio seconds, and as `first_ms` the time from its first audio to its first
 words. A request refused before that, such as one without a valid gateway
 key, is not kept. A row holds the time, whether an app or the playground sent it, the model as named

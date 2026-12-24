@@ -28,7 +28,7 @@ use crate::error::{ApiError, Code};
 use crate::listen::Lifetime;
 use crate::log::{Line, Routing, millis};
 use crate::routed::Route;
-use crate::usage::Facts;
+use crate::usage::{self, Facts};
 
 /// The most audio held while a provider opens its session, in seconds. Past
 /// it the gateway reads no more until the session is open.
@@ -92,7 +92,14 @@ impl Report {
 
 /// Runs the session of `socket` with the settings `state` has now, whatever
 /// is changed later.
-pub(super) async fn run(socket: WebSocket, state: &AppState, mut lifetime: Lifetime) -> Report {
+///
+/// The page of the gateway, the `playground`, is also told what it costs.
+pub(super) async fn run(
+    socket: WebSocket,
+    state: &AppState,
+    mut lifetime: Lifetime,
+    playground: bool,
+) -> Report {
     let id = id();
     let (client, mut reader) = socket.split();
     let (voice, said) = Voice::of(&id);
@@ -100,6 +107,7 @@ pub(super) async fn run(socket: WebSocket, state: &AppState, mut lifetime: Lifet
     let mut report = Report::default();
     let mut session = Session {
         state,
+        playground,
         ends: Instant::now() + state.config().streaming.max_session(),
         idle: state.config().streaming.client_idle(),
         lifetime: lifetime.clone(),
@@ -135,6 +143,7 @@ fn id() -> String {
 
 struct Session<'s> {
     state: &'s AppState,
+    playground: bool,
     /// When the session is over at the latest.
     ends: Instant,
     /// How long the client may send no audio.
@@ -290,7 +299,12 @@ impl Session<'_> {
         if let Some(routing) = &mut self.report.routing {
             routing.attempts.clone_from(&routed.attempts);
         }
-        let opened = Opened::of(&routed, shown);
+        let rate = self.playground.then(|| {
+            let named = shown.is_some();
+            let prompted = settings.prompt.is_some();
+            usage::live_rate(self.state.config(), &routed.target, named, prompted)
+        });
+        let opened = Opened::of(&routed, shown, rate.flatten());
         self.voice.updated(settings, &opened).await;
 
         let (mut hearing, mut said) = routed.value;

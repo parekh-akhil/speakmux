@@ -147,6 +147,10 @@ impl SttProvider for Gemini {
     async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
         self.open_session(request).await
     }
+
+    fn hears_live(&self) -> bool {
+        true
+    }
 }
 
 /// The language `request` names: none when it is empty or blank.

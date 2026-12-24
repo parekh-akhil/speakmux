@@ -67,11 +67,34 @@ const NO_SOCKET: &str = "this endpoint is a WebSocket: open it with a WebSocket 
 
 /// Opens a live transcription.
 pub(crate) async fn realtime(
+    state: State<AppState>,
+    lifetime: Option<Extension<Lifetime>>,
+    query: RawQuery,
+    headers: HeaderMap,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Response {
+    open(state, lifetime, query, headers, upgrade, false)
+}
+
+/// Opens one for the page of the gateway, whose admin session stands in for
+/// a key. `session.updated` then says what the session costs.
+pub(crate) async fn playground(
+    state: State<AppState>,
+    lifetime: Option<Extension<Lifetime>>,
+    query: RawQuery,
+    headers: HeaderMap,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Response {
+    open(state, lifetime, query, headers, upgrade, true)
+}
+
+fn open(
     State(state): State<AppState>,
     lifetime: Option<Extension<Lifetime>>,
     RawQuery(query): RawQuery,
     headers: HeaderMap,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+    playground: bool,
 ) -> Response {
     let place = match admitted(&state, query.as_deref(), &headers) {
         Ok(place) => place,
@@ -86,7 +109,7 @@ pub(crate) async fn realtime(
         .max_message_size(asked::MAX_RECEIVED)
         .max_frame_size(asked::MAX_RECEIVED)
         .on_upgrade(move |socket| async move {
-            let report = session::run(socket, &state, lifetime).await;
+            let report = session::run(socket, &state, lifetime, playground).await;
             drop(place);
             // Nobody waits only when the server stops.
             let _ = over.send(Box::new(|line| report.complete(line)));

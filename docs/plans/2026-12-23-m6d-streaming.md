@@ -1,6 +1,6 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 5 are built;
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 6 are built;
 live runs A and B have passed for all three providers, but for their runs through the gateway.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the

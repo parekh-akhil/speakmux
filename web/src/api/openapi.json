@@ -2630,7 +2630,8 @@
           "languages",
           "formats",
           "segments",
-          "clips"
+          "clips",
+          "live"
         ],
         "properties": {
           "clips": {
@@ -2692,6 +2693,10 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether a service of a speech-to-text route transcribes speech while\nit is spoken. False for text to speech."
           },
           "name": {
             "type": "string",
@@ -2908,6 +2913,7 @@
           "formats",
           "segments",
           "clips",
+          "live",
           "streams"
         ],
         "properties": {
@@ -2925,6 +2931,10 @@
           "id": {
             "type": "string",
             "description": "The model, or a note in its place when it may be a secret."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether it transcribes speech while it is spoken, over a WebSocket.\nFalse for text to speech."
           },
           "segments": {
             "type": "boolean",

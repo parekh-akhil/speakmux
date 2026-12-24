@@ -9,13 +9,15 @@
 // - Any request under /busy/ answers 429, so a route can fall back.
 // - Under /deepgram/v1/, Deepgram's API: POST listen answers the same
 //   sentence, POST speak the tone, GET projects one project, whose models
-//   are nova-3 and two voices of aura-2.
+//   are nova-3 and two voices of aura-2. A WebSocket at listen hears live
+//   audio (fake-deepgram.mjs).
 // - Under /gemini/v1beta/, Gemini's API: POST interactions answers the tone
 //   when the request asks for audio and the sentence otherwise, GET models
 //   two of Gemini's speech models and a chat model.
 //
 // Run: node e2e/fake-provider.mjs [port]
 import { createServer } from 'node:http';
+import { listenLive } from './fake-deepgram.mjs';
 
 const port = Number(process.argv[2] ?? 18081);
 
@@ -185,6 +187,8 @@ const server = createServer((request, response) => {
     );
   });
 });
+
+server.on('upgrade', (request, socket) => listenLive(request, socket, SENTENCE));
 
 server.listen(port, '127.0.0.1', () => {
   process.stdout.write(`fake provider on http://127.0.0.1:${port}\n`);

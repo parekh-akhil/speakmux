@@ -6,18 +6,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { DropZone, FileTrigger } from 'react-aria-components';
-import { FileAudio, Mic, Square, Upload } from 'lucide-react';
-import {
-  canRecord,
-  startRecording,
-  type Recording,
-  type RecorderProblem,
-} from '../../audio/recorder';
+import { FileAudio, Upload } from 'lucide-react';
+import { canRecord, type RecorderProblem } from '../../audio/microphone';
+import { startRecording, type Recording } from '../../audio/recorder';
 import { wavDuration } from '../../audio/wav';
 import { clock } from '../../i18n/format';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
+import { MicButton } from './MicButton';
 import { SAMPLE_CLIPS, type SampleClip } from './samples';
 
 /** A clip ready to send. */
@@ -114,21 +111,7 @@ export function ClipPicker({ onClip }: { onClip: (clip: Clip) => void }) {
   if (recording !== null) {
     return (
       <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <span className="relative grid size-28 place-items-center text-(--area)">
-          {/* The pulsing ring is drawn over the button, so it must let presses through. */}
-          <span
-            aria-hidden="true"
-            className="sm-ring pointer-events-none absolute inset-0 rounded-full border-[3px] border-current"
-          />
-          <Button
-            variant="primary"
-            aria-label={t`Stop recording`}
-            className="size-28 rounded-full bg-none! bg-(--area)! border-(--area)!"
-            onPress={() => void stop()}
-          >
-            <Square aria-hidden="true" className="size-9 fill-current" />
-          </Button>
-        </span>
+        <MicButton isOn label={t`Stop recording`} onPress={() => void stop()} />
         <p role="status" className="flex flex-col gap-1">
           <span className="font-semibold">
             <Trans>Recording</Trans> <span className="font-mono">{clock(elapsed)}</span>
@@ -144,16 +127,13 @@ export function ClipPicker({ onClip }: { onClip: (clip: Clip) => void }) {
   return (
     <div className="grid gap-6 desktop:grid-cols-[auto_1fr] desktop:items-center">
       <div className="flex flex-col items-center gap-3 text-center">
-        <Button
-          variant="primary"
-          aria-label={t`Start recording`}
+        <MicButton
+          isOn={false}
+          label={t`Start recording`}
           isDisabled={!canRecord()}
           isPending={asking}
-          className="size-28 rounded-full bg-none! bg-(--area)! border-(--area)!"
           onPress={() => void record()}
-        >
-          <Mic aria-hidden="true" className="size-10" />
-        </Button>
+        />
         <span className="font-semibold">
           <Trans>Press to record</Trans>
         </span>
