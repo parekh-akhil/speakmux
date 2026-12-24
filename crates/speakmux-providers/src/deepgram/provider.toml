@@ -35,7 +35,7 @@ format_pcm = { status = "done", live_verified = "2026-12-20", note = "encoding=l
 format_mp3 = { status = "done", live_verified = "2026-12-20", note = "encoding=mp3, at Deepgram's fixed 22050 Hz. Passed the live test and the gateway run." }
 format_opus = { status = "done", live_verified = "2026-12-20", note = "encoding=opus, in an Ogg container at Deepgram's fixed 48000 Hz. Passed the live test and the gateway run." }
 chunking = { status = "planned", note = "The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram." }
-stream = { status = "planned", note = "Deepgram sends the audio of POST /v1/speak while it makes it; the adapter waits for all of it. A streamed answer has it in one piece until the adapter passes it on." }
+stream = { status = "partial", live_verified = "2026-12-24", note = "The body of POST /v1/speak is passed on as it arrives, in every format. Passed the live test in all five formats with thalia-en, and its WAV recording is replayed. Partial until the gateway run with --stream is reported." }
 
 [common.capabilities]
 error_mapping = { status = "done", live_verified = "2026-12-20", note = "Built from Deepgram's errors page: 401 is an auth error, 402 and 429 quota, 413 too large, 400, 403 and 404 invalid requests, and 422 (an upload cut short) and the rest upstream errors. Passed the live test: a key Deepgram does not know got 401, and a model it does not have got 403, \"Project does not have access to the requested model\". Passed the gateway run for a rejected key: the chain went on to its next target." }
@@ -44,7 +44,7 @@ multi_credential = { status = "planned", note = "Built in the gateway: each key 
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. The multilingual price is not modelled: the gateway never asks for the multilingual model, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice." }
-recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-20, with the Hindi and Gujarati clips in hi/ and gu/, except error_quota, which is built from Deepgram's documentation and says so in its note. A test checks every saved recording for ids of the call." }
+recorded_tests = { status = "done", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-20, or on 2026-12-24 for streamed speech, with the Hindi and Gujarati clips in hi/ and gu/, except error_quota, which is built from Deepgram's documentation and says so in its note. A test checks every saved recording for ids of the call." }
 live_test = { status = "done", live_verified = "2026-12-20", note = "One live_ test per capability. All 16 passed on 2026-12-20 with recording on. FLAC output, listed for aura-2, has no capability and no live test: only the live-run script asks for it, and it passed there." }
 docs_page = { status = "done" }
 

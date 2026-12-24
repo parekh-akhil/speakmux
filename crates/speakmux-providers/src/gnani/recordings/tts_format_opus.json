@@ -1,0 +1,11 @@
+{
+  "name": "tts_format_opus",
+  "status": 200,
+  "headers": [
+    [
+      "content-type",
+      "audio/ogg"
+    ]
+  ],
+  "body_file": "tts_format_opus.body"
+}

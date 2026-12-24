@@ -16,9 +16,13 @@ pub mod gemini;
 pub mod gnani;
 pub mod groq;
 mod key_terms;
+#[cfg(test)]
+mod live_stream;
 pub mod openai;
 pub mod openai_compatible;
 #[cfg(test)]
 mod recording_check;
 pub mod registry;
+mod spoken;
+mod sse;
 mod upstream;

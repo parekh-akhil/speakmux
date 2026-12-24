@@ -2,12 +2,11 @@
 # with Timbre, over Gnani's Vachana REST API. Every fact below is from Gnani's
 # pages at https://docs.gnani.ai, read on 2026-12-21.
 #
-# The live tests (live.rs) called Gnani on 2026-12-21, and all 15 passed. The
-# recordings of that run are not in the repository yet, so the offline tests
-# still use answers written from Gnani's documented shapes, and no run through
-# the gateway (scripts/e2e) is recorded. A capability that needs a replayed
-# recording therefore stays "planned", and its note says what the live test
-# showed; what the adapter refuses before sending is "unsupported".
+# The live tests (live.rs) called Gnani with recording on, last on 2026-12-24,
+# and the conformance tests replay what they saved. The owner stated that day
+# that the run through the gateway (scripts/e2e/openai_sdk.py with gnani.toml)
+# passed; its output was not kept. A capability that both checked is "done",
+# and one that only the live tests checked is "partial".
 
 schema = 1
 id = "gnani"
@@ -18,35 +17,35 @@ terms = "https://www.gnani.ai/legal/eula"
 auth = "header-key"
 
 [stt.capabilities]
-sync = { status = "planned", note = "One clip of at most 30 seconds in one multipart request to POST /stt/v3, with format=transcribe so figures come back written. Passed the live test on 2026-12-21 on prisma-v3.0 with the English clip. The status waits for the recording to be committed and for a recorded gateway run." }
-language_hint = { status = "planned", note = "The request's language is sent as language_code, a bare code with the region IN (hi gives hi-IN). Passed the live test on 2026-12-21 on prisma-v3.0 with the English, Hindi and Gujarati clips, and on prisma-v2.5 with the English clip. The status waits for the recording to be committed and for a recorded gateway run." }
-language_detect = { status = "planned", note = "On prisma-v3.0 a request with no language sends indic-auto, and the transcript carries detected_language_code, which Gnani infers from the script. Passed the live test on 2026-12-21 with the English, Hindi and Gujarati clips: a language came back for each. The status waits for the recording to be committed and for a recorded gateway run." }
-prompt = { status = "planned", note = "On prisma-v3.0 the prompt is split at commas and line ends, and the terms go as keyterms, up to 200. Passed the live test on 2026-12-21 with en-names.wav and one term. Whether the term improves the spelling was not measured. The status waits for the recording to be committed and for a recorded gateway run." }
+sync = { status = "done", live_verified = "2026-12-24", note = "One clip of at most 30 seconds in one multipart request to POST /stt/v3, with format=transcribe so figures come back written. Passed the live test on prisma-v3.0 with the English clip. The owner stated on 2026-12-24 that the gateway run passed; it checks the English, Hindi and Gujarati clips." }
+language_hint = { status = "done", live_verified = "2026-12-24", note = "The request's language is sent as language_code, a bare code with the region IN (hi gives hi-IN). Passed the live test on prisma-v3.0 with the English, Hindi and Gujarati clips, and on prisma-v2.5 with the English clip. The owner stated on 2026-12-24 that the gateway run passed; it checks the same three clips on prisma-v3.0, and the Hindi clip on prisma-v2.5." }
+language_detect = { status = "done", live_verified = "2026-12-24", note = "On prisma-v3.0 a request with no language sends indic-auto, and the transcript carries detected_language_code, which Gnani infers from the script. Passed the live test with the English, Hindi and Gujarati clips: the language of each came back. The owner stated on 2026-12-24 that the gateway run passed; it checks the Hindi clip." }
+prompt = { status = "done", live_verified = "2026-12-24", note = "On prisma-v3.0 the prompt is split at commas and line ends, and the terms go as keyterms, up to 200. Passed the live test with en-names.wav and one term. Whether the term improves the spelling was not measured. The owner stated on 2026-12-24 that the gateway run passed; it checks the same clip with two terms." }
 word_timestamps = { status = "unsupported", note = "Gnani's REST endpoint returns text only, with no word timings, so a request for them is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 verbose = { status = "unsupported", note = "Gnani's REST endpoint returns no segments (its batch API does, and is not used), so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md." }
 confidence = { status = "planned", note = "Gnani returns no confidence, so none is returned." }
-max_clip = { status = "planned", note = "Gnani takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent; for another format, Gnani's 400 MAX_AUDIO_DURATION_EXCEEDED is read as too large, so a chain moves on either way. A WAV clip of over 30 seconds, sent past the gateway's check, was read as too large in the live run of 2026-12-21. No conformance test yet." }
+max_clip = { status = "planned", note = "Gnani takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent; for another format, Gnani's 400 MAX_AUDIO_DURATION_EXCEEDED is read as too large, so a chain moves on either way. A WAV clip of over 30 seconds, sent past the gateway's check, was read as too large in the live run of 2026-12-24. No conformance test yet." }
 
 [tts.capabilities]
-synthesis = { status = "planned", note = "POST /api/v1/tts/inference with the text, model, voice, language and audio_config; the answer is the audio itself. Text with no language is sent with language auto, so Gnani finds it from the script. Passed the live test on 2026-12-21: timbre-v3.0 with Avinash in English, Hindi and Gujarati, and timbre-v2.5 with Falak in English. The test checks that audio came back, not how it sounds. The status waits for the recording to be committed and for a recorded gateway run." }
-voices = { status = "planned", note = "The 34 voices of timbre-v3.0 named on Gnani's speech page (its voices page lists 13) and the 42 of timbre-v2.5, fixed in code; a voice not in its model's list is refused before anything is sent. In the live run of 2026-12-21 Gnani spoke with each of the 34 voices of timbre-v3.0; of timbre-v2.5 only Falak was called. The list needs no recording: the status waits for a conformance test and a recorded gateway run." }
-speed = { status = "planned", note = "A speed from 0.8 to 1.2 on timbre-v3.0, or 0.85 to 1.15 on timbre-v2.5, is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Gnani names 0.8, 1.0 and 1.2 as the supported values of timbre-v3.0. Passed the live test on 2026-12-21 at 1.2 on timbre-v3.0. The status waits for the recording to be committed and for a recorded gateway run." }
-format_wav = { status = "planned", note = "container wav, encoding linear_pcm, mono 16-bit at 24000 Hz (Gnani's default is 48000 Hz). Passed the live test on 2026-12-21 on timbre-v3.0. The status waits for the recording to be committed and for a recorded gateway run." }
-format_pcm = { status = "planned", note = "container raw, encoding pcm_s16le, at 8000, 16000, 22050, 24000, 44100 or 48000 Hz; any other rate is refused before anything is sent. Passed the live test on 2026-12-21 on timbre-v3.0 at 24000 Hz. The status waits for the recording to be committed and for a recorded gateway run." }
-format_mp3 = { status = "planned", note = "container mp3 at 128 kbit/s and 24000 Hz. Passed the live test on 2026-12-21 on timbre-v3.0. The status waits for the recording to be committed and for a recorded gateway run." }
-format_opus = { status = "planned", note = "container ogg, encoding oggopus, at 48000 Hz. Passed the live test on 2026-12-21 on timbre-v3.0. The status waits for the recording to be committed and for a recorded gateway run." }
+synthesis = { status = "done", live_verified = "2026-12-24", note = "POST /api/v1/tts/inference with the text, model, voice, language and audio_config; the answer is the audio itself. Text with no language is sent with language auto, so Gnani finds it from the script. Passed the live test: timbre-v3.0 with Avinash in English, Hindi and Gujarati, and timbre-v2.5 with Falak in English. The test checks that audio came back, not how it sounds. The owner stated on 2026-12-24 that the gateway run passed; it checks the same voices in English, and Hindi text." }
+voices = { status = "done", live_verified = "2026-12-24", note = "The 34 voices of timbre-v3.0 named on Gnani's speech page (its voices page lists 13) and the 42 of timbre-v2.5, fixed in code; a voice not in its model's list is refused before anything is sent. In the live run Gnani spoke with each of the 34 voices of timbre-v3.0; of timbre-v2.5 only Falak was called. The owner stated on 2026-12-24 that the gateway run passed; it checks the list of the 34." }
+speed = { status = "done", live_verified = "2026-12-24", note = "A speed from 0.8 to 1.2 on timbre-v3.0, or 0.85 to 1.15 on timbre-v2.5, is sent as speed, 1.0 is not sent, and any other speed is refused before anything is sent. Gnani names 0.8, 1.0 and 1.2 as the supported values of timbre-v3.0. Passed the live test at 1.2 on timbre-v3.0. The owner stated on 2026-12-24 that the gateway run passed; it checks the same speed." }
+format_wav = { status = "done", live_verified = "2026-12-24", note = "container wav, encoding linear_pcm, mono 16-bit at 24000 Hz (Gnani's default is 48000 Hz). Passed the live test on timbre-v3.0. The owner stated on 2026-12-24 that the gateway run passed; it checks it too." }
+format_pcm = { status = "done", live_verified = "2026-12-24", note = "container raw, encoding pcm_s16le, at 8000, 16000, 22050, 24000, 44100 or 48000 Hz; any other rate is refused before anything is sent. Passed the live test on timbre-v3.0 at 24000 Hz. The owner stated on 2026-12-24 that the gateway run passed; it checks the same rate." }
+format_mp3 = { status = "done", live_verified = "2026-12-24", note = "container mp3 at 128 kbit/s and 24000 Hz. Passed the live test on timbre-v3.0. The owner stated on 2026-12-24 that the gateway run passed; it checks it too." }
+format_opus = { status = "done", live_verified = "2026-12-24", note = "container ogg, encoding oggopus, at 48000 Hz. Passed the live test on timbre-v3.0. The owner stated on 2026-12-24 that the gateway run passed; it checks it too." }
 chunking = { status = "planned", note = "The gateway splits text over max_chars, 2048 characters, and sends the pieces one after another; it has no conformance test or recording for Gnani." }
-stream = { status = "planned", note = "POST /api/v1/tts/sse sends speech as server-sent events; the adapter does not use it yet. A streamed answer has the audio in one piece until it does." }
+stream = { status = "partial", live_verified = "2026-12-24", note = "POST /api/v1/tts/sse, and the audio of each chunk event is passed on as it arrives, for PCM, WAV and MP3; for WAV, raw PCM at 24000 Hz is asked for and the header is written by the adapter. Gnani sends Opus in one piece at the end, so a streamed answer in Opus is a whole one. Passed the live test on timbre-v3.0, and its recording is replayed. Partial until the gateway run with --stream is reported." }
 
 [common.capabilities]
-error_mapping = { status = "planned", note = "Built from Gnani's errors page: 401 and 403 are auth errors, 402 and 429 quota, a 400 by its code (MAX_AUDIO_DURATION_EXCEEDED too large, UNSUPPORTED_AUDIO_FORMAT and AUDIO_CONVERSION_ERROR unsupported format, INVALID_LANGUAGE_CODE and MODEL_UNSUPPORTED_LANGUAGE unsupported language, any other an invalid request), 422 an invalid request, and the rest upstream errors. The message is read from any of Gnani's six error shapes. Passed the live test on 2026-12-21: a key Gnani does not know was read as an auth error, and a model it does not have as an invalid request. The status waits for the recordings to be committed and for a recorded gateway run." }
-quota_detection = { status = "planned", note = "402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time. The live tests do not provoke a rate limit: the recording is built from Gnani's documented 429, is saved by the same command as the others, and is not committed yet." }
+error_mapping = { status = "done", live_verified = "2026-12-24", note = "Built from Gnani's errors page: 401 and 403 are auth errors, 402 and 429 quota, a 400 by its code (MAX_AUDIO_DURATION_EXCEEDED too large, UNSUPPORTED_AUDIO_FORMAT and AUDIO_CONVERSION_ERROR unsupported format, INVALID_LANGUAGE_CODE and MODEL_UNSUPPORTED_LANGUAGE unsupported language, any other an invalid request), 422 an invalid request, and the rest upstream errors. The message is read from any of Gnani's six error shapes. Passed the live test: a key Gnani does not know was read as an auth error, and a model it does not have as an invalid request. The owner stated on 2026-12-24 that the gateway run passed; it checks that a chain goes on after a rejected key." }
+quota_detection = { status = "partial", note = "The recorded check passes. Its recording is built from Gnani's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time." }
 multi_credential = { status = "planned", note = "Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Gnani with two keys is recorded." }
 outbound_proxy = { status = "planned", note = "Built in the gateway, in a later milestone." }
 passthrough = { status = "planned", note = "Built in the gateway, in a later milestone." }
 cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the rupee prices below, converted to dollars at inr_per_usd of [usage], and the web page shows it. Gnani's prices are before GST, and no estimate has been compared with an invoice." }
-recorded_tests = { status = "planned", note = "The recordings of the live run of 2026-12-21 are not in the repository yet. A run with SPEAKMUX_RECORD=1 saves them, with request ids replaced by zeros. A test checks every saved recording for ids of the call." }
-live_test = { status = "partial", note = "One live_ test for each of twelve capabilities, one for prisma-v2.5, one for a clip over 30 seconds, and the key test. All 15 passed on 2026-12-21. Their recordings are not committed, and no run through the gateway is recorded. They run one at a time with a pause, for Gnani's limit of one request a second." }
+recorded_tests = { status = "done", live_verified = "2026-12-24", note = "Every capability with a conformance check replays a recording saved by the live tests on 2026-12-24, with the Hindi and Gujarati clips in hi/ and gu/ and the older models in older/, except error_quota, which is built from Gnani's documented 429. Request ids are replaced by zeros, and a test checks every saved recording for ids of the call." }
+live_test = { status = "done", live_verified = "2026-12-24", note = "One live_ test for each of thirteen capabilities, one for prisma-v2.5, one for a clip over 30 seconds, and the key test. They run one at a time with a pause, for Gnani's limit of one request a second." }
 docs_page = { status = "done" }
 
 # Languages are the ten of https://docs.gnani.ai/resources/indian-languages.
@@ -61,7 +60,7 @@ id = "prisma-v3.0"
 kind = "stt"
 group = "free"
 badge = "Signup credit"
-live_verified = "2026-12-21"
+live_verified = "2026-12-24"
 languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN"]
 max_clip_seconds = 30
 input_formats = ["wav", "mp3", "flac", "ogg", "opus", "m4a"]
@@ -72,7 +71,7 @@ id = "prisma-v2.5"
 kind = "stt"
 group = "free"
 badge = "Signup credit"
-live_verified = "2026-12-21"
+live_verified = "2026-12-24"
 languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN"]
 max_clip_seconds = 30
 input_formats = ["wav", "mp3", "flac", "ogg", "opus", "m4a"]
@@ -93,7 +92,7 @@ id = "timbre-v3.0"
 kind = "tts"
 group = "free"
 badge = "Signup credit"
-live_verified = "2026-12-21"
+live_verified = "2026-12-24"
 languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN", "hi-en"]
 max_chars = 2048
 output_formats = ["wav", "pcm", "mp3", "opus"]
@@ -104,7 +103,7 @@ id = "timbre-v2.5"
 kind = "tts"
 group = "free"
 badge = "Signup credit"
-live_verified = "2026-12-21"
+live_verified = "2026-12-24"
 languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN", "hi-en"]
 max_chars = 2048
 output_formats = ["wav", "pcm", "mp3", "opus"]

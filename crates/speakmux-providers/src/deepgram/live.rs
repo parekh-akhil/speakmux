@@ -28,7 +28,9 @@ use std::panic;
 use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
-use speakmux_core::speech::{Credential, ProviderContext, SttProvider, TtsProvider, http_client};
+use speakmux_core::speech::{
+    AudioFormat, Credential, ProviderContext, SttProvider, TtsProvider, http_client,
+};
 use speakmux_core::testkit::{
     CaptureServer, Recording, SttCase, TtsCase, capture, checks, load, save, test_context,
 };
@@ -40,6 +42,7 @@ use super::tests::{
     names_case, recordings, short_case, speech_case,
 };
 use super::{BASE_URL, Deepgram, provider_at};
+use crate::live_stream::speech_comes_in_pieces;
 
 /// The environment variable that holds the Deepgram API key.
 const KEY_VARIABLE: &str = "DEEPGRAM_API_KEY";
@@ -78,6 +81,13 @@ impl Live {
             server: capture(Url::parse(BASE_URL).unwrap()).await,
             credential: Credential::new(key.into()),
         }
+    }
+
+    /// The adapter without the capture server, which gives an answer only
+    /// once it is whole.
+    fn direct(&self) -> Deepgram {
+        let context = ProviderContext::new(http_client().unwrap(), self.credential.clone());
+        super::provider(context).unwrap()
     }
 
     fn provider(&self) -> Deepgram {
@@ -256,6 +266,27 @@ async fn live_tts_speed() {
     let live = Live::start().await;
     checks::tts_speed(&live.provider(), &speech_case(), None).await;
     live.keep(&recordings(), "tts_speed");
+}
+
+/// The test of `stream` through the capture server, for the recording, and
+/// a longer text without it, to see the audio come in pieces, in every
+/// format that streams.
+#[tokio::test]
+#[ignore = "calls Deepgram"]
+async fn live_tts_stream() {
+    let live = Live::start().await;
+    checks::tts_stream(&live.provider(), &speech_case()).await;
+    live.keep(&recordings(), "tts_stream");
+    let formats = [
+        AudioFormat::Wav,
+        speech_case().pcm(),
+        AudioFormat::Mp3,
+        AudioFormat::Opus,
+        AudioFormat::Flac,
+    ];
+    for format in formats {
+        speech_comes_in_pieces(&live.direct(), &speech_case(), format).await;
+    }
 }
 
 /// The voice list is fixed in code, so there is no answer to record. The

@@ -31,7 +31,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use speakmux_core::speech::{
-    Credential, ErrorKind, ProviderContext, SttProvider, TtsProvider, http_client,
+    AudioFormat, Credential, ErrorKind, ProviderContext, SttProvider, TtsProvider, http_client,
 };
 use speakmux_core::testkit::{
     CaptureServer, Recording, SttCase, TtsCase, capture, checks, load, save, test_context,
@@ -44,6 +44,7 @@ use super::tests::{
     documented_quota, gujarati_case, hindi_case, names_case, recordings, short_case, speech_case,
 };
 use super::{BASE_URL, Gnani, provider_at};
+use crate::live_stream::speech_comes_in_pieces;
 
 /// The environment variable that holds the Gnani API key.
 const KEY_VARIABLE: &str = "GNANI_API_KEY";
@@ -93,6 +94,14 @@ impl Live {
         tokio::time::sleep(PAUSE).await;
         let context = ProviderContext::new(http_client().unwrap(), self.credential.clone());
         provider_at(self.server.url(), context)
+    }
+
+    /// The adapter without the capture server, which gives an answer only
+    /// once it is whole, after the same pause.
+    async fn direct(&self) -> Gnani {
+        tokio::time::sleep(PAUSE).await;
+        let context = ProviderContext::new(http_client().unwrap(), self.credential.clone());
+        super::provider(context).unwrap()
     }
 
     /// Saves Gnani's last answer as the recording `name` in `dir`, when
@@ -302,6 +311,26 @@ async fn live_tts_speed() {
     let live = Live::start().await;
     checks::tts_speed(&live.provider().await, &speech_case(), None).await;
     live.keep(&recordings(), "tts_speed");
+}
+
+/// The test of `stream` through the capture server, for the recording, and
+/// a longer text without it, to see the audio come in pieces, in each
+/// format that streams on `timbre-v3.0` and as WAV on `timbre-v2.5`.
+#[tokio::test]
+#[ignore = "calls Gnani"]
+async fn live_tts_stream() {
+    let live = Live::start().await;
+    checks::tts_stream(&live.provider().await, &speech_case()).await;
+    live.keep(&recordings(), "tts_stream");
+    for format in [AudioFormat::Wav, speech_case().pcm(), AudioFormat::Mp3] {
+        speech_comes_in_pieces(&live.direct().await, &speech_case(), format).await;
+    }
+    let older = TtsCase {
+        model: OLDER_SPEECH_MODEL.to_owned(),
+        voice: OLDER_SPEECH_VOICE.to_owned(),
+        ..speech_case()
+    };
+    speech_comes_in_pieces(&live.direct().await, &older, AudioFormat::Wav).await;
 }
 
 /// The voice list is fixed in code, so there is no answer to record. The

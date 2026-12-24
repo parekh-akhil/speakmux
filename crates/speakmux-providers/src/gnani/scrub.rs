@@ -11,7 +11,8 @@
 //!
 //! After the replacements, what is searched of the answer must hold no UUID.
 //! A speech answer is audio and is never changed: of a WAV file only the
-//! chunks other than its format and its samples are searched.
+//! chunks other than its format and its samples are searched. Streamed speech
+//! is events, whose ids are replaced as [`events::without_ids`] says.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fmt;
@@ -20,6 +21,7 @@ use bytes::Bytes;
 use serde_json::Value;
 use speakmux_core::testkit::Recording;
 
+use crate::recording_check::events::{self, EventRefusal};
 use crate::recording_check::{self, FieldRefusal, NotJson, PLACEHOLDER};
 
 /// The length of a UUID written out: 32 hex digits and 4 hyphens.
@@ -40,6 +42,8 @@ const ID_FIELDS: [(&str, &str); 3] = [
 pub(super) enum Refusal {
     /// The content type says JSON and the body does not parse as JSON.
     NotJson,
+    /// A streamed answer cannot be cleaned.
+    Events(EventRefusal),
     /// The content type says WAV and the body is not a whole WAV file.
     NotWav,
     /// The field is there and is not a string.
@@ -56,6 +60,7 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotJson => f.write_str("the content type says JSON, but the body is not JSON"),
+            Self::Events(refusal) => write!(f, "the events cannot be cleaned: {refusal:?}"),
             Self::NotWav => {
                 f.write_str("the content type says WAV, but the body is not a whole WAV file")
             }
@@ -87,6 +92,7 @@ pub(super) fn fit_to_save(recording: Recording) -> Result<Recording, Refusal> {
     let answer = recording_check::json_of(&recording).map_err(|NotJson| Refusal::NotJson)?;
     let recording = match &answer {
         Some(answer) => without_ids(answer, recording)?,
+        None if events::says_events(&recording) => without_event_ids(recording)?,
         None => recording,
     };
     let searched = recording_check::searched(&recording).ok_or(Refusal::NotWav)?;
@@ -94,6 +100,19 @@ pub(super) fn fit_to_save(recording: Recording) -> Result<Recording, Refusal> {
         return Err(Refusal::IdRemains);
     }
     Ok(recording)
+}
+
+/// `recording`, an event stream, with the ids of the call replaced.
+fn without_event_ids(recording: Recording) -> Result<Recording, Refusal> {
+    let (recording, replaced) = events::without_ids(recording).map_err(Refusal::Events)?;
+    if replaced.is_empty() {
+        return Ok(recording);
+    }
+    let names: Vec<&str> = replaced.iter().map(String::as_str).collect();
+    Ok(Recording {
+        note: Some(note(&names)),
+        ..recording
+    })
 }
 
 /// `recording`, whose body is `answer`, with the ids of the call replaced.
@@ -221,6 +240,28 @@ mod tests {
             r#"{"transcript":"9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f"}"#,
         ));
 
+        assert_eq!(refused, Err(Refusal::IdRemains));
+    }
+
+    #[test]
+    fn the_ids_of_a_stream_are_replaced_and_a_uuid_elsewhere_is_refused() {
+        let stream = |body: &str| Recording {
+            headers: vec![("content-type".to_owned(), "text/event-stream".to_owned())],
+            ..json(body)
+        };
+        let saved = fit_to_save(stream(
+            "event: start\ndata: {\"request_id\":\"r-7\",\"text\":\"hi\"}\n\n",
+        ))
+        .unwrap();
+        assert_eq!(
+            saved.body,
+            "event: start\ndata: {\"request_id\":\"000\",\"text\":\"hi\"}\n\n"
+        );
+        assert!(saved.note.unwrap().contains("`request_id`"));
+
+        let refused = fit_to_save(stream(
+            "data: {\"trace\":\"9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f\"}\n\n",
+        ));
         assert_eq!(refused, Err(Refusal::IdRemains));
     }
 

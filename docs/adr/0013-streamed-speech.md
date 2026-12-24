@@ -108,5 +108,7 @@ by `write_timeout_ms`.
   false` brings the old behaviour back.
 - The database of the usage log moves to version 8, and an older speakmux then
   refuses it.
-- Until the adapters of Deepgram, Gemini and Gnani stream, in the next part of
-  the plan, their answers come in finished pieces.
+- The adapters of Deepgram, Gemini and Gnani give audio as it is made. The two
+  that send events are asked for raw PCM also when the client wants WAV, and
+  write the header themselves, because neither provider says whether each
+  event of a WAV answer has a header of its own.

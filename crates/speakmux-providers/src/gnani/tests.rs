@@ -1,9 +1,10 @@
 //! Unit tests of the Gnani adapter against hand-written answers served by
 //! the conformance kit's replay server, written from the shapes of Gnani's
-//! pages, and the conformance tests of what it refuses.
+//! pages, and the conformance tests against the answers its live tests saved.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod errors;
+mod stream;
 mod stt;
 mod tts;
 mod voices;
@@ -216,8 +217,8 @@ pub(super) fn names_case() -> SttCase {
 }
 
 /// Where the recordings of the English clip and sentence are kept, for
-/// `prisma-v3.0` and `timbre-v3.0`. The first run with recording on makes
-/// the folder, with `hi/`, `gu/` and `older/` below it.
+/// `prisma-v3.0` and `timbre-v3.0`, with those of the Hindi and Gujarati
+/// clips and of the older models in `hi/`, `gu/` and `older/` below it.
 pub(super) fn recordings() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/gnani/recordings")
 }
@@ -249,17 +250,96 @@ pub(super) fn documented_quota() -> Recording {
     }
 }
 
-/// What the adapter refuses before sending anything, which needs no
-/// recording. The capabilities checked against recordings are added once the
-/// recordings of the live tests are committed.
-mod conformance {
+/// The capabilities checked with the short English clip, the error answers,
+/// and what the adapter refuses before sending anything.
+mod short {
     speakmux_core::provider_conformance! {
         provider: super::super::provider_at,
         recordings: super::recordings(),
         stt: super::short_case(),
-        tts: super::speech_case(),
-        cap: [],
+        cap: [
+            stt.sync,
+            stt.language_hint,
+            stt.language_detect,
+            common.error_mapping,
+            common.quota_detection,
+        ],
         unsupported: [stt.verbose, stt.word_timestamps],
+    }
+}
+
+/// The language hint and detection again, with the Hindi clip.
+mod hindi {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings().join("hi"),
+        stt: super::hindi_case(),
+        cap: [stt.language_hint, stt.language_detect],
+        unsupported: [],
+    }
+}
+
+/// The language hint and detection again, with the Gujarati clip.
+mod gujarati {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings().join("gu"),
+        stt: super::gujarati_case(),
+        cap: [stt.language_hint, stt.language_detect],
+        unsupported: [],
+    }
+}
+
+/// The prompt, sent as a key term, with the clip that holds names.
+mod names {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        stt: super::names_case(),
+        cap: [stt.prompt],
+        unsupported: [],
+    }
+}
+
+/// The older models: a transcription with its language, and speech.
+mod older {
+    use speakmux_core::testkit::{SttCase, TtsCase};
+
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings().join("older"),
+        stt: SttCase {
+            model: super::OLDER_MODEL.to_owned(),
+            ..super::short_case()
+        },
+        tts: TtsCase {
+            model: super::OLDER_SPEECH_MODEL.to_owned(),
+            voice: super::OLDER_SPEECH_VOICE.to_owned(),
+            ..super::speech_case()
+        },
+        cap: [stt.language_hint, tts.synthesis],
+        unsupported: [],
+    }
+}
+
+/// Speech: synthesis, the four formats, the voice list, the speaking speed
+/// and speech as it is made, all with the first voice of `timbre-v3.0`.
+mod speech {
+    speakmux_core::provider_conformance! {
+        provider: super::super::provider_at,
+        recordings: super::recordings(),
+        tts: super::speech_case(),
+        cap: [
+            tts.synthesis,
+            tts.format_wav,
+            tts.format_pcm,
+            tts.format_mp3,
+            tts.format_opus,
+            tts.voices,
+            tts.speed,
+            tts.stream,
+        ],
+        unsupported: [],
     }
 }
 

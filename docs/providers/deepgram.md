@@ -150,7 +150,7 @@ not sent either. The answer names each of them that the client sent in
 | PCM, 16-bit | `encoding=linear16&container=none&sample_rate=<rate>` |
 | MP3 | `encoding=mp3` (22050 Hz) |
 | Opus | `encoding=opus` (in an Ogg container, 48000 Hz) |
-| FLAC | `encoding=flac` (no live test; only the live-run script asks for it) |
+| FLAC | `encoding=flac` (the live-run script and the test of streamed speech ask for it) |
 
 PCM is sent only at 8000, 16000, 24000, 32000 or 48000 Hz, the rates
 Deepgram takes for `linear16`; any other rate is refused with
@@ -160,6 +160,15 @@ Deepgram takes for `linear16`; any other rate is refused with
 The answer must be the audio asked for: a JSON answer, an empty one, a WAV
 answer that is not a WAV file and a PCM answer that is one are each an answer
 that cannot be used, and a client gets `provider_error`.
+
+### Streamed speech
+
+Deepgram sends the audio of `POST /v1/speak` while it makes it, in every
+format of the table, so [streamed speech](../api.md#streamed-speech) is the
+same request, and speakmux passes each part on as it arrives
+(`X-Speakmux-Streamed: provider`). The live test of this passed in every format
+on 2026-12-24, and its recording is replayed; the run through the gateway is
+still to come.
 
 ### Speaking speed
 
@@ -233,7 +242,7 @@ is their sum once every piece is billed.
 
 ## Not supported
 
-- Streaming, callbacks, diarization and Deepgram's audio intelligence options.
+- Live transcription, speech over a WebSocket, callbacks, diarization and Deepgram's audio intelligence options.
 - Models other than Nova-3 and Aura-2 in the manifest. A chain may still name
   another model, such as `nova-2`, without limits from the manifest.
 - Raw PCM clips for speech to text, and Ogg Vorbis, WebM and MPEG-4 audio for
@@ -249,13 +258,15 @@ They are skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib deepgram::live -- --ignored --test-threads=1
 ```
 
-One run makes 27 requests: eleven for speech to text, fourteen for speech
-(seven of them speak with the first voice of each language) and two errors, a
+One run makes 33 requests: eleven for speech to text, twenty for speech
+(seven of them speak with the first voice of each language, and six are of
+streamed speech) and two errors, a
 key Deepgram does not know and a model it does not have. Two of them,
 `live_billed_cost_of_a_transcription` and `live_billed_cost_of_speech`, then
 read what Deepgram billed for their request, every 20 seconds for up to ten
-minutes, with the key; the key needs `usage:read`. They save nothing. No live test asks for
-FLAC; the live-run script in [scripts/e2e](../../scripts/e2e/README.md) does. The prompt test uses key
+minutes, with the key; the key needs `usage:read`. They save nothing.
+`live_tts_stream` speaks 224 characters in each of the five formats and, with
+`--nocapture`, prints when the first and the last sound came. The prompt test uses key
 terms, which cost extra. To run the speech tests alone, use
 `deepgram::live::live_tts` in place of `deepgram::live`.
 
@@ -281,8 +292,8 @@ The live run of 2026-12-20 showed what Deepgram's documentation leaves open:
 - The WAV file of a speech answer is streamed, so its two length fields hold
   a placeholder, `0x7FFF0000` for the samples, not the length. speakmux reads
   such a file to its end.
-- FLAC comes back as speakmux asks for it. Only the live-run script checks
-  this; no live test of the adapter does.
+- FLAC comes back as speakmux asks for it. Only the live-run script checked
+  this.
 
 The rate-limit answer, `error_quota`, is not provoked. It is built from
 Deepgram's documented 429 and says so in its note. It is written by the same

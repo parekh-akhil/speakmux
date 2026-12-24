@@ -10,6 +10,7 @@ in checks_deepgram.py, checks_gemini.py, checks_gnani.py and
 checks_openai.py, which use the helpers of this file. `--provider` says which
 set to run, and must match the configuration the gateway was started with
 (gateway.toml, deepgram.toml, gemini.toml, gnani.toml or openai.toml).
+`--stream` runs the checks of streamed speech in checks_stream.py instead.
 
 Environment:
   SPEAKMUX_E2E_BASE_URL     default http://127.0.0.1:8471/v1
@@ -316,8 +317,10 @@ def require_gateway(client):
         sys.exit("the server at the base URL is not speakmux")
 
 
-def checks_of(provider):
-    """The checks for the gateway in front of `provider`."""
+def checks_of(provider, stream):
+    """The checks for the gateway in front of `provider`; with `stream`, those of streamed speech."""
+    if stream:
+        return importlib.import_module("checks_stream").checks(sys.modules[__name__], provider)
     if provider == "groq":
         return CHECKS
     module = importlib.import_module(f"checks_{provider}")
@@ -340,7 +343,15 @@ def arguments():
         metavar="SECONDS",
         help="a wait before each check, to stay under a rate limit (default: 0)",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--stream",
+        action="store_true",
+        help="check streamed speech instead (not for openai, which has no speech here)",
+    )
+    options = parser.parse_args()
+    if options.stream and options.provider == "openai":
+        parser.error("OpenAI has no speech in speakmux, so there is nothing to stream")
+    return options
 
 
 def main():
@@ -355,7 +366,7 @@ def main():
     print(f"openai {openai.__version__}, {base_url}, {options.provider}")
     require_gateway(client)
     results = []
-    for name, check in checks_of(options.provider):
+    for name, check in checks_of(options.provider, options.stream):
         time.sleep(options.pause)
         results.append(run(client, name, check))
     print(f"{sum(results)} of {len(results)} checks passed")
