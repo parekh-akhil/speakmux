@@ -12,7 +12,7 @@
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
-| [OpenAI](https://openai.com/api) | Paid | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ➖ | ⏳ | ⏳ |
+| [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Text-to-speech
@@ -34,7 +34,7 @@
 | [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
 | [Gnani Vachana](https://gnani.ai) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
-| [OpenAI](https://openai.com/api) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | ⏳ | 🟡 | ✅ |
+| [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
@@ -52,7 +52,7 @@
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
 - groq · tts · canopylabs/orpheus-arabic-saudi
-- openai · stt · gpt-transcribe (untested)
+- openai · stt · gpt-transcribe
 - openai_compatible · stt · configured-by-user (untested)
 - openai_compatible · tts · configured-by-user (untested)
 
@@ -108,19 +108,12 @@
 - groq · tts.speed: Groq accepted a speed and ignored it. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with a speed of 1.25 and one with a speed of 2.0 each came back with status 200, and the speech in the audio took as long as without a speed. This was a one-off check: no test repeats the call to Groq, and canopylabs/orpheus-arabic-saudi was not checked. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. speakmux therefore refuses a request with a speed other than 1.0, for either model, before anything is sent. A speed of 1.0 is sent without the speed field.
 - groq · tts.stream: Groq's API reference and its Orpheus page, read on 2026-12-23, name no way to receive speech while it is made. A streamed answer has the audio of each piece of the text, at most 200 characters, as soon as Groq has finished it.
 - openai · common.cost_estimate: The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice.
-- openai · common.error_mapping: The shared adapter's mapping: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400, 404 and 422 invalid requests, and the rest upstream errors; the message is OpenAI's error.message. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed.
-- openai · common.live_test: One live_ test per capability and the key test. The owner stated on 2026-12-23 that they have been done. The day of the run was not given, their recordings are not committed yet, and no run through the gateway is recorded.
 - openai · common.multi_credential: Built in the gateway, in a later milestone.
 - openai · common.outbound_proxy: Built in the gateway, in a later milestone.
 - openai · common.passthrough: Built in the gateway, in a later milestone.
-- openai · common.quota_detection: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent. No recording yet: the live tests do not provoke a rate limit.
-- openai · common.recorded_tests: No recording is committed yet: a live run with SPEAKMUX_RECORD=1 saves them. A test checks every saved recording for ids of the account that made the call.
+- openai · common.quota_detection: The recorded check passes. Its recording is built from the error shape of OpenAI's reference, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent.
 - openai · stt.confidence: gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned.
-- openai · stt.language_detect: gpt-transcribe answers with languages, a list of the codes it found, empty when it is not sure; the first code is the transcript's language. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed.
-- openai · stt.language_hint: The request's language is sent as languages[], a list of one code: gpt-transcribe takes a list in place of the single language field, and OpenAI asks that the two are not sent together. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed.
 - openai · stt.max_clip: OpenAI takes a file of at most 25 MB and states no longest clip; the gateway refuses a clip over max_bytes before anything is sent. No conformance test yet.
-- openai · stt.prompt: The prompt is sent as prompt, as OpenAI's own clients send it. gpt-transcribe also takes keywords[], literal terms, which speakmux does not send. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed.
-- openai · stt.sync: One clip in one multipart request to POST /v1/audio/transcriptions, with response_format json, the one format gpt-transcribe returns. Written and tested offline. The owner stated on 2026-12-23 that the live tests have been done; planned until their recordings are committed and replayed.
 - openai · stt.verbose: gpt-transcribe returns response_format json only, with no segments, so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - openai · stt.word_timestamps: OpenAI's reference says timestamp_granularities[] is for whisper-1 only, which shuts down on 2027-02-26, so a request for word timings is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - openai · tts: OpenAI's speech endpoint, POST /v1/audio/speech, and its three models shut down on 2027-01-06. The successor OpenAI names, gpt-realtime-2.1-mini, works only on its Realtime API, which speakmux does not use yet.

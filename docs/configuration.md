@@ -5,8 +5,9 @@ through them, the switches of the routing behaviours, and the settings of the ga
 where it listens, the keys a client must send, and whether long text is split.
 
 Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux check-config` checks
-it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the current
-directory without it. The file is read once, when the command starts: after a change, start the
+it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the home folder
+of speakmux without it: `.speakmux` in your own folder ([which settings
+file](commands.md#which-settings-file)). The file is read once, when the command starts: after a change, start the
 gateway again. Proxies are not part of the file yet.
 
 The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
@@ -79,8 +80,7 @@ suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives e
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
 passed its live tests against Gnani on 2026-12-21; the answers of that run are not in the test suite
 yet.
-The owner stated on 2026-12-23 that OpenAI's live tests have been done; no answer of OpenAI
-is in the test suite yet.
+OpenAI's live tests passed on 2026-12-24, and the test suite replays the answers recorded then.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
@@ -501,6 +501,29 @@ sites. See [decision record 0011](adr/0011-billed-costs-and-prices.md).
 | --- | --- | --- | --- |
 | `deepgram` | `true` | `true`, `false` | Whether the cost Deepgram billed for each request is read from Deepgram, with the key that made the request. It needs the usage log (`[usage]`). Each request is read 2, 10 and 30 minutes after it ended, until Deepgram has recorded it; a key that may not read usage (Deepgram's `usage:read` scope, which the Member role and above have) keeps the estimates, and **Services** says so. Turned off, it also stops for requests whose bill is still waited for: they keep their estimates |
 
+#### `[billing.openai]`
+
+What OpenAI billed for speech to text, by day. OpenAI reports its costs only by day, in UTC,
+through its costs API, and only to an admin key, which is not the key that makes requests. Make one
+in OpenAI's dashboard under the organization's admin keys. Without this table nothing is read. See
+[decision record 0012](adr/0012-openai-daily-costs.md).
+
+```toml
+[billing.openai]
+admin_key = "env:OPENAI_ADMIN_KEY"
+api_key_id = "key_abc123"
+```
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `admin_key` | Yes | `env:NAME` or `secret:NAME` | The admin key that reads the costs. It is never shown on the page or written to the log |
+| `api_key_id` | No | `key_` and 1 to 64 letters and digits | The id of the API key the `openai` entry uses, as OpenAI's dashboard shows it. With it, only that key's costs count; without it, all speech to text of the organization counts, including requests that did not go through speakmux |
+
+The gateway reads the last seven days a minute after it starts and then once an hour, and keeps them
+in the usage log, so it needs `[usage]`. **Usage** shows each day beside the estimates of that day's
+`openai` requests; the totals keep the estimates, since a day's cost cannot be matched to single
+requests.
+
 ### `[prices]`
 
 Prices of your own, one table for each `"<entry>/<model>"`, in place of the price speakmux ships,
@@ -708,9 +731,10 @@ you set `listen` to another address:
    out of files before the gateway reaches its own limit. The gateway then logs that a connection could
    not be accepted, waits a second and tries again, and calls to providers can fail. Raise the limit of
    the process (`ulimit -n`), or lower `max_connections`.
-7. **Stop it with an interrupt on Linux.** Only Ctrl+C, the signal `SIGINT`, starts the orderly stop that
-   waits for `shutdown_grace_ms`. The signal `SIGTERM`, which `systemctl stop` and `docker stop` send,
-   does not do so today: requests in progress are cut off.
+7. **Give it time to stop.** Ctrl+C, `speakmux stop` and the signal `SIGTERM`, which `systemctl stop` and
+   `docker stop` send, all let requests in progress finish within `shutdown_grace_ms`. Docker ends a
+   container after 10 seconds on its own, which is also the default of `shutdown_grace_ms`: give it a
+   little more with `docker stop --time 15`.
 
 What a client without a key can fill is bounded: the request line and the headers of a request may have
 64 KiB together, for each of `max_connections` connections. A request with more gets a bare 431 and its
@@ -724,7 +748,7 @@ when you use one.
 ## Checking a file
 
 `speakmux check-config` reads a file, checks it and prints what it will do. Without `--config` it
-reads `config.toml` in the current directory. From a checkout of the repository:
+reads `config.toml` in the home folder. From a checkout of the repository:
 
 ```sh
 cargo run -p speakmux -- check-config --config crates/speakmux/tests/fixtures/check_config/valid.toml

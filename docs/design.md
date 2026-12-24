@@ -121,7 +121,7 @@ Cargo workspace **(call)**:
 | `speakmux-providers` | One module per cloud provider, each with its `provider.toml`, and the registry that builds providers from configuration entries (`registry`) |
 | `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
 | `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
-| `speakmux` (binary) | Command line: `serve`, `check-config`, `models` |
+| `speakmux` (binary) | Command line: `serve`, `status`, `stop`, `web`, `check-config`; background running, provider setup and `models` in [stage 6e](plans/2026-12-24-m6e-command-line.md) |
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
@@ -528,15 +528,18 @@ The implementation plan should be written per milestone; each ends with CI green
    each request, and prices of the owner's own.
    [Plan](plans/2026-12-21-m6b-billed-costs.md),
    [decision record 0011](adr/0011-billed-costs-and-prices.md).
-   Stage 6c: OpenAI, speech to text with `gpt-transcribe` (built; the owner stated on
-   2026-12-23 that its live tests have been done, and the recordings are not committed yet), and
-   later what OpenAI billed (not built).
+   Stage 6c: OpenAI, speech to text with `gpt-transcribe` (built; its live tests passed on
+   2026-12-24, and the suite replays their answers), and what OpenAI billed by day (built).
    [Plan](plans/2026-12-21-m6c-openai.md).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
    Deepgram, Gemini and Gnani, are built, and their live tests have passed.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md).
+   Stage 6e, beside it: the command line, so that the gateway runs in the background and is set up from
+   a terminal, in five parts. Part 1, `status`, `stop`, `web` and help at every level, is built.
+   [Plan](plans/2026-12-24-m6e-command-line.md),
+   [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

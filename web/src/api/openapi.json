@@ -2403,6 +2403,80 @@
           }
         }
       },
+      "OpenAiBilled": {
+        "type": "object",
+        "description": "What OpenAI billed by day, read from its costs API with the admin key of\n`[billing.openai]`. OpenAI counts days in UTC, so these days are days in\nUTC, whatever the reader's clock.",
+        "required": [
+          "one_key",
+          "services",
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenAiBilledDay"
+            },
+            "description": "Each day that has a bill or a request, the earliest first."
+          },
+          "one_key": {
+            "type": "boolean",
+            "description": "Whether only the costs of one OpenAI API key count\n(`[billing.openai] api_key_id`); otherwise every speech-to-text cost of\nthe organization counts, including requests made without the gateway."
+          },
+          "read_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the newest reading was, in seconds since 1970; `null` until the\nfirst reading.",
+            "minimum": 0
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The provider entries of kind `openai`, whose requests the estimates\nare of."
+          }
+        }
+      },
+      "OpenAiBilledDay": {
+        "type": "object",
+        "description": "One day in UTC of [`OpenAiBilled`].",
+        "required": [
+          "start",
+          "estimated_usd",
+          "requests"
+        ],
+        "properties": {
+          "billed_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "What OpenAI billed that day, in US dollars; `null` when no reading\nhas covered the day."
+          },
+          "estimated_usd": {
+            "type": "number",
+            "format": "double",
+            "description": "The sum of the estimates of the day's requests, in US dollars."
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many requests the `openai` entries answered that day.",
+            "minimum": 0
+          },
+          "start": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The start of the day, at midnight UTC, in seconds since 1970.",
+            "minimum": 0
+          }
+        }
+      },
       "ProblemItem": {
         "type": "object",
         "description": "One problem of the file.",
@@ -3045,6 +3119,17 @@
             "type": "number",
             "format": "double",
             "description": "The rupees to a dollar that a price in rupees is converted at now:\n`[usage] inr_per_usd`. Each request keeps the rate it was converted\nat."
+          },
+          "openai_billed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpenAiBilled",
+                "description": "What OpenAI billed each day of the range, beside the estimates of the\nrequests the `openai` entries answered; `null` when the settings file\nhas no `[billing.openai]`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "prices_as_of": {
             "type": [

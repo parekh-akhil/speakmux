@@ -328,6 +328,6 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         voices: voices(&raw.voices, &names, out),
         language: language(&raw.language, out),
         prices: prices::prices(&raw.prices, &names, out),
-        billing: prices::billing(&raw.billing),
+        billing: prices::billing(&raw.billing, out),
     }
 }

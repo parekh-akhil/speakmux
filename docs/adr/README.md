@@ -50,4 +50,6 @@ the two.
 | [0009](0009-web-app-and-admin-api.md) | The web app and admin API: playground first, styling, components, sign-in, storage, secrets and changes without a restart |
 | [0010](0010-gnani-and-prices.md) | The Gnani adapter, and prices in tokens, rupees, with minimums, add-ons and set days |
 | [0011](0011-billed-costs-and-prices.md) | What providers billed, read with the key that made each call, and prices of the owner's own |
+| [0012](0012-openai-daily-costs.md) | What OpenAI billed, read by day with an admin key and shown beside the day's estimates |
 | [0013](0013-streamed-speech.md) | Speech sent on while it is made: the first sound commits, OpenAI's `stream_format`, and what a break looks like |
+| [0015](0015-commands-and-the-running-gateway.md) | The commands and the running gateway: one settings file, a lock, a key for each run, and one way to stop |

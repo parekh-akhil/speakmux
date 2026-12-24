@@ -524,8 +524,8 @@ No admin password is set yet. To choose one, open this link in a browser on this
 ```
 
 The code is after `#`, so the browser never sends it in a request, and the page removes it from the
-address bar once read. It works once, for an hour from the start; starting the gateway again makes a
-new one. `speakmux admin reset-password --config <file>` sets a new password, read from the first
+address bar once read. It works once, for an hour; `speakmux web` gives a new one, which ends the last.
+`speakmux admin reset-password --config <file>` sets a new password, read from the first
 line of standard input, and signs out every browser.
 
 The password and the sessions are kept in the store, a SQLite file next to the configuration file (see
@@ -548,7 +548,8 @@ The web page reads and changes the gateway through `/admin/api`. It is described
 `cargo xtask gen-api`; CI checks that it is up to date. It is meant for the page, not for apps, and
 may change between versions.
 
-Every request to it is refused unless all of these hold:
+The [commands](commands.md) use it too, with a key of their own: see [Requests of the
+commands](#requests-of-the-commands). Every other request to it is refused unless all of these hold:
 
 - **It comes from this computer**, unless `[admin] allow_remote = true` (see
   [`[admin]`](configuration.md#admin)): otherwise 403 `admin_not_local`.
@@ -588,6 +589,22 @@ Every request to it is refused unless all of these hold:
 
 A value of a query that an endpoint does not take is refused with 400 `invalid_request`, and `param`
 names the field.
+
+### Requests of the commands
+
+A gateway started with `speakmux serve` makes a key for each run and writes it to a file next to the
+settings file that only its user can read. A command sends it as `Authorization: Bearer smxrun_...`. Such
+a request needs no session, no `X-Speakmux-Request` and no origin. It must come from this computer, even
+with `allow_remote` on: otherwise 403 `admin_not_local`. A key that is not the one of this run gets 401
+`wrong_command_key`, whatever cookie comes with it. The key opens nothing under `/v1`.
+
+Two requests are for the commands only; a browser gets 403 `commands_only`. They are not in the OpenAPI
+description.
+
+| Request | What it does |
+| --- | --- |
+| `POST /admin/api/stop` | Stops the gateway as Ctrl+C does. 202 with `shutdown_grace_ms`, how long requests in progress may still take. |
+| `POST /admin/api/setup-link` | A new setup link as `link`, in place of the last one, or `null` once a password is set. |
 
 ### Changing settings
 
