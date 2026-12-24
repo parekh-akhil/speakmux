@@ -70,6 +70,8 @@ fn serve_text(text: &str, path: &Path, file: &str, background: bool) -> Result<(
         secrets: &secrets,
     };
     let checked = check(ConfigFile { text, name: file }, &env).map_err(lines)?;
+    // It is let go after all that follows, so that the next gateway finds the
+    // store closed.
     let held = take(path, file, background)?;
     let config = checked.config();
     let store = store::open(config, path, file).map_err(|problem| vec![problem])?;
@@ -97,7 +99,7 @@ fn serve_text(text: &str, path: &Path, file: &str, background: bool) -> Result<(
         .with_admin(admin.clone())
         .reloads_with(Arc::new(ProcessEnv));
     runtime
-        .block_on(serve(checked, &admin, held, background))
+        .block_on(serve(checked, &admin, held.as_ref(), background))
         .map_err(lines)
 }
 
@@ -132,7 +134,7 @@ fn already_running(file: &str, note: Option<&RunNote>) -> String {
 async fn serve(
     checked: Checked,
     admin: &Admin,
-    held: Option<Held>,
+    held: Option<&Held>,
     background: bool,
 ) -> Result<(), ServeError> {
     if background {
@@ -148,7 +150,7 @@ async fn serve(
             return Ok(());
         }
     };
-    if let (Some(held), Ok(address)) = (&held, listener.local_addr()) {
+    if let (Some(held), Ok(address)) = (held, listener.local_addr()) {
         let told = match admin.take_commands(address) {
             Some(key) => held.answers(address, key),
             None => Err(io::Error::other("the system gave no random bytes")),
@@ -157,7 +159,7 @@ async fn serve(
             tracing::warn!(%error, "`speakmux status`, `stop` and `web` cannot reach this gateway");
         }
     }
-    let note = held.as_ref().map(Held::note);
+    let note = held.map(Held::note);
     let stop = asked_to_stop(signals, admin.clone(), note);
     run_server(listener, app(state.clone()), state.server(), stop).await;
     Ok(())

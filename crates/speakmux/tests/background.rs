@@ -196,8 +196,15 @@ fn the_system_runs_it_and_starts_it_at_sign_in() {
     assert_eq!(on["at_sign_in"], true);
     assert_eq!(off["at_sign_in"], false);
     assert_eq!(on["pid"], first["pid"]);
-    run(&["restart"]);
-    assert_ne!(run(&["status", "--json"])["pid"], first["pid"]);
+    // More than once, because the end of the last gateway and the start of the
+    // next one are close together.
+    let mut last = first["pid"].clone();
+    for _ in 0..3 {
+        run(&["restart"]);
+        let next = run(&["status", "--json"])["pid"].clone();
+        assert_ne!(next, last);
+        last = next;
+    }
     run(&["stop", "--force"]);
     // A manager that took this for a crash would have started it by now.
     std::thread::sleep(std::time::Duration::from_secs(4));
