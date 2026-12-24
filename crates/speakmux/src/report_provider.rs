@@ -8,7 +8,8 @@ use super::is_set;
 use super::section::Lines;
 
 /// One provider entry: its kind, base URL, strategy, each credential by the
-/// name of its variable and whether `env` has it set, the lists
+/// name of its variable, whether `env` has it set and the proxy it has of its
+/// own, the proxy of the entry, the lists
 /// `stt_models` and `tts_models` it writes, and the models of `direct`.
 pub(super) fn provider(
     name: &str,
@@ -25,6 +26,8 @@ pub(super) fn provider(
         stt_models,
         tts_models,
         display_name,
+        proxy,
+        key_proxies,
     } = entry;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
@@ -37,7 +40,12 @@ pub(super) fn provider(
     lines.add(2, &format!("strategy = \"{strategy}\""));
     lines.add(2, &format!("credentials ({}):", credentials.len()));
     for credential in credentials {
-        lines.add(3, &is_set(credential, env));
+        let own = key_proxies.get(credential);
+        let own = own.map_or_else(String::new, |own| format!(", proxy = {:?}", own.name()));
+        lines.add(3, &format!("{}{own}", is_set(credential, env)));
+    }
+    if let Some(proxy) = proxy {
+        lines.add(2, &format!("proxy = {:?}", proxy.name()));
     }
     for (list, models) in [("stt_models", stt_models), ("tts_models", tts_models)] {
         if let Some(models) = models {

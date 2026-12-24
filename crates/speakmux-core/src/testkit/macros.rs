@@ -61,15 +61,19 @@
 /// For each entry of `cap` the macro generates `cap_<section>_<key>`. It
 /// replays the recording `<section>_<key>` from `recordings` and runs the
 /// check of that name in [`checks`](crate::testkit::checks), which states the
-/// contract. Three entries differ:
+/// contract. Four entries differ:
 ///
 /// - `tts.voices` replays `tts_voices` when the folder has it and otherwise
 ///   runs against a server with no recording, for a voice list fixed in code;
 /// - `common.error_mapping` replays `error_auth` and `error_bad_request`;
-/// - `common.quota_detection` replays `error_quota`.
+/// - `common.quota_detection` replays `error_quota`;
+/// - `common.outbound_proxy` replays `stt_sync` when `stt` is given and
+///   `tts_synthesis` and `tts_stream` when `tts` is, through an HTTP proxy and
+///   through a SOCKS5 one. A provider whose two kinds stand in two calls of
+///   the macro lists it in both.
 ///
-/// The two `common` tests make a plain transcription when `stt` is given and
-/// a plain synthesis otherwise.
+/// The first two `common` tests make a plain transcription when `stt` is
+/// given and a plain synthesis otherwise.
 ///
 /// For each entry of `unsupported` the macro generates
 /// `unsupported_<section>_<key>`. It runs the check of that name in
@@ -208,6 +212,9 @@ macro_rules! __conformance_cap {
         $crate::__conformance_common! {
             cap_common_quota_detection common_quota_detection ["error_quota"] $c
         }
+    };
+    (common outbound_proxy $c:tt) => {
+        $crate::__conformance_outbound! { $c }
     };
     ($section:ident $key:ident $c:tt) => {
         compile_error!(concat!(
@@ -405,6 +412,24 @@ macro_rules! __conformance_common {
                     &$crate::testkit::replayed_synthesize($recordings, $recording, $provider, &case)
                         .await
                 ),+);
+            });
+        }
+    };
+}
+
+/// Generates the test that every call goes through the proxy: a transcription
+/// when there is a speech-to-text case, a synthesis when there is a
+/// text-to-speech case, both when there are both.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __conformance_outbound {
+    ({ ($provider:expr) ($recordings:expr) [$($stt:expr)?] [$($tts:expr)?] }) => {
+        #[test]
+        fn cap_common_outbound_proxy() {
+            $crate::testkit::run(async {
+                $($crate::testkit::transcribes_through_proxies($recordings, $provider, &$stt)
+                    .await;)?
+                $($crate::testkit::speaks_through_proxies($recordings, $provider, &$tts).await;)?
             });
         }
     };

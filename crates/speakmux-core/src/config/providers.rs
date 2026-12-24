@@ -1,31 +1,39 @@
 //! Checks of the `[providers.<name>]` tables.
 
+use std::collections::BTreeSet;
+
 use toml::Spanned;
 use url::Url;
 
 use super::error::Findings;
 use super::names::{MAX_MODEL_LENGTH, display_name, entry_name, is_model};
+use super::proxies::{choice, key_proxies};
 use super::raw::RawProvider;
 use super::values::{DOUBLE_SHARE, no_duplicates, strategy};
 use super::{ChainKind, ConfigErrorKind, ProviderEntry, SecretRef};
 
-/// Checks one provider entry.
+/// Checks one provider entry, with `proxies` the names of the proxies the
+/// file has.
 pub(super) fn provider(
     name: &Spanned<String>,
     raw: &RawProvider,
+    proxies: &BTreeSet<&str>,
     out: &mut Findings,
 ) -> ProviderEntry {
     entry_name(name, "a provider name", out);
     if let Some(kind) = &raw.kind {
         entry_name(kind, "`kind` of a provider", out);
     }
+    let credentials = credentials(name, raw, out);
     ProviderEntry {
         kind: raw
             .kind
             .as_ref()
             .map_or_else(|| name.get_ref().clone(), |kind| kind.get_ref().clone()),
         base_url: raw.base_url.as_ref().and_then(|raw| base_url(raw, out)),
-        credentials: credentials(name, raw, out),
+        key_proxies: key_proxies(raw, &credentials, proxies, out),
+        credentials,
+        proxy: choice(raw.proxy.as_ref(), proxies, out),
         strategy: strategy(raw.strategy.as_ref(), out),
         stt_models: models(raw, ChainKind::Stt, out),
         tts_models: models(raw, ChainKind::Tts, out),
@@ -141,7 +149,7 @@ fn base_url(raw: &Spanned<String>, out: &mut Findings) -> Option<Url> {
 }
 
 /// The parts of `url` that a base URL must not have, in words.
-fn forbidden_parts(url: &Url) -> Vec<&'static str> {
+pub(super) fn forbidden_parts(url: &Url) -> Vec<&'static str> {
     [
         (!url.username().is_empty(), "a user name"),
         (url.password().is_some(), "a password"),

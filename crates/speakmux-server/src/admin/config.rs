@@ -22,7 +22,7 @@ use speakmux_core::config::{
     ConfigFiles, Current, FilesError, MAX_INR_PER_USD, SecretRef, SecretsFile, WithSecrets,
     is_variable_name,
 };
-use speakmux_core::speech::Credential;
+use speakmux_core::speech::{Credential, ProviderContext};
 use speakmux_providers::registry::{self, KeyTest};
 use speakmux_store::{ModelNote, Test};
 use url::Url;
@@ -658,7 +658,7 @@ pub(crate) async fn test_key(
         Some(files) => on_disk(move || Ok(files.secrets()?)).await?,
         None => SecretsFile::default(),
     };
-    let (kind, base_url, credential, saved) = {
+    let (kind, base_url, context, saved) = {
         let env: &(dyn speakmux_core::config::SecretSource + Send + Sync) = match &live {
             Some(live) => live.env(),
             None => &speakmux_core::config::ProcessEnv,
@@ -669,7 +669,7 @@ pub(crate) async fn test_key(
         };
         key_to_test(&state, body, &source)?
     };
-    let tested = registry::test_key(&kind, base_url.as_ref(), credential)
+    let tested = registry::test_key(&kind, base_url.as_ref(), context)
         .await
         .map_err(|error| AdminError::InvalidChange(error.message().to_owned()))?;
     let (test, message, listed) = match tested {
@@ -745,13 +745,19 @@ pub(crate) async fn kinds() -> Json<Vec<Kind>> {
     Json(kinds)
 }
 
-/// What a test needs of `body`: the kind, the address, the key and, for a
-/// saved key, its reference.
+/// What a test needs of `body`: the kind, the address, the key with the
+/// HTTP client its calls leave through and, for a saved key, its reference.
 fn key_to_test(
     state: &AppState,
     body: KeyToTest,
     source: &WithSecrets<'_>,
-) -> Result<(String, Option<Url>, Credential, Option<SecretRef>), AdminError> {
+) -> Result<(String, Option<Url>, ProviderContext, Option<SecretRef>), AdminError> {
+    let through = |route, credential| {
+        let client = state.clients().get(route).cloned();
+        client
+            .map(|client| ProviderContext::new(client, credential))
+            .ok_or_else(|| AdminError::InvalidChange("its proxy is not set up".to_owned()))
+    };
     Ok(match body {
         KeyToTest::Saved { service, key } => {
             let entry = state.config().providers.get(&service).ok_or_else(|| {
@@ -762,7 +768,9 @@ fn key_to_test(
                 .resolve(source)
                 .map_err(|error| AdminError::InvalidChange(error.message))?;
             let base_url = entry.base_url.clone();
-            (entry.kind.clone(), base_url, credential, Some(reference))
+            let route = state.config().route_of(&service, &reference);
+            let context = through(route, credential)?;
+            (entry.kind.clone(), base_url, context, Some(reference))
         }
         KeyToTest::New {
             kind,
@@ -788,7 +796,8 @@ fn key_to_test(
                     .resolve(source)
                     .map_err(|error| AdminError::InvalidChange(error.message))?,
             };
-            (kind, base_url, credential, None)
+            let context = through(state.config().route_to(base_url.as_ref()), credential)?;
+            (kind, base_url, context, None)
         }
     })
 }

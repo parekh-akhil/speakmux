@@ -1,6 +1,6 @@
 # speakmux Milestone 8 (Outbound Proxies and Pass-Through) Implementation Plan
 
-Status: proposed, 2026-12-24. Nothing is built. The choices marked **(owner)** are open.
+Status: accepted, 2026-12-25. The owner took every suggested answer. Part 1 is built; see [Outcome](#outcome).
 
 **Goal:** two things that a gateway between apps and speech providers still lacks:
 
@@ -281,3 +281,24 @@ take their download client from the function Part 1 adds for `[network] proxy`.
   `Authorization` there. If it does send them, the adapters' clients get the same rule as pass-through, in
   Part 1.
 - That a live session's upgrade works through each kind of proxy.
+
+## Outcome
+
+### Part 1, outbound proxies
+
+Built as planned. What differs, and what the open questions came to:
+
+- A failure says that the proxy was the cause, and does not name the proxy: the message is made where the
+  adapter reads the HTTP library's error, which knows no names. `could not connect to the provider through
+  the proxy` is all that a SOCKS5 proxy gives, whatever went wrong.
+- The clients live in `speakmux-core` (`outbound::Clients`), not in the registry, so that the local engines'
+  downloads can use them without the provider crate.
+- reqwest does read the environment's variables without its `system-proxy` feature. A test starts the gateway
+  with `HTTP_PROXY` set and shows that it counts when nothing is named and does not when something is.
+- reqwest looks names up itself for `socks5://` and leaves them to the proxy for `socks5h://`. The gateway
+  dials `socks5h://` for the `socks5://` of the file.
+- reqwest does send `x-goog-api-key` and `X-API-Key-ID` on after a redirect to another host. The clients of
+  the adapters now follow a redirect only within one origin.
+- A user name may have 255 bytes, the most SOCKS5 has room for.
+- Still open: a live session through each kind of proxy, which waits for live transcription on main, and one
+  short run through a real proxy on the owner's PC, for `done` in the manifests.

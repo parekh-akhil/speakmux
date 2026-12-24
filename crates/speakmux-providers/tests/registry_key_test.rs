@@ -1,13 +1,17 @@
 //! Testing a key with a call that costs nothing.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use speakmux_core::speech::{Credential, OfferedModel};
+use speakmux_core::speech::{Credential, OfferedModel, ProviderContext, http_client};
 use speakmux_providers::registry::{KeyTest, needs_base_url, test_key};
 use url::Url;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const KEY: &str = "sk-test-0123456789abcdef";
+
+fn context() -> ProviderContext {
+    ProviderContext::new(http_client().unwrap(), Credential::new(KEY.to_owned()))
+}
 
 async fn tested(status: u16, body: &str) -> KeyTest {
     let server = MockServer::start().await;
@@ -23,13 +27,9 @@ async fn tested(status: u16, body: &str) -> KeyTest {
         .mount(&server)
         .await;
     let base_url = Url::parse(&format!("{}/v1", server.uri())).unwrap();
-    test_key(
-        "openai_compatible",
-        Some(&base_url),
-        Credential::new(KEY.to_owned()),
-    )
-    .await
-    .unwrap()
+    test_key("openai_compatible", Some(&base_url), context())
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -77,7 +77,7 @@ async fn another_error_says_it_could_not_tell() {
 
 #[tokio::test]
 async fn a_kind_without_its_base_url_is_refused() {
-    let refused = test_key("openai_compatible", None, Credential::new(KEY.to_owned())).await;
+    let refused = test_key("openai_compatible", None, context()).await;
     assert!(refused.is_err());
     assert_eq!(needs_base_url("openai_compatible"), Some(true));
     assert_eq!(needs_base_url("groq"), Some(false));

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use speakmux_core::speech::{ErrorKind, ProviderError};
 
 pub(super) use crate::upstream::redact;
-use crate::upstream::retry_after;
+use crate::upstream::{PROXY_AUTHENTICATION_REQUIRED, PROXY_REFUSED_USER, retry_after};
 
 /// The error body of the OpenAI format: `{"error": {"message": "..."}}`.
 #[derive(Deserialize)]
@@ -26,13 +26,17 @@ struct ErrorDetail {
 /// shape, with `credential` replaced wherever the provider repeated it, and
 /// `HTTP <status>` for any other body. Whatever the status, the error carries
 /// the wait of a `retry-after` header that gives whole seconds: a provider
-/// sends one with a 503 as well as with a 429.
+/// sends one with a 503 as well as with a 429. A 407 is a proxy's, not the
+/// provider's.
 pub(super) fn from_status(
     status: u16,
     headers: &HeaderMap,
     body: &[u8],
     credential: &str,
 ) -> ProviderError {
+    if status == PROXY_AUTHENTICATION_REQUIRED {
+        return ProviderError::new(ErrorKind::Transport, PROXY_REFUSED_USER).with_status(status);
+    }
     let kind = match status {
         401 | 403 => ErrorKind::Auth,
         402 | 429 => ErrorKind::Quota,

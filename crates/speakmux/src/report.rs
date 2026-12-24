@@ -15,9 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AdminConfig, AuthConfig, BillingConfig, ChainConfig, ChunkingConfig, Config, Effective,
-    FallbackConfig, HealthConfig, LatencyConfig, Origin, RetryConfig, SecretRef, SecretSource,
-    ServerConfig, StepConfig, StoreConfig, Strategy, StreamingConfig, TargetRef, UsageConfig,
-    is_shown_model,
+    FallbackConfig, HealthConfig, LatencyConfig, Origin, ProxyConfig, RetryConfig, SecretRef,
+    SecretSource, ServerConfig, StepConfig, StoreConfig, Strategy, StreamingConfig, TargetRef,
+    UsageConfig, is_shown_model,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -30,6 +30,9 @@ mod section;
 
 #[path = "report_provider.rs"]
 mod entry;
+
+#[path = "report_proxies.rs"]
+mod proxies;
 
 #[path = "report_warning.rs"]
 mod warning;
@@ -71,8 +74,8 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 /// the chain's own table.
 ///
 /// A warning follows for each target whose model the manifest of its
-/// provider's kind does not list ([`registry::lists`]), and for the likely
-/// mistakes of voices and languages.
+/// provider's kind does not list ([`registry::lists`]), for what a proxy
+/// lets others read, and for the likely mistakes of voices and languages.
 ///
 /// The report ends with the variables that are not set and, when
 /// `refusing` is more than 0, a line that says that `serve` will refuse to
@@ -114,6 +117,7 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
     gateway(config, env, &mut lines);
     lines.blank();
     let mut warnings = warning::unlisted_models(config);
+    warnings.extend(warning::proxies(config));
     warnings.extend(voice_warning::voices_and_languages(config));
     for warning in &warnings {
         lines.add(0, warning);
@@ -167,7 +171,7 @@ const NO_GATEWAY_KEY: &str = "no key is listed: an app is served only with an ac
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
 /// and whether its variable is set, `[chunking]`, `[streaming]`, `[admin]`, `[store]`,
-/// `[usage]`, `[billing]` and `[prices]`.
+/// `[usage]`, `[billing]`, `[prices]`, `[proxies]` and `[network]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
         listen: _,
@@ -200,6 +204,7 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     gateway_section("[usage]", &config.usage, UsageConfig::fields).print(1, lines);
     gateway_section("[billing]", &config.billing, BillingConfig::fields).print(1, lines);
     prices(config, lines);
+    proxies::proxies(config, env, lines);
     voices::voices(config, lines);
     voices::language(config, lines);
 }
@@ -421,14 +426,17 @@ fn refused_start(refusing: usize) -> String {
 }
 
 /// The line on the variables: which of the variables the file refers to, for a
-/// credential or a gateway key, are not set. When the file refers to keys of
+/// credential, a gateway key or a proxy, are not set. When the file refers to keys of
 /// the secrets file, a second line says which of them it does not have.
 fn variables(config: &Config, env: &dyn SecretSource) -> String {
     let credentials = config
         .providers
         .values()
         .flat_map(|entry| entry.credentials.iter());
-    let references: BTreeSet<&SecretRef> = credentials.chain(&config.server.auth.keys).collect();
+    let references: BTreeSet<&SecretRef> = credentials
+        .chain(&config.server.auth.keys)
+        .chain(config.proxies.values().flat_map(ProxyConfig::secrets))
+        .collect();
     let names = |origin: Origin| -> BTreeSet<&SecretRef> {
         references
             .iter()

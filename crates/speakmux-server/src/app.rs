@@ -13,6 +13,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use speakmux_core::config::{Config, ConfigFiles, ServerConfig, is_shown_model, is_shown_name};
+use speakmux_core::outbound::Clients;
 use speakmux_core::routing::chain::{Chain, Direct, Providers};
 
 use crate::admin::{self, Admin};
@@ -59,6 +60,8 @@ struct Shared {
     reload: Option<Reload>,
     /// The built providers the chains call, by entry and credential.
     providers: Providers,
+    /// The HTTP clients of the configuration's ways out.
+    clients: Clients,
     /// The resolved admin key of `[billing.openai]`, when it is set.
     openai_reader: Option<OpenAiReader>,
 }
@@ -73,6 +76,7 @@ pub(crate) struct Source {
     pub usage: Option<UsageLog>,
     pub reload: Option<Reload>,
     pub providers: Providers,
+    pub clients: Clients,
     pub openai_reader: Option<OpenAiReader>,
 }
 
@@ -96,6 +100,7 @@ impl AppState {
             usage,
             reload,
             providers,
+            clients,
             openai_reader,
         } = source;
         Self(Arc::new(Shared {
@@ -111,6 +116,7 @@ impl AppState {
             usage,
             reload,
             providers,
+            clients,
             openai_reader,
         }))
     }
@@ -125,6 +131,12 @@ impl AppState {
     /// cost of a call is read with, by the same key that made it.
     pub(crate) fn providers(&self) -> &Providers {
         &self.0.providers
+    }
+
+    /// The HTTP clients of the ways out of the configuration: what a call
+    /// that is no request of an app leaves through.
+    pub(crate) fn clients(&self) -> &Clients {
+        &self.0.clients
     }
 
     /// The configuration the state was built from, by which the language

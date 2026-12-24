@@ -1,12 +1,20 @@
 use std::sync::Once;
 
+use reqwest::redirect::Policy;
+
 use super::{ErrorKind, ProviderError};
 
 static CRYPTO_PROVIDER: Once = Once::new();
 
-/// Builds the HTTP client that goes into a
-/// [`ProviderContext`](super::ProviderContext), with reqwest's default
-/// settings.
+/// The most redirects a provider's client follows, all of them within one
+/// server.
+const MAX_REDIRECTS: usize = 10;
+
+/// Builds an HTTP client that goes into a
+/// [`ProviderContext`](super::ProviderContext): [`provider_client`] with
+/// nothing set, so it uses the proxy the environment names, when it names
+/// one. The clients of a configuration, with its proxies, are
+/// [`Clients`](crate::outbound::Clients).
 ///
 /// Use this instead of `reqwest::Client::new()` or
 /// `reqwest::Client::builder().build()`. speakmux builds reqwest without a
@@ -22,11 +30,44 @@ static CRYPTO_PROVIDER: Once = Once::new();
 /// cannot build the client, for example when the system's TLS root
 /// certificates cannot be loaded.
 pub fn http_client() -> Result<reqwest::Client, ProviderError> {
-    http_client_from(reqwest::Client::builder())
+    provider_client(reqwest::Client::builder())
 }
 
+/// Builds the client that calls providers from a builder the caller has
+/// configured, for example with a proxy.
+///
+/// It follows a redirect only to the server that sent it: the same scheme,
+/// host and port. reqwest leaves `Authorization` out of a request to another
+/// server, but not a header of a provider's own that holds a key, such as
+/// `x-goog-api-key`. A redirect to another server is the answer, which an
+/// adapter reports as an error of the provider.
+///
+/// # Errors
+///
+/// As [`http_client_from`].
+pub fn provider_client(builder: reqwest::ClientBuilder) -> Result<reqwest::Client, ProviderError> {
+    http_client_from(builder.redirect(Policy::custom(|attempt| {
+        let same_server = attempt
+            .previous()
+            .last()
+            .is_some_and(|previous| previous.origin() == attempt.url().origin());
+        if !same_server {
+            attempt.stop()
+        } else if attempt.previous().len() > MAX_REDIRECTS {
+            attempt.error(TooManyRedirects)
+        } else {
+            attempt.follow()
+        }
+    })))
+}
+
+/// A server that redirects without end.
+#[derive(Debug, thiserror::Error)]
+#[error("too many redirects")]
+struct TooManyRedirects;
+
 /// Builds an HTTP client from a builder the caller has configured, for example
-/// with a timeout or a proxy.
+/// with a timeout.
 ///
 /// It installs the crypto provider as [`http_client`] does, for the same
 /// reason, and then builds the client.

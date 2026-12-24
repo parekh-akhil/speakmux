@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 
 use super::load::{auth_places, credential_places};
-use super::{Config, ConfigError, ConfigErrorKind, Origin, Position, SecretRef, SecretSource};
+use super::{
+    Config, ConfigError, ConfigErrorKind, Origin, Position, ProxyConfig, SecretRef, SecretSource,
+};
 
 impl Config {
     /// Every reason a server could not start with this configuration as it
@@ -25,12 +27,16 @@ impl Config {
     ///
     /// - the admin key of `[billing.openai]`, when the table is set and its
     ///   variable is not set, is an error of kind
-    ///   [`ConfigErrorKind::SecretNotSet`] with no place.
+    ///   [`ConfigErrorKind::SecretNotSet`] with no place;
+    ///
+    /// - so is each user name and password of a proxy whose variable is not
+    ///   set, naming the proxy.
     ///
     /// A message names the variable, never a value. With authentication off
     /// no gateway key is required, whether keys are listed or not. The
     /// errors come in this order: the gateway's, then those of each entry by
-    /// its name, each in the order of its list, then the admin key's.
+    /// its name, each in the order of its list, then the admin key's, then those
+    /// of each proxy by its name.
     ///
     /// `text` and `file_name` are the text this configuration was loaded
     /// from and the name given to `load`; they serve only to say where each
@@ -71,12 +77,19 @@ impl Config {
             );
             problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
         }
+        for (name, proxy) in &self.proxies {
+            let unset = proxy.secrets().filter(|secret| !secret.is_set(env));
+            problems.extend(unset.map(|secret| {
+                let message = format!("proxy `{name}`: {}", secret.missing());
+                error(None, ConfigErrorKind::SecretNotSet, message)
+            }));
+        }
         problems
     }
 
     /// The names of the environment variables that serving reads, for the
-    /// gateway keys, the credentials and the admin key of `[billing.openai]`,
-    /// in the order of the names.
+    /// gateway keys, the credentials, the admin key of `[billing.openai]` and
+    /// the proxies, in the order of the names.
     #[must_use]
     pub fn environment_variables(&self) -> BTreeSet<&str> {
         let auth = &self.server.auth;
@@ -85,6 +98,7 @@ impl Config {
         let billing = self.billing.openai.iter().map(|openai| &openai.admin_key);
         keys.chain(credentials)
             .chain(billing)
+            .chain(self.proxies.values().flat_map(ProxyConfig::secrets))
             .filter(|secret| secret.origin() == Origin::Env)
             .map(SecretRef::name)
             .collect()

@@ -381,8 +381,9 @@ pub enum KeyTest {
     NotOffered,
 }
 
-/// Tests `credential` for an entry of `kind` at `base_url` with a call
-/// that costs nothing, such as the list of models; never a paid call.
+/// Tests the credential of `context` for an entry of `kind` at `base_url`
+/// with a call that costs nothing, such as the list of models; never a paid
+/// call. The call leaves through the HTTP client of `context`.
 ///
 /// # Errors
 ///
@@ -390,11 +391,9 @@ pub enum KeyTest {
 pub async fn test_key(
     kind: &str,
     base_url: Option<&Url>,
-    credential: speakmux_core::speech::Credential,
+    context: ProviderContext,
 ) -> Result<KeyTest, RegistryError> {
-    let http = speakmux_core::speech::http_client()
-        .map_err(|error| RegistryError::new(RegistryErrorKind::HttpClient, error.to_string()))?;
-    let built = build(kind, base_url, ProviderContext::new(http, credential))?;
+    let built = build(kind, base_url, context)?;
     let checked = match (&built.stt, &built.tts) {
         (Some(stt), _) => stt.check_key().await,
         (None, Some(tts)) => tts.check_key().await,

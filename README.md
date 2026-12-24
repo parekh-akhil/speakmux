@@ -200,7 +200,7 @@ What does not exist yet:
   has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
-- Live transcription, outbound proxies and pass-through of provider-native APIs. Speech can
+- Live transcription, and pass-through of provider-native APIs. Speech can
   be streamed: Deepgram, Gemini and Gnani send it while they make it, which live runs have
   checked but not yet through the gateway, and the other providers in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
@@ -253,6 +253,7 @@ Live transcription over a WebSocket is planned for v1. Realtime voice is planned
   how to check a file.
 - [docs/api.md](docs/api.md): every endpoint of the gateway, with examples, headers and errors.
 - [docs/routing.md](docs/routing.md): what happens to a request in a chain, with examples.
+- [docs/proxies.md](docs/proxies.md): sending calls to providers through a proxy.
 - [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
 - [docs/providers/](docs/providers/): one page for each provider.
 - [docs/adr/README.md](docs/adr/README.md): the decision records.

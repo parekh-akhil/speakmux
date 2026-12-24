@@ -12,7 +12,7 @@ use super::{
     HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
     SecretRef, ServerConfig, StoreConfig, StreamingConfig, UsageConfig, VoicesConfig,
 };
-use super::{BillingConfig, PricesConfig};
+use super::{BillingConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig};
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
 /// checks everything this type promises.
@@ -50,13 +50,17 @@ pub struct Config {
     pub prices: PricesConfig,
     /// `[billing]`.
     pub billing: BillingConfig,
+    /// The outbound proxies, by name.
+    pub proxies: BTreeMap<String, ProxyConfig>,
+    /// `[network]`.
+    pub network: NetworkConfig,
 }
 
 impl Config {
     /// Where a key of `earlier`, a provider entry and the place of a
     /// credential in its list, is in this configuration: `None` when the
-    /// entry is gone, its kind or base URL changed, or it no longer lists
-    /// that reference. What a reload uses to carry health over
+    /// entry is gone, its kind or base URL changed, it no longer lists that
+    /// reference, or its calls leave through another proxy than before. What a reload uses to carry health over
     /// ([`Chain::carry_health_from`](crate::routing::chain::Chain::carry_health_from)).
     #[must_use]
     pub fn key_place(&self, earlier: &Self, entry: &str, place: usize) -> Option<usize> {
@@ -66,6 +70,9 @@ impl Config {
             return None;
         }
         let reference = before.credentials.get(place)?;
+        if self.leaves_otherwise(earlier, entry, reference) {
+            return None;
+        }
         now.credentials.iter().position(|key| key == reference)
     }
 
@@ -134,6 +141,12 @@ pub struct ProviderEntry {
     /// [`MAX_DISPLAY_NAME_LENGTH`](super::MAX_DISPLAY_NAME_LENGTH)
     /// characters, any script, no control or invisible character.
     pub display_name: Option<String>,
+    /// The proxy of every call to the provider, or `None` to go by
+    /// `[network]`. [`Config::route_of`] applies the rule.
+    pub proxy: Option<ProxyChoice>,
+    /// For a key of [`credentials`](Self::credentials) that has a proxy of
+    /// its own, that proxy, in place of [`proxy`](Self::proxy).
+    pub key_proxies: BTreeMap<SecretRef, ProxyChoice>,
 }
 
 impl ProviderEntry {

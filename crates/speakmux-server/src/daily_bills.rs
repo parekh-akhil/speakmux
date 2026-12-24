@@ -15,7 +15,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use speakmux_core::speech::{Credential, ProviderError, http_client};
+use speakmux_core::speech::{Credential, ProviderError};
 use speakmux_providers::openai::{self, costs};
 use url::Url;
 
@@ -104,7 +104,8 @@ pub(crate) async fn run(serving: Serving) {
 }
 
 /// Reads the [`DAYS`] days up to `now` from OpenAI's costs API under
-/// `base_url`, and keeps them; gives how many days were kept. It reads
+/// `base_url`, through the proxy the configuration names for it, and keeps
+/// them; gives how many days were kept. It reads
 /// nothing, and gives 0, when `state` has no `[billing.openai]` or no usage
 /// log. What the background reading does every [`EVERY`]; a test calls it
 /// with the address of a local server.
@@ -123,10 +124,14 @@ pub async fn read_daily_bills(
     else {
         return Ok(0);
     };
-    let http = http_client().map_err(DailyBillsError::Provider)?;
+    let route = state.config().route_of_openai_billing();
+    // Loading the configuration made sure that the proxy is there.
+    let Some(http) = state.clients().get(route) else {
+        return Ok(0);
+    };
     let start = (now - now % DAY).saturating_sub(u64::from(DAYS - 1) * DAY);
     let read = costs::daily_costs(
-        &http,
+        http,
         base_url,
         &reader.admin_key,
         start,

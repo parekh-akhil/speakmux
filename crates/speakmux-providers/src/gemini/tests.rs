@@ -292,6 +292,7 @@ mod conformance {
             tts.stream,
             common.error_mapping,
             common.quota_detection,
+            common.outbound_proxy,
         ],
         unsupported: [stt.verbose, tts.speed, tts.format_mp3, tts.format_opus],
     }

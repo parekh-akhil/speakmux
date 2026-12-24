@@ -53,3 +53,4 @@ the two.
 | [0012](0012-openai-daily-costs.md) | What OpenAI billed, read by day with an admin key and shown beside the day's estimates |
 | [0013](0013-streamed-speech.md) | Speech sent on while it is made: the first sound commits, OpenAI's `stream_format`, and what a break looks like |
 | [0015](0015-commands-and-the-running-gateway.md) | The commands and the running gateway: one settings file, a lock, a key for each run, and one way to stop |
+| [0017](0017-proxies-and-pass-through.md) | Outbound proxies by name for the gateway, a provider or a key, and pass-through of a provider's own API, off until turned on |

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use speakmux_core::config::{
     Config, ConfigError, ConfigErrorKind, Position, SecretSource, ServerConfig, load,
 };
+use speakmux_core::outbound::Clients;
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
 use speakmux_providers::check::{WRONG_SIDE, file_problems};
 use speakmux_providers::registry::{self, direct_models, targets};
@@ -35,6 +36,8 @@ pub struct Checked {
     file: String,
     admin: Option<Admin>,
     providers: Providers,
+    /// The HTTP clients of the configuration's ways out.
+    clients: Clients,
     direct: BTreeMap<String, Vec<ModelInfo>>,
     keys: Option<GatewayKeys>,
     env: Option<Arc<dyn SecretSource + Send + Sync>>,
@@ -90,9 +93,8 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
             problems: wrong_side,
         });
     }
-    let providers = targets(&config, env)
-        .map_err(|errors| refused(name, errors))?
-        .providers();
+    let targets = targets(&config, env).map_err(|errors| refused(name, errors))?;
+    let (providers, clients) = (targets.providers(), targets.clients().clone());
     let direct = direct_models(&config).map_err(|errors| refused_at(name, errors.placed(text)))?;
     let keys = gateway_keys(&config, env, name)?;
     let openai_reader = match &config.billing.openai {
@@ -111,6 +113,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         file: name.to_owned(),
         admin: None,
         providers,
+        clients,
         direct,
         keys,
         env: None,
@@ -261,6 +264,7 @@ impl Checked {
             file,
             admin,
             providers,
+            clients,
             direct,
             keys,
             env,
@@ -309,6 +313,7 @@ impl Checked {
             usage,
             reload,
             providers,
+            clients,
             openai_reader,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))

@@ -8,7 +8,7 @@ Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux c
 it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the home folder
 of speakmux without it: `.speakmux` in your own folder ([which settings
 file](commands.md#which-settings-file)). The file is read once, when the command starts: after a change, start the
-gateway again. Proxies are not part of the file yet.
+gateway again.
 
 The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
 the gateway is described in [api.md](api.md). How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
@@ -23,7 +23,7 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   is allowed.
 - A secret is never written in the file. A credential is a reference to an environment variable
   (see [Secrets](#secrets)).
-- A name of a provider entry or of a chain is 1 to 64 characters: lowercase letters, digits, `-`
+- A name of a provider entry, of a chain or of a proxy is 1 to 64 characters: lowercase letters, digits, `-`
   and `_`.
 - An empty file is valid: it defines no provider and no chain, and every section has its
   defaults.
@@ -31,8 +31,8 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   served, but only with access keys made on the web page: until one is made, every app is refused.
   `speakmux check-config` notes such a file. To let apps in without a key, set `enabled = false`
   while the gateway listens on a loopback address (see [`[server.auth]`](#serverauth)).
-- The gateway starts only when the variable of every credential and, while authentication is on,
-  of every gateway key is set.
+- The gateway starts only when the variable of every credential, of every proxy's user name and
+  password and, while authentication is on, of every gateway key is set.
 
 ## Provider entries: `[providers.<name>]`
 
@@ -46,6 +46,8 @@ One table per provider entry. A chain refers to an entry by its name.
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
 | `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini`, `gnani`, `groq` and `openai`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
+| `proxy` | None | The name of a [`[proxies.<name>]`](#proxies) table, or `"direct"` | The proxy that calls for this entry go through, in place of the one of [`[network]`](#network). `"direct"` means none |
+| `key_proxies` | None | A table from keys of `credentials`, written as they are there, to what `proxy` allows | The proxy of single keys, in place of the entry's: `key_proxies = { "secret:DEEPGRAM_KEY_2" = "paris" }` |
 | `display_name` | None | 1 to 60 characters in any script, not only spaces, without control or invisible characters (the zero-width joiner and non-joiner are allowed) | The name the web page shows for the entry. The file and requests keep using the entry's name |
 
 ```toml
@@ -518,6 +520,7 @@ api_key_id = "key_abc123"
 | --- | --- | --- | --- |
 | `admin_key` | Yes | `env:NAME` or `secret:NAME` | The admin key that reads the costs. It is never shown on the page or written to the log |
 | `api_key_id` | No | `key_` and 1 to 64 letters and digits | The id of the API key the `openai` entry uses, as OpenAI's dashboard shows it. With it, only that key's costs count; without it, all speech to text of the organization counts, including requests that did not go through speakmux |
+| `proxy` | No | The name of a [`[proxies.<name>]`](#proxies) table, or `"direct"` | The proxy the costs are read through, in place of the one of [`[network]`](#network) |
 
 The gateway reads the last seven days a minute after it starts and then once an hour, and keeps them
 in the usage log, so it needs `[usage]`. **Usage** shows each day beside the estimates of that day's
@@ -567,6 +570,33 @@ as_of = "2026-12-21"
 | `min_billed_seconds` | No | 1 to 3600, with a price per audio hour only | A request shorter than this is billed as this long |
 | `prompt_addon` | No | 0 to 1000000, with a price per audio hour only | What an hour costs more when the request has a prompt |
 | `as_of` | Yes | A date written `"YYYY-MM-DD"` | The day you read the price. The web page shows it with each estimate |
+
+### `[proxies]`
+
+Proxies that calls to providers may go through, one table `[proxies.<name>]` for each. A proxy is used
+only where something names it: `[network]`, a provider entry or one of its keys, or `[billing.openai]`.
+[proxies.md](proxies.md) explains them with examples, and says what a proxy can see.
+
+```toml
+[proxies.office]
+url = "http://proxy.example:3128"
+username = "speakmux"
+password = "secret:OFFICE_PROXY_PASSWORD"
+```
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `url` | Yes | `http://`, `https://` or `socks5://`, a host and, if it is not the usual one, a port; no user name, password, path, query or fragment | Where the proxy is |
+| `username` | No; yes with a `password` | 1 to 255 bytes without `:` and control characters, or `env:NAME` or `secret:NAME` | The user name the proxy asks for. `check-config` does not show it |
+| `password` | No | `env:NAME` or `secret:NAME` | The password that goes with it |
+
+No proxy may be named `direct`, because `proxy = "direct"` means none.
+
+### `[network]`
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `proxy` | None | The name of a `[proxies.<name>]` table, or `"direct"` | The proxy of every call to a provider for which nothing else names one, except to a server on this computer. Without it, the proxy that the environment names is used, if any (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`). See [The proxy of the environment](proxies.md#the-proxy-of-the-environment) |
 
 ## Voices and languages
 
@@ -838,6 +868,9 @@ What the report shows:
   `[streaming]`, `[admin]`, `[store]` and `[usage]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
+- Under `[proxies]`: each proxy with its address and whether its password is set; a user name written
+  in the file is not shown. Under `[network]`: the proxy of the gateway, or, when none is named, which
+  variables of the environment name one.
 - Then `[voices]` and `[language]`, marked the same way. Under `[voices]` each alias is listed by
   name, with, for each key, its default voice and its voices for languages. An alias is listed when
   `[voices]` is switched off too, and the heading says it is not used. Under `[language]` each
@@ -859,6 +892,8 @@ What the report shows:
   provider's kind does not list for the chain's kind. The name may be mistyped, or the provider may have
   a model the manifest does not know. It is not an error: the gateway calls the provider with that model,
   and knows no limits of it. A kind that lists no models, `openai_compatible`, gives no warning.
+- A "Warning:" line for a proxy whose password crosses the network unencrypted, and for a provider at an
+  `http://` address that is reached through a proxy, which can then read its key and the speech.
 - A "Warning:" line for each of these likely mistakes. None of them is an error, and none changes
   the exit code:
   - A chain's `default_voice` is an alias that has no voice for one of its targets. The line names

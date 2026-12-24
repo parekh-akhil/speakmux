@@ -62,3 +62,56 @@ async fn a_configured_builder_keeps_its_settings() {
 
     assert!(error.is_timeout(), "{error:?}");
 }
+
+/// The statuses that repeat a request, body and headers included, or turn it
+/// into a `GET`.
+const REDIRECTS: [u16; 5] = [301, 302, 303, 307, 308];
+
+#[tokio::test]
+async fn a_redirect_to_another_server_is_not_followed_so_no_key_leaves_with_it() {
+    let other = MockServer::start().await;
+    let server = MockServer::start().await;
+    for status in REDIRECTS {
+        let to = format!("{}/taken", other.uri());
+        Mock::given(path(format!("/{status}")))
+            .respond_with(ResponseTemplate::new(status).insert_header("location", to.as_str()))
+            .mount(&server)
+            .await;
+
+        let answer = http_client()
+            .unwrap()
+            .post(format!("{}/{status}", server.uri()))
+            .header("x-goog-api-key", "zq-key")
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(answer.status().as_u16(), status);
+    }
+    assert!(other.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_redirect_within_one_server_is_followed_and_not_without_end() {
+    let server = MockServer::start().await;
+    Mock::given(path("/old"))
+        .respond_with(ResponseTemplate::new(307).insert_header("location", "/new"))
+        .mount(&server)
+        .await;
+    Mock::given(path("/new"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
+    Mock::given(path("/round"))
+        .respond_with(ResponseTemplate::new(302).insert_header("location", "/round"))
+        .expect(11)
+        .mount(&server)
+        .await;
+    let client = http_client().unwrap();
+
+    let answer = client.get(format!("{}/old", server.uri())).send().await;
+    assert_eq!(answer.unwrap().status().as_u16(), 200);
+
+    let error = client.get(format!("{}/round", server.uri())).send().await;
+    assert!(error.unwrap_err().is_redirect());
+}

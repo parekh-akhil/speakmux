@@ -14,6 +14,14 @@ restart.
 
 ### Added
 
+- Outbound proxies: `[proxies.<name>]` in `config.toml` describes an HTTP, HTTPS or SOCKS5 proxy, with a
+  password from the secrets file or a variable. `[network] proxy` sends every call to a provider through
+  it, and `proxy` and `key_proxies` of a provider entry choose another, or none, for the entry or one key.
+  A proxy that fails is named as the cause and is never gone around. `check-config` shows the proxies,
+  says when a proxy of the environment is used, as it always was, and warns of what a proxy can read. See
+  `docs/proxies.md`.
+- Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
+  pass-through is not built yet.
 - `speakmux models`, `voices`, `say`, `transcribe` and `usage`: what an app can name, a text spoken into a
   file, a clip written down, and what was used and what it cost, from the terminal. See
   `docs/commands.md`.
@@ -385,6 +393,8 @@ restart.
 
 ### Fixed
 
+- A provider's answer that redirects to another host is no longer followed. The HTTP library would have
+  sent the headers that carry a Gemini or Gnani key along.
 - **Stop recording** on Listen did nothing when clicked or tapped: the ring that pulses around it
   was drawn over the button and took the press. Only the keyboard could stop a recording.
 - The JSON body of a speech request is read without making a tree of values of it. A body made of

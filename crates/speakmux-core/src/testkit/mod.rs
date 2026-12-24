@@ -10,6 +10,7 @@
 //!   to the real provider and keeps the answer as a recording;
 //! - a [`ChunkServer`] answers in timed pieces and can break off, for an
 //!   adapter that streams;
+//! - a [`ProxyServer`] is an outbound proxy that notes what goes through it;
 //! - a [`ScriptedSpeech`] is a provider that does the same without a server,
 //!   for what uses providers;
 //! - [`checks`] holds one function per capability that panics when the
@@ -35,6 +36,7 @@ mod chunks;
 mod fields;
 mod harness;
 mod macros;
+mod proxy;
 mod recording;
 mod replay;
 mod script;
@@ -45,6 +47,10 @@ pub use case::{DEFAULT_PCM_SAMPLE_RATE, DEFAULT_PROMPT, DEFAULT_SPEED, SttCase, 
 pub use chunks::{Chunk, ChunkServer};
 pub use harness::{
     replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,
+};
+pub use proxy::{
+    PROXIED_HOST, ProxyScheme, ProxyServer, proxied, speaks_through_proxies,
+    transcribes_through_proxies,
 };
 pub use recording::{Recording, load, save};
 pub use replay::{ReplayServer, SeenRequest, replay, silent};
