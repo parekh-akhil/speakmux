@@ -106,8 +106,12 @@ test.describe('Live transcription', () => {
     await page.getByRole('button', { name: 'Stop listening' }).click();
     await expect(results.getByRole('button', { name: 'Copy text' })).toBeVisible();
 
-    await page.goto(`${GATEWAY}/activity`);
-    await expect(page.getByText('Live', { exact: true }).first()).toBeVisible();
+    // The gateway writes the row once the session is closed on both sides,
+    // which can be just after the page has moved on.
+    await expect(async () => {
+      await page.goto(`${GATEWAY}/activity`);
+      await expect(page.getByText('Live', { exact: true }).first()).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
   });
 
   // Browsers differ in whether `connect-src 'self'` covers a WebSocket.
