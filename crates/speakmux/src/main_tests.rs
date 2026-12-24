@@ -56,4 +56,5 @@ fn the_word_help_after_a_command_asks_for_its_help() {
     }
     assert_eq!(read("speakmux stop --force"), Ok(()));
     assert_eq!(read("speakmux"), Ok(()));
+    assert_eq!(read("speakmux say --out a.wav help"), Ok(()));
 }

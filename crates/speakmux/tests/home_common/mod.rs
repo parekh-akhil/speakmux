@@ -1,8 +1,8 @@
 //! A home folder of speakmux for a test, and its commands run in it.
 #![allow(dead_code, clippy::unwrap_used, clippy::panic)]
 
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::net::TcpListener;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -129,8 +129,12 @@ pub const GOOD: &str = "zq-good-key-1234";
 /// Another one.
 pub const OTHER: &str = "zq-other-key-5678";
 
-/// A server that lists one model to whoever sends a key it knows.
+/// A server that answers whoever sends a key it knows: with a list of one
+/// model, with a sound, or with a text.
 pub struct Provider(String);
+
+/// What [`Provider`] writes down of every clip.
+pub const HEARD: &str = "zq heard this";
 
 impl Provider {
     pub fn new() -> Self {
@@ -138,26 +142,7 @@ impl Provider {
         let address = listener.local_addr().unwrap();
         std::thread::spawn(move || {
             for stream in listener.incoming() {
-                let mut stream = stream.unwrap();
-                let lines: Vec<String> = BufReader::new(&stream)
-                    .lines()
-                    .map_while(Result::ok)
-                    .take_while(|line| !line.is_empty())
-                    .collect();
-                let known = lines
-                    .iter()
-                    .any(|line| line.ends_with(GOOD) || line.ends_with(OTHER));
-                let (status, body) = if known {
-                    ("200 OK", r#"{"object":"list","data":[{"id":"zq-stt"}]}"#)
-                } else {
-                    ("401 Unauthorized", r#"{"error":{"message":"no"}}"#)
-                };
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: \
-                     {}\r\nconnection: close\r\n\r\n{body}",
-                    body.len()
-                );
+                answer(stream.unwrap());
             }
         });
         Self(format!("http://{address}/v1"))
@@ -183,4 +168,63 @@ impl Provider {
         assert!(!ran.stderr.contains(key), "{ran:?}");
         ran
     }
+}
+
+/// Reads one request and answers it.
+fn answer(mut stream: TcpStream) {
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let head: Vec<String> = reader
+        .by_ref()
+        .lines()
+        .map_while(Result::ok)
+        .take_while(|line| !line.is_empty())
+        .collect();
+    let length = head.iter().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        (name.eq_ignore_ascii_case("content-length")).then(|| value.trim().parse().ok())?
+    });
+    let mut body = vec![0; length.unwrap_or(0)];
+    let _ = reader.read_exact(&mut body);
+
+    let known = head
+        .iter()
+        .any(|line| line.ends_with(GOOD) || line.ends_with(OTHER));
+    let path = head.first().cloned().unwrap_or_default();
+    let (status, kind, body) = if !known {
+        let body = br#"{"error":{"message":"no"}}"#.to_vec();
+        ("401 Unauthorized", "application/json", body)
+    } else if path.contains("/audio/speech") {
+        ("200 OK", "audio/wav", sound())
+    } else if path.contains("/audio/transcriptions") {
+        let body = format!(r#"{{"text":"{HEARD}"}}"#);
+        ("200 OK", "application/json", body.into_bytes())
+    } else {
+        let body = br#"{"object":"list","data":[{"id":"zq-stt"}]}"#.to_vec();
+        ("200 OK", "application/json", body)
+    };
+    let _ = write!(
+        stream,
+        "HTTP/1.1 {status}\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: \
+         close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(&body);
+}
+
+/// A tenth of a second of silence, as WAV.
+pub fn sound() -> Vec<u8> {
+    const RATE: u32 = 16_000;
+    const BYTES: u32 = RATE / 10 * 2;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + BYTES).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16_u32.to_le_bytes());
+    wav.extend([1, 0, 1, 0]);
+    wav.extend(RATE.to_le_bytes());
+    wav.extend((RATE * 2).to_le_bytes());
+    wav.extend([2, 0, 16, 0]);
+    wav.extend(b"data");
+    wav.extend(BYTES.to_le_bytes());
+    wav.resize(wav.len() + BYTES as usize, 0);
+    wav
 }

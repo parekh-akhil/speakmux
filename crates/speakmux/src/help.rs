@@ -50,12 +50,18 @@ pub fn read<C: Parser + CommandFactory>(args: Vec<OsString>) -> Result<C, ExitCo
 /// `args` with a last word `help` turned into `--help`, when all the words
 /// before it name a command that has none below it: `speakmux status help`.
 /// clap itself reads `help` after a command that has others below it.
+/// `speakmux say help` speaks the word.
 fn asked_with_a_word(command: &Command, mut args: Vec<OsString>) -> Vec<OsString> {
     let Some((last, before)) = args.split_last() else {
         return args;
     };
     let (level, words) = level_of(command, before);
-    if last == "help" && words > 0 && words + 1 == before.len() && !level.has_subcommands() {
+    if last == "help"
+        && level.get_name() != "say"
+        && words > 0
+        && words + 1 == before.len()
+        && !level.has_subcommands()
+    {
         args.pop();
         args.push("--help".into());
     }

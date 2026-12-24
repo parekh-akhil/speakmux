@@ -71,6 +71,8 @@ From then on:
 | `speakmux status` | Says whether it runs, where, and whether anything is wrong |
 | `speakmux stop`, `start`, `restart` | Stops and starts it |
 | `speakmux web` | Opens the web page: **Speak** and **Listen** to try it, **Services** and **Routes** to change it, **Usage** for the cost |
+| `speakmux say "Hello" --out hello.wav`, `transcribe hello.wav` | Tries it from the terminal. Paid calls |
+| `speakmux usage` | Shows what you used and what it cost |
 | `speakmux provider add` | Adds another provider. In a route it answers when the first one cannot |
 | `speakmux key create my-other-app` | Makes a key for another app |
 | `speakmux autostart on` | Starts it each time you sign in |

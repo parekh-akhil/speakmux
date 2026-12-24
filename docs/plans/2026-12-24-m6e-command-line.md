@@ -442,6 +442,11 @@ Part 4:
 - The next free port is taken without a question, and named.
 - `setup --yes` was added for scripts, and leaves the password for later.
 
+Part 5:
+
+- `say` and `transcribe` need a gateway that runs, so that the usage log counts them. The other three work
+  while none does.
+
 ## Pages
 
 | Product | Pages |
