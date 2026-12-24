@@ -23,9 +23,10 @@ wire format and code of its own.
 - One provider, Groq, built on that adapter. Its speech to text and its text
   to speech are checked against recorded and live answers, and end to end
   through the gateway.
-- Three providers with adapters of their own. Deepgram, Gemini and Gnani are
-  checked against recorded and live answers, and end to end through the
-  gateway.
+- Three providers with adapters of their own. Deepgram and Gemini are checked
+  against recorded and live answers, and end to end through the gateway.
+  Gnani passed its live tests, but its recordings are not committed and no run
+  through the gateway is recorded, so what it serves is still `planned`.
 - The configuration file, the registry that builds providers from it, and the
   chains that route a request. See
   [docs/configuration.md](../configuration.md) and

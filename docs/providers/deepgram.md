@@ -112,7 +112,7 @@ it.
 
 A [live transcription](../api.md#get-v1realtime) is a WebSocket at `/v1/listen`. It is built from
 Deepgram's [reference](https://developers.deepgram.com/reference/speech-to-text/listen-streaming), read
-on 2026-12-23, and tested offline. No session with Deepgram itself has run yet.
+on 2026-12-23. Its live tests passed on 2026-12-24; the run through the gateway is still to come.
 
 | speakmux | Deepgram |
 | --- | --- |
@@ -186,7 +186,9 @@ that cannot be used, and a client gets `provider_error`.
 Deepgram sends the audio of `POST /v1/speak` while it makes it, in every
 format of the table, so [streamed speech](../api.md#streamed-speech) is the
 same request, and speakmux passes each part on as it arrives
-(`X-Speakmux-Streamed: provider`). The live run of this is still to come.
+(`X-Speakmux-Streamed: provider`). The live test of this passed in every format
+on 2026-12-24, and its recording is replayed; the run through the gateway is
+still to come.
 
 ### Speaking speed
 

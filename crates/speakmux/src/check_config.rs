@@ -13,10 +13,6 @@ use speakmux_providers::registry::{self, Sides};
 
 use crate::report::report;
 
-/// The file that is checked when `--config` is absent: `config.toml` in the
-/// current directory.
-pub const DEFAULT_PATH: &str = "config.toml";
-
 /// Checks the file at `path` and prints the outcome: the report on standard
 /// output and exit code 0, or every problem on standard error, one per line,
 /// and exit code 1. The path is printed as it was given.
@@ -54,10 +50,10 @@ pub fn run(path: &Path) -> ExitCode {
 pub(crate) fn read(path: &Path, shown: &str) -> Result<String, Vec<String>> {
     if path.is_dir() {
         let problem =
-            format!("{shown}: this is a directory; `--config <PATH>` names the file to check");
+            format!("{shown}: this is a directory; `--config <PATH>` names the file to read");
         return Err(vec![problem]);
     }
-    std::fs::read_to_string(path).map_err(|error| vec![unreadable(shown, &error)])
+    std::fs::read_to_string(path).map_err(|error| vec![unreadable(path, shown, &error)])
 }
 
 /// The secrets file next to the configuration at `path` (none is an empty
@@ -134,10 +130,10 @@ fn printed(mut problems: Vec<Problem>, file: &str) -> Vec<String> {
 /// The problem of a file that could not be read. The message of the
 /// operating system differs between platforms, so a missing file, the
 /// common case, has a message of its own, as a directory has.
-fn unreadable(file: &str, error: &io::Error) -> String {
+fn unreadable(path: &Path, file: &str, error: &io::Error) -> String {
     match error.kind() {
         io::ErrorKind::NotFound => {
-            format!("{file}: no such file; `--config <PATH>` names the file to check")
+            format!("{file}: no such file; {}", crate::home::missing(path))
         }
         io::ErrorKind::InvalidData => format!("{file}: the file is not valid UTF-8 text"),
         _ => format!("{file}: the file could not be read: {error}"),

@@ -87,7 +87,7 @@ describe('Set up', () => {
     admin.session = { set_up: false, signed_in: false };
     renderAt('/');
     await screen.findByRole('heading', { level: 1, name: 'Open the setup link' });
-    expect(screen.getByText('speakmux serve')).toBeVisible();
+    expect(screen.getByText('speakmux web')).toBeVisible();
   });
 
   it('takes the code from the link, hides it, and saves the password', async () => {

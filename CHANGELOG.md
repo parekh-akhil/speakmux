@@ -17,8 +17,8 @@ restart.
 - Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
   OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
   said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
-  A chain falls back until a provider has opened a session. Deepgram's `nova-3` is the first; it is
-  tested offline, and its live run is still to come. `[streaming]` has `max_sessions`,
+  A chain falls back until a provider has opened a session. Deepgram's `nova-3` is the first; its
+  live tests passed on 2026-12-24. `[streaming]` has `max_sessions`,
   `max_session_seconds` and `client_idle_seconds`. Three error codes are new: `forbidden_origin`,
   `too_many_sessions` and `session_expired`.
 - The usage log marks live transcriptions (`live`, also in the CSV export) and prices them with a
@@ -26,11 +26,34 @@ restart.
   speakmux then refuses the file.
 - The capabilities `stt.live` and `stt.live_partials` in every provider manifest.
 - Decision record 0014: live transcription. It is accepted.
+- `speakmux models`, `voices`, `say`, `transcribe` and `usage`: what an app can name, a text spoken into a
+  file, a clip written down, and what was used and what it cost, from the terminal. See
+  `docs/commands.md`.
+- `speakmux setup`: a guided first use, from a provider's key to a running gateway with the routes
+  `default-stt` and `default-tts` and a key for your app; `--yes` does it from a script. `speakmux` alone
+  says what to do next. The README's quick start is now built on it. The admin API has a new change,
+  `add_route`. See `docs/commands.md`.
+- `speakmux provider add`, `list`, `test`, `remove` and `import-keys`, and `speakmux key create`, `list`
+  and `remove`: providers and app keys from the terminal, with the gateway running or stopped. A key is
+  typed hidden, piped or read from a variable, never an argument, and is tested before it is saved. The
+  admin API has a new change, `import_key`. See `docs/commands.md`.
+- `speakmux start`, `speakmux restart`, `speakmux logs` and `speakmux autostart on` and `off`: the gateway
+  in the background, on a systemd user service, a launchd agent or a hidden Windows process, with a log
+  file for each day and a start at sign-in when you ask for it. A second program, `speakmuxw`, starts it
+  at sign-in on Windows without a window. Settings that name environment variables are refused there. See
+  `docs/commands.md`.
+- `speakmux status`, `speakmux stop` and `speakmux web`: whether the gateway runs, where and whether
+  anything is wrong; an orderly stop from any terminal, or an immediate one with `--force`; and the web
+  page, or a new setup link while no password is set. See `docs/commands.md`.
+- Help at every level: `help` after any command, examples in each help, and the right help after a
+  command that is wrong or unfinished.
+- A second `serve` with the same settings file is refused, and says where the first one listens.
+- Decision record 0015: the commands and the running gateway. It is accepted.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,
-  Gemini and Gnani send it while they make it, from Gnani all but Opus; that has passed its live
-  test for Gnani, and the live run of the other two is still to come. From the other providers a
+  Gemini and Gnani send it while they make it, from Gnani all but Opus and from Gemini at 24000 Hz
+  only; that passed its live test for all three on 2026-12-24. From the other providers a
   short text comes when it is finished and a long one piece by piece. `[streaming]` has the switch and the longest silence. An app that already sent
   `stream_format: "audio"` now gets a stream without a `Content-Length`.
 - The usage log keeps how an answer was streamed and the time to its first sound (`streamed` and
@@ -41,7 +64,7 @@ restart.
   sound and says how long that and the whole answer took. **Activity** marks a streamed answer, gives
   the time to its first sound, and says when an app left early or a service stopped part-way.
   **Services** marks the models that send speech while they make it, from the new field `streams` of
-  `GET /admin/api/services`; none is marked until its live run is recorded.
+  `GET /admin/api/services`: today those of Deepgram, Gemini and Gnani.
 - The provider kind `gnani`: Prisma for speech to text and Timbre for speech, over Gnani's Vachana
   REST API, in ten Indian languages, priced in rupees. Its live tests passed, last on 2026-12-24,
   with their answers recorded and replayed, and the owner stated that day that the run through the

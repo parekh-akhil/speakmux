@@ -256,13 +256,17 @@ speech and holds the tokens. An `error` event, an interaction that did not
 complete, or an answer that ends before it did is a failure.
 
 Both formats are asked for as `audio/l16`, WAV at 24000 Hz, and speakmux
-writes the header of the WAV file. Audio that says it has another sample rate
-than the one asked for is refused.
+writes the header of the WAV file. Speech is streamed at 24000 Hz only: Google
+refused 16000 Hz with a 400 in the live run of 2026-12-24, though its page
+names that rate. So PCM at another rate is refused with `unsupported_format`
+before anything is sent, and so is audio that says it has another rate.
 
 The events are those of Google's
 [streaming guide](https://ai.google.dev/gemini-api/docs/interactions/streaming)
 and API reference, read on 2026-12-24. Neither shows an event with audio as it
-is sent, and the live run is still to come.
+is sent. The live test passed that day on both speech models: each
+`step.delta` holds `audio/l16` with its `sample_rate`. Its recordings are
+replayed, and the run through the gateway is still to come.
 
 ### Speaking speed
 

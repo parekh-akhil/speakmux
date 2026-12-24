@@ -438,7 +438,7 @@ msgstr "Asked for"
 msgid "Asking the gateway…"
 msgstr "Asking the gateway…"
 
-#: src/features/auth/SetupPage.tsx:114
+#: src/features/auth/SetupPage.tsx:111
 msgid "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 msgstr "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 
@@ -584,7 +584,7 @@ msgstr "Choose models"
 msgid "Choose one"
 msgstr "Choose one"
 
-#: src/features/auth/SetupPage.tsx:97
+#: src/features/auth/SetupPage.tsx:94
 msgid "Choose the admin password"
 msgstr "Choose the admin password"
 
@@ -945,7 +945,7 @@ msgstr "I'll choose"
 msgid "If every service above fails"
 msgstr "If every service above fails"
 
-#: src/features/auth/SetupPage.tsx:86
+#: src/features/auth/SetupPage.tsx:83
 msgid "In a terminal"
 msgstr "In a terminal"
 
@@ -1029,7 +1029,7 @@ msgstr "It may have stopped, or this page lost its connection. The page keeps tr
 msgid "it needs a gateway key"
 msgstr "it needs a gateway key"
 
-#: src/features/auth/SetupPage.tsx:100
+#: src/features/auth/SetupPage.tsx:97
 msgid "It opens this page, where you try voices and see how the gateway is doing. Apps keep using their gateway keys."
 msgstr "It opens this page, where you try voices and see how the gateway is doing. Apps keep using their gateway keys."
 
@@ -1045,9 +1045,9 @@ msgstr "it took too long to answer"
 msgid "It was answered."
 msgstr "It was answered."
 
-#: src/features/auth/SetupPage.tsx:123
-msgid "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
-msgstr "It was used already, or it is more than an hour old. Start the gateway again with speakmux serve for a new link."
+#: src/features/auth/SetupPage.tsx:120
+msgid "It was used already, or it is more than an hour old. The command speakmux web prints a new one."
+msgstr "It was used already, or it is more than an hour old. The command speakmux web prints a new one."
 
 #: src/features/routes/RoutesPage.tsx:661
 #: src/features/services/ServicesPage.tsx:574
@@ -1219,10 +1219,6 @@ msgstr "Loading routes and services"
 msgid "Loading voices"
 msgstr "Loading voices"
 
-#: src/features/auth/SetupPage.tsx:84
-msgid "Lost the link, or is it more than an hour old? Start the gateway again:"
-msgstr "Lost the link, or is it more than an hour old? Start the gateway again:"
-
 #: src/features/auth/SignInPage.tsx:89
 msgid "Lost the password? On the computer that runs the gateway, run <0>speakmux admin reset-password</0> and type a new one."
 msgstr "Lost the password? On the computer that runs the gateway, run <0>speakmux admin reset-password</0> and type a new one."
@@ -1337,7 +1333,7 @@ msgstr "Name it"
 msgid "Name on this page"
 msgstr "Name on this page"
 
-#: src/features/auth/SetupPage.tsx:108
+#: src/features/auth/SetupPage.tsx:105
 msgid "New admin password"
 msgstr "New admin password"
 
@@ -1346,8 +1342,8 @@ msgid "Next"
 msgstr "Next"
 
 #: src/features/auth/SetupPage.tsx:78
-msgid "No admin password is set yet. When the gateway starts, it prints a setup link in the terminal. Open that link on this computer to choose the password."
-msgstr "No admin password is set yet. When the gateway starts, it prints a setup link in the terminal. Open that link on this computer to choose the password."
+msgid "No admin password is set yet. This command prints a setup link. Open that link on this computer to choose the password. It works once, within an hour."
+msgstr "No admin password is set yet. This command prints a setup link. Open that link on this computer to choose the password. It works once, within an hour."
 
 #: src/features/access-keys/AccessKeysPage.tsx:147
 msgid "No app can use the gateway yet"
@@ -1809,7 +1805,7 @@ msgstr "Rupees to a dollar"
 msgid "Save"
 msgstr "Save"
 
-#: src/features/auth/SetupPage.tsx:145
+#: src/features/auth/SetupPage.tsx:142
 msgid "Save and sign in"
 msgstr "Save and sign in"
 
@@ -1821,7 +1817,7 @@ msgstr "Save rate"
 msgid "Saved and in use"
 msgstr "Saved and in use"
 
-#: src/features/auth/SetupPage.tsx:135
+#: src/features/auth/SetupPage.tsx:132
 msgid "Saving the password did not work"
 msgstr "Saving the password did not work"
 
@@ -1991,8 +1987,8 @@ msgid "Spoken as {0}."
 msgstr "Spoken as {0}."
 
 #: src/features/home/HomePage.tsx:44
-msgid "Start it again with speakmux serve, then reload this page."
-msgstr "Start it again with speakmux serve, then reload this page."
+msgid "Start it again with speakmux start, then reload this page."
+msgstr "Start it again with speakmux start, then reload this page."
 
 #: src/features/listen/ClipPicker.tsx:149
 msgid "Start recording"
@@ -2384,7 +2380,7 @@ msgstr "This service lists the same models for every key, so the list does not s
 msgid "This setting is not one speakmux knows. Check its spelling, or remove it."
 msgstr "This setting is not one speakmux knows. Check its spelling, or remove it."
 
-#: src/features/auth/SetupPage.tsx:122
+#: src/features/auth/SetupPage.tsx:119
 msgid "This setup link no longer works"
 msgstr "This setup link no longer works"
 
@@ -2400,7 +2396,7 @@ msgstr "Today"
 msgid "Tokens worked out from the length"
 msgstr "Tokens worked out from the length"
 
-#: src/features/auth/SetupPage.tsx:130
+#: src/features/auth/SetupPage.tsx:127
 #: src/features/auth/SignInPage.tsx:70
 msgid "Too many tries"
 msgstr "Too many tries"
@@ -2436,7 +2432,7 @@ msgstr "Try {target} later"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/features/auth/SetupPage.tsx:136
+#: src/features/auth/SetupPage.tsx:133
 #: src/features/auth/SignInPage.tsx:79
 msgid "Try again in a moment."
 msgstr "Try again in a moment."
@@ -2599,7 +2595,7 @@ msgstr "Voices"
 msgid "Voices for each language stay as the settings file has them."
 msgstr "Voices for each language stay as the settings file has them."
 
-#: src/features/auth/SetupPage.tsx:131
+#: src/features/auth/SetupPage.tsx:128
 #: src/features/auth/SignInPage.tsx:71
 msgid "Wait {wait} seconds, then try again."
 msgstr "Wait {wait} seconds, then try again."

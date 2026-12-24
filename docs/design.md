@@ -121,7 +121,7 @@ Cargo workspace **(call)**:
 | `speakmux-providers` | One module per cloud provider, each with its `provider.toml`, and the registry that builds providers from configuration entries (`registry`) |
 | `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
 | `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
-| `speakmux` (binary) | Command line: `serve`, `check-config`, `models` |
+| `speakmux` (binary) | Command line: guided setup, running in the background, providers and app keys, trying speech, `serve` and `check-config`. See [commands.md](commands.md) |
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
@@ -541,12 +541,15 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-21-m6c-openai.md).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
-   Deepgram, Gemini and Gnani, are built; the live run of part 2 has passed for Gnani and is still to come
-   for the other two. Part 3, streamed speech on the page, and part 4, live transcription with
-   Deepgram, are built too; no live session with Deepgram itself has run yet.
+   Deepgram, Gemini and Gnani, are built, and their live tests have passed. Part 3, streamed speech on
+   the page, and part 4, live transcription with Deepgram, are built too.
    [Plan](plans/2026-12-23-m6d-streaming.md),
    [decision record 0013](adr/0013-streamed-speech.md),
    [decision record 0014](adr/0014-live-transcription.md).
+   Stage 6e, beside it: the command line, so that the gateway runs in the background and is set up from
+   a terminal. Its five parts are built.
+   [Plan](plans/2026-12-24-m6e-command-line.md),
+   [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through.
 9. Release packaging, user documentation, first public release.

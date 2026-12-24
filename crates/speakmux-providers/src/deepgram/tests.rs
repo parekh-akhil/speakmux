@@ -302,8 +302,8 @@ mod long {
     }
 }
 
-/// Speech: synthesis, the four formats, the voice list and the speaking
-/// speed, all with the first English voice of Aura-2.
+/// Speech: synthesis, the four formats, the voice list, the speaking speed
+/// and streaming, all with the first English voice of Aura-2.
 mod speech {
     speakmux_core::provider_conformance! {
         provider: super::super::provider_at,
@@ -317,6 +317,7 @@ mod speech {
             tts.format_opus,
             tts.voices,
             tts.speed,
+            tts.stream,
         ],
         unsupported: [],
     }

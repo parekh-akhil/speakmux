@@ -61,17 +61,19 @@ function streaming() {
   };
 }
 
-/** The first test loads the page's code, which takes longer on a busy computer. */
-const LOADING = { timeout: 5_000 };
+/** Waits until Speak is there: a busy computer takes a while to load its first page. */
+async function opened() {
+  await waitFor(
+    () => expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
+    { timeout: 5_000 },
+  );
+}
 
 /** Opens Speak, turns the switch on and asks. */
 async function speakAsItArrives() {
   const user = userEvent.setup();
   renderAt('/speak');
-  await waitFor(
-    () => expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
-    LOADING,
-  );
+  await opened();
   await user.click(screen.getByRole('button', { name: 'More options' }));
   await user.click(screen.getByRole('switch', { name: 'Play as it arrives' }));
   await user.click(screen.getByRole('button', { name: 'Speak it' }));
@@ -177,10 +179,7 @@ describe('Speak, playing as it arrives', () => {
   it('is offered for one service at a time and for WAV only', async () => {
     const user = userEvent.setup();
     renderAt('/speak');
-    await waitFor(
-      () => expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
-      LOADING,
-    );
+    await opened();
     await user.click(screen.getByRole('button', { name: 'More options' }));
     const play = screen.getByRole('switch', { name: 'Play as it arrives' });
     expect(play).toBeEnabled();
