@@ -130,6 +130,10 @@ pub struct VendorOptions {
     /// sent together; most other servers know only `language`. The default
     /// is `false`.
     pub language_as_list: bool,
+    /// Whether the vendor transcribes speech while it is spoken, in the
+    /// transcription sessions of OpenAI's Realtime API at `<base
+    /// URL>/realtime`. The default is `false`.
+    pub realtime: bool,
 }
 
 impl Default for VendorOptions {
@@ -139,6 +143,7 @@ impl Default for VendorOptions {
             unsupported: BTreeSet::new(),
             pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
             language_as_list: false,
+            realtime: false,
         }
     }
 }

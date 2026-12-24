@@ -6,7 +6,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 use speakmux_core::speech::{
-    ErrorKind, KeyCheck, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Tokens,
+    ErrorKind, KeyCheck, LiveRequest, LiveSession, ProviderError, Segment, SttDetail, SttProvider, SttRequest, Tokens,
     Transcript, Word,
 };
 
@@ -102,6 +102,16 @@ impl SttProvider for OpenAiCompatible {
     /// Checks the key with the list of models ([`OpenAiCompatible::check_key`]).
     async fn check_key(&self) -> Option<Result<KeyCheck, ProviderError>> {
         Some(OpenAiCompatible::check_key(self).await)
+    }
+
+    fn hears_live(&self) -> bool {
+        self.options.realtime
+    }
+
+    /// Opens a live session ([`session`](super::session)), when the vendor
+    /// has them.
+    async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
+        self.open_session(request).await
     }
 
     /// Transcribes one clip.

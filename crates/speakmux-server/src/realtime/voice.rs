@@ -10,6 +10,7 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use futures_util::SinkExt;
 use futures_util::stream::SplitSink;
 use serde_json::{Value, json};
+use speakmux_core::routing::live::Live;
 use speakmux_core::routing::trace::{Attempt, Routed};
 use speakmux_core::speech::{Phrase, Word};
 use tokio::sync::mpsc;
@@ -80,7 +81,7 @@ impl Voice {
     pub(super) async fn updated(&self, settings: &Settings, opened: &Opened) {
         let mut event = json!({
             "type": "session.updated",
-            "session": self.session(&settings.shown()),
+            "session": self.session(&settings.shown(opened.finds_pauses)),
             "speakmux": {
                 "provider": opened.provider,
                 "model": opened.model,
@@ -183,14 +184,16 @@ pub(super) struct Opened {
     model: String,
     attempts: String,
     language: Option<String>,
+    /// Whether it ends phrases at pauses.
+    finds_pauses: bool,
     /// What it costs, for the playground.
     rate: Option<LiveRate>,
 }
 
 impl Opened {
     /// The target of `routed`; `language` is the one it was asked for.
-    pub(super) fn of<T>(
-        routed: &Routed<T>,
+    pub(super) fn of(
+        routed: &Routed<Live>,
         language: Option<&str>,
         rate: Option<LiveRate>,
     ) -> Self {
@@ -200,6 +203,7 @@ impl Opened {
             model: shown_model(&routed.target.model).to_owned(),
             attempts: attempts_value(attempts),
             language: language.map(str::to_owned),
+            finds_pauses: routed.value.0.finds_pauses(),
             rate,
         }
     }

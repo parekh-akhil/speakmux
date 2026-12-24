@@ -5,10 +5,13 @@
 //! [`VendorOptions`]. The adapter sends `POST <base URL>/audio/transcriptions`
 //! as a multipart form and `POST <base URL>/audio/speech` as JSON, both with
 //! the credential as a bearer token. A key is checked with `GET <base
-//! URL>/models`.
+//! URL>/models`. Speech is transcribed while it is spoken over a WebSocket at
+//! `<base URL>/realtime`, for a vendor that has it.
 
 mod error;
+mod items;
 mod options;
+mod session;
 mod stt;
 #[cfg(test)]
 mod tests;
@@ -16,6 +19,7 @@ mod tts;
 
 use bytes::Bytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use reqwest::{Response, StatusCode};
 use speakmux_core::speech::{KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
 
@@ -29,6 +33,7 @@ pub struct OpenAiCompatible {
     models: Url,
     transcriptions: Url,
     speech: Url,
+    realtime: Url,
     context: ProviderContext,
     options: VendorOptions,
 }
@@ -51,6 +56,7 @@ impl OpenAiCompatible {
             models: endpoint(&base_url, "models"),
             transcriptions: endpoint(&base_url, "audio/transcriptions"),
             speech: endpoint(&base_url, "audio/speech"),
+            realtime: endpoint(&base_url, "realtime"),
             context,
             options,
         }
@@ -76,11 +82,35 @@ impl OpenAiCompatible {
     ///
     /// # Errors
     ///
-    /// Returns an `Auth` error, before anything is sent, when the credential
-    /// is empty or cannot be a header value, a `Timeout` or `Transport` error when no
-    /// answer arrives or it cannot be read, and the error for its status when
-    /// the answer is not a success.
+    /// Those of [`open`](Self::open), and a `Timeout` or `Transport` error
+    /// when the answer cannot be read.
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<Answer, ProviderError> {
+        let response = self.open(request).await?;
+        let content_type = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        Ok(Answer {
+            status: response.status().as_u16(),
+            content_type,
+            body: response
+                .bytes()
+                .await
+                .map_err(|failure| upstream::from_send(&failure))?,
+        })
+    }
+
+    /// Sends `request` with the credential and gives the answer, its body
+    /// not read, once it is a success or a WebSocket.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `Auth` error, before anything is sent, when the credential
+    /// is empty or cannot be a header value, a `Timeout` or `Transport` error
+    /// when no answer arrives, and the error for its status for any other
+    /// answer.
+    async fn open(&self, request: reqwest::RequestBuilder) -> Result<Response, ProviderError> {
         let credential = self.context.credential.expose();
         let response = request
             .header(
@@ -90,23 +120,18 @@ impl OpenAiCompatible {
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;
-        let status = response.status().as_u16();
-        let success = response.status().is_success();
-        let headers = response.headers().clone();
-        let body = response.bytes().await;
-        if !success {
-            let body = body.unwrap_or_default();
-            return Err(error::from_status(status, &headers, &body, credential));
+        let status = response.status();
+        if status.is_success() || status == StatusCode::SWITCHING_PROTOCOLS {
+            return Ok(response);
         }
-        let content_type = headers
-            .get(CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        Ok(Answer {
-            status,
-            content_type,
-            body: body.map_err(|failure| upstream::from_send(&failure))?,
-        })
+        let headers = response.headers().clone();
+        let body = response.bytes().await.unwrap_or_default();
+        Err(error::from_status(
+            status.as_u16(),
+            &headers,
+            &body,
+            credential,
+        ))
     }
 }
 

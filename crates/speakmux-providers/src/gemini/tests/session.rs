@@ -24,6 +24,7 @@ fn request() -> LiveRequest {
         sample_rate: 24_000,
         turns: Turns::Detected {
             silence_ms: Some(700),
+            optional: false,
         },
     }
 }
@@ -172,6 +173,7 @@ async fn a_client_can_end_phrases_itself() {
         sample_rate,
         mut input,
         mut events,
+        ..
     } = open(&server, telephone).await.unwrap();
     assert_eq!(sample_rate, 8_000);
 

@@ -149,7 +149,8 @@ async fn a_pause_ends_a_phrase_and_the_next_one_has_an_id_of_its_own() {
     assert_eq!(
         script.requests()[0].turns,
         Turns::Detected {
-            silence_ms: Some(500)
+            silence_ms: Some(500),
+            optional: true,
         }
     );
     client.close().await;

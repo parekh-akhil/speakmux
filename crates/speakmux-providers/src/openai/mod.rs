@@ -1,4 +1,5 @@
-//! OpenAI: speech to text with `gpt-transcribe`.
+//! OpenAI: speech to text with `gpt-transcribe`, and live with
+//! `gpt-live-transcribe`.
 //!
 //! OpenAI's transcription endpoint is the OpenAI audio format itself, so this
 //! module only builds the shared adapter in
@@ -68,6 +69,7 @@ fn options() -> VendorOptions {
     VendorOptions {
         unsupported: BTreeSet::from([Capability::Segments, Capability::WordTimestamps]),
         language_as_list: true,
+        realtime: true,
         ..VendorOptions::default()
     }
 }

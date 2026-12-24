@@ -108,6 +108,7 @@ impl Gnani {
             .header("x-idle-timeout-sec", IDLE);
         if let Ending::Detected {
             silence_ms: Some(silence),
+            ..
         } = request.turns
         {
             let silence = silence.clamp(*SILENCES.start(), *SILENCES.end());
@@ -129,6 +130,7 @@ impl Gnani {
         };
         Ok(LiveSession {
             sample_rate: rate,
+            finds_pauses: request.turns != Ending::Committed,
             input: Box::new(Input {
                 sender,
                 tell,

@@ -61,6 +61,7 @@ impl Deepgram {
         let (tell, told) = mpsc::unbounded_channel();
         Ok(LiveSession {
             sample_rate: request.sample_rate,
+            finds_pauses: request.turns != Turns::Committed,
             input: Box::new(Input {
                 sender,
                 tell,
@@ -90,7 +91,7 @@ fn session_url(listen: &Url, request: &LiveRequest, language: Option<&str>) -> U
             Turns::Committed => {
                 query.append_pair("endpointing", "false");
             }
-            Turns::Detected { silence_ms } => {
+            Turns::Detected { silence_ms, .. } => {
                 if let Some(silence) = silence_ms {
                     query.append_pair("endpointing", &silence.to_string());
                 }

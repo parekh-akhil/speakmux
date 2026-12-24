@@ -17,8 +17,12 @@
 //! replaced; an answer that holds anything like an id of the account or of a
 //! key is not saved and fails the test: see [`fit_to_save`].
 //!
+//! Live transcription goes through a relay instead, which keeps what OpenAI
+//! said and only the length of what it was sent; every id is replaced by
+//! zeros.
+//!
 //! Run them one at a time, as above, and seldom: every call is billed. All
-//! of them together transcribe five short clips.
+//! of them together transcribe five short clips and two live ones.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::env;
@@ -35,9 +39,11 @@ use url::Url;
 
 use super::scrub::fit_to_save;
 use super::tests::{
-    MODEL, documented_quota, hindi_case, hindi_recordings, names_case, recordings, short_case,
+    LIVE_MODEL, MODEL, documented_quota, hindi_case, hindi_recordings, names_case, recordings,
+    short_case, spoken_case, spoken_hindi_case,
 };
 use super::{BASE_URL, provider_at};
+use crate::live_transcription;
 use crate::openai_compatible::OpenAiCompatible;
 
 /// The environment variable that holds the OpenAI API key.
@@ -175,6 +181,26 @@ async fn live_stt_prompt() {
     live.keep(&recordings(), "stt_prompt");
 }
 
+/// A session of `case` at the speed of speech, saved in `dir` when recording
+/// is on.
+async fn transcribed_live(case: &SttCase, dir: &Path) {
+    let keep = recording_is_on().then_some(dir);
+    let key = key_from_environment();
+    live_transcription::transcribe(BASE_URL, provider_at, key, case, true, keep).await;
+}
+
+#[tokio::test]
+#[ignore = "calls OpenAI"]
+async fn live_stt_live() {
+    transcribed_live(&spoken_case(), &recordings()).await;
+}
+
+#[tokio::test]
+#[ignore = "calls OpenAI"]
+async fn live_stt_live_hindi() {
+    transcribed_live(&spoken_hindi_case(), &hindi_recordings()).await;
+}
+
 /// A request for timings is refused before anything is sent, and nothing
 /// reaches OpenAI.
 #[tokio::test]
@@ -230,7 +256,7 @@ fn the_documented_quota_answer_is_saved_when_recording() {
 }
 
 /// The test of a key lists the models the key may use, among them
-/// `gpt-transcribe`. Nothing is saved.
+/// both models of the manifest. Nothing is saved.
 #[tokio::test]
 #[ignore = "calls OpenAI"]
 async fn live_key_check_lists_models() {
@@ -239,7 +265,7 @@ async fn live_key_check_lists_models() {
     let models = check.models.expect("OpenAI lists the models of the key");
     let usable = crate::registry::usable_models("openai", &models);
     let ids: Vec<&str> = usable.iter().map(|model| model.id.as_str()).collect();
-    assert_eq!(ids, vec![MODEL]);
+    assert_eq!(ids, vec![MODEL, LIVE_MODEL]);
 }
 
 #[test]
