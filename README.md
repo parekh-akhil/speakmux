@@ -12,10 +12,9 @@ changing configuration, not code.
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
 > [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
 > [OpenAI](docs/providers/openai.md). Groq, Deepgram, Gemini and Gnani have passed live tests
-> against the provider itself; Gnani's recordings and its run through the gateway are still to
-> come. OpenAI's live tests are reported done, and their recordings are not committed yet.
-> There is no release yet, and the configuration and the API may
-> still change. This repository is public from the first commit so the design and the work can be
+> against the provider itself and a run through the gateway. OpenAI's live tests are reported done,
+> and their recordings are not committed yet. There is no release yet, and the configuration and the
+> API may still change. This repository is public from the first commit so the design and the work can be
 > followed and discussed in the open.
 
 ## Quick start
@@ -157,17 +156,17 @@ What works today:
     adapter of its own. Both passed their live tests and a run through the gateway on 2026-12-20, and
     the test suite replays the answers recorded in the live tests.
   - **[Gnani](docs/providers/gnani.md)**: Prisma for transcription and Timbre for speech, in ten
-    Indian languages, priced in rupees. Its 15 live tests passed on 2026-12-21. Their recordings are
-    not in the repository yet and no run through the gateway is recorded, so the capabilities it
-    serves are still `planned`, and the test suite uses answers written from Gnani's documentation.
+    Indian languages, priced in rupees. Its live tests passed, last on 2026-12-24, and the test suite
+    replays the answers they recorded. The owner stated that day that the run through the gateway
+    passed.
   - **[OpenAI](docs/providers/openai.md)**: `gpt-transcribe` for transcription, through the
     OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its speech endpoint down on
     2027-01-06. It is tested against answers written from OpenAI's API reference, and through the
     gateway with a fallback from Groq. The owner stated on 2026-12-23 that its live tests have
     been done; its capabilities stay `planned` until the recordings are committed.
 
-  [scripts/e2e](scripts/e2e/README.md) has the scripts for a run through the gateway. Groq, Deepgram
-  and Gemini have passed theirs; Gnani's is still to be made or recorded.
+  [scripts/e2e](scripts/e2e/README.md) has the scripts for a run through the gateway. Groq, Deepgram,
+  Gemini and Gnani have passed theirs.
 - **An adapter for servers that use the OpenAI audio format**,
   [`openai_compatible`](docs/providers/openai_compatible.md). No self-hosted server has been tested
   with it yet.
@@ -195,8 +194,8 @@ What does not exist yet:
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
 - Live transcription, outbound proxies and pass-through of provider-native APIs. Speech can
-  be streamed: Deepgram, Gemini and Gnani send it while they make it, which no live run has checked
-  yet, and the other providers in finished pieces.
+  be streamed: Deepgram, Gemini and Gnani send it while they make it, which a live run has checked
+  for Gnani only so far, and the other providers in finished pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
   file, and `listen`, the connection limits, `[admin]` and `[store]` take effect at the next start.
 
