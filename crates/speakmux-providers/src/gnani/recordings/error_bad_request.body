@@ -1,0 +1,1 @@
+{"success":false,"error":{"type":"INVALID_MODEL","message":"Invalid model 'speakmux-no-such-model'. Supported models: prisma-v2.5, prisma-v3.0"}}

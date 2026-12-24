@@ -1,0 +1,12 @@
+{
+  "name": "error_quota",
+  "status": 429,
+  "headers": [
+    [
+      "content-type",
+      "application/json"
+    ]
+  ],
+  "body_file": "error_quota.body",
+  "note": "Not captured: built from the gateway error shape and the code `RATE_LIMITED` of the 429 answer on Gnani's errors page (https://docs.gnani.ai/api/introduction/errors). The message is written for this recording, not quoted from Gnani. Gnani says it sends no retry-after header."
+}

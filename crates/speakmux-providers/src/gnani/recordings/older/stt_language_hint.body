@@ -1,0 +1,1 @@
+{"success":true,"request_id":"000000000000000000000000000000000000","transcript":"what is the weather in mumbai today","model":"prisma-v2.5","processing_time":0.1426694393157959,"end_to_end_latency":0.16492867469787598,"output":{"literal":"what is the weather in mumbai today"}}

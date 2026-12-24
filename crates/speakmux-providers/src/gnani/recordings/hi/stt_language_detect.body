@@ -1,0 +1,1 @@
+{"success":true,"request_id":"000000000000000000000000000000000000","transcript":"आज मुंबई में मौसम कैसा है?","model":"prisma-v3.0","processing_time":0.22492766380310059,"end_to_end_latency":0.2269597053527832,"detected_language_code":"hi-IN"}
