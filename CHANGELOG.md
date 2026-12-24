@@ -14,6 +14,9 @@ restart.
 
 ### Added
 
+- `speakmux models`, `voices`, `say`, `transcribe` and `usage`: what an app can name, a text spoken into a
+  file, a clip written down, and what was used and what it cost, from the terminal. See
+  `docs/commands.md`.
 - `speakmux setup`: a guided first use, from a provider's key to a running gateway with the routes
   `default-stt` and `default-tts` and a key for your app; `--yes` does it from a script. `speakmux` alone
   says what to do next. The README's quick start is now built on it. The admin API has a new change,

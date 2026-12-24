@@ -11,6 +11,9 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
 | `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
+| `speakmux models`, `voices` | What an app can name as its model and its voice |
+| `speakmux say`, `transcribe` | Speaks a text into a file, and writes down what is said in one. **Paid calls** |
+| `speakmux usage` | How much was used, and what it cost |
 | `speakmux start` | Starts the gateway in the background |
 | `speakmux restart` | Checks the settings, then stops it and starts it again |
 | `speakmux autostart on`, `off` | Starts it when you sign in, or no longer |
@@ -121,6 +124,26 @@ A command asks questions only in a terminal. In a script it names the missing op
 `speakmux key list` shows the names, the last four characters and when each was last used, and
 `speakmux key remove my-app` takes one away: the app is refused from the next request on. They are the
 [access keys](dashboard.md) of the web page.
+
+## Trying it: `models`, `voices`, `say`, `transcribe` and `usage`
+
+```bash
+speakmux say "Good morning" --out morning.wav
+speakmux transcribe morning.wav
+```
+
+- `models` lists the routes and every `provider/model`, for each side. `voices` lists the voices of
+  `default-tts`, or of the model you name after it. Neither costs anything, and both take `--json`.
+- `say` writes speech to the file after `--out`. The end of its name is the format: `wav`, `mp3`, `flac`,
+  `ogg`, `opus`, `webm`, `m4a` or `pcm`, of which a provider may have only some. `-` in place of the text
+  reads it from standard input.
+- `transcribe` prints the text on standard output, so `> meeting.txt` saves it.
+- Both use the routes `default-tts` and `default-stt` unless you name another with `--model`, and take
+  `--language`; `say` takes `--voice`. Both are **paid calls** and need the gateway to run. They say who
+  answered, in what time and at about what cost, and the usage log counts them with the web page's own
+  Speak and Listen.
+- `usage` shows requests, failures and cost for each model, for the last 30 days or `--days N`. The cost is
+  what a provider billed where that is known, and an estimate elsewhere.
 
 ## `speakmux start`
 

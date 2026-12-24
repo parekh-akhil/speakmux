@@ -21,6 +21,7 @@ mod start;
 mod status;
 mod stop;
 mod store;
+mod tools;
 mod web;
 
 use std::path::{Path, PathBuf};
@@ -225,6 +226,103 @@ enum Command {
     #[command(subcommand)]
     #[command(display_order = 31)]
     Key(KeyCommand),
+    /// List what your apps may name as their model
+    ///
+    /// The routes, and every model of every provider as `provider/model`.
+    #[command(display_order = 40)]
+    #[command(after_help = "Examples:\n  \
+        speakmux models\n  \
+        speakmux models --json")]
+    Models {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the voices of a model
+    ///
+    /// It costs nothing. Some providers are asked for their list.
+    #[command(display_order = 41)]
+    #[command(after_help = "Examples:\n  \
+        speakmux voices\n  \
+        speakmux voices deepgram/aura-2")]
+    Voices {
+        /// The model or route [default: the route default-tts]
+        model: Option<String>,
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Speak a text into a file. This is a paid call
+    ///
+    /// The gateway must run. The end of the file's name chooses the format:
+    /// wav, mp3, flac, ogg, opus, webm, m4a or pcm, of which a provider may
+    /// have only some. Then it says who answered, in what time and at what
+    /// cost.
+    #[command(display_order = 42)]
+    #[command(after_help = "Examples:\n  \
+        speakmux say \"Good morning\" --out morning.wav\n  \
+        speakmux say \"Good morning\" --out morning.mp3 --model deepgram/aura-2 --voice thalia-en\n  \
+        speakmux say - --out page.wav < page.txt")]
+    Say {
+        /// The text, or - to read it from standard input
+        text: String,
+        /// The file to write. One that is there is replaced
+        #[arg(long, short, value_name = "FILE")]
+        out: PathBuf,
+        /// The model or route [default: the route default-tts]
+        #[arg(long)]
+        model: Option<String>,
+        /// The voice [default: the one of the route]
+        #[arg(long)]
+        voice: Option<String>,
+        /// The language of the text, such as en or hi
+        #[arg(long)]
+        language: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Write down what is said in a file. This is a paid call
+    ///
+    /// The gateway must run. The text goes to standard output, and who
+    /// answered, in what time and at what cost, to standard error.
+    #[command(display_order = 43)]
+    #[command(after_help = "Examples:\n  \
+        speakmux transcribe meeting.mp3\n  \
+        speakmux transcribe meeting.mp3 > meeting.txt")]
+    Transcribe {
+        /// The audio file
+        file: PathBuf,
+        /// The model or route [default: the route default-stt]
+        #[arg(long)]
+        model: Option<String>,
+        /// The language that is spoken, such as en or hi
+        #[arg(long)]
+        language: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Show how much was used and what it cost
+    ///
+    /// Requests, failures and cost for each model. The cost is what a
+    /// provider billed where that is known, and an estimate elsewhere.
+    #[command(display_order = 44)]
+    #[command(after_help = "Examples:\n  \
+        speakmux usage\n  \
+        speakmux usage --days 7")]
+    Usage {
+        /// How many days back
+        #[arg(long, value_name = "N", default_value_t = 30, value_parser = clap::value_parser!(u32).range(1..=3650))]
+        days: u32,
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
     /// Run the gateway in this terminal, until Ctrl+C
     ///
     /// Reads the configuration file and refuses to start on any problem
@@ -594,6 +692,41 @@ fn main() -> ExitCode {
         } => settings.read(|path| logs::run(path, lines, follow)),
         Command::Autostart(AutostartCommand::On { settings }) => settings.read(autostart::on),
         Command::Autostart(AutostartCommand::Off { settings }) => settings.read(autostart::off),
+        Command::Models { json, settings } => settings.read(|path| tools::models(path, json)),
+        Command::Voices {
+            model,
+            json,
+            settings,
+        } => settings.read(|path| tools::voices(path, model.as_deref(), json)),
+        Command::Say {
+            text,
+            out,
+            model,
+            voice,
+            language,
+            settings,
+        } => settings.read(|path| {
+            let spoken = tools::Spoken {
+                text: &text,
+                out: &out,
+                model: model.as_deref(),
+                voice: voice.as_deref(),
+                language: language.as_deref(),
+            };
+            tools::say(path, &spoken)
+        }),
+        Command::Transcribe {
+            file,
+            model,
+            language,
+            settings,
+        } => settings
+            .read(|path| tools::transcribe(path, &file, model.as_deref(), language.as_deref())),
+        Command::Usage {
+            days,
+            json,
+            settings,
+        } => settings.read(|path| tools::usage(path, days, json)),
         Command::Provider(command) => command.run(),
         Command::Key(KeyCommand::Create { name, settings }) => {
             settings.read(|path| keys::create(path, &name))

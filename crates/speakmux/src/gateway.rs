@@ -22,6 +22,9 @@ use crate::store;
 /// test of a key waits for the providers.
 const TIME: Duration = Duration::from_secs(60);
 
+/// How long speech may take: longer than any route does.
+const SPEECH_TIME: Duration = Duration::from_secs(3_600);
+
 /// How long a command waits for a gateway that has just begun to answer.
 const START: Duration = Duration::from_secs(20);
 
@@ -216,6 +219,22 @@ impl Gateway {
                 return result(status, answer).map(drop);
             }
             tries += 1;
+        }
+    }
+
+    /// A request to the admin API of a gateway that runs, for an answer that
+    /// is not JSON or may take long.
+    ///
+    /// # Errors
+    ///
+    /// The one problem that none runs.
+    pub fn request(&self, method: Method, path: &str) -> Result<reqwest::RequestBuilder, String> {
+        match &self.door {
+            Door::Inside { .. } => Err(NOT_RUNNING.to_owned()),
+            Door::Running { client, reach } => Ok(client
+                .request(method, format!("{}{ADMIN_API}{path}", self.url))
+                .timeout(SPEECH_TIME)
+                .bearer_auth(&reach.key)),
         }
     }
 
