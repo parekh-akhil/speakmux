@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use reqwest::header::{HeaderMap, HeaderValue, RETRY_AFTER};
+use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use speakmux_core::speech::{ErrorKind, ProviderError, Refusal};
 
 #[cfg(test)]
@@ -86,6 +86,19 @@ pub(crate) fn redact(message: &str, credential: &str) -> String {
         return message.to_owned();
     }
     message.replace(credential, REDACTED)
+}
+
+/// Whether `headers` say that the body is JSON: `application/json`, or a
+/// type whose name ends with `+json`.
+pub(crate) fn says_json(headers: &HeaderMap) -> bool {
+    let media_type = headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    media_type == "application/json" || media_type.ends_with("+json")
 }
 
 /// The `retry-after` header as a wait, when it is a whole number of seconds.

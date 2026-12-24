@@ -20,6 +20,7 @@ mod interaction;
 mod live;
 #[cfg(test)]
 mod scrub;
+mod spoken;
 mod stt;
 #[cfg(test)]
 mod tests;
@@ -144,18 +145,40 @@ impl Gemini {
     /// when no answer arrives or it cannot be read, and the error for its
     /// status when the answer is not a success.
     async fn send(&self, body: Vec<u8>) -> Result<Answer, ProviderError> {
-        let request = self
-            .context
+        self.answer(self.interact(body)).await
+    }
+
+    /// The call that sends `body` to the Interactions endpoint, without the
+    /// key.
+    fn interact(&self, body: Vec<u8>) -> reqwest::RequestBuilder {
+        self.context
             .http
             .post(self.interactions.clone())
             .header(CONTENT_TYPE, JSON)
-            .body(body);
-        self.answer(request).await
+            .body(body)
     }
 
-    /// Sends `request` with the key in its header, never in the address,
-    /// and reads the whole answer; the errors are those of [`send`](Self::send).
+    /// Sends `request` with the key and reads the whole answer; the errors
+    /// are those of [`send`](Self::send).
     async fn answer(&self, request: reqwest::RequestBuilder) -> Result<Answer, ProviderError> {
+        let response = self.open(request).await?;
+        Ok(Answer {
+            status: response.status().as_u16(),
+            body: response
+                .bytes()
+                .await
+                .map_err(|failure| upstream::from_send(&failure))?,
+        })
+    }
+
+    /// Sends `request` with the key in its header, never in the address, and
+    /// gives the answer once its headers have arrived, with the body still to
+    /// read; the errors are those of [`send`](Self::send), but for a body
+    /// that cannot be read.
+    async fn open(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, ProviderError> {
         let credential = self.context.credential.expose();
         let key = upstream::header_value("", credential)?;
         let response = request
@@ -163,18 +186,13 @@ impl Gemini {
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;
-        let status = response.status().as_u16();
-        let success = response.status().is_success();
-        let headers = response.headers().clone();
-        let body = response.bytes().await;
-        if !success {
-            let body = body.unwrap_or_default();
-            return Err(error::from_status(status, &headers, &body, credential));
+        if response.status().is_success() {
+            return Ok(response);
         }
-        Ok(Answer {
-            status,
-            body: body.map_err(|failure| upstream::from_send(&failure))?,
-        })
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let body = response.bytes().await.unwrap_or_default();
+        Err(error::from_status(status, &headers, &body, credential))
     }
 }
 

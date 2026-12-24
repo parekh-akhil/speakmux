@@ -14,13 +14,16 @@ use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use serde::Serialize;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, Tokens, TtsField, TtsProvider,
-    TtsRequest, Voice,
+    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, SpeechStream, Tokens, TtsField,
+    TtsProvider, TtsRequest, Voice,
 };
 
 use super::error::invalid_response;
 use super::interaction::Way;
+use super::spoken::Deltas;
 use super::{Gemini, interaction, voices};
+use crate::spoken::{EventAudio, WAV_RATE, invalid};
+use crate::upstream;
 
 /// The rates, in Hz, at which Google's speech page shows PCM. It gives no
 /// full list.
@@ -30,13 +33,15 @@ const PCM_RATES: [u32; 3] = [8_000, 16_000, 24_000];
 const NORMAL_SPEED: f32 = 1.0;
 
 /// The type of an audio part.
-const AUDIO: &str = "audio";
+pub(super) const AUDIO: &str = "audio";
 
 /// The JSON body of a speech request.
 #[derive(Serialize)]
 struct Body<'a> {
     model: &'a str,
     store: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    stream: bool,
     input: [UserInput<'a>; 1],
     response_format: ResponseFormat,
     generation_config: GenerationConfig<'a>,
@@ -123,21 +128,64 @@ impl TtsProvider for Gemini {
         voices::check(&request.model, &request.voice)?;
         let response_format = response_format(request.format)?;
         refuse_a_speed(request.speed)?;
-        let json = body_of(&request, response_format)?;
+        let json = body_of(&request, response_format, false)?;
         let answer = self.send(json).await?;
         let (audio, tokens) = audio_of(answer.status, &answer.body, request.format)?;
-        let ignored = request
-            .language
-            .is_some()
-            .then_some(TtsField::Language)
-            .into_iter()
-            .collect();
         Ok(Speech {
             provider_requests: Vec::new(),
             audio,
             format: request.format,
-            ignored,
+            ignored: ignored(&request),
             tokens,
+        })
+    }
+
+    /// Synthesizes speech and gives the audio as it is made, as WAV or PCM:
+    /// the body of [`synthesize`](Self::synthesize) with `"stream": true`,
+    /// whose answer is events that hold the audio. For WAV the raw PCM is
+    /// asked for, at 24000 Hz, and the header is written here. The tokens
+    /// come with the last event.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`synthesize`](Self::synthesize) that are known when the
+    /// headers of the answer arrive. The audio gives the error of an `error`
+    /// event, `Upstream` when the interaction did not complete, `Transport`
+    /// when the answer ends before it did, and `InvalidResponse` when an
+    /// event cannot be read, when there is no audio or it has another sample
+    /// rate, and when a WAV file comes in place of raw PCM.
+    async fn stream(&self, request: TtsRequest) -> Result<SpeechStream, ProviderError> {
+        voices::check(&request.model, &request.voice)?;
+        let (asked, sample_rate) = match request.format {
+            AudioFormat::Pcm16 { sample_rate } => (request.format, sample_rate),
+            AudioFormat::Wav => (
+                AudioFormat::Pcm16 {
+                    sample_rate: WAV_RATE,
+                },
+                WAV_RATE,
+            ),
+            other => (other, WAV_RATE),
+        };
+        let response_format = response_format(asked)?;
+        refuse_a_speed(request.speed)?;
+        let json = body_of(&request, response_format, true)?;
+        let answer = self.open(self.interact(json)).await?;
+        if upstream::says_json(answer.headers()) {
+            return Err(invalid(
+                "the provider answered a speech request with JSON, not audio",
+            ));
+        }
+        let reader = Deltas {
+            credential: self.context.credential.clone(),
+            sample_rate,
+            tokens: None,
+        };
+        Ok(SpeechStream {
+            format: request.format,
+            ignored: ignored(&request),
+            provider_requests: Vec::new(),
+            as_made: true,
+            audio: Box::new(EventAudio::new(answer, reader, request.format)),
         })
     }
 
@@ -153,9 +201,15 @@ impl TtsProvider for Gemini {
     }
 }
 
+/// The fields `request` sets that Gemini has no field for.
+fn ignored(request: &TtsRequest) -> Vec<TtsField> {
+    let language = request.language.is_some();
+    language.then_some(TtsField::Language).into_iter().collect()
+}
+
 /// The JSON body of a speech request for `request`, which asks for audio
 /// as `response_format` says. Instructions that are not blank are sent as
-/// the style of the text.
+/// the style of the text. With `stream` the answer is events.
 ///
 /// # Errors
 ///
@@ -164,6 +218,7 @@ impl TtsProvider for Gemini {
 fn body_of(
     request: &TtsRequest,
     response_format: ResponseFormat,
+    stream: bool,
 ) -> Result<Vec<u8>, ProviderError> {
     let style = request
         .instructions
@@ -172,6 +227,7 @@ fn body_of(
     let body = Body {
         model: &request.model,
         store: false,
+        stream,
         input: [UserInput {
             kind: "user_input",
             content: [TextPart {

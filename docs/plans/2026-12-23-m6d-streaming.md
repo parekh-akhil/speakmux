@@ -1,6 +1,7 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Part 1 is built.
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 and 2 are built;
+live run A is still to come.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
 client while it is still being made, and a live microphone or call is transcribed while the person
@@ -417,8 +418,13 @@ answers a streaming request, whole or by pieces, so Groq is finished here.
 
 ### Part 2: Deepgram, Gemini and Gnani speech
 
-`stream` in the three adapters and one shared reader of server-sent events in `upstream.rs`. Live
-tests, the scrubber for frames, run A, then the recordings and statuses.
+`stream` in the three adapters and one shared reader of server-sent events in `sse.rs`. Live
+tests, the scrubber for events, run A, then the recordings and statuses.
+
+Decided while building: a streamed answer over HTTP is recorded in the two files of today, since its
+events are all in the body; `<name>.frames.jsonl` comes with the WebSockets of Part 4. The live tests
+measure the time between pieces on calls that do not go through the capture server. Gnani's Opus,
+which comes in one piece at the end, is a whole answer.
 
 ### Part 3: Streamed speech on the page
 

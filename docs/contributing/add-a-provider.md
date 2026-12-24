@@ -236,7 +236,11 @@ JSON. Keep these rules:
   carries the key and refuses a key that cannot be sent, `from_send` turns a
   failed send into a `Timeout` or `Transport` error that names no URL,
   `retry_after` reads the wait of a `retry-after` header, and `redact` takes
-  the key out of a provider's message. Shared code lives in files, not
+  the key out of a provider's message. For a provider that sends speech
+  while it makes it, `spoken.rs` beside it gives the audio of an answer as it
+  arrives: `BodyAudio` when the body is the audio, and `EventAudio` when the
+  audio is in server-sent events, with an `EventReader` for the provider's
+  events. Shared code lives in files, not
   folders, under `src/`, because every folder there is a provider to the
   manifest checker.
 - For a provider that takes terms to listen for in place of a free-text

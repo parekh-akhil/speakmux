@@ -13,6 +13,8 @@
 //! [`searched`].
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "recording_check_events.rs"]
+pub(crate) mod events;
 #[path = "recording_check_tests.rs"]
 mod tests;
 #[path = "recording_check_wav.rs"]

@@ -208,3 +208,28 @@ fn a_body_that_says_wav_and_is_not_whole_is_refused() {
         Err(Refusal::NotWav)
     );
 }
+
+#[test]
+fn the_ids_of_a_streamed_answer_are_replaced_and_its_audio_is_not_searched() {
+    let stream = |last: &str| {
+        let body = format!(
+            "event: interaction.created\ndata: {{\"interaction\":{{\"id\":\"v1_abc\"}},\"event_id\":\"e1\"}}\n\n\
+             event: step.delta\ndata: {{\"delta\":{{\"type\":\"audio\",\"data\":\"AIzaAAAA\"}},\"event_id\":\"e2\"}}\n\n\
+             event: step.delta\ndata: {{\"delta\":{{\"type\":\"audio\",\"data\":\"AIzaAAAA\"}}}}\n\n\
+             event: error\ndata: {{\"error\":{{\"message\":\"{last}\"}}}}\n\n\
+             event: done\ndata: [DONE]\n\n"
+        );
+        fit_to_save(answer("text/event-stream", body.as_bytes()))
+    };
+
+    let fit = stream("fine").unwrap();
+    let body = String::from_utf8_lossy(&fit.body).into_owned();
+    assert!(!body.contains("v1_abc") && !body.contains("e1") && !body.contains("e2"));
+    assert_eq!(body.matches("AIzaAAAA").count(), 2);
+    assert!(fit.note.as_ref().unwrap().contains("`event_id`"));
+    assert_eq!(fit_to_save(fit.clone()), Ok(fit));
+
+    assert_eq!(stream("projects/123"), Err(Refusal::NamesAProject));
+    assert_eq!(stream("AIzaSy"), Err(Refusal::HoldsAKey));
+    assert_eq!(stream("interactions/abc"), Err(Refusal::IdRemains));
+}

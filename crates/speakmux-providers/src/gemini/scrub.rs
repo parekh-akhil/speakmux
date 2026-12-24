@@ -16,10 +16,14 @@
 //! characters occur in it by chance. It is decoded instead: a WAV file is
 //! searched the same way in its chunks other than its format and its
 //! samples, and raw PCM, which holds samples only, is not searched.
+//!
+//! A streamed answer is events, whose ids are replaced as
+//! [`events::without_ids`] says; the raw PCM in them is not searched.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod tests;
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use base64::Engine as _;
@@ -28,6 +32,7 @@ use bytes::Bytes;
 use serde_json::Value;
 use speakmux_core::testkit::Recording;
 
+use crate::recording_check::events::{self, EventRefusal};
 use crate::recording_check::{self, FieldRefusal, NotJson, PLACEHOLDER, places_of, wav};
 
 /// How the id of an interaction starts. The start is kept.
@@ -47,6 +52,8 @@ const KEY_PREFIX: &[u8] = b"AIza";
 pub(super) enum Refusal {
     /// The content type says JSON and the body does not parse as JSON.
     NotJson,
+    /// A streamed answer cannot be cleaned.
+    Events(EventRefusal),
     /// The field is there and is not a string.
     NotAString(&'static str),
     /// The value of the field does not occur exactly once in the body as it
@@ -70,6 +77,7 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotJson => f.write_str("the content type says JSON, but the body is not JSON"),
+            Self::Events(refusal) => write!(f, "the events cannot be cleaned: {refusal:?}"),
             Self::NotAString(field) => write!(f, "`{field}` is not a string"),
             Self::NotFoundOnce(field, found) => write!(
                 f,
@@ -101,6 +109,9 @@ impl fmt::Display for Refusal {
 /// and when what is searched still holds an interaction id, a project number
 /// or the start of a key.
 pub(super) fn fit_to_save(recording: Recording) -> Result<Recording, Refusal> {
+    if events::says_events(&recording) {
+        return fit_events(recording);
+    }
     let answer = recording_check::json_of(&recording).map_err(|NotJson| Refusal::NotJson)?;
     let Some(answer) = answer else {
         let searched = recording_check::searched(&recording).ok_or(Refusal::NotWav)?;
@@ -117,6 +128,29 @@ pub(super) fn fit_to_save(recording: Recording) -> Result<Recording, Refusal> {
     }
     refuse_what_remains(&searched)?;
     Ok(recording)
+}
+
+/// [`fit_to_save`] for a streamed answer.
+fn fit_events(recording: Recording) -> Result<Recording, Refusal> {
+    let (recording, replaced) = events::without_ids(recording).map_err(Refusal::Events)?;
+    let mut spoken = BTreeSet::new();
+    for event in events::data_of(&recording).map_err(Refusal::Events)? {
+        let audio = event.pointer("/delta/data").and_then(Value::as_str);
+        spoken.extend(audio.filter(|audio| !audio.is_empty()).map(str::to_owned));
+    }
+    let mut searched = recording.body.to_vec();
+    for audio in spoken {
+        searched = events::field_with_zeros(&searched, "data", &audio).map_err(Refusal::Events)?;
+    }
+    refuse_what_remains(&searched)?;
+    if replaced.is_empty() {
+        return Ok(recording);
+    }
+    let names: Vec<&str> = replaced.iter().map(String::as_str).collect();
+    Ok(Recording {
+        note: Some(note(&names)),
+        ..recording
+    })
 }
 
 /// `recording`, whose body is `answer`, with the ids of the call replaced.

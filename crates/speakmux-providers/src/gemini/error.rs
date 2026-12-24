@@ -86,6 +86,38 @@ pub(super) fn from_status(
     }
 }
 
+/// The error of an `error` event, `{"error": {"code", "message"}}`, which
+/// comes in an answer that has begun and so has no status of its own.
+///
+/// The guide writes `code` as in an error body (`gateway_timeout`), the
+/// reference as a URI that ends with it, so only what follows the last `/`
+/// or `#` is read. A code that names no kind is `Upstream`. The message is
+/// read as in [`from_status`].
+pub(super) fn from_event(body: &Value, credential: &str) -> ProviderError {
+    let field = |name: &str| {
+        body.pointer(&format!("/error/{name}"))
+            .and_then(Value::as_str)
+    };
+    let code = field("code").unwrap_or_default();
+    let kind = match code.rsplit(['/', '#']).next().unwrap_or_default() {
+        "authentication" | "permission_denied" => ErrorKind::Auth,
+        "payment_required"
+        | "rate_limit_exceeded"
+        | "quota_exceeded"
+        | "too_many_requests"
+        | FAILED_PRECONDITION => ErrorKind::Quota,
+        "invalid_request" | "parameter_unknown" | "not_found" | "model_not_found" => {
+            ErrorKind::InvalidRequest
+        }
+        _ => ErrorKind::Upstream,
+    };
+    let message = field("message").map_or_else(
+        || "the provider reported an error while it spoke".to_owned(),
+        |message| redact(message, credential),
+    );
+    ProviderError::new(kind, message)
+}
+
 /// The object of a body that is a JSON array of one element, which is how
 /// Google sent its answer to a wrong key on the live call; any other body as
 /// it is.

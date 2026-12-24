@@ -151,6 +151,24 @@ rate is refused with `unsupported_format`. FLAC, Ogg Vorbis, WebM and MPEG-4
 audio are refused with `unsupported_capability`. In each case nothing is
 sent.
 
+### Streamed speech
+
+For [streamed speech](../api.md#streamed-speech) the same body goes to
+`POST /api/v1/tts/sse`, whose answer is events: `start`, a `chunk` for each
+part of the audio in base64, and `complete`. speakmux passes each part on as
+it arrives (`X-Speakmux-Streamed: provider`). An `error` event, or an answer
+that ends without `complete`, is a failure.
+
+| Format | Sent to Gnani |
+| --- | --- |
+| WAV | As PCM at 24000 Hz; speakmux writes the header of the file |
+| PCM, MP3 | As without streaming |
+| Opus | Not streamed: Gnani sends it in one piece at the end, so the whole answer is asked for |
+
+The events are those of
+[Gnani's page](https://docs.gnani.ai/api/TTS/tts-sse), read on 2026-12-24,
+which does not show what an `error` event holds. The live run is still to come.
+
 ### Speaking speed
 
 A speed from 0.8 to 1.2 on `timbre-v3.0`, or from 0.85 to 1.15 on
@@ -193,7 +211,7 @@ test shows none.
 
 ## Not supported
 
-- Streaming, Gnani's batch API, and its WebSocket speech.
+- Live transcription, Gnani's batch API, and its WebSocket speech.
 - Word timings, segments and confidence, as above.
 - Raw PCM and WebM clips, and FLAC, Ogg Vorbis, WebM and MPEG-4 audio for
   speech.
@@ -208,17 +226,19 @@ cargo test -p speakmux-providers --lib gnani::live -- --ignored --test-threads=1
 ```
 
 Each call waits 1.1 seconds after the one before, for Gnani's limit of one
-request a second. One run makes 57 requests: 14 for speech to text (the
+request a second. One run makes 62 requests: 14 for speech to text (the
 English, Hindi and Gujarati clips, a prompt, both models, a clip over 30
-seconds, two errors and the two key tests) and 43 for speech (34 of them
-speak with each voice of `timbre-v3.0`). At Gnani's prices it costs about two
-rupees of the signup credit.
+seconds, two errors and the two key tests) and 48 for speech (34 of them
+speak with each voice of `timbre-v3.0`, and five are of streamed speech). At
+Gnani's prices it costs about four rupees of the signup credit. With
+`--nocapture`, `live_tts_stream` prints when the first and the last sound
+came.
 
 Set `SPEAKMUX_RECORD=1` to save the answers under
 `crates/speakmux-providers/src/gnani/recordings/`, with those of the Hindi
 and Gujarati clips in `hi/` and `gu/` and those of the older models in
 `older/`; any other value saves nothing. Before an answer is saved, its
-`request_id` is replaced with zeros, and the recording's note says so. An
+`request_id`, and in streamed speech every field that holds an id, is replaced with zeros, and the recording's note says so. An
 answer that cannot be cleaned with certainty, or that still holds a UUID, is
 not saved and fails the test. A test checks every saved recording the same
 way on every run.

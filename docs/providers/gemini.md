@@ -246,6 +246,24 @@ is not base64 or is empty, a WAV answer that is not a WAV file and a PCM
 answer that is one are each an answer that cannot be used, and a client gets
 `provider_error`.
 
+### Streamed speech
+
+For [streamed speech](../api.md#streamed-speech) the body has `"stream": true`
+and the answer is events. The audio is in the `step.delta` events whose
+`delta` has the type `audio`, in base64, and speakmux passes each part on as
+it arrives (`X-Speakmux-Streamed: provider`). `interaction.completed` ends the
+speech and holds the tokens. An `error` event, an interaction that did not
+complete, or an answer that ends before it did is a failure.
+
+Both formats are asked for as `audio/l16`, WAV at 24000 Hz, and speakmux
+writes the header of the WAV file. Audio that says it has another sample rate
+than the one asked for is refused.
+
+The events are those of Google's
+[streaming guide](https://ai.google.dev/gemini-api/docs/interactions/streaming)
+and API reference, read on 2026-12-24. Neither shows an event with audio as it
+is sent, and the live run is still to come.
+
 ### Speaking speed
 
 Gemini has no speaking speed. A speed of exactly 1.0 is not sent; any other
@@ -324,14 +342,16 @@ They are skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib gemini::live -- --ignored --test-threads=1 --nocapture
 ```
 
-One run makes 30 requests:
+One run makes 40 requests:
 
 - Speech to text, 8: the English, Hindi and Gujarati weather clips plain and
   with their language, `en-names.wav` with the prompt `Deshmukh`, and
   `en-long.wav` with word timings.
-- Speech, 14: one sentence, then an English, a Hindi and a Gujarati sentence
-  on both speech models in WAV and in PCM, and one sentence in the voice
-  Vindemiatrix.
+- Speech, 24: one sentence, then an English, a Hindi and a Gujarati sentence
+  on both speech models in WAV and in PCM, one sentence in the voice
+  Vindemiatrix, and streamed speech: the same sentences on both models, and a
+  text of 224 characters on each in WAV and in PCM. `--nocapture` shows when
+  its first and last sound came.
 - Errors, 2: a key Google does not know and a model it does not have.
 - The forms of [Which form Google takes](#which-form-google-takes), 6.
   `--nocapture` shows what they print.
@@ -346,7 +366,8 @@ and Gujarati clips and sentences in `hi/` and `gu/`, and those of the lite
 speech model in `lite/`; any other value saves nothing. The form tests save
 nothing. Before an answer is saved, the ids of the call are replaced with
 zeros after their start: the interaction's `id` (after `interactions/`) and
-the `id` of each step (after `step_`). The recording's note names what was
+the `id` of each step (after `step_`). In streamed speech every field that
+holds an id is replaced, whole. The recording's note names what was
 replaced. An answer is not saved, and fails the test, when it cannot be
 cleaned with certainty or still holds another interaction id, a project
 number or what starts as a Google API key. The base64 audio of a speech

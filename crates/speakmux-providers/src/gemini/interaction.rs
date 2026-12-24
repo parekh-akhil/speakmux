@@ -28,7 +28,7 @@ use speakmux_core::speech::{ErrorKind, ProviderError, Tokens};
 use super::error::invalid_response;
 
 /// The status of an interaction that has its whole answer.
-const COMPLETED: &str = "completed";
+pub(super) const COMPLETED: &str = "completed";
 
 /// The type of a step that holds what the model produced.
 const MODEL_OUTPUT: &str = "model_output";
@@ -64,7 +64,7 @@ struct Interaction<'a> {
 /// modality. Recorded answers of 2026-12-20 give `input_tokens_by_modality`
 /// on both sides and `output_tokens_by_modality` for speech only.
 #[derive(Deserialize)]
-struct Usage {
+pub(super) struct Usage {
     #[serde(default)]
     total_input_tokens: Option<u64>,
     #[serde(default)]
@@ -101,7 +101,7 @@ impl Usage {
     /// modality when there is one, `audio` and `text` apart, and otherwise
     /// its total as the modality `way` reads or writes. Thought tokens are
     /// written text, as Google bills them.
-    fn tokens(&self, way: Way) -> Tokens {
+    pub(super) fn tokens(&self, way: Way) -> Tokens {
         let (read_audio, wrote_audio) = match way {
             Way::Transcription => (true, false),
             Way::Speech => (false, true),

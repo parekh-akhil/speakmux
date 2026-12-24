@@ -32,7 +32,7 @@ mod tts;
 mod voices;
 
 use bytes::Bytes;
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use reqwest::header::AUTHORIZATION;
 use speakmux_core::config::ChainKind;
 use speakmux_core::speech::{
     BilledCost, ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError,
@@ -217,6 +217,30 @@ impl Deepgram {
     /// when no answer arrives or it cannot be read, and the error for its
     /// status when the answer is not a success.
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<Answer, ProviderError> {
+        let response = self.open(request).await?;
+        let json = upstream::says_json(response.headers());
+        let request_id = request_id(&response);
+        Ok(Answer {
+            status: response.status().as_u16(),
+            json,
+            request_id,
+            body: response
+                .bytes()
+                .await
+                .map_err(|failure| upstream::from_send(&failure))?,
+        })
+    }
+
+    /// Sends `request` with the key and gives the answer once its headers
+    /// have arrived, with the body still to read.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`send`](Self::send), but for a body that cannot be read.
+    async fn open(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, ProviderError> {
         let credential = self.context.credential.expose();
         let response = request
             .header(
@@ -226,28 +250,13 @@ impl Deepgram {
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;
-        let status = response.status().as_u16();
-        let success = response.status().is_success();
-        let headers = response.headers().clone();
-        let body = response.bytes().await;
-        if !success {
-            let body = body.unwrap_or_default();
-            return Err(error::from_status(status, &headers, &body, credential));
+        if response.status().is_success() {
+            return Ok(response);
         }
-        let content_type = headers
-            .get(CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        let request_id = headers
-            .get(REQUEST_ID_HEADER)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        Ok(Answer {
-            status,
-            content_type,
-            request_id,
-            body: body.map_err(|failure| upstream::from_send(&failure))?,
-        })
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let body = response.bytes().await.unwrap_or_default();
+        Err(error::from_status(status, &headers, &body, credential))
     }
 }
 
@@ -327,10 +336,20 @@ fn endpoint(base_url: &Url, rest: &str) -> Url {
     url
 }
 
+/// The `dg-request-id` header of `answer`.
+fn request_id(answer: &reqwest::Response) -> Option<String> {
+    answer
+        .headers()
+        .get(REQUEST_ID_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+}
+
 /// A successful answer, read to its end.
 struct Answer {
     status: u16,
-    content_type: Option<String>,
+    /// Whether the answer says its body is JSON.
+    json: bool,
     /// The `dg-request-id` header.
     request_id: Option<String>,
     body: Bytes,
@@ -349,20 +368,4 @@ fn read_billed(body: &[u8]) -> BilledCost {
         .and_then(serde_json::Value::as_f64)
         .filter(|usd| usd.is_finite() && *usd >= 0.0);
     usd.map_or(BilledCost::Pending, BilledCost::Usd)
-}
-
-impl Answer {
-    /// Whether the answer says its body is JSON.
-    fn is_json(&self) -> bool {
-        let Some(content_type) = &self.content_type else {
-            return false;
-        };
-        let media_type = content_type
-            .split(';')
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .to_ascii_lowercase();
-        media_type == "application/json" || media_type.ends_with("+json")
-    }
 }

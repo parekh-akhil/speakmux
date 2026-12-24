@@ -312,8 +312,9 @@ data: {"type":"speech.audio.done","usage":{"input_tokens":7,"output_tokens":50,"
   file. `usage` is `null` when the provider counts no tokens.
 - **What streams.** `X-Speakmux-Streamed` says how the audio comes. `provider`: the provider sends it
   while it makes it. `pieces`: the provider gives finished audio, so a short text comes at once when it
-  is ready, and a text over the target's limit comes one piece after the other. Today every provider
-  gives `pieces`; [PROVIDERS.md](../PROVIDERS.md) has the state of `stream` for each.
+  is ready, and a text over the target's limit comes one piece after the other. Deepgram gives `provider`
+  in every format, Gemini in both of its formats, and Gnani in all but Opus. The rest give `pieces`.
+  [PROVIDERS.md](../PROVIDERS.md) has the state of `stream` for each.
 - **Fallback** works until the first sound. After it the answer stays with its provider, since another
   would start the text again in another voice.
 - **When the provider fails part-way**, the speech ends there. As `audio`, the connection closes without

@@ -6,6 +6,7 @@
 mod answers;
 mod cases;
 mod errors;
+mod stream;
 mod stt;
 mod tts;
 mod voices;

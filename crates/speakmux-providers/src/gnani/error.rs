@@ -81,6 +81,30 @@ pub(super) fn from_status(
     }
 }
 
+/// The error of an `error` event, which comes in an answer that has begun
+/// and so has no status of its own.
+///
+/// Gnani's page does not show the event's data, so it is read as an error
+/// body in any of the six shapes; the kind is that of the `status_code` it
+/// names, and `Upstream` when it names none.
+pub(super) fn from_event(data: &[u8], credential: &str) -> ProviderError {
+    let read = read(data).unwrap_or(Read {
+        code: None,
+        message: None,
+    });
+    let parsed: Value = serde_json::from_slice(data).unwrap_or_default();
+    let status = ["/status_code", "/detail/status_code", "/error/status_code"]
+        .into_iter()
+        .find_map(|place| parsed.pointer(place)?.as_u64())
+        .and_then(|status| u16::try_from(status).ok())
+        .unwrap_or_default();
+    let message = read.message.map_or_else(
+        || "the provider reported an error while it spoke".to_owned(),
+        |message| redact(&message, credential),
+    );
+    ProviderError::new(kind_of(status, read.code.as_deref()), message)
+}
+
 /// What an error body says: its code and its message, each when it has one.
 struct Read {
     code: Option<String>,

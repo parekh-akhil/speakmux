@@ -10,13 +10,15 @@ use std::ops::RangeInclusive;
 use async_trait::async_trait;
 use serde::Serialize;
 use speakmux_core::speech::{
-    AudioFormat, BilledCost, ErrorKind, ProviderError, Refusal, Speech, TtsField, TtsProvider,
-    TtsRequest, Voice,
+    AudioFormat, BilledCost, ErrorKind, ProviderError, Refusal, Speech, SpeechStream, TtsField,
+    TtsProvider, TtsRequest, Voice,
 };
 use url::Url;
 
 use super::error::invalid_response;
-use super::{Answer, Deepgram, voices};
+use super::{Answer, Deepgram, request_id, voices};
+use crate::spoken::{BodyAudio, invalid};
+use crate::upstream;
 
 /// The rates, in Hz, at which Deepgram returns `linear16`, the encoding of
 /// PCM.
@@ -64,28 +66,41 @@ impl TtsProvider for Deepgram {
     /// empty, when WAV was asked for and the audio is not a WAV file, and
     /// when PCM was asked for and the audio is a WAV file.
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
-        voices::check(&request.model, &request.voice)?;
-        let encoding = encoding(request.format)?;
-        let speed = speed(request.speed)?;
-        let url = speak_url(&self.speak, &request, &encoding, speed);
-        let body = SpeakBody {
-            text: &request.input,
-        };
-        let answer = self.send(self.context.http.post(url).json(&body)).await?;
+        let answer = self.send(self.speaking(&request)?).await?;
         check_audio(&answer, request.format)?;
-        let ignored = [
-            (TtsField::Instructions, request.instructions.is_some()),
-            (TtsField::Language, request.language.is_some()),
-        ]
-        .into_iter()
-        .filter_map(|(field, ignored)| ignored.then_some(field))
-        .collect();
         Ok(Speech {
             audio: answer.body,
             format: request.format,
-            ignored,
+            ignored: ignored(&request),
             tokens: None,
             provider_requests: answer.request_id.into_iter().collect(),
+        })
+    }
+
+    /// Synthesizes speech and gives the audio as it arrives, in every format
+    /// of [`synthesize`](Self::synthesize): Deepgram sends the body of the
+    /// same request while it makes it, so the request is the same too. The
+    /// two lengths in the header of its WAV files are placeholders.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`synthesize`](Self::synthesize) that are known when the
+    /// headers of the answer arrive. The audio gives `Transport` when the
+    /// connection ends before the body does, and `InvalidResponse` when PCM
+    /// was asked for and a WAV file comes.
+    async fn stream(&self, request: TtsRequest) -> Result<SpeechStream, ProviderError> {
+        let answer = self.open(self.speaking(&request)?).await?;
+        if upstream::says_json(answer.headers()) {
+            return Err(invalid(
+                "the provider answered a speech request with JSON, not audio",
+            ));
+        }
+        Ok(SpeechStream {
+            format: request.format,
+            ignored: ignored(&request),
+            provider_requests: request_id(&answer).into_iter().collect(),
+            as_made: true,
+            audio: Box::new(BodyAudio::new(answer, request.format)),
         })
     }
 
@@ -105,6 +120,35 @@ impl TtsProvider for Deepgram {
     async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {
         Some(Deepgram::billed_cost(self, request).await)
     }
+}
+
+impl Deepgram {
+    /// The call that speaks `request`, without the key.
+    ///
+    /// # Errors
+    ///
+    /// The refusals of [`synthesize`](TtsProvider::synthesize).
+    fn speaking(&self, request: &TtsRequest) -> Result<reqwest::RequestBuilder, ProviderError> {
+        voices::check(&request.model, &request.voice)?;
+        let encoding = encoding(request.format)?;
+        let speed = speed(request.speed)?;
+        let url = speak_url(&self.speak, request, &encoding, speed);
+        let body = SpeakBody {
+            text: &request.input,
+        };
+        Ok(self.context.http.post(url).json(&body))
+    }
+}
+
+/// The fields `request` sets that Deepgram has no field for.
+fn ignored(request: &TtsRequest) -> Vec<TtsField> {
+    [
+        (TtsField::Instructions, request.instructions.is_some()),
+        (TtsField::Language, request.language.is_some()),
+    ]
+    .into_iter()
+    .filter_map(|(field, ignored)| ignored.then_some(field))
+    .collect()
 }
 
 /// The address of a synthesis of `request`: `speak` with the model, the
@@ -199,7 +243,7 @@ fn speed(requested: Option<f32>) -> Result<Option<f32>, ProviderError> {
 /// JSON or empty, when `format` is WAV and the audio does not start as a
 /// WAV file, and when `format` is PCM and the audio does.
 fn check_audio(answer: &Answer, format: AudioFormat) -> Result<(), ProviderError> {
-    let problem = if answer.is_json() {
+    let problem = if answer.json {
         Some("the provider answered a speech request with JSON, not audio")
     } else if answer.body.is_empty() {
         Some("the provider answered a speech request with no audio")

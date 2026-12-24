@@ -16,8 +16,9 @@ restart.
 
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
-  off never looks complete. `X-Speakmux-Streamed` says how the audio comes. No adapter passes audio on
-  while its provider makes it yet, so a short text comes when it is finished and a long one piece by
+  off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,
+  Gemini and Gnani send it while they make it, from Gnani all but Opus; the live run of that is still
+  to come. From the other providers a short text comes when it is finished and a long one piece by
   piece. `[streaming]` has the switch and the longest silence. An app that already sent
   `stream_format: "audio"` now gets a stream without a `Content-Length`.
 - The usage log keeps how an answer was streamed and the time to its first sound (`streamed` and

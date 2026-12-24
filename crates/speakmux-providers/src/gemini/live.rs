@@ -31,7 +31,9 @@ use std::panic;
 use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
-use speakmux_core::speech::{Credential, ProviderContext, SttProvider, TtsProvider, http_client};
+use speakmux_core::speech::{
+    AudioFormat, Credential, ProviderContext, SttProvider, TtsProvider, http_client,
+};
 use speakmux_core::testkit::{
     CaptureServer, Recording, SttCase, TtsCase, capture, checks, load, save, test_context,
 };
@@ -39,10 +41,11 @@ use url::Url;
 
 use super::scrub::fit_to_save;
 use super::tests::{
-    clips, documented_quota, long_case, names_case, recordings, short_case, speech_case,
-    speech_cases,
+    LITE_SPEECH_MODEL, SPEECH_MODEL, clips, documented_quota, long_case, names_case, recordings,
+    short_case, speech_case, speech_cases,
 };
 use super::{BASE_URL, Gemini, provider_at};
+use crate::live_stream::speech_comes_in_pieces;
 
 /// The environment variable that holds the Gemini API key.
 const KEY_VARIABLE: &str = "GEMINI_API_KEY";
@@ -87,6 +90,13 @@ impl Live {
             server: capture(Url::parse(BASE_URL).unwrap()).await,
             credential: Credential::new(key.into()),
         }
+    }
+
+    /// The adapter without the capture server, which gives an answer only
+    /// once it is whole.
+    fn direct(&self) -> Gemini {
+        let context = ProviderContext::new(http_client().unwrap(), self.credential.clone());
+        super::provider(context).unwrap()
     }
 
     fn provider(&self) -> Gemini {
@@ -217,6 +227,33 @@ async fn live_tts_format_pcm() {
     for (case, dir) in speech_cases() {
         checks::tts_format_pcm(&live.provider(), &case).await;
         live.keep(&dir, "tts_format_pcm");
+    }
+}
+
+/// The test of `stream` through the capture server, for the recording, and
+/// a longer text without it, to see the audio come in pieces, on both
+/// models and in both formats.
+#[tokio::test]
+#[ignore = "calls the Gemini API"]
+async fn live_tts_stream() {
+    let live = Live::start().await;
+    for (case, dir) in speech_cases() {
+        checks::tts_stream(&live.provider(), &case).await;
+        live.keep(&dir, "tts_stream");
+    }
+    for model in [SPEECH_MODEL, LITE_SPEECH_MODEL] {
+        let case = TtsCase {
+            model: model.to_owned(),
+            ..speech_case()
+        };
+        for format in [
+            AudioFormat::Wav,
+            AudioFormat::Pcm16 {
+                sample_rate: 16_000,
+            },
+        ] {
+            speech_comes_in_pieces(&live.direct(), &case, format).await;
+        }
     }
 }
 

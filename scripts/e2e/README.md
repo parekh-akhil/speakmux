@@ -138,6 +138,32 @@ rejected key. `gpt-transcribe` has no free tier, so the key's account needs a
 paid balance; the 5 with your key cost under one cent at the price of
 [the page about OpenAI](../../docs/providers/openai.md).
 
+## Streamed speech
+
+With `--stream` the script checks [streamed speech](../../docs/api.md#streamed-speech)
+in place of the checks above, with the same configurations, for every provider
+but OpenAI. The checks are in `checks_stream.py`:
+
+- a short and a longer text as WAV, sent as they are made; the first sound of
+  the longer one must come well before its last;
+- a short text as events, up to `speech.audio.done`;
+- a client that leaves after the first sound, which **Activity** shows as left
+  by the client;
+- a short text in every other format that streams;
+- for Deepgram and Gnani, a text over the limit of one request, spoken in two
+  calls as one WAV file.
+
+Each answer must say how it comes in `X-Speakmux-Streamed`: `provider` for
+Deepgram, Gemini and Gnani, `pieces` for Groq. The script prints when the first
+and the last sound came.
+
+| `--provider` | Checks | Characters spoken | About |
+| --- | --- | --- | --- |
+| `groq` | 4 | 1,118 | The free tier |
+| `deepgram` | 9 | 3,798 | $0.11 |
+| `gemini` | 5 | 1,418, 95 seconds of audio | $0.02, or the free tier |
+| `gnani` | 7 | 3,642 | ₹7 |
+
 ## Notes on the SDK
 
 The SDK has no `language` field for speech: the Groq run sends it with
@@ -206,6 +232,9 @@ python scripts/e2e/openai_sdk.py --provider gemini
 python scripts/e2e/openai_sdk.py --provider gnani --pause 1.2
 python scripts/e2e/openai_sdk.py --provider openai
 ```
+
+Add `--stream` for the checks of streamed speech, for example
+`python scripts/e2e/openai_sdk.py --provider deepgram --stream`.
 
 The script first checks that the server at the base URL is speakmux, and stops
 if it is not. `--pause SECONDS` waits that long before each check. Stop the

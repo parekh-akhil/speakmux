@@ -9,20 +9,19 @@ use std::ops::RangeInclusive;
 use async_trait::async_trait;
 use serde::Serialize;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, TtsField, TtsProvider, TtsRequest,
-    Voice,
+    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, SpeechStream, TtsField, TtsProvider,
+    TtsRequest, Voice,
 };
 
 use super::error::invalid_response;
+use super::spoken::Chunks;
 use super::voices::{self, TIMBRE_2_5};
 use super::{Answer, Gnani, language_code};
+use crate::spoken::{EventAudio, WAV_RATE, invalid};
+use crate::upstream;
 
 /// The rates, in Hz, at which Gnani returns audio.
 const RATES: [u32; 6] = [8_000, 16_000, 22_050, 24_000, 44_100, 48_000];
-
-/// The rate WAV is asked for at, as Deepgram and Gemini give it; Gnani's
-/// own default, 48000 Hz, makes files twice as large.
-const WAV_RATE: u32 = 24_000;
 
 /// The speeds `timbre-v3.0` takes; Gnani names 0.8, 1.0 and 1.2 as the
 /// supported ones.
@@ -69,7 +68,8 @@ impl TtsProvider for Gnani {
     /// as Gnani names it (a bare code gets the region `IN`), and `auto` when there is none,
     /// so Gnani finds it from the script), `speed` when the request sets one
     /// other than 1.0, and `audio_config`: mono, 16-bit, with WAV as
-    /// `linear_pcm` in `wav` at 24000 Hz, PCM as `pcm_s16le` in `raw` at the
+    /// `linear_pcm` in `wav` at 24000 Hz, as Deepgram and Gemini give it (Gnani's
+    /// own default, 48000 Hz, makes files twice as large), PCM as `pcm_s16le` in `raw` at the
     /// rate asked for, MP3 in `mp3` at 128 kbit/s and 24000 Hz, and Opus as
     /// `oggopus` in `ogg` at 48000 Hz. Gnani has no field for instructions,
     /// so they are not sent and the speech lists them as ignored.
@@ -89,36 +89,61 @@ impl TtsProvider for Gnani {
     /// empty, when WAV was asked for and the audio is not a WAV file, and
     /// when PCM was asked for and the audio is a WAV file.
     async fn synthesize(&self, request: TtsRequest) -> Result<Speech, ProviderError> {
-        voices::check(&request.model, &request.voice)?;
-        let audio_config = audio_config(request.format)?;
-        let speed = speed(&request.model, request.speed)?;
-        let body = SpeakBody {
-            text: &request.input,
-            model: &request.model,
-            voice: &request.voice,
-            language: request
-                .language
-                .as_deref()
-                .and_then(language_code)
-                .unwrap_or_else(|| FIND_THE_LANGUAGE.to_owned()),
-            speed,
-            audio_config,
-        };
+        let body = body_of(&request, request.format)?;
         let post = self.context.http.post(self.speak.clone()).json(&body);
         let answer = self.send(post).await?;
         check_audio(&answer, request.format)?;
-        let ignored = request
-            .instructions
-            .is_some()
-            .then_some(TtsField::Instructions)
-            .into_iter()
-            .collect();
         Ok(Speech {
             provider_requests: Vec::new(),
             audio: answer.body,
             format: request.format,
-            ignored,
+            ignored: ignored(&request),
             tokens: None,
+        })
+    }
+
+    /// Synthesizes speech and gives the audio as it is made, for WAV, PCM
+    /// and MP3: the body of [`synthesize`](Self::synthesize) goes to
+    /// `/api/v1/tts/sse`, whose events hold the audio. For WAV the raw PCM is
+    /// asked for, at 24000 Hz, and the header is written here. Gnani sends
+    /// Opus only when all of it is made, so Opus is a whole answer.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`synthesize`](Self::synthesize) that are known when the
+    /// headers of the answer arrive. The audio gives the error of an `error`
+    /// event, `Transport` when the answer ends without `complete`, and
+    /// `InvalidResponse` when an event cannot be read, when there is no
+    /// audio, and when a WAV file comes in place of raw PCM.
+    async fn stream(&self, request: TtsRequest) -> Result<SpeechStream, ProviderError> {
+        let asked = match request.format {
+            AudioFormat::Opus => return self.synthesize(request).await.map(SpeechStream::from),
+            AudioFormat::Wav => AudioFormat::Pcm16 {
+                sample_rate: WAV_RATE,
+            },
+            other => other,
+        };
+        let body = body_of(&request, asked)?;
+        let post = self
+            .context
+            .http
+            .post(self.speak_events.clone())
+            .json(&body);
+        let answer = self.open(post).await?;
+        if upstream::says_json(answer.headers()) {
+            return Err(invalid(
+                "the provider answered a speech request with JSON, not audio",
+            ));
+        }
+        let reader = Chunks {
+            credential: self.context.credential.clone(),
+        };
+        Ok(SpeechStream {
+            format: request.format,
+            ignored: ignored(&request),
+            provider_requests: Vec::new(),
+            as_made: true,
+            audio: Box::new(EventAudio::new(answer, reader, request.format)),
         })
     }
 
@@ -133,6 +158,36 @@ impl TtsProvider for Gnani {
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {
         Ok(voices::of(model))
     }
+}
+
+/// The JSON body that asks for `request` spoken in `format`.
+///
+/// # Errors
+///
+/// The refusals of [`synthesize`](TtsProvider::synthesize).
+fn body_of(request: &TtsRequest, format: AudioFormat) -> Result<SpeakBody<'_>, ProviderError> {
+    voices::check(&request.model, &request.voice)?;
+    Ok(SpeakBody {
+        audio_config: audio_config(format)?,
+        speed: speed(&request.model, request.speed)?,
+        text: &request.input,
+        model: &request.model,
+        voice: &request.voice,
+        language: request
+            .language
+            .as_deref()
+            .and_then(language_code)
+            .unwrap_or_else(|| FIND_THE_LANGUAGE.to_owned()),
+    })
+}
+
+/// The fields `request` sets that Gnani has no field for.
+fn ignored(request: &TtsRequest) -> Vec<TtsField> {
+    let instructions = request.instructions.is_some();
+    instructions
+        .then_some(TtsField::Instructions)
+        .into_iter()
+        .collect()
 }
 
 /// What to ask Gnani for to get audio in `format`.
@@ -215,7 +270,7 @@ fn speed(model: &str, requested: Option<f32>) -> Result<Option<f32>, ProviderErr
 /// JSON or empty, when `format` is WAV and the audio does not start as a
 /// WAV file, and when `format` is PCM and the audio does.
 fn check_audio(answer: &Answer, format: AudioFormat) -> Result<(), ProviderError> {
-    let problem = if answer.is_json() {
+    let problem = if answer.json {
         Some("the provider answered a speech request with JSON, not audio")
     } else if answer.body.is_empty() {
         Some("the provider answered a speech request with no audio")
