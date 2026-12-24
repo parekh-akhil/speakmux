@@ -27,6 +27,10 @@ pub fn lingers() -> bool {
 /// Writes the unit of `service` and starts it.
 pub fn start(service: &Service, grace: u64) -> Result<(), String> {
     prepare(service, grace)?;
+    // A gateway that has just stopped gives its lock back a moment before its
+    // process is gone. Until then its unit is active, and starting an active
+    // unit does nothing. This waits for the end.
+    settle(service);
     // A unit that crashed too often is refused until it is reset; one that
     // did not has nothing to reset, which is an error to systemctl.
     let _ = run("systemctl", &["--user", "reset-failed", &unit(service)]);
