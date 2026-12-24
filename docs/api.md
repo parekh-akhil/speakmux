@@ -65,6 +65,7 @@ Turns a clip into text. The body is `multipart/form-data`.
 | `prompt` | No | Not sent | Text that guides the transcription. Passed to the provider |
 | `response_format` | No | `json` | `json`, `text` or `verbose_json` |
 | `timestamp_granularities[]` | No | `segment`, with `verbose_json` | `word`, `segment` or both, each as a field of its own. Only with `verbose_json` |
+| `stream` | No | `false` | `true` for the text [as it is found](#the-text-as-it-is-found). Not with `verbose_json` |
 | `temperature` | No | | Accepted and ignored. It is not passed on |
 
 - The audio format is read from the file name's extension, in upper or lower case: `wav`, `mp3`,
@@ -167,6 +168,32 @@ shortened:
 - `language` is what the provider wrote. A full name is put in lower case, as OpenAI writes it:
   `English` becomes `english`. A code, such as `en` or `pt-BR`, is passed on as it is. So two providers
   can name one language in two ways.
+
+### The text as it is found
+
+With `stream=true` the answer is `text/event-stream`, in the shape of the OpenAI API. Each event is a line
+`data: ` with a JSON object:
+
+```text
+data: {"type":"transcript.text.delta","delta":"What is the weather"}
+
+data: {"type":"transcript.text.delta","delta":" in Mumbai today?"}
+
+data: {"type":"transcript.text.done","text":"What is the weather in Mumbai today?"}
+```
+
+- **`transcript.text.done`** has all of the text, the one to keep, and `usage` when the provider counts
+  tokens.
+- **What streams.** `X-Speakmux-Streamed` is `provider` when the provider sends the text while it finds
+  it, as OpenAI's `gpt-transcribe` does, and `pieces` when it answers only at the end. The whole text is
+  then one `delta`, so an app that asks for events gets events from every provider, but no sooner.
+- **Fallback** works until the first words. From then on the answer stays with its provider. One that fails
+  part-way, or sends nothing for `idle_timeout_ms`, ends the events with one of type `error`, whose `error`
+  is the object of [every other error](#errors). No `transcript.text.done` follows it.
+- With `[streaming]` off, `stream=true` gets 400 `invalid_request`.
+
+The clip must be finished before it is sent. For words while someone speaks there is
+[`GET /v1/realtime`](#get-v1realtime).
 
 ## `POST /v1/audio/speech`
 
@@ -379,7 +406,7 @@ Every message is the text of one JSON object with a `type`. The first one sets t
 | `transcription.language` | None | A language code. `languages` with one entry means the same. Name it when you know it: a live session of Deepgram without one uses its model for ten languages, which costs more and has no Gujarati, and `prisma-v2.5` of Gnani needs one |
 | `transcription.prompt`, `transcription.keywords` | None | Words to expect; the list is added to the prompt, with commas |
 | `format.rate` | `24000` | `8000`, `16000`, `24000` or `48000`. The audio is `audio/pcm`: mono, signed 16 bits, little-endian |
-| `turn_detection` | `server_vad` with 500 ms | `server_vad` ends a phrase after `silence_duration_ms` of silence, from 1 to 10000. An explicit `null` leaves that to the app |
+| `turn_detection` | `server_vad` with 500 ms | `server_vad` ends a phrase after `silence_duration_ms` of silence, from 1 to 10000. An explicit `null` leaves that to the app. OpenAI's `gpt-live-transcribe` finds no silences: it refuses `server_vad`, and without the field `session.updated` says `null` |
 
 A field that is not in the table is skipped. The settings of an open session cannot be changed.
 
@@ -408,7 +435,8 @@ The events of one phrase share an `item_id`. An error about a message leaves the
 - **Fallback** works until a provider has opened its session. Audio sent meanwhile is held, up to five
   seconds of it. From then on the session stays with its provider, and a target without live sessions is
   passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
-  and `prisma-v3.0` and `prisma-v2.5` of Gnani. Their live tests passed on 2026-12-24;
+  and `prisma-v3.0` and `prisma-v2.5` of Gnani, whose live tests passed on 2026-12-24, and for
+  `gpt-live-transcribe` of OpenAI, which has not been tried with OpenAI itself yet;
   `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
 - **A silent provider.** When someone has been speaking and the provider answers nothing for
   `idle_timeout_ms`, the session ends with an `error`.
@@ -578,7 +606,7 @@ bare 431. Such an answer has no body and none of these headers, and is not in th
 | `X-Speakmux-Provider` | An answer from a provider | The provider entry that answered |
 | `X-Speakmux-Model` | An answer from a provider | Its model |
 | `X-Speakmux-Latency-Ms` | An answer from a provider | How long the call that answered took, in milliseconds. For text in pieces, the sum of the pieces. For streamed speech, the time to the first sound |
-| `X-Speakmux-Streamed` | Streamed speech | `provider` when the provider sends the audio while it makes it, `pieces` when it gives finished audio |
+| `X-Speakmux-Streamed` | Streamed speech, and the text of a clip as events | `provider` when the provider sends the audio while it makes it, `pieces` when it gives finished audio |
 | `X-Speakmux-Language` | Every answer, also an error, to a request whose chain was chosen and whose language is known | The language of the request: as you sent it, or as the configuration writes the one that was found or is the default. Absent when the `language` you sent does not have the form of a language code |
 | `X-Speakmux-Ignored` | Speech | The fields of the request that the provider could not use and was not sent, separated by commas: `instructions`, then `language`. `language` is named only when you sent it. Absent when there are none |
 | `Retry-After` | 429 and 503 | The seconds until a key that is out of quota is tried again. Absent when the gateway does not know |
@@ -896,8 +924,6 @@ This was checked with version 3.69.1 of the SDK.
 
 ## What is not supported
 
-- **Streaming the transcript of a finished clip.** It comes as one answer, and `stream` in a transcription
-  request is ignored. For words while someone speaks there is [`GET /v1/realtime`](#get-v1realtime).
 - **Realtime conversations.** `/v1/realtime` transcribes and does nothing else.
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.

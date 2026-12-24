@@ -30,7 +30,8 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use speakmux_core::speech::{
-    Credential, ErrorKind, ProviderContext, SttDetail, SttProvider, SttRequest, http_client,
+    Credential, ErrorKind, ProviderContext, SttDetail, SttProvider, SttRequest, TranscriptPart,
+    http_client,
 };
 use speakmux_core::testkit::{
     CaptureServer, Recording, SttCase, capture, checks, load, save, test_context,
@@ -199,6 +200,40 @@ async fn live_stt_live() {
 #[ignore = "calls OpenAI"]
 async fn live_stt_live_hindi() {
     transcribed_live(&spoken_hindi_case(), &hindi_recordings()).await;
+}
+
+/// The text of a clip comes in pieces that make up the whole of it. Nothing
+/// is saved; when the pieces came is printed, without the words.
+#[tokio::test]
+#[ignore = "calls OpenAI"]
+async fn live_text_as_it_is_found() {
+    let live = Live::start().await;
+    let context = ProviderContext::new(http_client().unwrap(), live.credential.clone());
+    // Not through the capture server, which waits for the whole answer.
+    let provider = provider_at(Url::parse(BASE_URL).unwrap(), context);
+    let began = std::time::Instant::now();
+    let mut stream = provider
+        .transcribe_stream(short_case().request())
+        .await
+        .unwrap();
+    assert!(stream.as_made);
+    let mut pieces = String::new();
+    let whole = loop {
+        match stream.source.next().await.unwrap() {
+            TranscriptPart::Text(text) => {
+                println!(
+                    "{} characters after {:?}",
+                    text.chars().count(),
+                    began.elapsed()
+                );
+                pieces.push_str(&text);
+            }
+            TranscriptPart::Complete(transcript) => break transcript,
+        }
+    };
+    println!("complete after {:?}", began.elapsed());
+    assert!(!whole.text.trim().is_empty());
+    assert_eq!(pieces.trim(), whole.text.trim());
 }
 
 /// A request for timings is refused before anything is sent, and nothing

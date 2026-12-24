@@ -12,7 +12,7 @@
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ | 🟡 | 🟡 |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | 🟡 | ➖ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ | ➖ | ➖ |
-| [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | 🟡 | 🟡 |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ➖ |
 
 ## Text-to-speech
@@ -54,6 +54,7 @@
 - groq · tts · canopylabs/orpheus-v1-english
 - groq · tts · canopylabs/orpheus-arabic-saudi
 - openai · stt · gpt-transcribe
+- openai · stt · gpt-live-transcribe (untested)
 - openai_compatible · stt · configured-by-user (untested)
 - openai_compatible · tts · configured-by-user (untested)
 
@@ -122,8 +123,8 @@
 - openai · common.passthrough: Built in the gateway, in a later milestone.
 - openai · common.quota_detection: The recorded check passes. Its recording is built from the error shape of OpenAI's reference, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent.
 - openai · stt.confidence: gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned.
-- openai · stt.live: gpt-live-transcribe over OpenAI's Realtime API, in part 7 of the streaming plan (docs/plans/2026-12-23-m6d-streaming.md).
-- openai · stt.live_partials: Comes with live.
+- openai · stt.live: gpt-live-transcribe in a transcription session of OpenAI's Realtime API, a WebSocket at /v1/realtime?intent=transcription, with PCM at 24000 Hz; audio at another rate is brought to it. The model finds no pauses, so only the client ends a phrase: a session that asks for pauses by name is refused, and a chain moves on. Checked against a stand-in written from OpenAI's reference; no live run yet.
+- openai · stt.live_partials: The delta events of a phrase, joined: its words so far. They are given as words that may still change, because OpenAI calls only the text of the completed event final. Checked with live.
 - openai · stt.max_clip: OpenAI takes a file of at most 25 MB and states no longest clip; the gateway refuses a clip over max_bytes before anything is sent. No conformance test yet.
 - openai · stt.verbose: gpt-transcribe returns response_format json only, with no segments, so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - openai · stt.word_timestamps: OpenAI's reference says timestamp_granularities[] is for whisper-1 only, which shuts down on 2027-02-26, so a request for word timings is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.

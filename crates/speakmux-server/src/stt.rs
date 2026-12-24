@@ -54,7 +54,7 @@
 //! `error`. While `[streaming]` is off, `stream` is refused.
 //!
 //! Every answer, success or error, carries the routing headers
-//! ([`headers`](crate::headers)). Every error answer is in the OpenAI
+//! ([`headers`]). Every error answer is in the OpenAI
 //! shape, with a fixed message ([`error`](crate::error)). A request whose
 //! form or model is wrong gets its error before any provider is called.
 

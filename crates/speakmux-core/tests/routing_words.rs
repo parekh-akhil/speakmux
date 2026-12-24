@@ -52,7 +52,7 @@ fn whole(text: &str) -> Transcript {
 struct Quick(Mutex<VecDeque<Vec<Does>>>);
 
 impl Quick {
-    fn new(calls: impl IntoIterator<Item = Vec<Does>>) -> Arc<dyn SttProvider> {
+    fn answering(calls: impl IntoIterator<Item = Vec<Does>>) -> Arc<dyn SttProvider> {
         Arc::new(Self(Mutex::new(calls.into_iter().collect())))
     }
 }
@@ -159,7 +159,7 @@ fn cooling(chain: &Chain) -> bool {
 
 #[tokio::test(start_paused = true)]
 async fn the_text_is_given_as_it_is_found() {
-    let chain = chain(vec![Quick::new([vec![
+    let chain = chain(vec![Quick::answering([vec![
         Does::Waits(300),
         Does::Says(""),
         Does::Says("It will"),
@@ -200,7 +200,7 @@ async fn a_provider_that_answers_whole_gives_one_piece() {
 async fn silence_is_a_transcript_without_words() {
     for silent in [
         Arc::new(Whole("")) as Arc<dyn SttProvider>,
-        Quick::new([vec![Does::Ends("")]]),
+        Quick::answering([vec![Does::Ends("")]]),
     ] {
         let chain = chain(vec![silent]);
         let mut routed = open(&chain).await.unwrap();
@@ -211,7 +211,7 @@ async fn silence_is_a_transcript_without_words() {
 
 #[tokio::test(start_paused = true)]
 async fn a_failure_before_the_first_words_falls_back() {
-    let broken = Quick::new([vec![Does::Fails(ErrorKind::Auth)]]);
+    let broken = Quick::answering([vec![Does::Fails(ErrorKind::Auth)]]);
     let chain = chain(vec![broken, Arc::new(Whole("hello"))]);
 
     let mut routed = open(&chain).await.unwrap();
@@ -230,7 +230,10 @@ async fn a_failure_before_the_first_words_falls_back() {
 #[tokio::test(start_paused = true)]
 async fn a_break_after_the_first_words_ends_the_transcript() {
     let breaks = vec![Does::Says("It"), Does::Fails(ErrorKind::Quota)];
-    let chain = chain(vec![Quick::new([breaks]), Arc::new(Whole("other words"))]);
+    let chain = chain(vec![
+        Quick::answering([breaks]),
+        Arc::new(Whole("other words")),
+    ]);
 
     let mut routed = open(&chain).await.unwrap();
     let said = rest(&mut routed.value).await;
@@ -246,7 +249,7 @@ async fn a_break_after_the_first_words_ends_the_transcript() {
 #[tokio::test(start_paused = true)]
 async fn a_provider_that_goes_silent_is_given_up() {
     let silent = vec![Does::Says("It"), Does::Waits(600_000)];
-    let chain = chain(vec![Quick::new([silent])]);
+    let chain = chain(vec![Quick::answering([silent])]);
     let mut routed = open(&chain).await.unwrap();
     let began = Instant::now();
 
@@ -259,7 +262,7 @@ async fn a_provider_that_goes_silent_is_given_up() {
 
 #[tokio::test(start_paused = true)]
 async fn a_reader_that_leaves_says_nothing_against_the_provider() {
-    let chain = chain(vec![Quick::new([vec![
+    let chain = chain(vec![Quick::answering([vec![
         Does::Says("It"),
         Does::Says(" will"),
     ]])]);

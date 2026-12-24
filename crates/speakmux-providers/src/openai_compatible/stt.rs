@@ -109,7 +109,7 @@ impl SttProvider for OpenAiCompatible {
         self.options.realtime
     }
 
-    /// Opens a live session ([`session`](super::session)), when the vendor
+    /// Opens a live session, when the vendor
     /// has them.
     async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
         self.open_session(request).await
@@ -160,7 +160,7 @@ impl SttProvider for OpenAiCompatible {
     }
 
     /// Transcribes one clip, and gives the text as it is found from a vendor
-    /// that does ([`stt_stream`](super::stt_stream)). A request for timings
+    /// that does. A request for timings
     /// is answered whole: the events have no place for them.
     ///
     /// # Errors
