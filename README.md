@@ -20,97 +20,94 @@ changing configuration, not code.
 
 ## Quick start
 
-You need [Rust](https://rustup.rs) and a [Groq API key](https://console.groq.com/keys). For speech,
-[accept the terms](docs/providers/groq.md#accept-the-model-terms-first) of the Orpheus model in
-Groq's console first. The commands are for a POSIX shell, such as `bash`, which comes with Git for
-Windows too.
+You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 or newer for the web page, and a key
+of one provider, such as [Groq](https://console.groq.com/keys). For speech with Groq,
+[accept the terms](docs/providers/groq.md#accept-the-model-terms-first) of the Orpheus model in Groq's
+console first.
 
-1. Get the source:
+1. Get the source and install `speakmux`:
 
    ```sh
    git clone https://github.com/parekh-akhil/speakmux.git
    cd speakmux
+   cargo xtask web
+   cargo install --path crates/speakmux --locked
    ```
 
-2. Save this as `config.toml` in that folder. It holds no key, only the names of two environment
-   variables:
+   `cargo xtask web` builds the web page into the program. Without it everything else works.
 
-   ```toml
-   [server.auth]
-   keys = ["env:SPEAKMUX_GATEWAY_KEY"]
-
-   [providers.groq]
-   credentials = ["env:GROQ_API_KEY"]
-   ```
-
-3. Set the two variables. The first is a key you make up: clients send it to the gateway. The second
-   is your Groq key.
+2. Set it up, from any folder:
 
    ```sh
-   export SPEAKMUX_GATEWAY_KEY="a-long-random-text"
-   export GROQ_API_KEY="your-groq-key"
+   speakmux setup
    ```
 
-4. Check the file, then start the gateway:
+   It asks for a provider and its key, tests the key at no cost, makes the routes `default-stt` and
+   `default-tts` and a key for your app, and starts the gateway in the background. You can close the
+   terminal. It ends with the base URL, the models and your app's key.
 
-   ```sh
-   cargo run -p speakmux -- check-config --config config.toml
-   cargo run -p speakmux -- serve --config config.toml
+3. Use it from your project, with any OpenAI SDK:
+
+   ```python
+   from openai import OpenAI
+
+   client = OpenAI(base_url="http://127.0.0.1:8080/v1", api_key="smx_...")
+   speech = client.audio.speech.create(model="default-tts", voice="default", input="Hello from speakmux.")
+   speech.write_to_file("hello.wav")
+   print(client.audio.transcriptions.create(model="default-stt", file=open("hello.wav", "rb")).text)
    ```
 
-   The gateway logs `speakmux is listening` with its address. It listens on `127.0.0.1:8080`, which
-   only your own machine can reach. If another program uses port 8080, the gateway says that it could
-   not listen and stops. Then add this table to `config.toml`, with a free port, and use that port
-   in the next step:
-
-   ```text
-   [server]
-   listen = "127.0.0.1:8090"
-   ```
-
-5. In a second terminal, in the same folder and with `SPEAKMUX_GATEWAY_KEY` set to the same value,
-   turn a clip into text:
+   or with `curl`:
 
    ```sh
    curl http://127.0.0.1:8080/v1/audio/transcriptions \
-     -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
-     -F file=@testdata/audio/en-weather.wav \
-     -F model=groq/whisper-large-v3-turbo
+     -H "Authorization: Bearer smx_..." -F file=@hello.wav -F model=default-stt
    ```
 
-   and text into speech, saved as `speech.wav`:
+From then on:
 
-   ```sh
-   curl http://127.0.0.1:8080/v1/audio/speech \
-     -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"model": "groq/canopylabs/orpheus-v1-english", "voice": "troy", "input": "This is a test."}' \
-     --fail-with-body -o speech.wav
-   ```
+| Command | What it does |
+| --- | --- |
+| `speakmux status` | Says whether it runs, where, and whether anything is wrong |
+| `speakmux stop`, `start`, `restart` | Stops and starts it |
+| `speakmux web` | Opens the web page: **Speak** and **Listen** to try it, **Services** and **Routes** to change it, **Usage** for the cost |
+| `speakmux provider add` | Adds another provider. In a route it answers when the first one cannot |
+| `speakmux key create my-other-app` | Makes a key for another app |
+| `speakmux autostart on` | Starts it each time you sign in |
+| `speakmux help` | Lists every command; `help` works after each of them too |
 
-   If `curl` ends with an error, `speech.wav` holds the error as text, not audio.
+[docs/commands.md](docs/commands.md) describes them all, [docs/dashboard.md](docs/dashboard.md) the web page
+and [docs/api.md](docs/api.md) every endpoint.
 
-To try it in a browser instead, build the web page into the gateway once. This needs
-[Node.js](https://nodejs.org) 22 or newer:
+### In a terminal, or without installing
+
+Your settings are in `config.toml` in the folder `.speakmux` in your home folder. You can also write a file
+of your own and run the gateway in a terminal, as in a container. This one names two environment variables
+and holds no key:
+
+```toml
+[server.auth]
+keys = ["env:SPEAKMUX_GATEWAY_KEY"]
+
+[providers.groq]
+credentials = ["env:GROQ_API_KEY"]
+```
 
 ```sh
-cargo xtask web
+export SPEAKMUX_GATEWAY_KEY="a-long-random-text"
+export GROQ_API_KEY="your-groq-key"
+cargo run -p speakmux -- check-config --config config.toml
 cargo run -p speakmux -- serve --config config.toml
 ```
 
-The first time, `serve` prints a setup link. Open it on the same computer and choose an admin
-password; after that the page asks for that password. Then use **Speak** and **Listen**, add and
-change services, keys and routes on **Services** and **Routes**, and see anything wrong with the
-settings file on **Health check**. A change is saved to `config.toml` with its comments, used by the
-next request, and can be undone. Forgot the password? `speakmux admin reset-password --config config.toml` sets a new one.
-[docs/dashboard.md](docs/dashboard.md) shows every page and what it does.
+`serve` runs until Ctrl+C. A request may name any model of a provider, without a route:
 
-Stop the gateway with Ctrl+C. From another terminal, `speakmux status`, `speakmux stop` and `speakmux web`
-check it, stop it and open its page. Keep `config.toml` in `.speakmux` in your home folder and no command
-needs `--config`: see [docs/commands.md](docs/commands.md).
-
-An OpenAI SDK works too, with the base URL `http://127.0.0.1:8080/v1`
-and the gateway key: [docs/api.md](docs/api.md) has the examples and every endpoint.
+```sh
+curl http://127.0.0.1:8080/v1/audio/transcriptions \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -F file=@testdata/audio/en-weather.wav \
+  -F model=groq/whisper-large-v3-turbo
+```
 
 To try another model or provider when one fails, name the targets in a chain. A request then uses the
 name of the chain, here `default-stt`, as its model:

@@ -15,7 +15,7 @@ const KEYS: &str = "/access-keys";
 /// Makes a key for the app `name` and prints it, once.
 pub fn create(config: &Path, name: &str) -> ExitCode {
     run_command(async {
-        home::make(config)?;
+        home::make(config, home::PORT)?;
         let gateway = Gateway::open(config).await?;
         let secret = make(&gateway, name).await?;
         say(&format!(

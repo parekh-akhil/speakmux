@@ -435,6 +435,13 @@ Part 3:
   `[billing.openai]` could not be changed by the ones there were.
 - `provider add` for a provider that is there adds another key to it.
 
+Part 4:
+
+- `default-tts` gets a voice, which the plan had not thought of: a voice alias `default` with the first voice
+  of each model, because each provider has voices of its own and OpenAI's SDK always sends one.
+- The next free port is taken without a question, and named.
+- `setup --yes` was added for scripts, and leaves the password for later.
+
 ## Pages
 
 | Product | Pages |

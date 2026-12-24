@@ -89,7 +89,20 @@ impl Gateway {
     /// or the settings of one that does not are not such that it could.
     pub async fn open(config: &Path) -> Result<Self, String> {
         match seen_answering(config).await? {
-            Seen::Stopped(_) => Self::inside(config).await,
+            Seen::Stopped(_) => Self::inside(config, false).await,
+            Seen::Running(note) => Self::noted(config, note),
+        }
+    }
+
+    /// [`open`](Self::open), able to list voices: while no gateway runs, the
+    /// providers are asked for them, which takes a moment and costs nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open).
+    pub async fn open_with_voices(config: &Path) -> Result<Self, String> {
+        match seen_answering(config).await? {
+            Seen::Stopped(_) => Self::inside(config, true).await,
             Seen::Running(note) => Self::noted(config, note),
         }
     }
@@ -102,7 +115,7 @@ impl Gateway {
     }
 
     /// This process in place of a gateway that does not run.
-    async fn inside(config: &Path) -> Result<Self, String> {
+    async fn inside(config: &Path, voices: bool) -> Result<Self, String> {
         let shown = config.display().to_string();
         let lines = |problems: Vec<String>| problems.join("\n");
         let text = read(config, &shown).map_err(lines)?;
@@ -125,7 +138,7 @@ impl Gateway {
         let store = store::open(settings, config, &shown)?;
         let opened = Admin::open(store, settings.admin.allow_remote, Some(config.to_owned()))
             .map_err(|error| format!("{shown}: {error}"))?;
-        let inside = Inside::open(checked, opened.admin, Arc::new(ProcessEnv))
+        let inside = Inside::open(checked, opened.admin, Arc::new(ProcessEnv), voices)
             .await
             .map_err(|error| error.to_string())?;
         Ok(Self {

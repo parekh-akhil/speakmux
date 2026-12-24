@@ -29,8 +29,9 @@ pub struct Inside {
 
 impl Inside {
     /// The admin API of `admin` for `checked`, with `env` for the variables
-    /// it names. It asks no provider for its voices and logs no usage. Make
-    /// sure that no gateway runs with the same files meanwhile.
+    /// it names. It logs no usage, and asks the providers for their voices only
+    /// with `voices`. Make sure that no gateway runs with the same files
+    /// meanwhile.
     ///
     /// # Errors
     ///
@@ -40,6 +41,7 @@ impl Inside {
         checked: Checked,
         admin: Admin,
         env: Arc<dyn SecretSource + Send + Sync>,
+        voices: bool,
     ) -> Result<Self, ServeError> {
         let key = admin
             .take_commands(HERE)
@@ -49,7 +51,7 @@ impl Inside {
         let state = checked
             .with_admin(admin)
             .reloads_with(env)
-            .inside()
+            .inside(voices)
             .ready()
             .await?;
         Ok(Self {

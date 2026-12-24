@@ -1,6 +1,8 @@
 //! A home folder of speakmux for a test, and its commands run in it.
 #![allow(dead_code, clippy::unwrap_used, clippy::panic)]
 
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -119,5 +121,66 @@ impl Ran {
             stdout: String::from_utf8(output.stdout).unwrap(),
             stderr: String::from_utf8(output.stderr).unwrap(),
         }
+    }
+}
+
+/// A key that [`Provider`] knows.
+pub const GOOD: &str = "zq-good-key-1234";
+/// Another one.
+pub const OTHER: &str = "zq-other-key-5678";
+
+/// A server that lists one model to whoever sends a key it knows.
+pub struct Provider(String);
+
+impl Provider {
+    pub fn new() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let lines: Vec<String> = BufReader::new(&stream)
+                    .lines()
+                    .map_while(Result::ok)
+                    .take_while(|line| !line.is_empty())
+                    .collect();
+                let known = lines
+                    .iter()
+                    .any(|line| line.ends_with(GOOD) || line.ends_with(OTHER));
+                let (status, body) = if known {
+                    ("200 OK", r#"{"object":"list","data":[{"id":"zq-stt"}]}"#)
+                } else {
+                    ("401 Unauthorized", r#"{"error":{"message":"no"}}"#)
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: \
+                     {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        Self(format!("http://{address}/v1"))
+    }
+
+    /// Adds it as `local` with `key` on standard input.
+    pub fn add(&self, home: &Home, key: &str, more: &[&str]) -> Ran {
+        let mut args = vec!["provider", "add", "openai_compatible", "--name", "local"];
+        args.extend(["--base-url", self.0.as_str(), "--key-stdin"]);
+        args.extend(more);
+        let mut child = home
+            .command(&args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        writeln!(stdin, "  {key}  ").unwrap();
+        drop(stdin);
+        let ran = Ran::of(child.wait_with_output().unwrap());
+        assert!(!ran.stdout.contains(key), "{ran:?}");
+        assert!(!ran.stderr.contains(key), "{ran:?}");
+        ran
     }
 }

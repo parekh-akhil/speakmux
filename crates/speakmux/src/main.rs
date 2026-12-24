@@ -16,6 +16,7 @@ mod provider;
 mod report;
 mod running;
 mod serve;
+mod setup;
 mod start;
 mod status;
 mod stop;
@@ -32,9 +33,8 @@ use clap::{Args, Parser, Subcommand};
 #[command(
     name = "speakmux",
     version,
-    subcommand_required = true,
-    arg_required_else_help = true,
     after_help = "Examples:\n  \
+        speakmux setup            Set it up, step by step\n  \
         speakmux start            Run the gateway in the background\n  \
         speakmux status           See whether it runs, and where\n  \
         speakmux web              Open its web page\n  \
@@ -42,7 +42,7 @@ use clap::{Args, Parser, Subcommand};
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 /// Which settings file a command reads.
@@ -67,6 +67,48 @@ impl Settings {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Set speakmux up, step by step
+    ///
+    /// Asks for a provider and its key, makes the routes `default-stt` and
+    /// `default-tts`, makes a key for your app, lets you choose a password
+    /// for the web page, and starts the gateway. It ends with what your app
+    /// needs. Run it again whenever you like: it asks only for what is
+    /// missing and takes nothing away.
+    ///
+    /// `--yes` takes the suggested answers and asks nothing, for a script;
+    /// then name the provider and where its key comes from.
+    #[command(after_help = "Examples:\n  \
+        speakmux setup\n  \
+        speakmux setup --yes --provider groq --key-env GROQ_API_KEY --app my-app")]
+    #[command(display_order = 10)]
+    Setup {
+        /// The first provider to add, such as groq
+        #[arg(long, value_name = "PROVIDER")]
+        provider: Option<String>,
+        /// Read its key from standard input
+        #[arg(long, conflicts_with = "key_env", requires = "provider")]
+        key_stdin: bool,
+        /// Take its key from this environment variable
+        #[arg(long, value_name = "NAME", requires = "provider")]
+        key_env: Option<String>,
+        /// Save the key even when the test could not tell whether it works
+        #[arg(long, requires = "provider")]
+        untested: bool,
+        /// Make a key for the app of this name
+        #[arg(long, value_name = "NAME")]
+        app: Option<String>,
+        /// Start the gateway when you sign in
+        #[arg(long)]
+        autostart: bool,
+        /// Do not start the gateway now
+        #[arg(long)]
+        no_start: bool,
+        /// Take the suggested answers and ask nothing
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
     /// Check a configuration file and print what it will do
     ///
     /// When the file is valid, the provider entries, the chains and, for
@@ -93,6 +135,7 @@ enum Command {
     #[command(after_help = "Examples:\n  \
         speakmux check-config\n  \
         speakmux check-config --config config.toml")]
+    #[command(display_order = 51)]
     CheckConfig {
         #[command(flatten)]
         settings: Settings,
@@ -115,6 +158,7 @@ enum Command {
     #[command(after_help = "Examples:\n  \
         speakmux start\n  \
         speakmux start --config config.toml")]
+    #[command(display_order = 20)]
     Start {
         #[command(flatten)]
         settings: Settings,
@@ -127,6 +171,7 @@ enum Command {
     /// to do.
     #[command(after_help = "Example:\n  \
         speakmux restart")]
+    #[command(display_order = 22)]
     Restart {
         #[command(flatten)]
         settings: Settings,
@@ -140,6 +185,7 @@ enum Command {
         speakmux logs\n  \
         speakmux logs --lines 500\n  \
         speakmux logs --follow    Go on until Ctrl+C")]
+    #[command(display_order = 24)]
     Logs {
         #[command(flatten)]
         settings: Settings,
@@ -155,6 +201,7 @@ enum Command {
         speakmux autostart on\n  \
         speakmux autostart off")]
     #[command(subcommand)]
+    #[command(display_order = 25)]
     Autostart(AutostartCommand),
     /// Add, list, test and remove speech providers
     ///
@@ -166,6 +213,7 @@ enum Command {
         speakmux provider list\n  \
         speakmux provider help add")]
     #[command(subcommand)]
+    #[command(display_order = 30)]
     Provider(ProviderCommand),
     /// Make, list and remove the keys that your apps use
     ///
@@ -175,6 +223,7 @@ enum Command {
         speakmux key create my-app\n  \
         speakmux key list")]
     #[command(subcommand)]
+    #[command(display_order = 31)]
     Key(KeyCommand),
     /// Run the gateway in this terminal, until Ctrl+C
     ///
@@ -199,6 +248,7 @@ enum Command {
     #[command(after_help = "Examples:\n  \
         speakmux serve\n  \
         speakmux serve --config config.toml")]
+    #[command(display_order = 50)]
     Serve {
         #[command(flatten)]
         settings: Settings,
@@ -219,6 +269,7 @@ enum Command {
     #[command(after_help = "Examples:\n  \
         speakmux status\n  \
         speakmux status --json")]
+    #[command(display_order = 23)]
     Status {
         #[command(flatten)]
         settings: Settings,
@@ -235,6 +286,7 @@ enum Command {
     #[command(after_help = "Examples:\n  \
         speakmux stop\n  \
         speakmux stop --force")]
+    #[command(display_order = 21)]
     Stop {
         #[command(flatten)]
         settings: Settings,
@@ -251,6 +303,7 @@ enum Command {
     #[command(after_help = "Examples:\n  \
         speakmux web\n  \
         speakmux web --print      Only print the address")]
+    #[command(display_order = 26)]
     Web {
         #[command(flatten)]
         settings: Settings,
@@ -262,6 +315,7 @@ enum Command {
     #[command(after_help = "Example:\n  \
         speakmux admin help reset-password")]
     #[command(subcommand)]
+    #[command(display_order = 52)]
     Admin(AdminCommand),
 }
 
@@ -449,6 +503,15 @@ enum AdminCommand {
     },
 }
 
+/// Where a key comes from: the options `--key-env` and `--key-stdin`.
+fn key_from(variable: Option<String>, piped: bool) -> provider::KeyFrom {
+    match variable {
+        Some(name) => provider::KeyFrom::Variable(name),
+        None if piped => provider::KeyFrom::Piped,
+        None => provider::KeyFrom::Asked,
+    }
+}
+
 impl ProviderCommand {
     fn run(self) -> ExitCode {
         match self {
@@ -469,11 +532,7 @@ impl ProviderCommand {
                     base_url,
                     stt_models,
                     tts_models,
-                    key: match key_env {
-                        Some(name) => provider::KeyFrom::Variable(name),
-                        None if key_stdin => provider::KeyFrom::Piped,
-                        None => provider::KeyFrom::Asked,
-                    },
+                    key: key_from(key_env, key_stdin),
                     untested,
                 };
                 settings.read(|path| provider::add(path, given))
@@ -499,7 +558,32 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(code) => return code,
     };
-    match cli.command {
+    let Some(command) = cli.command else {
+        return Settings { config: None }.read(status::first_look);
+    };
+    match command {
+        Command::Setup {
+            provider,
+            key_stdin,
+            key_env,
+            untested,
+            app,
+            autostart,
+            no_start,
+            yes,
+            settings,
+        } => {
+            let given = setup::Given {
+                provider,
+                key: key_from(key_env, key_stdin),
+                untested,
+                app,
+                autostart,
+                no_start,
+                yes,
+            };
+            settings.read(|path| setup::run(path, given))
+        }
         Command::CheckConfig { settings } => settings.read(check_config::run),
         Command::Start { settings } => settings.read(start::run),
         Command::Restart { settings } => settings.read(start::again),

@@ -16,6 +16,11 @@ use super::secret::ENV_PREFIX;
 #[path = "edit_voices.rs"]
 mod voices;
 
+/// The `deadline_ms` of a route that [`Change::AddRoute`] adds: the time a
+/// clip of a few minutes or a long text needs, with a second provider after
+/// the first.
+pub const ROUTE_DEADLINE_MS: i64 = 60_000;
+
 /// A change to a configuration.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Change {
@@ -65,6 +70,16 @@ pub enum Change {
         service: String,
         /// The name.
         display_name: Option<String>,
+    },
+    /// Adds the route `name`, with one step that tries `targets` in order and
+    /// [`ROUTE_DEADLINE_MS`] for a request.
+    AddRoute {
+        /// The name of the new `[chains.NAME]` table.
+        name: String,
+        /// Its side.
+        kind: super::ChainKind,
+        /// Its targets, each `provider/model`.
+        targets: Vec<String>,
     },
     /// Sets or, with `None`, removes the `display_name` of a route.
     RouteDisplayName {
@@ -261,6 +276,7 @@ impl Change {
             Self::RemoveKey { .. } => "remove_key",
             Self::ImportKey { .. } => "import_key",
             Self::ServiceDisplayName { .. } => "service_display_name",
+            Self::AddRoute { .. } => "add_route",
             Self::RouteDisplayName { .. } => "route_display_name",
             Self::MoveStep { .. } => "move_step",
             Self::MoveTarget { .. } => "move_target",
@@ -367,6 +383,11 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             set_name(table, display_name.as_deref());
             Ok(())
         }
+        Change::AddRoute {
+            name,
+            kind,
+            targets,
+        } => add_route(document, name, *kind, targets),
         Change::RouteDisplayName {
             route,
             display_name,
@@ -629,6 +650,41 @@ fn add_service(
         table.set_position(Some(last + 1));
     }
     section(document, "providers")?.insert(name, Item::Table(table));
+    Ok(())
+}
+
+fn add_route(
+    document: &mut DocumentMut,
+    name: &str,
+    kind: super::ChainKind,
+    targets: &[String],
+) -> Result<(), EditError> {
+    let last = last_position(document, "chains");
+    let root = document.as_table_mut();
+    if !root.contains_key("chains") {
+        let mut chains = Table::new();
+        chains.set_implicit(true);
+        root.insert("chains", Item::Table(chains));
+    }
+    if section(document, "chains")?.contains_key(name) {
+        return Err(EditError::new(format!("there is already a route `{name}`")));
+    }
+    let mut route = Table::new();
+    route.insert("kind", value(kind.name()));
+    route.insert("deadline_ms", value(ROUTE_DEADLINE_MS));
+    let mut step = Table::new();
+    step.insert("targets", value(targets.iter().collect::<Array>()));
+    if let Some(last) = last {
+        // Two places: the route, then its step.
+        shift_after(document.as_table_mut(), last);
+        shift_after(document.as_table_mut(), last + 1);
+        route.set_position(Some(last + 1));
+        step.set_position(Some(last + 2));
+    }
+    let mut steps = ArrayOfTables::new();
+    steps.push(step);
+    route.insert("steps", Item::ArrayOfTables(steps));
+    section(document, "chains")?.insert(name, Item::Table(route));
     Ok(())
 }
 

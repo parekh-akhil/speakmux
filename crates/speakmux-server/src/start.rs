@@ -18,7 +18,7 @@ use crate::admin::Admin;
 use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
-use crate::live::{ProviderHook, Reload};
+use crate::live::{LeftOut, ProviderHook, Reload};
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
@@ -41,8 +41,8 @@ pub struct Checked {
     hook: Option<ProviderHook>,
     /// The usage log of the state this one comes after, on a reload.
     usage: Option<UsageLog>,
-    /// Whether it is for a program that only looks and changes settings.
-    inside: bool,
+    /// What is left out for a command that answers itself.
+    left_out: LeftOut,
     /// Authentication on with no gateway key in the file: served only with
     /// the access keys of an admin API's store.
     no_keys: Option<ConfigError>,
@@ -116,7 +116,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         env: None,
         hook: None,
         usage: None,
-        inside: false,
+        left_out: LeftOut::default(),
         no_keys: no_keys.into_iter().next(),
         openai_reader,
     })
@@ -195,12 +195,15 @@ impl Checked {
     }
 
     /// The same configuration for a command that reads or changes settings
-    /// while no gateway runs ([`Inside`](crate::Inside)): no voices are asked
-    /// for, now or after a change, and no usage is logged.
+    /// while no gateway runs ([`Inside`](crate::Inside)): no usage is logged,
+    /// and unless `voices`, none are asked for, now or after a change.
     #[must_use]
-    pub(crate) fn inside(self) -> Self {
+    pub(crate) fn inside(self, voices: bool) -> Self {
         Self {
-            inside: true,
+            left_out: LeftOut {
+                usage: true,
+                voices: !voices,
+            },
             ..self
         }
     }
@@ -217,7 +220,7 @@ impl Checked {
             env: Some(reload.env),
             hook: reload.hook,
             usage: now.usage().cloned(),
-            inside: reload.inside,
+            left_out: reload.left_out,
             ..self
         }
     }
@@ -263,14 +266,14 @@ impl Checked {
             env,
             hook,
             usage,
-            inside,
+            left_out,
             no_keys,
             openai_reader,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
         }
-        let providers = if inside {
+        let providers = if left_out.voices {
             providers
         } else {
             providers.load_voices(&config, &direct).await
@@ -289,11 +292,15 @@ impl Checked {
         // runtime, which this function has.
         let usage = admin
             .as_ref()
-            .filter(|_| config.usage.enabled && !inside)
+            .filter(|_| config.usage.enabled && !left_out.usage)
             .map(|admin| {
                 usage.unwrap_or_else(|| UsageLog::start(admin.store(), config.usage.retention_days))
             });
-        let reload = env.map(|env| Reload { env, hook, inside });
+        let reload = env.map(|env| Reload {
+            env,
+            hook,
+            left_out,
+        });
         let source = Source {
             config,
             text,

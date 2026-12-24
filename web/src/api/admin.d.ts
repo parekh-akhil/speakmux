@@ -686,6 +686,18 @@ export interface components {
             /** @description The service. */
             service: string;
         } | {
+            /**
+             * @description Its name, which a request names as its model: letters, digits,
+             *     `_` and `-`.
+             */
+            name: string;
+            /** @enum {string} */
+            op: "add_route";
+            /** @description `stt` or `tts`. */
+            side: components["schemas"]["SideName"];
+            /** @description Its targets, each `service/model`, at least one. */
+            targets: string[];
+        } | {
             /** @description The name, or none to remove it. */
             display_name?: string | null;
             /** @enum {string} */

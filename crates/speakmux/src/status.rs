@@ -60,6 +60,25 @@ pub fn run(config: &Path, as_json: bool) -> ExitCode {
     })
 }
 
+/// What `speakmux` alone prints: how to set it up, or its state, and where
+/// to read on.
+pub fn first_look(config: &Path) -> ExitCode {
+    let next = "\n`speakmux help` lists the commands.";
+    if config.exists() {
+        let code = run(config, false);
+        say(next);
+        return if code == ExitCode::from(STOPPED) {
+            ExitCode::SUCCESS
+        } else {
+            code
+        };
+    }
+    say(&format!(
+        "speakmux is not set up yet. `speakmux setup` does it step by step.{next}"
+    ));
+    ExitCode::SUCCESS
+}
+
 /// Whether the gateway of `config` starts at sign-in.
 fn at_sign_in(config: &Path) -> AtSignIn {
     Service::of(config).map_or(AtSignIn::NotOffered, |service| {

@@ -6,6 +6,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 
 | Command | What it does |
 | --- | --- |
+| `speakmux setup` | Sets everything up, step by step |
 | `speakmux provider add` | Adds a provider, or another key for one, and tests the key first |
 | `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
 | `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
@@ -22,7 +23,6 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux admin reset-password` | Sets a new admin password for the web page, read from standard input |
 | `speakmux help` | Lists the commands, or shows the help of one: `speakmux help stop` |
 
-A guided setup is planned: see the [plan](plans/2026-12-24-m6e-command-line.md).
 
 From a copy of the repository, write `cargo run -p speakmux --` in place of `speakmux`, or install the
 program once with `cargo install --path crates/speakmux --locked`. Install it before you use `start` on
@@ -44,6 +44,35 @@ says so.
 
 A gateway and the commands that look for it must name the same file: after
 `speakmux serve --config config.toml`, it is `speakmux status --config config.toml`.
+
+## `speakmux setup`
+
+Asks one question at a time, in a terminal, and does this:
+
+1. Makes the settings file. When another program uses port 8080, the gateway gets the next free one.
+2. Adds a provider, tests its key at no cost, and offers another one.
+3. Offers to copy keys that the settings take from environment variables into `secrets.toml`, because a
+   gateway in the background does not have your terminal's variables.
+4. Makes the routes `default-stt` and `default-tts` from the models you choose, in your order. Your app
+   names a route, so you can change the provider later without changing the app. `default-tts` speaks with
+   the voice alias `default`, the first voice of each model; the web page changes it.
+5. Makes a key for your app, and takes a password for the web page.
+6. Starts the gateway, and offers to start it each time you sign in.
+
+It ends with the base URL, the models, the key and a few lines of Python. Run it again whenever you like:
+it asks only for what is missing and takes nothing away.
+
+For a script, `--yes` takes the suggested answers and asks nothing:
+
+```bash
+speakmux setup --yes --provider groq --key-env GROQ_API_KEY --app my-app
+```
+
+`--key-stdin` reads the key from standard input, `--no-start` leaves the gateway stopped, `--autostart`
+starts it at each sign-in, and `--untested` saves a key that could not be tested. The password is then left
+for later: `speakmux web` prints the link to choose one.
+
+`speakmux` with nothing after it says whether it is set up and runs, and what to do next.
 
 ## `speakmux provider`
 

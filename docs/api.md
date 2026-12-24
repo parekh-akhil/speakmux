@@ -18,7 +18,7 @@ HTTP/1.1, without TLS.
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
 checkout of the repository, and expect a gateway with the configuration of the
-[quick start](../README.md#quick-start) and its key in `SPEAKMUX_GATEWAY_KEY`.
+[terminal example](../README.md#in-a-terminal-or-without-installing) and its key in `SPEAKMUX_GATEWAY_KEY`.
 
 ## Authentication
 
@@ -616,6 +616,7 @@ changes, each an object with an `op`:
 | `remove_service` | `name` | Removes a provider entry and the prices `[prices]` sets for its models |
 | `add_key` | `service`, `key` | Adds a key at the end of a service's `credentials`, or turns one on again |
 | `remove_key` | `service`, `key` (`env:NAME` or `secret:NAME`) | Turns a key off: it leaves `credentials`; a key of the secrets file stays there |
+| `add_route` | `name`, `side` (`stt` or `tts`), `targets` | Adds a route with one step that tries the targets, each `service/model`, in order, within 60 seconds for a request |
 | `import_key` | `name`, `value` | Keeps `value` in the secrets file under `name`, the name of an environment variable, and writes `secret:NAME` in every place that has `env:NAME`, `[server.auth]` and `[billing.openai]` included |
 | `service_display_name`, `route_display_name` | `service` or `route`, `display_name` | Sets the name the page shows, or removes it with `null` |
 | `move_step` | `route`, `from`, `to` | Moves a step of a route, counted from 0 |
