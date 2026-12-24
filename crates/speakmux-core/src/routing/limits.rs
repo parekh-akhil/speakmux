@@ -30,8 +30,8 @@ use std::time::Duration;
 use crate::config::{ChunkingConfig, LanguageConfig, same_language};
 use crate::manifest::Model;
 use crate::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, SttRequest, TtsRequest, Voice, can_join, split,
-    wav_duration,
+    AudioFormat, ErrorKind, LiveRequest, ProviderError, Refusal, SttRequest, TtsRequest, Voice,
+    can_join, split, wav_duration,
 };
 
 /// The limits of one model, as its manifest writes them.
@@ -130,6 +130,21 @@ pub fn check_stt(
         },
         _ => Ok(()),
     }
+}
+
+/// Checks a request for a live session against `limits`: only its language,
+/// as [`check_stt`] checks it. A manifest's other limits are those of clips.
+///
+/// # Errors
+///
+/// Returns an `UnsupportedLanguage` error when the language is checked and
+/// not listed.
+pub fn check_live(
+    limits: &Limits,
+    request: &LiveRequest,
+    language: &LanguageConfig,
+) -> Result<(), ProviderError> {
+    check_language(limits, request.language.as_deref(), language)
 }
 
 /// Checks a text-to-speech request against `limits` and the target's

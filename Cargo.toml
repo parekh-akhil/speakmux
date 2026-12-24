@@ -34,10 +34,11 @@ unreachable = "deny"
 arc-swap = "1.9.5"
 argon2 = "0.6.0"
 async-trait = "0.1.92"
-axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "matched-path", "multipart", "tokio"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "matched-path", "multipart", "tokio", "ws"] }
 base64 = "0.23.1"
 bytes = "1.12.2"
 clap = { version = "4.6.10", features = ["derive"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4.4"
 hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.22", default-features = false, features = ["service", "tokio"] }
@@ -54,6 +55,7 @@ subtle = "2.6.1"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 toml = "1.2.3"
 toml_edit = "0.25.22"
 tower = { version = "0.5.3", default-features = false, features = ["util"] }

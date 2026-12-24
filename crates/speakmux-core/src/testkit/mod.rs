@@ -34,6 +34,7 @@ pub mod checks;
 mod chunks;
 mod fields;
 mod harness;
+mod live;
 mod macros;
 mod recording;
 mod replay;
@@ -46,6 +47,7 @@ pub use chunks::{Chunk, ChunkServer};
 pub use harness::{
     replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,
 };
+pub use live::{Cue, ScriptedLive, Sent};
 pub use recording::{Recording, load, save};
 pub use replay::{ReplayServer, SeenRequest, replay, silent};
 pub use script::{Beat, ScriptedSpeech};
