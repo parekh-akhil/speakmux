@@ -797,7 +797,7 @@ msgstr "Default of {0}"
 msgid "Defaults of {0}"
 msgstr "Defaults of {0}"
 
-#: src/features/access-keys/AccessKeysPage.tsx:233
+#: src/features/access-keys/AccessKeysPage.tsx:224
 #: src/features/access-keys/AccessKeysPage.tsx:446
 msgid "Delete"
 msgstr "Delete"
@@ -1470,7 +1470,7 @@ msgstr "Make one for each app that calls the gateway, such as a website or a scr
 msgid "Make the key"
 msgstr "Make the key"
 
-#: src/features/access-keys/AccessKeysPage.tsx:226
+#: src/features/access-keys/AccessKeysPage.tsx:233
 msgid "May use pass-through"
 msgstr "May use pass-through"
 
@@ -1959,7 +1959,7 @@ msgstr "Remove {shown}?"
 msgid "Remove choice {0}"
 msgstr "Remove choice {0}"
 
-#: src/features/access-keys/AccessKeysPage.tsx:230
+#: src/features/access-keys/AccessKeysPage.tsx:221
 #: src/features/routes/RoutesPage.tsx:241
 #: src/features/services/ServicesPage.tsx:239
 msgid "Rename"

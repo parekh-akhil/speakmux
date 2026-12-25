@@ -797,7 +797,7 @@ msgstr ""
 msgid "Defaults of {0}"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:233
+#: src/features/access-keys/AccessKeysPage.tsx:224
 #: src/features/access-keys/AccessKeysPage.tsx:446
 msgid "Delete"
 msgstr ""
@@ -1470,7 +1470,7 @@ msgstr ""
 msgid "Make the key"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:226
+#: src/features/access-keys/AccessKeysPage.tsx:233
 msgid "May use pass-through"
 msgstr ""
 
@@ -1959,7 +1959,7 @@ msgstr ""
 msgid "Remove choice {0}"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:230
+#: src/features/access-keys/AccessKeysPage.tsx:221
 #: src/features/routes/RoutesPage.tsx:241
 #: src/features/services/ServicesPage.tsx:239
 msgid "Rename"

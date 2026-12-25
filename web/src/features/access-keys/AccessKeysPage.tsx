@@ -217,15 +217,6 @@ function KeyCard({
         <Switch isSelected={key.on} isDisabled={busy} onChange={(on) => void change({ on })}>
           <Trans>On</Trans>
         </Switch>
-        {passes || key.pass_through ? (
-          <Switch
-            isSelected={key.pass_through}
-            isDisabled={busy}
-            onChange={(pass_through) => void change({ pass_through })}
-          >
-            <Trans>May use pass-through</Trans>
-          </Switch>
-        ) : null}
         <Button variant="quiet" onPress={() => setDialog('rename')}>
           <Trans>Rename</Trans>
         </Button>
@@ -233,6 +224,15 @@ function KeyCard({
           <Trans>Delete</Trans>
         </Button>
       </div>
+      {passes || key.pass_through ? (
+        <Switch
+          isSelected={key.pass_through}
+          isDisabled={busy}
+          onChange={(pass_through) => void change({ pass_through })}
+        >
+          <Trans>May use pass-through</Trans>
+        </Switch>
+      ) : null}
       {failed ? <Notice tone="bad">{failed}</Notice> : null}
       {dialog === 'rename' ? <Rename accessKey={key} onClose={() => setDialog(null)} /> : null}
       {dialog === 'delete' ? <Delete accessKey={key} onClose={() => setDialog(null)} /> : null}
