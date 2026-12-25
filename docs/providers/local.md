@@ -100,7 +100,8 @@ It took 0.6 s for two words, 1 s for a sentence of 4 seconds, and 12 s for a tex
 sound came after 2 s when it was streamed. The first request loads the model first, which takes 1 to 5 seconds. It
 takes 0.3 GB of memory. All this was measured on the computer named above, on two threads.
 
-Rupee amounts and dates in digits come out odd in English: write them out in words.
+Two things to know: rupee amounts and dates in digits come out odd in English, so write them out in words; and
+`female-4` swallowed the last word of a short Hindi sentence once in ten tries. The other voices did not.
 
 ## Time and memory
 
