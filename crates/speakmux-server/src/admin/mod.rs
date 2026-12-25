@@ -146,9 +146,9 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(config::kinds))
         .routes(routes!(access_keys::list, access_keys::make))
         .routes(routes!(access_keys::edit, access_keys::delete))
-        .routes(routes!(local_models::list))
-        .routes(routes!(local_models::download))
-        .routes(routes!(local_models::remove));
+        .routes(routes!(local_models::list_models))
+        .routes(routes!(local_models::download_model))
+        .routes(routes!(local_models::remove_model));
     let (open, mut api) = OpenApiRouter::with_openapi(AdminApi::openapi())
         .nest(ADMIN_API, open)
         .split_for_parts();
