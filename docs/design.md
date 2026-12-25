@@ -127,7 +127,7 @@ Cargo workspace **(call)**:
 
 Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
 keys, the endpoints of section 5.1 and graceful shutdown, and the `speakmux` binary with
-`check-config` and `serve`. `speakmux-local` runs the models for speech to text; those that speak are not used yet. Not built: of the server, pass-through, the admin API,
+`check-config` and `serve`. `speakmux-local` runs the models on this computer. Not built: of the server, pass-through, the admin API,
 the usage log and the embedded UI; the `models` command; and the helpers that decode and resample
 audio.
 
@@ -556,7 +556,7 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-24-m6e-command-line.md),
    [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager, in five parts. Built: the speech library, the
-   downloads and speech to text. [Plan](plans/2026-12-25-m7-local-engines.md),
+   downloads, speech to text and text to speech. [Plan](plans/2026-12-25-m7-local-engines.md),
    [decision record 0016](adr/0016-local-engines.md).
 8. Outbound proxies and pass-through, in four parts. Parts 1 and 2, the proxies, are built: in the
    settings file, on the web page and in the commands.

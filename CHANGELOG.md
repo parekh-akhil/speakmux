@@ -14,6 +14,10 @@ restart.
 
 ### Added
 
+- Text to speech on this computer: `local/supertonic-3`, in ten voices, for English and Hindi. It gives WAV
+  and PCM, takes a `speed` of 0.7 to 2.0, and speaks a long text a few sentences at a time, each given as
+  soon as it is made when the answer is streamed. Gujarati is refused, so a route goes on. See
+  `docs/providers/local.md`.
 - Speech to text on this computer, with no key and no network: the provider `local`, with Whisper
   large-v3-turbo and base and Meta's Omnilingual 1B and 300M. It needs a program built with
   `local-speech` and a model that `speakmux model get` downloaded. Each model runs in a process of its own,

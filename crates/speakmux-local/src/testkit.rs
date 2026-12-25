@@ -5,12 +5,12 @@ use std::io;
 use tokio::io::duplex;
 
 use crate::host::{Process, Start};
-use crate::models::{MODELS, Model, ModelFile, Side};
+use crate::models::{MODELS, Model, ModelFile};
 use crate::shelf::Shelf;
 use crate::wire::{Answer, Ask, receive, send};
 
-/// Every speech to text model speakmux offers, with one small file each.
-pub const SMALL_MODELS: &[Model] = &[small(0), small(1), small(2), small(3)];
+/// Every model speakmux offers, with one small file each.
+pub const SMALL_MODELS: &[Model] = &[small(0), small(1), small(2), small(3), small(4)];
 
 const fn small(place: usize) -> Model {
     Model {
@@ -31,7 +31,7 @@ const fn small(place: usize) -> Model {
 pub fn put(shelf: &Shelf, model: &str) -> io::Result<()> {
     let found = SMALL_MODELS
         .iter()
-        .find(|small| small.name == model && small.side == Side::Stt)
+        .find(|small| small.name == model)
         .ok_or(io::ErrorKind::NotFound)?;
     let place = shelf.place(found);
     std::fs::create_dir_all(&place)?;
@@ -40,7 +40,8 @@ pub fn put(shelf: &Shelf, model: &str) -> io::Result<()> {
 
 /// In place of the process of a model, a task that gives the answers of a
 /// function, for the questions after [`Ask::Open`]. An answer of `None` ends
-/// it, as a damaged model ends its process.
+/// it, as a damaged model ends its process. What it speaks has one sample for
+/// each byte of the text, so that a test can read it.
 #[derive(Debug, Clone)]
 pub struct StandIn<F>(pub F);
 
@@ -55,10 +56,16 @@ where
             while let Ok((ask, body)) = receive::<Ask>(&mut theirs).await {
                 let answer = match &ask {
                     Ask::Open { .. } => Some(Answer::Open),
-                    Ask::Hear { .. } => answers(&ask, &body),
+                    Ask::Hear { .. } | Ask::Speak(_) => answers(&ask, &body),
                 };
                 let Some(answer) = answer else { return };
-                if send(&mut theirs, &answer, &[]).await.is_err() {
+                let sound = match (&ask, &answer) {
+                    (Ask::Speak(line), Answer::Spoken { .. }) => {
+                        line.text.bytes().flat_map(|byte| [byte, 0]).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                if send(&mut theirs, &answer, &sound).await.is_err() {
                     return;
                 }
             }

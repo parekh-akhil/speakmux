@@ -149,7 +149,7 @@ const TABLE: &[Kind] = &[
     // the running gateway puts in what runs the models, see the module.
     Kind {
         name: LOCAL_KIND,
-        sides: Sides::STT,
+        sides: Sides::BOTH,
         manifest: include_str!("local/provider.toml"),
         builder: Builder::Fixed(|_| Ok(Built::on_this_computer()), None),
     },
@@ -256,7 +256,7 @@ impl Built {
 
     /// The models on this computer, before there is something to run them.
     fn on_this_computer() -> Self {
-        Self::stt(local::Local::default())
+        Self::both(local::Local::default())
     }
 
     /// An adapter that serves speech to text only.

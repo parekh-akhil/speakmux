@@ -9,7 +9,9 @@
 //! A model answers one request at a time, because each uses every core it may.
 //! The others wait their turn. A request that nobody waits for any more, such
 //! as one past the deadline of its route, ends its process: it could not be
-//! told to stop, and would hold up the next.
+//! told to stop, and would hold up the next. The few sentences of a
+//! [`Host::speak`] are the exception: they are done sooner than the model is
+//! loaded again.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -19,11 +21,13 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use bytes::Bytes;
 use thiserror::Error;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::process::{Child, Command};
+use tokio::sync::OwnedMutexGuard;
 
-use crate::wire::{Answer, Ask, Why, receive, send};
+use crate::wire::{Answer, Ask, Line, Why, receive, send};
 
 /// The model a request is for, and how to run it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +58,25 @@ impl std::fmt::Debug for Heard {
             .field("text", &format_args!("{} bytes", self.text.len()))
             .field("language", &self.language)
             .field("seconds", &self.seconds)
+            .finish()
+    }
+}
+
+/// A text as a model spoke it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Spoken {
+    /// The sound: one channel of signed 16-bit samples, the smaller byte
+    /// first.
+    pub pcm: Bytes,
+    /// How many samples make a second.
+    pub sample_rate: u32,
+}
+
+impl std::fmt::Debug for Spoken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Spoken")
+            .field("pcm", &format_args!("{} bytes", self.pcm.len()))
+            .field("sample_rate", &self.sample_rate)
             .finish()
     }
 }
@@ -140,12 +163,11 @@ pub struct Host(Arc<Shared>);
 
 struct Shared {
     program: Box<dyn Start>,
-    desks: Mutex<BTreeMap<String, Arc<Desk>>>,
+    desks: Mutex<BTreeMap<String, Desk>>,
 }
 
 /// Where the requests for one model queue.
-#[derive(Default)]
-struct Desk(tokio::sync::Mutex<Place>);
+type Desk = Arc<tokio::sync::Mutex<Place>>;
 
 #[derive(Default)]
 struct Place {
@@ -181,12 +203,13 @@ impl Host {
         wanted: &Wanted,
         keep: Duration,
         language: Option<&str>,
-        recording: &[u8],
+        recording: Bytes,
     ) -> Result<Heard, HostError> {
         let ask = Ask::Hear {
             language: language.map(str::to_owned),
         };
-        match self.ask(wanted, keep, &ask, recording).await? {
+        let place = self.turn(wanted).await;
+        match self.ask(wanted, keep, &ask, &recording, place).await?.0 {
             Answer::Heard {
                 text,
                 language,
@@ -200,22 +223,54 @@ impl Host {
         }
     }
 
+    /// Speaks `line` with the model `wanted`, which stays open for `keep` after
+    /// it. Once its turn has come it is spoken to its end, also when nobody
+    /// waits for it any more.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError`].
+    pub async fn speak(
+        &self,
+        wanted: &Wanted,
+        keep: Duration,
+        line: Line,
+    ) -> Result<Spoken, HostError> {
+        let place = self.turn(wanted).await;
+        let (host, wanted) = (self.clone(), wanted.clone());
+        let work = tokio::spawn(async move {
+            let ask = Ask::Speak(line);
+            host.ask(&wanted, keep, &ask, &[], place).await
+        });
+        match work.await.map_err(|_| HostError::Ended)?? {
+            (Answer::Spoken { sample_rate }, pcm) => Ok(Spoken {
+                pcm: pcm.into(),
+                sample_rate,
+            }),
+            _ => Err(HostError::Ended),
+        }
+    }
+
     /// Ends the process of `model` once its request is done, so that its files
     /// can be deleted.
     pub async fn let_go(&self, model: &str) {
-        let desk = self.desk(model);
-        desk.0.lock().await.open = None;
+        self.desk(model).lock().await.open = None;
     }
 
+    /// Waits until the model `wanted` has nothing else to do.
+    async fn turn(&self, wanted: &Wanted) -> OwnedMutexGuard<Place> {
+        self.desk(&wanted.model).lock_owned().await
+    }
+
+    /// Asks the model `wanted` in its `place`, and gives that free.
     async fn ask(
         &self,
         wanted: &Wanted,
         keep: Duration,
         ask: &Ask,
         body: &[u8],
-    ) -> Result<Answer, HostError> {
-        let desk = self.desk(&wanted.model);
-        let mut place = desk.0.lock().await;
+        mut place: OwnedMutexGuard<Place>,
+    ) -> Result<(Answer, Vec<u8>), HostError> {
         // It is out of its place while it works. So when nobody waits any more
         // and this is dropped, the process ends with it.
         let there = place.open.take().and_then(|open| open.serving(wanted));
@@ -228,15 +283,16 @@ impl Host {
         place.served += 1;
         let served = place.served;
         drop(place);
+        let desk = self.desk(&wanted.model);
         tokio::spawn(async move {
             tokio::time::sleep(keep).await;
-            let mut place = desk.0.lock().await;
+            let mut place = desk.lock().await;
             if place.served == served {
                 place.open = None;
             }
         });
         match answer {
-            Answer::Failed { why, message } => Err(HostError::Failed { why, message }),
+            (Answer::Failed { why, message }, _) => Err(HostError::Failed { why, message }),
             answer => Ok(answer),
         }
     }
@@ -252,14 +308,14 @@ impl Host {
             folder: wanted.folder.clone(),
             threads: wanted.threads,
         };
-        match open.ask(&ask, &[]).await? {
+        match open.ask(&ask, &[]).await?.0 {
             Answer::Open => Ok(open),
             Answer::Failed { why, message } => Err(HostError::Failed { why, message }),
-            Answer::Heard { .. } => Err(HostError::Ended),
+            _ => Err(HostError::Ended),
         }
     }
 
-    fn desk(&self, model: &str) -> Arc<Desk> {
+    fn desk(&self, model: &str) -> Desk {
         let mut desks = self.0.desks.lock().unwrap_or_else(PoisonError::into_inner);
         Arc::clone(desks.entry(model.to_owned()).or_default())
     }
@@ -273,15 +329,14 @@ impl Open {
         (!ended && self.wanted == *wanted).then_some(self)
     }
 
-    async fn ask(&mut self, ask: &Ask, body: &[u8]) -> Result<Answer, HostError> {
+    async fn ask(&mut self, ask: &Ask, body: &[u8]) -> Result<(Answer, Vec<u8>), HostError> {
         let Process { to, from, .. } = &mut self.process;
         let sent = send(to, ask, body).await;
-        let (answer, _) = match sent {
+        match sent {
             Ok(()) => receive(from).await,
             Err(error) => Err(error),
         }
-        .map_err(|_| HostError::Ended)?;
-        Ok(answer)
+        .map_err(|_| HostError::Ended)
     }
 }
 

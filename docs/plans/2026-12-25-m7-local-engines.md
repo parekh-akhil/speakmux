@@ -274,6 +274,22 @@ Part 3:
 - A request with a `prompt` or for timings is refused, as other adapters do with what they cannot do.
 - The Services page adds "This computer" with no key already in this part. The downloads come with Part 5.
 
+Part 4:
+
+- **speakmux makes speech faster itself.** The makers name speeds of 0.7 to 2.0, but when Whisper and Omnilingual
+  read short sentences back, the model had left out words, in Hindi from 1.1 on. So it speaks at its usual speed
+  and the sound is shortened without a change of pitch, by overlapping windows of it. At 1.5 every sentence that
+  was tried came back whole, and at 2.0 the English ones did.
+- **The silence at the ends is cut.** The model makes about half a second of it before and after each piece, which
+  would delay the first word and part sentences by more than a second. A tenth of a second stays before, three
+  tenths after.
+- A text is spoken in pieces of at most 300 characters, as its makers do, and not sentence by sentence: a short
+  piece takes nearly as long as one twice its length. The first has at most 120, so that it comes soon.
+- **A piece is spoken to its end when nobody waits for it any more.** That takes a second or two, less than
+  loading the model for the next listener.
+- The voices are named `female-1` to `male-5`, because the file of the model numbers them and holds no names.
+- All 31 languages of the makers are listed. Only English and Hindi were tried.
+
 ## Pages
 
 | What | Where |

@@ -5,7 +5,8 @@
 #
 # On 2026-12-25 `speakmux model get` downloaded each of the four on Linux, and
 # `speakmux transcribe` had a running gateway write down clips of testdata/audio
-# with it. The live tests cover Whisper large-v3-turbo and Omnilingual 1B. What
+# with it; `speakmux say` had it speak with Supertonic. The live tests cover
+# Whisper large-v3-turbo, Omnilingual 1B and Supertonic. What
 # was measured is in docs/plans/2026-12-25-m7-local-engines.md.
 
 schema = 1
@@ -28,8 +29,16 @@ max_clip = { status = "partial", live_verified = "2026-12-25", note = "A recordi
 live = { status = "unsupported", note = "The models read finished recordings only." }
 live_partials = { status = "unsupported", note = "See live." }
 
-[tts]
-unsupported_reason = "Not built yet: speech from a model on this computer is the next part of milestone 7."
+[tts.capabilities]
+synthesis = { status = "done", live_verified = "2026-12-25" }
+voices = { status = "done", live_verified = "2026-12-25", note = "Ten voices, five that sound like women and five like men, fixed in code. A voice that is not in the list is refused before the model is started." }
+speed = { status = "done", live_verified = "2026-12-25", note = "From 0.7 to 2.0. Up to 1.0 the model speaks at the speed itself; over it speakmux shortens the sound and keeps its pitch, because the model left out words when it hurried. Another speed is refused before the model is started, and its route moves on." }
+format_wav = { status = "done", live_verified = "2026-12-25", note = "44100 Hz, mono, 16-bit." }
+format_pcm = { status = "done", live_verified = "2026-12-25", note = "At 8000, 16000, 22050, 24000, 32000, 44100 or 48000 Hz, changed from the 44100 Hz of the model. Another rate is refused before the model is started." }
+format_mp3 = { status = "unsupported", note = "speakmux has no MP3 encoder. MP3 is refused before the model is started, and its route moves on." }
+format_opus = { status = "unsupported", note = "speakmux has no Opus encoder. Opus is refused before the model is started, and its route moves on." }
+chunking = { status = "done", live_verified = "2026-12-25", note = "The adapter gives the model a few sentences at a time, at most 300 characters, and joins the sound. A text may have any length, so no max_chars is set." }
+stream = { status = "done", live_verified = "2026-12-25", note = "The sound of each few sentences is given as soon as it is made; the first piece of a text has at most 120 characters, so that it comes soon." }
 
 [common.capabilities]
 error_mapping = { status = "done", live_verified = "2026-12-25", note = "A recording that cannot be read and a damaged model each fail their one request." }
@@ -104,3 +113,19 @@ price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-25", sourc
 [models.capabilities]
 language_hint = { status = "unsupported", note = "The model finds the language itself. A language that is sent changes nothing, and the request is not refused." }
 language_detect = { status = "unsupported", note = "The model does not say which language it found." }
+
+# Supertonic writes speech in 31 languages by its makers' account. Only English
+# and Hindi were tried. Gujarati is not among them, so a route goes on to a model
+# that speaks it.
+[[models]]
+id = "supertonic-3"
+kind = "tts"
+group = "free"
+badge = "On your computer"
+languages = [
+    "ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hi", "hr", "hu", "id", "it", "ja", "ko", "lt", "lv",
+    "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
+]
+live_verified = "2026-12-25"
+output_formats = ["wav", "pcm"]
+price = { amount = 0.0, unit = "usd_per_million_chars", as_of = "2026-12-25", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }

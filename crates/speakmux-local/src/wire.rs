@@ -19,7 +19,7 @@ const LONGEST_HEAD: usize = 16 << 20;
 const LONGEST_BODY: usize = 1 << 30;
 
 /// What the gateway asks. The first is always [`Ask::Open`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ask {
     /// Open a model, to run on some threads.
@@ -36,6 +36,48 @@ pub enum Ask {
         /// The language spoken, as a bare code such as `hi`, when it is known.
         language: Option<String>,
     },
+    /// Speak a text.
+    Speak(Line),
+}
+
+/// A text to speak, and how.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Line {
+    /// The words: a few sentences, because the answer comes when all of them
+    /// are spoken.
+    pub text: String,
+    /// The number of the voice, from 0.
+    pub voice: u32,
+    /// The language, as a bare code such as `hi`, or [`ANY_LANGUAGE`].
+    pub language: String,
+    /// How many times as fast as usual.
+    pub speed: f32,
+}
+
+/// The language of a [`Line`] whose language nobody named: the model reads the
+/// text as it finds it.
+pub const ANY_LANGUAGE: &str = "na";
+
+impl std::fmt::Debug for Ask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Open { model, .. } => write!(f, "Open({model})"),
+            Self::Hear { language } => write!(f, "Hear({language:?})"),
+            Self::Speak(line) => line.fmt(f),
+        }
+    }
+}
+
+impl std::fmt::Debug for Line {
+    /// Says how long the text is and not what it is.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Line")
+            .field("text", &format_args!("{} bytes", self.text.len()))
+            .field("voice", &self.voice)
+            .field("language", &self.language)
+            .field("speed", &self.speed)
+            .finish()
+    }
 }
 
 /// What the process answers, one answer to each question.
@@ -53,6 +95,12 @@ pub enum Answer {
         /// The length of the recording.
         seconds: f64,
     },
+    /// The text is spoken. The body is the sound: one channel of signed 16-bit
+    /// samples, the smaller byte first.
+    Spoken {
+        /// How many samples make a second.
+        sample_rate: u32,
+    },
     /// It cannot be done.
     Failed {
         /// Whose fault it is.
@@ -68,6 +116,7 @@ impl std::fmt::Debug for Answer {
         match self {
             Self::Open => f.write_str("Open"),
             Self::Heard { text, .. } => write!(f, "Heard({} bytes)", text.len()),
+            Self::Spoken { sample_rate } => write!(f, "Spoken({sample_rate} Hz)"),
             Self::Failed { why, message } => write!(f, "Failed({why:?}, {message})"),
         }
     }

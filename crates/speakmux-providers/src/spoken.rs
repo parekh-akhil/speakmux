@@ -3,7 +3,7 @@
 //! in its server-sent events.
 
 use async_trait::async_trait;
-use bytes::{Bytes, BytesMut};
+use bytes::{BufMut as _, Bytes, BytesMut};
 use speakmux_core::speech::{AudioFormat, AudioSource, ErrorKind, ProviderError, Tokens};
 
 use crate::sse::{Event, Events};
@@ -19,10 +19,30 @@ const OK: u16 = 200;
 /// The rate, in Hz, of the raw PCM that [`EventAudio`] makes a WAV file of.
 pub(crate) const WAV_RATE: u32 = 24_000;
 
-/// The header of a WAV file of mono, 16-bit samples at [`WAV_RATE`] whose
-/// length is not known yet: `0xFFFFFFFF` for both lengths.
-const WAV_HEADER: &[u8] = b"RIFF\xff\xff\xff\xffWAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\
-    \xc0\x5d\x00\x00\x80\xbb\x00\x00\x02\x00\x10\x00data\xff\xff\xff\xff";
+/// The length of the header [`wav_header`] writes.
+const WAV_HEADER: usize = 44;
+
+/// The header of a WAV file of mono, 16-bit samples, `rate` of them to a
+/// second, that are `length` bytes. A length that is not known yet, or does
+/// not fit, is `0xFFFFFFFF`.
+pub(crate) fn wav_header(rate: u32, length: Option<usize>) -> Bytes {
+    let known = length.and_then(|length| u32::try_from(length).ok()?.checked_add(36));
+    let (file, samples) = known.map_or((u32::MAX, u32::MAX), |file| (file, file - 36));
+    let mut header = BytesMut::with_capacity(WAV_HEADER);
+    header.extend_from_slice(b"RIFF");
+    header.put_u32_le(file);
+    header.extend_from_slice(b"WAVEfmt ");
+    header.put_u32_le(16);
+    header.put_u16_le(1); // integer PCM
+    header.put_u16_le(1); // one channel
+    header.put_u32_le(rate);
+    header.put_u32_le(rate.saturating_mul(2));
+    header.put_u16_le(2);
+    header.put_u16_le(16);
+    header.extend_from_slice(b"data");
+    header.put_u32_le(samples);
+    header.freeze()
+}
 
 /// The error for an answer that has begun and cannot be used. `message` is
 /// fixed text.
@@ -140,8 +160,8 @@ impl<R: EventReader> EventAudio<R> {
         if self.format != AudioFormat::Wav {
             return Ok(audio);
         }
-        let mut first = BytesMut::with_capacity(WAV_HEADER.len() + audio.len());
-        first.extend_from_slice(WAV_HEADER);
+        let mut first = BytesMut::with_capacity(WAV_HEADER + audio.len());
+        first.extend_from_slice(&wav_header(WAV_RATE, None));
         first.extend_from_slice(&audio);
         Ok(first.freeze())
     }

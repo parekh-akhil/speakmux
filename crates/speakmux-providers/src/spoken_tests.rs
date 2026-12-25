@@ -10,12 +10,16 @@ use speakmux_core::speech::{
 };
 use speakmux_core::testkit::{Chunk, ChunkServer};
 
-use super::{BodyAudio, EventAudio, EventReader, Heard, WAV_HEADER, WAV_RATE};
+use super::{BodyAudio, EventAudio, EventReader, Heard, WAV_RATE, wav_header};
 use crate::sse::Event;
 
 const PCM: AudioFormat = AudioFormat::Pcm16 {
     sample_rate: WAV_RATE,
 };
+
+/// The header of a WAV file at [`WAV_RATE`] whose length is not known.
+const WAV_HEADER: &[u8] = b"RIFF\xff\xff\xff\xffWAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\
+    \xc0\x5d\x00\x00\x80\xbb\x00\x00\x02\x00\x10\x00data\xff\xff\xff\xff";
 
 /// The start of a WAV file.
 const WAV: &[u8] = b"RIFF\x24\x00\x00\x00WAVEfmt ";
@@ -141,4 +145,18 @@ async fn events_that_end_too_soon_or_hold_no_audio_are_errors() {
     let (_server, body) = answer(vec![sent(b"event: end\ndata\n\n")]).await;
     let (pieces, error) = all(EventAudio::new(body, Plain, AudioFormat::Wav)).await;
     assert_eq!((pieces.len(), error), (0, Some(ErrorKind::InvalidResponse)));
+}
+
+#[test]
+fn a_wav_header_says_the_length_when_it_is_known() {
+    let known = wav_header(44_100, Some(88_200));
+    assert_eq!(known[4..8], (88_200_u32 + 36).to_le_bytes());
+    assert_eq!(known[24..28], 44_100_u32.to_le_bytes());
+    assert_eq!(known[40..], 88_200_u32.to_le_bytes());
+    let file = [&known[..], &[0; 88_200]].concat();
+    assert_eq!(wav_duration(&file), Some(Duration::from_secs(1)));
+
+    for unknown in [None, Some(usize::MAX), Some(u32::MAX as usize)] {
+        assert_eq!(wav_header(WAV_RATE, unknown), WAV_HEADER);
+    }
 }

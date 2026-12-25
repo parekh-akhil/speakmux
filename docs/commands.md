@@ -144,15 +144,16 @@ speakmux proxy list
 ## `speakmux model`: models on this computer
 
 speakmux can turn speech into text and text into speech on your own computer, with no provider and no
-network. It needs a model, which you download once, and the provider `local`, which needs no key. **Speech to
-text works;** the models that speak are used with the next part of
-[milestone 7](plans/2026-12-25-m7-local-engines.md). [This computer](providers/local.md) says what each model is
+network. It needs a model, which you download once, and the provider `local`, which needs no key.
+[This computer](providers/local.md) says what each model is
 good at, how long it takes and what a request may ask.
 
 ```bash
 speakmux provider add local
 speakmux model get omnilingual-1b
 speakmux transcribe recording.wav --model local/omnilingual-1b
+speakmux model get supertonic-3
+speakmux say "Good morning" --out morning.wav --model local/supertonic-3 --voice female-1
 speakmux model list
 speakmux model remove omnilingual-1b
 ```

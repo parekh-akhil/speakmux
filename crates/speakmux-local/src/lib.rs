@@ -21,6 +21,8 @@ pub mod engine;
 mod fetch;
 pub mod host;
 pub mod models;
+#[cfg(any(test, feature = "engine"))]
+mod pace;
 pub mod shelf;
 #[cfg(feature = "testkit")]
 pub mod testkit;

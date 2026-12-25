@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use speakmux_local::clip::{ClipError, SAMPLE_RATE, pieces, read as read_up_to};
+use speakmux_local::clip::{
+    ClipError, SAMPLE_RATE, pcm, pieces, read as read_up_to, without_silent_ends,
+};
 
 const RATE: usize = SAMPLE_RATE as usize;
 
@@ -171,4 +173,31 @@ fn silence_is_left_out() {
     samples.extend(vec![0.0002; 60 * RATE]);
     let found = pieces(&samples, 30 * RATE);
     assert_eq!(found.len(), 1, "{found:?}");
+}
+
+#[test]
+fn speech_loses_its_silent_ends_but_for_a_pause() {
+    const SPOKEN: usize = 44_100;
+    let quiet = |seconds: f32| vec![0.0005_f32; (seconds * 44_100.0) as usize];
+    let tone: Vec<f32> = tone(44_100, 1.0)
+        .iter()
+        .map(|&sample| f32::from(sample) / 32_768.0)
+        .collect();
+    // The pause in the middle stays.
+    let speech = [quiet(0.5), tone.clone(), quiet(0.4), tone, quiet(0.9)].concat();
+    let cut = without_silent_ends(&speech, 44_100);
+    let expected = 2 * SPOKEN + SPOKEN * 8 / 10;
+    assert!(cut.len().abs_diff(expected) <= 900, "{}", cut.len());
+    assert!(loudness(&cut[..4_000]) < 0.001);
+
+    // A short end stays as it is, and so does silence alone.
+    let whole = [0.5_f32; 100];
+    assert_eq!(without_silent_ends(&whole, 44_100), whole);
+    assert_eq!(without_silent_ends(&quiet(1.0), 44_100).len(), SPOKEN);
+    assert!(without_silent_ends(&[], 44_100).is_empty());
+}
+
+#[test]
+fn samples_become_whole_numbers_that_do_not_run_over() {
+    assert_eq!(pcm(&[0.0, 0.5, -1.0, 1.5]), [0, 0, 0, 64, 0, 128, 255, 127]);
 }
