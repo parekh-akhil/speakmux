@@ -179,9 +179,9 @@ pub fn pcm(samples: &[f32]) -> Vec<u8> {
 }
 
 /// The part of `samples`, `rate` to a second, that is not the silence before
-/// and after the speech, but for [`LEAD`] and [`REST`]. A model makes half a
-/// second and more of it at both ends, which would delay the first word and
-/// part sentences by more than a second.
+/// and after the speech, but for a tenth of a second before and three tenths
+/// after it. A model makes half a second and more at both ends, which would
+/// delay the first word and part sentences by more than a second.
 #[must_use]
 pub fn without_silent_ends(samples: &[f32], rate: u32) -> &[f32] {
     let part = |millis: u32| (u64::from(rate) * u64::from(millis) / 1_000) as usize;

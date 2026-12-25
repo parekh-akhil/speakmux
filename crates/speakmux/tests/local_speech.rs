@@ -40,7 +40,7 @@ async fn hear(host: &Host, model: &str, language: Option<&str>, name: &str) -> H
     let began = Instant::now();
     let keep = Duration::from_secs(60);
     let heard = host
-        .hear(&wanted(model), keep, language, &clip(name))
+        .hear(&wanted(model), keep, language, clip(name).into())
         .await
         .unwrap();
     println!(
@@ -76,7 +76,7 @@ async fn live_what_cannot_be_read_fails_one_request() {
     let keep = Duration::from_secs(60);
     let turbo = wanted("whisper-turbo");
     let error = host
-        .hear(&turbo, keep, None, b"no recording")
+        .hear(&turbo, keep, None, "no recording".into())
         .await
         .unwrap_err();
     assert!(
@@ -99,7 +99,7 @@ async fn live_what_cannot_be_read_fails_one_request() {
         ..turbo
     };
     let error = host
-        .hear(&damaged, keep, None, &clip("en-names.wav"))
+        .hear(&damaged, keep, None, clip("en-names.wav").into())
         .await
         .unwrap_err();
     println!("a damaged model: {error}");
