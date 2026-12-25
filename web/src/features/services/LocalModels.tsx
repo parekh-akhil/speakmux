@@ -235,7 +235,7 @@ function Progress({ model }: { model: LocalModel }) {
         className="h-2 overflow-hidden rounded-full bg-panel"
       >
         <div
-          className="h-full rounded-full bg-accent"
+          className="h-full rounded-full bg-primary"
           style={{ width: isUnpacking ? '100%' : `${share * 100}%` }}
         />
       </div>
