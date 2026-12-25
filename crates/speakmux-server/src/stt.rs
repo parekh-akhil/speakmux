@@ -202,7 +202,7 @@ fn answer(upload: &Upload, transcript: &Transcript) -> Response {
 /// support.
 fn failed(error: &ChainError) -> ApiError {
     let code = Code::of_chain(error);
-    let answer = ApiError::of(code);
+    let answer = ApiError::of_chain(error);
     match code {
         Code::InputTooLarge | Code::UnsupportedFormat => answer.with_param("file"),
         Code::UnsupportedLanguage => answer.with_param("language"),

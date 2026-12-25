@@ -240,6 +240,8 @@ pub(super) struct RawUsage {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawLocal {
     pub models_dir: Option<Spanned<String>>,
+    pub threads: Option<Spanned<Whole>>,
+    pub keep_loaded_minutes: Option<Spanned<Whole>>,
 }
 
 /// One price of `[prices]`.

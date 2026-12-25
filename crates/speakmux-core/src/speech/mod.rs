@@ -37,7 +37,7 @@ pub use http::{http_client, http_client_from, provider_client};
 pub use join::{can_join, join};
 pub use key_check::{KeyCheck, OfferedModel};
 pub use live::{LiveEvent, LiveEvents, LiveInput, LiveRequest, LiveSession, Phrase, Turns};
-pub(crate) use resample::Resampler;
+pub use resample::Resampler;
 pub use script::detect;
 pub use split::split;
 pub(crate) use stitch::Stitch;

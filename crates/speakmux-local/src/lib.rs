@@ -14,13 +14,20 @@
 //! Every call into the library keeps a thread busy until it is done, for
 //! seconds at a time. An async caller runs it on a blocking thread.
 
+pub mod clip;
 pub mod downloads;
 #[cfg(feature = "engine")]
 pub mod engine;
 mod fetch;
+pub mod host;
 pub mod models;
 pub mod shelf;
+#[cfg(feature = "testkit")]
+pub mod testkit;
 mod unpack;
+pub mod wire;
+#[cfg(feature = "engine")]
+pub mod worker;
 
 /// The speech library a build has in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

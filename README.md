@@ -192,7 +192,8 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- Every other provider, and the local engines. A provider without a key cannot be configured.
+- Every other provider, and speech from a model on your own computer. Speech to text on it works in a build
+  with `--features local-speech`: see [docs/providers/local.md](docs/providers/local.md).
 - Release binaries and a Docker image.
 - Speech in Hindi or Gujarati from every provider. Gemini and Gnani speak both. Groq's speech models
   list English and Arabic, so they refuse such text with `unsupported_language`. Aura-2 of Deepgram

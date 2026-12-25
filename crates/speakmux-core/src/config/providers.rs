@@ -6,6 +6,7 @@ use toml::Spanned;
 use url::Url;
 
 use super::error::Findings;
+use super::local::{LOCAL_KIND, no_way_out};
 use super::names::{MAX_MODEL_LENGTH, display_name, entry_name, is_model};
 use super::proxies::{choice, key_proxies};
 use super::raw::RawProvider;
@@ -24,12 +25,15 @@ pub(super) fn provider(
     if let Some(kind) = &raw.kind {
         entry_name(kind, "`kind` of a provider", out);
     }
-    let credentials = credentials(name, raw, out);
+    let kind = raw.kind.as_ref().unwrap_or(name).get_ref().clone();
+    let credentials = if kind == LOCAL_KIND {
+        no_way_out(raw, out);
+        Vec::new()
+    } else {
+        credentials(name, raw, out)
+    };
     ProviderEntry {
-        kind: raw
-            .kind
-            .as_ref()
-            .map_or_else(|| name.get_ref().clone(), |kind| kind.get_ref().clone()),
+        kind,
         base_url: raw.base_url.as_ref().and_then(|raw| base_url(raw, out)),
         key_proxies: key_proxies(raw, &credentials, proxies, out),
         credentials,

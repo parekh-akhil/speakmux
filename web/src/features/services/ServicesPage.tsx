@@ -155,6 +155,7 @@ function ServiceCard({
   const speaks = service.models.filter((model) => model.side === 'tts');
   const headingId = `service-${service.name}`;
   const on = service.keys.filter((key) => key.on);
+  const needsKey = service.kind !== 'local';
   const [dialog, setDialog] = useState<CardDialog | null>(null);
   const open = (which: CardDialog) => {
     settings.dismiss();
@@ -189,6 +190,11 @@ function ServiceCard({
         <h3 className="m-0 text-base">
           <Trans>Keys</Trans>
         </h3>
+        {needsKey ? null : (
+          <p className="text-sm text-text-2">
+            <Trans>It runs on this computer and needs no key.</Trans>
+          </p>
+        )}
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {service.keys.map((key) => (
             <li key={key.key}>
@@ -211,16 +217,18 @@ function ServiceCard({
       <ModelList title={<Trans>Speaks with</Trans>} models={speaks} />
       {settings.canChange ? (
         <div className="mt-auto flex flex-wrap gap-2">
-          <Button onPress={() => open('key')}>
-            <KeyRound aria-hidden="true" className="size-4" />
-            <Trans>Add a key</Trans>
-          </Button>
+          {needsKey ? (
+            <Button onPress={() => open('key')}>
+              <KeyRound aria-hidden="true" className="size-4" />
+              <Trans>Add a key</Trans>
+            </Button>
+          ) : null}
           {kind ? (
             <Button variant="quiet" onPress={() => open('models')}>
               <Trans>Choose models</Trans>
             </Button>
           ) : null}
-          {proxies.length > 0 || service.proxy != null ? (
+          {needsKey && (proxies.length > 0 || service.proxy != null) ? (
             <Button variant="quiet" onPress={() => open('proxy')}>
               <Trans>Choose a proxy</Trans>
             </Button>

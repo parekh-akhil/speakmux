@@ -100,7 +100,7 @@ it with `--key-env NAME`.
 A server of your own needs its address and its models:
 
 ```bash
-speakmux provider add openai_compatible --name local \
+speakmux provider add openai_compatible --name server \
   --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small
 ```
 
@@ -144,12 +144,16 @@ speakmux proxy list
 ## `speakmux model`: models on this computer
 
 speakmux can turn speech into text and text into speech on your own computer, with no provider and no
-network. It needs a model, which you download once. **Nothing uses the models yet:** the provider for them
-comes with the next parts of [milestone 7](plans/2026-12-25-m7-local-engines.md).
+network. It needs a model, which you download once, and the provider `local`, which needs no key. **Speech to
+text works;** the models that speak are used with the next part of
+[milestone 7](plans/2026-12-25-m7-local-engines.md). [This computer](providers/local.md) says what each model is
+good at, how long it takes and what a request may ask.
 
 ```bash
-speakmux model list
+speakmux provider add local
 speakmux model get omnilingual-1b
+speakmux transcribe recording.wav --model local/omnilingual-1b
+speakmux model list
 speakmux model remove omnilingual-1b
 ```
 

@@ -350,7 +350,7 @@ fn find<'r>(state: &'r AppState, settings: &'r Settings) -> Result<Route<'r>, Bo
 
 /// What to say of a chain that opened no session.
 fn failed(error: &ChainError) -> ApiError {
-    let answer = ApiError::of(Code::of_chain(error));
+    let answer = ApiError::of_chain(error);
     if answer.code() == Code::UnsupportedLanguage {
         answer.with_param(settings::LANGUAGE)
     } else {

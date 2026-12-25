@@ -105,6 +105,7 @@ fn kinds_lists_the_table() {
             "gemini",
             "gnani",
             "groq",
+            "local",
             "openai",
             "openai_compatible"
         ]

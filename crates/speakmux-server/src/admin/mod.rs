@@ -60,6 +60,7 @@ pub use command::{COMMAND_KEY_PREFIX, SETUP_LINK, STOP};
 pub use error::AdminError;
 pub use guard::REQUEST_HEADER;
 pub use local_models::LocalModels;
+pub(crate) use local_models::run as run_local_models;
 pub use password::{MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS};
 pub use session::COOKIE;
 pub use state::{Admin, Opened, SESSION_LIMITS, SETUP_CODE_LIFETIME, setup_link};

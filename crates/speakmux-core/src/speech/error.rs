@@ -35,6 +35,9 @@ pub enum Refusal {
     /// The target lists its voices, and the voice of the request is not
     /// among them.
     UnknownVoice,
+    /// The target is a model for this computer that was not downloaded yet, or
+    /// whose files are damaged.
+    ModelNotHere,
     /// Any other reason, in words.
     Other(&'static str),
 }
@@ -45,6 +48,9 @@ impl Refusal {
     pub fn reason(self) -> &'static str {
         match self {
             Self::UnknownVoice => "the voice is not one this target offers",
+            Self::ModelNotHere => {
+                "the model is not on this computer; `speakmux model get` downloads it"
+            }
             Self::Other(reason) => reason,
         }
     }
@@ -180,6 +186,9 @@ impl ProviderError {
     /// | `Upstream` | yes with a status of 500 or above or with none; no below 500 |
     /// | `Auth`, `Quota`, `InputTooLarge`, `InvalidRequest`, `InvalidResponse`, the three `Unsupported` kinds | no, whatever the status |
     ///
+    /// A [`refusal`](Self::refusal) is never the provider's fault, whatever the
+    /// kind: nothing was asked of it.
+    ///
     /// This is the one place that says so. Routing counts such failures in a
     /// row to set a target aside, and counts each as a slow call when it
     /// orders targets by latency. It differs from
@@ -187,6 +196,9 @@ impl ProviderError {
     /// worth sending again and is not the provider's fault, and an upstream
     /// error without a status is the provider's fault and is not sent again.
     pub fn is_providers_fault(&self) -> bool {
+        if self.refusal.is_some() {
+            return false;
+        }
         // No arm for "any other kind": a kind that is added does not compile
         // until it is placed here.
         match self.kind {

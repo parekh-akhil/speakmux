@@ -17,7 +17,7 @@ const KEPT: f64 = 0.92;
 
 /// Changes mono PCM, signed 16-bit little-endian, from one rate to another,
 /// piece by piece.
-pub(crate) struct Resampler {
+pub struct Resampler {
     /// The rates, divided by what they share.
     from: usize,
     to: usize,
@@ -34,7 +34,7 @@ pub(crate) struct Resampler {
 impl Resampler {
     /// One from `from` Hz to `to` Hz; `None` when they are the same, or one
     /// is 0.
-    pub(crate) fn new(from: u32, to: u32) -> Option<Self> {
+    pub fn new(from: u32, to: u32) -> Option<Self> {
         if from == to || from == 0 || to == 0 {
             return None;
         }
@@ -58,7 +58,7 @@ impl Resampler {
     }
 
     /// What `audio`, whole samples, completes.
-    pub(crate) fn push(&mut self, audio: &[u8]) -> Bytes {
+    pub fn push(&mut self, audio: &[u8]) -> Bytes {
         let samples = audio.as_chunks::<2>().0.iter();
         self.held
             .extend(samples.map(|&sample| f64::from(i16::from_le_bytes(sample))));
@@ -82,7 +82,7 @@ impl Resampler {
     }
 
     /// The end of the audio: what still needed samples that will not come.
-    pub(crate) fn end(&mut self) -> Bytes {
+    pub fn end(&mut self) -> Bytes {
         let half = self.weights.first().map_or(0, Vec::len) / 2;
         self.push(&vec![0; half * 2])
     }

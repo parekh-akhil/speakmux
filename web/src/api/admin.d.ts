@@ -195,7 +195,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The kinds of service the gateway can add. */
+        /**
+         * The kinds of service the gateway can add. The models on this computer are
+         *     one of them when speakmux was built with what runs them.
+         */
         get: operations["kinds"];
         put?: never;
         post?: never;
@@ -721,8 +724,7 @@ export interface components {
             base_url?: string | null;
             /** @description The name the page shows. */
             display_name?: string | null;
-            /** @description Its key. */
-            key: components["schemas"]["KeyBody"];
+            key?: components["schemas"]["KeyBody"] | null;
             /** @description Its kind, one of `GET /kinds`. */
             kind: string;
             /** @description Its name in the file: letters, digits, `_` and `-`. */
@@ -1157,6 +1159,8 @@ export interface components {
             name: string;
             /** @description Whether it needs a `base_url`. */
             needs_base_url: boolean;
+            /** @description Whether it needs a key. The models on this computer do not. */
+            needs_key: boolean;
             /** @description Whether it serves speech to text. */
             stt: boolean;
             /** @description Whether it serves text to speech. */

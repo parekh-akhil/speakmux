@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use speakmux_core::config::ChainKind;
 use speakmux_core::config::edit::{self, Change, LanguageSwitch, RouteSwitch};
 use speakmux_core::config::{
-    ConfigFiles, Current, FilesError, MAX_INR_PER_USD, ProxyChoice, SecretRef, SecretsFile,
-    WithSecrets, is_variable_name,
+    ConfigFiles, Current, FilesError, LOCAL_KIND, MAX_INR_PER_USD, ProxyChoice, SecretRef,
+    SecretsFile, WithSecrets, is_variable_name,
 };
 use speakmux_core::speech::{Credential, ProviderContext};
 use speakmux_providers::registry::{self, KeyTest};
@@ -82,8 +82,8 @@ pub enum ChangeBody {
         base_url: Option<String>,
         /// The name the page shows.
         display_name: Option<String>,
-        /// Its key.
-        key: KeyBody,
+        /// Its key, for a kind that needs one.
+        key: Option<KeyBody>,
     },
     /// Removes a service.
     RemoveService {
@@ -488,6 +488,8 @@ pub struct Kind {
     pub name: String,
     /// Whether it needs a `base_url`.
     pub needs_base_url: bool,
+    /// Whether it needs a key. The models on this computer do not.
+    pub needs_key: bool,
     /// Whether it serves speech to text.
     pub stt: bool,
     /// Whether it serves text to speech.
@@ -771,16 +773,21 @@ pub(crate) async fn test_key(
     }))
 }
 
-/// The kinds of service the gateway can add.
+/// The kinds of service the gateway can add. The models on this computer are
+/// one of them when speakmux was built with what runs them.
 #[utoipa::path(
     get,
     path = "/kinds",
     tag = "settings",
     responses((status = 200, description = "Every kind, in the order of their names", body = [Kind]))
 )]
-pub(crate) async fn kinds() -> Json<Vec<Kind>> {
+pub(crate) async fn kinds(State(state): State<AppState>) -> Json<Vec<Kind>> {
+    let speaks_itself = state
+        .admin()
+        .is_some_and(|admin| admin.local_models().built_in());
     let kinds = registry::kinds()
         .iter()
+        .filter(|kind| **kind != LOCAL_KIND || speaks_itself)
         .filter_map(|kind| {
             let sides = registry::sides(kind)?;
             Some(Kind {
@@ -788,6 +795,7 @@ pub(crate) async fn kinds() -> Json<Vec<Kind>> {
                 name: registry::manifest(kind)
                     .map_or_else(|| (*kind).to_owned(), |m| m.name.clone()),
                 needs_base_url: registry::needs_base_url(kind)?,
+                needs_key: registry::needs_key(kind)?,
                 stt: sides.stt,
                 tts: sides.tts,
                 models: registry::known_models(kind)
@@ -966,7 +974,7 @@ fn change_of(
             display_name,
             key,
         } => {
-            let key = key_of(&name, key)?;
+            let key = key.map(|key| key_of(&name, key)).transpose()?;
             Change::AddService {
                 name,
                 kind,

@@ -270,6 +270,8 @@ Gateway settings
     inr_per_usd = 92.37
   [local]
     models_dir = "models"
+    threads = 0
+    keep_loaded_minutes = 10
   [billing]
     deepgram = true
   [prices] (0)

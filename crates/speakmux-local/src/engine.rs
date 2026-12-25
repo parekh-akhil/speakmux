@@ -25,8 +25,7 @@ use sherpa_onnx::{
 };
 use thiserror::Error;
 
-/// The samples a second every [`Recognizer`] takes.
-pub const SAMPLE_RATE: u32 = 16_000;
+pub use crate::clip::SAMPLE_RATE;
 
 /// The most tokens a second Whisper may write. Hindi was measured at up to
 /// nine; a model that repeats itself writes until it is stopped.

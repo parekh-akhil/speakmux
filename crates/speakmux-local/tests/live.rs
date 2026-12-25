@@ -1,6 +1,6 @@
 //! Running the real models on the maintainer's clips. Ignored, because the
-//! models are hundreds of megabytes. `SPEAKMUX_LOCAL_MODELS` names a folder
-//! with one folder for each model, holding the files of its archive:
+//! models are hundreds of megabytes. `SPEAKMUX_LOCAL_MODELS` names the folder
+//! that `speakmux model get` downloads to:
 //!
 //! ```sh
 //! cargo test -p speakmux-local --features engine --release --test live -- --ignored --test-threads=1
@@ -23,9 +23,9 @@ fn model(name: &str) -> PathBuf {
 fn whisper_turbo() -> Recognizer {
     let folder = model("whisper-turbo");
     let files = RecognizerFiles::Whisper {
-        encoder: folder.join("turbo-encoder.int8.onnx"),
-        decoder: folder.join("turbo-decoder.int8.onnx"),
-        tokens: folder.join("turbo-tokens.txt"),
+        encoder: folder.join("encoder.onnx"),
+        decoder: folder.join("decoder.onnx"),
+        tokens: folder.join("tokens.txt"),
     };
     Recognizer::open(&files, 4).unwrap()
 }
@@ -33,7 +33,7 @@ fn whisper_turbo() -> Recognizer {
 fn omnilingual() -> Recognizer {
     let folder = model("omnilingual-1b");
     let files = RecognizerFiles::Omnilingual {
-        model: folder.join("model.int8.onnx"),
+        model: folder.join("model.onnx"),
         tokens: folder.join("tokens.txt"),
     };
     Recognizer::open(&files, 4).unwrap()
@@ -42,10 +42,10 @@ fn omnilingual() -> Recognizer {
 fn supertonic() -> Synthesizer {
     let folder = model("supertonic-3");
     let files = SynthesizerFiles {
-        duration_predictor: folder.join("duration_predictor.int8.onnx"),
-        text_encoder: folder.join("text_encoder.int8.onnx"),
-        vector_estimator: folder.join("vector_estimator.int8.onnx"),
-        vocoder: folder.join("vocoder.int8.onnx"),
+        duration_predictor: folder.join("duration_predictor.onnx"),
+        text_encoder: folder.join("text_encoder.onnx"),
+        vector_estimator: folder.join("vector_estimator.onnx"),
+        vocoder: folder.join("vocoder.onnx"),
         settings: folder.join("tts.json"),
         characters: folder.join("unicode_indexer.bin"),
         voices: folder.join("voice.bin"),

@@ -165,6 +165,9 @@ kinds! {
     /// A `username` of a proxy that is empty, too long, or holds a `:` or a
     /// control character.
     InvalidUsername => "invalid_username",
+    /// A provider that runs on this computer with a setting that only one with
+    /// an address has, such as `credentials`.
+    NotForLocal => "not_for_local",
 }
 
 /// One problem with a configuration.

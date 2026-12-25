@@ -5,7 +5,8 @@
 //! audio format, such as [`groq`] and [`openai`] itself, reuses the adapter
 //! in [`openai_compatible`] with its own base URL and options; one that does not, such as [`deepgram`], [`gemini`] and
 //! [`gnani`],
-//! has code of its own. What every HTTP adapter shares lives in file modules
+//! has code of its own. [`local`] has no vendor: it is the models on this
+//! computer. What every HTTP adapter shares lives in file modules
 //! beside them. The [`registry`] builds a provider from the `kind` of a
 //! configuration entry, and [`check`] says what is wrong with a configuration
 //! file.
@@ -20,6 +21,7 @@ mod key_terms;
 mod live_stream;
 #[cfg(test)]
 mod live_transcription;
+pub mod local;
 pub mod openai;
 pub mod openai_compatible;
 #[cfg(test)]

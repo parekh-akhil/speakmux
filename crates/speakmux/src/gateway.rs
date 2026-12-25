@@ -16,7 +16,7 @@ use speakmux_server::{ConfigFile, Inside, check};
 
 use crate::check_config::{read, secrets};
 use crate::running::{Held, NotHeld, Reach, RunNote, Seen, look, reachable};
-use crate::store;
+use crate::{local_models, store};
 
 /// How long a call may take. Most are answered from memory; a change or a
 /// test of a key waits for the providers.
@@ -139,8 +139,13 @@ impl Gateway {
         let settings = checked.config();
         let url = address_of(reachable(settings.server.listen.addr()));
         let store = store::open(settings, config, &shown)?;
-        let opened = Admin::open(store, settings.admin.allow_remote, Some(config.to_owned()))
-            .map_err(|error| format!("{shown}: {error}"))?;
+        let opened = Admin::open_with(
+            store,
+            settings.admin.allow_remote,
+            Some(config.to_owned()),
+            local_models::offered(),
+        )
+        .map_err(|error| format!("{shown}: {error}"))?;
         let inside = Inside::open(checked, opened.admin, Arc::new(ProcessEnv), voices)
             .await
             .map_err(|error| error.to_string())?;

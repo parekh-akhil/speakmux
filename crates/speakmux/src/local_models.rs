@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use speakmux_local::downloads::megabytes;
+use speakmux_server::admin::LocalModels;
 
 use crate::ask;
 use crate::gateway::Gateway;
@@ -22,6 +23,31 @@ const LOOK_EVERY: Duration = Duration::from_secs(1);
 /// What a model needs in a build that has no speech library.
 const NOT_BUILT_IN: &str = "This speakmux was built without speech on this computer, so it can use \
                             none of them.";
+
+/// The models a gateway offers for this computer, run by this program in
+/// processes of its own.
+pub fn offered() -> LocalModels {
+    let models = LocalModels::default();
+    #[cfg(feature = "local-speech")]
+    if let Ok(path) = std::env::current_exe() {
+        return models.run_by(speakmux_local::host::Program {
+            path,
+            args: vec!["local-worker".into()],
+        });
+    }
+    models
+}
+
+/// Runs a model for the gateway that started this process, until the gateway
+/// closes the input.
+#[cfg(feature = "local-speech")]
+pub fn work() -> ExitCode {
+    match speakmux_local::worker::run(io::stdin().lock(), io::stdout().lock()) {
+        Ok(()) => ExitCode::SUCCESS,
+        // The gateway has gone in the middle of a message.
+        Err(_) => ExitCode::FAILURE,
+    }
+}
 
 /// Lists the models for this computer and which are here.
 pub fn list(config: &Path, as_json: bool) -> ExitCode {

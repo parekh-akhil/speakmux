@@ -51,6 +51,7 @@ peak_alloc = "0.3.0"
 reqwest = { workspace = true, features = ["cookies"] }
 # The recordings of the providers and the server that replays them.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
+speakmux-local = { path = "../speakmux-local", features = ["testkit"] }
 tar.workspace = true
 tempfile.workspace = true
 tokio-tungstenite = { workspace = true, features = ["connect"] }

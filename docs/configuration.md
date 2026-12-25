@@ -40,11 +40,11 @@ One table per provider entry. A chain refers to an entry by its name.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `kind` | The entry's name | `deepgram`, `gemini`, `gnani`, `groq`, `openai` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
+| `kind` | The entry's name | `deepgram`, `gemini`, `gnani`, `groq`, `local`, `openai` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
 | `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini`, `gnani`, `groq` and `openai`, whose addresses are fixed |
-| `credentials` | None; required | A list of at least one `env:NAME` or `secret:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
+| `credentials` | None; required but for `local`, which takes none | A list of at least one `env:NAME` or `secret:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
-| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For `deepgram`, `gemini`, `gnani`, `groq` and `openai`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
+| `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For every kind but `openai_compatible`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
 | `tts_models` | None | As `stt_models` | The same for text to speech |
 | `proxy` | None | The name of a [`[proxies.<name>]`](#proxies) table, or `"direct"` | The proxy that calls for this entry go through, in place of the one of [`[network]`](#network). `"direct"` means none |
 | `key_proxies` | None | A table from keys of `credentials`, written as they are there, to what `proxy` allows | The proxy of single keys, in place of the entry's: `key_proxies = { "secret:DEEPGRAM_KEY_2" = "paris" }` |
@@ -55,15 +55,18 @@ One table per provider entry. A chain refers to an entry by its name.
 credentials = ["env:GROQ_KEY_1", "env:GROQ_KEY_2"]
 strategy = "round_robin"
 
-[providers.local]
+[providers.server]
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
-credentials = ["env:LOCAL_KEY"]
+credentials = ["env:SERVER_KEY"]
 stt_models = ["whisper-small"]
 tts_models = ["piper-en"]
+
+[providers.local]
 ```
 
-The first entry has no `kind`, so its kind is its name, `groq`. To have two entries of one kind,
+The first entry has no `kind`, so its kind is its name, `groq`. The last one is the models on this computer,
+which need nothing else. To have two entries of one kind,
 give each a name of its own and set `kind`.
 
 The kinds, and where each sends its requests:
@@ -74,6 +77,7 @@ The kinds, and where each sends its requests:
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
 | `gnani` | `https://api.vachana.ai`, fixed | `prisma-v3.0`, `prisma-v2.5` (speech to text), `timbre-v3.0`, `timbre-v2.5` (text to speech) | [Gnani](providers/gnani.md) |
 | `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
+| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `whisper-base`, `omnilingual-300m` (speech to text) | [This computer](providers/local.md) |
 | `openai` | `https://api.openai.com/v1`, fixed | `gpt-transcribe` and `gpt-live-transcribe` (speech to text only: a speech chain may not name an `openai` entry) | [OpenAI](providers/openai.md) |
 | `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
 
@@ -99,12 +103,13 @@ The limits of a model, such as its longest text, come from the manifest of its k
 `openai_compatible` entry has none, so its server is sent every request and judges it itself. See
 [Limits and refusals](routing.md#limits-and-refusals).
 
-Every kind serves speech to text and text to speech. A server of the kind `openai_compatible` may
+Every kind but `openai` and `local` serves both speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
 checked.
 
-A provider entry needs at least one credential. A provider without a key, such as a local engine,
-cannot be configured yet.
+A provider entry needs at least one credential. The one exception is the kind `local`, whose models run on
+this computer: it takes no `credentials`, `base_url`, `strategy`, `proxy` or `key_proxies`, and one that is
+written is an error, because it would do nothing.
 
 ## Secrets
 
@@ -502,12 +507,14 @@ text, the audio, the prompt, the voice, a key or a header.
 
 ### `[local]`
 
-The speech models on this computer. See
-[Models on this computer](commands.md#speakmux-model-models-on-this-computer).
+The speech models on this computer. See [This computer](providers/local.md) for what they do and
+[`speakmux model`](commands.md#speakmux-model-models-on-this-computer) for downloading one.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `models_dir` | `"models"` | 1 to 1024 characters without control characters | The folder of the models. A relative path starts at the folder of the configuration file. It is made with the first download. Models that are in the old folder stay there: move them yourself, or download them again |
+| `threads` | `0` | 0 to 256 | The threads a model runs on. `0` is half of what the computer runs at the same time, and four at most: more made the measured models little faster |
+| `keep_loaded_minutes` | `10` | 0 to 1440 | How long a model stays in memory after its last request. With `0` it is let go at once, and each request loads it again, which takes seconds |
 
 ### `[billing]`
 

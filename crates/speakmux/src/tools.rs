@@ -285,8 +285,11 @@ fn header(headers: &HeaderMap, name: &str) -> Option<String> {
 /// answer.
 fn how(headers: &HeaderMap) -> String {
     let part = |name| header(headers, name).unwrap_or_else(|| "?".to_owned());
-    let cost = header(headers, "x-speakmux-cost-usd")
-        .map_or(String::new(), |cost| format!(", for about ${cost}"));
+    let cost = match header(headers, "x-speakmux-cost-usd") {
+        None => String::new(),
+        Some(cost) if cost.parse() == Ok(0.0) => ", at no cost".to_owned(),
+        Some(cost) => format!(", for about ${cost}"),
+    };
     format!(
         "{}/{} answered in {} ms{cost}.",
         part("x-speakmux-provider"),

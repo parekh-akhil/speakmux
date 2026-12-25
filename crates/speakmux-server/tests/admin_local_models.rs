@@ -2,13 +2,16 @@
 //! after a yes to their licence, and removed.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::future::pending;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bzip2::Compression;
 use bzip2::write::BzEncoder;
 use reqwest::Method;
+use reqwest::multipart::{Form, Part};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use speakmux_core::config::ProcessEnv;
@@ -16,15 +19,32 @@ use speakmux_core::testkit::{PROXIED_HOST, ProxyScheme, ProxyServer};
 use speakmux_local::Library;
 use speakmux_local::downloads::{Catalogue, Patience};
 use speakmux_local::models::{License, MODELS, Model, ModelFile, Side};
+use speakmux_local::shelf::Shelf;
+use speakmux_local::testkit::{SMALL_MODELS, StandIn, put};
+use speakmux_local::wire::{Answer, Ask};
 use speakmux_server::admin::{Admin, LocalModels};
-use speakmux_server::{ConfigFile, Inside, check};
+use speakmux_server::{ConfigFile, Inside, app, check, run};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+/// A WAV file of a tenth of a second.
+const WAV: &[u8] = &wav();
 
 const LIBRARY: Library = Library {
     sherpa_onnx: "0.0.0",
     onnx_runtime: "0.0.0",
 };
+
+const fn wav() -> [u8; 44 + 3200] {
+    let mut file = [0; 44 + 3200];
+    let head = *b"RIFF\xa4\x0c\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x80\x3e\0\0\0\x7d\0\0\x02\0\x10\0data\x80\x0c\0\0";
+    let mut at = 0;
+    while at < head.len() {
+        file[at] = head[at];
+        at += 1;
+    }
+    file
+}
 
 /// The admin API with `local_models`, for the settings `text` in `folder`.
 async fn api(folder: &Path, text: &str, local_models: LocalModels) -> Inside {
@@ -209,6 +229,83 @@ async fn a_download_goes_through_the_proxy_of_the_network() {
         "{:?}",
         proxy.asked()
     );
+}
+
+/// A gateway writes a recording down with a model on this computer: from the
+/// settings and the files to the answer, with a stand-in for the process.
+#[tokio::test]
+async fn a_recording_is_written_down_by_a_model_on_this_computer() {
+    let folder = tempfile::tempdir().unwrap();
+    let config = folder.path().join("config.toml");
+    let text = "[server.auth]\nenabled = false\n\n[providers.local]\n";
+    std::fs::write(&config, text).unwrap();
+    let store = speakmux_store::Store::open(&folder.path().join("speakmux.db")).unwrap();
+    let running = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&running);
+    let hears = move |ask: &Ask, recording: &[u8]| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        assert_eq!(recording, WAV);
+        let Ask::Hear { language } = ask else {
+            return None;
+        };
+        Some(Answer::Heard {
+            text: "good morning".to_owned(),
+            language: language.clone(),
+            seconds: 1.0,
+        })
+    };
+    let catalogue = Catalogue {
+        models: SMALL_MODELS,
+        ..Catalogue::default()
+    };
+    let local_models = LocalModels::new(catalogue, Some(LIBRARY)).run_by(StandIn(hears));
+    let admin = Admin::open_with(store, false, Some(config), local_models).unwrap();
+    let file = ConfigFile {
+        text,
+        name: "config.toml",
+    };
+    let checked = check(file, &ProcessEnv).unwrap().with_admin(admin.admin);
+    let state = checked.ready().await.unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        run(listener, app(state.clone()), state.server(), pending()).await;
+    });
+
+    let ask = |model: &'static str, language: &'static str| async move {
+        let clip = Part::bytes(WAV).file_name("clip.wav");
+        let form = Form::new()
+            .part("file", clip)
+            .text("model", model)
+            .text("language", language);
+        let url = format!("http://{address}/v1/audio/transcriptions");
+        let sent = reqwest::Client::new().post(url).multipart(form).send();
+        let answer = sent.await.unwrap();
+        let status = answer.status().as_u16();
+        (status, answer.json::<Value>().await.unwrap())
+    };
+
+    let (status, answer) = ask("local/whisper-turbo", "en").await;
+    assert_eq!(
+        (status, &answer["error"]["code"]),
+        (502, &json!("provider_error"))
+    );
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("`speakmux model get`"), "{message}");
+
+    // It is used as soon as it is there: many refusals set no target aside.
+    for _ in 0..10 {
+        assert_eq!(ask("local/whisper-turbo", "en").await.0, 502);
+    }
+    put(&Shelf::new(folder.path().join("models")), "whisper-turbo").unwrap();
+    let heard = ask("local/whisper-turbo", "en").await;
+    assert_eq!(heard, (200, json!({ "text": "good morning" })));
+    let (status, answer) = ask("local/whisper-turbo", "gu").await;
+    assert_eq!(
+        (status, &answer["error"]["code"]),
+        (400, &json!("unsupported_language"))
+    );
+    assert_eq!(running.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]

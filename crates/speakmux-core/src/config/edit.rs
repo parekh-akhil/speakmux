@@ -30,7 +30,8 @@ pub const ROUTE_DEADLINE_MS: i64 = 60_000;
 /// A change to a configuration.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Change {
-    /// Adds the service `name` of `kind`, with one key.
+    /// Adds the service `name` of `kind`, with one key, or with none when it
+    /// runs on this computer.
     AddService {
         /// The name of the new `[providers.NAME]` table.
         name: String,
@@ -41,7 +42,7 @@ pub enum Change {
         /// Its `display_name`.
         display_name: Option<String>,
         /// Its one key.
-        key: SecretRef,
+        key: Option<SecretRef>,
     },
     /// Removes the service `name`, and the prices `[prices]` sets for its
     /// models: a price of a service the file does not have is refused.
@@ -418,7 +419,7 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             kind,
             base_url.as_deref(),
             display_name.as_deref(),
-            key,
+            key.as_ref(),
         ),
         Change::RemoveService { name } => {
             let providers = section(document, "providers")?;
@@ -750,7 +751,7 @@ fn add_service(
     kind: &str,
     base_url: Option<&str>,
     display_name: Option<&str>,
-    key: &SecretRef,
+    key: Option<&SecretRef>,
 ) -> Result<(), EditError> {
     let last = last_position(document, "providers");
     let root = document.as_table_mut();
@@ -772,9 +773,11 @@ fn add_service(
     if let Some(base_url) = base_url {
         table.insert("base_url", value(base_url));
     }
-    let mut keys = Array::new();
-    keys.push(key.to_string());
-    table.insert("credentials", value(keys));
+    if let Some(key) = key {
+        let mut keys = Array::new();
+        keys.push(key.to_string());
+        table.insert("credentials", value(keys));
+    }
     if let Some(last) = last {
         shift_after(document.as_table_mut(), last);
         table.set_position(Some(last + 1));

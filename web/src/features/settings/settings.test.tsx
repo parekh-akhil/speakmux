@@ -160,6 +160,37 @@ describe('Services', () => {
     ).toBeVisible();
   });
 
+  it('adds the models of this computer without asking for a key', async () => {
+    const user = userEvent.setup();
+    renderAt('/services');
+    await screen.findByRole('region', { name: 'Groq' });
+    await act(() => user.click(screen.getByRole('button', { name: 'Add a service' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a service' });
+    await act(() => user.click(within(dialog).getByRole('button', { name: /Which service/ })));
+    await act(() => user.click(screen.getByRole('option', { name: /This computer/ })));
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Next' })));
+    expect(within(dialog).getByText('Step 2 of 2')).toBeVisible();
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Back' })));
+    expect(within(dialog).getByText('Step 1 of 2')).toBeVisible();
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Next' })));
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Add the service' })));
+
+    expect(await screen.findByText('Saved and in use')).toBeVisible();
+    expect(admin.saved[0]).toEqual([
+      {
+        op: 'add_service',
+        name: 'local',
+        kind: 'local',
+        base_url: null,
+        display_name: 'This computer',
+        key: null,
+      },
+    ]);
+    const card = await screen.findByRole('region', { name: 'This computer' });
+    expect(within(card).getByText('It runs on this computer and needs no key.')).toBeVisible();
+    expect(within(card).queryByRole('button', { name: 'Add a key' })).toBeNull();
+  });
+
   it('adds Deepgram with a pasted key it tests first', async () => {
     const user = userEvent.setup();
     renderAt('/services');

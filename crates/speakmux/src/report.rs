@@ -15,9 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AdminConfig, AuthConfig, BillingConfig, ChainConfig, ChunkingConfig, Config, Effective,
-    FallbackConfig, HealthConfig, LatencyConfig, LocalConfig, Origin, ProxyConfig, RetryConfig,
-    SecretRef, SecretSource, ServerConfig, StepConfig, StoreConfig, Strategy, StreamingConfig,
-    TargetRef, UsageConfig, is_shown_model,
+    FallbackConfig, HealthConfig, LatencyConfig, LocalConfig, Origin, ProviderEntry, ProxyConfig,
+    RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig, StoreConfig, Strategy,
+    StreamingConfig, TargetRef, UsageConfig, is_shown_model,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -386,10 +386,11 @@ fn step(number: usize, step: &StepConfig, chain: &ChainConfig, config: &Config, 
 /// the key that a trace or an error message names with `#2`. Which keys a
 /// written target stands for is taken from the rule a built chain uses.
 fn keys(written: &TargetRef, config: &Config) -> String {
-    let credentials = config
-        .providers
-        .get(&written.provider)
-        .map_or(&[][..], |entry| entry.credentials.as_slice());
+    let entry = config.providers.get(&written.provider);
+    if entry.is_some_and(ProviderEntry::is_local) {
+        return "on this computer, no key".to_owned();
+    }
+    let credentials = entry.map_or(&[][..], |entry| entry.credentials.as_slice());
     let names: Vec<String> = expand(written, credentials.len())
         .iter()
         .filter_map(|target| credentials.get(target.credential))

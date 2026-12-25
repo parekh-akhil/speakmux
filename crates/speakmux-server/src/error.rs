@@ -16,7 +16,7 @@ use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use speakmux_core::routing::trace::ChainError;
-use speakmux_core::speech::ErrorKind;
+use speakmux_core::speech::{ErrorKind, Refusal};
 
 /// The stable code of an error answer, the `code` field of its body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -326,8 +326,27 @@ impl ApiError {
         }
     }
 
+    /// The answer to a request a chain ended without one, naming no field:
+    /// its code ([`Code::of_chain`]) with the code's own fixed message, or
+    /// with what to do when the only thing that failed is a model for this
+    /// computer that is not there.
+    #[must_use]
+    pub fn of_chain(error: &ChainError) -> Self {
+        let code = Code::of_chain(error);
+        match error {
+            ChainError::Stopped { error, .. }
+            | ChainError::Refused { error, .. }
+            | ChainError::AllFailed { error, .. }
+                if error.refusal() == Some(Refusal::ModelNotHere) =>
+            {
+                Self::new(code, Refusal::ModelNotHere.reason())
+            }
+            _ => Self::of(code),
+        }
+    }
+
     /// An answer with `code` and the code's own fixed message, naming no
-    /// field: the answer to a request a chain did not answer.
+    /// field.
     #[must_use]
     pub fn of(code: Code) -> Self {
         Self::new(code, table(code).message)

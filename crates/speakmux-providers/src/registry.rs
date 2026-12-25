@@ -29,14 +29,14 @@ mod tests;
 use std::fmt;
 use std::sync::Arc;
 
-use speakmux_core::config::{ChainKind, is_shown_name};
+use speakmux_core::config::{ChainKind, LOCAL_KIND, is_shown_name};
 use speakmux_core::speech::{
     OfferedModel, ProviderContext, ProviderError, SttProvider, TtsProvider,
 };
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, gemini, gnani, groq, openai};
+use crate::{deepgram, gemini, gnani, groq, local, openai};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
@@ -145,6 +145,14 @@ const TABLE: &[Kind] = &[
         manifest: include_str!("groq/provider.toml"),
         builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?)), None),
     },
+    // It has no address and no key. What is built here refuses every request:
+    // the running gateway puts in what runs the models, see the module.
+    Kind {
+        name: LOCAL_KIND,
+        sides: Sides::STT,
+        manifest: include_str!("local/provider.toml"),
+        builder: Builder::Fixed(|_| Ok(Built::on_this_computer()), None),
+    },
     // OpenAI's speech endpoint shuts down on 2027-01-06, so the kind serves
     // speech to text only; see the module.
     Kind {
@@ -215,6 +223,14 @@ pub fn needs_base_url(kind: &str) -> Option<bool> {
     Some(matches!(found.builder, Builder::AtBaseUrl(_)))
 }
 
+/// Whether an entry of `kind` needs a key: `false` for the models on this
+/// computer. `None` when no adapter has that kind.
+#[must_use]
+pub fn needs_key(kind: &str) -> Option<bool> {
+    let found = TABLE.iter().find(|known| known.name == kind)?;
+    Some(found.name != LOCAL_KIND)
+}
+
 /// One built provider: what it can do, each side behind the trait the
 /// routing code calls. A side the adapter does not serve is `None`.
 ///
@@ -236,6 +252,11 @@ impl Built {
             stt: Some(Arc::clone(&provider) as Arc<dyn SttProvider>),
             tts: Some(provider),
         }
+    }
+
+    /// The models on this computer, before there is something to run them.
+    fn on_this_computer() -> Self {
+        Self::stt(local::Local::default())
     }
 
     /// An adapter that serves speech to text only.

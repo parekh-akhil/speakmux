@@ -12,7 +12,7 @@ use speakmux_server::{Checked, ConfigFile, ServeError, app, check, run as run_se
 
 use crate::check_config::{read, secrets};
 use crate::running::{Held, NotHeld, NotePath, RunNote, write_failure};
-use crate::{log, store};
+use crate::{local_models, log, store};
 
 /// The exit code of a process ended by a second Ctrl+C: 128 plus the number
 /// of the interrupt signal, as shells report it.
@@ -75,9 +75,13 @@ fn serve_text(text: &str, path: &Path, file: &str, background: bool) -> Result<(
     let held = take(path, file, background)?;
     let config = checked.config();
     let store = store::open(config, path, file).map_err(|problem| vec![problem])?;
-    let Opened { admin, setup_code } =
-        Admin::open(store, config.admin.allow_remote, Some(path.to_owned()))
-            .map_err(|error| vec![format!("{file}: {error}")])?;
+    let Opened { admin, setup_code } = Admin::open_with(
+        store,
+        config.admin.allow_remote,
+        Some(path.to_owned()),
+        local_models::offered(),
+    )
+    .map_err(|error| vec![format!("{file}: {error}")])?;
     // The command that starts it in the background asks for a link itself.
     if let Some(code) = setup_code.filter(|_| !background) {
         let link = setup_link(&config.server.listen, &code);
