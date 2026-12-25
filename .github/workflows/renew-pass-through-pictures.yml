@@ -1,0 +1,48 @@
+# Temporary: takes the page pictures again on a branch of its own. This file
+# never goes to main, and the branch is deleted once the pictures are in.
+name: Renew the pass-through pictures
+
+on:
+  push:
+    branches: [renew-pass-through-pictures]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: cargo build --release --locked -p speakmux --features fake-addresses
+      - name: Take the pictures again
+        run: >-
+          docker run --rm --network host -e CI=1
+          -v "$PWD:$PWD" -w "$PWD/web" "$PLAYWRIGHT_IMAGE"
+          npx playwright test --project visual --update-snapshots
+      - name: Keep them on this branch
+        run: |
+          git config user.name "Parekh Akhil"
+          git config user.email "akhil.parekh.work@gmail.com"
+          git add web/e2e/__screenshots__
+          git status --short
+          git commit -m "test(web): renew the page pictures"
+          git push origin HEAD:refs/heads/renew-pass-through-pictures
