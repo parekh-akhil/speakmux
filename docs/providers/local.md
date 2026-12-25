@@ -17,6 +17,9 @@ speakmux model get supertonic-3
 speakmux say "Good morning" --out morning.wav --model local/supertonic-3 --voice female-1
 ```
 
+`speakmux setup` asks for all of this. On the web page, choose **Services**, **Add a service** and "This
+computer", then **Download** under **Models on this computer**.
+
 In the settings file that is one line:
 
 ```toml
@@ -138,7 +141,8 @@ SPEAKMUX_PROGRAM="$PWD/target/release/speakmux" SPEAKMUX_LOCAL_MODELS=~/.speakmu
 cargo test -p speakmux-providers --lib local::live -- --ignored --test-threads=1
 ```
 
-Windows and macOS build and start the library in CI; no model has been run there yet. [PROVIDERS.md](../../PROVIDERS.md) has the status
+The two smallest models have spoken and transcribed on Linux, macOS and Windows, in the workflow `Local models`,
+which runs every week. The larger ones have run on Linux only. [PROVIDERS.md](../../PROVIDERS.md) has the status
 of each capability.
 
 ## Licences

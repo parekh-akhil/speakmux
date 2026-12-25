@@ -14,6 +14,9 @@ restart.
 
 ### Added
 
+- The models of this computer on the Services page: what each is good at, its size and licence, **Download**
+  with how far it is, **Stop** and **Remove**. `speakmux setup` offers to download one, and makes routes only
+  from models that are here.
 - Text to speech on this computer: `local/supertonic-3`, in ten voices, for English and Hindi. It gives WAV
   and PCM, takes a `speed` of 0.7 to 2.0, and speaks a long text a few sentences at a time, each given as
   soon as it is made when the answer is streamed. Gujarati is refused, so a route goes on. See

@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use speakmux_core::config::LOCAL_KIND;
 use speakmux_local::downloads::megabytes;
 use speakmux_server::admin::LocalModels;
 
@@ -108,56 +109,122 @@ fn standing(model: &Value) -> String {
 /// Downloads the model `name`, or one that is chosen, after a question about
 /// its licence unless `sure`, and waits until it can be used.
 pub fn get(config: &Path, name: Option<String>, sure: bool) -> ExitCode {
-    run_command(async {
-        // Not held while the questions wait.
-        let list = Gateway::open(config).await?.get(MODELS).await?;
-        if list["built_in"] != true {
-            return Err(format!(
-                "{NOT_BUILT_IN} From a copy of the repository, `cargo xtask local-engine` and then \
-                 `cargo build --release --features local-speech` makes one that can."
-            ));
-        }
-        let name = match name {
-            Some(name) => name,
-            None => chosen(&list)?,
-        };
-        let model = named(&list, &name)?;
-        if model["state"] == "ready" {
-            say(&format!("{name} is here already."));
-            return Ok(ExitCode::SUCCESS);
-        }
-        let license = word(&model["license"], "name").to_owned();
-        if sure {
-            say(&format!(
-                "You agree to its licence with `--yes`: {license}."
-            ));
-        } else {
-            ask::show(&offer(&list, model));
-            let question = format!("Do you agree to the {license} licence, and download it?");
-            if !ask::yes(&question, false, "`--yes`, which agrees to the licence")? {
-                say("Nothing was downloaded.");
-                return Ok(ExitCode::SUCCESS);
-            }
-        }
-        let gateway = Gateway::open(config).await?;
-        let path = format!("{MODELS}/{name}/download");
-        gateway
-            .post(&path, Some(&json!({ "license": license })))
-            .await?;
-        ask::show(if gateway.runs() {
-            "The gateway downloads it, also when you press Ctrl+C here.\n"
-        } else {
-            "Ctrl+C stops it, and the same command goes on from there. The gateway can be started \
-             when it is done.\n"
-        });
-        wait(&gateway, &name).await
-    })
+    run_command(fetch(config, name, None, sure))
 }
 
-/// The name of a model that is not here, chosen from `list`.
-fn chosen(list: &Value) -> Result<String, String> {
+/// What [`get`] does. Without a `name`, one of the models of `side` is chosen,
+/// or one of all.
+async fn fetch(
+    config: &Path,
+    name: Option<String>,
+    side: Option<&str>,
+    sure: bool,
+) -> Result<ExitCode, String> {
+    // Not held while the questions wait.
+    let list = Gateway::open(config).await?.get(MODELS).await?;
+    if list["built_in"] != true {
+        return Err(format!(
+            "{NOT_BUILT_IN} From a copy of the repository, `cargo xtask local-engine` and then \
+                 `cargo build --release --features local-speech` makes one that can."
+        ));
+    }
+    let name = match name {
+        Some(name) => name,
+        None => chosen(&list, side)?,
+    };
+    let model = named(&list, &name)?;
+    if model["state"] == "ready" {
+        say(&format!("{name} is here already."));
+        return Ok(ExitCode::SUCCESS);
+    }
+    let license = word(&model["license"], "name").to_owned();
+    if sure {
+        say(&format!(
+            "You agree to its licence with `--yes`: {license}."
+        ));
+    } else {
+        ask::show(&offer(&list, model));
+        let question = format!("Do you agree to the {license} licence, and download it?");
+        if !ask::yes(&question, false, "`--yes`, which agrees to the licence")? {
+            say("Nothing was downloaded.");
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
+    let gateway = Gateway::open(config).await?;
+    let path = format!("{MODELS}/{name}/download");
+    gateway
+        .post(&path, Some(&json!({ "license": license })))
+        .await?;
+    ask::show(if gateway.runs() {
+        "The gateway downloads it, also when you press Ctrl+C here.\n"
+    } else {
+        "Ctrl+C stops it, and the same command goes on from there. The gateway can be started \
+             when it is done.\n"
+    });
+    wait(&gateway, &name).await
+}
+
+/// Offers to download a model for each side that has none here, when a provider
+/// of the settings runs on this computer; a script is told the command, because
+/// its owner has to agree to the licence.
+///
+/// # Errors
+///
+/// One sentence that says why the gateway could not be asked, or a question
+/// not be read. A download that fails is said and is no error.
+pub async fn offer_missing(config: &Path, yes: bool) -> Result<(), String> {
+    for (side, shown) in [("stt", "speech to text"), ("tts", "text to speech")] {
+        let gateway = Gateway::open(config).await?;
+        if !has_local(&gateway.get("/services").await?) {
+            return Ok(());
+        }
+        let list = gateway.get(MODELS).await?;
+        drop(gateway);
+        let mut models = models(&list).filter(|model| model["side"] == side);
+        if list["built_in"] != true || models.any(|model| model["state"] == "ready") {
+            continue;
+        }
+        if yes {
+            ask::show(&format!(
+                "There is no model for {shown} on this computer yet: `speakmux model get` \
+                 downloads one.\n"
+            ));
+            continue;
+        }
+        let question = format!("\nDownload a model for {shown} on this computer now?");
+        if !ask::yes(&question, true, "`--yes`")? {
+            continue;
+        }
+        if let Err(problem) = fetch(config, None, Some(side), false).await {
+            ask::show(&format!("{problem}\n"));
+        }
+    }
+    Ok(())
+}
+
+/// The models that are on this computer, by name.
+///
+/// # Errors
+///
+/// One sentence that says why the gateway could not be asked.
+pub async fn ready(gateway: &Gateway) -> Result<Vec<String>, String> {
+    let list = gateway.get(MODELS).await?;
+    let ready = models(&list).filter(|model| model["state"] == "ready");
+    Ok(ready.map(|model| word(model, "name").to_owned()).collect())
+}
+
+/// Whether one of `services` runs on this computer.
+fn has_local(services: &Value) -> bool {
+    let mut services = services.as_array().into_iter().flatten();
+    services.any(|service| service["kind"] == LOCAL_KIND)
+}
+
+/// The name of a model that is not here, chosen from those of `list` that
+/// serve `side`, or from all.
+fn chosen(list: &Value, side: Option<&str>) -> Result<String, String> {
     let missing: Vec<&Value> = models(list)
         .filter(|model| model["state"] != "ready")
+        .filter(|model| side.is_none_or(|side| model["side"] == side))
         .collect();
     if missing.is_empty() {
         return Err("every model is here already".to_owned());

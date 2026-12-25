@@ -1,4 +1,12 @@
-# End-to-end run with the OpenAI Python SDK
+# End-to-end runs
+
+`local-models.sh` runs the models of this computer: it downloads the two smallest, has one speak a
+sentence and the other write it down, and needs no key. The workflow `Local models` runs it every week
+on Linux, macOS and Windows.
+
+The rest of this page is about the runs against providers.
+
+## The run with the OpenAI Python SDK
 
 `openai_sdk.py` calls a running speakmux gateway with the official OpenAI
 Python SDK, as any OpenAI user would: only the base URL and the key differ.

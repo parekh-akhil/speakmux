@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { encodeWav } from '../audio/wav';
 import { access, accessHandlers, resetAccess } from './access';
+import { localModelHandlers, resetLocalModels } from './localModels';
 
 const MODELS = {
   object: 'list',
@@ -601,10 +602,12 @@ function make(change: Record<string, unknown>) {
 export function resetAdmin() {
   admin = initialAdmin();
   resetAccess();
+  resetLocalModels();
 }
 
 const handlers = [
   ...accessHandlers,
+  ...localModelHandlers,
   http.get('*/admin/api/session', () => HttpResponse.json(admin.session)),
   http.post('*/admin/api/sign-in', async ({ request }) => {
     const body = (await request.json()) as { password: string };
