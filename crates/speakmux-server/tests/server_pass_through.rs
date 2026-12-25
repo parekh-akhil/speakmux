@@ -475,23 +475,20 @@ async fn an_access_key_needs_leave_and_its_calls_carry_its_name() {
     }
     assert!(provider.received_requests().await.unwrap().is_empty());
 
-    let store = Store::open(&gateway.folder.path().join("speakmux.db")).unwrap();
-    assert!(
-        store
-            .let_access_key_pass(id, true)
-            .unwrap()
-            .unwrap()
-            .pass_through
-    );
-    // The gateway reads the keys again when one is changed through it.
+    let gateway = &gateway;
+    let edit = |body: serde_json::Value| async move {
+        let answer = gateway.edit(id, &body).await;
+        assert_eq!(answer.status(), 200);
+        answer.json::<serde_json::Value>().await.unwrap()
+    };
+    let changed = edit(json!({ "name": "Listener", "pass_through": true })).await;
     assert_eq!(
-        gateway
-            .edit(id, &json!({ "name": "Listener" }))
-            .await
-            .status(),
-        200
+        (&changed["name"], &changed["pass_through"], &changed["on"]),
+        (&json!("Listener"), &json!(true), &json!(true))
     );
-    assert_eq!(get(&gateway, &key).send().await.unwrap().status(), 200);
+    // Another change leaves it as it is.
+    assert_eq!(edit(json!({ "on": true })).await["pass_through"], true);
+    assert_eq!(get(gateway, &key).send().await.unwrap().status(), 200);
 
     let rows = rows(&gateway.folder).await;
     assert_eq!(rows.len(), 1, "a refused call has no row");
@@ -512,10 +509,54 @@ async fn an_access_key_needs_leave_and_its_calls_carry_its_name() {
     );
 
     // Off again from the next request on.
-    store.let_access_key_pass(id, false).unwrap();
-    assert_eq!(gateway.edit(id, &json!({ "on": true })).await.status(), 200);
-    let refused = get(&gateway, &key).send().await.unwrap();
+    edit(json!({ "pass_through": false })).await;
+    let refused = get(gateway, &key).send().await.unwrap();
     error_answer(refused, 403, "passthrough_not_allowed").await;
+}
+
+#[tokio::test]
+async fn a_service_is_switched_from_the_page_and_usage_counts_its_calls_apart() {
+    let (_log, _guard) = capture();
+    let provider = provider(ResponseTemplate::new(200).set_body_string("{}")).await;
+    let gateway = with_store("", &entries(&provider.uri(), "off")).await;
+    let switch = |reach: &str| {
+        gateway.save(json!([
+            { "op": "service_passthrough", "service": "local", "passthrough": reach }
+        ]))
+    };
+    let reach = || async {
+        let services = gateway.read("/services").await;
+        let local = services.as_array().unwrap().iter();
+        let mut local = local.filter(|service| service["name"] == "local");
+        local.next().unwrap()["passthrough"].clone()
+    };
+    let status = || async { get(&gateway, KEY).send().await.unwrap().status().as_u16() };
+
+    assert_eq!((reach().await, status().await), (json!("off"), 404));
+    assert_eq!(switch("speech").await.status(), 200);
+    assert_eq!((reach().await, status().await), (json!("speech"), 200));
+    assert_eq!(switch("all").await.status(), 200);
+    assert_eq!((reach().await, status().await), (json!("all"), 200));
+    assert_eq!(switch("everything").await.status(), 400);
+    assert_eq!(switch("off").await.status(), 200);
+    assert_eq!((reach().await, status().await), (json!("off"), 404));
+
+    let mut usage = gateway.read("/usage").await;
+    for _ in 0..200 {
+        if usage["passed"][0]["calls"] == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        usage = gateway.read("/usage").await;
+    }
+    assert_eq!(
+        usage["passed"],
+        json!([{
+            "service": "local", "app": KEY_VARIABLE, "calls": 2, "failures": 0,
+            "bytes_in": 0, "bytes_out": 4,
+        }])
+    );
+    assert_eq!(usage["total"]["requests"], 0);
 }
 
 #[tokio::test]

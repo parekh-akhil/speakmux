@@ -2,9 +2,8 @@
 
 ## Status
 
-Accepted, 2026-12-25. The outbound proxies (points 1 to 4) are built, and so is
-pass-through (points 5 to 9) for keys of `[server.auth]`. The switch for an app's key, on
-the web page and in the commands, is still to come.
+Accepted, 2026-12-25. The outbound proxies (points 1 to 4) and pass-through
+(points 5 to 9) are built.
 
 The plan that builds this record is [stage 8](../plans/2026-12-24-m8-proxies-and-pass-through.md).
 

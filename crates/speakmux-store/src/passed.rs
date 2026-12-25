@@ -41,6 +41,27 @@ pub struct PassedCall {
     pub app: Option<String>,
 }
 
+/// The calls of one app to one provider entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassedSums {
+    /// The provider entry.
+    pub service: String,
+    /// The app, as in [`PassedCall::app`] read back.
+    pub app: Option<String>,
+    /// How many calls.
+    pub calls: u64,
+    /// How many of them failed; a client that left is no failure.
+    pub failures: u64,
+    /// The size of what was sent.
+    pub bytes_in: u64,
+    /// The size of what came back.
+    pub bytes_out: u64,
+}
+
+/// The name of the app of a call: its access key's name now, or the name it
+/// had.
+const APP: &str = "coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app)";
+
 impl Store {
     /// Keeps `calls`, in one transaction: all or none.
     ///
@@ -88,12 +109,11 @@ impl Store {
         limit: u32,
     ) -> Result<Vec<PassedCall>, StoreError> {
         let connection = self.connection();
-        let mut statement = connection.prepare(
+        let mut statement = connection.prepare(&format!(
             "SELECT at, service, method, endpoint, status, outcome, latency_ms, bytes_in, \
-             bytes_out, app_key, \
-             coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app) \
-             FROM passed_calls WHERE at >= ?1 AND at < ?2 ORDER BY id DESC LIMIT ?3",
-        )?;
+                 bytes_out, app_key, {APP} \
+                 FROM passed_calls WHERE at >= ?1 AND at < ?2 ORDER BY id DESC LIMIT ?3"
+        ))?;
         let whole = |value: i64| u64::try_from(value).unwrap_or(0);
         let calls = statement.query_map(params![seconds(from), seconds(to), limit], |row| {
             Ok(PassedCall {
@@ -111,5 +131,33 @@ impl Store {
             })
         })?;
         Ok(calls.collect::<Result<_, _>>()?)
+    }
+
+    /// The sums of the calls that ended from `from` and before `to`, by
+    /// service and app, the most calls first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError::Sqlite`] when the statement fails.
+    pub fn passed_sums(&self, from: u64, to: u64) -> Result<Vec<PassedSums>, StoreError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!(
+            "SELECT service, {APP} AS named, count(*), \
+             sum(outcome NOT IN ('ok', 'client_closed')), sum(bytes_in), sum(bytes_out) \
+             FROM passed_calls WHERE at >= ?1 AND at < ?2 \
+             GROUP BY service, named ORDER BY count(*) DESC, service, named"
+        ))?;
+        let whole = |value: i64| u64::try_from(value).unwrap_or(0);
+        let sums = statement.query_map(params![seconds(from), seconds(to)], |row| {
+            Ok(PassedSums {
+                service: row.get(0)?,
+                app: row.get(1)?,
+                calls: whole(row.get(2)?),
+                failures: whole(row.get(3)?),
+                bytes_in: whole(row.get(4)?),
+                bytes_out: whole(row.get(5)?),
+            })
+        })?;
+        Ok(sums.collect::<Result<_, _>>()?)
     }
 }

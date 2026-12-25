@@ -85,6 +85,11 @@ restart.
   of what it opens. The log and a table of the usage log keep the calls without query, header or body. The
   store's tables move to version 11 at the next start, and an older speakmux then refuses the file. New error
   code: `passthrough_not_allowed`. See `docs/api.md`.
+- Pass-through on the web page and in the commands. **Pass-through** on a service chooses what apps reach,
+  and **May use pass-through** gives an app's key leave. `speakmux provider passthrough` and `speakmux key
+  passthrough` do the same. **Usage** and `speakmux usage` count these calls apart, with no cost. The admin
+  API has a new change, `service_passthrough`, and new fields in three answers. See
+  `docs/pass-through.md`.
 - Decision record 0017: outbound proxies, and pass-through of a provider's own API.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
