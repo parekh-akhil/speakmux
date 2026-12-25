@@ -718,7 +718,8 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/sign-in` | Signs in: `{"password"}`. 401 `wrong_password`; 409 `not_set_up` before setup. |
 | `POST /admin/api/sign-out` | Ends this browser's session. |
 | `GET /admin/api/status` | The version, the address, how many services, routes and gateway keys, whether apps need a key, and the setup steps done. |
-| `GET /admin/api/services` | Each provider entry: kind, address, models (each with the speech formats it makes, empty when any may be asked for, and whether it gives a transcription's timed segments), and its keys: each by its reference (`env:NAME` or `secret:NAME`), whether it is on and set, its last four characters, when it was added, its last test and the models that test listed (`models`: `read_at`, `per_key` and each model's `id`, `side` and `voices`; `null` when no test read a list). Never a key. |
+| `GET /admin/api/services` | Each provider entry: kind, address, models (each with the speech formats it makes, empty when any may be asked for, and whether it gives a transcription's timed segments), and its keys: each by its reference (`env:NAME` or `secret:NAME`), whether it is on and set, its last four characters, when it was added, its last test and the models that test listed (`models`: `read_at`, `per_key` and each model's `id`, `side` and `voices`; `null` when no test read a list). `proxy` of an entry, and of a key, is the proxy the file names for it, `direct` for none, or `null` when it names nothing. Never a key. |
+| `GET /admin/api/proxies` | The outbound proxies: each `name` and `url`, whether it has a user name (`has_username`), the reference of its `password`, and whether that crosses the network unencrypted (`password_in_clear`); the proxy of `[network]` as `network`, `direct` for none, `null` when the file names none; and the variables that name a proxy in the gateway's environment, when that is what counts (`environment`). Never a password or a user name. |
 | `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits; for speech, its `default_voice`, `default_language`, routes for each language (`languages`) and the speech `formats` its services make together, empty when any may be asked for; for speech to text, whether every service of it gives timed `segments`. |
 | `GET /admin/api/voices` | The voice aliases, each with its display name and its voice for each target and language; whether `[voices]` is on; and `[language]`: `detect`, `enforce`, `min_share_percent` and the scripts it finds. |
 | `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when; and `model_offered`, whether the last test of its key listed its model, `null` when no test read a list or the service gives every key the same list (Gemini). |
@@ -727,7 +728,7 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/config/changes` | Makes a batch of changes, saves it and applies it: `{"version", "changes"}`, `version` being the `running_version`. See [Changing settings](#changing-settings). |
 | `POST /admin/api/config/reload` | Applies the file as it is on disk, after a hand edit. |
 | `POST /admin/api/config/undo` | Goes back to the file before the last save or undo: `{"version"}`. 404 `no_backup` when there is none. |
-| `POST /admin/api/keys/test` | Tests a key with a call that costs nothing: `{"service", "key"}` for a key of a service, or `{"kind", "base_url", "key"}` for one not saved yet. The result is `works`, `rejected`, `unknown` or `not_offered`; a saved key's result is kept. A key that works comes with `models`, the models the service lists for it that the gateway can use (for `openai_compatible`, every model it lists), when the list could be read: Deepgram's are those of the key's projects, Gemini's are the same for every key (`per_key` is `false`). A saved key keeps its list in place of the last one. |
+| `POST /admin/api/keys/test` | Tests a key with a call that costs nothing: `{"service", "key"}` for a key of a service, or `{"kind", "base_url", "key", "proxy"}` for one not saved yet, `proxy` being optional. The result is `works`, `rejected`, `unknown` or `not_offered`; a saved key's result is kept. A key that works comes with `models`, the models the service lists for it that the gateway can use (for `openai_compatible`, every model it lists), when the list could be read: Deepgram's are those of the key's projects, Gemini's are the same for every key (`per_key` is `false`). A saved key keeps its list in place of the last one. |
 | `GET /admin/api/access-keys` | The access keys of apps, each by its number, name and last four characters, with when it was made and last used and whether it is on; whether apps need a key (`required`) and may stop needing one (`may_turn_off`, only on a loopback address); and the keys of `[server.auth]` by reference. Never a key. |
 | `POST /admin/api/access-keys` | Makes a key for an app, on: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
 | `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or both: `{"name", "on"}`. A key turned off is refused from the next request on. 404 `not_found`. |
@@ -786,9 +787,16 @@ changes, each an object with an `op`:
 | `route_voice`, `route_language` | `route`, `voice` or `language` | Sets a speech route's `default_voice` or `default_language`, or removes it with `null` |
 | `language` | `switch` (`detect`, `enforce`), `on` | Writes that field of `[language]` |
 | `require_keys` | `on` | Writes `enabled` in `[server.auth]`: whether apps need a key. Turning it off is refused unless `listen` is a loopback address |
+| `add_proxy` | `name`, `url`, `username`, `password` | Adds a table `[proxies.<name>]`; `username` and `password` may be left out |
+| `proxy_address` | `name`, `url` | Sets a proxy's address |
+| `proxy_sign_in` | `name`, `username`, `password` | Sets a proxy's user name and password, or removes what is left out |
+| `remove_proxy` | `name` | Removes a proxy. Refused while anything names it, and the problem says what does |
+| `network_proxy` | `proxy` | Writes `proxy` of `[network]`: a proxy's name, `direct`, or `null` to go by the environment |
+| `service_proxy` | `service`, `proxy` | Writes `proxy` of a service, or removes it with `null` so that it goes by `[network]` |
+| `key_proxy` | `service`, `key` (`env:NAME` or `secret:NAME`), `proxy` | Writes the key's proxy in `key_proxies`, or removes it with `null` so that it goes by its service |
 | `usage_rate` | `inr_per_usd` | Writes `inr_per_usd` in `[usage]`, kept to two decimals, or removes it with `null` so the default applies. It must be above 0 and at most 10000 |
 
-A `key` is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or
+A `key`, and the `password` of a proxy, is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or
 `{"new_secret": {"name": "NAME", "value": "..."}}` for a key pasted on the page, which goes to the
 secrets file. A value is never sent back.
 

@@ -1,20 +1,12 @@
 //! `[proxies]` and `[network]` in the report of `speakmux check-config`: by
 //! which way calls to providers leave.
 
-use speakmux_core::config::{Config, NetworkConfig, ProxyConfig, ProxyUser, SecretSource};
+use speakmux_core::config::{
+    Config, NetworkConfig, PROXY_VARIABLES, ProxyConfig, ProxyUser, SecretSource,
+};
 
 use super::is_set;
 use super::section::Lines;
-
-/// The variables that name a proxy of the environment.
-const VARIABLES: [&str; 6] = [
-    "HTTPS_PROXY",
-    "https_proxy",
-    "HTTP_PROXY",
-    "http_proxy",
-    "ALL_PROXY",
-    "all_proxy",
-];
 
 /// What the report says of a user name written in the file, which some proxy
 /// services put a customer's number in.
@@ -53,7 +45,7 @@ pub(super) fn proxies(config: &Config, env: &dyn SecretSource, lines: &mut Lines
     if !config.uses_environment_proxy() {
         return;
     }
-    for variable in VARIABLES {
+    for variable in PROXY_VARIABLES {
         if env.is_set(variable) {
             lines.add(3, &format!("{variable} is set"));
         }

@@ -285,8 +285,8 @@ Confidence is therefore an optional field of the STT result, never compared acro
 ### 5.5 Proxies
 
 - Outbound: named HTTP, HTTPS or SOCKS5 proxies in the config; a provider or a single credential
-  can be assigned one. All calls for that provider, including pass-through, use it. Built, in the
-  file; [proxies.md](proxies.md) and [decision record 0017](adr/0017-proxies-and-pass-through.md)
+  can be assigned one. All calls for that provider, including pass-through, use it. Built;
+  [proxies.md](proxies.md) and [decision record 0017](adr/0017-proxies-and-pass-through.md)
   say how.
 - Pass-through (not built): `/passthrough/{provider}/{path}` forwards the request to the provider's native
   API unchanged, replacing the client's gateway key with the stored provider credential. It is
@@ -554,8 +554,8 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-24-m6e-command-line.md),
    [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager.
-8. Outbound proxies and pass-through, in four parts. Part 1, the proxies of the settings file, is
-   built.
+8. Outbound proxies and pass-through, in four parts. Parts 1 and 2, the proxies, are built: in the
+   settings file, on the web page and in the commands.
    [Plan](plans/2026-12-24-m8-proxies-and-pass-through.md),
    [decision record 0017](adr/0017-proxies-and-pass-through.md).
 9. Release packaging, user documentation, first public release.

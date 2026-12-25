@@ -25,6 +25,7 @@ use utoipa::ToSchema;
 
 use super::AdminError;
 use super::config::files_of;
+use super::proxy_settings::name_of;
 use super::session::blocking;
 use crate::app::AppState;
 use crate::live::Live;
@@ -122,6 +123,9 @@ pub struct Service {
     pub keys: Vec<ServiceKey>,
     /// The models a request may name directly, as `name/model`.
     pub models: Vec<ServiceModel>,
+    /// The proxy its calls go through, or `direct` for none. Null when the
+    /// entry names none, so the gateway's own applies (`GET /proxies`).
+    pub proxy: Option<String>,
 }
 
 /// A key of a service. Never the key itself.
@@ -152,6 +156,9 @@ pub struct ServiceKey {
     /// requests it makes keep their estimates; `null` when it was never
     /// asked.
     pub reads_billing: Option<bool>,
+    /// The proxy its calls go through, or `direct` for none, when the
+    /// service names one for this key alone.
+    pub proxy: Option<String>,
 }
 
 /// The models a test of a key listed.
@@ -308,7 +315,10 @@ pub(crate) async fn services(
                 .iter()
                 .map(|key| (key.clone(), true))
                 .chain(off.map(|key| (key, false)))
-                .map(|(key, on)| service_key(&entry.kind, &key, on, &source, &notes))
+                .map(|(key, on)| ServiceKey {
+                    proxy: entry.key_proxies.get(&key).map(name_of),
+                    ..service_key(&entry.kind, &key, on, &source, &notes)
+                })
                 .collect();
             Service {
                 name: name.clone(),
@@ -318,6 +328,7 @@ pub(crate) async fn services(
                 strategy: entry.strategy.name(),
                 keys,
                 models,
+                proxy: entry.proxy.as_ref().map(name_of),
             }
         })
         .collect();
@@ -356,6 +367,7 @@ fn service_key(
             .and_then(|note| note.models.as_ref())
             .map(|models| KeyModels::of(kind, models)),
         reads_billing: note.and_then(|note| note.reads_billing),
+        proxy: None,
         key: reference,
     }
 }

@@ -33,6 +33,8 @@ export type KeyModels = Schemas['KeyModels'];
 export type Applied = Schemas['Applied'];
 export type Kind = Schemas['Kind'];
 export type VoiceSettings = Schemas['VoiceSettings'];
+export type ProxySettings = Schemas['ProxySettings'];
+export type ProxyItem = Schemas['ProxyItem'];
 export type AliasItem = Schemas['AliasItem'];
 export type LanguageSettings = Schemas['LanguageSettings'];
 
@@ -154,6 +156,13 @@ export const routesQuery = queryOptions({
 export const voicesQuery = queryOptions({
   queryKey: ['admin', 'voices'],
   queryFn: ({ signal }) => unwrap(client.GET('/admin/api/voices', { signal })),
+  staleTime: 30_000,
+});
+
+/** The outbound proxies and what every call goes through. */
+export const proxiesQuery = queryOptions({
+  queryKey: ['admin', 'proxies'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/proxies', { signal })),
   staleTime: 30_000,
 });
 
