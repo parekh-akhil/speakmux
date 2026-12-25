@@ -2,7 +2,8 @@
  * Access keys: one key for each app that calls the gateway. A key is shown
  * once, when it is made, and lives only in that dialog; the page lists each
  * key by its name and last four characters, with when it was made and last
- * used, a switch to turn it off (with Undo), Rename and Delete. While keys
+ * used, a switch to turn it off (with Undo), Rename and Delete. Once a
+ * service lets apps reach its own API, each key has a switch for that. While keys
  * are not required, any app on this computer is served without one, and
  * the page offers to require them.
  */
@@ -18,6 +19,7 @@ import {
   deleteAccessKey,
   editAccessKey,
   makeAccessKey,
+  servicesQuery,
   useSignedIn,
 } from '../../api/admin';
 import { GatewayError } from '../../api/gateway';
@@ -50,6 +52,8 @@ export function AccessKeysPage() {
   useTitle(t`Access keys`);
   const signedIn = useSignedIn();
   const keys = useQuery({ ...accessKeysQuery, enabled: signedIn });
+  const services = useQuery({ ...servicesQuery, enabled: signedIn });
+  const passes = services.data?.some((service) => service.passthrough !== 'off') ?? false;
   const settings = useSettings();
   const [making, setMaking] = useState(false);
   const [last, setLast] = useState<Undoable | null>(null);
@@ -88,7 +92,7 @@ export function AccessKeysPage() {
               <ul className="m-0 grid list-none gap-4 p-0">
                 {list.keys.map((key) => (
                   <li key={key.id}>
-                    <KeyCard accessKey={key} onChanged={setLast} />
+                    <KeyCard accessKey={key} passes={passes} onChanged={setLast} />
                   </li>
                 ))}
               </ul>
@@ -155,9 +159,12 @@ function Required({ list, settings }: { list: AccessKeyList; settings: Settings 
 /** One key: its name, last four characters, when made and last used. */
 function KeyCard({
   accessKey: key,
+  passes,
   onChanged,
 }: {
   accessKey: AccessKeyItem;
+  /** Whether a service lets apps reach its own API. */
+  passes: boolean;
   onChanged: (change: Undoable) => void;
 }) {
   const { t } = useLingui();
@@ -167,12 +174,12 @@ function KeyCard({
   const [failed, setFailed] = useState<string | null>(null);
   const headingId = `key-${key.id}`;
   const refresh = () => client.invalidateQueries({ queryKey: ['admin'] });
-  const switchTo = async (on: boolean) => {
+  const change = async (edit: { on?: boolean; pass_through?: boolean }) => {
     setBusy(true);
     setFailed(null);
     try {
-      await editAccessKey(key.id, { on });
-      if (!on) {
+      await editAccessKey(key.id, edit);
+      if (edit.on === false) {
         onChanged({
           text: t`${key.name} is off. Apps that use it are refused.`,
           undo: () => editAccessKey(key.id, { on: true }),
@@ -207,9 +214,18 @@ function KeyCard({
         )}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Switch isSelected={key.on} isDisabled={busy} onChange={(on) => void switchTo(on)}>
+        <Switch isSelected={key.on} isDisabled={busy} onChange={(on) => void change({ on })}>
           <Trans>On</Trans>
         </Switch>
+        {passes || key.pass_through ? (
+          <Switch
+            isSelected={key.pass_through}
+            isDisabled={busy}
+            onChange={(pass_through) => void change({ pass_through })}
+          >
+            <Trans>May use pass-through</Trans>
+          </Switch>
+        ) : null}
         <Button variant="quiet" onPress={() => setDialog('rename')}>
           <Trans>Rename</Trans>
         </Button>

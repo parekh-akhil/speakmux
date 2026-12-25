@@ -1,7 +1,7 @@
 //! The calls to a provider's own API in the usage log.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use speakmux_store::passed::PassedCall;
+use speakmux_store::passed::{PassedCall, PassedSums};
 use speakmux_store::{NewAccessKey, Store};
 
 fn call(at: u64, app_key: Option<i64>, app: Option<&str>) -> PassedCall {
@@ -37,6 +37,38 @@ fn calls_are_kept_apart_from_requests_and_read_newest_first() {
     // Kept as long as a request, and counted as none.
     assert_eq!(store.prune_usage(150).unwrap(), 0);
     assert_eq!(read(0, 1_000, 10), [second]);
+}
+
+#[test]
+fn the_sums_are_by_service_and_app() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::open(&folder.path().join("speakmux.db")).unwrap();
+    assert_eq!(store.passed_sums(0, 1_000).unwrap(), []);
+    let of = |outcome: &str, app: Option<&str>| PassedCall {
+        outcome: outcome.to_owned(),
+        ..call(100, None, app)
+    };
+    let calls = [
+        of("ok", Some("A")),
+        of("status_401", Some("A")),
+        of("client_closed", Some("A")),
+        of("stream_broken", None),
+        call(2_000, None, None),
+    ];
+    store.record_passed(&calls).unwrap();
+
+    let sums = |app: Option<&str>, calls: u64, failures: u64| PassedSums {
+        service: "deepgram".to_owned(),
+        app: app.map(str::to_owned),
+        calls,
+        failures,
+        bytes_in: calls * 64_000,
+        bytes_out: calls * 512,
+    };
+    assert_eq!(
+        store.passed_sums(0, 1_000).unwrap(),
+        [sums(Some("A"), 3, 1), sums(None, 1, 1)]
+    );
 }
 
 #[test]

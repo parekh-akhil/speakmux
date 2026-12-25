@@ -37,8 +37,9 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Renames a key, turns it off or on, or both. A key turned off is refused
-         *     from the next request on.
+         * Renames a key, turns it off or on, or says whether it may call a
+         *     provider's own API, or more than one of these. It counts from the next
+         *     request on.
          */
         patch: operations["edit"];
         trace?: never;
@@ -442,6 +443,11 @@ export interface components {
             name: string;
             /** @description Whether a request may use it. */
             on: boolean;
+            /**
+             * @description Whether a request with it may call a provider's own API, where the
+             *     service has that on.
+             */
+            pass_through: boolean;
         };
         /** @description The access keys, and how the gateway asks apps for a key. */
         AccessKeyList: {
@@ -900,6 +906,16 @@ export interface components {
             /** @description The service. */
             service: string;
         } | {
+            /** @enum {string} */
+            op: "service_passthrough";
+            /**
+             * @description `off`, `speech` for its speech endpoints and list of models, or
+             *     `all`.
+             */
+            passthrough: components["schemas"]["Reach"];
+            /** @description The service. */
+            service: string;
+        } | {
             /**
              * Format: double
              * @description The rate, or none for the default.
@@ -983,12 +999,17 @@ export interface components {
                 value: string;
             };
         };
-        /** @description A change of a key: its name, whether it is on, or both. */
+        /**
+         * @description A change of a key: its name, whether it is on, what it may call, or more
+         *     than one of these.
+         */
         KeyEdit: {
             /** @description The new name. */
             name?: string | null;
             /** @description Whether a request may use it. */
             on?: boolean | null;
+            /** @description Whether a request with it may call a provider's own API. */
+            pass_through?: boolean | null;
         };
         /** @description One model a key may use. */
         KeyModel: {
@@ -1260,6 +1281,11 @@ export interface components {
             /** @description The proxies, in the order of their names. */
             proxies: components["schemas"]["ProxyItem"][];
         };
+        /**
+         * @description What an app reaches of a provider's own API.
+         * @enum {string}
+         */
+        Reach: "off" | "speech" | "all";
         /** @description One route: a chain of the configuration. */
         Route: {
             /**
@@ -1358,6 +1384,11 @@ export interface components {
             models: components["schemas"]["ServiceModel"][];
             /** @description The name of the entry in the file. */
             name: string;
+            /**
+             * @description What an app with leave reaches of the provider's own API at
+             *     `/passthrough/<name>/`.
+             */
+            passthrough: components["schemas"]["Reach"];
             /**
              * @description The proxy its calls go through, or `direct` for none. Null when the
              *     entry names none, so the gateway's own applies (`GET /proxies`).
@@ -1570,6 +1601,12 @@ export interface components {
              */
             inr_per_usd: number;
             openai_billed?: components["schemas"]["OpenAiBilled"] | null;
+            /**
+             * @description The calls apps made to a provider's own API, by service and app, the
+             *     most calls first. They are in no other sum, and what they cost is not
+             *     known.
+             */
+            passed: components["schemas"]["UsagePassed"][];
             /** @description The oldest date of a price that a cost of the range comes from. */
             prices_as_of?: string | null;
             /**
@@ -1617,6 +1654,33 @@ export interface components {
             side?: string | null;
             /** @description The sums. */
             sums: components["schemas"]["UsageSums"];
+        };
+        /** @description The calls of one app to a provider's own API. */
+        UsagePassed: {
+            /** @description The app's name, as in Activity; `null` for calls made without a key. */
+            app?: string | null;
+            /**
+             * Format: int64
+             * @description The size of what was sent, in bytes.
+             */
+            bytes_in: number;
+            /**
+             * Format: int64
+             * @description The size of what came back, in bytes.
+             */
+            bytes_out: number;
+            /**
+             * Format: int64
+             * @description How many calls.
+             */
+            calls: number;
+            /**
+             * Format: int64
+             * @description How many of them failed; a client that left is no failure.
+             */
+            failures: number;
+            /** @description The service. */
+            service: string;
         };
         /** @description The sums of a group of requests. */
         UsageSums: {

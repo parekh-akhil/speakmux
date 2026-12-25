@@ -332,3 +332,13 @@ Built as planned. What differs, and what came up:
 - Gemini has one address for speech and text, so `"speech"` cannot keep an app from chatting with its models.
   `check-config` says so.
 - Still open: one call per provider with its own SDK or `curl` on the owner's PC, for `done` in the manifests.
+
+### Part 4, pass-through on the page and in the commands
+
+Built as planned. What differs:
+
+- The switch of an app's key shows once a service has pass-through on, so that the page of someone who does not
+  use it stays as it was.
+- Usage has a table of its own for these calls, by service and app, and not one line: who made them is what an
+  owner wants to know when the provider's bill is higher than the sums.
+- The commands are `provider passthrough` and `key passthrough`.
