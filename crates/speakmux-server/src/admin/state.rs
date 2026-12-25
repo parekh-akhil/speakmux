@@ -12,6 +12,7 @@ use tokio::sync::Notify;
 use tokio::time::Instant;
 
 use super::command::Commands;
+use super::local_models::LocalModels;
 use super::secret;
 use super::slow::Limiter;
 use crate::access::AccessKeys;
@@ -36,6 +37,7 @@ pub struct Admin(Arc<Shared>);
 struct Shared {
     store: Arc<Store>,
     access_keys: AccessKeys,
+    local_models: LocalModels,
     allow_remote: bool,
     config_path: Option<PathBuf>,
     setup: Mutex<Option<Setup>>,
@@ -88,6 +90,21 @@ impl Admin {
         allow_remote: bool,
         config_path: Option<PathBuf>,
     ) -> Result<Opened, StoreError> {
+        Self::open_with(store, allow_remote, config_path, LocalModels::default())
+    }
+
+    /// [`open`](Self::open), with the speech models of this computer that
+    /// `local_models` offers.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open).
+    pub fn open_with(
+        store: Store,
+        allow_remote: bool,
+        config_path: Option<PathBuf>,
+        local_models: LocalModels,
+    ) -> Result<Opened, StoreError> {
         let setup_code = if store.password()?.is_none() {
             let code = secret::setup_code().ok_or_else(|| StoreError::Open {
                 path: store.path().to_owned(),
@@ -103,6 +120,7 @@ impl Admin {
         let admin = Self(Arc::new(Shared {
             store,
             access_keys,
+            local_models,
             allow_remote,
             config_path,
             setup: Mutex::new(setup),
@@ -149,6 +167,12 @@ impl Admin {
         Some(code)
     }
 
+    /// Stops the downloads of speech models, which would hold up the end of the
+    /// program, and keeps what came of them for the next time.
+    pub fn halt_downloads(&self) {
+        self.0.local_models.halt();
+    }
+
     /// The store.
     pub(crate) fn store(&self) -> Arc<Store> {
         Arc::clone(&self.0.store)
@@ -157,6 +181,11 @@ impl Admin {
     /// The access keys of apps.
     pub(crate) fn access_keys(&self) -> &AccessKeys {
         &self.0.access_keys
+    }
+
+    /// The speech models of this computer.
+    pub(crate) fn local_models(&self) -> &LocalModels {
+        &self.0.local_models
     }
 
     /// Whether the admin API answers other computers.

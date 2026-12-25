@@ -15,9 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AdminConfig, AuthConfig, BillingConfig, ChainConfig, ChunkingConfig, Config, Effective,
-    FallbackConfig, HealthConfig, LatencyConfig, Origin, ProxyConfig, RetryConfig, SecretRef,
-    SecretSource, ServerConfig, StepConfig, StoreConfig, Strategy, StreamingConfig, TargetRef,
-    UsageConfig, is_shown_model,
+    FallbackConfig, HealthConfig, LatencyConfig, LocalConfig, Origin, ProxyConfig, RetryConfig,
+    SecretRef, SecretSource, ServerConfig, StepConfig, StoreConfig, Strategy, StreamingConfig,
+    TargetRef, UsageConfig, is_shown_model,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -171,7 +171,7 @@ const NO_GATEWAY_KEY: &str = "no key is listed: an app is served only with an ac
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
 /// and whether its variable is set, `[chunking]`, `[streaming]`, `[admin]`, `[store]`,
-/// `[usage]`, `[billing]`, `[prices]`, `[proxies]` and `[network]`.
+/// `[usage]`, `[local]`, `[billing]`, `[prices]`, `[proxies]` and `[network]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
         listen: _,
@@ -202,6 +202,7 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     gateway_section("[admin]", &config.admin, AdminConfig::fields).print(1, lines);
     gateway_section("[store]", &config.store, StoreConfig::fields).print(1, lines);
     gateway_section("[usage]", &config.usage, UsageConfig::fields).print(1, lines);
+    gateway_section("[local]", &config.local, LocalConfig::fields).print(1, lines);
     gateway_section("[billing]", &config.billing, BillingConfig::fields).print(1, lines);
     prices(config, lines);
     proxies::proxies(config, env, lines);

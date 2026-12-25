@@ -498,6 +498,99 @@
         }
       }
     },
+    "/admin/api/local-models": {
+      "get": {
+        "tags": [
+          "local"
+        ],
+        "summary": "The speech models for this computer, and how far their downloads are.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "The models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/local-models/{name}": {
+      "delete": {
+        "tags": [
+          "local"
+        ],
+        "summary": "Removes a model, or stops its download and deletes what came of it. Does\nnothing when there is neither.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The name of the model",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It is not on this computer any more"
+          },
+          "404": {
+            "description": "speakmux offers no such model (`not_found`)"
+          },
+          "500": {
+            "description": "A file could not be deleted (`model_files_failed`)"
+          }
+        }
+      }
+    },
+    "/admin/api/local-models/{name}/download": {
+      "post": {
+        "tags": [
+          "local"
+        ],
+        "summary": "Starts the download of a model, or does nothing while it runs or when the\nmodel is there. The list says how far it is.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The name of the model",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelDownload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The download runs"
+          },
+          "404": {
+            "description": "speakmux offers no such model (`not_found`)"
+          },
+          "409": {
+            "description": "`license` is not the licence of the model (`license_not_agreed`), or this speakmux has no speech on this computer (`no_local_speech`)"
+          }
+        }
+      }
+    },
     "/admin/api/problems": {
       "get": {
         "tags": [
@@ -2448,6 +2541,166 @@
           "enforce"
         ]
       },
+      "LocalModel": {
+        "type": "object",
+        "description": "A speech model for this computer.",
+        "required": [
+          "name",
+          "title",
+          "side",
+          "about",
+          "license",
+          "download_bytes",
+          "disk_bytes",
+          "state",
+          "received_bytes"
+        ],
+        "properties": {
+          "about": {
+            "type": "string",
+            "description": "What it is good for and what not."
+          },
+          "disk_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The room its files take, in bytes.",
+            "minimum": 0
+          },
+          "download_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The size of its download, in bytes.",
+            "minimum": 0
+          },
+          "license": {
+            "$ref": "#/components/schemas/LocalModelLicense",
+            "description": "Its licence."
+          },
+          "memory_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The memory it takes while it is loaded, in bytes, where that was\nmeasured.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, as requests write it."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why its last download failed."
+          },
+          "received_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How much of its download is here, in bytes: also after one that broke\noff, and the next one goes on from there. 0 once it is unpacked.",
+            "minimum": 0
+          },
+          "side": {
+            "type": "string",
+            "description": "`stt` or `tts`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/LocalModelState",
+            "description": "Where it stands."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name for people, with who made it."
+          }
+        }
+      },
+      "LocalModelDownload": {
+        "type": "object",
+        "description": "The yes to a download.",
+        "required": [
+          "license"
+        ],
+        "properties": {
+          "license": {
+            "type": "string",
+            "description": "The name of the licence of the model, which was shown and agreed to."
+          }
+        },
+        "additionalProperties": false
+      },
+      "LocalModelLicense": {
+        "type": "object",
+        "description": "The licence of a model.",
+        "required": [
+          "name",
+          "url",
+          "about"
+        ],
+        "properties": {
+          "about": {
+            "type": "string",
+            "description": "What it asks of whoever uses the model, in a sentence or two."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its short name, such as `MIT`: what a download is agreed to with."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where its text is."
+          }
+        }
+      },
+      "LocalModelList": {
+        "type": "object",
+        "description": "The speech models for this computer.",
+        "required": [
+          "built_in",
+          "folder",
+          "models"
+        ],
+        "properties": {
+          "built_in": {
+            "type": "boolean",
+            "description": "Whether this speakmux was built with speech on this computer. Without\nit no model can be downloaded."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder of the models."
+          },
+          "free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The room left on its disk, in bytes, when the system says it.",
+            "minimum": 0
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalModel"
+            },
+            "description": "The models, those for speech to text first."
+          }
+        }
+      },
+      "LocalModelState": {
+        "type": "string",
+        "description": "Where a model stands.",
+        "enum": [
+          "absent",
+          "waiting",
+          "downloading",
+          "unpacking",
+          "ready",
+          "broken",
+          "failed"
+        ]
+      },
       "MadeKey": {
         "type": "object",
         "description": "A key just made: the only answer that holds the key.",
@@ -3468,6 +3721,10 @@
     {
       "name": "access",
       "description": "Access keys for apps: made, renamed, turned off and on, and deleted"
+    },
+    {
+      "name": "local",
+      "description": "The speech models on this computer: downloaded and removed"
     }
   ]
 }

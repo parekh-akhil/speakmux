@@ -1,7 +1,7 @@
 //! The gateway's configuration file, `config.toml`: the provider entries, the
 //! chains, the routing sections, `[voices]` and `[language]`, and the
 //! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`, `[streaming]`,
-//! `[admin]`, `[store]`, `[usage]`, `[prices]` and `[billing]`), and the
+//! `[admin]`, `[store]`, `[usage]`, `[local]`, `[prices]` and `[billing]`), and the
 //! outbound proxies (`[proxies.<name>]` and `[network]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
@@ -29,6 +29,7 @@ mod gateway;
 mod language;
 mod language_check;
 mod load;
+mod local;
 mod names;
 mod prices;
 mod providers;
@@ -54,6 +55,7 @@ pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use files::{BACKUPS, Backup, ConfigFiles, Current, FilesError, KEPT_BACKUPS, version};
 pub use language::{LanguageConfig, Script};
 pub use load::{load, model_positions, provider_positions, target_positions};
+pub use local::LocalConfig;
 pub use names::{
     HIDDEN_NAME, HIDDEN_VOICE, MAX_DISPLAY_NAME_LENGTH, MAX_MODEL_LENGTH, MAX_NAME_LENGTH,
     MAX_SHOWN_NAME_LENGTH, MAX_VOICE_LENGTH, is_entry_name, is_shown_model, is_shown_name,

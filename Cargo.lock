@@ -686,6 +686,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs4"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77ef21c1191fc66f6f0b6d38ce4b22d589e42980abb4e27bb6c94e4ff4076d5a"
+dependencies = [
+ "rustix",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2164,10 +2174,18 @@ dependencies = [
 name = "speakmux-local"
 version = "0.0.0"
 dependencies = [
+ "bytes",
+ "bzip2 0.6.1",
+ "fs4",
+ "reqwest",
  "serde_json",
+ "sha2",
  "sherpa-onnx",
+ "speakmux-core",
+ "tar",
  "tempfile",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -2198,6 +2216,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "bytes",
+ "bzip2 0.6.1",
  "futures-util",
  "getrandom 0.4.4",
  "hyper",
@@ -2210,9 +2229,11 @@ dependencies = [
  "serde_json",
  "sha2",
  "speakmux-core",
+ "speakmux-local",
  "speakmux-providers",
  "speakmux-store",
  "subtle",
+ "tar",
  "tempfile",
  "tokio",
  "tokio-tungstenite",

@@ -10,6 +10,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux provider add` | Adds a provider, or another key for one, and tests the key first |
 | `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
 | `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
+| `speakmux model list`, `get`, `remove` | The speech models on this computer |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
 | `speakmux models`, `voices` | What an app can name as its model and its voice |
 | `speakmux say`, `transcribe` | Speaks a text into a file, and writes down what is said in one. **Paid calls** |
@@ -117,6 +118,46 @@ settings file that you changed by hand and that the gateway does not use yet is 
 `speakmux restart` first.
 
 A command asks questions only in a terminal. In a script it names the missing option and ends.
+
+## `speakmux model`: models on this computer
+
+speakmux can turn speech into text and text into speech on your own computer, with no provider and no
+network. It needs a model, which you download once. **Nothing uses the models yet:** the provider for them
+comes with the next parts of [milestone 7](plans/2026-12-25-m7-local-engines.md).
+
+```bash
+speakmux model list
+speakmux model get omnilingual-1b
+speakmux model remove omnilingual-1b
+```
+
+| Model | Good for | Download | On the disk | Licence |
+| --- | --- | --- | --- | --- |
+| `whisper-turbo` | Speech to text: English with names and punctuation, good Hindi, about 100 languages. No usable Gujarati | 564 MB | 1,037 MB | MIT |
+| `omnilingual-1b` | Speech to text: the best here for Hindi and Gujarati. No punctuation, and English names are misspelt | 788 MB | 1,033 MB | Apache-2.0 |
+| `whisper-base` | Speech to text on a slow computer, English only | 208 MB | 161 MB | MIT |
+| `omnilingual-300m` | Speech to text on a slow computer, mainly Hindi | 293 MB | 366 MB | Apache-2.0 |
+| `supertonic-3` | Text to speech in English and Hindi, ten voices. No Gujarati | 129 MB | 146 MB | OpenRAIL-M |
+
+A megabyte is a million bytes here.
+
+- `get` shows the size, the free room and the licence, and downloads only after your yes. `--yes` agrees to
+  the licence for a script. Without a name it asks which model. While the gateway runs, the gateway downloads
+  it and goes on when you close the terminal; otherwise the command does, and the gateway can be started when
+  it is done.
+- A download that broke off goes on where it stopped when you run the command again. Two are never made at
+  once: the second one waits.
+- **OpenRAIL-M** lets you use Supertonic, also to earn money, but not for a list of purposes, such as medical
+  advice or passing as a real person, and whoever hears its speech must be told that a machine made it. Read
+  its text before you agree.
+- `remove` deletes a model, or stops its download and deletes what came of it.
+- A download goes through the proxy that `[network]` names; see [proxies.md](proxies.md).
+- The models are in the folder `models` next to the settings file; [`models_dir`](configuration.md#local)
+  names another one, for example on a larger disk.
+- They come from the release pages of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases), the
+  library that runs them. speakmux knows the size and the SHA-256 of each file and keeps no other.
+- A program built from source has local speech only with `--features local-speech`; see
+  [CONTRIBUTING](../CONTRIBUTING.md). Without it `list` works and `get` says so.
 
 ## `speakmux key`
 

@@ -14,6 +14,12 @@ restart.
 
 ### Added
 
+- `speakmux model list`, `get` and `remove`: five speech models for this computer, for English, Hindi,
+  Gujarati and about 100 other languages. A model is downloaded only after a yes to its licence, goes on
+  where it stopped, and is compared with the SHA-256 speakmux knows. No provider uses the models yet. The
+  setting `models_dir` of the new `[local]` names their folder. The admin API has `GET
+  /admin/api/local-models`, `POST /admin/api/local-models/{name}/download` and `DELETE
+  /admin/api/local-models/{name}`. See `docs/commands.md`.
 - The feature `local-speech`, which links the speech library sherpa-onnx into the program, and
   `cargo xtask local-engine`, which fetches the library and compares its checksum. No provider uses it
   yet. `speakmux --version` says whether a build has it. On Windows the program now needs no Visual C++

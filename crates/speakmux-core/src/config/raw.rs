@@ -65,6 +65,7 @@ pub(super) struct RawConfig {
     pub admin: RawAdmin,
     pub store: RawStore,
     pub usage: RawUsage,
+    pub local: RawLocal,
     pub voices: RawVoices,
     pub language: RawLanguage,
     pub prices: BTreeMap<Spanned<String>, Spanned<RawPrice>>,
@@ -232,6 +233,13 @@ pub(super) struct RawUsage {
     pub enabled: Option<bool>,
     pub retention_days: Option<Spanned<Whole>>,
     pub inr_per_usd: Option<Spanned<f64>>,
+}
+
+/// `[local]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawLocal {
+    pub models_dir: Option<Spanned<String>>,
 }
 
 /// One price of `[prices]`.

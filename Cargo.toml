@@ -38,7 +38,9 @@ async-trait = "0.1.92"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "matched-path", "multipart", "tokio", "ws"] }
 base64 = "0.23.1"
 bytes = "1.12.2"
+bzip2 = "0.6.1"
 clap = { version = "4.6.10", features = ["derive"] }
+fs4 = { version = "1.1.1", default-features = false }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4.4"
 hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
@@ -57,6 +59,7 @@ sha2 = "0.11.3"
 # belongs to it, by name and checksum. Change both together.
 sherpa-onnx = "=2.0.4"
 subtle = "2.6.1"
+tar = { version = "0.4.47", default-features = false }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"

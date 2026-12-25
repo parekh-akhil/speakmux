@@ -3,7 +3,8 @@
 //! (module `read`), the requests of the usage log and their sums (module
 //! `usage`), changes to the configuration, saved to the file and applied
 //! without a restart (module `config`), the access keys of apps (module
-//! `access_keys`), and the playground, which runs Speak and Listen for a
+//! `access_keys`), the speech models of this computer (module
+//! `local_models`), and the playground, which runs Speak and Listen for a
 //! signed-in admin: the same handlers as `/v1/audio/speech`,
 //! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
 //! `/admin/api/playground/`. A playground answer with a known price
@@ -36,6 +37,7 @@ mod command;
 mod config;
 mod error;
 mod guard;
+mod local_models;
 pub mod password;
 mod read;
 mod secret;
@@ -56,6 +58,7 @@ use utoipa_axum::routes;
 pub use command::{COMMAND_KEY_PREFIX, SETUP_LINK, STOP};
 pub use error::AdminError;
 pub use guard::REQUEST_HEADER;
+pub use local_models::LocalModels;
 pub use password::{MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS};
 pub use session::COOKIE;
 pub use state::{Admin, Opened, SESSION_LIMITS, SETUP_CODE_LIFETIME, setup_link};
@@ -108,6 +111,7 @@ pub const PLAYGROUND_REALTIME: &str = "/playground/realtime";
         (name = "usage", description = "The speech requests the usage log keeps, and their sums"),
         (name = "settings", description = "Changing the configuration: services, keys, routes, voices and languages, saved to the file and applied without a restart"),
         (name = "access", description = "Access keys for apps: made, renamed, turned off and on, and deleted"),
+        (name = "local", description = "The speech models on this computer: downloaded and removed"),
     )
 )]
 struct AdminApi;
@@ -138,7 +142,10 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(config::test_key))
         .routes(routes!(config::kinds))
         .routes(routes!(access_keys::list, access_keys::make))
-        .routes(routes!(access_keys::edit, access_keys::delete));
+        .routes(routes!(access_keys::edit, access_keys::delete))
+        .routes(routes!(local_models::list))
+        .routes(routes!(local_models::download))
+        .routes(routes!(local_models::remove));
     let (open, mut api) = OpenApiRouter::with_openapi(AdminApi::openapi())
         .nest(ADMIN_API, open)
         .split_for_parts();

@@ -71,6 +71,14 @@ pub enum AdminError {
     TooManyKeys,
     /// No access key has the number.
     NoSuchKey,
+    /// speakmux offers no speech model with the name.
+    NoSuchModel,
+    /// The licence that was agreed to is not the one of the model.
+    LicenseNotAgreed,
+    /// This speakmux was built without the speech library.
+    NoLocalSpeech,
+    /// A file of a model could not be deleted; the message says which.
+    ModelFiles(String),
     /// The key of a `speakmux` command is not the one of this run.
     WrongCommandKey,
     /// The endpoint is for the `speakmux` commands, not for the page.
@@ -228,6 +236,33 @@ impl AdminError {
                 "not_found",
                 "no access key has this number",
             ),
+            Self::NoSuchModel => (
+                S::NOT_FOUND,
+                INVALID,
+                "not_found",
+                "speakmux offers no model with this name for this computer; `speakmux model list` \
+                 shows them",
+            ),
+            Self::LicenseNotAgreed => (
+                S::CONFLICT,
+                INVALID,
+                "license_not_agreed",
+                "a model is downloaded only once its licence is agreed to: send its name as \
+                 `license`",
+            ),
+            Self::NoLocalSpeech => (
+                S::CONFLICT,
+                INVALID,
+                "no_local_speech",
+                "this speakmux was built without speech on this computer; build it with \
+                 `--features local-speech`",
+            ),
+            Self::ModelFiles(_) => (
+                S::INTERNAL_SERVER_ERROR,
+                "api_error",
+                "model_files_failed",
+                "the files of the model could not be deleted",
+            ),
             Self::WrongCommandKey => (
                 S::UNAUTHORIZED,
                 AUTH,
@@ -258,10 +293,11 @@ impl IntoResponse for AdminError {
             Self::SetupCodeInvalid => Some("code"),
             Self::InvalidQuery(param) => Some(param),
             Self::KeyName | Self::KeyNameTaken => Some("name"),
+            Self::LicenseNotAgreed => Some("license"),
             _ => None,
         };
         let message = match &self {
-            Self::InvalidChange(message) => message.as_str(),
+            Self::InvalidChange(message) | Self::ModelFiles(message) => message.as_str(),
             Self::ConfigProblems(problems) => problems.first().map_or(message, String::as_str),
             _ => message,
         };

@@ -31,6 +31,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 speakmux-core = { path = "../speakmux-core" }
+speakmux-local = { path = "../speakmux-local" }
 speakmux-providers = { path = "../speakmux-providers" }
 speakmux-store = { path = "../speakmux-store" }
 subtle.workspace = true
@@ -43,12 +44,14 @@ utoipa-axum.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+bzip2.workspace = true
 
 # Counts the memory a request takes, in a test binary of its own.
 peak_alloc = "0.3.0"
 reqwest = { workspace = true, features = ["cookies"] }
 # The recordings of the providers and the server that replays them.
 speakmux-core = { path = "../speakmux-core", features = ["testkit"] }
+tar.workspace = true
 tempfile.workspace = true
 tokio-tungstenite = { workspace = true, features = ["connect"] }
 wiremock.workspace = true
