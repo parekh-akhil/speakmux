@@ -159,18 +159,16 @@ text, asks for audio only and joins the PCM it streams back, with a check that
 the model read the text as written rather than answering it. It needs a
 WebSocket client, a new dependency.
 
-## A live transcription ends at the provider's limit
+## A phrase over 30 seconds can lose words where two sessions meet
 
-**What you see.** A session of `GET /v1/realtime` with Gemini ends with an
-error after about 10 minutes, and one with Gnani after about 15. By default
-`max_session_seconds` ends every session after 10 minutes, with its last words
-sent and the code `session_expired`.
+**What you see.** A live transcription goes on when a provider's session breaks
+or gets close to its limit. When someone has then been speaking for more than
+30 seconds without a pause, a few words may be missing from that phrase.
 
-**Why.** Both providers close a session at a limit of their own, and once a
-provider has opened a session the gateway does not move it to another.
+**Why.** The gateway keeps the audio of the phrase that is being said, so that
+the next session hears it again, but at most 30 seconds of it. Of the part
+before, it has the words the provider had already settled, and no provider says
+for all of them which audio they belong to.
 
-**What a fix would need.** Keep the audio since the last settled phrase, open
-the next session at a pause shortly before the limit, and go on there without
-the app noticing. It is Part 8 of the
-[streaming plan](docs/plans/2026-12-23-m6d-streaming.md). Until then an app
-that listens for longer opens a new session at a pause of its own.
+**What a fix would need.** Keeping more audio, which costs memory for each
+session and is paid for twice, or finding the overlap of the two texts.

@@ -22,7 +22,7 @@
 //! | Event | When |
 //! | --- | --- |
 //! | `session.created` | At once |
-//! | `session.updated` | A provider has opened its session; `speakmux` says which |
+//! | `session.updated` | A provider has opened its session, or another one goes on with it; `speakmux` says which |
 //! | `input_audio_buffer.speech_started` | Someone began to speak, from a provider that says so |
 //! | `speakmux.transcript.partial` | The words so far, which may still change |
 //! | `conversation.item.input_audio_transcription.delta` | More words that will not change |
@@ -32,8 +32,8 @@
 //!
 //! # How it ends
 //!
-//! The client closes it. Or the gateway does, after the last words, when the
-//! provider fails, at `max_session_seconds`, after `client_idle_seconds`
+//! The client closes it. Or the gateway does, after the last words, when no
+//! provider goes on, at `max_session_seconds`, after `client_idle_seconds`
 //! without audio and when it stops. The row and the line of the request are
 //! written then ([`log`](crate::log)).
 
@@ -42,6 +42,7 @@ mod items;
 mod places;
 mod session;
 mod settings;
+mod sides;
 mod voice;
 
 use axum::Extension;

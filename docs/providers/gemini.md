@@ -214,9 +214,9 @@ by the conformance tests; the run through the gateway is still to come.
 | Settled words | `inputTranscription` |
 
 Google gives no times of words and no time at which a phrase began. A session
-ends after 10 minutes, and speakmux does not carry it on yet: see
-[KNOWN_ISSUES.md](../../KNOWN_ISSUES.md). A session that is sent speech and
-answers nothing for `idle_timeout_ms` is ended with an error; reports in
+ends after 10 minutes. In its last minute speakmux
+[goes on in a new one](../routing.md#live-transcription). A session that is sent speech and
+answers nothing for `idle_timeout_ms` counts as broken, and the chain is asked again; reports in
 Google's forum say that sessions of the older model did fall silent.
 
 ## Text to speech

@@ -10,8 +10,8 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use futures_util::SinkExt;
 use futures_util::stream::SplitSink;
 use serde_json::{Value, json};
-use speakmux_core::routing::live::Live;
-use speakmux_core::routing::trace::{Attempt, Routed};
+use speakmux_core::routing::target::TargetId;
+use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::{Phrase, Word};
 use tokio::sync::mpsc;
 
@@ -76,8 +76,8 @@ impl Voice {
             .await;
     }
 
-    /// The session is open, or was already open with these `settings`:
-    /// `opened` says with whom.
+    /// The session is open, was already open with these `settings`, or goes
+    /// on with another target: `opened` says with whom.
     pub(super) async fn updated(&self, settings: &Settings, opened: &Opened) {
         let mut event = json!({
             "type": "session.updated",
@@ -179,6 +179,7 @@ fn millis(seconds: f64) -> u64 {
 }
 
 /// Who transcribes a session, as [`Voice::updated`] says it.
+#[derive(Clone)]
 pub(super) struct Opened {
     provider: String,
     model: String,
@@ -191,19 +192,21 @@ pub(super) struct Opened {
 }
 
 impl Opened {
-    /// The target of `routed`; `language` is the one it was asked for.
+    /// `target`, after `attempts`, which `finds_pauses` or not; `language` is
+    /// the one it was asked for.
     pub(super) fn of(
-        routed: &Routed<Live>,
+        target: &TargetId,
+        attempts: &[Attempt],
+        finds_pauses: bool,
         language: Option<&str>,
         rate: Option<LiveRate>,
     ) -> Self {
-        let attempts: &[Attempt] = &routed.attempts;
         Self {
-            provider: routed.target.provider.clone(),
-            model: shown_model(&routed.target.model).to_owned(),
+            provider: target.provider.clone(),
+            model: shown_model(&target.model).to_owned(),
             attempts: attempts_value(attempts),
             language: language.map(str::to_owned),
-            finds_pauses: routed.value.0.finds_pauses(),
+            finds_pauses,
             rate,
         }
     }

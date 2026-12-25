@@ -130,7 +130,7 @@ Gateway settings
     enabled = true
     idle_timeout_ms = 15000
     max_sessions = 20
-    max_session_seconds = 600
+    max_session_seconds = 3600
     client_idle_seconds = 60
   [admin]
     allow_remote = false
