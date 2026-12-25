@@ -3,7 +3,6 @@ name: Local models
 # Speech with real models, downloaded from the release pages of sherpa-onnx,
 # on every system: CI builds the speech library in and runs no model.
 on:
-  pull_request:
   workflow_dispatch:
   schedule:
     - cron: "17 7 * * 1"

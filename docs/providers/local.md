@@ -141,7 +141,8 @@ SPEAKMUX_PROGRAM="$PWD/target/release/speakmux" SPEAKMUX_LOCAL_MODELS=~/.speakmu
 cargo test -p speakmux-providers --lib local::live -- --ignored --test-threads=1
 ```
 
-Windows and macOS build and start the library in CI; no model has been run there yet. [PROVIDERS.md](../../PROVIDERS.md) has the status
+The two smallest models have spoken and transcribed on Linux, macOS and Windows, in the workflow `Local models`,
+which runs every week. The larger ones have run on Linux only. [PROVIDERS.md](../../PROVIDERS.md) has the status
 of each capability.
 
 ## Licences

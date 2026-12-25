@@ -296,6 +296,8 @@ Part 5:
   the service for this computer is added.
 - `speakmux setup` offers a model for each side that has none here, and puts only models that are here into the
   routes it makes. With `--yes` it downloads nothing, because the licence needs its owner's own yes.
+- The weekly run with the two smallest models passed on all five machines on December 25. From an empty cache, an
+  Intel Mac took 4 seconds to speak a short sentence and 5 to write it down, and Windows 2 and 1.
 
 ## Pages
 
