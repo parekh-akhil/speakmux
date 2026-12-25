@@ -29,7 +29,7 @@ use url::Url;
 use utoipa::ToSchema;
 
 use super::AdminError;
-use super::read::KeyModels;
+use super::read::{KeyModels, Reach};
 use super::session::blocking;
 use crate::app::AppState;
 use crate::live::Live;
@@ -319,6 +319,15 @@ pub enum ChangeBody {
         key: String,
         /// A proxy, `direct` for none, or null for the service's own.
         proxy: Option<String>,
+    },
+    /// What an app with leave reaches of the provider's own API at
+    /// `/passthrough/<service>/`.
+    ServicePassthrough {
+        /// The service.
+        service: String,
+        /// `off`, `speech` for its speech endpoints and list of models, or
+        /// `all`.
+        passthrough: Reach,
     },
     /// Sets the rupees to a dollar that a price in rupees is converted at,
     /// `inr_per_usd` of `[usage]`, kept to two decimals; none removes it, so
@@ -1154,6 +1163,13 @@ fn change_of(
             service,
             key: reference(&key)?,
             proxy,
+        },
+        ChangeBody::ServicePassthrough {
+            service,
+            passthrough,
+        } => Change::ServicePassthrough {
+            service,
+            passthrough: passthrough.into(),
         },
         ChangeBody::UsageRate { inr_per_usd } => Change::UsageRate {
             hundredths: inr_per_usd.map(hundredths_of_rate).transpose()?,

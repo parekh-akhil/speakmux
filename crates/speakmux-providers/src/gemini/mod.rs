@@ -35,10 +35,26 @@ use reqwest::header::{CONTENT_TYPE, HeaderName};
 use speakmux_core::speech::{ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
 
+use crate::pass_through::{Endpoint, KeyHeader, Native};
 use crate::upstream;
 
 /// The base URL of the Gemini API.
 pub const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
+
+/// What an app reaches of it at `/passthrough/`. Gemini's speech and chat
+/// models share these endpoints, so an app that reaches them reaches both.
+pub(crate) const NATIVE: Native = Native {
+    base_url: Some(BASE_URL),
+    below: "/v1beta",
+    key: KeyHeader::Google,
+    endpoints: &[
+        Endpoint::get("/v1beta/models"),
+        Endpoint::get("/v1beta/models/{id}"),
+        Endpoint::post("/v1beta/interactions"),
+        Endpoint::post("/v1beta/models/{id}:generateContent"),
+        Endpoint::post("/v1beta/models/{id}:streamGenerateContent"),
+    ],
+};
 
 /// The path of the Live API's WebSocket, which is not below the base URL's.
 const LIVE: &str = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";

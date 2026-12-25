@@ -20,7 +20,7 @@ In the settings file that is one line:
 [providers.local]
 ```
 
-An entry of this kind takes no `credentials`, `base_url`, `strategy` or proxy, because nothing leaves the
+An entry of this kind takes no `credentials`, `base_url`, `strategy`, `passthrough` or proxy, because nothing leaves the
 computer: such a setting is refused. `stt_models` chooses among the models below, as for any provider. The
 settings of [`[local]`](../configuration.md#local) say where the models are, how many threads they use and how
 long one stays in memory.

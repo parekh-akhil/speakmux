@@ -314,3 +314,31 @@ Built as planned. What differs:
 - `--proxy` of `provider add` tests the key through the proxy before anything is saved. For another key of a
   provider that is there, it sets the way of that key only.
 - The page and the commands never show a proxy's user name, only that there is one.
+
+### Part 3, pass-through
+
+Built as planned. What differs, and what came up:
+
+- The app keys that were made on the page cannot use it until Part 4, which has their switch. The column for
+  it is there and off, and the gateway holds to it.
+- Calls have a table of their own, `passed_calls`, not rows among the speech requests: every sum of Usage
+  counts on a request being speech.
+- Only a call that was sent has a row. One that is refused before that has its line in the log.
+- An answer carries a policy that runs no script. It comes from the address of the web page, and with `"all"`
+  it can be any file of the account.
+- While authentication is off, a request with the `Origin` of another site is refused too. Browsers that send no
+  `Sec-Fetch-Site` say only there where a page is from.
+- A redirect is an error, not an answer: an app's library would follow it with the gateway key.
+- Gemini has one address for speech and text, so `"speech"` cannot keep an app from chatting with its models.
+  `check-config` says so.
+- Still open: one call per provider with its own SDK or `curl` on the owner's PC, for `done` in the manifests.
+
+### Part 4, pass-through on the page and in the commands
+
+Built as planned. What differs:
+
+- The switch of an app's key shows once a service has pass-through on, so that the page of someone who does not
+  use it stays as it was.
+- Usage has a table of its own for these calls, by service and app, and not one line: who made them is what an
+  owner wants to know when the provider's bill is higher than the sums.
+- The commands are `provider passthrough` and `key passthrough`.

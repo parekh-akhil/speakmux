@@ -188,6 +188,15 @@ impl Gateway {
         self.call(Method::POST, path, body).await
     }
 
+    /// The answer to `PATCH path` of the admin API, sent with `body`.
+    ///
+    /// # Errors
+    ///
+    /// As [`call`](Self::call).
+    pub async fn patch(&self, path: &str, body: &Value) -> Result<Value, String> {
+        self.call(Method::PATCH, path, Some(body)).await
+    }
+
     /// The answer to `DELETE path` of the admin API.
     ///
     /// # Errors

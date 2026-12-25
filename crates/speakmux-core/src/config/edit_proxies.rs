@@ -3,7 +3,7 @@
 
 use toml_edit::{DocumentMut, InlineTable, Item, Table, TableLike, Value, value};
 
-use super::super::{DIRECT, SecretRef};
+use super::super::{DIRECT, Passthrough, SecretRef};
 use super::{
     EditError, KEY_PROXIES, below, credentials, keep_decor, last_position, listed, section,
     service_table, shift_after,
@@ -11,6 +11,7 @@ use super::{
 
 /// The field that names a proxy, wherever one is named.
 const PROXY: &str = "proxy";
+const PASSTHROUGH: &str = "passthrough";
 
 /// Adds the proxy `name` at `url`, with what it asks for.
 pub(super) fn add_proxy(
@@ -162,6 +163,25 @@ pub(super) fn service_proxy(
         Some(proxy) => keep_decor(table, PROXY, Value::from(proxy)),
         None => {
             table.remove(PROXY);
+        }
+    }
+    Ok(())
+}
+
+/// Sets the `passthrough` of the service `service`, which is off when it is
+/// not written.
+pub(super) fn service_passthrough(
+    document: &mut DocumentMut,
+    service: &str,
+    passthrough: Passthrough,
+) -> Result<(), EditError> {
+    let table = service_table(document, service)?;
+    match passthrough {
+        Passthrough::Off => {
+            table.remove(PASSTHROUGH);
+        }
+        Passthrough::Speech | Passthrough::All => {
+            keep_decor(table, PASSTHROUGH, Value::from(passthrough.name()));
         }
     }
     Ok(())

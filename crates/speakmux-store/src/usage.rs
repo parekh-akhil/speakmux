@@ -338,8 +338,9 @@ impl Store {
     }
 
     /// Removes every request that ended before `before`, with its attempts,
-    /// and every daily bill of a day that ended before it, and gives how
-    /// many requests were removed.
+    /// every call to a provider's own API that ended before it and every
+    /// daily bill of a day that ended before it, and gives how many requests
+    /// were removed.
     ///
     /// # Errors
     ///
@@ -348,6 +349,10 @@ impl Store {
         let connection = self.connection();
         let removed = connection.execute(
             "DELETE FROM requests WHERE at < ?1",
+            params![seconds(before)],
+        )?;
+        connection.execute(
+            "DELETE FROM passed_calls WHERE at < ?1",
             params![seconds(before)],
         )?;
         connection.execute(

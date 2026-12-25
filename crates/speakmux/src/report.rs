@@ -118,6 +118,7 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
     lines.blank();
     let mut warnings = warning::unlisted_models(config);
     warnings.extend(warning::proxies(config));
+    warnings.extend(warning::pass_through(config));
     warnings.extend(voice_warning::voices_and_languages(config));
     for warning in &warnings {
         lines.add(0, warning);

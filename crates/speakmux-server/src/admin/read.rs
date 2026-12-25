@@ -10,10 +10,10 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::{Extension, Json};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use speakmux_core::config::{
-    ChainKind, Config, Origin, ProcessEnv, SecretRef, SecretSource, SecretsFile, TargetRef,
-    WithSecrets, last_four,
+    ChainKind, Config, Origin, Passthrough, ProcessEnv, SecretRef, SecretSource, SecretsFile,
+    TargetRef, WithSecrets, last_four,
 };
 use speakmux_core::manifest::{Kind as ManifestKind, Manifest, Status as CapabilityStatus};
 use speakmux_core::routing::chain::Chain;
@@ -126,6 +126,41 @@ pub struct Service {
     /// The proxy its calls go through, or `direct` for none. Null when the
     /// entry names none, so the gateway's own applies (`GET /proxies`).
     pub proxy: Option<String>,
+    /// What an app with leave reaches of the provider's own API at
+    /// `/passthrough/<name>/`.
+    pub passthrough: Reach,
+}
+
+/// What an app reaches of a provider's own API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Reach {
+    /// Nothing.
+    Off,
+    /// Its speech endpoints and its list of models.
+    Speech,
+    /// Every address of it.
+    All,
+}
+
+impl From<Passthrough> for Reach {
+    fn from(passthrough: Passthrough) -> Self {
+        match passthrough {
+            Passthrough::Off => Self::Off,
+            Passthrough::Speech => Self::Speech,
+            Passthrough::All => Self::All,
+        }
+    }
+}
+
+impl From<Reach> for Passthrough {
+    fn from(reach: Reach) -> Self {
+        match reach {
+            Reach::Off => Self::Off,
+            Reach::Speech => Self::Speech,
+            Reach::All => Self::All,
+        }
+    }
 }
 
 /// A key of a service. Never the key itself.
@@ -329,6 +364,7 @@ pub(crate) async fn services(
                 keys,
                 models,
                 proxy: entry.proxy.as_ref().map(name_of),
+                passthrough: entry.passthrough.into(),
             }
         })
         .collect();

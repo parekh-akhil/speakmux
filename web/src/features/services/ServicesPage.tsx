@@ -5,7 +5,7 @@
  * its models chosen and its name changed; each change is saved to the file
  * and used by the next request, with Undo. A test of a key shows the models
  * the key may use. Below them are the outbound proxies the services are
- * called through.
+ * called through. A service can let apps reach its own API (pass-through).
  */
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -47,6 +47,7 @@ import { Refused, type Settings, SettingsOutcome, useSettings } from '../setting
 import { LoadState } from '../shared/LoadState';
 import { type Offer, listedFor, offerOf } from '../shared/keyModels';
 import { AddService } from './AddService';
+import { PassThrough, reachText } from './PassThrough';
 import { ProxiesPanel, ServiceProxy, wayOf } from './Proxies';
 
 /** The lines a settings file adds for a first service. */
@@ -135,7 +136,7 @@ export function ServicesPage() {
   );
 }
 
-type CardDialog = 'rename' | 'key' | 'remove' | 'models' | 'proxy';
+type CardDialog = 'rename' | 'key' | 'remove' | 'models' | 'proxy' | 'passthrough';
 
 function ServiceCard({
   service,
@@ -186,6 +187,12 @@ function ServiceCard({
           <Trans>Called</Trans> <strong>{t(wayOf(service.proxy))}</strong>
         </p>
       ) : null}
+      {service.passthrough === 'off' ? null : (
+        <p className="break-all text-sm text-text-2">
+          <Trans>Pass-through:</Trans> <strong>{t(reachText(service.passthrough))}</strong>{' '}
+          <code>{`/passthrough/${service.name}/`}</code>
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         <h3 className="m-0 text-base">
           <Trans>Keys</Trans>
@@ -233,6 +240,11 @@ function ServiceCard({
               <Trans>Choose a proxy</Trans>
             </Button>
           ) : null}
+          {needsKey ? (
+            <Button variant="quiet" onPress={() => open('passthrough')}>
+              <Trans>Pass-through</Trans>
+            </Button>
+          ) : null}
           <Button variant="quiet" onPress={() => open('rename')}>
             <Trans>Rename</Trans>
           </Button>
@@ -257,6 +269,9 @@ function ServiceCard({
           settings={settings}
           onClose={() => setDialog(null)}
         />
+      ) : null}
+      {dialog === 'passthrough' ? (
+        <PassThrough service={service} settings={settings} onClose={() => setDialog(null)} />
       ) : null}
       {dialog === 'models' && kind ? (
         <ChooseModels

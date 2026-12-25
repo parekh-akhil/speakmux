@@ -4,7 +4,7 @@
 use toml::Spanned;
 
 use super::error::Findings;
-use super::names::quoted;
+pub(super) use super::names::quoted;
 use super::raw::Whole;
 use super::{ConfigErrorKind, Strategy};
 

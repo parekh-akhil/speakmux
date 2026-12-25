@@ -189,6 +189,7 @@ describe('Services', () => {
     const card = await screen.findByRole('region', { name: 'This computer' });
     expect(within(card).getByText('It runs on this computer and needs no key.')).toBeVisible();
     expect(within(card).queryByRole('button', { name: 'Add a key' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Pass-through' })).toBeNull();
   });
 
   it('adds Deepgram with a pasted key it tests first', async () => {

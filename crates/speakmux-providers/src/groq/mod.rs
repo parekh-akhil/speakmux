@@ -18,9 +18,24 @@ use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderContext, ProviderErr
 use url::Url;
 
 use crate::openai_compatible::{Capability, OpenAiCompatible, VendorOptions};
+use crate::pass_through::{Endpoint, KeyHeader, Native};
 
 /// The base URL of Groq's OpenAI-compatible API.
 pub const BASE_URL: &str = "https://api.groq.com/openai/v1";
+
+/// What an app reaches of it at `/passthrough/`.
+pub(crate) const NATIVE: Native = Native {
+    base_url: Some(BASE_URL),
+    below: "/openai/v1",
+    key: KeyHeader::Bearer,
+    endpoints: &[
+        Endpoint::get("/openai/v1/models"),
+        Endpoint::get("/openai/v1/models/{id}"),
+        Endpoint::post("/openai/v1/audio/transcriptions"),
+        Endpoint::post("/openai/v1/audio/translations"),
+        Endpoint::post("/openai/v1/audio/speech"),
+    ],
+};
 
 /// Groq's English speech model.
 const ENGLISH_MODEL: &str = "canopylabs/orpheus-v1-english";

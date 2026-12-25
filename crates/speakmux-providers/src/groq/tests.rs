@@ -11,6 +11,9 @@ use bytes::Bytes;
 use speakmux_core::speech::{AudioFormat, AudioInput};
 use speakmux_core::testkit::{Recording, SttCase, TtsCase};
 
+use super::NATIVE;
+use crate::pass_through_check::passes_through;
+
 /// The model the recordings were made with.
 pub(super) const MODEL: &str = "whisper-large-v3";
 
@@ -227,4 +230,9 @@ fn cap_common_cost_estimate() {
             assert!((short - price.amount / 360.0).abs() < 1e-12, "{}", model.id);
         }
     }
+}
+
+#[tokio::test]
+async fn cap_common_passthrough() {
+    passes_through(NATIVE, "authorization", "Bearer zq-provider-key").await;
 }

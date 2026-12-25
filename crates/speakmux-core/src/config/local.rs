@@ -161,6 +161,7 @@ pub(super) fn no_way_out(raw: &RawProvider, out: &mut Findings) {
         ("base_url", raw.base_url.as_ref().map(Spanned::span)),
         ("credentials", raw.credentials.as_ref().map(Spanned::span)),
         ("strategy", raw.strategy.as_ref().map(Spanned::span)),
+        ("passthrough", raw.passthrough.as_ref().map(Spanned::span)),
         ("proxy", raw.proxy.as_ref().map(Spanned::span)),
         (
             "key_proxies",

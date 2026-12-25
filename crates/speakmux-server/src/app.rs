@@ -9,12 +9,13 @@ use std::time::Duration;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::middleware;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use speakmux_core::config::{Config, ConfigFiles, ServerConfig, is_shown_model, is_shown_name};
 use speakmux_core::outbound::Clients;
 use speakmux_core::routing::chain::{Chain, Direct, Providers};
+use speakmux_providers::pass_through::PassThrough;
 
 use crate::admin::{self, Admin};
 use crate::auth::{Door, GatewayKeys, require_key};
@@ -25,6 +26,7 @@ use crate::host::{Gate, same_machine};
 use crate::live::{Live, Reload, Switched};
 use crate::log::log_request;
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
+use crate::pass_through::{PASS_THROUGH, pass_through};
 use crate::realtime::{Places, REALTIME, realtime};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
 use crate::tts::{SPEECH, speech};
@@ -67,7 +69,12 @@ struct Shared {
     openai_reader: Option<OpenAiReader>,
     /// The live transcriptions of the running server.
     sessions: Places,
+    /// The provider's own API of each entry that has pass-through on.
+    passing: Passing,
 }
+
+/// The provider's own API of each entry that has pass-through on, by name.
+pub(crate) type Passing = BTreeMap<String, Arc<PassThrough>>;
 
 /// What a state is built from besides its chains: the configuration, its
 /// text and the name of its file, and the admin API.
@@ -82,6 +89,7 @@ pub(crate) struct Source {
     pub clients: Clients,
     pub openai_reader: Option<OpenAiReader>,
     pub sessions: Places,
+    pub passing: Passing,
 }
 
 impl AppState {
@@ -107,6 +115,7 @@ impl AppState {
             clients,
             openai_reader,
             sessions,
+            passing,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -124,6 +133,7 @@ impl AppState {
             clients,
             openai_reader,
             sessions,
+            passing,
         }))
     }
 
@@ -131,6 +141,17 @@ impl AppState {
     /// OpenAI's costs by day are read with.
     pub(crate) fn openai_reader(&self) -> Option<&OpenAiReader> {
         self.0.openai_reader.as_ref()
+    }
+
+    /// The provider's own API that the entry named `entry` reaches, when it
+    /// has pass-through on.
+    pub(crate) fn passing(&self, entry: &str) -> Option<&Arc<PassThrough>> {
+        self.0.passing.get(entry)
+    }
+
+    /// Whether a request needs a gateway key.
+    pub(crate) fn asks_for_keys(&self) -> bool {
+        self.0.keys.is_some()
     }
 
     /// How many live transcriptions are open, on this state and on those
@@ -300,7 +321,7 @@ pub fn app(state: AppState) -> Router {
 /// the gateway key check while authentication is on ([`auth`](crate::auth)),
 /// the body limit, then its route. A body whose `Content-Length` is over
 /// `max_request_bytes` is refused with 413 before it is read. The two `POST`
-/// endpoints get their body read whole: one sent without a length is held to
+/// endpoints and a call to a provider's own API get their body read whole: one sent without a length is held to
 /// the same limit as it arrives, and it must arrive within
 /// `body_read_timeout_ms` (408 otherwise). No other request has its body
 /// read into memory: a `GET` is answered without it, a path no route has
@@ -315,7 +336,8 @@ pub fn app(state: AppState) -> Router {
 ///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),
-/// `GET /v1/realtime` ([`realtime`](crate::realtime)),
+/// `GET /v1/realtime` ([`realtime`](crate::realtime)), a provider's own API
+/// under `/passthrough/` ([`pass_through`](crate::pass_through)),
 /// `GET /v1/models` and `GET /v1/models/{model}`
 /// ([`models`](crate::models)), and `GET /v1/audio/voices`
 /// ([`voices`](crate::voices)).
@@ -323,6 +345,7 @@ pub(crate) fn routes(state: AppState) -> Router {
     let with_body = Router::new()
         .route(TRANSCRIPTIONS, post(transcriptions))
         .route(SPEECH, post(speech))
+        .route(PASS_THROUGH, any(pass_through))
         .route_layer(DefaultBodyLimit::max(state.max_body()))
         .route_layer(middleware::from_fn_with_state(state.clone(), read_whole));
     let without_body = Router::new()

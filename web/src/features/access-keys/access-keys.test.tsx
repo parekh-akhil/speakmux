@@ -57,6 +57,24 @@ describe('Access keys', () => {
     expect(within(dialog).getByRole('button', { name: 'Make the key' })).toBeDisabled();
   });
 
+  it('lets a key use pass-through once a service has it on', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderAt('/access-keys');
+    await screen.findByRole('region', { name: 'Kitchen radio' });
+    expect(screen.queryByRole('switch', { name: 'May use pass-through' })).toBeNull();
+    unmount();
+
+    const [service] = admin.services;
+    Object.assign(service ?? {}, { passthrough: 'speech' });
+    renderAt('/access-keys');
+    const card = await screen.findByRole('region', { name: 'Kitchen radio' });
+    const may = await within(card).findByRole('switch', { name: 'May use pass-through' });
+    expect(may).not.toBeChecked();
+    await act(() => user.click(may));
+    expect(access.keys[0]).toMatchObject({ on: true, pass_through: true });
+    expect(await within(card).findByRole('switch', { name: 'May use pass-through' })).toBeChecked();
+  });
+
   it('turns a key off with Undo, renames it and deletes it after asking', async () => {
     const user = userEvent.setup();
     renderAt('/access-keys');

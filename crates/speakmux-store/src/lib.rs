@@ -23,6 +23,7 @@ pub mod bills;
 mod keys;
 mod migrations;
 mod open;
+pub mod passed;
 mod sessions;
 pub mod usage;
 
@@ -31,7 +32,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-pub use access_keys::{ACCESS_KEY_HASH_BYTES, AccessKey, KeyChange, MAX_ACCESS_KEYS, NewAccessKey};
+pub use access_keys::{
+    ACCESS_KEY_HASH_BYTES, AccessKey, KeyChange, KeyHash, MAX_ACCESS_KEYS, NewAccessKey,
+};
 pub use keys::{KeyModels, KeyNote, ModelNote, Test};
 pub use sessions::{SESSION_HASH_BYTES, Session, SessionLimits};
 
