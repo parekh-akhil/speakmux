@@ -1,0 +1,47 @@
+name: Local models
+
+# Speech with real models, downloaded from the release pages of sherpa-onnx,
+# on every system: CI builds the speech library in and runs no model.
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-models-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  speak-and-listen:
+    name: models (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-15-intel
+          - windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo --locked xtask local-engine
+      - run: cargo build -p speakmux --release --locked --features local-speech
+      - name: A model speaks and another writes it down
+        shell: bash
+        run: scripts/e2e/local-models.sh
