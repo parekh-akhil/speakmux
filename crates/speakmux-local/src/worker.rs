@@ -6,8 +6,15 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 
 use crate::clip::{self, ClipError, SAMPLE_RATE};
-use crate::engine::{EngineError, Recognizer, RecognizerFiles};
-use crate::wire::{Answer, Ask, Why, read, write};
+use crate::engine::{EngineError, Recognizer, RecognizerFiles, Synthesizer, SynthesizerFiles};
+use crate::pace;
+use crate::wire::{Answer, Ask, Line, Why, read, write};
+
+/// An open model.
+enum Model {
+    Hears(Recognizer),
+    Speaks(Synthesizer),
+}
 
 /// Answers what comes from `from` on `to` until `from` ends.
 ///
@@ -18,31 +25,48 @@ use crate::wire::{Answer, Ask, Why, read, write};
 pub fn run(mut from: impl Read, mut to: impl Write) -> io::Result<()> {
     let mut model = None;
     while let Some((ask, body)) = read::<Ask>(&mut from)? {
-        let answer = match ask {
-            Ask::Open {
-                model: name,
-                folder,
-                threads,
-            } => match open(&name, &folder, threads) {
+        let mut sound = Vec::new();
+        let answer = match (ask, &model) {
+            (
+                Ask::Open {
+                    model: name,
+                    folder,
+                    threads,
+                },
+                _,
+            ) => match open(&name, &folder, threads) {
                 Ok(opened) => {
                     model = Some(opened);
                     Answer::Open
                 }
                 Err(error) => failed(Why::Model, &error),
             },
-            Ask::Hear { language } => match &model {
-                Some(model) => hear(model, body, language.as_deref()),
-                None => failed(Why::Model, &"no model is open"),
-            },
+            (Ask::Hear { language }, Some(Model::Hears(model))) => {
+                hear(model, body, language.as_deref())
+            }
+            (Ask::Speak(line), Some(Model::Speaks(model))) => speak(model, &line, &mut sound),
+            _ => failed(Why::Model, &"no model is open that can do that"),
         };
-        write(&mut to, &answer, &[])?;
+        write(&mut to, &answer, &sound)?;
     }
     Ok(())
 }
 
 /// Opens the model `name`, whose files are in `folder`.
-fn open(name: &str, folder: &Path, threads: u16) -> Result<Recognizer, EngineError> {
+fn open(name: &str, folder: &Path, threads: u16) -> Result<Model, EngineError> {
     let file = |name: &str| folder.join(name);
+    if name.starts_with("supertonic-") {
+        let files = SynthesizerFiles {
+            duration_predictor: file("duration_predictor.onnx"),
+            text_encoder: file("text_encoder.onnx"),
+            vector_estimator: file("vector_estimator.onnx"),
+            vocoder: file("vocoder.onnx"),
+            settings: file("tts.json"),
+            characters: file("unicode_indexer.bin"),
+            voices: file("voice.bin"),
+        };
+        return Synthesizer::open(&files, threads).map(Model::Speaks);
+    }
     let files = if name.starts_with("whisper-") {
         RecognizerFiles::Whisper {
             encoder: file("encoder.onnx"),
@@ -55,7 +79,24 @@ fn open(name: &str, folder: &Path, threads: u16) -> Result<Recognizer, EngineErr
             tokens: file("tokens.txt"),
         }
     };
-    Recognizer::open(&files, threads)
+    Recognizer::open(&files, threads).map(Model::Hears)
+}
+
+/// Speaks `line` into `sound`.
+fn speak(model: &Synthesizer, line: &Line, sound: &mut Vec<u8>) -> Answer {
+    // The library cannot take a NUL, which nobody would hear.
+    let text = line.text.replace('\0', " ");
+    // The model speaks slowly well, and leaves out words when it hurries.
+    let slowly = line.speed.min(1.0);
+    match model.speak(&text, line.voice, &line.language, slowly) {
+        Ok(spoken) => {
+            let rate = spoken.sample_rate;
+            let heard = clip::without_silent_ends(&spoken.samples, rate);
+            *sound = clip::pcm(&pace::faster(heard, rate, line.speed));
+            Answer::Spoken { sample_rate: rate }
+        }
+        Err(error) => failed(Why::Model, &error),
+    }
 }
 
 /// Writes down `recording`, piece by piece when it is long. Without a

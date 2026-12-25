@@ -14,6 +14,10 @@ restart.
 
 ### Added
 
+- Text to speech on this computer: `local/supertonic-3`, in ten voices, for English and Hindi. It gives WAV
+  and PCM, takes a `speed` of 0.7 to 2.0, and speaks a long text a few sentences at a time, each given as
+  soon as it is made when the answer is streamed. Gujarati is refused, so a route goes on. See
+  `docs/providers/local.md`.
 - Speech to text on this computer, with no key and no network: the provider `local`, with Whisper
   large-v3-turbo and base and Meta's Omnilingual 1B and 300M. It needs a program built with
   `local-speech` and a model that `speakmux model get` downloaded. Each model runs in a process of its own,
@@ -462,6 +466,8 @@ restart.
 
 ### Fixed
 
+- Home on the web page no longer jumps while it loads: what stands below the title is drawn once, when
+  the first answers of the gateway are in.
 - On Windows a gateway could fail to start, or a change of its settings to be saved, when another program
   such as `speakmux status` read the file at that moment. It is written again for up to two seconds.
 - A provider's answer that redirects to another host is no longer followed. The HTTP library would have

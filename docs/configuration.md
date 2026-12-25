@@ -78,7 +78,7 @@ The kinds, and where each sends its requests:
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
 | `gnani` | `https://api.vachana.ai`, fixed | `prisma-v3.0`, `prisma-v2.5` (speech to text), `timbre-v3.0`, `timbre-v2.5` (text to speech) | [Gnani](providers/gnani.md) |
 | `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
-| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `whisper-base`, `omnilingual-300m` (speech to text) | [This computer](providers/local.md) |
+| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `whisper-base`, `omnilingual-300m` (speech to text), `supertonic-3` (text to speech) | [This computer](providers/local.md) |
 | `openai` | `https://api.openai.com/v1`, fixed | `gpt-transcribe` and `gpt-live-transcribe` (speech to text only: a speech chain may not name an `openai` entry) | [OpenAI](providers/openai.md) |
 | `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
 
@@ -104,7 +104,7 @@ The limits of a model, such as its longest text, come from the manifest of its k
 `openai_compatible` entry has none, so its server is sent every request and judges it itself. See
 [Limits and refusals](routing.md#limits-and-refusals).
 
-Every kind but `openai` and `local` serves both speech to text and text to speech. A server of the kind `openai_compatible` may
+Every kind but `openai` serves both speech to text and text to speech. A server of the kind `openai_compatible` may
 offer only one of them; that shows as an error when a request is sent, not when the file is
 checked.
 

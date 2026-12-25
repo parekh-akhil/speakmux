@@ -1,10 +1,10 @@
 # This computer
 
-`local` is the provider that is no provider: speakmux itself writes speech down, with a model on your own
-computer. It needs no account, no key and no network, and it costs nothing. The library that runs the models is
+`local` is the provider that is no provider: speakmux itself writes speech down and speaks, with a model on
+your own computer. It needs no account, no key and no network, and it costs nothing. The library that runs the models is
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
-It serves speech to text. Speech from a model on this computer is not built yet.
+It serves speech to text and text to speech.
 
 ## Set it up
 
@@ -12,6 +12,9 @@ It serves speech to text. Speech from a model on this computer is not built yet.
 speakmux provider add local
 speakmux model get omnilingual-1b
 speakmux transcribe recording.wav --model local/omnilingual-1b
+
+speakmux model get supertonic-3
+speakmux say "Good morning" --out morning.wav --model local/supertonic-3 --voice female-1
 ```
 
 In the settings file that is one line:
@@ -20,8 +23,9 @@ In the settings file that is one line:
 [providers.local]
 ```
 
-An entry of this kind takes no `credentials`, `base_url`, `strategy`, `passthrough` or proxy, because nothing leaves the
-computer: such a setting is refused. `stt_models` chooses among the models below, as for any provider. The
+An entry of this kind takes no `credentials`, `base_url`, `strategy`, `passthrough` or proxy, because nothing
+leaves the computer: such a setting is refused. `stt_models` and `tts_models` choose among the models below, as
+for any provider. The
 settings of [`[local]`](../configuration.md#local) say where the models are, how many threads they use and how
 long one stays in memory.
 
@@ -29,7 +33,7 @@ A program built from source has local speech only with `--features local-speech`
 [CONTRIBUTING](../../CONTRIBUTING.md). Without it a request is refused with `unsupported_capability`, and its
 route goes on.
 
-## Models
+## Speech to text
 
 | Model | Languages | Memory while loaded | A clip of 4 to 6 seconds took |
 | --- | --- | --- | --- |
@@ -60,7 +64,7 @@ targets = ["local/omnilingual-1b"]
 An app that does not name the language gets what Whisper makes of it. For Gujarati without a name for it, ask
 Omnilingual.
 
-## What a request may ask
+### What a request may ask
 
 - **Recordings**: WAV, MP3, FLAC and Ogg Vorbis, at any sample rate, up to two hours. Opus, M4A and WebM are
   refused with `unsupported_format`.
@@ -72,15 +76,40 @@ Omnilingual.
 A long recording is cut into pieces of 15 to 30 seconds (20 to 40 for Omnilingual), each at the quietest moment
 in it, and a piece without any sound is left out.
 
+## Text to speech
+
+`supertonic-3` speaks **English and Hindi**, also mixed in one sentence, in ten voices: `female-1` to
+`female-5` and `male-1` to `male-5`. Its makers name 29 more languages, from Arabic to Vietnamese, which were
+not tried. It has **no Gujarati**: such text is refused with `unsupported_language`, and a route goes on.
+
+- **`language`** is not needed. With one the model is told it, without one it reads the text as it finds it.
+- **`speed`** may be 0.7 to 2.0. Over 1.0 speakmux shortens the sound and keeps its pitch, because the model
+  itself left out words when it hurried. Another speed is refused with `unsupported_capability`, and a route
+  goes on.
+- **Formats** are `wav`, at 44100 samples a second, and `pcm`, at the 24000 a second of the gateway. MP3, Opus
+  and the others are refused with `unsupported_format`.
+- **`instructions`** are ignored, and `X-Speakmux-Ignored` says so.
+- **Signs alone**, such as `...` or an emoji, are refused: the model makes a sound for them that is no word.
+- **A long text** is spoken a few sentences at a time, and an answer that is
+  [streamed](../api.md#streamed-speech) gives each of them as soon as it is made.
+
+It took 0.6 s for two words, 1 s for a sentence of 4 seconds, and 12 s for a text of 56 seconds, whose first
+sound came after 2 s when it was streamed. The first request loads the model first, which takes 1 to 5 seconds. It
+takes 0.3 GB of memory. All this was measured on the computer named above, on two threads.
+
+Two things to know: rupee amounts and dates in digits come out odd in English, so write them out in words; and
+`female-4` swallowed the last word of a short Hindi sentence once in ten tries. The other voices did not.
+
 ## Time and memory
 
-- The first request loads the model, which takes 3 to 4 seconds for a large one, and it stays loaded for ten
+- The first request loads the model, which takes 3 to 4 seconds for a large one for speech to text, and it stays loaded for ten
   minutes after the last request. `keep_loaded_minutes` changes that.
 - **One request at a time for each model.** Each uses all the threads it may, so two at once would finish no
   sooner. The others wait, and the wait counts towards the deadline of their route.
 - **A long recording needs a long deadline.** An hour of speech takes minutes. A request that names
   `local/...` directly has `direct_deadline_ms` of `[server]`, 30 seconds by default; a route has its own
-  `deadline_ms`. When the deadline passes, the model is stopped, and the next request loads it again.
+  `deadline_ms`. When the deadline passes, a model for speech to text is stopped, and the next request loads it
+  again. One that speaks ends the few sentences it is at and stays loaded, also when a listener goes away.
 
 ## When something fails
 
@@ -93,15 +122,16 @@ A model that is not on this computer, or whose files were changed, gets the same
 
 ## Privacy
 
-The recording goes from the gateway to its own process on the same computer, and nowhere else. speakmux writes
-neither the recording nor the words to its log. The download of a model, which you start yourself, is the only
+The recording or the text goes from the gateway to its own process on the same computer, and nowhere else.
+speakmux writes neither to its log. The download of a model, which you start yourself, is the only
 connection it makes, to GitHub.
 
 ## Status
 
 The tests use a stand-in for the process that runs a model. On 2026-12-25, on Linux, `speakmux model get`
-downloaded each of the four models and a running gateway wrote down clips of `testdata/audio` with it. The live
-tests repeat that for Whisper turbo and Omnilingual 1B:
+downloaded each of the five models. A running gateway wrote down clips of `testdata/audio` with four of them, and
+spoke English and Hindi with Supertonic, which Whisper turbo read back word for word. The live tests repeat that
+for Whisper turbo, Omnilingual 1B and Supertonic:
 
 ```bash
 SPEAKMUX_PROGRAM="$PWD/target/release/speakmux" SPEAKMUX_LOCAL_MODELS=~/.speakmux/models \
@@ -114,4 +144,6 @@ of each capability.
 ## Licences
 
 Whisper is under the MIT licence and Omnilingual under Apache 2.0: both may be used for anything, also to earn
-money. `speakmux model get` shows the licence before it downloads. sherpa-onnx is under Apache 2.0.
+money. Supertonic is under OpenRAIL-M: it may be used, also to earn money, but not for a list of purposes, such
+as medical advice or passing as a real person, and **whoever hears its speech must be told that a machine made
+it**. `speakmux model get` shows the licence before it downloads. sherpa-onnx is under Apache 2.0.

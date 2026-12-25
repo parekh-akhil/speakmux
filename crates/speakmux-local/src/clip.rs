@@ -1,5 +1,6 @@
 //! Reading a recording: WAV, MP3, FLAC or Ogg Vorbis to samples of one channel
 //! at the rate the models take, and cutting a long one where it is quietest.
+//! Also the other way: the sound a model made, without its silent ends.
 
 use std::io::Cursor;
 use std::ops::Range;
@@ -30,6 +31,18 @@ const STEP: usize = MOMENT / 8;
 /// The loudness below which there is no speech, as the root of the mean
 /// square of samples between -1 and 1: about -60 dB.
 const SILENCE: f32 = 0.001;
+
+/// The loudness from which a moment of the speech of a model counts as speech:
+/// about -50 dB.
+const HEARD: f32 = 0.003;
+
+/// The silence that stays before the speech of a model, in thousandths of a
+/// second.
+const LEAD: u32 = 100;
+
+/// The silence that stays after it, which is the pause before the next
+/// sentence.
+const REST: u32 = 300;
 
 /// Why a recording could not be read. No message holds anything of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -155,6 +168,33 @@ impl Rate {
         self.flush();
         self.samples
     }
+}
+
+/// `samples`, which are between -1 and 1, as signed 16-bit numbers, the smaller
+/// byte first.
+#[must_use]
+pub fn pcm(samples: &[f32]) -> Vec<u8> {
+    let bytes = samples.iter().map(|&sample| whole(sample).to_le_bytes());
+    bytes.flatten().collect()
+}
+
+/// The part of `samples`, `rate` to a second, that is not the silence before
+/// and after the speech, but for a tenth of a second before and three tenths
+/// after it. A model makes half a second and more at both ends, which would
+/// delay the first word and part sentences by more than a second.
+#[must_use]
+pub fn without_silent_ends(samples: &[f32], rate: u32) -> &[f32] {
+    let part = |millis: u32| (u64::from(rate) * u64::from(millis) / 1_000) as usize;
+    let moment = part(10).max(1);
+    let heard = |moment: &[f32]| loudness(moment) > HEARD;
+    let mut moments = samples.chunks(moment);
+    let Some(first) = moments.position(heard) else {
+        return samples;
+    };
+    let last = samples.chunks(moment).rposition(heard).unwrap_or(first);
+    let start = (first * moment).saturating_sub(part(LEAD));
+    let end = ((last + 1) * moment + part(REST)).min(samples.len());
+    &samples[start..end]
 }
 
 /// `sample` as a whole number of 16 bits.

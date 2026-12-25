@@ -12,11 +12,11 @@ msgstr ""
 msgid " ({0} tries)"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:187
+#: src/features/home/HomePage.tsx:214
 msgid "(done)"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:187
+#: src/features/home/HomePage.tsx:214
 msgid "(not done yet)"
 msgstr ""
 
@@ -223,7 +223,7 @@ msgstr ""
 msgid "A route names a service the file does not have. Add the service, or fix the name."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:226
+#: src/features/home/HomePage.tsx:253
 msgid "A route tries a second service when the first one fails."
 msgstr ""
 
@@ -231,7 +231,7 @@ msgstr ""
 msgid "A server on this computer is still called directly, unless you choose a proxy for it."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:217
+#: src/features/home/HomePage.tsx:244
 msgid "A service is a provider such as Groq, with your key for it."
 msgstr ""
 
@@ -297,7 +297,7 @@ msgstr ""
 msgid "Add a recording first: record, choose a file or pick a sample."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:204
+#: src/features/home/HomePage.tsx:231
 msgid "Add a route with a fallback"
 msgstr ""
 
@@ -317,7 +317,7 @@ msgstr ""
 msgid "Add a speech route first, so the page knows the services that speak."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:202
+#: src/features/home/HomePage.tsx:229
 msgid "Add a speech service"
 msgstr ""
 
@@ -455,7 +455,7 @@ msgstr ""
 msgid "Apps and routes can name the models that are on. Turn every one on to serve whatever this kind lists."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:46
+#: src/features/home/HomePage.tsx:48
 msgid "Apps can send it text to speak and recordings to write down. Try it here first."
 msgstr ""
 
@@ -758,7 +758,7 @@ msgstr ""
 msgid "Copy the key"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:157
+#: src/features/home/HomePage.tsx:184
 #: src/features/usage/ByApp.tsx:36
 #: src/features/usage/UsagePage.tsx:133
 #: src/features/usage/UsagePage.tsx:295
@@ -897,7 +897,7 @@ msgid "Estimated"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:344
-#: src/features/home/HomePage.tsx:157
+#: src/features/home/HomePage.tsx:184
 #: src/features/usage/UsagePage.tsx:137
 msgid "Estimated cost"
 msgstr ""
@@ -932,7 +932,7 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:117
 #: src/features/activity/ActivityPage.tsx:277
-#: src/features/home/HomePage.tsx:149
+#: src/features/home/HomePage.tsx:176
 #: src/features/usage/ByApp.tsx:33
 #: src/features/usage/PassedCalls.tsx:41
 #: src/features/usage/UsagePage.tsx:410
@@ -955,7 +955,7 @@ msgstr ""
 msgid "Find the language from the text"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:173
+#: src/features/home/HomePage.tsx:200
 msgid "Finish setting up"
 msgstr ""
 
@@ -1090,7 +1090,7 @@ msgid "Hindi: the weather in Mumbai"
 msgstr ""
 
 #: src/app/nav.ts:40
-#: src/features/home/HomePage.tsx:29
+#: src/features/home/HomePage.tsx:30
 msgid "Home"
 msgstr ""
 
@@ -1457,7 +1457,7 @@ msgstr ""
 msgid "Make a key for an app"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:235
+#: src/features/home/HomePage.tsx:262
 msgid "Make a key for each app and require one, so only your apps can use it."
 msgstr ""
 
@@ -1760,19 +1760,19 @@ msgid "Only use services that say they handle the language"
 msgstr ""
 
 #: src/features/home/ConnectApp.tsx:59
-#: src/features/home/HomePage.tsx:237
+#: src/features/home/HomePage.tsx:264
 msgid "Open Access keys"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:104
+#: src/features/home/HomePage.tsx:131
 msgid "Open Health check"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:71
+#: src/features/home/HomePage.tsx:75
 msgid "Open Listen"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:62
+#: src/features/home/HomePage.tsx:66
 msgid "Open Speak"
 msgstr ""
 
@@ -1780,7 +1780,7 @@ msgstr ""
 msgid "Open the setup link"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:136
+#: src/features/home/HomePage.tsx:163
 msgid "Open Usage"
 msgstr ""
 
@@ -1873,7 +1873,7 @@ msgstr ""
 msgid "Problems the gateway would not start with"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:206
+#: src/features/home/HomePage.tsx:233
 msgid "Protect the gateway with a key"
 msgstr ""
 
@@ -1903,7 +1903,7 @@ msgstr ""
 msgid "Ready. {answered} answered in {0}."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:73
+#: src/features/home/HomePage.tsx:77
 msgid "Record yourself or drop in a recording, and get the words back."
 msgstr ""
 
@@ -1978,7 +1978,7 @@ msgid "Rename {0}"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:177
-#: src/features/home/HomePage.tsx:143
+#: src/features/home/HomePage.tsx:170
 #: src/features/usage/ByApp.tsx:30
 #: src/features/usage/OpenAiBills.tsx:53
 #: src/features/usage/UsagePage.tsx:125
@@ -2094,8 +2094,8 @@ msgstr ""
 msgid "Saving the password did not work"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:219
-#: src/features/home/HomePage.tsx:228
+#: src/features/home/HomePage.tsx:246
+#: src/features/home/HomePage.tsx:255
 msgid "See how"
 msgstr ""
 
@@ -2200,11 +2200,11 @@ msgstr ""
 msgid "Some requests were not kept"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:114
+#: src/features/home/HomePage.tsx:141
 msgid "Some services are resting after failing."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:98
+#: src/features/home/HomePage.tsx:125
 msgid "Something needs a look"
 msgstr ""
 
@@ -2280,7 +2280,7 @@ msgstr ""
 msgid "Spoken as {0}."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:44
+#: src/features/home/HomePage.tsx:46
 msgid "Start it again with speakmux start, then reload this page."
 msgstr ""
 
@@ -2571,11 +2571,11 @@ msgstr ""
 msgid "The service's own name for the voice. Empty for none."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:110
+#: src/features/home/HomePage.tsx:137
 msgid "The settings file has problems, and some services are resting."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:112
+#: src/features/home/HomePage.tsx:139
 msgid "The settings file has problems."
 msgstr ""
 
@@ -2737,7 +2737,7 @@ msgstr ""
 msgid "To change it, set inr_per_usd in the [usage] section of the settings file."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:130
+#: src/features/home/HomePage.tsx:157
 msgid "Today"
 msgstr ""
 
@@ -2812,11 +2812,11 @@ msgstr ""
 msgid "Turn on"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:70
+#: src/features/home/HomePage.tsx:74
 msgid "Turn speech into text"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:61
+#: src/features/home/HomePage.tsx:65
 msgid "Turn text into speech"
 msgstr ""
 
@@ -2828,7 +2828,7 @@ msgstr ""
 msgid "Type a number above 0 and at most 10,000."
 msgstr ""
 
-#: src/features/home/HomePage.tsx:64
+#: src/features/home/HomePage.tsx:68
 msgid "Type a sentence, pick a voice and hear it in a few seconds."
 msgstr ""
 
@@ -3147,10 +3147,10 @@ msgstr ""
 msgid "Your recording"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:36
+#: src/features/home/HomePage.tsx:38
 msgid "Your speech gateway is not answering"
 msgstr ""
 
-#: src/features/home/HomePage.tsx:38
+#: src/features/home/HomePage.tsx:40
 msgid "Your speech gateway is running"
 msgstr ""

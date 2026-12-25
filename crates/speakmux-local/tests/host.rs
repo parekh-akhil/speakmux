@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use speakmux_local::host::{Host, HostError, Process, Start, Wanted};
-use speakmux_local::wire::{Answer, Ask, Why};
+use speakmux_local::host::{Host, HostError, Process, Spoken, Start, Wanted};
+use speakmux_local::wire::{Answer, Ask, Line, Why};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream};
 
 const KEEP: Duration = Duration::from_secs(600);
@@ -40,6 +40,7 @@ impl StandIn {
         self.running.fetch_add(1, Ordering::SeqCst);
         while let Some((ask, body)) = question(&mut pipe).await {
             self.asked.lock().unwrap().push(ask.clone());
+            let mut sound = Vec::new();
             let answer = match &ask {
                 Ask::Open { folder, .. } if folder.ends_with("broken") => Answer::Failed {
                     why: Why::Model,
@@ -67,13 +68,26 @@ impl StandIn {
                         },
                     }
                 }
+                Ask::Speak(line) => {
+                    if line.text == "slow" {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                    }
+                    if line.text == "end" {
+                        break;
+                    }
+                    sound = line.text.clone().into_bytes();
+                    Answer::Spoken {
+                        sample_rate: 44_100,
+                    }
+                }
             };
             let head = serde_json::to_vec(&answer).unwrap();
             let length = u32::try_from(head.len()).unwrap().to_le_bytes();
-            if pipe.write_all(&[length, [0; 4]].concat()).await.is_err() {
+            let body = u32::try_from(sound.len()).unwrap().to_le_bytes();
+            if pipe.write_all(&[length, body].concat()).await.is_err() {
                 break;
             }
-            let _ = pipe.write_all(&head).await;
+            let _ = pipe.write_all(&[head, sound].concat()).await;
         }
         self.running.fetch_sub(1, Ordering::SeqCst);
     }
@@ -112,13 +126,23 @@ fn wanted(model: &str) -> Wanted {
 
 async fn say(host: &Host, model: &str, said: &str) -> Result<String, HostError> {
     let heard = host
-        .hear(&wanted(model), KEEP, Some("hi"), said.as_bytes())
+        .hear(&wanted(model), KEEP, Some("hi"), said.to_owned().into())
         .await?;
     assert_eq!(
         (heard.language.as_deref(), heard.seconds),
         (Some("hi"), 1.5)
     );
     Ok(heard.text)
+}
+
+async fn speak(host: &Host, text: &str) -> Result<Spoken, HostError> {
+    let line = Line {
+        text: text.to_owned(),
+        voice: 0,
+        language: "hi".to_owned(),
+        speed: 1.0,
+    };
+    host.speak(&wanted("v"), KEEP, line).await
 }
 
 /// Lets what is ready run.
@@ -221,6 +245,54 @@ async fn a_request_nobody_waits_for_ends_its_process_and_not_the_next() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_text_comes_back_as_sound() {
+    let host = Host::new(StandIn::default());
+    let spoken = speak(&host, "one").await.unwrap();
+    assert_eq!(&spoken.pcm[..], b"one");
+    assert_eq!(spoken.sample_rate, 44_100);
+    let ended = speak(&host, "end").await.unwrap_err();
+    assert!(matches!(ended, HostError::Ended), "{ended:?}");
+    assert!(speak(&host, "two").await.is_ok());
+}
+
+/// A listener who stops in the middle does not cost the next one the time to
+/// load the model.
+#[tokio::test(start_paused = true)]
+async fn a_text_nobody_waits_for_is_spoken_and_keeps_the_model() {
+    let program = StandIn::default();
+    let host = Host::new(program.clone());
+    let short = Duration::from_millis(100);
+    let one = tokio::time::timeout(short, speak(&host, "slow"));
+    // The second gives up while it waits for its turn, so it is never asked.
+    let two = tokio::time::timeout(short, speak(&host, "two"));
+    let (one, two) = tokio::join!(one, two);
+    assert!(one.is_err() && two.is_err());
+    assert_eq!(&speak(&host, "three").await.unwrap().pcm[..], b"three");
+    assert_eq!(program.started(), 1);
+    let asked = program.asked.lock().unwrap().clone();
+    let texts = asked.iter().filter_map(|ask| match ask {
+        Ask::Speak(line) => Some(line.text.as_str()),
+        _ => None,
+    });
+    assert_eq!(texts.collect::<Vec<_>>(), ["slow", "three"]);
+}
+
+#[test]
+fn what_is_said_is_in_no_debug_output() {
+    let line = Line {
+        text: "secret".to_owned(),
+        voice: 3,
+        language: "hi".to_owned(),
+        speed: 1.0,
+    };
+    let shown = format!("{:?}", Ask::Speak(line));
+    assert!(
+        !shown.contains("secret") && shown.contains("6 bytes"),
+        "{shown}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn another_setting_opens_the_model_again() {
     let program = StandIn::default();
     let host = Host::new(program.clone());
@@ -229,7 +301,7 @@ async fn another_setting_opens_the_model_again() {
         threads: 4,
         ..wanted("a")
     };
-    host.hear(&more, KEEP, None, b"two").await.unwrap();
+    host.hear(&more, KEEP, None, "two".into()).await.unwrap();
     settle().await;
     assert_eq!((program.started(), program.running()), (2, 1));
     host.let_go("a").await;

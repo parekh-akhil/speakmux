@@ -18,7 +18,7 @@ use std::path::Path;
 use bytes::Bytes;
 use speakmux_core::config::LocalConfig;
 use speakmux_core::speech::{
-    AudioFormat, AudioInput, ErrorKind, SttDetail, SttProvider, SttRequest,
+    AudioFormat, AudioInput, ErrorKind, SttDetail, SttProvider, SttRequest, TtsProvider, TtsRequest,
 };
 use speakmux_local::host::{Host, Program};
 use speakmux_local::models::MODELS;
@@ -89,4 +89,45 @@ async fn live_what_is_no_recording_is_an_unsupported_format() {
     nothing.audio.bytes = Bytes::from_static(b"no recording");
     let error = local().transcribe(nothing).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+}
+
+/// Each voice speaks a sentence fast, and Whisper writes it down to its end,
+/// which the model itself leaves out when it hurries. Now and then a voice
+/// swallows a word of a short Hindi sentence at its usual speed too, and
+/// Whisper cannot write one down.
+#[tokio::test]
+#[ignore = "needs the models and the program"]
+async fn live_every_voice_speaks_english_and_hindi_that_whisper_hears() {
+    let local = local();
+    let mut whole = 0;
+    for voice in local.voices("supertonic-3").await.unwrap() {
+        for (language, said, end) in [
+            (
+                "en",
+                "The meeting starts at ten tomorrow morning.",
+                "meeting",
+            ),
+            ("hi", "आज मुंबई में मौसम कैसा है?", "मौसम कैसा है"),
+        ] {
+            let speech = TtsRequest {
+                model: "supertonic-3".to_owned(),
+                input: said.to_owned(),
+                voice: voice.id.clone(),
+                language: None,
+                format: AudioFormat::Wav,
+                speed: Some(1.25),
+                instructions: None,
+            };
+            let speech = local.synthesize(speech).await.unwrap();
+            let mut heard = request("whisper-turbo", Some(language), "en-weather.wav");
+            heard.audio.bytes = speech.audio;
+            let heard = match local.transcribe(heard).await {
+                Ok(heard) => heard.text,
+                Err(error) => error.to_string(),
+            };
+            println!("{}: {heard}", voice.id);
+            whole += usize::from(heard.contains(end));
+        }
+    }
+    assert!(whole >= 17, "{whole} of 20 sentences were whole");
 }

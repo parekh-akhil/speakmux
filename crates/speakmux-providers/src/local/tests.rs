@@ -2,6 +2,9 @@
 //! started, with a stand-in for the process that runs it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "speech_tests.rs"]
+mod speech;
+
 use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
@@ -24,7 +27,8 @@ use crate::registry;
 
 /// A gateway's models, with every one of them on this computer. The stand-in
 /// fails as the recording says (`format`, `recording`, `long`, `model`, or
-/// `end` for a process that ends), and hears any other as it is written.
+/// `end` for a process that ends), and hears any other as it is written. It
+/// speaks a text as [`StandIn`] says, but for `Fail.` and `End.`.
 struct Computer {
     local: Local,
     speech: Speech,
@@ -48,6 +52,15 @@ fn computer() -> Computer {
                 message: "said by the process".to_owned(),
             })
         };
+        if let Ask::Speak(line) = ask {
+            return match line.text.as_str() {
+                "End." => None,
+                "Fail." => failed(Why::Model),
+                _ => Some(Answer::Spoken {
+                    sample_rate: 44_100,
+                }),
+            };
+        }
         match recording {
             b"format" => failed(Why::Format),
             b"recording" => failed(Why::Recording),
@@ -282,7 +295,7 @@ async fn a_model_that_is_not_on_this_computer_says_so() {
 
 #[tokio::test]
 async fn a_name_that_is_no_model_for_speech_to_text_is_refused() {
-    for model in ["whisper-huge", "supertonic-3"] {
+    for model in ["whisper-huge", "supertonic-3", ""] {
         let kind = computer().refusal(request(model, "good morning")).await;
         assert_eq!(kind, ErrorKind::UnsupportedCapability, "{model}");
     }
@@ -307,6 +320,7 @@ async fn without_the_speech_library_every_request_is_refused() {
     let running = run_with(providers, &config, &computer.speech);
     let runs = running.provider("local", 0).unwrap().stt.clone().unwrap();
     assert_eq!(runs.transcribe(asked).await.unwrap().text, "good morning");
+    assert!(running.provider("local", 0).unwrap().tts.is_some());
 }
 
 #[test]
@@ -347,18 +361,26 @@ fn unsupported_common_passthrough() {
 fn cap_common_cost_estimate() {
     for model in &registry::manifest(LOCAL_KIND).unwrap().models {
         let day = registry::PRICED_ON;
-        let price = registry::price(LOCAL_KIND, ChainKind::Stt, &model.id, day).unwrap();
-        let cost = registry::cost(price, Kind::Stt, Some(3_600.0), None);
+        let chain = match model.kind {
+            Kind::Stt => ChainKind::Stt,
+            Kind::Tts => ChainKind::Tts,
+        };
+        let price = registry::price(LOCAL_KIND, chain, &model.id, day).unwrap();
+        let cost = registry::cost(price, model.kind, Some(3_600.0), Some(1_000_000));
         assert_eq!(cost, Some(0.0), "{}", model.id);
     }
 }
 
 /// The models of the manifest are those that can be downloaded.
 #[test]
-fn every_speech_to_text_model_is_in_the_manifest() {
-    let offered = MODELS.iter().filter(|model| model.side == Side::Stt);
-    let offered: Vec<_> = offered
-        .map(|model| (model.name.to_owned(), ChainKind::Stt))
+fn every_model_is_in_the_manifest() {
+    let chain = |side| match side {
+        Side::Stt => ChainKind::Stt,
+        Side::Tts => ChainKind::Tts,
+    };
+    let offered: Vec<_> = MODELS
+        .iter()
+        .map(|model| (model.name.to_owned(), chain(model.side)))
         .collect();
     assert_eq!(registry::known_models(LOCAL_KIND), offered);
 }

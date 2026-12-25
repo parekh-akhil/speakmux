@@ -240,7 +240,7 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
   and `pcm`, Gnani also `mp3` and `opus`, and Deepgram also `flac`. A target that does not have the format
   refuses the request with `unsupported_format` or `unsupported_capability`.
-- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2, a model on this computer 0.7 to 2.0
   (0.85 to 1.15 on `timbre-v2.5`), Groq and Gemini none.
   A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
   nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format),

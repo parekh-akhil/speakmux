@@ -1,5 +1,5 @@
-//! The models on this computer: speech to text with no provider, no key and no
-//! network ([`speakmux_local`]).
+//! The models on this computer: speech to text and text to speech with no
+//! provider, no key and no network ([`speakmux_local`]).
 //!
 //! The registry knows the kind and its models, but cannot run one: that takes
 //! the processes and the folder of the running gateway, which it hands over as
@@ -8,6 +8,7 @@
 
 #[cfg(test)]
 mod live;
+mod speech;
 #[cfg(test)]
 mod tests;
 
@@ -59,19 +60,20 @@ pub fn run_with(providers: Providers, config: &Config, speech: &Speech) -> Provi
         .iter()
         .filter(|(_, entry)| entry.is_local())
         .fold(providers, |providers, (name, entry)| {
+            let local = Arc::new(Local::new(speech.clone(), &config.local));
             let provider = Provider {
-                stt: Some(Arc::new(Local::new(speech.clone(), &config.local))),
-                tts: None,
+                stt: Some(Arc::clone(&local) as Arc<dyn SttProvider>),
+                tts: Some(local),
             };
             providers.with(name, entry.strategy, vec![provider])
         })
 }
 
 /// The models on this computer, as a provider.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Local(Option<Running>);
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Running {
     speech: Speech,
     threads: u16,
@@ -88,6 +90,52 @@ impl Local {
             keep: config.keep_loaded(),
         }))
     }
+
+    /// What runs the models.
+    ///
+    /// # Errors
+    ///
+    /// A refusal in a build without the speech library.
+    fn running(&self) -> Result<&Running, ProviderError> {
+        let built_without = "this speakmux was built without speech on this computer";
+        self.0.as_ref().ok_or_else(|| cannot(built_without))
+    }
+}
+
+impl Running {
+    /// The model `name`, which serves `side`.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when speakmux has no such model.
+    fn model(&self, name: &str, side: Side) -> Result<&'static Model, ProviderError> {
+        let mut models = self.speech.models.iter();
+        models
+            .find(|model| model.name == name && model.side == side)
+            .ok_or_else(|| cannot("speakmux has no such model for this computer"))
+    }
+
+    /// How to run `model`, which is on this computer.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when it is not.
+    async fn wanted(&self, model: &'static Model) -> Result<Wanted, ProviderError> {
+        let shelf = self.speech.shelf.clone();
+        // A look at the disk, which may be a slow one.
+        let look = tokio::task::spawn_blocking(move || shelf.look(model));
+        if !matches!(look.await, Ok(Found::Whole)) {
+            return Err(ProviderError::refused(
+                ErrorKind::Upstream,
+                Refusal::ModelNotHere,
+            ));
+        }
+        Ok(Wanted {
+            model: model.name.to_owned(),
+            folder: self.speech.shelf.place(model),
+            threads: self.threads,
+        })
+    }
 }
 
 #[async_trait]
@@ -102,16 +150,7 @@ impl SttProvider for Local {
     /// computer (`Upstream`). Any request is refused in a build without the
     /// speech library.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError> {
-        let Some(Running {
-            speech,
-            threads,
-            keep,
-        }) = &self.0
-        else {
-            return Err(cannot(
-                "this speakmux was built without speech on this computer",
-            ));
-        };
+        let running = self.running()?;
         if request.detail != SttDetail::Text {
             return Err(cannot(
                 "a model on this computer returns text only, without segments or word timings",
@@ -120,10 +159,7 @@ impl SttProvider for Local {
         if request.prompt.is_some() {
             return Err(cannot("a model on this computer takes no prompt"));
         }
-        let named = |model: &&Model| model.name == request.model && model.side == Side::Stt;
-        let Some(model) = speech.models.iter().find(named) else {
-            return Err(cannot("speakmux has no such model for this computer"));
-        };
+        let model = running.model(&request.model, Side::Stt)?;
         let language = request.language.as_deref().map(bare);
         let known = |language: &str| WHISPER_LANGUAGES.contains(&language);
         if is_whisper(model) && !language.as_deref().is_none_or(known) {
@@ -132,23 +168,16 @@ impl SttProvider for Local {
                 Refusal::Other("Whisper does not know this language"),
             ));
         }
-        let shelf = speech.shelf.clone();
-        // A look at the disk, which may be a slow one.
-        let look = tokio::task::spawn_blocking(move || shelf.look(model));
-        if !matches!(look.await, Ok(Found::Whole)) {
-            return Err(ProviderError::refused(
-                ErrorKind::Upstream,
-                Refusal::ModelNotHere,
-            ));
-        }
-        let wanted = Wanted {
-            model: model.name.to_owned(),
-            folder: speech.shelf.place(model),
-            threads: *threads,
-        };
-        let heard = speech
+        let wanted = running.wanted(model).await?;
+        let heard = running
+            .speech
             .host
-            .hear(&wanted, *keep, language.as_deref(), &request.audio.bytes)
+            .hear(
+                &wanted,
+                running.keep,
+                language.as_deref(),
+                request.audio.bytes,
+            )
             .await
             .map_err(failed)?;
         Ok(Transcript {

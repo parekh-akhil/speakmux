@@ -24,7 +24,7 @@
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ | 🟡 |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | 🟡 |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ | ➖ |
-| [This computer](https://github.com/k2-fsa/sherpa-onnx) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| [This computer](https://github.com/k2-fsa/sherpa-onnx) | Free (On your computer) | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ✅ | ✅ |
 | [OpenAI](https://openai.com/api) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -60,6 +60,7 @@
 - local · stt · omnilingual-1b
 - local · stt · whisper-base
 - local · stt · omnilingual-300m
+- local · tts · supertonic-3
 - openai · stt · gpt-transcribe
 - openai · stt · gpt-live-transcribe (untested)
 - openai_compatible · stt · configured-by-user (untested)
@@ -137,7 +138,8 @@
 - local · stt.prompt: The library that runs the models has no way to give them one. A request with a prompt is refused, and its route moves on.
 - local · stt.verbose: Not offered: the models are asked for their words only. A request for segments is refused, and its route moves on.
 - local · stt.word_timestamps: Not offered. A request for word timings is refused, and its route moves on.
-- local · tts: Not built yet: speech from a model on this computer is the next part of milestone 7.
+- local · tts.format_mp3: speakmux has no MP3 encoder. MP3 is refused before the model is started, and its route moves on.
+- local · tts.format_opus: speakmux has no Opus encoder. Opus is refused before the model is started, and its route moves on.
 - openai · common.cost_estimate: The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice.
 - openai · common.multi_credential: Built in the gateway, in a later milestone.
 - openai · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
