@@ -3,6 +3,7 @@
  * setup steps still left, today's numbers, the way to try it, and how to
  * connect an app.
  */
+import { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -30,6 +31,7 @@ export function HomePage() {
   const health = useHealth();
   const signedIn = useSignedIn();
   const status = useQuery({ ...statusQuery, enabled: signedIn });
+  const answered = useFirstAnswers();
   const keyed = status.data?.authentication ?? true;
   const title =
     health.data === false ? (
@@ -49,34 +51,59 @@ export function HomePage() {
         )}
       </PageHeader>
 
-      {health.data === false ? null : <NeedsALook />}
-      {status.data ? <Checklist status={status.data} /> : null}
-      <Today />
+      {answered ? (
+        <>
+          {health.data === false ? null : <NeedsALook />}
+          {status.data ? <Checklist status={status.data} /> : null}
+          <Today />
 
-      <div className="grid gap-6 tablet:grid-cols-2">
-        <TryCard
-          area="speak"
-          to="/speak"
-          icon={<Volume2 className="size-6" />}
-          title={<Trans>Turn text into speech</Trans>}
-          action={<Trans>Open Speak</Trans>}
-        >
-          <Trans>Type a sentence, pick a voice and hear it in a few seconds.</Trans>
-        </TryCard>
-        <TryCard
-          area="listen"
-          to="/listen"
-          icon={<Mic className="size-6" />}
-          title={<Trans>Turn speech into text</Trans>}
-          action={<Trans>Open Listen</Trans>}
-        >
-          <Trans>Record yourself or drop in a recording, and get the words back.</Trans>
-        </TryCard>
-      </div>
+          <div className="grid gap-6 tablet:grid-cols-2">
+            <TryCard
+              area="speak"
+              to="/speak"
+              icon={<Volume2 className="size-6" />}
+              title={<Trans>Turn text into speech</Trans>}
+              action={<Trans>Open Speak</Trans>}
+            >
+              <Trans>Type a sentence, pick a voice and hear it in a few seconds.</Trans>
+            </TryCard>
+            <TryCard
+              area="listen"
+              to="/listen"
+              icon={<Mic className="size-6" />}
+              title={<Trans>Turn speech into text</Trans>}
+              action={<Trans>Open Listen</Trans>}
+            >
+              <Trans>Record yourself or drop in a recording, and get the words back.</Trans>
+            </TryCard>
+          </div>
 
-      <ConnectApp keyed={keyed} />
+          <ConnectApp keyed={keyed} />
+        </>
+      ) : null}
     </>
   );
+}
+
+/**
+ * Whether the first answers for this page are in. Each may put a panel above
+ * the others, so the page waits for all of them and is drawn once: drawn one
+ * by one, what is already there would jump. An answer that fails is not
+ * waited for again, and once drawn the page stays, also while something is
+ * asked again.
+ */
+function useFirstAnswers(): boolean {
+  const enabled = useSignedIn();
+  const [drawn, setDrawn] = useState(false);
+  const answers = [
+    useQuery({ ...statusQuery, enabled }),
+    useQuery({ ...problemsQuery, enabled }),
+    useQuery({ ...healthQuery, enabled }),
+    useQuery({ ...todayQuery, enabled }),
+  ];
+  const waiting = answers.filter((answer) => answer.isLoading && answer.failureCount === 0);
+  if (enabled && waiting.length === 0 && !drawn) setDrawn(true);
+  return drawn || waiting.length === 0;
 }
 
 /** One line when the file or a service needs attention, and nothing otherwise. */
