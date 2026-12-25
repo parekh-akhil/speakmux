@@ -449,6 +449,8 @@ restart.
 
 ### Fixed
 
+- On Windows a gateway could fail to start, or a change of its settings to be saved, when another program
+  such as `speakmux status` read the file at that moment. It is written again for up to two seconds.
 - A provider's answer that redirects to another host is no longer followed. The HTTP library would have
   sent the headers that carry a Gemini or Gnani key along.
 - **Stop recording** on Listen did nothing when clicked or tapped: the ring that pulses around it

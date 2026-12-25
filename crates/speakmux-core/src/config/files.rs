@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest as _, Sha256};
 
-use super::secrets::{SECRETS_FILE, SecretsError, SecretsFile, folder_of, write_private};
+use super::secrets::{SECRETS_FILE, SecretsError, SecretsFile, folder_of, persist, write_private};
 
 /// The folder of backups, next to the configuration file.
 pub const BACKUPS: &str = "backups";
@@ -230,8 +230,7 @@ impl ConfigFiles {
             file.write_all(text.as_bytes())?;
             file.as_file().sync_all()?;
             std::fs::set_permissions(file.path(), permissions)?;
-            file.persist(&self.config).map_err(|error| error.error)?;
-            Ok(())
+            persist(file, &self.config)
         };
         write().map_err(|source| self.io(source))
     }

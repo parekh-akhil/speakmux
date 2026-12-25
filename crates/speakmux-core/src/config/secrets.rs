@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write as _;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use super::secret::{SecretSource, is_variable_name};
 
@@ -273,8 +274,36 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = tempfile::NamedTempFile::new_in(folder)?;
     file.write_all(bytes)?;
     file.as_file().sync_all()?;
-    file.persist(path).map_err(|error| error.error)?;
-    Ok(())
+    persist(file, path)
+}
+
+/// How long [`persist`] tries again.
+const BUSY: Duration = Duration::from_secs(2);
+
+/// Renames `file` over `path`.
+///
+/// Windows refuses that while another program has the file at `path` open,
+/// also only to read it, such as a `speakmux status` that looks for the note
+/// of a gateway while the gateway writes it. Such a look takes a moment, so
+/// the renaming is tried again for a while.
+///
+/// # Errors
+///
+/// What the operating system says when it cannot be done.
+pub(super) fn persist(mut file: tempfile::NamedTempFile, path: &Path) -> std::io::Result<()> {
+    let until = Instant::now() + BUSY;
+    loop {
+        let refused = match file.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(refused) => refused,
+        };
+        let busy = cfg!(windows) && refused.error.kind() == std::io::ErrorKind::PermissionDenied;
+        if !busy || Instant::now() >= until {
+            return Err(refused.error);
+        }
+        file = refused.file;
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// The folder of `path`, `.` for a bare file name.
