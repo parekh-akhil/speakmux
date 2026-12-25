@@ -106,7 +106,7 @@ jobs:
       - run: cargo build --workspace --release --locked --features speakmux/local-speech
       - name: The program starts and has the speech library
         shell: bash
-        run: ./target/release/speakmux --version | tee /dev/stderr | grep "sherpa-onnx"
+        run: ./target/release/speakmux --version | grep "sherpa-onnx"
       - run: cargo test --workspace --all-features --locked
 
   web:
