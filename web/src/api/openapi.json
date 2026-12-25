@@ -504,7 +504,7 @@
           "local"
         ],
         "summary": "The speech models for this computer, and how far their downloads are.",
-        "operationId": "list",
+        "operationId": "list_models",
         "responses": {
           "200": {
             "description": "The models",
@@ -525,7 +525,7 @@
           "local"
         ],
         "summary": "Removes a model, or stops its download and deletes what came of it. Does\nnothing when there is neither.",
-        "operationId": "remove",
+        "operationId": "remove_model",
         "parameters": [
           {
             "name": "name",
@@ -556,7 +556,7 @@
           "local"
         ],
         "summary": "Starts the download of a model, or does nothing while it runs or when the\nmodel is there. The list says how far it is.",
-        "operationId": "download",
+        "operationId": "download_model",
         "parameters": [
           {
             "name": "name",
