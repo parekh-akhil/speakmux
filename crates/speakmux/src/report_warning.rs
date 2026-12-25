@@ -12,3 +12,12 @@ pub(super) fn unlisted_models(config: &Config) -> Vec<String> {
         .map(|warning| format!("Warning: {}", warning.message))
         .collect()
 }
+
+/// One line for each warning about the proxies of `config`
+/// ([`check::proxy_warnings`]), each starting with `Warning:`.
+pub(super) fn proxies(config: &Config) -> Vec<String> {
+    check::proxy_warnings(config)
+        .into_iter()
+        .map(|warning| format!("Warning: {warning}"))
+        .collect()
+}

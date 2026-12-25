@@ -11,8 +11,8 @@
 use std::collections::BTreeSet;
 
 use speakmux_core::config::{
-    ChainKind, Config, ConfigError, ConfigErrorKind, Position, ProviderEntry, SecretSource,
-    TargetRef, is_shown_model, load, provider_positions, target_positions,
+    ChainKind, Config, ConfigError, ConfigErrorKind, Position, ProviderEntry, ProxyRoute,
+    SecretSource, TargetRef, is_shown_model, load, provider_positions, target_positions,
 };
 
 use crate::registry::{self, RegistryErrorKind, Sides};
@@ -283,6 +283,46 @@ fn unlisted(chain: &str, side: ChainKind, target: &TargetRef, config: &Config) -
             shown(model)
         ),
     })
+}
+
+/// What the proxies of `config` let others read: a password sent to a proxy
+/// unencrypted, once for each such proxy, and a provider at an `http://`
+/// address that is reached through a proxy, which then sees the key and the
+/// speech. Each is valid, and right on a network that is trusted.
+#[must_use]
+pub fn proxy_warnings(config: &Config) -> Vec<String> {
+    let passwords = config
+        .proxies
+        .iter()
+        .filter(|(_, proxy)| proxy.password.is_some() && proxy.is_unencrypted())
+        .map(|(name, _)| {
+            format!(
+                "proxy `{name}`: its password is sent to it unencrypted, so whoever is on the \
+                 network between can read it. An `https://` address does not have this, when the \
+                 proxy has one."
+            )
+        });
+    let providers = config.providers.iter().filter_map(|(name, entry)| {
+        if entry
+            .base_url
+            .as_ref()
+            .is_none_or(|url| url.scheme() != "http")
+        {
+            return None;
+        }
+        let proxy = entry
+            .credentials
+            .iter()
+            .find_map(|key| match config.route_of(name, key) {
+                ProxyRoute::Named(proxy) => Some(proxy),
+                ProxyRoute::Environment | ProxyRoute::Direct => None,
+            })?;
+        Some(format!(
+            "provider `{name}`: its address is `http://`, so the proxy `{proxy}` can read its key \
+             and the speech."
+        ))
+    });
+    passwords.chain(providers).collect()
 }
 
 /// `model` as a message shows it: as written when it may be shown

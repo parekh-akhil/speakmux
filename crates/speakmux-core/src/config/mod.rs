@@ -1,7 +1,8 @@
 //! The gateway's configuration file, `config.toml`: the provider entries, the
 //! chains, the routing sections, `[voices]` and `[language]`, and the
 //! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`, `[streaming]`,
-//! `[admin]`, `[store]`, `[usage]`, `[prices]` and `[billing]`).
+//! `[admin]`, `[store]`, `[usage]`, `[prices]` and `[billing]`), and the
+//! outbound proxies (`[proxies.<name>]` and `[network]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
@@ -31,6 +32,7 @@ mod load;
 mod names;
 mod prices;
 mod providers;
+mod proxies;
 mod raw;
 mod routing;
 mod secret;
@@ -60,6 +62,10 @@ pub use names::{
 pub use prices::{
     BillingConfig, MAX_MIN_BILLED_SECONDS, MAX_PRICE, OpenAiBilling, PricesConfig, UNITS,
     is_openai_key_id,
+};
+pub use proxies::{
+    DIRECT, MAX_USERNAME_LENGTH, NetworkConfig, ProxyChoice, ProxyConfig, ProxyRoute, ProxyUser,
+    is_this_computer,
 };
 pub use routing::{
     FallbackConfig, FallbackOverride, HealthConfig, HealthOverride, LatencyConfig, LatencyOverride,

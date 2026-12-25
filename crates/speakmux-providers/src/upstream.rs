@@ -65,7 +65,9 @@ pub(crate) fn from_send(error: &reqwest::Error) -> ProviderError {
     if error.is_timeout() {
         return ProviderError::new(ErrorKind::Timeout, "the request to the provider timed out");
     }
-    let message = if error.is_connect() {
+    let message = if let Some(message) = proxy_failure(error) {
+        message
+    } else if error.is_connect() {
         "could not connect to the provider"
     } else if error.is_builder() {
         "the request to the provider could not be built"
@@ -78,6 +80,40 @@ pub(crate) fn from_send(error: &reqwest::Error) -> ProviderError {
     };
     ProviderError::new(ErrorKind::Transport, message)
 }
+
+/// The message for a request that a proxy did not carry, or `None` when it
+/// did not fail there.
+///
+/// reqwest has no type of its own for it: the errors of `hyper-util`, which
+/// makes the connection, are known by the words they print. A test holds
+/// this to those words with a proxy that refuses.
+fn proxy_failure(error: &reqwest::Error) -> Option<&'static str> {
+    let first = std::error::Error::source(error);
+    std::iter::successors(first, |error| error.source()).find_map(|error| {
+        let words = error.to_string();
+        if words.starts_with("tunnel error: ") {
+            Some(if words.ends_with("proxy authorization required") {
+                PROXY_REFUSED_USER
+            } else if words.ends_with("failed to create underlying connection") {
+                "could not connect to the proxy"
+            } else {
+                "the proxy could not connect to the provider"
+            })
+        } else if words == "error connecting to socks proxy" {
+            Some("could not connect to the provider through the proxy")
+        } else {
+            None
+        }
+    })
+}
+
+/// The message for a proxy that wants another user name or password.
+pub(crate) const PROXY_REFUSED_USER: &str = "the proxy refused the user name or password";
+
+/// The status a proxy answers with when it wants another user name or
+/// password. For a provider at an `http://` address it comes as the answer
+/// itself.
+pub(crate) const PROXY_AUTHENTICATION_REQUIRED: u16 = 407;
 
 /// `message` with every occurrence of `credential` replaced by `[redacted]`.
 /// An empty credential replaces nothing.

@@ -149,6 +149,7 @@ mod short {
             stt.language_hint,
             common.error_mapping,
             common.quota_detection,
+            common.outbound_proxy,
         ],
         unsupported: [],
     }

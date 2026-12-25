@@ -10,6 +10,7 @@ use super::ConfigErrorKind;
 use super::SecretRef;
 use super::error::Findings;
 use super::names::is_model;
+use super::proxies::{ProxyChoice, choice};
 use super::raw::{RawBilling, RawOpenAiBilling, RawPrice, RawTokenRates};
 use crate::manifest::{Date, Price, PriceUnit, TokenRates};
 
@@ -81,6 +82,9 @@ pub struct OpenAiBilling {
     /// The id of the API key whose costs count, `key_...`, as OpenAI's
     /// dashboard shows it. `None` counts every key of the organization.
     pub api_key_id: Option<String>,
+    /// The proxy the costs API is read through, or `None` to go by
+    /// `[network]`.
+    pub proxy: Option<ProxyChoice>,
 }
 
 impl Default for BillingConfig {
@@ -104,11 +108,15 @@ impl BillingConfig {
         if let Some(OpenAiBilling {
             admin_key,
             api_key_id,
+            proxy,
         }) = openai
         {
             fields.push(("openai.admin_key", admin_key.to_string()));
             if let Some(id) = api_key_id {
                 fields.push(("openai.api_key_id", id.clone()));
+            }
+            if let Some(proxy) = proxy {
+                fields.push(("openai.proxy", format!("{:?}", proxy.name())));
             }
         }
         fields
@@ -126,20 +134,29 @@ pub fn is_openai_key_id(id: &str) -> bool {
     })
 }
 
-/// What `[billing]` sets. A `[billing.openai]` that is refused is left out,
+/// What `[billing]` sets, with `proxies` the names of the proxies the file
+/// has. A `[billing.openai]` that is refused is left out,
 /// and a finding says why.
-pub(super) fn billing(raw: &RawBilling, out: &mut Findings) -> BillingConfig {
+pub(super) fn billing(
+    raw: &RawBilling,
+    proxies: &BTreeSet<&str>,
+    out: &mut Findings,
+) -> BillingConfig {
     BillingConfig {
         deepgram: raw.deepgram.unwrap_or(BillingConfig::default().deepgram),
         openai: raw
             .openai
             .as_ref()
-            .and_then(|openai| openai_billing(openai, out)),
+            .and_then(|openai| openai_billing(openai, proxies, out)),
     }
 }
 
 /// `[billing.openai]`, or `None` with findings when it is refused.
-fn openai_billing(raw: &Spanned<RawOpenAiBilling>, out: &mut Findings) -> Option<OpenAiBilling> {
+fn openai_billing(
+    raw: &Spanned<RawOpenAiBilling>,
+    proxies: &BTreeSet<&str>,
+    out: &mut Findings,
+) -> Option<OpenAiBilling> {
     let at = raw.span().start;
     let raw = raw.get_ref();
     let admin_key = match &raw.admin_key {
@@ -182,9 +199,11 @@ fn openai_billing(raw: &Spanned<RawOpenAiBilling>, out: &mut Findings) -> Option
             None
         }
     };
+    let proxy = choice(raw.proxy.as_ref(), proxies, out);
     Some(OpenAiBilling {
         admin_key: admin_key?,
         api_key_id: api_key_id?,
+        proxy,
     })
 }
 

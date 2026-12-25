@@ -64,6 +64,80 @@ fn the_report_of_the_fixture_is_the_golden_file() {
     assert_eq!(report, GOLDEN.replace("\r\n", "\n"));
 }
 
+/// The way out of a file with proxies: each proxy without its user name, the
+/// proxy of an entry and of a key, and a warning for what others can read.
+#[test]
+fn the_report_shows_the_proxies_and_no_user_name() {
+    let text = "[providers.groq]\ncredentials = [\"env:KEY_A\", \"env:KEY_B\"]\n\
+                proxy = \"office\"\nkey_proxies = { \"env:KEY_B\" = \"direct\" }\n\
+                [network]\nproxy = \"abroad\"\n\
+                [proxies.abroad]\nurl = \"socks5://10.0.0.7:1080\"\n\
+                username = \"secret:ABROAD_USER\"\npassword = \"env:ABROAD_PASSWORD\"\n\
+                [proxies.office]\nurl = \"http://proxy.example:3128\"\n\
+                username = \"zq-user\"\n";
+    let env = set(&["KEY_A", "KEY_B", "HTTPS_PROXY"]);
+
+    let report = report_of(text, &env);
+
+    let lines = block(&report, "[proxies] (2)");
+    assert_eq!(
+        lines[..9],
+        [
+            "[proxies] (2)",
+            "abroad: socks5://10.0.0.7:1080",
+            "username secret:ABROAD_USER is not set",
+            "password env:ABROAD_PASSWORD is not set",
+            "office: http://proxy.example:3128/",
+            "username (set, not shown)",
+            "[network]",
+            "proxy = \"abroad\"",
+            "[voices]",
+        ]
+    );
+    for line in [
+        "env:KEY_A is set\n",
+        "env:KEY_B is set, proxy = \"direct\"\n",
+        "proxy = \"office\"\n",
+        "\nWarning: proxy `abroad`: ",
+        "ABROAD_PASSWORD\n",
+    ] {
+        assert!(report.contains(line), "{line}: {report}");
+    }
+    assert!(!report.contains("zq-user"), "{report}");
+    assert!(!report.contains(SECRET), "{report}");
+    // A named proxy is used in place of the environment's.
+    assert!(!report.contains("HTTPS_PROXY"), "{report}");
+}
+
+/// With no proxy named, the report says which variables name one.
+#[test]
+fn the_report_names_the_environments_proxy_when_it_counts() {
+    let env = set(&["KEY_A", "HTTPS_PROXY", "all_proxy"]);
+    let lines_of = |more| {
+        let report = report_of(&small(more), &env);
+        assert!(!report.contains(SECRET), "{report}");
+        block(&report, "[network]")
+            .iter()
+            .take_while(|line| !line.starts_with("[voices"))
+            .map(|line| (*line).to_owned())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        lines_of(""),
+        [
+            "[network]",
+            "proxy not set: a proxy the environment names is used",
+            "HTTPS_PROXY is set",
+            "all_proxy is set",
+        ]
+    );
+    assert_eq!(
+        lines_of("[network]\nproxy = \"direct\"\n"),
+        ["[network]", "proxy = \"direct\""]
+    );
+}
+
 #[test]
 fn the_report_holds_names_and_never_a_secret() {
     let names = [

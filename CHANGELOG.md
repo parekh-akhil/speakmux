@@ -74,6 +74,14 @@ restart.
   command that is wrong or unfinished.
 - A second `serve` with the same settings file is refused, and says where the first one listens.
 - Decision record 0015: the commands and the running gateway. It is accepted.
+- Outbound proxies: `[proxies.<name>]` in `config.toml` describes an HTTP, HTTPS or SOCKS5 proxy, with a
+  password from the secrets file or a variable. `[network] proxy` sends every call to a provider through
+  it, and `proxy` and `key_proxies` of a provider entry choose another, or none, for the entry or one key.
+  A proxy that fails is named as the cause and is never gone around. `check-config` shows the proxies,
+  says when a proxy of the environment is used, as it always was, and warns of what a proxy can read. See
+  `docs/proxies.md`.
+- Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
+  pass-through is not built yet.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,
@@ -427,6 +435,8 @@ restart.
 
 ### Fixed
 
+- A provider's answer that redirects to another host is no longer followed. The HTTP library would have
+  sent the headers that carry a Gemini or Gnani key along.
 - **Stop recording** on Listen did nothing when clicked or tapped: the ring that pulses around it
   was drawn over the button and took the press. Only the keyboard could stop a recording.
 - The JSON body of a speech request is read without making a tree of values of it. A body made of

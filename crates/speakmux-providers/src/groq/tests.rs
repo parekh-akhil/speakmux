@@ -123,7 +123,13 @@ mod short {
         provider: super::super::provider_at,
         recordings: super::recordings(),
         stt: super::short_case(super::MODEL),
-        cap: [stt.sync, stt.language_hint, common.error_mapping, common.quota_detection],
+        cap: [
+            stt.sync,
+            stt.language_hint,
+            common.error_mapping,
+            common.quota_detection,
+            common.outbound_proxy,
+        ],
         unsupported: [stt.live, stt.live_partials],
     }
 }
@@ -169,7 +175,7 @@ mod speech {
         provider: super::super::provider_at,
         recordings: super::recordings(),
         tts: super::speech_case(),
-        cap: [tts.synthesis, tts.format_wav, tts.voices],
+        cap: [tts.synthesis, tts.format_wav, tts.voices, common.outbound_proxy],
         unsupported: [
             tts.format_pcm,
             tts.format_mp3,

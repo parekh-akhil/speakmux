@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use speakmux_core::config::{Config, ProviderEntry, SecretSource, Strategy};
+use speakmux_core::config::{Config, ProviderEntry, SecretRef, SecretSource, Strategy};
+use speakmux_core::outbound::{Clients, OutboundError};
 use speakmux_core::routing::chain::{Provider, Providers};
-use speakmux_core::speech::{ProviderContext, http_client};
+use speakmux_core::speech::ProviderContext;
 
 use super::models::known;
 use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
@@ -19,6 +20,7 @@ use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
 #[derive(Debug, Clone)]
 pub struct Targets {
     entries: BTreeMap<String, Entry>,
+    clients: Clients,
 }
 
 /// The providers of one entry, the order the entry wants among them and
@@ -36,6 +38,13 @@ impl Targets {
     #[must_use]
     pub fn get(&self, entry: &str) -> Option<&[Built]> {
         self.entries.get(entry).map(|entry| entry.built.as_slice())
+    }
+
+    /// The HTTP clients the providers were built with: one for each way out
+    /// of the configuration.
+    #[must_use]
+    pub fn clients(&self) -> &Clients {
+        &self.clients
     }
 
     /// Every entry with its providers, in the order of the entry names.
@@ -82,8 +91,8 @@ impl Targets {
 
 /// Builds every provider `config` asks for: one per credential of each
 /// provider entry. Each credential reference is resolved through `env`,
-/// here and nowhere else. One HTTP client is built and shared by all of
-/// them.
+/// here and nowhere else. Providers whose calls leave the same way share an
+/// HTTP client ([`Clients`]).
 ///
 /// # Errors
 ///
@@ -92,21 +101,19 @@ impl Targets {
 /// or without one its kind needs, an adapter that cannot be built, and each
 /// credential whose variable is unset or empty
 /// ([`RegistryErrorKind::SecretNotSet`]; the message names the variable).
-/// Each of these names its entry. When the HTTP client cannot be built, that
-/// is the only error and it names no entry. No message holds a secret.
+/// Each of these names its entry. When an HTTP client cannot be built, or
+/// a proxy's user name or password is not set, only that is reported, and it
+/// names no entry. No message holds a secret.
 pub fn targets(config: &Config, env: &dyn SecretSource) -> Result<Targets, RegistryErrors> {
-    let http = http_client().map_err(|error| {
-        RegistryErrors::new(vec![RegistryError::new(
-            RegistryErrorKind::HttpClient,
-            error.to_string(),
-        )])
-    })?;
+    let clients = Clients::build(config, env)
+        .map_err(|errors| RegistryErrors::new(errors.iter().map(not_built).collect()))?;
     let mut errors = Vec::new();
     let entries = config
         .providers
         .iter()
         .map(|(name, entry)| {
-            let built = entry_targets(entry, env, &http, &mut |error: RegistryError| {
+            let client = |key: &SecretRef| clients.get(config.route_of(name, key)).cloned();
+            let built = entry_targets(entry, env, &client, &mut |error: RegistryError| {
                 errors.push(error.about(name));
             });
             let entry = Entry {
@@ -118,18 +125,28 @@ pub fn targets(config: &Config, env: &dyn SecretSource) -> Result<Targets, Regis
         })
         .collect();
     if errors.is_empty() {
-        Ok(Targets { entries })
+        Ok(Targets { entries, clients })
     } else {
         Err(RegistryErrors::new(errors))
     }
 }
 
-/// The providers of one entry. Each problem goes to `report`; the list is
+/// A client that could not be built, as an error of the registry.
+fn not_built(error: &OutboundError) -> RegistryError {
+    let kind = match error {
+        OutboundError::SecretNotSet { .. } => RegistryErrorKind::SecretNotSet,
+        OutboundError::Client(_) => RegistryErrorKind::HttpClient,
+    };
+    RegistryError::new(kind, error.to_string())
+}
+
+/// The providers of one entry, each with the client `client` gives for its
+/// key. Each problem goes to `report`; the list is
 /// complete when nothing was reported.
 fn entry_targets(
     entry: &ProviderEntry,
     env: &dyn SecretSource,
-    http: &reqwest::Client,
+    client: &dyn Fn(&SecretRef) -> Option<reqwest::Client>,
     report: &mut dyn FnMut(RegistryError),
 ) -> Vec<Built> {
     let ready = Ready::check(&entry.kind, entry.base_url.as_ref())
@@ -149,7 +166,19 @@ fn entry_targets(
             continue;
         };
         let Some(ready) = &ready else { continue };
-        match ready.build(ProviderContext::new(http.clone(), credential)) {
+        // `load` refuses a name no proxy has, so this is for a configuration
+        // that was built in code.
+        let Some(http) = client(reference) else {
+            report(RegistryError::new(
+                RegistryErrorKind::HttpClient,
+                format!(
+                    "credential {} of the entry names an unknown proxy",
+                    index + 1
+                ),
+            ));
+            continue;
+        };
+        match ready.build(ProviderContext::new(http, credential)) {
             Ok(provider) => built.push(provider),
             Err(error) => report(error),
         }

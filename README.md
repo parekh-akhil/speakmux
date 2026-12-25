@@ -199,7 +199,7 @@ What does not exist yet:
   has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
-- Outbound proxies and pass-through of provider-native APIs.
+- Pass-through of provider-native APIs.
 - Live transcription from Groq and from servers of the OpenAI format. An app can open one at
   `/v1/realtime` with Deepgram, Gemini, Gnani or OpenAI, and **Listen** has it under **Live**. Its live
   tests passed for the first three; OpenAI's have not run yet, and a run through the gateway is still to
@@ -256,6 +256,7 @@ Realtime voice is planned after v1.
   how to check a file.
 - [docs/api.md](docs/api.md): every endpoint of the gateway, with examples, headers and errors.
 - [docs/routing.md](docs/routing.md): what happens to a request in a chain, with examples.
+- [docs/proxies.md](docs/proxies.md): sending calls to providers through a proxy.
 - [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md): how to add a provider.
 - [docs/providers/](docs/providers/): one page for each provider.
 - [docs/adr/README.md](docs/adr/README.md): the decision records.

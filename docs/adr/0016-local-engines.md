@@ -6,8 +6,6 @@ Accepted, 2026-12-25. The owner took the suggested answers of the
 [milestone 7 plan](../plans/2026-12-25-m7-local-engines.md). Part 1, the library in the build, is
 built; the points about models, downloads and the process of their own are built by the parts after it.
 
-Number 0017 is kept for proxies.
-
 ## Context
 
 speakmux should write speech down and speak with no provider account and no network. The design chose

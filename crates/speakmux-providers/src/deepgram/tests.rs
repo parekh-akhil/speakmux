@@ -254,6 +254,7 @@ mod short {
             stt.live_partials,
             common.error_mapping,
             common.quota_detection,
+            common.outbound_proxy,
         ],
         unsupported: [],
     }
@@ -320,6 +321,7 @@ mod speech {
             tts.voices,
             tts.speed,
             tts.stream,
+            common.outbound_proxy,
         ],
         unsupported: [],
     }

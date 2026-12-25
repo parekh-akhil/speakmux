@@ -459,9 +459,12 @@ The generated tests have exact names:
 
 - For each entry of `cap`: `cap_<section>_<key>`, for example `cap_stt_sync`.
   The test replays the recording `<section>_<key>` (here `stt_sync`) and runs
-  the check of that name. Two entries use other recordings:
-  `common.error_mapping` replays `error_auth` and `error_bad_request`, and
-  `common.quota_detection` replays `error_quota`. `tts.voices` replays
+  the check of that name. Three entries use other recordings:
+  `common.error_mapping` replays `error_auth` and `error_bad_request`,
+  `common.quota_detection` replays `error_quota`, and `common.outbound_proxy`
+  replays `stt_sync`, `tts_synthesis` and `tts_stream` through a local HTTP
+  proxy and a SOCKS5 one. List it in each call of the macro that has the
+  first `stt` or `tts` case. `tts.voices` replays
   `tts_voices` when the folder has it, and needs no recording for a voice
   list that is fixed in code.
 - For each entry of `unsupported`: `unsupported_<section>_<key>`, for example
@@ -579,7 +582,7 @@ a provider needs an `unsupported` check that does not exist, open an issue.
 | `error_mapping` | Turn provider errors into the gateway's typed errors. | Yes | No |
 | `quota_detection` | Recognise rate-limit and quota-exhausted responses so the gateway can fall back. | Yes | No |
 | `multi_credential` | Hold several credentials for this provider, and fail over to the next one on an authentication or quota error. | No | No |
-| `outbound_proxy` | Send requests through a configured outbound proxy. | No | No |
+| `outbound_proxy` | Send requests through a configured outbound proxy. The gateway does it for every adapter that uses the client of its `ProviderContext`. | Yes | No |
 | `passthrough` | The gateway forwards `/passthrough/{provider}/...` to the provider's native API unchanged, using the stored credential. | No | No |
 | `cost_estimate` | Estimate the cost of a request from the model's published price. | No | No |
 | `recorded_tests` | Run the shared conformance suite against recorded provider responses, with no key. | Other evidence | Other evidence |
@@ -809,9 +812,9 @@ tier for speech to text or has retired a model, that side ships as
 `unsupported` with the reason in the note. Alternatively the adapter moves to
 the next release. Neither blocks v1.
 
-No provider meets the bar today. The outbound proxy is not built, no cost
-estimate has been compared with an invoice, and `max_clip` and `chunking` have
-no conformance check yet.
+No provider meets the bar today. No live run through a real proxy has been
+reported, no cost estimate has been compared with an invoice, and `max_clip`
+and `chunking` have no conformance check yet.
 
 ## Check your work
 

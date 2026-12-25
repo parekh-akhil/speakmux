@@ -40,7 +40,9 @@ targets = ["local/m"]
 fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
     let config = load(FILE, "config.toml").unwrap();
     let env = BTreeMap::from([("ZQ_KEY".to_owned(), "zq-key".to_owned())]);
-    let providers = targets(&config, &env).unwrap().providers();
+    let targets = targets(&config, &env).unwrap();
+    let clients = targets.clients().clone();
+    let providers = targets.providers();
     let mut chains = build_all(&config, &providers).unwrap();
     chains.remove("listen-ar").unwrap();
     let source = Source {
@@ -51,6 +53,7 @@ fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
         usage: None,
         reload: None,
         providers,
+        clients,
         openai_reader: None,
         sessions: crate::realtime::Places::default(),
     };

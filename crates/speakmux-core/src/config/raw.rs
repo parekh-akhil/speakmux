@@ -69,6 +69,8 @@ pub(super) struct RawConfig {
     pub language: RawLanguage,
     pub prices: BTreeMap<Spanned<String>, Spanned<RawPrice>>,
     pub billing: RawBilling,
+    pub proxies: BTreeMap<Spanned<String>, Spanned<RawProxy>>,
+    pub network: RawNetwork,
 }
 
 /// `[providers.<name>]`.
@@ -82,6 +84,8 @@ pub(super) struct RawProvider {
     pub stt_models: Option<Vec<Spanned<String>>>,
     pub tts_models: Option<Vec<Spanned<String>>>,
     pub display_name: Option<Spanned<String>>,
+    pub proxy: Option<Spanned<String>>,
+    pub key_proxies: BTreeMap<Spanned<String>, Spanned<String>>,
 }
 
 impl RawProvider {
@@ -266,6 +270,23 @@ pub(super) struct RawBilling {
 pub(super) struct RawOpenAiBilling {
     pub admin_key: Option<Spanned<String>>,
     pub api_key_id: Option<Spanned<String>>,
+    pub proxy: Option<Spanned<String>>,
+}
+
+/// `[proxies.<name>]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawProxy {
+    pub url: Option<Spanned<String>>,
+    pub username: Option<Spanned<String>>,
+    pub password: Option<Spanned<String>>,
+}
+
+/// `[network]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawNetwork {
+    pub proxy: Option<Spanned<String>>,
 }
 
 /// `[voices]`.
