@@ -110,7 +110,7 @@ export function ListenResult({
   );
 }
 
-function TextDownload({ text, name }: { text: string; name: string }) {
+export function TextDownload({ text, name }: { text: string; name: string }) {
   const { t } = useLingui();
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {

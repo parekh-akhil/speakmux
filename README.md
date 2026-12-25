@@ -191,8 +191,6 @@ from the provider manifests, which are compared with the compiled tests.
 
 What does not exist yet:
 
-- Running in the background, and setting up providers from the terminal. They are
-  [planned](docs/plans/2026-12-24-m6e-command-line.md) and being built.
 - Every other provider, and the local engines. A provider without a key cannot be configured.
 - Release binaries and a Docker image.
 - Speech in Hindi or Gujarati from every provider. Gemini and Gnani speak both. Groq's speech models
@@ -200,9 +198,12 @@ What does not exist yet:
   has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
-- Live transcription, and pass-through of provider-native APIs. Speech can
-  be streamed: Deepgram, Gemini and Gnani send it while they make it, which live runs have
-  checked but not yet through the gateway, and the other providers in finished pieces.
+- Pass-through of provider-native APIs.
+- Live transcription from any provider but Deepgram, Gemini and Gnani. An app can open one at
+  `/v1/realtime`, and **Listen** has it under **Live**; its live tests passed for all three, and a run through the gateway
+  is still to come. Speech can be streamed: Deepgram, Gemini and Gnani send it while they make it,
+  which live runs have checked but not yet through the gateway, and the other providers in finished
+  pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
   file, and `listen`, the connection limits, `[admin]` and `[store]` take effect at the next start.
 

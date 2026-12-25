@@ -76,8 +76,24 @@ function initialAdmin() {
         ] as ServiceKeyShape[],
         strategy: 'ordered',
         models: [
-          { id: 'whisper-large-v3-turbo', side: 'stt', formats: [] as string[], segments: true },
-          { id: 'canopylabs/orpheus-v1-english', side: 'tts', formats: ['wav'], segments: false },
+          {
+            id: 'whisper-large-v3-turbo',
+            side: 'stt',
+            formats: [] as string[],
+            segments: true,
+            clips: true,
+            live: false,
+            streams: false,
+          },
+          {
+            id: 'canopylabs/orpheus-v1-english',
+            side: 'tts',
+            formats: ['wav'],
+            segments: false,
+            clips: false,
+            live: false,
+            streams: false,
+          },
         ],
       },
     ],
@@ -102,6 +118,8 @@ function initialAdmin() {
         languages: {} as Record<string, string>,
         formats: [] as string[],
         segments: true,
+        clips: true,
+        live: false,
       },
       {
         name: 'everyday-voice',
@@ -123,6 +141,8 @@ function initialAdmin() {
         languages: { hi: 'indian-voice' } as Record<string, string>,
         formats: [] as string[],
         segments: false,
+        clips: false,
+        live: false,
       },
     ],
     voices: {
@@ -436,7 +456,15 @@ function make(change: Record<string, unknown>) {
           .map(({ id }) => id);
       service.models = [
         ...service.models.filter((model) => model.side !== side),
-        ...chosen.map((id) => ({ id, side, formats: [] as string[], segments: side === 'stt' })),
+        ...chosen.map((id) => ({
+          id,
+          side,
+          formats: [] as string[],
+          segments: side === 'stt',
+          clips: side === 'stt',
+          live: false,
+          streams: false,
+        })),
       ];
       break;
     }

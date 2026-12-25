@@ -25,6 +25,8 @@
 //! - `POST /v1/audio/speech` speaks text through a chain or a
 //!   `provider/model`, as the OpenAI API does ([`tts`]), with the same
 //!   headers.
+//! - `GET /v1/realtime?intent=transcription` transcribes speech while it is
+//!   spoken, over a WebSocket, as OpenAI's Realtime API does ([`realtime`]).
 //! - `GET /v1/models` lists the chains and every `provider/model`, and
 //!   `GET /v1/models/{model}` gives one of them ([`models`]).
 //! - `GET /v1/audio/voices?model=` lists the voices of a text-to-speech
@@ -78,6 +80,7 @@ pub mod auth;
 pub mod billing;
 mod body;
 pub mod daily_bills;
+mod ending;
 pub mod error;
 pub mod headers;
 mod host;
@@ -87,6 +90,7 @@ mod live;
 pub mod log;
 mod model;
 pub mod models;
+pub mod realtime;
 mod routed;
 mod start;
 mod streamed;

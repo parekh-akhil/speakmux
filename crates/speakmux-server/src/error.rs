@@ -61,6 +61,12 @@ pub enum Code {
     /// While authentication is off, the request names a host that is not
     /// this computer, or is a browser's request from another site.
     ForbiddenHost,
+    /// A page of another site tried to open a live transcription.
+    ForbiddenOrigin,
+    /// As many live transcriptions are open as `max_sessions` allows.
+    TooManySessions,
+    /// A live transcription reached one of its time limits.
+    SessionExpired,
 }
 
 /// Whether a client should repeat the request: a header the OpenAI SDKs
@@ -196,12 +202,30 @@ fn table(code: Code) -> Row {
             "forbidden_host",
             "without a gateway key, the gateway answers only requests to this computer's own names",
         ),
+        Code::ForbiddenOrigin => row(
+            S::FORBIDDEN,
+            PERMISSION,
+            "forbidden_origin",
+            "a page of another site may not open a live transcription",
+        ),
+        Code::TooManySessions => row(
+            S::TOO_MANY_REQUESTS,
+            "rate_limit_error",
+            "too_many_sessions",
+            "the gateway has as many live transcriptions open as it allows",
+        ),
+        Code::SessionExpired => row(
+            S::REQUEST_TIMEOUT,
+            INVALID,
+            "session_expired",
+            "the live transcription reached a time limit of the gateway",
+        ),
     }
 }
 
 impl Code {
     /// Every code, once each.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 20] = [
         Self::InvalidApiKey,
         Self::ModelNotFound,
         Self::InvalidRequest,
@@ -219,6 +243,9 @@ impl Code {
         Self::MethodNotAllowed,
         Self::RequestTimeout,
         Self::ForbiddenHost,
+        Self::ForbiddenOrigin,
+        Self::TooManySessions,
+        Self::SessionExpired,
     ];
 
     /// The code as it is written in the body.
@@ -304,6 +331,12 @@ impl ApiError {
     #[must_use]
     pub fn of(code: Code) -> Self {
         Self::new(code, table(code).message)
+    }
+
+    /// The code of the answer.
+    #[must_use]
+    pub fn code(&self) -> Code {
+        self.code
     }
 
     /// The same answer naming `param`, the field of the request at fault.

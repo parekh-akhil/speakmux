@@ -6,14 +6,14 @@
 
 ## Speech-to-text
 
-| Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ |
-| [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ |
-| [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ |
-| [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
-| [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ |
-| [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| Provider | Group | sync | language_hint | language_detect | prompt | word_timestamps | verbose | confidence | max_clip | live | live_partials |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Deepgram](https://deepgram.com) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | 🟡 | 🟡 |
+| [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ | 🟡 | 🟡 |
+| [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | 🟡 | ➖ |
+| [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ | ➖ | ➖ |
+| [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ➖ |
 
 ## Text-to-speech
 
@@ -42,6 +42,7 @@
 - deepgram · stt · nova-3
 - deepgram · tts · aura-2
 - gemini · stt · gemini-3.5-transcribe
+- gemini · stt · gemini-transcribe-live-1 (untested)
 - gemini · tts · gemini-3.8-flash-tts
 - gemini · tts · gemini-3.8-flash-lite-tts
 - gnani · stt · prisma-v3.0
@@ -58,11 +59,13 @@
 
 ## Notes
 
-- deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. The multilingual price is not modelled: the gateway never asks for the multilingual model, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice.
+- deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. Live transcription has the streaming prices, that of the multilingual model when a session names no language. For a clip the multilingual price is not modelled: the gateway never asks for that model there, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice.
 - deepgram · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Deepgram with two keys is recorded.
 - deepgram · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
 - deepgram · common.passthrough: Built in the gateway, in a later milestone.
 - deepgram · common.quota_detection: The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
+- deepgram · stt.live: A WebSocket at /v1/listen with linear16 audio at the client's rate: 8000, 16000, 24000 or 48000 Hz. A pause ends a phrase (endpointing, and utterance_end_ms over noise), or the client does with Finalize. A session that names no language asks for language=multi, Deepgram's model for ten languages. Passed the live test on nova-3 with the English and Gujarati clips, and the Hindi one without a language; the first session is replayed. Partial until the gateway run is reported.
+- deepgram · stt.live_partials: interim_results=true: the words so far come while the person speaks, then once more when they are settled. Checked with live.
 - deepgram · stt.max_clip: Deepgram takes a body of up to 2 GB and stops a request after 10 minutes of processing. No limit is set below, so the gateway's own body limit applies.
 - deepgram · tts.chunking: The gateway splits text over max_chars, 2000 characters for Aura-2; it has no conformance test or recording for Deepgram.
 - deepgram · tts.stream: The body of POST /v1/speak is passed on as it arrives, in every format. Passed the live test in all five formats with thalia-en, and its WAV recording is replayed. Partial until the gateway run with --stream is reported.
@@ -73,6 +76,8 @@
 - gemini · common.quota_detection: The recorded check passes. Its recording is built from the error shape and the code rate_limit_exceeded of Google's errors page, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none.
 - gemini · stt.confidence: Google's documentation shows no confidence in the answer, so none is returned.
 - gemini · stt.language_detect: Gemini finds the language when none is sent, but its documentation shows no detected language in the answer, so none is returned.
+- gemini · stt.live: gemini-transcribe-live-1 over a WebSocket of Google's Live API, with PCM at 8000 or 16000 Hz; audio at another rate is brought to 16000. A pause ends a phrase, or the client does. Passed the live test with the English and Gujarati clips, and the Hindi one without a language; the first session is replayed. Partial until the gateway run is reported. Google ends a session after 10 minutes.
+- gemini · stt.live_partials: interimInputTranscription: the words so far come while the person speaks, then once more when they are settled. Checked with live.
 - gemini · stt.max_clip: Google allows one hour of audio per request, 30 minutes with word timings. The adapter does not check the length; the body limit below applies.
 - gemini · stt.verbose: Gemini documents word timings and no segments, so a request for segments, alone or together with words, is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - gemini · tts.chunking: Google states no limit on the text, so no max_chars is set and the gateway does not split it.
@@ -86,6 +91,8 @@
 - gnani · common.passthrough: Built in the gateway, in a later milestone.
 - gnani · common.quota_detection: The recorded check passes. Its recording is built from Gnani's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time.
 - gnani · stt.confidence: Gnani returns no confidence, so none is returned.
+- gnani · stt.live: A WebSocket at /stt/v3/stream, for prisma-v3.0 and prisma-v2.5, with PCM at 8000 or 16000 Hz in messages of 1,024 bytes at about the speed of speech; audio at another rate is brought to 16000. A pause of 100 to 2,000 milliseconds ends a phrase, or the client does with commit. Passed the live test on prisma-v3.0 with the English clip, and the Hindi one without a language, and on prisma-v2.5 with the English and Gujarati clips; the first session is replayed. Partial until the gateway run is reported. Gnani ends a session after 15 minutes.
+- gnani · stt.live_partials: Gnani's WebSocket gives each utterance whole, once it is over.
 - gnani · stt.max_clip: Gnani takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent; for another format, Gnani's 400 MAX_AUDIO_DURATION_EXCEEDED is read as too large, so a chain moves on either way. A WAV clip of over 30 seconds, sent past the gateway's check, was read as too large in the live run of 2026-12-24. No conformance test yet.
 - gnani · stt.verbose: Gnani's REST endpoint returns no segments (its batch API does, and is not used), so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - gnani · stt.word_timestamps: Gnani's REST endpoint returns text only, with no word timings, so a request for them is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
@@ -100,6 +107,8 @@
 - groq · common.recorded_tests: Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english.
 - groq · stt.confidence: Decided with the language retry, in a later milestone. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob.
 - groq · stt.language_detect: Observed on 2026-12-11: a plain (json) answer names no language; a verbose_json answer names it as a word ("English"), not as a code. Reporting the detected language is decided with the language retry, in a later milestone.
+- groq · stt.live: Groq has no live transcription.
+- groq · stt.live_partials: Groq has no live transcription.
 - groq · stt.max_clip: The gateway refuses a clip over a model's max_bytes before anything is sent. This has no conformance test for Groq, and no clip over the limit was sent to Groq. No longest clip in seconds is set below.
 - groq · tts.chunking: Built in the gateway, which splits text over a model's max_chars; it has no conformance test or recording for Groq yet. On 2026-12-15, on canopylabs/orpheus-v1-english, 240 characters were spoken end to end in 2 pieces and came back as one WAV file of 16.4 seconds. Groq's documentation says one request takes at most 200 characters of text. Observed on 2026-12-11 on the same model: a request with 240 characters was not rejected. Sent three times, it came back twice with status 200 and about 19 seconds of audio, and once no answer arrived within 60 seconds. Whether the audio holds all of the text was not established, in either run.
 - groq · tts.format_mp3: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for MP3 with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
@@ -113,6 +122,8 @@
 - openai · common.passthrough: Built in the gateway, in a later milestone.
 - openai · common.quota_detection: The recorded check passes. Its recording is built from the error shape of OpenAI's reference, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent.
 - openai · stt.confidence: gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned.
+- openai · stt.live: gpt-live-transcribe over OpenAI's Realtime API, in part 7 of the streaming plan (docs/plans/2026-12-23-m6d-streaming.md).
+- openai · stt.live_partials: Comes with live.
 - openai · stt.max_clip: OpenAI takes a file of at most 25 MB and states no longest clip; the gateway refuses a clip over max_bytes before anything is sent. No conformance test yet.
 - openai · stt.verbose: gpt-transcribe returns response_format json only, with no segments, so a request for segments is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
 - openai · stt.word_timestamps: OpenAI's reference says timestamp_granularities[] is for whisper-1 only, which shuts down on 2027-02-26, so a request for word timings is refused before anything is sent and a chain moves on. See KNOWN_ISSUES.md.
@@ -128,6 +139,8 @@
 - openai_compatible · stt.confidence: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · stt.language_detect: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · stt.language_hint: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- openai_compatible · stt.live: The servers this kind is for have no live transcription in common.
+- openai_compatible · stt.live_partials: See live.
 - openai_compatible · stt.max_clip: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · stt.prompt: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · stt.sync: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.

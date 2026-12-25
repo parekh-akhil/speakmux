@@ -28,10 +28,10 @@ use std::num::NonZeroUsize;
 use std::time::Duration;
 
 use crate::config::{ChunkingConfig, LanguageConfig, same_language};
-use crate::manifest::Model;
+use crate::manifest::{Model, Status};
 use crate::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, SttRequest, TtsRequest, Voice, can_join, split,
-    wav_duration,
+    AudioFormat, ErrorKind, LiveRequest, ProviderError, Refusal, SttRequest, TtsRequest, Voice,
+    can_join, split, wav_duration,
 };
 
 /// The limits of one model, as its manifest writes them.
@@ -55,6 +55,12 @@ pub struct Limits {
     /// The languages the model speaks, as the manifest lists them. An empty
     /// list is no list: the language of a request is not checked against it.
     pub languages: Vec<String>,
+    /// Whether the model takes no clips: a speech-to-text model for live
+    /// transcription only, whose manifest marks `sync` unsupported.
+    pub no_clips: bool,
+    /// Whether the model has no live transcription: its manifest marks
+    /// `live` unsupported.
+    pub no_live: bool,
 }
 
 impl From<&Model> for Limits {
@@ -66,10 +72,22 @@ impl From<&Model> for Limits {
             input_formats: model.input_formats.clone(),
             output_formats: model.output_formats.clone(),
             languages: model.languages.clone(),
+            no_clips: lacks(model, "sync"),
+            no_live: lacks(model, "live"),
         }
     }
 }
 
+/// Whether the manifest marks `capability` unsupported for `model` itself.
+fn lacks(model: &Model, capability: &str) -> bool {
+    model
+        .capabilities
+        .get(capability)
+        .is_some_and(|own| own.status == Status::Unsupported)
+}
+
+const NO_CLIPS: &str = "this model transcribes live audio only, not a clip";
+const NO_LIVE: &str = "this model transcribes clips only, not speech while it is spoken";
 const INPUT_FORMAT: &str = "the audio format is not one of this target's `input_formats`";
 const TOO_MANY_BYTES: &str = "the audio is larger than this target's `max_bytes`";
 const TOO_LONG_CLIP: &str = "the clip is longer than this target's `max_clip_seconds`";
@@ -84,10 +102,11 @@ const NOT_JOINABLE: &str = "the text is longer than this target's `max_chars`, a
 const TOO_MANY_PIECES: &str = "the text would need more pieces at this target's `max_chars` than \
                                `max_pieces` of `[chunking]` allows";
 
-/// Checks a speech-to-text request against `limits`, in this order: the
-/// language of the request against `languages`, the audio format against
-/// `input_formats`, the length of the audio in bytes against `max_bytes`,
-/// and the length of the clip against `max_clip_seconds`.
+/// Checks a speech-to-text request against `limits`, in this order: whether
+/// the model takes clips at all, the language of the request against
+/// `languages`, the audio format against `input_formats`, the length of the
+/// audio in bytes against `max_bytes`, and the length of the clip against
+/// `max_clip_seconds`.
 ///
 /// The language is checked when `language.enforce` is on, the request has a
 /// `language` that is not empty and `languages` is not empty: it passes when
@@ -100,10 +119,10 @@ const TOO_MANY_PIECES: &str = "the text would need more pieces at this target's 
 ///
 /// # Errors
 ///
-/// Returns an `UnsupportedLanguage` error when the language is checked and
-/// not listed; its message is fixed and repeats nothing of the request. Then
-/// an `UnsupportedFormat` error when the format is not in a
-/// non-empty `input_formats`, or when `max_clip_seconds` is set and the
+/// Returns an `UnsupportedCapability` error for a model without clips, and an
+/// `UnsupportedLanguage` error when the language is checked and not listed;
+/// its message is fixed and repeats nothing of the request. Then an
+/// `UnsupportedFormat` error when the format is not in a non-empty `input_formats`, or when `max_clip_seconds` is set and the
 /// clip is WAV whose length cannot be read; and an `InputTooLarge` error
 /// when the audio is over `max_bytes` or the clip over `max_clip_seconds`.
 pub fn check_stt(
@@ -111,6 +130,9 @@ pub fn check_stt(
     request: &SttRequest,
     language: &LanguageConfig,
 ) -> Result<(), ProviderError> {
+    if limits.no_clips {
+        return Err(refusal(ErrorKind::UnsupportedCapability, NO_CLIPS));
+    }
     check_language(limits, request.language.as_deref(), language)?;
     let audio = &request.audio;
     if !listed(&limits.input_formats, audio.format) {
@@ -130,6 +152,26 @@ pub fn check_stt(
         },
         _ => Ok(()),
     }
+}
+
+/// Checks a request for a live session against `limits`: whether the model
+/// has live transcription at all, and its language, as [`check_stt`] checks
+/// it. A manifest's other limits are those of clips.
+///
+/// # Errors
+///
+/// Returns an `UnsupportedCapability` error for a model without live
+/// transcription, and an `UnsupportedLanguage` error when the language is
+/// checked and not listed.
+pub fn check_live(
+    limits: &Limits,
+    request: &LiveRequest,
+    language: &LanguageConfig,
+) -> Result<(), ProviderError> {
+    if limits.no_live {
+        return Err(refusal(ErrorKind::UnsupportedCapability, NO_LIVE));
+    }
+    check_language(limits, request.language.as_deref(), language)
 }
 
 /// Checks a text-to-speech request against `limits` and the target's

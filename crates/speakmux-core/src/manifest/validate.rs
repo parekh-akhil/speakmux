@@ -54,7 +54,8 @@ pub enum Rule {
     /// A price amount or rate is NaN, infinite or negative, the price's
     /// `source` is not an `https://` address, its `tokens`,
     /// `min_billed_seconds` or `prompt_addon` do not fit its unit, or its
-    /// `price_changes` have no price before them or two from one day.
+    /// `price_changes` have no price before them or two from one day, or a
+    /// live price is not of a speech-to-text model that has a `live_price`.
     InvalidPrice,
     /// `name` is empty or only whitespace.
     EmptyName,

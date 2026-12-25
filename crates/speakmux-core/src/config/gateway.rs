@@ -7,7 +7,7 @@ use super::error::Findings;
 use super::names::quoted;
 use super::providers::reference;
 use super::raw::{RawAuth, RawChunking, RawServer, RawStreaming, Whole};
-use super::values::{connections, count, millis, no_duplicates, request_bytes};
+use super::values::{connections, count, millis, no_duplicates, request_bytes, seconds};
 use super::{
     AuthConfig, ChunkingConfig, ChunkingOverride, ConfigErrorKind, Listen, SecretRef, ServerConfig,
     StreamingConfig, StreamingOverride,
@@ -60,12 +60,15 @@ pub(super) fn chunking(raw: &RawChunking, out: &mut Findings) -> ChunkingConfig 
     })
 }
 
-/// What `[streaming]` sets. An `idle_timeout_ms` that is refused leaves its
-/// default in place, and a finding says why.
+/// What `[streaming]` sets. A number that is refused leaves its default in
+/// place, and a finding says why.
 pub(super) fn streaming(raw: &RawStreaming, out: &mut Findings) -> StreamingConfig {
     StreamingConfig::default().with(&StreamingOverride {
         enabled: raw.enabled,
         idle_timeout_ms: millis(raw.idle_timeout_ms.as_ref(), "idle_timeout_ms", out),
+        max_sessions: count(raw.max_sessions.as_ref(), "max_sessions", out),
+        max_session_seconds: seconds(raw.max_session_seconds.as_ref(), "max_session_seconds", out),
+        client_idle_seconds: seconds(raw.client_idle_seconds.as_ref(), "client_idle_seconds", out),
     })
 }
 

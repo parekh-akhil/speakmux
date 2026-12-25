@@ -213,6 +213,7 @@ output_formats = ["wav"]
             input_formats: vec!["wav".to_owned(), "mp3".to_owned()],
             output_formats: Vec::new(),
             languages: Vec::new(),
+            ..Limits::default()
         }
     );
     let speech = Limits::from(&parsed.models[1]);

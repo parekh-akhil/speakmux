@@ -20,6 +20,7 @@ use crate::app::{AppState, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
 use crate::live::{LeftOut, ProviderHook, Reload};
+use crate::realtime::Places;
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
@@ -46,6 +47,9 @@ pub struct Checked {
     usage: Option<UsageLog>,
     /// What is left out for a command that answers itself.
     left_out: LeftOut,
+    /// The live transcriptions that are open, those of the state before on
+    /// a reload.
+    sessions: Places,
     /// Authentication on with no gateway key in the file: served only with
     /// the access keys of an admin API's store.
     no_keys: Option<ConfigError>,
@@ -120,6 +124,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         hook: None,
         usage: None,
         left_out: LeftOut::default(),
+        sessions: Places::default(),
         no_keys: no_keys.into_iter().next(),
         openai_reader,
     })
@@ -224,6 +229,7 @@ impl Checked {
             hook: reload.hook,
             usage: now.usage().cloned(),
             left_out: reload.left_out,
+            sessions: now.sessions().clone(),
             ..self
         }
     }
@@ -271,6 +277,7 @@ impl Checked {
             hook,
             usage,
             left_out,
+            sessions,
             no_keys,
             openai_reader,
         } = self;
@@ -315,6 +322,7 @@ impl Checked {
             providers,
             clients,
             openai_reader,
+            sessions,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

@@ -273,3 +273,16 @@ async fn a_request_that_needs_nothing_refused_is_still_sent() {
         .unwrap();
     assert_eq!(speech.audio.as_ref(), WAV);
 }
+
+/// The servers this adapter is for have no live sessions in common.
+#[tokio::test]
+async fn unsupported_stt_live() {
+    let server = silent().await;
+    unsupported::stt_live(&refusing(&server, &[]), &stt_case(), &server).await;
+}
+
+#[tokio::test]
+async fn unsupported_stt_live_partials() {
+    let server = silent().await;
+    unsupported::stt_live_partials(&refusing(&server, &[]), &stt_case(), &server).await;
+}

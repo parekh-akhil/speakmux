@@ -64,16 +64,19 @@ pub(super) enum Timing {
     Whole,
     /// To the first sound of speech that is sent on as it is made.
     FirstSound,
+    /// To the open session of a live transcription.
+    Opening,
 }
 
 /// The selectors of one list of targets: one for each [`Timing`], so that
-/// the time to a first sound is never compared with that of a whole answer.
-/// They share one turn, so a round robin spreads both kinds of request
-/// together.
+/// the time to a first sound or an open session is never compared with that
+/// of a whole answer. They share one turn, so a round robin spreads every
+/// kind of request together.
 #[derive(Debug)]
 pub(super) struct Selectors {
     whole: Selector,
     first_sound: Selector,
+    opening: Selector,
 }
 
 impl Selectors {
@@ -82,6 +85,7 @@ impl Selectors {
         let whole = Selector::new(strategy, latency);
         Self {
             first_sound: whole.beside(),
+            opening: whole.beside(),
             whole,
         }
     }
@@ -91,6 +95,7 @@ impl Selectors {
         match timing {
             Timing::Whole => &self.whole,
             Timing::FirstSound => &self.first_sound,
+            Timing::Opening => &self.opening,
         }
     }
 }

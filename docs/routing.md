@@ -367,6 +367,26 @@ sound:
 - Of a text in pieces, the first piece is spoken before the answer starts, and each later one after it.
   A later piece that fails before its first sound is sent again by the usual retries.
 
+## Live transcription
+
+A live transcription ([api.md](api.md#get-v1realtime)) goes through the chain like any other request
+until a provider has opened a session:
+
+- A call counts as answered when the session is open, and the deadline of the step covers the time to it.
+  Before that every failure is retried or moves the chain on. A target whose provider has no live sessions
+  refuses with `unsupported_capability`, so the next one is asked, and a language it does not list is
+  refused as for a clip.
+- Audio that arrives meanwhile is held, up to five seconds of it, and goes to the target that opened.
+- After it nothing falls back: a provider that fails part-way ends the session. So does one that has been
+  sent at least three seconds of speech since it last said anything and says nothing for
+  `idle_timeout_ms` of `[streaming]`. Silence and faint noise are not counted as speech, so a quiet room
+  ends nothing.
+- A model may be for live audio only, or for clips only: its manifest marks `sync` or `live`
+  `unsupported`. It refuses the other with `unsupported_capability` before anything is sent.
+- For health, the request is over when the session is. A session that breaks off is a failure of its
+  target. An app that leaves is none.
+- For `latency`, the time to an open session is kept apart from the times of other answers.
+
 ## Long text
 
 Text longer than the longest text of a target is split into pieces, which the same target speaks one

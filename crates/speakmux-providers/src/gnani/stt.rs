@@ -8,8 +8,8 @@ use async_trait::async_trait;
 use reqwest::multipart::{Form, Part};
 use serde::Deserialize;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, KeyCheck, ProviderError, Refusal, SttDetail, SttProvider, SttRequest,
-    Transcript,
+    AudioFormat, ErrorKind, KeyCheck, LiveRequest, LiveSession, ProviderError, Refusal, SttDetail,
+    SttProvider, SttRequest, Transcript,
 };
 
 use super::error::invalid_response;
@@ -21,11 +21,11 @@ use crate::key_terms;
 pub(super) const PRISMA_2_5: &str = "prisma-v2.5";
 
 /// The language code that asks `prisma-v3.0` to find the language.
-const FIND_THE_LANGUAGE: &str = "indic-auto";
+pub(super) const FIND_THE_LANGUAGE: &str = "indic-auto";
 
 /// The output Gnani is asked for: numbers, dates, times and money written
 /// as figures, as Deepgram's `smart_format` gives them.
-const FORMAT: &str = "transcribe";
+pub(super) const FORMAT: &str = "transcribe";
 
 #[async_trait]
 impl SttProvider for Gnani {
@@ -70,6 +70,15 @@ impl SttProvider for Gnani {
         let answer = self.send(post.multipart(form)).await?;
         read(&answer, sent_language(&request))
     }
+
+    /// Opens a live session (`session.rs`).
+    async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
+        self.open_session(request).await
+    }
+
+    fn hears_live(&self) -> bool {
+        true
+    }
 }
 
 /// The language `request` names, as Gnani names it; `None` when it names
@@ -106,26 +115,11 @@ fn form(request: &SttRequest) -> Result<Form, ProviderError> {
             "this provider returns text only, without segments or word timings",
         ));
     }
-    let older = request.model == PRISMA_2_5;
-    let language = sent_language(request);
-    let terms: Vec<&str> = request
-        .prompt
-        .as_deref()
-        .into_iter()
-        .flat_map(key_terms::of)
-        .collect();
-    if older && language.is_none() {
-        return Err(refused(
-            ErrorKind::UnsupportedCapability,
-            "this model needs a language; send one, or use prisma-v3.0, which finds it",
-        ));
-    }
-    if older && !terms.is_empty() {
-        return Err(refused(
-            ErrorKind::UnsupportedCapability,
-            "this model takes no prompt; use prisma-v3.0 for key terms",
-        ));
-    }
+    let Settings { language, terms } = settings(
+        &request.model,
+        request.language.as_deref(),
+        request.prompt.as_deref(),
+    )?;
     let length = request.audio.bytes.len() as u64;
     let clip = Part::stream_with_length(request.audio.bytes.clone(), length)
         .file_name(format!("audio.{extension}"))
@@ -143,13 +137,48 @@ fn form(request: &SttRequest) -> Result<Form, ProviderError> {
             language.unwrap_or_else(|| FIND_THE_LANGUAGE.to_owned()),
         )
         .text("format", FORMAT);
-    if !older {
+    if request.model != PRISMA_2_5 {
         form = form.text("model", request.model.clone());
         if !terms.is_empty() {
             form = form.text("keyterms", terms.join(","));
         }
     }
     Ok(form)
+}
+
+/// What a transcription, of a clip or live, is asked for.
+pub(super) struct Settings<'r> {
+    /// The language as Gnani names it, when the request names one.
+    pub(super) language: Option<String>,
+    /// The key terms of the prompt.
+    pub(super) terms: Vec<&'r str>,
+}
+
+/// The settings for `model` of a request with this `language` and `prompt`.
+///
+/// # Errors
+///
+/// Refuses, on `prisma-v2.5`, a request with no language or with key terms.
+pub(super) fn settings<'r>(
+    model: &str,
+    language: Option<&str>,
+    prompt: Option<&'r str>,
+) -> Result<Settings<'r>, ProviderError> {
+    let language = language.and_then(language_code);
+    let terms: Vec<&str> = prompt.into_iter().flat_map(key_terms::of).collect();
+    if model == PRISMA_2_5 && language.is_none() {
+        return Err(refused(
+            ErrorKind::UnsupportedCapability,
+            "this model needs a language; send one, or use prisma-v3.0, which finds it",
+        ));
+    }
+    if model == PRISMA_2_5 && !terms.is_empty() {
+        return Err(refused(
+            ErrorKind::UnsupportedCapability,
+            "this model takes no prompt; use prisma-v3.0 for key terms",
+        ));
+    }
+    Ok(Settings { language, terms })
 }
 
 /// A refusal before anything is sent.

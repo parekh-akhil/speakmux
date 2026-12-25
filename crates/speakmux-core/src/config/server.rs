@@ -239,18 +239,27 @@ section! {
 }
 
 section! {
-    /// `[streaming]`: speech that is sent on to the client while it is made.
+    /// `[streaming]`: speech that is sent on to the client while it is made,
+    /// and live transcription.
     StreamingConfig,
     /// The fields of `[streaming]` that the file sets.
     StreamingOverride {
         /// Whether a speech request may ask for it with `stream_format`.
         /// With `false`, `"audio"` gets a whole answer and `"sse"` is
-        /// refused. Default `true`.
+        /// refused, and so are live transcriptions. Default `true`.
         enabled: bool = true,
         /// The longest wait for the next piece of audio from a provider
         /// after the first, in milliseconds; the first has the deadline of
         /// its step. Speech that waits longer is broken off. Default 15000.
         idle_timeout_ms: u64 = 15_000,
+        /// The most live transcriptions at once, a count from 1 to 1000.
+        /// Default 20.
+        max_sessions: u32 = 20,
+        /// How long a live transcription may last, in seconds. Default 600.
+        max_session_seconds: u32 = 600,
+        /// How long a live transcription may go without audio from its
+        /// client, in seconds. Default 60.
+        client_idle_seconds: u32 = 60,
     }
 }
 
@@ -259,6 +268,18 @@ impl StreamingConfig {
     #[must_use]
     pub fn idle_timeout(&self) -> Duration {
         Duration::from_millis(self.idle_timeout_ms)
+    }
+
+    /// `max_session_seconds` as a [`Duration`].
+    #[must_use]
+    pub fn max_session(&self) -> Duration {
+        Duration::from_secs(u64::from(self.max_session_seconds))
+    }
+
+    /// `client_idle_seconds` as a [`Duration`].
+    #[must_use]
+    pub fn client_idle(&self) -> Duration {
+        Duration::from_secs(u64::from(self.client_idle_seconds))
     }
 }
 

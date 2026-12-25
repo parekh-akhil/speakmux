@@ -158,3 +158,19 @@ three models down on 2027-01-06. The successor OpenAI names,
 text, asks for audio only and joins the PCM it streams back, with a check that
 the model read the text as written rather than answering it. It needs a
 WebSocket client, a new dependency.
+
+## A live transcription ends at the provider's limit
+
+**What you see.** A session of `GET /v1/realtime` with Gemini ends with an
+error after about 10 minutes, and one with Gnani after about 15. By default
+`max_session_seconds` ends every session after 10 minutes, with its last words
+sent and the code `session_expired`.
+
+**Why.** Both providers close a session at a limit of their own, and once a
+provider has opened a session the gateway does not move it to another.
+
+**What a fix would need.** Keep the audio since the last settled phrase, open
+the next session at a pause shortly before the limit, and go on there without
+the app noticing. It is Part 8 of the
+[streaming plan](docs/plans/2026-12-23-m6d-streaming.md). Until then an app
+that listens for longer opens a new session at a pause of its own.

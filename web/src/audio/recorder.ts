@@ -1,9 +1,10 @@
 /**
  * Recording from the microphone into a 16 kHz mono WAV file, as design
- * section 5.7 asks, so the gateway needs no decoder. An audio worklet
- * collects the samples; an OfflineAudioContext resamples them; wav.ts writes
+ * section 5.7 asks, so the gateway needs no decoder. microphone.ts
+ * gives the samples; an OfflineAudioContext resamples them; wav.ts writes
  * the file. Nothing leaves the browser until the page sends the file.
  */
+import { openMicrophone } from './microphone';
 import { encodeWav } from './wav';
 
 /** The rate of a recorded clip. */
@@ -11,9 +12,6 @@ const RECORDING_RATE = 16_000;
 
 /** The longest recording; it stops by itself then. */
 const MAX_RECORDING_SECONDS = 300;
-
-/** Why recording could not start. */
-export type RecorderProblem = 'unsupported' | 'refused' | 'no-microphone' | 'failed';
 
 /** A recording in progress. */
 export interface Recording {
@@ -23,66 +21,22 @@ export interface Recording {
   cancel: () => void;
 }
 
-/** Whether this browser can record here (it needs a secure page and an audio worklet). */
-export function canRecord(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.isSecureContext &&
-    typeof navigator.mediaDevices?.getUserMedia === 'function' &&
-    typeof AudioWorkletNode !== 'undefined'
-  );
-}
-
-/** Reads the problem out of an error from getUserMedia. */
-function problemOf(error: unknown): RecorderProblem {
-  if (error instanceof DOMException) {
-    if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return 'refused';
-    if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError') {
-      return 'no-microphone';
-    }
-  }
-  return 'failed';
-}
-
-/** Starts recording. Rejects with a RecorderProblem string. */
+/** Starts recording. Rejects with an error whose message is a RecorderProblem. */
 export async function startRecording(onLimit: () => void): Promise<Recording> {
-  if (!canRecord()) {
-    throw new Error('unsupported' satisfies RecorderProblem);
-  }
-  let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-    });
-  } catch (error) {
-    throw new Error(problemOf(error), { cause: error });
-  }
-  const context = new AudioContext();
-  await context.audioWorklet.addModule('/recorder-worklet.js');
-  const source = context.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(context, 'speakmux-recorder');
-  const silent = context.createGain();
-  silent.gain.value = 0;
   const chunks: Float32Array[] = [];
-  node.port.onmessage = (event: MessageEvent<Float32Array>) => chunks.push(event.data);
-  source.connect(node).connect(silent).connect(context.destination);
+  const microphone = await openMicrophone((samples) => chunks.push(samples));
   const limit = window.setTimeout(onLimit, MAX_RECORDING_SECONDS * 1000);
 
   const finish = async () => {
     window.clearTimeout(limit);
-    source.disconnect();
-    node.port.onmessage = null;
-    for (const track of stream.getTracks()) track.stop();
-    const rate = context.sampleRate;
-    await context.close();
-    return rate;
+    await microphone.close();
   };
 
   return {
     stop: async () => {
-      const rate = await finish();
+      await finish();
       const samples = concat(chunks);
-      const resampled = await resample(samples, rate, RECORDING_RATE);
+      const resampled = await resample(samples, microphone.rate, RECORDING_RATE);
       return new Blob([encodeWav(resampled, RECORDING_RATE)], { type: 'audio/wav' });
     },
     cancel: () => void finish(),

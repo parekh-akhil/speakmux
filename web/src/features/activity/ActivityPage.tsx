@@ -8,7 +8,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { CircleCheck, CircleX, History, Mic, Volume2 } from 'lucide-react';
+import { CircleCheck, CircleX, History, LogOut, Mic, Volume2 } from 'lucide-react';
 import {
   accessKeysQuery,
   activityDetailQuery,
@@ -225,6 +225,7 @@ function asked(item: ActivityItem): string {
 function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
   const { t } = useLingui();
   const ok = item.outcome === 'ok';
+  const left = item.outcome === 'client_closed';
   const answered = item.service ? serviceName(item.service) : null;
   const when = moment(item.at);
   const what = asked(item);
@@ -265,12 +266,27 @@ function Row({ item, onOpen }: { item: ActivityItem; onOpen: () => void }) {
             <CircleCheck aria-hidden="true" className="size-3.5" />
             {answered ? t`${answered} answered` : t`Answered`}
           </Badge>
+        ) : left ? (
+          <Badge>
+            <LogOut aria-hidden="true" className="size-3.5" />
+            <Trans>Stopped early</Trans>
+          </Badge>
         ) : (
           <Badge tone="bad">
             <CircleX aria-hidden="true" className="size-3.5" />
             <Trans>Failed</Trans>
           </Badge>
         )}
+        {item.streamed ? (
+          <Badge tone="info">
+            <Trans>Streamed</Trans>
+          </Badge>
+        ) : null}
+        {item.live ? (
+          <Badge tone="info">
+            <Trans>Live</Trans>
+          </Badge>
+        ) : null}
         <span className="text-sm text-text-2">{took(item.latency_ms)}</span>
         {billed !== null ? (
           <span className="text-sm font-semibold">{t`${billed} billed`}</span>
@@ -310,6 +326,17 @@ function Detail({ id }: { id: number }) {
     ],
     [t`Took`, took(request.latency_ms)],
   ];
+  if (request.streamed) {
+    if (request.first_ms != null) facts.push([t`First sound`, took(request.first_ms)]);
+    facts.push([
+      t`Sent`,
+      request.streamed === 'provider' ? t`While it was made` : t`In finished pieces`,
+    ]);
+  }
+  if (request.live) {
+    facts.push([t`Kind`, t`Live, while someone spoke`]);
+    if (request.first_ms != null) facts.push([t`First words`, took(request.first_ms)]);
+  }
   if (request.audio_seconds != null) facts.push([t`Audio`, seconds(request.audio_seconds)]);
   if (request.characters != null) facts.push([t`Characters`, String(request.characters)]);
   if (request.language) facts.push([t`Language`, request.language]);
@@ -317,7 +344,7 @@ function Detail({ id }: { id: number }) {
     t`Estimated cost`,
     request.cost_usd != null
       ? dollars(request.cost_usd)
-      : request.outcome === 'ok'
+      : request.outcome === 'ok' || request.outcome === 'client_closed'
         ? t`No price known`
         : t`Nothing, it failed`,
   ]);
@@ -344,6 +371,8 @@ function Detail({ id }: { id: number }) {
       <p>
         {request.outcome === 'ok' ? (
           <Trans>It was answered.</Trans>
+        ) : request.outcome === 'client_closed' ? (
+          <Trans>The app stopped listening before the end.</Trans>
         ) : (
           <Trans>It failed: {failure}.</Trans>
         )}

@@ -78,6 +78,8 @@ word_timestamps = { status = "planned", note = "Return a start and end time for 
 verbose = { status = "planned", note = "Return the OpenAI verbose_json response shape: segments, and word timestamps where supported." }
 confidence = { status = "planned", note = "Return a confidence score for the transcript." }
 max_clip = { status = "planned", note = "Respect the longest clip and largest file the provider accepts, and report a clear error when exceeded." }
+live = { status = "planned", note = "tracked separately" }
+live_partials = { status = "planned", note = "tracked separately" }
 
 [tts.capabilities]
 synthesis = { status = "planned", note = "Turn text into speech audio in a single request." }

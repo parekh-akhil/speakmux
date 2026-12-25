@@ -41,7 +41,8 @@ Deepgram's pages for current values.
 | `aura-2` | Text to speech | $0.030 per 1,000 characters | 2,000 characters per request |
 
 The Nova-3 price is for pre-recorded audio in one language, which is what
-speakmux sends; streaming costs more. Keyterm prompting costs
+speakmux sends for a clip. [Live transcription](#live-transcription) costs $0.0048 a minute with a
+language and $0.0058 without one (pricing page, 2026-12-23). Keyterm prompting costs
 $0.0013 a minute more; see [Prompt](#prompt). Smart formatting, which speakmux
 always asks for, costs nothing extra.
 
@@ -106,6 +107,26 @@ gives no status. speakmux does not count the terms or their tokens: a longer
 prompt goes to Deepgram as it is. If Deepgram refuses it with a 400, a client
 gets `invalid_request`, which ends the request: a chain does not fall back on
 it.
+
+### Live transcription
+
+A [live transcription](../api.md#get-v1realtime) is a WebSocket at `/v1/listen`. It is built from
+Deepgram's [reference](https://developers.deepgram.com/reference/speech-to-text/listen-streaming), read
+on 2026-12-23. Its live tests passed on 2026-12-24, and the first session is replayed by the
+conformance tests; the run through the gateway is still to come.
+
+| speakmux | Deepgram |
+| --- | --- |
+| The audio | `encoding=linear16`, `channels=1` and `sample_rate`, the rate the app sends |
+| `language` | `language`; without one `language=multi`, its model for ten languages. Live audio has no `detect_language`, so name the language when you know it, and always for Gujarati, which `multi` lacks |
+| `prompt`, `keywords` | `keyterm`, one for each term, as for a clip |
+| `turn_detection` with a silence | `endpointing` with that silence, and `utterance_end_ms` with at least 1,000, for a pause with noise in it |
+| `turn_detection: null` | `endpointing=false` |
+| `input_audio_buffer.commit` | `Finalize`. When nothing was left to say, Deepgram may not answer; the phrase is then complete after 1.5 seconds |
+| Words that may change, and settled ones | `interim_results=true`: `is_final` tells them apart |
+| Someone began to speak | `vad_events=true` |
+| Nobody sends audio | `KeepAlive` every four seconds, since Deepgram closes a silent session after ten |
+| The end | `CloseStream`, after which Deepgram sends the last words |
 
 ## Text to speech
 
@@ -242,7 +263,7 @@ is their sum once every piece is billed.
 
 ## Not supported
 
-- Live transcription, speech over a WebSocket, callbacks, diarization and Deepgram's audio intelligence options.
+- Speech over a WebSocket, callbacks, diarization and Deepgram's audio intelligence options.
 - Models other than Nova-3 and Aura-2 in the manifest. A chain may still name
   another model, such as `nova-2`, without limits from the manifest.
 - Raw PCM clips for speech to text, and Ogg Vorbis, WebM and MPEG-4 audio for
@@ -258,7 +279,8 @@ They are skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib deepgram::live -- --ignored --test-threads=1
 ```
 
-One run makes 33 requests: eleven for speech to text, twenty for speech
+One run opens 3 live sessions, the English clip with its language, the Hindi
+one without and the Gujarati one with it, and makes 33 requests: eleven for speech to text, twenty for speech
 (seven of them speak with the first voice of each language, and six are of
 streamed speech) and two errors, a
 key Deepgram does not know and a model it does not have. Two of them,
@@ -298,6 +320,11 @@ The live run of 2026-12-20 showed what Deepgram's documentation leaves open:
 The rate-limit answer, `error_quota`, is not provoked. It is built from
 Deepgram's documented 429 and says so in its note. It is written by the same
 command with `SPEAKMUX_RECORD=1`.
+
+`deepgram::live::sessions` in place of `deepgram::live` runs the live sessions
+alone: 13 seconds of audio at the speed of speech. With recording on, the
+first is saved as `stt_live.frames.jsonl`, and every id in it is replaced with
+zeros.
 
 Read every file under `recordings/` before you commit it.
 

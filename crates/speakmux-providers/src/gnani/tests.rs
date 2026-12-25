@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod errors;
+mod session;
 mod stream;
 mod stt;
 mod tts;
@@ -261,6 +262,7 @@ mod short {
             stt.sync,
             stt.language_hint,
             stt.language_detect,
+            stt.live,
             common.error_mapping,
             common.quota_detection,
             common.outbound_proxy,

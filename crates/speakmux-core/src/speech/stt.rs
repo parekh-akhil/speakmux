@@ -2,7 +2,10 @@ use std::fmt;
 
 use async_trait::async_trait;
 
-use super::{AudioInput, BilledCost, KeyCheck, LengthOnly, ProviderError, Tokens};
+use super::{
+    AudioInput, BilledCost, ErrorKind, KeyCheck, LengthOnly, LiveRequest, LiveSession,
+    ProviderError, Refusal, Tokens,
+};
 
 /// How much timing detail a transcription should carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +131,29 @@ pub trait SttProvider: Send + Sync {
     /// cannot be reached, answers too slowly, or returns a response the adapter
     /// cannot read. The error's kind says which.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError>;
+
+    /// Opens a session that transcribes speech while it is spoken. The
+    /// default refuses it, for a provider that takes finished clips only.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `UnsupportedCapability` error when the provider or the
+    /// model has no live sessions, and otherwise a [`ProviderError`] as
+    /// [`transcribe`](Self::transcribe) does.
+    async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
+        let _ = request;
+        Err(ProviderError::refused(
+            ErrorKind::UnsupportedCapability,
+            Refusal::Other("this provider does not transcribe speech while it is spoken"),
+        ))
+    }
+
+    /// Whether [`live`](Self::live) opens sessions at all; the manifest says
+    /// for which models. An adapter that has them says so here, so that the
+    /// web page offers only what can work.
+    fn hears_live(&self) -> bool {
+        false
+    }
 
     /// Checks the credential with a call that costs nothing, such as a list
     /// of models: `None` when the provider has no such call, `Ok` when the

@@ -13,9 +13,9 @@ use url::Url;
 
 use super::case::{SttCase, TtsCase};
 use super::checks;
+use super::frames::{load_frames, replay_session};
 use super::harness::{replay_from, test_context};
 use super::recording::load;
-use super::replay::ReplayServer;
 use crate::outbound::Clients;
 use crate::speech::{ProviderContext, SttProvider, TtsProvider};
 
@@ -168,6 +168,8 @@ impl Proxy {
             let port = url.port_or_known_default().unwrap_or_default();
             self.note(&format!("{}:{port}", url.host_str().unwrap_or_default()));
             // One request a connection, so that each is seen and noted.
+            // A live session keeps its connection.
+            let live = head.to_ascii_lowercase().contains("\nupgrade: websocket");
             let head: String = head
                 .lines()
                 .filter(|line| {
@@ -175,7 +177,8 @@ impl Proxy {
                     !line.starts_with("proxy-") && !line.starts_with("connection:")
                 })
                 .fold(String::new(), |head, line| head + line + "\r\n");
-            let head = format!("{head}connection: close\r\n\r\n");
+            let connection = if live { "upgrade" } else { "close" };
+            let head = format!("{head}connection: {connection}\r\n\r\n");
             if server.write_all(head.as_bytes()).await.is_err()
                 || server.write_all(&rest).await.is_err()
             {
@@ -259,8 +262,9 @@ pub fn proxied(proxy: &ProxyServer, server: &Url) -> (Url, ProviderContext) {
 }
 
 /// `common.outbound_proxy` for speech to text: a plain transcription of
-/// `case` goes through an HTTP proxy, and through a SOCKS5 one, and nothing
-/// goes around it. It replays `stt_sync` from `dir`.
+/// `case`, and a live session, go through an HTTP proxy, and through a SOCKS5
+/// one, and nothing goes around it. It replays `stt_sync` from `dir`, and the
+/// session `stt_live` when the folder has it.
 ///
 /// # Panics
 ///
@@ -275,7 +279,14 @@ pub async fn transcribes_through_proxies<P: SttProvider>(
         let proxy = ProxyServer::start(scheme, &server.url(), None).await;
         let (base_url, context) = proxied(&proxy, &server.url());
         checks::stt_sync(&build(base_url, context), case).await;
-        assert_went_through(&proxy, &server);
+        assert_went_through(&proxy, &server.url());
+        if load_frames(dir.as_ref(), "stt_live").is_ok() {
+            let server = replay_session(&dir, "stt_live").await;
+            let proxy = ProxyServer::start(scheme, &server.url(), None).await;
+            let (base_url, context) = proxied(&proxy, &server.url());
+            checks::stt_live(&build(base_url, context), case).await;
+            assert_went_through(&proxy, &server.url());
+        }
     }
 }
 
@@ -311,15 +322,15 @@ pub async fn speaks_through_proxies<P: TtsProvider>(
             } else {
                 checks::tts_synthesis(&provider, case).await;
             }
-            assert_went_through(&proxy, &server);
+            assert_went_through(&proxy, &server.url());
         }
     }
 }
 
 /// Checks that `proxy` was asked for the provider's host and for nothing
 /// else.
-fn assert_went_through(proxy: &ProxyServer, server: &ReplayServer) {
-    let host = format!("{PROXIED_HOST}:{}", server.url().port().unwrap_or_default());
+fn assert_went_through(proxy: &ProxyServer, server: &Url) {
+    let host = format!("{PROXIED_HOST}:{}", server.port().unwrap_or_default());
     let asked = proxy.asked();
     assert!(
         !asked.is_empty() && asked.iter().all(|asked| *asked == host),

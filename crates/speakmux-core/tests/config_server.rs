@@ -73,7 +73,8 @@ fn every_field_can_be_written() {
                 header_read_timeout_ms = 2000\nbody_read_timeout_ms = 3000\n\
                 write_timeout_ms = 3500\nshutdown_grace_ms = 4000\nmax_connections = 9\nlog_provider_messages = true\n\n[server.auth]\nenabled = true\n\
                 keys = [\"env:GATEWAY_A\", \"env:GATEWAY_B\"]\n\n[chunking]\nenabled = false\n\
-                max_pieces = 7\n\n[streaming]\nenabled = false\nidle_timeout_ms = 2500\n";
+                max_pieces = 7\n\n[streaming]\nenabled = false\nidle_timeout_ms = 2500\nmax_sessions = 3\n\
+                max_session_seconds = 90\nclient_idle_seconds = 5\n";
 
     let config = loaded(text);
 
@@ -98,6 +99,9 @@ fn every_field_can_be_written() {
     assert_eq!(config.chunking.max_pieces, 7);
     assert!(!config.streaming.enabled);
     assert_eq!(config.streaming.idle_timeout_ms, 2500);
+    assert_eq!(config.streaming.max_sessions, 3);
+    assert_eq!(config.streaming.max_session().as_secs(), 90);
+    assert_eq!(config.streaming.client_idle().as_secs(), 5);
 }
 
 #[test]
@@ -147,6 +151,24 @@ fn idle_timeout_ms_is_a_time_of_at_most_a_day() {
         let text = format!("[streaming]\nidle_timeout_ms = {refused}\n");
         let error = single(&text, ConfigErrorKind::OutOfRange, 2);
         assert!(error.message.contains("`idle_timeout_ms`"), "{error}");
+    }
+}
+
+#[test]
+fn the_limits_of_live_sessions_have_their_ranges() {
+    for (field, most) in [
+        ("max_sessions", 1_000),
+        ("max_session_seconds", 86_400),
+        ("client_idle_seconds", 86_400),
+    ] {
+        for allowed in [1, most] {
+            loaded(&format!("[streaming]\n{field} = {allowed}\n"));
+        }
+        for refused in [0, most + 1] {
+            let text = format!("[streaming]\n{field} = {refused}\n");
+            let error = single(&text, ConfigErrorKind::OutOfRange, 2);
+            assert!(error.message.contains(field), "{error}");
+        }
     }
 }
 

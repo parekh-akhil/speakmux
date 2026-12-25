@@ -53,7 +53,7 @@ struct Window {
 }
 
 /// One request on its way through a chain.
-pub(super) struct Run<'a, P, T> {
+pub(in crate::routing) struct Run<'a, P, T> {
     chain: &'a Chain,
     jitter: &'a dyn Jitter,
     request: &'a dyn Request<P, T>,
@@ -79,7 +79,7 @@ pub(super) struct Run<'a, P, T> {
 }
 
 impl<'a, P, T> Run<'a, P, T> {
-    pub(super) fn new(
+    pub(in crate::routing) fn new(
         chain: &'a Chain,
         jitter: &'a dyn Jitter,
         request: &'a dyn Request<P, T>,
@@ -101,7 +101,10 @@ impl<'a, P, T> Run<'a, P, T> {
     }
 
     /// Takes the request through `steps` in order.
-    pub(super) async fn through(mut self, steps: &'a [Step<P>]) -> Result<Routed<T>, ChainError> {
+    pub(in crate::routing) async fn through(
+        mut self,
+        steps: &'a [Step<P>],
+    ) -> Result<Routed<T>, ChainError> {
         for step in steps {
             // A step that cannot start in time is not even ordered, so its
             // round robin stays where it is.

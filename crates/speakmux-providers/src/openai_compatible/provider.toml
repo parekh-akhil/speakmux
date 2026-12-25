@@ -19,6 +19,8 @@ word_timestamps = { status = "planned", note = "No self-hosted server has been t
 verbose = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 confidence = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
 max_clip = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
+live = { status = "unsupported", note = "The servers this kind is for have no live transcription in common." }
+live_partials = { status = "unsupported", note = "See live." }
 
 [tts.capabilities]
 synthesis = { status = "planned", note = "No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page." }
