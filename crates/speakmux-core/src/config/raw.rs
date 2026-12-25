@@ -86,6 +86,7 @@ pub(super) struct RawProvider {
     pub display_name: Option<Spanned<String>>,
     pub proxy: Option<Spanned<String>>,
     pub key_proxies: BTreeMap<Spanned<String>, Spanned<String>>,
+    pub passthrough: Option<Spanned<String>>,
 }
 
 impl RawProvider {

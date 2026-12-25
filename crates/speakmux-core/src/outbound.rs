@@ -12,8 +12,10 @@ use std::fmt;
 use reqwest::Proxy;
 use url::Url;
 
-use crate::config::{Config, ProxyConfig, ProxyRoute, ProxyUser, SecretRef, SecretSource};
-use crate::speech::{Credential, ProviderError, http_client, provider_client};
+use crate::config::{
+    Config, Passthrough, ProviderEntry, ProxyConfig, ProxyRoute, ProxyUser, SecretRef, SecretSource,
+};
+use crate::speech::{Credential, ProviderError, pass_through_client, provider_client};
 
 /// The HTTP clients of a configuration: one that goes by the environment,
 /// one that uses no proxy, and one for each `[proxies.<name>]`.
@@ -22,9 +24,28 @@ use crate::speech::{Credential, ProviderError, http_client, provider_client};
 /// `Debug` output shows the names of the proxies only.
 #[derive(Clone)]
 pub struct Clients {
+    calls: Ways,
+    /// The clients of pass-through, when an entry has it on.
+    passing: Option<Ways>,
+}
+
+/// One client for each way out.
+#[derive(Clone)]
+struct Ways {
     environment: reqwest::Client,
     direct: reqwest::Client,
     named: BTreeMap<String, reqwest::Client>,
+}
+
+/// Makes a client of a builder that has its proxy.
+type Finish = fn(reqwest::ClientBuilder) -> Result<reqwest::Client, ProviderError>;
+
+/// A proxy with its user name and password read.
+struct ReadyProxy<'a> {
+    name: &'a String,
+    proxy: &'a ProxyConfig,
+    username: Option<Credential>,
+    password: Option<Credential>,
 }
 
 /// Why the clients of a configuration could not be built.
@@ -73,24 +94,24 @@ impl Clients {
                 ProxyUser::Secret(secret) => resolve(secret),
             });
             let password = proxy.password.as_ref().and_then(&mut resolve);
-            ready.push((name, proxy, username, password));
+            ready.push(ReadyProxy {
+                name,
+                proxy,
+                username,
+                password,
+            });
         }
         if !unset.is_empty() {
             return Err(unset);
         }
-        let failed = |error| vec![OutboundError::Client(error)];
-        let named = ready
-            .into_iter()
-            .map(|(name, proxy, username, password)| {
-                let client = through(proxy, username.as_ref(), password.as_ref())?;
-                Ok((name.clone(), client))
-            })
-            .collect::<Result<_, _>>()
-            .map_err(failed)?;
+        let passes = |entry: &ProviderEntry| entry.passthrough != Passthrough::Off;
+        let passing = config.providers.values().any(passes);
+        let ways = |finish: Finish| {
+            Ways::build(&ready, finish).map_err(|error| vec![OutboundError::Client(error)])
+        };
         Ok(Self {
-            environment: http_client().map_err(failed)?,
-            direct: provider_client(reqwest::Client::builder().no_proxy()).map_err(failed)?,
-            named,
+            calls: ways(provider_client)?,
+            passing: passing.then(|| ways(pass_through_client)).transpose()?,
         })
     }
 
@@ -98,6 +119,32 @@ impl Clients {
     /// not built with, which no route of their own configuration does.
     #[must_use]
     pub fn get(&self, route: ProxyRoute<'_>) -> Option<&reqwest::Client> {
+        self.calls.get(route)
+    }
+
+    /// The client of `route` for calls to a provider's own API
+    /// ([`pass_through_client`]). `None` as for [`get`](Self::get), and when
+    /// no provider entry of the configuration has pass-through on.
+    #[must_use]
+    pub fn get_passing(&self, route: ProxyRoute<'_>) -> Option<&reqwest::Client> {
+        self.passing.as_ref()?.get(route)
+    }
+}
+
+impl Ways {
+    /// A client for each way out, with those of `proxies`.
+    fn build(proxies: &[ReadyProxy<'_>], finish: Finish) -> Result<Self, ProviderError> {
+        Ok(Self {
+            environment: finish(reqwest::Client::builder())?,
+            direct: finish(reqwest::Client::builder().no_proxy())?,
+            named: proxies
+                .iter()
+                .map(|ready| Ok((ready.name.clone(), through(ready, finish)?)))
+                .collect::<Result<_, _>>()?,
+        })
+    }
+
+    fn get(&self, route: ProxyRoute<'_>) -> Option<&reqwest::Client> {
         match route {
             ProxyRoute::Environment => Some(&self.environment),
             ProxyRoute::Direct => Some(&self.direct),
@@ -109,26 +156,22 @@ impl Clients {
 impl fmt::Debug for Clients {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Clients")
-            .field("proxies", &self.named.keys().collect::<Vec<_>>())
+            .field("proxies", &self.calls.named.keys().collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
 }
 
-/// A client whose every call goes through `proxy`. The environment is not
-/// asked, `NO_PROXY` included.
-fn through(
-    proxy: &ProxyConfig,
-    username: Option<&Credential>,
-    password: Option<&Credential>,
-) -> Result<reqwest::Client, ProviderError> {
-    let address = dialled(&proxy.url);
+/// A client whose every call goes through the proxy `ready`. The environment
+/// is not asked, `NO_PROXY` included.
+fn through(ready: &ReadyProxy<'_>, finish: Finish) -> Result<reqwest::Client, ProviderError> {
+    let address = dialled(&ready.proxy.url);
     let not_built = |_| ProviderError::new(crate::speech::ErrorKind::Transport, NOT_BUILT);
     let mut through = Proxy::all(address).map_err(not_built)?;
-    if let Some(username) = username {
-        let password = password.map_or("", Credential::expose);
+    if let Some(username) = &ready.username {
+        let password = ready.password.as_ref().map_or("", Credential::expose);
         through = through.basic_auth(username.expose(), password);
     }
-    provider_client(reqwest::Client::builder().proxy(through))
+    finish(reqwest::Client::builder().proxy(through))
 }
 
 /// The message for a proxy reqwest does not take.

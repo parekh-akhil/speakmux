@@ -5,6 +5,7 @@ use speakmux_store::usage::CLIENT_CLOSED;
 
 use crate::app::AppState;
 use crate::log::{Arrival, Line, Routing};
+use crate::pass_through::Passed;
 use crate::usage::Facts;
 
 /// The status the log keeps for a client that left before it had an answer.
@@ -39,6 +40,27 @@ impl<'s> Waiting<'s> {
                 first_ms: None,
                 cut_short: Some(CLIENT_CLOSED),
                 earlier: Vec::new(),
+                passed: None,
+            }),
+        }
+    }
+
+    /// The same for a call to a provider's own API.
+    pub(crate) fn passing(state: &'s AppState, arrival: Arrival, passed: Passed) -> Self {
+        Self {
+            state,
+            arrival,
+            line: Some(Line {
+                status: StatusCode::from_u16(LEFT).unwrap_or_default(),
+                code: None,
+                routing: None,
+                facts: None,
+                streamed: None,
+                live: false,
+                first_ms: None,
+                cut_short: Some(CLIENT_CLOSED),
+                earlier: Vec::new(),
+                passed: Some(passed),
             }),
         }
     }

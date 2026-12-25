@@ -1,6 +1,6 @@
 //! One provider entry in the report of `speakmux check-config`.
 
-use speakmux_core::config::{ProviderEntry, SecretSource};
+use speakmux_core::config::{Passthrough, ProviderEntry, SecretSource};
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_providers::check;
 
@@ -9,7 +9,7 @@ use super::section::Lines;
 
 /// One provider entry: its kind, base URL, strategy, each credential by the
 /// name of its variable, whether `env` has it set and the proxy it has of its
-/// own, the proxy of the entry, the lists
+/// own, the proxy of the entry, what pass-through reaches when it is on, the lists
 /// `stt_models` and `tts_models` it writes, and the models of `direct`.
 pub(super) fn provider(
     name: &str,
@@ -28,6 +28,7 @@ pub(super) fn provider(
         display_name,
         proxy,
         key_proxies,
+        passthrough,
     } = entry;
     lines.add(1, name);
     lines.add(2, &format!("kind = \"{kind}\""));
@@ -46,6 +47,9 @@ pub(super) fn provider(
     }
     if let Some(proxy) = proxy {
         lines.add(2, &format!("proxy = {:?}", proxy.name()));
+    }
+    if *passthrough != Passthrough::Off {
+        lines.add(2, &format!("passthrough = \"{}\"", passthrough.name()));
     }
     for (list, models) in [("stt_models", stt_models), ("tts_models", tts_models)] {
         if let Some(models) = models {

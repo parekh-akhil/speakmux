@@ -27,7 +27,7 @@ use std::task::{Context, Poll, ready};
 
 use axum::body::{Body, HttpBody};
 use axum::http::{HeaderValue, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
@@ -94,16 +94,25 @@ pub(crate) fn begin(
     oneshot::Sender<Complete>,
     Response,
 ) {
-    let (sender, receiver) = mpsc::channel(HELD);
-    let (over, ending) = Ending::new();
-    let mut response = Body::new(Sent {
-        receiver,
-        held_back: false,
-    })
-    .into_response();
+    let (sender, over, mut response) = open();
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    (sender, over, response)
+}
+
+/// The same, with no header yet.
+pub(crate) fn open() -> (
+    mpsc::Sender<Result<Bytes, BrokeOff>>,
+    oneshot::Sender<Complete>,
+    Response,
+) {
+    let (sender, receiver) = mpsc::channel(HELD);
+    let (over, ending) = Ending::new();
+    let mut response = Response::new(Body::new(Sent {
+        receiver,
+        held_back: false,
+    }));
     response.extensions_mut().insert(ending);
     (sender, over, response)
 }
@@ -248,7 +257,7 @@ pub(crate) struct BrokeOff;
 
 impl fmt::Display for BrokeOff {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the speech broke off")
+        f.write_str("the answer broke off")
     }
 }
 

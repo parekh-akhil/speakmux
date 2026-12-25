@@ -222,10 +222,12 @@ async fn the_page_lists_the_endpoints_the_server_answers() {
         ("GET", VOICES),
         ("GET", HEALTH),
     ];
-    let named: Vec<String> = endpoints
+    let mut named: Vec<String> = endpoints
         .iter()
         .map(|(method, path)| format!("`{method} {path}`"))
         .collect();
+    // A provider's own API, by any method; it has tests of its own.
+    named.insert(5, "`/passthrough/{provider}/...`".to_owned());
     let listed: Vec<String> = table("Endpoint")
         .iter()
         .map(|row| {

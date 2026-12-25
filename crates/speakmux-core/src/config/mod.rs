@@ -80,7 +80,8 @@ pub use server::{
     StreamingOverride,
 };
 pub use types::{
-    ChainConfig, ChainKind, Config, Effective, ProviderEntry, StepConfig, Strategy, TargetRef,
+    ChainConfig, ChainKind, Config, Effective, Passthrough, ProviderEntry, StepConfig, Strategy,
+    TargetRef,
 };
 pub use values::{
     MAX_CONNECTIONS, MAX_COUNT, MAX_MILLIS, MAX_REQUEST_BYTES, MIN_EXPLORE_ONE_IN,

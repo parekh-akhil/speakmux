@@ -15,6 +15,7 @@ HTTP/1.1, without TLS.
 | [`GET /v1/realtime`](#get-v1realtime) | Live transcription, over a WebSocket |
 | [`GET /v1/models`](#get-v1models) | The models a request may name |
 | [`GET /v1/audio/voices`](#get-v1audiovoices) | The voices of a text-to-speech model |
+| [`/passthrough/{provider}/...`](#passthroughprovider) | A provider's own API, with a gateway key in place of the provider's |
 | [`GET /health`](#get-health) | Whether the server runs |
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
@@ -592,6 +593,62 @@ voices = client.get(
 print([voice["id"] for voice in voices["data"]])
 ```
 
+## `/passthrough/{provider}/...`
+
+A provider's own API, for what the endpoints above do not have: an option of one provider, or an answer
+in its own shape. The gateway puts the provider's key in place of yours and sends the request on
+unchanged. `{provider}` is the name of the provider entry in the settings, and the rest is the path of
+the provider's own API, as its documentation writes it:
+
+```sh
+curl "http://127.0.0.1:8080/passthrough/deepgram/v1/listen?model=nova-3&smart_format=true" \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -H "Content-Type: audio/wav" \
+  --data-binary @testdata/audio/en-weather.wav
+```
+
+It is off until it is turned on twice:
+
+1. For the provider, with [`passthrough`](configuration.md#providers-providersname). `"speech"` reaches the
+   endpoints of the table, and `"all"` every path of the provider's API.
+2. For the app's key. A key of `[server.auth]` may use it wherever it is on. A key made under Access keys may
+   not, and gets 403 `passthrough_not_allowed`; the switch for it comes with a later change.
+
+| Kind | What `"speech"` reaches |
+| --- | --- |
+| `deepgram` | `POST /v1/listen`, `POST /v1/speak`, `GET /v1/models`, `GET /v1/models/{id}` |
+| `gemini` | `POST /v1beta/models/{id}:generateContent`, `POST /v1beta/models/{id}:streamGenerateContent`, `POST /v1beta/interactions`, `GET /v1beta/models`, `GET /v1beta/models/{id}`. Gemini makes text at the same addresses, so chat with its models is within reach too |
+| `gnani` | `POST /stt/v3`, `POST /api/v1/tts/inference`, `POST /api/v1/tts/sse` |
+| `groq` | Under `/openai/v1`: `POST /audio/transcriptions`, `POST /audio/translations`, `POST /audio/speech`, `GET /models`, `GET /models/{id}` |
+| `openai` | The same under `/v1` |
+| `openai_compatible` | The same after the entry's `base_url`: `/passthrough/{provider}/audio/speech` |
+
+**The request.** Send the gateway key in `Authorization`, after `Bearer` or `Token`, or where the
+provider's own library puts its key: `x-goog-api-key` or `X-API-Key-ID`. With `Authorization` there, it
+alone counts. The methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD`. The body is read whole
+first, up to `max_request_bytes`. The path, the query and the body go on as you wrote them. These stay
+behind: the gateway key, wherever a header repeats it, cookies, and headers that say where the request
+came from or belong to its connection. A query that carries a key gets 400 `invalid_request`, because it
+would be sent on.
+
+**The answer** is the provider's, with its status, also when that is an error, and arrives as the provider
+sends it. It must begin within `direct_deadline_ms`, and no pause may be longer than `idle_timeout_ms`. An
+answer that breaks off ends without its end, so a client's library reports it. Cookies and headers for
+browsers are taken out, and a browser runs nothing of an answer it opens. A redirect is not followed and
+not passed on: it gives 502 `provider_error`.
+
+**What it does not have:** no chain, no fallback, no retry, no cost, and no WebSocket: use
+[`/v1/realtime`](#get-v1realtime) for live transcription. An entry of several keys uses the first, or each
+in turn with `strategy = "round_robin"`. Its [proxy](proxies.md) counts here too.
+
+A path that the entry does not reach, an entry without pass-through and a name that is no entry all get 404
+`not_found`, and nothing is sent. So does a path with `..`, an empty part or an encoded slash.
+
+The line of the request in the log has the `provider` and the `endpoint`, such as `/v1/models/{id}`, never
+what stood in place of `{id}`, and `(other)` for a path only `"all"` reaches. When there was no answer to
+pass on, `failure` says why. The usage log keeps the same with the app, the status, the time and the size of
+the body each way, in a table of its own. Neither keeps the query, a header or a body.
+
 ## `GET /health`
 
 Answers `{"status":"ok"}` with status 200, without a key. It says that the server runs. It does not
@@ -870,7 +927,8 @@ Every error has the shape of OpenAI's, except for a
 ```
 
 Decide by `code`: it is stable. `message` is for people and may change. `param` is the field at fault,
-or `null`. No error holds text from a provider.
+or `null`. No error holds text from a provider, except an answer of a
+[provider's own API](#passthroughprovider), which is passed on as it is.
 
 The log of the gateway has a line for each attempt, with its code and the status the provider answered
 with. When the gateway itself refused to send the request, for a text that needs too many pieces for
@@ -904,6 +962,7 @@ ran when the language chose another. A `language` without the form of a code is 
 | `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live transcription](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
 | `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live transcriptions are open | Try again when one has ended, or raise `max_sessions` |
 | `session_expired` | 408 | `invalid_request_error` | A live transcription reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
+| `passthrough_not_allowed` | 403 | `permission_error` | The gateway key may not call a [provider's own API](#passthroughprovider) | Use a key of `[server.auth]`, or one that may |
 
 The admin API of the web page has codes of its own, listed under [The admin API](#the-admin-api).
 
@@ -940,5 +999,6 @@ This was checked with version 3.69.1 of the SDK.
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.
-- **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`.
+- **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`. What a
+  provider has of them is reached at its [own API](#passthroughprovider).
 - **Calls from a web page of another origin.** The gateway sends no CORS headers.

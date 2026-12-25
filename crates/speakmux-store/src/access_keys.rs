@@ -27,6 +27,19 @@ pub struct AccessKey {
     pub last_used_at: Option<u64>,
     /// Whether a request may use it.
     pub on: bool,
+    /// Whether a request with it may call a provider's own API.
+    pub pass_through: bool,
+}
+
+/// What a request's key is checked against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyHash {
+    /// The number of the access key.
+    pub id: i64,
+    /// Its SHA-256.
+    pub hash: [u8; ACCESS_KEY_HASH_BYTES],
+    /// Whether a request with it may call a provider's own API.
+    pub pass_through: bool,
 }
 
 /// A key to keep.
@@ -56,7 +69,7 @@ pub enum KeyChange {
 }
 
 /// The columns of a key, in the order [`access_key`] reads them.
-const COLUMNS: &str = "id, name, last_four, created_at, last_used_at, enabled";
+const COLUMNS: &str = "id, name, last_four, created_at, last_used_at, enabled, pass_through";
 
 impl Store {
     /// Keeps `key`, on, unless another key has its name or the store
@@ -107,25 +120,30 @@ impl Store {
         Ok(keys.collect::<Result<_, _>>()?)
     }
 
-    /// The number and hash of every access key that is on.
+    /// The hash of every access key that is on, and what it may do.
     ///
     /// # Errors
     ///
     /// Returns [`StoreError::Sqlite`] when the statement fails.
-    pub fn access_key_hashes(&self) -> Result<Vec<(i64, [u8; ACCESS_KEY_HASH_BYTES])>, StoreError> {
+    pub fn access_key_hashes(&self) -> Result<Vec<KeyHash>, StoreError> {
         let connection = self.connection();
-        let mut statement =
-            connection.prepare("SELECT id, hash FROM access_keys WHERE enabled = 1 ORDER BY id")?;
+        let mut statement = connection.prepare(
+            "SELECT id, hash, pass_through FROM access_keys WHERE enabled = 1 ORDER BY id",
+        )?;
         let rows = statement.query_map([], |row| {
             let hash: Vec<u8> = row.get(1)?;
-            Ok((row.get(0)?, hash))
+            Ok((row.get(0)?, hash, row.get::<_, i64>(2)? == 1))
         })?;
         let mut found = Vec::new();
         for row in rows {
-            let (id, hash) = row?;
+            let (id, hash, pass_through) = row?;
             // The table holds hashes of 32 bytes only.
             if let Ok(hash) = <[u8; ACCESS_KEY_HASH_BYTES]>::try_from(hash) {
-                found.push((id, hash));
+                found.push(KeyHash {
+                    id,
+                    hash,
+                    pass_through,
+                });
             }
         }
         Ok(found)
@@ -167,6 +185,26 @@ impl Store {
         one(&connection, id)
     }
 
+    /// Says whether a request with the key numbered `id` may call a
+    /// provider's own API, and gives the key as it is now, or `None` when
+    /// there is none.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError::Sqlite`] when a statement fails.
+    pub fn let_access_key_pass(
+        &self,
+        id: i64,
+        pass_through: bool,
+    ) -> Result<Option<AccessKey>, StoreError> {
+        let connection = self.connection();
+        connection.execute(
+            "UPDATE access_keys SET pass_through = ?2 WHERE id = ?1",
+            params![id, i64::from(pass_through)],
+        )?;
+        one(&connection, id)
+    }
+
     /// Deletes the key numbered `id`, and gives whether there was one. The
     /// requests it made keep the name it had.
     ///
@@ -189,6 +227,10 @@ impl Store {
         };
         transaction.execute(
             "UPDATE requests SET app = ?2 WHERE app_key = ?1",
+            params![id, name],
+        )?;
+        transaction.execute(
+            "UPDATE passed_calls SET app = ?2 WHERE app_key = ?1",
             params![id, name],
         )?;
         transaction.execute("DELETE FROM access_keys WHERE id = ?1", params![id])?;
@@ -252,5 +294,6 @@ fn access_key(row: &Row<'_>) -> rusqlite::Result<AccessKey> {
         created_at: whole(row.get(3)?),
         last_used_at: row.get::<_, Option<i64>>(4)?.map(whole),
         on: row.get::<_, i64>(5)? == 1,
+        pass_through: row.get::<_, i64>(6)? == 1,
     })
 }

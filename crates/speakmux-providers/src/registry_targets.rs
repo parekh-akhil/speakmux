@@ -1,14 +1,19 @@
 //! Every provider a configuration asks for.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use speakmux_core::config::{Config, ProviderEntry, SecretRef, SecretSource, Strategy};
+use speakmux_core::config::{
+    Config, Passthrough, ProviderEntry, SecretRef, SecretSource, Strategy,
+};
 use speakmux_core::outbound::{Clients, OutboundError};
 use speakmux_core::routing::chain::{Provider, Providers};
 use speakmux_core::speech::ProviderContext;
 
+use crate::pass_through::PassThrough;
+
 use super::models::known;
-use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
+use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors, native};
 
 /// The built providers of a configuration: for each provider entry, one
 /// [`Built`] per credential, in the order the entry lists its credentials.
@@ -21,6 +26,7 @@ use super::{Built, Ready, RegistryError, RegistryErrorKind, RegistryErrors};
 pub struct Targets {
     entries: BTreeMap<String, Entry>,
     clients: Clients,
+    passing: BTreeMap<String, Arc<PassThrough>>,
 }
 
 /// The providers of one entry, the order the entry wants among them and
@@ -45,6 +51,13 @@ impl Targets {
     #[must_use]
     pub fn clients(&self) -> &Clients {
         &self.clients
+    }
+
+    /// The provider's own API for each entry that has pass-through on, by the
+    /// name of the entry.
+    #[must_use]
+    pub fn passing(&self) -> &BTreeMap<String, Arc<PassThrough>> {
+        &self.passing
     }
 
     /// Every entry with its providers, in the order of the entry names.
@@ -124,11 +137,61 @@ pub fn targets(config: &Config, env: &dyn SecretSource) -> Result<Targets, Regis
             (name.clone(), entry)
         })
         .collect();
+    let passing = config
+        .providers
+        .iter()
+        .filter(|(_, entry)| entry.passthrough != Passthrough::Off)
+        .filter_map(|(name, entry)| {
+            let found = passing(config, name, entry, env, &clients)
+                .map_err(|error| errors.push(error.about(name)))
+                .ok()??;
+            Some((name.clone(), Arc::new(found)))
+        })
+        .collect();
     if errors.is_empty() {
-        Ok(Targets { entries, clients })
+        Ok(Targets {
+            entries,
+            clients,
+            passing,
+        })
     } else {
         Err(RegistryErrors::new(errors))
     }
+}
+
+/// The provider's own API as the entry `name` reaches it, with every key of
+/// the entry that is set; one that is not is reported with the providers.
+fn passing(
+    config: &Config,
+    name: &str,
+    entry: &ProviderEntry,
+    env: &dyn SecretSource,
+    clients: &Clients,
+) -> Result<Option<PassThrough>, RegistryError> {
+    let Some(native) = native(&entry.kind) else {
+        return Ok(None);
+    };
+    let keys = entry
+        .credentials
+        .iter()
+        .filter_map(|key| {
+            let client = clients.get_passing(config.route_of(name, key))?;
+            Some((client.clone(), key.resolve(env).ok()?))
+        })
+        .collect();
+    PassThrough::new(
+        native,
+        entry.base_url.as_ref(),
+        entry.passthrough,
+        entry.strategy,
+        keys,
+    )
+    .map_err(|error| {
+        RegistryError::new(
+            RegistryErrorKind::Adapter,
+            format!("pass-through could not be set up: {error}"),
+        )
+    })
 }
 
 /// A client that could not be built, as an error of the registry.

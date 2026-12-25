@@ -24,9 +24,25 @@ use reqwest::{Response, StatusCode};
 use speakmux_core::speech::{KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
 
+use crate::pass_through::{Endpoint, KeyHeader, Native};
 use crate::upstream;
 
 pub use options::{Capability, VendorOptions};
+
+/// What an app reaches of a server of this format at `/passthrough/`: the paths
+/// below its `base_url`, so that nothing else on that server can be called.
+pub(crate) const NATIVE: Native = Native {
+    base_url: None,
+    below: "",
+    key: KeyHeader::Bearer,
+    endpoints: &[
+        Endpoint::get("/models"),
+        Endpoint::get("/models/{id}"),
+        Endpoint::post("/audio/transcriptions"),
+        Endpoint::post("/audio/translations"),
+        Endpoint::post("/audio/speech"),
+    ],
+};
 
 /// A speech-to-text and text-to-speech provider that speaks the OpenAI audio
 /// format.

@@ -35,10 +35,23 @@ use reqwest::header::HeaderName;
 use speakmux_core::speech::{ErrorKind, KeyCheck, ProviderContext, ProviderError};
 use url::Url;
 
+use crate::pass_through::{Endpoint, KeyHeader, Native};
 use crate::upstream;
 
 /// The base URL of Gnani's Vachana API.
 pub const BASE_URL: &str = "https://api.vachana.ai";
+
+/// What an app reaches of it at `/passthrough/`. It lists no models.
+pub(crate) const NATIVE: Native = Native {
+    base_url: Some(BASE_URL),
+    below: "",
+    key: KeyHeader::Gnani,
+    endpoints: &[
+        Endpoint::post("/stt/v3"),
+        Endpoint::post("/api/v1/tts/inference"),
+        Endpoint::post("/api/v1/tts/sse"),
+    ],
+};
 
 /// The header that carries the key.
 const KEY_HEADER: HeaderName = HeaderName::from_static("x-api-key-id");
