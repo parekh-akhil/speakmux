@@ -70,13 +70,24 @@ pub(super) struct Pieces<'a, P, T> {
 /// A speech-to-text request.
 pub(super) struct Transcribe(pub(super) SttRequest);
 
+impl Transcribe {
+    /// Checks the request against what `target` accepts.
+    pub(super) fn check(
+        &self,
+        target: &Written<Arc<dyn SttProvider>>,
+        settings: &GatewaySettings,
+    ) -> Result<(), ProviderError> {
+        check_stt(&target.limits, &self.0, &settings.language)
+    }
+}
+
 impl Request<Arc<dyn SttProvider>, Transcript> for Transcribe {
     fn for_target<'r>(
         &'r self,
         target: &Written<Arc<dyn SttProvider>>,
         settings: &'r GatewaySettings,
     ) -> Result<Ready<'r, Arc<dyn SttProvider>, Transcript>, ProviderError> {
-        check_stt(&target.limits, &self.0, &settings.language)?;
+        self.check(target, settings)?;
         Ok(Arc::new(Clip(&self.0)))
     }
 }

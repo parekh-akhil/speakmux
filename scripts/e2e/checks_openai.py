@@ -4,7 +4,10 @@ Run them with `python scripts/e2e/openai_sdk.py --provider openai`. Each check
 is one request to the gateway; README.md says how many reach OpenAI.
 """
 
+import time
+
 TRANSCRIBE = "openai/gpt-transcribe"
+LIVE = "openai/gpt-live-transcribe"
 PROMPT = "Priya Deshmukh, Ahmedabad"
 
 
@@ -14,9 +17,9 @@ def checks(sdk):
 
     def lists(client):
         ids = {model.id for model in client.models.list()}
-        require({"listen", TRANSCRIBE} <= ids, "a model is missing")
-        speech = [model for model in ids if model.startswith("openai/") and model != TRANSCRIBE]
-        require(not speech, "a model other than gpt-transcribe is listed")
+        require({"listen", TRANSCRIBE, LIVE} <= ids, "a model is missing")
+        others = {model for model in ids if model.startswith("openai/")} - {TRANSCRIBE, LIVE}
+        require(not others, "a model that is not for transcription is listed")
         return f"{len(ids)} models"
 
     def hinted(clip, language, letters, first, last):
@@ -73,4 +76,38 @@ def checks(sdk):
         ("fallback after a rejected key", fallback),
         ("segments", refused(bad_request, "unsupported_capability", segments)),
         ("word timings", refused(bad_request, "unsupported_capability", words)),
+    ]
+
+
+def streamed(sdk):
+    """The checks of a clip's text as events, `--stream` for this provider."""
+    require = sdk.require
+
+    def events(clip, language, first_letter, last_letter):
+        def check(client):
+            began = time.monotonic()
+            first, text, done = None, "", None
+            with open(sdk.AUDIO / clip, "rb") as audio:
+                answer = client.audio.transcriptions.create(
+                    model=TRANSCRIBE, file=audio, language=language, stream=True
+                )
+                for event in answer:
+                    require(done is None, "an event came after transcript.text.done")
+                    if event.type == "transcript.text.delta":
+                        first = first or time.monotonic() - began
+                        text += event.delta
+                    elif event.type == "transcript.text.done":
+                        done = event.text
+            require(done, "the transcript has no end")
+            require(text.strip() == done.strip(), "the pieces are not the whole text")
+            require(sdk.has_letters(done, first_letter, last_letter), "other letters came")
+            last = time.monotonic() - began
+            return f"first words after {first:.2f} s, all after {last:.2f} s"
+
+        return check
+
+    return [
+        ("English as events", events("en-weather.wav", "en", "a", "z")),
+        ("longer English as events", events("en-long.wav", "en", "a", "z")),
+        ("Hindi as events", events("hi-weather.wav", "hi", "\u0900", "\u097f")),
     ]

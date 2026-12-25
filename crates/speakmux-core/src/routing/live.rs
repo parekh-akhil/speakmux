@@ -83,6 +83,7 @@ impl Chain {
         });
         let LiveSession {
             sample_rate,
+            finds_pauses,
             input,
             events,
         } = routed.value;
@@ -90,6 +91,7 @@ impl Chain {
             input,
             resampler: Resampler::new(rate, sample_rate),
             rate,
+            finds_pauses,
             bytes: 0,
             watch: Arc::clone(&watch),
         };
@@ -181,6 +183,7 @@ pub struct Hearing {
     resampler: Option<Resampler>,
     /// The rate of the client's audio, in Hz.
     rate: u32,
+    finds_pauses: bool,
     /// The client's audio so far.
     bytes: u64,
     watch: Arc<Watch>,
@@ -197,6 +200,13 @@ impl fmt::Debug for Hearing {
 }
 
 impl Hearing {
+    /// Whether the provider ends phrases at pauses, as
+    /// [`LiveSession::finds_pauses`] says.
+    #[must_use]
+    pub fn finds_pauses(&self) -> bool {
+        self.finds_pauses
+    }
+
     /// Sends `audio`, whole samples of mono PCM, signed 16-bit little-endian,
     /// at the rate of the request.
     ///

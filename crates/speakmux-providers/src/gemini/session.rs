@@ -86,6 +86,7 @@ impl Gemini {
         };
         Ok(LiveSession {
             sample_rate: rate,
+            finds_pauses: !committed,
             input: Box::new(Input {
                 sender,
                 tell,
@@ -131,8 +132,9 @@ fn setup(request: &LiveRequest, language: Option<&str>) -> Value {
         Ending::Committed => json!({ "disabled": true }),
         Ending::Detected {
             silence_ms: Some(silence),
+            ..
         } => json!({ "silenceDurationMs": silence }),
-        Ending::Detected { silence_ms: None } => json!({}),
+        Ending::Detected { .. } => json!({}),
     };
     json!({ "setup": {
         "model": format!("models/{}", request.model),

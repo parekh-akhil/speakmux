@@ -367,6 +367,9 @@ sound:
 - Of a text in pieces, the first piece is spoken before the answer starts, and each later one after it.
   A later piece that fails before its first sound is sent again by the usual retries.
 
+The text of a clip that an app asks for with `stream` ([api.md](api.md#the-text-as-it-is-found)) goes the
+same way, with its first words in place of the first sound.
+
 ## Live transcription
 
 A live transcription ([api.md](api.md#get-v1realtime)) goes through the chain like any other request

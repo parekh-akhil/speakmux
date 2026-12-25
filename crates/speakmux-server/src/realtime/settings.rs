@@ -83,8 +83,9 @@ impl Settings {
         })
     }
 
-    /// The settings as an event says them.
-    pub(super) fn shown(&self) -> Value {
+    /// The settings as an event says them; `finds_pauses` when the provider
+    /// ends phrases at pauses.
+    pub(super) fn shown(&self, finds_pauses: bool) -> Value {
         json!({
             "format": { "type": "audio/pcm", "rate": self.sample_rate },
             "transcription": {
@@ -94,7 +95,8 @@ impl Settings {
             },
             "turn_detection": match self.turns {
                 Turns::Committed => Value::Null,
-                Turns::Detected { silence_ms } => json!({
+                Turns::Detected { .. } if !finds_pauses => Value::Null,
+                Turns::Detected { silence_ms, .. } => json!({
                     "type": "server_vad",
                     "silence_duration_ms": silence_ms,
                 }),
@@ -184,13 +186,21 @@ fn rate(format: &Value) -> Result<u32, ApiError> {
 }
 
 /// Who ends a phrase: the client with an explicit `null`, and otherwise the
-/// provider after a silence.
+/// provider after a silence. When the client says nothing of it, a provider
+/// that finds no pauses may leave the ends to the client: OpenAI's own
+/// models without them do the same.
 fn turns(detection: Option<&Value>) -> Result<Turns, ApiError> {
     let detected = |silence| Turns::Detected {
         silence_ms: Some(silence),
+        optional: false,
     };
     let detection = match detection {
-        None => return Ok(detected(DEFAULT_SILENCE)),
+        None => {
+            return Ok(Turns::Detected {
+                silence_ms: Some(DEFAULT_SILENCE),
+                optional: true,
+            });
+        }
         Some(Value::Null) => return Ok(Turns::Committed),
         Some(detection) => detection,
     };
