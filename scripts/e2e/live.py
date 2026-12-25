@@ -33,11 +33,19 @@ MODELS = {
     "deepgram": "deepgram/nova-3",
     "gemini": "gemini/gemini-transcribe-live-1",
     "gnani": "gnani/prisma-v3.0",
+    "openai": "openai/gpt-live-transcribe",
 }
 # The chain whose first target has a key the provider rejects.
-CHAINS = {"deepgram": "listen", "gemini": "listen-live", "gnani": "listen"}
+CHAINS = {
+    "deepgram": "listen",
+    "gemini": "listen-live",
+    "gnani": "listen",
+    "openai": "listen-live",
+}
 # Gnani gives each phrase whole, with no words before.
-EARLY_WORDS = {"deepgram", "gemini"}
+EARLY_WORDS = {"deepgram", "gemini", "openai"}
+# OpenAI leaves the end of a phrase to the app.
+NO_PAUSES = {"openai"}
 DEVANAGARI = ("\u0900", "\u097f")
 GUJARATI = ("\u0a80", "\u0aff")
 PIECE_SECONDS = 0.1
@@ -305,10 +313,21 @@ def gujarati(gateway, provider):
 
 
 def a_pause(gateway, provider):
+    if provider in NO_PAUSES:
+        return no_pauses(gateway, provider)
     clips = ["en-weather.wav", "en-numbers.wav"]
     session = transcribe(gateway, MODELS[provider], clips, "en", phrases=2, pause=3)
     require("weather" in session.phrases[0].lower(), "the first phrase has other words")
     return session, "two phrases, ended by the silences"
+
+
+def no_pauses(gateway, provider):
+    line = Socket(*gateway)
+    line.send(settings(MODELS[provider], 16000, "en", {"type": "server_vad"}))
+    codes = [event["error"]["code"] for event in line.events() if event["type"] == "error"]
+    line.stream.close()
+    require(codes == ["unsupported_capability"], f"the errors are {codes}")
+    return None, "phrases that end at a pause are refused, without a call to the provider"
 
 
 def fallback(gateway, provider):

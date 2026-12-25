@@ -7,7 +7,7 @@ use tokio::time::Instant;
 
 use super::case::SttCase;
 use crate::speech::{
-    AudioFormat, LiveEvent, LiveRequest, LiveSession, SttProvider, Turns, wav_pcm,
+    AudioFormat, LiveEvent, LiveRequest, LiveSession, Resampler, SttProvider, Turns, wav_pcm,
 };
 
 /// The audio in one message, in milliseconds.
@@ -111,22 +111,24 @@ async fn listen(
         sample_rate: rate,
         turns: Turns::Detected {
             silence_ms: Some(500),
+            optional: true,
         },
     };
     let LiveSession {
         sample_rate,
         mut input,
         mut events,
+        ..
     } = match provider.live(request).await {
         Ok(session) => session,
         Err(error) => panic!("{capability}: no session was opened: {error}"),
     };
-    assert_eq!(
-        sample_rate, rate,
-        "{capability}: use a clip at a rate the provider takes"
-    );
+    let samples = match Resampler::new(rate, sample_rate) {
+        Some(mut resampler) => resampler.push(samples),
+        None => Bytes::copy_from_slice(samples),
+    };
     let began = Instant::now();
-    let piece = usize::try_from(rate / 1_000 * PIECE * 2).unwrap_or(usize::MAX);
+    let piece = usize::try_from(sample_rate / 1_000 * PIECE * 2).unwrap_or(usize::MAX);
     let speak = async {
         for audio in samples.chunks(piece) {
             input.audio(Bytes::copy_from_slice(audio)).await?;
@@ -159,7 +161,7 @@ async fn listen(
         hear.await
     };
     let limit = Duration::from_secs_f64(f64::from(
-        u32::try_from(samples.len() / 2).unwrap_or(u32::MAX) / rate,
+        u32::try_from(samples.len() / 2).unwrap_or(u32::MAX) / sample_rate,
     )) + LAST_WORDS;
     let both = async { tokio::try_join!(speak, hear) };
     match tokio::time::timeout(limit, both).await {

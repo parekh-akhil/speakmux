@@ -16,6 +16,7 @@ const LANGUAGE: &str = "language";
 const PROMPT: &str = "prompt";
 const RESPONSE_FORMAT: &str = "response_format";
 const TEMPERATURE: &str = "temperature";
+const STREAM: &str = "stream";
 /// The name of the granularities field, as the OpenAI clients send it.
 pub(super) const GRANULARITIES: &str = "timestamp_granularities[]";
 
@@ -32,6 +33,11 @@ const RESPONSE_FORMATS: &str = "`response_format` must be `json`, `text` or `ver
 const GRANULARITY_VALUES: &str = "`timestamp_granularities[]` must be `word` or `segment`";
 const GRANULARITY_FORMAT: &str =
     "`timestamp_granularities[]` needs `response_format` to be `verbose_json`";
+const STREAM_VALUES: &str = "`stream` must be `true` or `false`";
+const STREAM_FORMAT: &str = "`stream` gives events with the text alone, so it needs \
+                             `response_format` to be `json` or `text`";
+const NO_EVENTS: &str = "`stream` is not available: `[streaming]` is off on this gateway; leave \
+                         the field out for the whole answer";
 const UNKNOWN_FORMAT: &str = "the audio format could not be told from the `file` part's file \
                               name extension or its content type, or it is not one the \
                               gateway knows";
@@ -60,6 +66,8 @@ pub(super) struct Upload {
     pub(super) segments: bool,
     /// Whether the answer lists words: `word` was asked for.
     pub(super) words: bool,
+    /// Whether the client wants the text sent on while it is found.
+    pub(super) stream: bool,
 }
 
 impl fmt::Debug for Upload {
@@ -72,6 +80,7 @@ impl fmt::Debug for Upload {
             .field("format", &self.format)
             .field("segments", &self.segments)
             .field("words", &self.words)
+            .field("stream", &self.stream)
             .finish()
     }
 }
@@ -100,6 +109,7 @@ struct Parts {
     prompt: Option<String>,
     response_format: Option<String>,
     granularities: Vec<String>,
+    stream: Option<String>,
 }
 
 /// The `file` part.
@@ -109,7 +119,8 @@ struct File {
     bytes: Bytes,
 }
 
-/// Reads and checks the form of a transcription request.
+/// Reads and checks the form of a transcription request. While `streaming`
+/// is off, `stream` is refused.
 ///
 /// # Errors
 ///
@@ -122,10 +133,11 @@ struct File {
 /// `file` when the audio format cannot be told.
 pub(super) async fn read(
     multipart: Result<Multipart, MultipartRejection>,
+    streaming: bool,
 ) -> Result<Upload, ApiError> {
     let multipart = multipart.map_err(|_| ApiError::new(Code::InvalidRequest, NOT_MULTIPART))?;
     let parts = parts(multipart).await?;
-    checked(parts)
+    checked(parts, streaming)
 }
 
 /// Every part of the form the endpoint reads. Any other part is skipped.
@@ -141,6 +153,7 @@ async fn parts(mut multipart: Multipart) -> Result<Parts, ApiError> {
             LANGUAGE => once(&mut parts.language, field, LANGUAGE).await?,
             PROMPT => once(&mut parts.prompt, field, PROMPT).await?,
             RESPONSE_FORMAT => once(&mut parts.response_format, field, RESPONSE_FORMAT).await?,
+            STREAM => once(&mut parts.stream, field, STREAM).await?,
             GRANULARITIES | "timestamp_granularities" => {
                 parts.granularities.push(text(field, GRANULARITIES).await?);
             }
@@ -200,7 +213,7 @@ fn unreadable(error: MultipartError) -> ApiError {
 }
 
 /// The upload of `parts`, checked in the order of the fields.
-fn checked(parts: Parts) -> Result<Upload, ApiError> {
+fn checked(parts: Parts, streaming: bool) -> Result<Upload, ApiError> {
     let invalid = |message, param| ApiError::new(Code::InvalidRequest, message).with_param(param);
     let file = parts.file.ok_or_else(|| invalid(NO_FILE, FILE))?;
     if file.bytes.is_empty() {
@@ -225,6 +238,18 @@ fn checked(parts: Parts) -> Result<Upload, ApiError> {
     if !parts.granularities.is_empty() && format != ResponseFormat::VerboseJson {
         return Err(invalid(GRANULARITY_FORMAT, GRANULARITIES));
     }
+    let stream = match parts.stream.as_deref() {
+        None | Some("") => false,
+        Some(value) if value.eq_ignore_ascii_case("false") => false,
+        Some(value) if value.eq_ignore_ascii_case("true") => true,
+        Some(_) => return Err(invalid(STREAM_VALUES, STREAM)),
+    };
+    if stream && !streaming {
+        return Err(invalid(NO_EVENTS, STREAM));
+    }
+    if stream && format == ResponseFormat::VerboseJson {
+        return Err(invalid(STREAM_FORMAT, STREAM));
+    }
     let audio = AudioInput {
         format: audio_format(&file).ok_or_else(|| {
             ApiError::new(Code::UnsupportedFormat, UNKNOWN_FORMAT).with_param(FILE)
@@ -239,6 +264,7 @@ fn checked(parts: Parts) -> Result<Upload, ApiError> {
         format,
         segments,
         words,
+        stream,
     })
 }
 
@@ -277,6 +303,7 @@ mod tests {
             format,
             segments,
             words,
+            stream: false,
         }
     }
 

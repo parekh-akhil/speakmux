@@ -50,6 +50,9 @@ const PIECE: usize = 32 * 1_024;
 /// base64, 1 MiB.
 const HELD: usize = 24;
 
+/// The media type of server-sent events.
+pub(crate) const EVENTS: &str = "text/event-stream; charset=utf-8";
+
 const BROKE_OFF: &str = "the provider failed before the end of the speech, which is not complete";
 
 /// How a client wants speech sent on.
@@ -63,22 +66,36 @@ pub(crate) enum StreamForm {
 
 /// `X-Speakmux-Streamed` for `speech`.
 pub(crate) fn how(speech: &StreamedSpeech) -> &'static str {
-    if speech.as_made() {
-        "provider"
-    } else {
-        "pieces"
-    }
+    made(speech.as_made())
+}
+
+/// The same for an answer the provider sends `as_made`, or not.
+pub(crate) fn made(as_made: bool) -> &'static str {
+    if as_made { "provider" } else { "pieces" }
 }
 
 /// The answer that sends `speech` on in `form`, from now on.
 pub(crate) fn answer(speech: StreamedSpeech, form: StreamForm) -> Response {
-    let (sender, receiver) = mpsc::channel(HELD);
-    let (over, ending) = Ending::new();
     let content_type = match form {
         StreamForm::Audio => speech.format().mime(),
-        StreamForm::Events => "text/event-stream; charset=utf-8",
+        StreamForm::Events => EVENTS,
     };
+    let (sender, over, response) = begin(content_type);
     tokio::spawn(send(speech, form, sender, over));
+    response
+}
+
+/// An answer of `content_type` whose body is what goes to the sender, and
+/// where to say that it is over.
+pub(crate) fn begin(
+    content_type: &'static str,
+) -> (
+    mpsc::Sender<Result<Bytes, BrokeOff>>,
+    oneshot::Sender<Complete>,
+    Response,
+) {
+    let (sender, receiver) = mpsc::channel(HELD);
+    let (over, ending) = Ending::new();
     let mut response = Body::new(Sent {
         receiver,
         held_back: false,
@@ -88,20 +105,20 @@ pub(crate) fn answer(speech: StreamedSpeech, form: StreamForm) -> Response {
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response.extensions_mut().insert(ending);
-    response
+    (sender, over, response)
 }
 
-/// How a speech went, once it is over.
-struct Over {
-    how: &'static str,
-    end: End,
-    later: Vec<Attempt>,
-    seconds: Option<f64>,
-    tokens: Option<Tokens>,
-    provider_requests: Vec<String>,
+/// How a streamed answer went, once it is over.
+pub(crate) struct Over {
+    pub(crate) how: &'static str,
+    pub(crate) end: End,
+    pub(crate) later: Vec<Attempt>,
+    pub(crate) seconds: Option<f64>,
+    pub(crate) tokens: Option<Tokens>,
+    pub(crate) provider_requests: Vec<String>,
 }
 
-enum End {
+pub(crate) enum End {
     Complete,
     Broken,
     ClientLeft,
@@ -109,7 +126,7 @@ enum End {
 
 impl Over {
     /// Adds what is known now to `line`, that of the answer.
-    fn complete(self, line: &mut Line) {
+    pub(crate) fn complete(self, line: &mut Line) {
         line.streamed = Some(self.how);
         line.cut_short = match self.end {
             End::Complete => None,
@@ -168,7 +185,7 @@ async fn pieces(
             (Ok(None), StreamForm::Audio) => return End::Complete,
             (Ok(None), StreamForm::Events) => break (Ok(done(speech.tokens())), End::Complete),
             (Err(_), StreamForm::Audio) => break (Err(BrokeOff), End::Broken),
-            (Err(error), StreamForm::Events) => break (Ok(broken(&error)), End::Broken),
+            (Err(error), StreamForm::Events) => break (Ok(broken(&error, BROKE_OFF)), End::Broken),
         }
     };
     match sender.send(last).await {
@@ -197,7 +214,7 @@ async fn piece(
 }
 
 /// `object` as one event.
-fn event(object: &Value) -> Bytes {
+pub(crate) fn event(object: &Value) -> Bytes {
     Bytes::from(format!("data: {object}\n\n"))
 }
 
@@ -218,16 +235,16 @@ fn done(tokens: Option<Tokens>) -> Bytes {
     event(&json!({ "type": "speech.audio.done", "usage": usage }))
 }
 
-/// The event of a speech that `error` broke. It repeats nothing of the
-/// provider's.
-fn broken(error: &ProviderError) -> Bytes {
-    let error = ApiError::new(Code::of_kind(error.kind()), BROKE_OFF);
+/// The event of an answer that `error` broke, with `message`. It repeats
+/// nothing of the provider's.
+pub(crate) fn broken(error: &ProviderError, message: &'static str) -> Bytes {
+    let error = ApiError::new(Code::of_kind(error.kind()), message);
     event(&json!({ "type": "error", "error": error.object() }))
 }
 
 /// Ends a body without its end, which closes the connection.
 #[derive(Debug)]
-struct BrokeOff;
+pub(crate) struct BrokeOff;
 
 impl fmt::Display for BrokeOff {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

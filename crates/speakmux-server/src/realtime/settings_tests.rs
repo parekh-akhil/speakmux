@@ -33,7 +33,8 @@ fn a_model_alone_gets_the_defaults_of_openai() {
             prompt: None,
             sample_rate: 24_000,
             turns: Turns::Detected {
-                silence_ms: Some(500)
+                silence_ms: Some(500),
+                optional: true,
             },
         }
     );
@@ -62,7 +63,7 @@ fn every_setting_is_read_and_said_again() {
         Some("Priya Deshmukh, Ahmedabad, AC-42")
     );
     assert_eq!(settings.turns, Turns::Committed);
-    let shown = settings.shown();
+    let shown = settings.shown(true);
     assert_eq!(shown["format"]["rate"], 16_000);
     assert_eq!(shown["transcription"]["model"], "listen");
     assert_eq!(shown["turn_detection"], Value::Null);
@@ -101,7 +102,8 @@ fn a_silence_the_client_names_is_used() {
     assert_eq!(
         turns,
         Turns::Detected {
-            silence_ms: Some(800)
+            silence_ms: Some(800),
+            optional: false,
         }
     );
     for wrong in [json!(0), json!(10_001), json!(1.5), json!("500")] {
