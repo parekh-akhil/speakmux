@@ -40,6 +40,13 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo --locked xtask local-engine
+      # As in ci.yml: the restored cache holds the folder of the library
+      # without its files, and a record that it was unpacked.
+      - name: Unpack the speech library again
+        shell: bash
+        run: |
+          rm -rf target/sherpa-onnx-prebuilt
+          cargo clean --locked --release -p sherpa-onnx-sys
       - run: cargo build -p speakmux --release --locked --features local-speech
       - name: A model speaks and another writes it down
         shell: bash
