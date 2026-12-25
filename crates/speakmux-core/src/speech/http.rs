@@ -61,6 +61,20 @@ pub fn provider_client(builder: reqwest::ClientBuilder) -> Result<reqwest::Clien
     })))
 }
 
+/// Builds the client of calls that an app makes to a provider's own API
+/// through the gateway, from a builder the caller has configured. It follows
+/// no redirect at all: where such a call goes is the app's to say, and a
+/// redirect must not take a key along.
+///
+/// # Errors
+///
+/// As [`http_client_from`].
+pub fn pass_through_client(
+    builder: reqwest::ClientBuilder,
+) -> Result<reqwest::Client, ProviderError> {
+    http_client_from(builder.redirect(Policy::none()))
+}
+
 /// A server that redirects without end.
 #[derive(Debug, thiserror::Error)]
 #[error("too many redirects")]

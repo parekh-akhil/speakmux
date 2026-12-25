@@ -15,6 +15,7 @@ interface KeyShape {
   created_at: number;
   last_used_at: number | null;
   on: boolean;
+  pass_through: boolean;
 }
 
 function initialAccess() {
@@ -30,6 +31,7 @@ function initialAccess() {
         created_at: 1_766_000_000,
         last_used_at: 1_766_160_000,
         on: true,
+        pass_through: false,
       },
     ] as KeyShape[],
     next: 2,
@@ -72,6 +74,7 @@ export const accessHandlers = [
       created_at: 1_766_160_000,
       last_used_at: null,
       on: true,
+      pass_through: false,
     };
     access.keys.push(key);
     return HttpResponse.json({ key, secret: MADE_SECRET }, { status: 201 });
@@ -79,9 +82,14 @@ export const accessHandlers = [
   http.patch('*/admin/api/access-keys/:id', async ({ params, request }) => {
     const key = access.keys.find((found) => found.id === Number(params.id));
     if (!key) return refused(404, 'not_found', 'no access key has this number');
-    const change = (await request.json()) as { name?: string; on?: boolean };
+    const change = (await request.json()) as {
+      name?: string;
+      on?: boolean;
+      pass_through?: boolean;
+    };
     if (change.name !== undefined) key.name = change.name.trim();
     if (change.on !== undefined) key.on = change.on;
+    if (change.pass_through !== undefined) key.pass_through = change.pass_through;
     return HttpResponse.json(key);
   }),
   http.delete('*/admin/api/access-keys/:id', ({ params }) => {

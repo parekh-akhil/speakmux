@@ -188,6 +188,23 @@ pub struct UsageApp {
     pub sums: UsageSums,
 }
 
+/// The calls of one app to a provider's own API.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UsagePassed {
+    /// The service.
+    pub service: String,
+    /// The app's name, as in Activity; `null` for calls made without a key.
+    pub app: Option<String>,
+    /// How many calls.
+    pub calls: u64,
+    /// How many of them failed; a client that left is no failure.
+    pub failures: u64,
+    /// The size of what was sent, in bytes.
+    pub bytes_in: u64,
+    /// The size of what came back, in bytes.
+    pub bytes_out: u64,
+}
+
 /// The sums of one day.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct UsageDay {
@@ -222,6 +239,10 @@ pub struct Usage {
     pub by_model: Vec<UsageGroup>,
     /// By the app that made them, the most requests first.
     pub by_app: Vec<UsageApp>,
+    /// The calls apps made to a provider's own API, by service and app, the
+    /// most calls first. They are in no other sum, and what they cost is not
+    /// known.
+    pub passed: Vec<UsagePassed>,
     /// By day on the reader's clock, the earliest first; a day without
     /// requests is left out.
     pub by_day: Vec<UsageDay>,
@@ -409,8 +430,9 @@ pub(crate) async fn usage(
         return Err(AdminError::InvalidQuery("offset_minutes"));
     }
     let admin = admin_of(&state)?;
-    let sums = blocking(admin, move |store| {
-        store.usage(from, to, offset_minutes * 60)
+    let (sums, passed) = blocking(admin, move |store| {
+        let passed = store.passed_sums(from, to)?;
+        Ok((store.usage(from, to, offset_minutes * 60)?, passed))
     })
     .await?;
     let openai_billed = match state.openai_reader() {
@@ -434,6 +456,17 @@ pub(crate) async fn usage(
                 source: group.source,
                 app: group.app,
                 sums: sums_of(group.sums),
+            })
+            .collect(),
+        passed: passed
+            .into_iter()
+            .map(|sums| UsagePassed {
+                service: sums.service,
+                app: sums.app,
+                calls: sums.calls,
+                failures: sums.failures,
+                bytes_in: sums.bytes_in,
+                bytes_out: sums.bytes_out,
             })
             .collect(),
         by_day: sums

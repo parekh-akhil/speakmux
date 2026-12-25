@@ -553,6 +553,26 @@ enum ProviderCommand {
         #[command(flatten)]
         settings: Settings,
     },
+    /// Let apps reach the provider's own API, at `/passthrough/NAME/`
+    ///
+    /// For what speakmux has no option for: an app sends a request in the
+    /// provider's own form, with its gateway key, and gets the provider's own
+    /// answer. `speech` reaches the speech endpoints and the list of models.
+    /// `all` reaches every address with your key there, also those that change
+    /// or delete what your account holds. An app's key needs leave too:
+    /// `speakmux key passthrough`.
+    #[command(after_help = "Examples:\n  \
+        speakmux provider passthrough deepgram speech\n  \
+        speakmux provider passthrough deepgram off")]
+    Passthrough {
+        /// The provider, by its name
+        name: String,
+        /// What an app reaches
+        #[arg(value_parser = ["off", "speech", "all"])]
+        reach: String,
+        #[command(flatten)]
+        settings: Settings,
+    },
     /// Copy keys from environment variables into `secrets.toml`
     ///
     /// A gateway in the background does not have the variables of your
@@ -771,6 +791,22 @@ enum KeyCommand {
         #[command(flatten)]
         settings: Settings,
     },
+    /// Let an app call a provider's own API, or stop it
+    ///
+    /// It counts for each provider that has pass-through on: `speakmux
+    /// provider passthrough`. Such calls have no limit and no known cost here.
+    #[command(after_help = "Examples:\n  \
+        speakmux key passthrough my-app on\n  \
+        speakmux key passthrough my-app off")]
+    Passthrough {
+        /// The name of the app
+        name: String,
+        /// Whether it may
+        #[arg(value_parser = ["on", "off"])]
+        may: String,
+        #[command(flatten)]
+        settings: Settings,
+    },
     /// Remove the key of an app, which is then refused
     #[command(after_help = "Example:\n  \
         speakmux key remove my-app")]
@@ -873,6 +909,11 @@ impl ProviderCommand {
                 yes,
                 settings,
             } => settings.read(|path| provider::remove(path, &name, yes)),
+            Self::Passthrough {
+                name,
+                reach,
+                settings,
+            } => settings.read(|path| provider::passthrough(path, &name, &reach)),
             Self::ImportKeys { yes, settings } => {
                 settings.read(|path| provider::import_keys(path, yes))
             }
@@ -977,6 +1018,11 @@ fn main() -> ExitCode {
         Command::Key(KeyCommand::List { json, settings }) => {
             settings.read(|path| keys::list(path, json))
         }
+        Command::Key(KeyCommand::Passthrough {
+            name,
+            may,
+            settings,
+        }) => settings.read(|path| keys::passthrough(path, &name, may == "on")),
         Command::Key(KeyCommand::Remove {
             name,
             yes,

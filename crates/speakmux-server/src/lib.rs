@@ -90,6 +90,7 @@ mod live;
 pub mod log;
 mod model;
 pub mod models;
+mod pass_through;
 pub mod realtime;
 mod routed;
 mod start;

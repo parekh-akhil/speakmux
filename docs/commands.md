@@ -10,6 +10,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux provider add` | Adds a provider, or another key for one, and tests the key first |
 | `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
 | `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
+| `speakmux provider passthrough`, `speakmux key passthrough` | Whether apps reach a provider's own API, and which app may |
 | `speakmux proxy add`, `list`, `use`, `remove` | The proxies that calls to providers go through |
 | `speakmux model list`, `get`, `remove` | The speech models on this computer |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
@@ -122,6 +123,19 @@ settings file that you changed by hand and that the gateway does not use yet is 
 `speakmux restart` first.
 
 A command asks questions only in a terminal. In a script it names the missing option and ends.
+
+## `speakmux provider passthrough` and `speakmux key passthrough`
+
+```sh
+speakmux provider passthrough deepgram speech     # its speech endpoints
+speakmux provider passthrough deepgram all        # every address, with your key
+speakmux provider passthrough deepgram off
+speakmux key passthrough my-app on
+```
+
+An app reaches a provider's own API at `/passthrough/<provider>/` when both are on: the provider's, and its
+own key's. `provider list` and `key list` show them. [pass-through.md](pass-through.md) explains what each
+opens.
 
 ## `speakmux proxy`
 

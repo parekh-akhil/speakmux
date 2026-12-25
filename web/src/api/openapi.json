@@ -97,7 +97,7 @@
         "tags": [
           "access"
         ],
-        "summary": "Renames a key, turns it off or on, or both. A key turned off is refused\nfrom the next request on.",
+        "summary": "Renames a key, turns it off or on, or says whether it may call a\nprovider's own API, or more than one of these. It counts from the next\nrequest on.",
         "operationId": "edit",
         "parameters": [
           {
@@ -950,7 +950,8 @@
           "name",
           "last_four",
           "created_at",
-          "on"
+          "on",
+          "pass_through"
         ],
         "properties": {
           "created_at": {
@@ -984,6 +985,10 @@
           "on": {
             "type": "boolean",
             "description": "Whether a request may use it."
+          },
+          "pass_through": {
+            "type": "boolean",
+            "description": "Whether a request with it may call a provider's own API, where the\nservice has that on."
           }
         }
       },
@@ -2272,6 +2277,31 @@
           },
           {
             "type": "object",
+            "description": "What an app with leave reaches of the provider's own API at\n`/passthrough/<service>/`.",
+            "required": [
+              "service",
+              "passthrough",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "service_passthrough"
+                ]
+              },
+              "passthrough": {
+                "$ref": "#/components/schemas/Reach",
+                "description": "`off`, `speech` for its speech endpoints and list of models, or\n`all`."
+              },
+              "service": {
+                "type": "string",
+                "description": "The service."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Sets the rupees to a dollar that a price in rupees is converted at,\n`inr_per_usd` of `[usage]`, kept to two decimals; none removes it, so\nthe default applies. It must be above 0 and at most 10000.",
             "required": [
               "op"
@@ -2459,7 +2489,7 @@
       },
       "KeyEdit": {
         "type": "object",
-        "description": "A change of a key: its name, whether it is on, or both.",
+        "description": "A change of a key: its name, whether it is on, what it may call, or more\nthan one of these.",
         "properties": {
           "name": {
             "type": [
@@ -2474,6 +2504,13 @@
               "null"
             ],
             "description": "Whether a request may use it."
+          },
+          "pass_through": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether a request with it may call a provider's own API."
           }
         },
         "additionalProperties": false
@@ -3170,6 +3207,15 @@
           }
         }
       },
+      "Reach": {
+        "type": "string",
+        "description": "What an app reaches of a provider's own API.",
+        "enum": [
+          "off",
+          "speech",
+          "all"
+        ]
+      },
       "Route": {
         "type": "object",
         "description": "One route: a chain of the configuration.",
@@ -3335,7 +3381,8 @@
           "kind",
           "strategy",
           "keys",
-          "models"
+          "models",
+          "passthrough"
         ],
         "properties": {
           "base_url": {
@@ -3373,6 +3420,10 @@
           "name": {
             "type": "string",
             "description": "The name of the entry in the file."
+          },
+          "passthrough": {
+            "$ref": "#/components/schemas/Reach",
+            "description": "What an app with leave reaches of the provider's own API at\n`/passthrough/<name>/`."
           },
           "proxy": {
             "type": [
@@ -3718,6 +3769,7 @@
           "by_service",
           "by_model",
           "by_app",
+          "passed",
           "by_day",
           "dropped"
         ],
@@ -3786,6 +3838,13 @@
                 "type": "null"
               }
             ]
+          },
+          "passed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsagePassed"
+            },
+            "description": "The calls apps made to a provider's own API, by service and app, the\nmost calls first. They are in no other sum, and what they cost is not\nknown."
           },
           "prices_as_of": {
             "type": [
@@ -3888,6 +3947,54 @@
           "sums": {
             "$ref": "#/components/schemas/UsageSums",
             "description": "The sums."
+          }
+        }
+      },
+      "UsagePassed": {
+        "type": "object",
+        "description": "The calls of one app to a provider's own API.",
+        "required": [
+          "service",
+          "calls",
+          "failures",
+          "bytes_in",
+          "bytes_out"
+        ],
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app's name, as in Activity; `null` for calls made without a key."
+          },
+          "bytes_in": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The size of what was sent, in bytes.",
+            "minimum": 0
+          },
+          "bytes_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The size of what came back, in bytes.",
+            "minimum": 0
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many calls.",
+            "minimum": 0
+          },
+          "failures": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of them failed; a client that left is no failure.",
+            "minimum": 0
+          },
+          "service": {
+            "type": "string",
+            "description": "The service."
           }
         }
       },

@@ -5,11 +5,12 @@
 mod config_common;
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use config_common::{CHAIN_BODY, STEP, chain, errors, single};
 use speakmux_core::config::{
     ConfigErrorKind, MAX_SHOWN_NAME_LENGTH, SecretRef, SecretSource, TargetRef, is_entry_name,
-    is_shown_name, load,
+    is_shown_name, load, write_private,
 };
 
 /// A name shaped like a key: mixed case, so not an ordinary name.
@@ -392,4 +393,30 @@ fn is_set_says_whether_a_variable_has_a_value_without_giving_it() {
         // `is_set` and `resolve` agree on what counts as set.
         assert_eq!(reference.resolve(&env).is_ok(), expected, "{name}");
     }
+}
+
+/// Windows refuses to replace a file that another program has open.
+#[test]
+fn a_file_is_written_while_others_read_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("note.json");
+    write_private(&path, b"0").unwrap();
+    let done = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                while !done.load(Ordering::Relaxed) {
+                    let _ = std::fs::read(&path);
+                }
+            });
+        }
+        let written: Vec<_> = (1..=100)
+            .map(|number: u32| write_private(&path, number.to_string().as_bytes()))
+            .collect();
+        done.store(true, Ordering::Relaxed);
+        for result in written {
+            result.unwrap();
+        }
+    });
+    assert_eq!(std::fs::read(&path).unwrap(), b"100");
 }
