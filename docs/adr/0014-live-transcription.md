@@ -98,6 +98,18 @@ The phrase is then complete with the last utterance that was still open, or
 after 1.5 seconds without a word. When only the app ends phrases, the
 utterances in between are its settled words, not phrases of their own.
 
+### 10. A provider that finds no pauses
+
+OpenAI's `gpt-live-transcribe` leaves the end of a phrase to the client. A
+session that names `server_vad` relies on pauses, so that provider refuses it
+and a chain moves on. One that leaves `turn_detection` out is taken, as OpenAI
+does with this model, and `session.updated` says `null`, so that the client
+knows it must commit.
+
+Its early words are given as ones that may change, although OpenAI sends them as
+`delta`: its guide calls only the text at the end of a phrase final, and says
+nothing of whether the two can differ.
+
 ## Consequences
 
 - An app of OpenAI's Realtime transcription changes its address and key. One that

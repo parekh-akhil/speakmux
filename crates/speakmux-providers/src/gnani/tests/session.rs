@@ -22,6 +22,7 @@ fn request() -> LiveRequest {
         sample_rate: 24_000,
         turns: Turns::Detected {
             silence_ms: Some(500),
+            optional: false,
         },
     }
 }
@@ -91,6 +92,7 @@ async fn without_a_language_the_newer_model_finds_it_and_the_older_is_refused() 
         sample_rate: 8_000,
         turns: Turns::Detected {
             silence_ms: Some(9_000),
+            optional: false,
         },
         ..request()
     };

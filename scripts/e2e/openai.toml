@@ -25,3 +25,11 @@ deadline_ms = 30000
 
 [[chains.listen.steps]]
 targets = ["openai-rejected/gpt-transcribe", "openai/gpt-transcribe"]
+
+# For the checks of live.py.
+[chains.listen-live]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen-live.steps]]
+targets = ["openai-rejected/gpt-live-transcribe", "openai/gpt-live-transcribe"]

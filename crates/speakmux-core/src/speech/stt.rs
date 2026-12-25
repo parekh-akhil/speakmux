@@ -4,7 +4,7 @@ use async_trait::async_trait;
 
 use super::{
     AudioInput, BilledCost, ErrorKind, KeyCheck, LengthOnly, LiveRequest, LiveSession,
-    ProviderError, Refusal, Tokens,
+    ProviderError, Refusal, Tokens, TranscriptStream,
 };
 
 /// How much timing detail a transcription should carry.
@@ -131,6 +131,24 @@ pub trait SttProvider: Send + Sync {
     /// cannot be reached, answers too slowly, or returns a response the adapter
     /// cannot read. The error's kind says which.
     async fn transcribe(&self, request: SttRequest) -> Result<Transcript, ProviderError>;
+
+    /// Transcribes one clip and gives the text as it is found.
+    ///
+    /// The default is for a provider that cannot do that: it waits for the
+    /// whole answer of [`transcribe`](Self::transcribe) and gives its text at
+    /// once, with [`TranscriptStream::as_made`] `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] as [`transcribe`](Self::transcribe) does,
+    /// for everything the provider says before the first words. What goes
+    /// wrong later is an error of the [`TranscriptStream::source`].
+    async fn transcribe_stream(
+        &self,
+        request: SttRequest,
+    ) -> Result<TranscriptStream, ProviderError> {
+        self.transcribe(request).await.map(TranscriptStream::from)
+    }
 
     /// Opens a session that transcribes speech while it is spoken. The
     /// default refuses it, for a provider that takes finished clips only.

@@ -62,8 +62,9 @@ fn compare(one: Option<Known>, other: Option<Known>) -> Ordering {
 pub(super) enum Timing {
     /// To the end of the answer.
     Whole,
-    /// To the first sound of speech that is sent on as it is made.
-    FirstSound,
+    /// To the first sound of speech, or the first words of a transcript,
+    /// that is sent on as it is made.
+    First,
     /// To the open session of a live transcription.
     Opening,
 }
@@ -75,7 +76,7 @@ pub(super) enum Timing {
 #[derive(Debug)]
 pub(super) struct Selectors {
     whole: Selector,
-    first_sound: Selector,
+    first: Selector,
     opening: Selector,
 }
 
@@ -84,7 +85,7 @@ impl Selectors {
     pub(super) fn new(strategy: Strategy, latency: &LatencyConfig) -> Self {
         let whole = Selector::new(strategy, latency);
         Self {
-            first_sound: whole.beside(),
+            first: whole.beside(),
             opening: whole.beside(),
             whole,
         }
@@ -94,7 +95,7 @@ impl Selectors {
     pub(super) fn of(&self, timing: Timing) -> &Selector {
         match timing {
             Timing::Whole => &self.whole,
-            Timing::FirstSound => &self.first_sound,
+            Timing::First => &self.first,
             Timing::Opening => &self.opening,
         }
     }

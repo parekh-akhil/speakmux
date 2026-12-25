@@ -84,7 +84,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
-use axum::http::{StatusCode, header};
+use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use speakmux_core::config::ChainKind;
@@ -93,22 +93,19 @@ use speakmux_core::routing::stream::StreamedSpeech;
 use speakmux_core::routing::time::RandomJitter;
 use speakmux_core::routing::trace::{ChainError, Routed};
 use speakmux_core::speech::{Refusal, Speech, TtsField, TtsRequest, wav_duration};
-use speakmux_store::usage::CLIENT_CLOSED;
 
 use self::fields::Payload;
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
-use crate::log::{Arrival, Line, Routing};
+use crate::log::Arrival;
 use crate::routed::Route;
 use crate::streamed::StreamForm;
 use crate::usage::{Facts, note};
+use crate::waiting::Waiting;
 use crate::{headers, streamed};
 
 /// The path of the endpoint.
 pub const SPEECH: &str = "/v1/audio/speech";
-
-/// The status the log keeps for a client that left before it had an answer.
-const LEFT: u16 = 499;
 
 const VOICE_NOT_OFFERED: &str =
     "the voice is not offered by this model; `GET /v1/audio/voices` lists the voices";
@@ -223,47 +220,6 @@ fn streamed(
         latency,
     };
     route.answered(answer, &routed)
-}
-
-/// A request for streamed speech that has no answer yet. Dropped before it
-/// has one, because its client left, it writes the line and the row of the
-/// request.
-struct Waiting<'s> {
-    state: &'s AppState,
-    arrival: Arrival,
-    line: Option<Line>,
-}
-
-impl<'s> Waiting<'s> {
-    fn new(state: &'s AppState, arrival: Arrival, routing: Routing, facts: Facts) -> Self {
-        Self {
-            state,
-            arrival,
-            line: Some(Line {
-                status: StatusCode::from_u16(LEFT).unwrap_or_default(),
-                code: None,
-                routing: Some(routing),
-                facts: Some(facts),
-                streamed: None,
-                live: false,
-                first_ms: None,
-                cut_short: Some(CLIENT_CLOSED),
-            }),
-        }
-    }
-
-    /// The request has an answer: the log layer writes its line.
-    fn answered(mut self) {
-        self.line = None;
-    }
-}
-
-impl Drop for Waiting<'_> {
-    fn drop(&mut self) {
-        if let Some(line) = self.line.take() {
-            self.arrival.ended(self.state, &line);
-        }
-    }
 }
 
 /// The fields among `ignored`, those the speech was made without, that the

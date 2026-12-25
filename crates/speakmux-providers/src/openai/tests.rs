@@ -4,6 +4,9 @@
 //! the live tests share.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod session;
+mod streamed;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -18,6 +21,9 @@ use crate::openai_compatible::OpenAiCompatible;
 
 /// The one model, the one the live tests call.
 pub(super) const MODEL: &str = "gpt-transcribe";
+
+/// The model of live transcription.
+pub(super) const LIVE_MODEL: &str = "gpt-live-transcribe";
 
 /// The form field that carries the language: a list of one.
 const LANGUAGE_FIELD: &str = "languages[]";
@@ -63,6 +69,22 @@ fn case(name: &str, language: &str) -> SttCase {
 /// A short English question, for a plain transcription and an English hint.
 pub(super) fn short_case() -> SttCase {
     case("en-weather.wav", "en")
+}
+
+/// The short English question, for a live session.
+pub(super) fn spoken_case() -> SttCase {
+    SttCase {
+        model: LIVE_MODEL.to_owned(),
+        ..short_case()
+    }
+}
+
+/// The same question in Hindi, for a live session.
+pub(super) fn spoken_hindi_case() -> SttCase {
+    SttCase {
+        model: LIVE_MODEL.to_owned(),
+        ..hindi_case()
+    }
 }
 
 /// The same question in Hindi, for a hint that is not English and for the
@@ -258,10 +280,11 @@ async fn openai_errors_keep_their_kinds() {
 }
 
 #[tokio::test]
-async fn a_key_test_keeps_only_the_listed_model() {
+async fn a_key_test_keeps_only_the_listed_models() {
     let body = json!({ "object": "list", "data": [
         { "id": "gpt-5.5", "object": "model", "owned_by": "system" },
         { "id": "whisper-1", "object": "model", "owned_by": "openai-internal" },
+        { "id": "gpt-live-transcribe", "object": "model", "owned_by": "system" },
         { "id": "gpt-transcribe", "object": "model", "owned_by": "system" },
         { "id": "tts-1", "object": "model", "owned_by": "openai-internal" },
     ] });
@@ -274,7 +297,7 @@ async fn a_key_test_keeps_only_the_listed_model() {
     assert_eq!(seen.path, "/v1/models");
     let usable = crate::registry::usable_models("openai", &check.models.unwrap());
     let ids: Vec<&str> = usable.iter().map(|model| model.id.as_str()).collect();
-    assert_eq!(ids, vec![MODEL]);
+    assert_eq!(ids, vec![MODEL, LIVE_MODEL]);
 }
 
 #[test]
@@ -293,7 +316,7 @@ fn the_documented_quota_answer_is_a_quota_error_with_no_secret() {
     assert_eq!(super::scrub::fit_to_save(quota.clone()), Ok(quota));
 }
 
-/// The model has a price the gateway can estimate a cost from: in US
+/// Both models have a price the gateway can estimate a cost from: in US
 /// dollars per audio hour, with the page it was read from.
 #[test]
 fn cap_common_cost_estimate() {
@@ -301,7 +324,11 @@ fn cap_common_cost_estimate() {
     use speakmux_core::manifest::Kind;
 
     let manifest = crate::registry::manifest("openai").unwrap();
-    assert_eq!(manifest.models.len(), 1);
+    assert_eq!(manifest.models.len(), 2);
+    let live = manifest.models[1].live_price.as_ref().unwrap();
+    assert!(live.source.starts_with("https://"));
+    let hour = crate::registry::cost(live, Kind::Stt, Some(3_600.0), None).unwrap();
+    assert!((hour - 1.02).abs() < 1e-12);
     let price = crate::registry::price("openai", ChainKind::Stt, MODEL, crate::registry::PRICED_ON)
         .unwrap();
     assert!(price.source.starts_with("https://"));

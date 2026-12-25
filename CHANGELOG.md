@@ -14,14 +14,12 @@ restart.
 
 ### Added
 
-- Outbound proxies: `[proxies.<name>]` in `config.toml` describes an HTTP, HTTPS or SOCKS5 proxy, with a
-  password from the secrets file or a variable. `[network] proxy` sends every call to a provider through
-  it, and `proxy` and `key_proxies` of a provider entry choose another, or none, for the entry or one key.
-  A proxy that fails is named as the cause and is never gone around. `check-config` shows the proxies,
-  says when a proxy of the environment is used, as it always was, and warns of what a proxy can read. See
-  `docs/proxies.md`.
-- Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
-  pass-through is not built yet.
+- Live transcription with OpenAI's `gpt-live-transcribe`. Only the app ends its phrases, because the model
+  finds no pauses; a session that names `server_vad` is refused by it, so a chain moves on. It is
+  built from OpenAI's documentation and has not been tried with OpenAI itself yet.
+- `stream` of `POST /v1/audio/transcriptions`: OpenAI's events `transcript.text.delta` and
+  `transcript.text.done`. `gpt-transcribe` sends the words while it finds them; from the other providers
+  the whole text is one event. A request that already sent `stream=true`, which was ignored, now gets events.
 - Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
   OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
   said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
@@ -67,6 +65,14 @@ restart.
   command that is wrong or unfinished.
 - A second `serve` with the same settings file is refused, and says where the first one listens.
 - Decision record 0015: the commands and the running gateway. It is accepted.
+- Outbound proxies: `[proxies.<name>]` in `config.toml` describes an HTTP, HTTPS or SOCKS5 proxy, with a
+  password from the secrets file or a variable. `[network] proxy` sends every call to a provider through
+  it, and `proxy` and `key_proxies` of a provider entry choose another, or none, for the entry or one key.
+  A proxy that fails is named as the cause and is never gone around. `check-config` shows the proxies,
+  says when a proxy of the environment is used, as it always was, and warns of what a proxy can read. See
+  `docs/proxies.md`.
+- Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
+  pass-through is not built yet.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,
