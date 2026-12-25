@@ -164,7 +164,7 @@ pub struct LocalModelDownload {
     tag = "local",
     responses((status = 200, description = "The models", body = LocalModelList))
 )]
-pub(crate) async fn list(
+pub(crate) async fn list_models(
     State(state): State<AppState>,
 ) -> Result<Json<LocalModelList>, AdminError> {
     let admin = admin_of(&state)?;
@@ -200,7 +200,7 @@ pub(crate) async fn list(
         (status = 409, description = "`license` is not the licence of the model (`license_not_agreed`), or this speakmux has no speech on this computer (`no_local_speech`)"),
     )
 )]
-pub(crate) async fn download(
+pub(crate) async fn download_model(
     State(state): State<AppState>,
     Path(name): Path<String>,
     body: Result<Json<LocalModelDownload>, JsonRejection>,
@@ -234,7 +234,7 @@ pub(crate) async fn download(
         (status = 500, description = "A file could not be deleted (`model_files_failed`)"),
     )
 )]
-pub(crate) async fn remove(
+pub(crate) async fn remove_model(
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<StatusCode, AdminError> {
