@@ -15,6 +15,7 @@ HTTP/1.1, without TLS.
 | [`GET /v1/realtime`](#get-v1realtime) | Live transcription, over a WebSocket |
 | [`GET /v1/models`](#get-v1models) | The models a request may name |
 | [`GET /v1/audio/voices`](#get-v1audiovoices) | The voices of a text-to-speech model |
+| [`/passthrough/{provider}/...`](#passthroughprovider) | A provider's own API, with a gateway key in place of the provider's |
 | [`GET /health`](#get-health) | Whether the server runs |
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
@@ -593,6 +594,64 @@ voices = client.get(
 print([voice["id"] for voice in voices["data"]])
 ```
 
+## `/passthrough/{provider}/...`
+
+A provider's own API, for what the endpoints above do not have: an option of one provider, or an answer
+in its own shape. The gateway puts the provider's key in place of yours and sends the request on
+unchanged. `{provider}` is the name of the provider entry in the settings, and the rest is the path of
+the provider's own API, as its documentation writes it:
+
+```sh
+curl "http://127.0.0.1:8080/passthrough/deepgram/v1/listen?model=nova-3&smart_format=true" \
+  -H "Authorization: Bearer $SPEAKMUX_GATEWAY_KEY" \
+  -H "Content-Type: audio/wav" \
+  --data-binary @testdata/audio/en-weather.wav
+```
+
+It is off until it is turned on twice:
+
+1. For the provider, with [`passthrough`](configuration.md#providers-providersname). `"speech"` reaches the
+   endpoints of the table, and `"all"` every path of the provider's API.
+2. For the app's key, with **May use pass-through** under Access keys. Until then it gets 403
+   `passthrough_not_allowed`. A key of `[server.auth]` may use it wherever it is on.
+
+[pass-through.md](pass-through.md) has the steps and what to do when a call fails.
+
+| Kind | What `"speech"` reaches |
+| --- | --- |
+| `deepgram` | `POST /v1/listen`, `POST /v1/speak`, `GET /v1/models`, `GET /v1/models/{id}` |
+| `gemini` | `POST /v1beta/models/{id}:generateContent`, `POST /v1beta/models/{id}:streamGenerateContent`, `POST /v1beta/interactions`, `GET /v1beta/models`, `GET /v1beta/models/{id}`. Gemini makes text at the same addresses, so chat with its models is within reach too |
+| `gnani` | `POST /stt/v3`, `POST /api/v1/tts/inference`, `POST /api/v1/tts/sse` |
+| `groq` | Under `/openai/v1`: `POST /audio/transcriptions`, `POST /audio/translations`, `POST /audio/speech`, `GET /models`, `GET /models/{id}` |
+| `openai` | The same under `/v1` |
+| `openai_compatible` | The same after the entry's `base_url`: `/passthrough/{provider}/audio/speech` |
+
+**The request.** Send the gateway key in `Authorization`, after `Bearer` or `Token`, or where the
+provider's own library puts its key: `x-goog-api-key` or `X-API-Key-ID`. With `Authorization` there, it
+alone counts. The methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD`. The body is read whole
+first, up to `max_request_bytes`. The path, the query and the body go on as you wrote them. These stay
+behind: the gateway key, wherever a header repeats it, cookies, and headers that say where the request
+came from or belong to its connection. A query that carries a key gets 400 `invalid_request`, because it
+would be sent on.
+
+**The answer** is the provider's, with its status, also when that is an error, and arrives as the provider
+sends it. It must begin within `direct_deadline_ms`, and no pause may be longer than `idle_timeout_ms`. An
+answer that breaks off ends without its end, so a client's library reports it. Cookies and headers for
+browsers are taken out, and a browser runs nothing of an answer it opens. A redirect is not followed and
+not passed on: it gives 502 `provider_error`.
+
+**What it does not have:** no chain, no fallback, no retry, no cost, and no WebSocket: use
+[`/v1/realtime`](#get-v1realtime) for live transcription. An entry of several keys uses the first, or each
+in turn with `strategy = "round_robin"`. Its [proxy](proxies.md) counts here too.
+
+A path that the entry does not reach, an entry without pass-through and a name that is no entry all get 404
+`not_found`, and nothing is sent. So does a path with `..`, an empty part or an encoded slash.
+
+The line of the request in the log has the `provider` and the `endpoint`, such as `/v1/models/{id}`, never
+what stood in place of `{id}`, and `(other)` for a path only `"all"` reaches. When there was no answer to
+pass on, `failure` says why. The usage log keeps the same with the app, the status, the time and the size of
+the body each way, in a table of its own. Neither keeps the query, a header or a body.
+
 ## `GET /health`
 
 Answers `{"status":"ok"}` with status 200, without a key. It says that the server runs. It does not
@@ -730,9 +789,9 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/config/reload` | Applies the file as it is on disk, after a hand edit. |
 | `POST /admin/api/config/undo` | Goes back to the file before the last save or undo: `{"version"}`. 404 `no_backup` when there is none. |
 | `POST /admin/api/keys/test` | Tests a key with a call that costs nothing: `{"service", "key"}` for a key of a service, or `{"kind", "base_url", "key", "proxy"}` for one not saved yet, `proxy` being optional. The result is `works`, `rejected`, `unknown` or `not_offered`; a saved key's result is kept. A key that works comes with `models`, the models the service lists for it that the gateway can use (for `openai_compatible`, every model it lists), when the list could be read: Deepgram's are those of the key's projects, Gemini's are the same for every key (`per_key` is `false`). A saved key keeps its list in place of the last one. |
-| `GET /admin/api/access-keys` | The access keys of apps, each by its number, name and last four characters, with when it was made and last used and whether it is on; whether apps need a key (`required`) and may stop needing one (`may_turn_off`, only on a loopback address); and the keys of `[server.auth]` by reference. Never a key. |
-| `POST /admin/api/access-keys` | Makes a key for an app, on: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
-| `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or both: `{"name", "on"}`. A key turned off is refused from the next request on. 404 `not_found`. |
+| `GET /admin/api/access-keys` | The access keys of apps, each by its number, name and last four characters, with when it was made and last used, whether it is on and whether it may use pass-through; whether apps need a key (`required`) and may stop needing one (`may_turn_off`, only on a loopback address); and the keys of `[server.auth]` by reference. Never a key. |
+| `POST /admin/api/access-keys` | Makes a key for an app, on and without pass-through: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
+| `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or says whether it may call a [provider's own API](#passthroughprovider): any of `{"name", "on", "pass_through"}`. It counts from the next request on. 404 `not_found`. |
 | `DELETE /admin/api/access-keys/{id}` | Deletes a key: 204. Its requests keep the name it had. |
 | `GET /admin/api/local-models` | The speech models for this computer: the `folder`, the room left on its disk (`free_bytes`), whether this speakmux has the speech library (`built_in`), and each model with its `side`, `license` (`name`, `url`, `about`), `download_bytes`, `disk_bytes`, `memory_bytes` and `state`: `absent`, `waiting`, `downloading`, `unpacking`, `ready`, `broken` (a file is missing or was changed) or `failed`, with the reason as `problem`. `received_bytes` is how much of its download is here, also after one that broke off. |
 | `POST /admin/api/local-models/{name}/download` | Starts a download, which goes on by itself, or from where an earlier one stopped: `{"license"}`, the name of the model's licence, which its owner was shown and agreed to. 202; it does nothing when the model is there. 409 `license_not_agreed`, or `no_local_speech` in a build without the library; 404 `not_found`. |
@@ -740,7 +799,7 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `GET /admin/api/kinds` | The kinds of service the gateway can add, with their names, sides, whether they need a `base_url`, the models their manifest lists (`models`, each with its `side`) and whether a key test reads the key's own list (`lists_per_key`). |
 | `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `app` (the name of an app), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. Each request names its `app`. |
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
-| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). |
+| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). `passed` counts the calls to a provider's own API by service and app, which are in no other sum. |
 | `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
 | `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. `realtime` is the WebSocket of [`GET /v1/realtime`](#get-v1realtime) for a signed-in admin, from the gateway's own page only. Its `session.updated` adds `speakmux.cost`: `usd_per_hour`, the estimated price of an hour, and `price_as_of`, its date, when the price is known. |
 
@@ -797,6 +856,7 @@ changes, each an object with an `op`:
 | `remove_proxy` | `name` | Removes a proxy. Refused while anything names it, and the problem says what does |
 | `network_proxy` | `proxy` | Writes `proxy` of `[network]`: a proxy's name, `direct`, or `null` to go by the environment |
 | `service_proxy` | `service`, `proxy` | Writes `proxy` of a service, or removes it with `null` so that it goes by `[network]` |
+| `service_passthrough` | `service`, `passthrough` (`off`, `speech`, `all`) | Writes `passthrough` of a service; `off` removes it |
 | `key_proxy` | `service`, `key` (`env:NAME` or `secret:NAME`), `proxy` | Writes the key's proxy in `key_proxies`, or removes it with `null` so that it goes by its service |
 | `usage_rate` | `inr_per_usd` | Writes `inr_per_usd` in `[usage]`, kept to two decimals, or removes it with `null` so the default applies. It must be above 0 and at most 10000 |
 
@@ -874,7 +934,8 @@ Every error has the shape of OpenAI's, except for a
 ```
 
 Decide by `code`: it is stable. `message` is for people and may change. `param` is the field at fault,
-or `null`. No error holds text from a provider.
+or `null`. No error holds text from a provider, except an answer of a
+[provider's own API](#passthroughprovider), which is passed on as it is.
 
 The log of the gateway has a line for each attempt, with its code and the status the provider answered
 with. When the gateway itself refused to send the request, for a text that needs too many pieces for
@@ -908,6 +969,7 @@ ran when the language chose another. A `language` without the form of a code is 
 | `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live transcription](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
 | `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live transcriptions are open | Try again when one has ended, or raise `max_sessions` |
 | `session_expired` | 408 | `invalid_request_error` | A live transcription reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
+| `passthrough_not_allowed` | 403 | `permission_error` | The gateway key may not call a [provider's own API](#passthroughprovider) | Use a key of `[server.auth]`, or one that may |
 
 The admin API of the web page has codes of its own, listed under [The admin API](#the-admin-api).
 
@@ -944,5 +1006,6 @@ This was checked with version 3.69.1 of the SDK.
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.
-- **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`.
+- **Other endpoints of OpenAI**, such as translations, chat or files. They get 404 `not_found`. What a
+  provider has of them is reached at its [own API](#passthroughprovider).
 - **Calls from a web page of another origin.** The gateway sends no CORS headers.

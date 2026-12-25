@@ -10,8 +10,8 @@ use std::fmt;
 
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
 
-use super::SecretRef;
 use super::secret::ENV_PREFIX;
+use super::{Passthrough, SecretRef};
 
 #[path = "edit_proxies.rs"]
 mod proxies;
@@ -277,6 +277,13 @@ pub enum Change {
         /// The name of a proxy, or [`DIRECT`](super::DIRECT).
         proxy: Option<String>,
     },
+    /// Sets the `passthrough` of a service; [`Passthrough::Off`] removes it.
+    ServicePassthrough {
+        /// The service.
+        service: String,
+        /// What an app reaches of the provider's own API.
+        passthrough: Passthrough,
+    },
     /// Sets or, with `None`, removes `inr_per_usd` of `[usage]`, in
     /// hundredths of a rupee: `9237` writes `92.37`.
     UsageRate {
@@ -363,6 +370,7 @@ impl Change {
             Self::NetworkProxy { .. } => "network_proxy",
             Self::ServiceProxy { .. } => "service_proxy",
             Self::KeyProxy { .. } => "key_proxy",
+            Self::ServicePassthrough { .. } => "service_passthrough",
             Self::UsageRate { .. } => "usage_rate",
         }
     }
@@ -630,6 +638,10 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             key,
             proxy,
         } => proxies::key_proxy(document, service, key, proxy.as_deref()),
+        Change::ServicePassthrough {
+            service,
+            passthrough,
+        } => proxies::service_passthrough(document, service, *passthrough),
         Change::UsageRate { hundredths } => voices::usage_rate(document, *hundredths),
     }
 }

@@ -28,6 +28,7 @@ use speakmux_core::routing::trace::Attempt;
 use speakmux_core::speech::Tokens;
 use speakmux_providers::registry;
 use speakmux_store::Store;
+use speakmux_store::passed::PassedCall;
 use speakmux_store::usage::{self, Call, Entry, OK, Request};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -98,10 +99,18 @@ pub(crate) fn note(mut response: Response, facts: Facts) -> Response {
     response
 }
 
+/// A row on its way to the store.
+enum Row {
+    /// A speech request.
+    Speech(Box<Entry>),
+    /// A call to a provider's own API.
+    Passed(PassedCall),
+}
+
 /// The usage log of a running server.
 #[derive(Clone)]
 pub struct UsageLog {
-    sender: mpsc::Sender<Entry>,
+    sender: mpsc::Sender<Row>,
     dropped: Arc<AtomicU64>,
     serving: billing::Serving,
 }
@@ -141,7 +150,16 @@ impl UsageLog {
 
     /// Queues `entry` without waiting; a full queue drops it and counts it.
     pub(crate) fn send(&self, entry: Entry) {
-        if let Err(mpsc::error::TrySendError::Full(_)) = self.sender.try_send(entry) {
+        self.queue(Row::Speech(Box::new(entry)));
+    }
+
+    /// The same for a call to a provider's own API.
+    pub(crate) fn send_passed(&self, call: PassedCall) {
+        self.queue(Row::Passed(call));
+    }
+
+    fn queue(&self, row: Row) {
+        if let Err(mpsc::error::TrySendError::Full(_)) = self.sender.try_send(row) {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -155,7 +173,7 @@ impl UsageLog {
 }
 
 /// Writes the rows of `receiver` in batches until every sender is gone.
-async fn write(store: Arc<Store>, mut receiver: mpsc::Receiver<Entry>) {
+async fn write(store: Arc<Store>, mut receiver: mpsc::Receiver<Row>) {
     while let Some(first) = receiver.recv().await {
         let mut batch = vec![first];
         let until = Instant::now() + BATCH_WINDOW;
@@ -167,7 +185,18 @@ async fn write(store: Arc<Store>, mut receiver: mpsc::Receiver<Entry>) {
         }
         let store = Arc::clone(&store);
         let count = batch.len();
-        let written = tokio::task::spawn_blocking(move || store.record(&batch)).await;
+        let written = tokio::task::spawn_blocking(move || {
+            let (mut entries, mut calls) = (Vec::new(), Vec::new());
+            for row in batch {
+                match row {
+                    Row::Speech(entry) => entries.push(*entry),
+                    Row::Passed(call) => calls.push(call),
+                }
+            }
+            let kept = store.record(&entries);
+            store.record_passed(&calls).and(kept)
+        })
+        .await;
         match written {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {

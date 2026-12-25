@@ -64,6 +64,7 @@ fn a_provider_on_this_computer_needs_nothing_and_takes_no_key() {
         ("base_url", "\"http://127.0.0.1:1\""),
         ("credentials", "[\"env:KEY\"]"),
         ("strategy", "\"latency\""),
+        ("passthrough", "\"speech\""),
         ("proxy", "\"direct\""),
         ("key_proxies", "{ \"env:KEY\" = \"direct\" }"),
     ] {

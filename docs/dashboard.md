@@ -121,6 +121,10 @@ so its test says only whether the key works. A key is tested only when
 while it makes it is marked, once that is `done` or `partial` in [PROVIDERS.md](../PROVIDERS.md). **Choose models** turns the models a service
 serves on and off, each marked by whether its key can use it.
 
+**Pass-through** on a service lets apps reach the service's own API with a gateway key: nothing, its speech
+endpoints or everything. Each app's key then needs **May use pass-through** under Access keys. See
+[pass-through.md](pass-through.md).
+
 **Proxies**, below the services, is for a network that lets nothing out directly. Add a proxy with its
 address and, if it asks for them, a user name and a password, which are never shown again. Then choose what
 every service is called through. Once there is a proxy, **Choose a proxy** on a service gives it, or one of

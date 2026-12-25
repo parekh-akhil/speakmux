@@ -16,7 +16,9 @@ use speakmux_core::speech::{AudioFormat, AudioInput, ErrorKind, SttProvider, Stt
 use speakmux_core::testkit::{Recording, ReplayServer, SttCase, replay};
 use url::Url;
 
-use super::{BASE_URL, provider_at};
+use crate::pass_through_check::passes_through;
+
+use super::{BASE_URL, NATIVE, provider_at};
 use crate::openai_compatible::OpenAiCompatible;
 
 /// The one model, the one the live tests call.
@@ -336,4 +338,9 @@ fn cap_common_cost_estimate() {
     assert!((hour - 0.27).abs() < 1e-12);
     let minute = crate::registry::cost(price, Kind::Stt, Some(60.0), None).unwrap();
     assert!((minute - 0.0045).abs() < 1e-12);
+}
+
+#[tokio::test]
+async fn cap_common_passthrough() {
+    passes_through(NATIVE, "authorization", "Bearer zq-provider-key").await;
 }

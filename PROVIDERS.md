@@ -24,7 +24,7 @@
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ | 🟡 |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | 🟡 |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ | ➖ |
-| [This computer](https://github.com/k2-fsa/sherpa-onnx) | Free (On your computer) | ✅ | ✅ | 🟡 | ✅ | ✅ | ➖ | ➖ | ✅ | ✅ |
+| [This computer](https://github.com/k2-fsa/sherpa-onnx) | Free (On your computer) | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ✅ | ✅ |
 | [OpenAI](https://openai.com/api) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -32,12 +32,12 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Gnani Vachana](https://gnani.ai) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
+| [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
+| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
+| [Gnani Vachana](https://gnani.ai) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
+| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [This computer](https://github.com/k2-fsa/sherpa-onnx) | ✅ | ➖ | ➖ | ➖ | ➖ | ✅ | ➖ | ✅ | ✅ |
-| [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
@@ -71,7 +71,7 @@
 - deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. Live transcription has the streaming prices, that of the multilingual model when a session names no language. For a clip the multilingual price is not modelled: the gateway never asks for that model there, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice.
 - deepgram · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Deepgram with two keys is recorded.
 - deepgram · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
-- deepgram · common.passthrough: Built in the gateway, in a later milestone.
+- deepgram · common.passthrough: An app reaches the speech endpoints and the list of models with a gateway key once passthrough is on for the entry, checked at a local server. WebSockets are not passed through. Partial until a live run is reported.
 - deepgram · common.quota_detection: The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
 - deepgram · stt.live: A WebSocket at /v1/listen with linear16 audio at the client's rate: 8000, 16000, 24000 or 48000 Hz. A pause ends a phrase (endpointing, and utterance_end_ms over noise), or the client does with Finalize. A session that names no language asks for language=multi, Deepgram's model for ten languages. Passed the live test on nova-3 with the English and Gujarati clips, and the Hindi one without a language; the first session is replayed. Partial until the gateway run is reported.
 - deepgram · stt.live_partials: interim_results=true: the words so far come while the person speaks, then once more when they are settled. Checked with live.
@@ -81,7 +81,7 @@
 - gemini · common.cost_estimate: The gateway estimates the cost of each answered request from the tokens Google reports in the answer's usage, at the paid tier's prices below, and from 25 audio tokens a second when an answer has none; the web page shows it. The prices double on 2027-01-01, which the manifest lists as a price change. A free-tier key pays nothing, so its estimate is too high, and no estimate has been compared with an invoice.
 - gemini · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Google with two keys is recorded.
 - gemini · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
-- gemini · common.passthrough: Built in the gateway, in a later milestone.
+- gemini · common.passthrough: An app reaches the speech endpoints and the list of models with a gateway key once passthrough is on for the entry, checked at a local server. Gemini makes text at the same addresses, so chat with a model is within reach too. WebSockets are not passed through. Partial until a live run is reported.
 - gemini · common.quota_detection: The recorded check passes. Its recording is built from the error shape and the code rate_limit_exceeded of Google's errors page, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none.
 - gemini · stt.confidence: Google's documentation shows no confidence in the answer, so none is returned.
 - gemini · stt.language_detect: Gemini finds the language when none is sent, but its documentation shows no detected language in the answer, so none is returned.
@@ -97,7 +97,7 @@
 - gnani · common.cost_estimate: The gateway estimates the cost of each answered request from the rupee prices below, converted to dollars at inr_per_usd of [usage], and the web page shows it. Gnani's prices are before GST, and no estimate has been compared with an invoice.
 - gnani · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Gnani with two keys is recorded.
 - gnani · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
-- gnani · common.passthrough: Built in the gateway, in a later milestone.
+- gnani · common.passthrough: An app reaches the speech endpoints with a gateway key once passthrough is on for the entry, checked at a local server. WebSockets are not passed through. Partial until a live run is reported.
 - gnani · common.quota_detection: The recorded check passes. Its recording is built from Gnani's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time.
 - gnani · stt.confidence: Gnani returns no confidence, so none is returned.
 - gnani · stt.live: A WebSocket at /stt/v3/stream, for prisma-v3.0 and prisma-v2.5, with PCM at 8000 or 16000 Hz in messages of 1,024 bytes at about the speed of speech; audio at another rate is brought to 16000. A pause of 100 to 2,000 milliseconds ends a phrase, or the client does with commit. Passed the live test on prisma-v3.0 with the English clip, and the Hindi one without a language, and on prisma-v2.5 with the English and Gujarati clips; the first session is replayed. Partial until the gateway run is reported. Gnani ends a session after 15 minutes.
@@ -111,7 +111,7 @@
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Groq with two keys is recorded.
 - groq · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
-- groq · common.passthrough: Built in the gateway, in a later milestone.
+- groq · common.passthrough: An app reaches the speech endpoints and the list of models with a gateway key once passthrough is on for the entry, checked at a local server. WebSockets are not passed through. Partial until a live run is reported.
 - groq · common.quota_detection: The recorded check passes. Its recording is built from Groq's documented 429 answer and retry-after header, not captured: the live tests do not provoke a rate limit.
 - groq · common.recorded_tests: Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english.
 - groq · stt.confidence: Decided with the language retry, in a later milestone. Groq returns no transcript score; a verbose_json segment carries avg_logprob and no_speech_prob.
@@ -140,11 +140,10 @@
 - local · stt.word_timestamps: Not offered. A request for word timings is refused, and its route moves on.
 - local · tts.format_mp3: speakmux has no MP3 encoder. MP3 is refused before the model is started, and its route moves on.
 - local · tts.format_opus: speakmux has no Opus encoder. Opus is refused before the model is started, and its route moves on.
-- local · tts.speed: From 0.7 to 1.25. The makers name 0.7 to 2.0, but from 1.3 on short sentences lost words when they were read back. Another speed is refused before the model is started, and its route moves on.
 - openai · common.cost_estimate: The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice.
 - openai · common.multi_credential: Built in the gateway, in a later milestone.
 - openai · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
-- openai · common.passthrough: Built in the gateway, in a later milestone.
+- openai · common.passthrough: An app reaches the speech endpoints and the list of models with a gateway key once passthrough is on for the entry, checked at a local server. WebSockets are not passed through. Partial until a live run is reported.
 - openai · common.quota_detection: The recorded check passes. Its recording is built from the error shape of OpenAI's reference, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent.
 - openai · stt.confidence: gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned.
 - openai · stt.live: gpt-live-transcribe in a transcription session of OpenAI's Realtime API, a WebSocket at /v1/realtime?intent=transcription, with PCM at 24000 Hz; audio at another rate is brought to it. The model finds no pauses, so only the client ends a phrase: a session that asks for pauses by name is refused, and a chain moves on. Checked against a stand-in written from OpenAI's reference; no live run yet.

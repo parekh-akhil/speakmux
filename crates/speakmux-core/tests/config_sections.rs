@@ -141,7 +141,8 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::UnknownProxy => 36,
         ConfigErrorKind::UnknownCredential => 37,
         ConfigErrorKind::InvalidUsername => 38,
-        ConfigErrorKind::NotForLocal => 39,
+        ConfigErrorKind::UnknownPassthrough => 39,
+        ConfigErrorKind::NotForLocal => 40,
     }
 }
 

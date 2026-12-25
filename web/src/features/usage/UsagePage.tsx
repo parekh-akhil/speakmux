@@ -28,6 +28,7 @@ import { TableScroll } from '../../ui/TableScroll';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { ByApp } from './ByApp';
 import { OpenAiBills } from './OpenAiBills';
+import { PassedCalls } from './PassedCalls';
 import { RupeeRate } from './RupeeRate';
 import { LoadState } from '../shared/LoadState';
 
@@ -101,11 +102,17 @@ function Sums({ usage }: { usage: Usage }) {
   }
   if (total.requests === 0) {
     return (
-      <EmptyState icon={<ChartColumn className="size-8" />} title={<Trans>Nothing used yet</Trans>}>
-        <p>
-          <Trans>Once apps or this page send requests, their sums show up here.</Trans>
-        </p>
-      </EmptyState>
+      <>
+        <EmptyState
+          icon={<ChartColumn className="size-8" />}
+          title={<Trans>Nothing used yet</Trans>}
+        >
+          <p>
+            <Trans>Once apps or this page send requests, their sums show up here.</Trans>
+          </p>
+        </EmptyState>
+        <PassedCalls groups={usage.passed} />
+      </>
     );
   }
   const asOf = usage.prices_as_of ? day(usage.prices_as_of) : null;
@@ -154,6 +161,7 @@ function Sums({ usage }: { usage: Usage }) {
       <ByService groups={usage.by_service} total={total} />
       <ByModel groups={usage.by_model} />
       <ByApp groups={usage.by_app} />
+      <PassedCalls groups={usage.passed} />
       <ByDay usage={usage} />
     </>
   );

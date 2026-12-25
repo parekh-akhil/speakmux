@@ -67,6 +67,8 @@ pub enum Code {
     TooManySessions,
     /// A live transcription reached one of its time limits.
     SessionExpired,
+    /// The gateway key may not call a provider's own API.
+    PassthroughNotAllowed,
 }
 
 /// Whether a client should repeat the request: a header the OpenAI SDKs
@@ -220,12 +222,18 @@ fn table(code: Code) -> Row {
             "session_expired",
             "the live transcription reached a time limit of the gateway",
         ),
+        Code::PassthroughNotAllowed => row(
+            S::FORBIDDEN,
+            PERMISSION,
+            "passthrough_not_allowed",
+            "this gateway key may not call a provider's own API: pass-through is off for it",
+        ),
     }
 }
 
 impl Code {
     /// Every code, once each.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::InvalidApiKey,
         Self::ModelNotFound,
         Self::InvalidRequest,
@@ -246,6 +254,7 @@ impl Code {
         Self::ForbiddenOrigin,
         Self::TooManySessions,
         Self::SessionExpired,
+        Self::PassthroughNotAllowed,
     ];
 
     /// The code as it is written in the body.

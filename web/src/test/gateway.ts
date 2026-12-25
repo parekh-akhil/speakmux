@@ -75,6 +75,7 @@ function initialAdmin() {
           },
         ] as ServiceKeyShape[],
         proxy: null as string | null,
+        passthrough: 'off' as 'off' | 'speech' | 'all',
         strategy: 'ordered',
         models: [
           {
@@ -291,6 +292,7 @@ function initialAdmin() {
         },
       ] as unknown[],
       by_app: [] as unknown[],
+      passed: [] as unknown[],
       by_day: [
         {
           start: 1_766_082_600,
@@ -415,6 +417,7 @@ function make(change: Record<string, unknown>) {
           test: null,
         })),
         proxy: null,
+        passthrough: 'off',
         strategy: 'ordered',
         models: [],
       });
@@ -438,6 +441,10 @@ function make(change: Record<string, unknown>) {
           added_at: 1_766_160_000,
           test: null,
         });
+      break;
+    }
+    case 'service_passthrough': {
+      if (service) service.passthrough = change.passthrough as 'off' | 'speech' | 'all';
       break;
     }
     case 'remove_key': {

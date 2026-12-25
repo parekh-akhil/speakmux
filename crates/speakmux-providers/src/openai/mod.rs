@@ -27,9 +27,24 @@ use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
 use url::Url;
 
 use crate::openai_compatible::{Capability, OpenAiCompatible, VendorOptions};
+use crate::pass_through::{Endpoint, KeyHeader, Native};
 
 /// The base URL of OpenAI's API.
 pub const BASE_URL: &str = "https://api.openai.com/v1";
+
+/// What an app reaches of it at `/passthrough/`.
+pub(crate) const NATIVE: Native = Native {
+    base_url: Some(BASE_URL),
+    below: "/v1",
+    key: KeyHeader::Bearer,
+    endpoints: &[
+        Endpoint::get("/v1/models"),
+        Endpoint::get("/v1/models/{id}"),
+        Endpoint::post("/v1/audio/transcriptions"),
+        Endpoint::post("/v1/audio/translations"),
+        Endpoint::post("/v1/audio/speech"),
+    ],
+};
 
 /// Builds the provider that talks to OpenAI at [`BASE_URL`].
 ///

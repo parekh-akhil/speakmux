@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use speakmux_core::config::edit::{Change, apply};
-use speakmux_core::config::{SecretRef, load};
+use speakmux_core::config::{Passthrough, SecretRef, load};
 
 const FILE: &str = r#"# My gateway.
 [proxies.office]
@@ -191,4 +191,23 @@ fn a_proxy_or_a_key_that_is_not_there_is_refused() {
         refused(FILE, of_key("env:NOPE", Some("office"))),
         "service `groq` has no key `env:NOPE`"
     );
+}
+
+#[test]
+fn what_apps_reach_of_a_service_is_set_and_removed() {
+    let reach = |service: &str, passthrough| Change::ServicePassthrough {
+        service: service.into(),
+        passthrough,
+    };
+    let speech = edited(FILE, reach("groq", Passthrough::Speech));
+    assert!(
+        speech.contains("# two accounts\npassthrough = \"speech\"\n"),
+        "{speech}"
+    );
+    let noted = speech.replace("\"speech\"", "\"speech\" # for the radio");
+    let all = edited(&noted, reach("groq", Passthrough::All));
+    assert!(all.contains("passthrough = \"all\" # for the radio\n"));
+    assert_eq!(edited(&speech, reach("groq", Passthrough::Off)), FILE);
+    assert_eq!(edited(FILE, reach("groq", Passthrough::Off)), FILE);
+    assert!(refused(FILE, reach("deepgram", Passthrough::All)).contains("deepgram"));
 }

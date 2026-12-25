@@ -48,6 +48,7 @@ One table per provider entry. A chain refers to an entry by its name.
 | `tts_models` | None | As `stt_models` | The same for text to speech |
 | `proxy` | None | The name of a [`[proxies.<name>]`](#proxies) table, or `"direct"` | The proxy that calls for this entry go through, in place of the one of [`[network]`](#network). `"direct"` means none |
 | `key_proxies` | None | A table from keys of `credentials`, written as they are there, to what `proxy` allows | The proxy of single keys, in place of the entry's: `key_proxies = { "secret:DEEPGRAM_KEY_2" = "paris" }` |
+| `passthrough` | `"off"` | `"off"`, `"speech"`, `"all"` | What apps reach of the provider's own API at [`/passthrough/<entry>/`](api.md#passthroughprovider): nothing, its speech endpoints and list of models, or every address of it with your key, also those that change or delete what your account holds. `check-config` warns about `"all"` |
 | `display_name` | None | 1 to 60 characters in any script, not only spaces, without control or invisible characters (the zero-width joiner and non-joiner are allowed) | The name the web page shows for the entry. The file and requests keep using the entry's name |
 
 ```toml
@@ -108,7 +109,7 @@ offer only one of them; that shows as an error when a request is sent, not when 
 checked.
 
 A provider entry needs at least one credential. The one exception is the kind `local`, whose models run on
-this computer: it takes no `credentials`, `base_url`, `strategy`, `proxy` or `key_proxies`, and one that is
+this computer: it takes no `credentials`, `base_url`, `strategy`, `passthrough`, `proxy` or `key_proxies`, and one that is
 written is an error, because it would do nothing.
 
 ## Secrets

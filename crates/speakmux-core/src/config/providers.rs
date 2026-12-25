@@ -10,8 +10,8 @@ use super::local::{LOCAL_KIND, no_way_out};
 use super::names::{MAX_MODEL_LENGTH, display_name, entry_name, is_model};
 use super::proxies::{choice, key_proxies};
 use super::raw::RawProvider;
-use super::values::{DOUBLE_SHARE, no_duplicates, strategy};
-use super::{ChainKind, ConfigErrorKind, ProviderEntry, SecretRef};
+use super::values::{DOUBLE_SHARE, no_duplicates, quoted, strategy};
+use super::{ChainKind, ConfigErrorKind, Passthrough, ProviderEntry, SecretRef};
 
 /// Checks one provider entry, with `proxies` the names of the proxies the
 /// file has.
@@ -42,7 +42,26 @@ pub(super) fn provider(
         stt_models: models(raw, ChainKind::Stt, out),
         tts_models: models(raw, ChainKind::Tts, out),
         display_name: display_name(raw.display_name.as_ref(), out),
+        passthrough: passthrough(raw.passthrough.as_ref(), out),
     }
+}
+
+/// A `passthrough`; `off` when it is not written, or not one of the three.
+fn passthrough(raw: Option<&Spanned<String>>, out: &mut Findings) -> Passthrough {
+    let Some(raw) = raw else {
+        return Passthrough::Off;
+    };
+    Passthrough::of(raw.get_ref()).unwrap_or_else(|| {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::UnknownPassthrough,
+            format!(
+                "`passthrough` must be one of {}",
+                quoted(Passthrough::ALL_VALUES.map(Passthrough::name))
+            ),
+        );
+        Passthrough::Off
+    })
 }
 
 /// The models an entry lists for the side `kind`, when it writes the list:
