@@ -192,6 +192,8 @@ mod limited {
             stt.prompt,
             stt.verbose,
             stt.word_timestamps,
+            stt.live,
+            stt.live_partials,
             tts.format_wav,
             tts.format_mp3,
             tts.format_opus,

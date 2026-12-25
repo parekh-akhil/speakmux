@@ -135,6 +135,7 @@ pub(crate) async fn speech(
     let characters = u64::try_from(spoken.input.chars().count()).ok();
     let facts = |language: Option<String>, audio_seconds: Option<f64>| Facts {
         side: ChainKind::Tts,
+        live: false,
         audio_seconds,
         characters,
         language,
@@ -244,6 +245,8 @@ impl<'s> Waiting<'s> {
                 routing: Some(routing),
                 facts: Some(facts),
                 streamed: None,
+                live: false,
+                first_ms: None,
                 cut_short: Some(CLIENT_CLOSED),
             }),
         }

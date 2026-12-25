@@ -1,7 +1,7 @@
 # speakmux Stage 6d (Streaming) Implementation Plan
 
-Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 and 2 are built;
-live run A has passed for all three providers, but for its run through the gateway.
+Status: accepted, 2026-12-23. The owner took every suggested answer. Parts 1 to 6 are built;
+live runs A and B have passed for all three providers, but for their runs through the gateway.
 
 **Goal:** speakmux streams in both directions with the providers it already has. Speech reaches the
 client while it is still being made, and a live microphone or call is transcribed while the person
@@ -428,7 +428,10 @@ which comes in one piece at the end, is a whole answer.
 
 ### Part 3: Streamed speech on the page
 
-Speak plays as it arrives; Activity and the CSV show the new facts.
+Speak plays as it arrives; Activity and the CSV show the new facts. Services marks the models whose
+service sends speech while it makes it, by the `stream` line of its manifest, so none is marked until
+run A is recorded. When comparing services, and for a file type other than WAV, the page asks for
+whole answers.
 
 ### Part 4: The live endpoint, with Deepgram
 
@@ -437,9 +440,19 @@ can upgrade, the session counter and the stop signal; the origin check; the resa
 server of the test kit; live prices in manifests; Deepgram's `nova-3`. The largest part. If its pull
 request passes about 3,000 lines, it splits in two: the endpoint with a fake provider, then Deepgram.
 
+As built: the recording of a WebSocket (`<name>.frames.jsonl`), its replay and the conformance checks of
+`stt.live` move to Part 5, because only live run B gives something to record. Until then the tests of
+Deepgram's sessions run against a WebSocket server of the test kit, and `stt.live` stays `planned`.
+
 ### Part 5: Gemini and Gnani live
 
 `gemini-transcribe-live-1`, `prisma-v3.0` and `prisma-v2.5`; the check for a silent provider; run B.
+
+As built: run B is three clips of `testdata/audio` for each provider straight, and through the gateway
+`scripts/e2e/live.py`, a script of its own that needs no package, with a commit, a pause, no language, a
+sudden close and a fallback: about 55 seconds of audio a provider. Both speech-to-text models of Gemini
+are in its manifest, one marked as taking no clips and the other as taking no live audio, and the
+gateway refuses a mix-up before it calls Google.
 
 ### Part 6: Live on the Listen page
 

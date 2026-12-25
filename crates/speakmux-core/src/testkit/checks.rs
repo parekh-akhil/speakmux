@@ -12,6 +12,7 @@
 use std::collections::BTreeSet;
 
 use super::case::{SttCase, TtsCase};
+pub use super::checks_live::{stt_live, stt_live_partials, stt_live_spoken};
 use super::replay::{ReplayServer, Sent};
 use crate::speech::{
     AudioFormat, ErrorKind, ProviderError, Speech, SttDetail, SttProvider, SttRequest, Transcript,

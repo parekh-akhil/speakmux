@@ -120,6 +120,23 @@ pub fn price(kind: &str, side: ChainKind, model: &str, day: Date) -> Option<&'st
         .price_on(day)
 }
 
+/// The published price of a live transcription with `model` in the manifest
+/// of `kind` that is in force on `day`, in UTC, for a session that
+/// `names_language` or not ([`manifest::Model::live_price_on`]).
+#[must_use]
+pub fn live_price(
+    kind: &str,
+    model: &str,
+    day: Date,
+    names_language: bool,
+) -> Option<&'static Price> {
+    manifest(kind)?
+        .models
+        .iter()
+        .find(|listed| listed.kind == manifest::Kind::Stt && listed.id == model)?
+        .live_price_on(day, names_language)
+}
+
 /// Whether the adapter of `kind` gives each call an id and reads what the
 /// provider billed for it ([`SttProvider::billed_cost`](speakmux_core::speech::SttProvider::billed_cost)):
 /// `deepgram` only.

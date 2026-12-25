@@ -87,6 +87,9 @@ describe('The models each key can use', () => {
       side: 'stt',
       formats: [],
       segments: true,
+      clips: true,
+      live: false,
+      streams: false,
     });
     admin.routes[0]!.steps[0]!.targets = ['groq/whisper-large-v3'];
     const user = userEvent.setup();

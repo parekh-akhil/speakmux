@@ -21,6 +21,8 @@
 //! bills as an add-on. The speech tests alone are `deepgram::live::live_tts`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod sessions;
+
 use std::env;
 use std::ffi::OsStr;
 use std::fs;

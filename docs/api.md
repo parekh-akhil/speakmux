@@ -12,6 +12,7 @@ HTTP/1.1, without TLS.
 | --- | --- |
 | [`POST /v1/audio/transcriptions`](#post-v1audiotranscriptions) | Speech to text |
 | [`POST /v1/audio/speech`](#post-v1audiospeech) | Text to speech |
+| [`GET /v1/realtime`](#get-v1realtime) | Live transcription, over a WebSocket |
 | [`GET /v1/models`](#get-v1models) | The models a request may name |
 | [`GET /v1/audio/voices`](#get-v1audiovoices) | The voices of a text-to-speech model |
 | [`GET /health`](#get-health) | Whether the server runs |
@@ -343,6 +344,125 @@ with client.audio.speech.with_streaming_response.create(
         ...
 ```
 
+## `GET /v1/realtime`
+
+Live transcription. `GET /v1/realtime?intent=transcription` is a WebSocket: an app sends audio while someone speaks and gets
+the words back as they are said. The messages are those of a transcription session of OpenAI's Realtime
+API. `[streaming]` in
+[configuration.md](configuration.md#streaming) has the switch and the limits.
+
+The key goes in `Authorization`, as for any request. A browser cannot send that header with a WebSocket,
+and a page of another site is refused with 403 `forbidden_origin`, so an app on a web page needs a server
+of its own in between. An error before the socket opens is an ordinary error answer.
+
+Every message is the text of one JSON object with a `type`. The first one sets the session up:
+
+```json
+{
+  "type": "session.update",
+  "session": {
+    "type": "transcription",
+    "audio": {
+      "input": {
+        "format": { "type": "audio/pcm", "rate": 16000 },
+        "transcription": { "model": "deepgram/nova-3", "language": "en" },
+        "turn_detection": { "type": "server_vad", "silence_duration_ms": 500 }
+      }
+    }
+  }
+}
+```
+
+| Field of `session.audio.input` | Default | What it takes |
+| --- | --- | --- |
+| `transcription.model` | Required | A chain or a `provider/model`, as in any transcription |
+| `transcription.language` | None | A language code. `languages` with one entry means the same. Name it when you know it: a live session of Deepgram without one uses its model for ten languages, which costs more and has no Gujarati, and `prisma-v2.5` of Gnani needs one |
+| `transcription.prompt`, `transcription.keywords` | None | Words to expect; the list is added to the prompt, with commas |
+| `format.rate` | `24000` | `8000`, `16000`, `24000` or `48000`. The audio is `audio/pcm`: mono, signed 16 bits, little-endian |
+| `turn_detection` | `server_vad` with 500 ms | `server_vad` ends a phrase after `silence_duration_ms` of silence, from 1 to 10000. An explicit `null` leaves that to the app |
+
+A field that is not in the table is skipped. The settings of an open session cannot be changed.
+
+What an app sends after that:
+
+| `type` | What it does |
+| --- | --- |
+| `input_audio_buffer.append` | Sends `audio`, base64 of whole samples. A message may have 1 MiB; pieces of 20 to 250 milliseconds give the earliest words |
+| `input_audio_buffer.commit` | Ends the phrase now |
+
+What the gateway sends:
+
+| `type` | When, and what it holds |
+| --- | --- |
+| `session.created` | At once |
+| `session.updated` | A provider has opened its session. `speakmux` has the `provider`, `model`, `attempts` and `language`, as the headers of another answer do |
+| `input_audio_buffer.speech_started` | Someone began to speak, at `audio_start_ms`, from a provider that says so |
+| `speakmux.transcript.partial` | `transcript`: the words of the phrase that may still change. Each replaces the one before. This event is not OpenAI's. Gnani gives a phrase whole, so it has none |
+| `conversation.item.input_audio_transcription.delta` | `delta`: words that will not change. Put after each other they are the text of the phrase |
+| `input_audio_buffer.committed` | The phrase was ended, by the app or by a silence |
+| `conversation.item.input_audio_transcription.completed` | `transcript`: the whole phrase. `speakmux` has its `start` and `end` in seconds, its `language`, and its `words` with their times, where the provider gives them |
+| `error` | `error` is the object of [every other error](#errors), with the `event_id` of the message at fault |
+
+The events of one phrase share an `item_id`. An error about a message leaves the session open.
+
+- **Fallback** works until a provider has opened its session. Audio sent meanwhile is held, up to five
+  seconds of it. From then on the session stays with its provider, and a target without live sessions is
+  passed over. Live sessions are built for `nova-3` of Deepgram, `gemini-transcribe-live-1` of Gemini,
+  and `prisma-v3.0` and `prisma-v2.5` of Gnani. Their live tests passed on 2026-12-24;
+  `stt.live` in [PROVIDERS.md](../PROVIDERS.md) has their status.
+- **A silent provider.** When someone has been speaking and the provider answers nothing for
+  `idle_timeout_ms`, the session ends with an `error`.
+- **The end.** Close the socket when the speaker is done; to get the last words first, send
+  `input_audio_buffer.commit` and wait for `completed`. At `max_session_seconds`, or after
+  `client_idle_seconds` without audio, the gateway sends the last words, an `error` with the code
+  `session_expired`, and closes with 1000. It closes with 1001 when it stops, and with 1011 after an
+  `error` when no target could open a session or the provider failed part-way.
+- **Many at once.** At most `max_sessions` are open; one more gets 429 `too_many_sessions`.
+- `input_audio_buffer.clear` is refused, because the audio has already been passed on.
+
+With the Python package `websockets`, sending a WAV file of 16-bit mono audio at the speed of speech:
+
+```python
+import base64, json, os, threading, time, wave
+from websockets.sync.client import connect
+
+headers = {"Authorization": f"Bearer {os.environ['SPEAKMUX_GATEWAY_KEY']}"}
+with (
+    wave.open("testdata/audio/en-weather.wav") as clip,
+    connect(
+        "ws://127.0.0.1:8080/v1/realtime?intent=transcription",
+        additional_headers=headers,
+    ) as socket,
+):
+    rate = clip.getframerate()
+    socket.send(json.dumps({"type": "session.update", "session": {
+        "type": "transcription",
+        "audio": {"input": {
+            "format": {"type": "audio/pcm", "rate": rate},
+            "transcription": {"model": "deepgram/nova-3", "language": "en"},
+            "turn_detection": None,
+        }},
+    }}))
+
+    def speak():
+        while audio := clip.readframes(rate // 10):
+            sent = base64.b64encode(audio).decode()
+            socket.send(json.dumps({"type": "input_audio_buffer.append", "audio": sent}))
+            time.sleep(0.1)
+        socket.send(json.dumps({"type": "input_audio_buffer.commit"}))
+
+    threading.Thread(target=speak).start()
+    for message in socket:
+        event = json.loads(message)
+        if event["type"] == "speakmux.transcript.partial":
+            print("...", event["transcript"])
+        elif event["type"].endswith("transcription.completed"):
+            print(event["transcript"])
+            break
+        elif event["type"] == "error":
+            raise SystemExit(event["error"]["message"])
+```
+
 ## `GET /v1/models`
 
 Lists every chain, then every `provider/model`, each group in the order of its names:
@@ -586,7 +706,7 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
 | `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). |
 | `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
-| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. |
+| `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. `realtime` is the WebSocket of [`GET /v1/realtime`](#get-v1realtime) for a signed-in admin, from the gateway's own page only. Its `session.updated` adds `speakmux.cost`: `usd_per_hour`, the estimated price of an hour, and `price_as_of`, its date, when the price is known. |
 
 A value of a query that an endpoint does not take is refused with 400 `invalid_request`, and `param`
 names the field.
@@ -668,8 +788,10 @@ same. Each save, reload and undo logs one line with the kinds of change and the 
 ### The usage log
 
 With `[usage] enabled` (the default; see [`[usage]`](configuration.md#usage)), the gateway keeps a row
-for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and their two playground paths,
-once the request names a model. A request refused before that, such as one without a valid gateway
+for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and `/v1/realtime`, and their
+three playground paths, once the request names a model. A live transcription has one row, written when it is
+over, with `live`, all its audio seconds, and as `first_ms` the time from its first audio to its first
+words. A request refused before that, such as one without a valid gateway
 key, is not kept. A row holds the time, whether an app or the playground sent it, the model as named
 (or `(model not shown)` when it may be a key), the route, the service and model that answered, the
 outcome code and status, the time taken, the audio seconds or the characters, the language, the
@@ -747,6 +869,9 @@ ran when the language chose another. A `language` without the form of a code is 
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
 | `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
 | `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
+| `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live transcription](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
+| `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live transcriptions are open | Try again when one has ended, or raise `max_sessions` |
+| `session_expired` | 408 | `invalid_request_error` | A live transcription reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
 
 The admin API of the web page has codes of its own, listed under [The admin API](#the-admin-api).
 
@@ -779,9 +904,9 @@ This was checked with version 3.69.1 of the SDK.
 
 ## What is not supported
 
-- **Streaming of transcripts.** A transcript comes as one answer. There is no WebSocket and no
-  realtime API, and `stream` in a transcription request is ignored. Speech can be
-  [streamed](#streamed-speech).
+- **Streaming the transcript of a finished clip.** It comes as one answer, and `stream` in a transcription
+  request is ignored. For words while someone speaks there is [`GET /v1/realtime`](#get-v1realtime).
+- **Realtime conversations.** `/v1/realtime` transcribes and does nothing else.
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.

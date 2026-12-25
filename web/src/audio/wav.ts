@@ -46,37 +46,76 @@ function readAscii(view: DataView, offset: number, length: number): string {
   return text;
 }
 
+/** How the samples of a WAV file are written, and where they start. */
+export interface WavFormat {
+  channels: number;
+  sampleRate: number;
+  bits: number;
+  /** The bytes of one sample of every channel. */
+  frameBytes: number;
+  /** Where the first sample is, in bytes from the start of the file. */
+  dataStart: number;
+}
+
+/**
+ * Reads the header of a WAV file from its start. `'more'` when `bytes` end
+ * before the samples start; null when they are not a PCM WAV file.
+ */
+export function wavFormat(bytes: Uint8Array): WavFormat | 'more' | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.byteLength < 12) return 'more';
+  if (readAscii(view, 0, 4) !== 'RIFF' || readAscii(view, 8, 4) !== 'WAVE') return null;
+  let offset = 12;
+  let format: Omit<WavFormat, 'dataStart'> | null = null;
+  while (offset + 8 <= bytes.byteLength) {
+    const id = readAscii(view, offset, 4);
+    const size = view.getUint32(offset + 4, true);
+    const body = offset + 8;
+    if (id === 'fmt ' && body + 16 <= bytes.byteLength) {
+      format = {
+        channels: view.getUint16(body + 2, true),
+        sampleRate: view.getUint32(body + 4, true),
+        frameBytes: view.getUint16(body + 12, true),
+        bits: view.getUint16(body + 14, true),
+      };
+    } else if (id === 'data') {
+      if (format === null || format.frameBytes === 0 || format.sampleRate === 0) return null;
+      return { ...format, dataStart: body };
+    }
+    if (size === 0xffffffff) return null;
+    offset = body + size + (size % 2);
+  }
+  return 'more';
+}
+
 /**
  * The length in seconds of a WAV clip: every whole frame from the start of
  * its first data chunk to the end of the file. Null when the bytes are not
  * a PCM WAV whose length can be measured.
  */
 export function wavDuration(bytes: ArrayBuffer): number | null {
-  const view = new DataView(bytes);
-  if (
-    bytes.byteLength < 12 ||
-    readAscii(view, 0, 4) !== 'RIFF' ||
-    readAscii(view, 8, 4) !== 'WAVE'
-  ) {
-    return null;
+  const format = wavFormat(new Uint8Array(bytes));
+  if (format === null || format === 'more') return null;
+  const frames = Math.floor((bytes.byteLength - format.dataStart) / format.frameBytes);
+  return frames / format.sampleRate;
+}
+
+/**
+ * The WAV file whose `parts` have all arrived, with its real length in the
+ * header in place of the placeholder, so that every program can read it.
+ */
+export function wholeWav(parts: Uint8Array[]): Blob {
+  const file = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) {
+    file.set(part, offset);
+    offset += part.byteLength;
   }
-  let offset = 12;
-  let blockAlign = 0;
-  let sampleRate = 0;
-  while (offset + 8 <= bytes.byteLength) {
-    const id = readAscii(view, offset, 4);
-    const size = view.getUint32(offset + 4, true);
-    const body = offset + 8;
-    if (id === 'fmt ' && body + 16 <= bytes.byteLength) {
-      sampleRate = view.getUint32(body + 4, true);
-      blockAlign = view.getUint16(body + 12, true);
-    } else if (id === 'data') {
-      if (blockAlign === 0 || sampleRate === 0) return null;
-      const frames = Math.floor((bytes.byteLength - body) / blockAlign);
-      return frames / sampleRate;
-    }
-    if (size === 0xffffffff) return null;
-    offset = body + size + (size % 2);
+  const format = wavFormat(file);
+  if (format !== null && format !== 'more') {
+    const view = new DataView(file.buffer);
+    view.setUint32(4, file.byteLength - 8, true);
+    view.setUint32(format.dataStart - 4, file.byteLength - format.dataStart, true);
   }
-  return null;
+  return new Blob([file], { type: 'audio/wav' });
 }

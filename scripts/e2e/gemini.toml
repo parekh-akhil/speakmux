@@ -23,6 +23,17 @@ deadline_ms = 60000
 [[chains.listen.steps]]
 targets = ["gemini-rejected/gemini-3.5-transcribe", "gemini/gemini-3.5-transcribe"]
 
+# The same for live transcription, which has a model of its own.
+[chains.listen-live]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen-live.steps]]
+targets = [
+  "gemini-rejected/gemini-transcribe-live-1",
+  "gemini/gemini-transcribe-live-1",
+]
+
 # One name for a voice on each speech model.
 [voices.aliases.narrator]
 "gemini/gemini-3.8-flash-tts" = "Kore"

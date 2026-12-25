@@ -52,13 +52,17 @@ pub struct Request {
     /// was one.
     pub status: u16,
     /// The time the answer took, in milliseconds: for one that was sent on
-    /// while it was made, until its end.
+    /// while it was made, until its end, and for a live transcription, how
+    /// long it was open.
     pub latency_ms: u64,
+    /// Whether it was a live transcription.
+    pub live: bool,
     /// How an answer was sent on while it was made: `provider`, as the
     /// provider made it, or `pieces`, one finished piece of the text after
     /// the other. `None` for a whole answer.
     pub streamed: Option<String>,
-    /// The time until the first sound of such an answer, in milliseconds.
+    /// The time until the first sound of such an answer, in milliseconds;
+    /// for a live transcription, from its first audio to its first words.
     pub first_ms: Option<u64>,
     /// The length of the audio: the upload of a transcription, the speech
     /// of a synthesis. `None` when it is not known.
@@ -296,18 +300,20 @@ const COLUMNS: &str = "id, at, source, side, model, route, service, answered_mod
                        price_as_of, (SELECT count(*) FROM attempts WHERE request_id = id), \
                        app_key, \
                        coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app), \
-                       cost_basis, inr_per_usd, price_from, billed_usd, billed, streamed, first_ms";
+                       cost_basis, inr_per_usd, price_from, billed_usd, billed, streamed, first_ms, \
+                       live";
 
 /// The name of the app of a request: its access key's name now, or the
 /// name it had.
 const APP: &str = "coalesce((SELECT name FROM access_keys WHERE access_keys.id = app_key), app)";
 
-/// The sums of the requests in `FROM requests WHERE ...`.
+/// The sums of the requests in `FROM requests WHERE ...`. How long a live
+/// transcription was open is the client's time, so the mean leaves it out.
 const SUMS: &str = "count(*), \
                     coalesce(sum(outcome NOT IN ('ok', 'client_closed')), 0), \
                     coalesce(sum(audio_seconds), 0.0), \
                     coalesce(sum(characters), 0), \
-                    coalesce(avg(coalesce(first_ms, latency_ms)), 0.0), \
+                    coalesce(avg(CASE live WHEN 0 THEN coalesce(first_ms, latency_ms) END), 0.0), \
                     coalesce(sum(cost_usd), 0.0), \
                     coalesce(sum(outcome = 'ok' AND cost_usd IS NULL AND billed_usd IS NULL), 0), \
                     coalesce(sum(billed_usd), 0.0), \
@@ -605,9 +611,9 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
     transaction.execute(
         "INSERT INTO requests (at, source, side, model, route, service, answered_model, outcome, \
          status, latency_ms, audio_seconds, characters, language, cost_usd, price_as_of, \
-         app_key, app, cost_basis, inr_per_usd, price_from, billed, streamed, first_ms) \
+         app_key, app, cost_basis, inr_per_usd, price_from, billed, streamed, first_ms, live) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-         ?18, ?19, ?20, ?21, ?22, ?23)",
+         ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
         params![
             seconds(request.at),
             request.source,
@@ -632,6 +638,7 @@ fn insert(transaction: &Transaction<'_>, entry: &Entry) -> Result<(), StoreError
             (!entry.calls.is_empty()).then_some(WAITING),
             request.streamed,
             request.first_ms.map(seconds),
+            request.live,
         ],
     )?;
     let id = transaction.last_insert_rowid();
@@ -747,6 +754,7 @@ fn logged(row: &Row<'_>) -> rusqlite::Result<Logged> {
             billed: row.get(23)?,
             streamed: row.get(24)?,
             first_ms: row.get::<_, Option<i64>>(25)?.map(whole),
+            live: row.get(26)?,
         },
         attempts: u32::try_from(row.get::<_, i64>(16)?).unwrap_or(u32::MAX),
     })

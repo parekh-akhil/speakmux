@@ -113,6 +113,51 @@ describe('Activity', () => {
     expect(within(dialog).getByText('$0.006')).toBeVisible();
   });
 
+  it('shows how speech was streamed, and tells an app that left from a failure', async () => {
+    const streamed = {
+      at: 1_766_163_000,
+      source: 'app' as const,
+      side: 'tts' as const,
+      route: null,
+      service: 'deepgram',
+      answered_model: 'aura-2',
+      status: 200,
+      latency_ms: 4_200,
+      audio_seconds: null,
+      characters: 300,
+      language: 'en',
+      cost_usd: null,
+      price_as_of: null,
+      attempts: 1,
+      first_ms: 310,
+    };
+    admin.activity.items.unshift(
+      { ...streamed, id: 11, model: 'left', outcome: 'client_closed', streamed: 'provider' },
+      { ...streamed, id: 10, model: 'broke', outcome: 'stream_broken', streamed: 'pieces' },
+    );
+    const user = userEvent.setup();
+    renderAt('/activity');
+    expect(await screen.findByText('Stopped early')).toBeVisible();
+    expect(screen.getAllByText('Streamed')).toHaveLength(2);
+
+    await act(() => user.click(screen.getByRole('button', { name: /^Details of left/ })));
+    let dialog = await screen.findByRole('dialog', { name: 'One request' });
+    expect(
+      await within(dialog).findByText('The app stopped listening before the end.'),
+    ).toBeVisible();
+    expect(within(dialog).getByText('310 milliseconds')).toBeVisible();
+    expect(within(dialog).getByText('While it was made')).toBeVisible();
+    expect(within(dialog).getByText('No price known')).toBeVisible();
+    await act(() => user.click(within(dialog).getByRole('button', { name: 'Close' })));
+
+    await act(() => user.click(screen.getByRole('button', { name: /^Details of broke/ })));
+    dialog = await screen.findByRole('dialog', { name: 'One request' });
+    expect(
+      await within(dialog).findByText('It failed: the service stopped part-way.'),
+    ).toBeVisible();
+    expect(within(dialog).getByText('In finished pieces')).toBeVisible();
+  });
+
   it('says when a bill is not read yet', async () => {
     admin.activity.items.unshift({
       id: 9,

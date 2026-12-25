@@ -6,6 +6,7 @@
 mod answers;
 mod cases;
 mod errors;
+mod session;
 mod stream;
 mod stt;
 mod tts;
@@ -290,6 +291,8 @@ mod conformance {
             tts.format_pcm,
             tts.voices,
             tts.stream,
+            stt.live,
+            stt.live_partials,
             common.error_mapping,
             common.quota_detection,
             common.outbound_proxy,
@@ -388,6 +391,10 @@ fn cap_common_cost_estimate() {
     let manifest = crate::registry::manifest("gemini").unwrap();
     assert!(!manifest.models.is_empty());
     for model in &manifest.models {
+        if let Some(price) = &model.live_price {
+            assert!(price.source.starts_with("https://"), "{}", model.id);
+            continue;
+        }
         let side = match model.kind {
             Kind::Stt => ChainKind::Stt,
             Kind::Tts => ChainKind::Tts,

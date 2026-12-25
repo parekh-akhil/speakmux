@@ -66,6 +66,30 @@ pub(crate) fn allowed(headers: &HeaderMap) -> bool {
     local && !cross_site
 }
 
+/// Whether a request that opens a WebSocket may come from where it says. Any
+/// page can open one, and the browser lets it read what comes back, so an
+/// `Origin` must be that of the gateway itself: the host the request was
+/// sent to. A program that is no browser sends none.
+pub(crate) fn own_origin(headers: &HeaderMap) -> bool {
+    let mut origins = headers.get_all(header::ORIGIN).iter();
+    let (origin, more) = (origins.next(), origins.next());
+    let Some(origin) = origin else {
+        return true;
+    };
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok());
+    let authority = origin.to_str().ok().and_then(|origin| {
+        origin
+            .strip_prefix("http://")
+            .or_else(|| origin.strip_prefix("https://"))
+    });
+    match (authority, host, more) {
+        (Some(authority), Some(host), None) => authority.eq_ignore_ascii_case(host),
+        _ => false,
+    }
+}
+
 /// Whether `host`, a `Host` header value, names this computer.
 pub(crate) fn is_local(host: &str) -> bool {
     let name = without_port(host.trim());
@@ -153,6 +177,31 @@ mod tests {
         assert!(allowed(&headers));
         headers.insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
         assert!(!allowed(&headers));
+    }
+
+    #[test]
+    fn only_the_gateways_own_pages_may_open_a_socket() {
+        let from = |origins: &[&'static str]| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::HOST, HeaderValue::from_static("gw.example:8080"));
+            for origin in origins {
+                headers.append(header::ORIGIN, HeaderValue::from_static(origin));
+            }
+            own_origin(&headers)
+        };
+        assert!(from(&[]), "a program that is no browser");
+        assert!(from(&["http://gw.example:8080"]));
+        assert!(from(&["https://GW.example:8080"]));
+        for other in [
+            "http://gw.example",
+            "https://attacker.example",
+            "http://gw.example:8080.attacker.example",
+            "null",
+            "",
+        ] {
+            assert!(!from(&[other]), "{other}");
+        }
+        assert!(!from(&["http://gw.example:8080", "http://gw.example:8080"]));
     }
 
     #[test]

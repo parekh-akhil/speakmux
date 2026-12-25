@@ -6,9 +6,9 @@
 //! body. A clip goes inline in that body, in base64; speech comes back in
 //! base64 inside the JSON answer. The key goes in the `x-goog-api-key`
 //! header and never in the URL. Every request sets `"store": false`, so
-//! Google is not asked to keep the request and its answer. The Files API,
-//! Vertex AI, the older `generateContent` endpoint and the Live API are not
-//! used.
+//! Google is not asked to keep the request and its answer. A live
+//! transcription is a WebSocket of the Live API (`session.rs`). The Files
+//! API, Vertex AI and the older `generateContent` endpoint are not used.
 //!
 //! Where Google's guide pages and its API reference name a field
 //! differently, the adapter follows the guide pages, read on 2026-12-18; the
@@ -20,6 +20,7 @@ mod interaction;
 mod live;
 #[cfg(test)]
 mod scrub;
+mod session;
 mod spoken;
 mod stt;
 #[cfg(test)]
@@ -29,6 +30,7 @@ mod tts;
 mod voices;
 
 use bytes::Bytes;
+use reqwest::StatusCode;
 use reqwest::header::{CONTENT_TYPE, HeaderName};
 use speakmux_core::speech::{ErrorKind, KeyCheck, OfferedModel, ProviderContext, ProviderError};
 use url::Url;
@@ -37,6 +39,9 @@ use crate::upstream;
 
 /// The base URL of the Gemini API.
 pub const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
+
+/// The path of the Live API's WebSocket, which is not below the base URL's.
+const LIVE: &str = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
 /// The header that carries the key.
 const KEY_HEADER: HeaderName = HeaderName::from_static("x-goog-api-key");
@@ -48,6 +53,7 @@ const JSON: &str = "application/json";
 pub struct Gemini {
     interactions: Url,
     models: Url,
+    live: Url,
     context: ProviderContext,
 }
 
@@ -86,9 +92,12 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> Gemini {
     interactions.set_path(&format!("{base}/interactions"));
     let mut models = base_url.clone();
     models.set_path(&format!("{base}/models"));
+    let mut live = base_url.clone();
+    live.set_path(LIVE);
     Gemini {
         interactions,
         models,
+        live,
         context,
     }
 }
@@ -186,10 +195,11 @@ impl Gemini {
             .send()
             .await
             .map_err(|failure| upstream::from_send(&failure))?;
-        if response.status().is_success() {
+        let status = response.status();
+        if status.is_success() || status == StatusCode::SWITCHING_PROTOCOLS {
             return Ok(response);
         }
-        let status = response.status().as_u16();
+        let status = status.as_u16();
         let headers = response.headers().clone();
         let body = response.bytes().await.unwrap_or_default();
         Err(error::from_status(status, &headers, &body, credential))

@@ -554,7 +554,8 @@ export interface components {
             /**
              * Format: int64
              * @description The time until the first sound of a streamed answer, in
-             *     milliseconds.
+             *     milliseconds; for a live transcription, from its first audio to its
+             *     first words.
              */
             first_ms?: number | null;
             /**
@@ -573,9 +574,11 @@ export interface components {
             /**
              * Format: int64
              * @description The time the answer took, in milliseconds: for a streamed one, until
-             *     its end.
+             *     its end, and for a live transcription, how long it was open.
              */
             latency_ms: number;
+            /** @description Whether it was a live transcription. */
+            live: boolean;
             /**
              * @description The model the request named, or a note in its place when it may be a
              *     secret.
@@ -1260,6 +1263,11 @@ export interface components {
         /** @description One route: a chain of the configuration. */
         Route: {
             /**
+             * @description Whether a service of a speech-to-text route transcribes a finished
+             *     clip. False for text to speech.
+             */
+            clips: boolean;
+            /**
              * Format: int64
              * @description The time one request may take over all steps, in milliseconds.
              */
@@ -1295,6 +1303,11 @@ export interface components {
             languages: {
                 [key: string]: string;
             };
+            /**
+             * @description Whether a service of a speech-to-text route transcribes speech while
+             *     it is spoken. False for text to speech.
+             */
+            live: boolean;
             /** @description The name of the chain, which requests name as their model. */
             name: string;
             /** @description Whether a failed target is called again. */
@@ -1399,6 +1412,11 @@ export interface components {
         /** @description A model a service serves directly. */
         ServiceModel: {
             /**
+             * @description Whether it transcribes a finished clip: false for a speech-to-text
+             *     model that only transcribes live audio, and for text to speech.
+             */
+            clips: boolean;
+            /**
              * @description The speech formats it can answer in, such as `wav` and `mp3`.
              *     Empty when its service lists none, so any may be asked for, and for
              *     speech to text.
@@ -1407,6 +1425,11 @@ export interface components {
             /** @description The model, or a note in its place when it may be a secret. */
             id: string;
             /**
+             * @description Whether it transcribes speech while it is spoken, over a WebSocket.
+             *     False for text to speech.
+             */
+            live: boolean;
+            /**
              * @description Whether it gives a transcription's timed segments: false for a
              *     speech-to-text model whose service says it gives none, and for text
              *     to speech.
@@ -1414,6 +1437,12 @@ export interface components {
             segments: boolean;
             /** @description `stt` for speech to text, `tts` for text to speech. */
             side: string;
+            /**
+             * @description Whether it sends its speech while it makes it, by its service's
+             *     manifest. The speech of any other text-to-speech model can be
+             *     streamed too, in finished pieces.
+             */
+            streams: boolean;
         };
         /** @description Whether the admin password is set and whether the request is signed in. */
         SessionState: {

@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { transcribe } from '../../api/gateway';
-import { gateway } from '../../test/gateway';
+import { admin, gateway, resetAdmin } from '../../test/gateway';
 import { renderAt } from '../../test/render';
 
 beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => gateway.resetHandlers());
+afterEach(() => {
+  gateway.resetHandlers();
+  resetAdmin();
+});
 afterAll(() => gateway.close());
 
 describe('Listen', () => {
@@ -49,6 +52,22 @@ describe('Listen', () => {
     ).toHaveAttribute('lang', 'en');
     expect(within(results).getByText(/Language: English\./)).toBeVisible();
     expect(within(results).getByText(/Word error rate 14%: 1 of 7 words differ/)).toBeVisible();
+  });
+
+  it('does not offer a model that only hears live speech', async () => {
+    const listening = admin.services[0]?.models[0];
+    expect(listening?.side).toBe('stt');
+    if (listening) listening.clips = false;
+    const user = userEvent.setup();
+    renderAt('/listen');
+
+    const choice = await screen.findByRole('button', { name: /Route or service/ });
+    await waitFor(() => expect(choice).toHaveTextContent('everyday-listening'));
+    await user.click(choice);
+
+    const names = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(names).toHaveLength(1);
+    expect(names[0]).toContain('everyday-listening');
   });
 
   it('asks a model with no segments for word timings, or with a prompt for the text alone', async () => {

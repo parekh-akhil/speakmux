@@ -18,11 +18,16 @@ pub mod groq;
 mod key_terms;
 #[cfg(test)]
 mod live_stream;
+#[cfg(test)]
+mod live_transcription;
 pub mod openai;
 pub mod openai_compatible;
 #[cfg(test)]
 mod recording_check;
 pub mod registry;
+mod session;
+mod socket;
 mod spoken;
 mod sse;
+mod turns;
 mod upstream;

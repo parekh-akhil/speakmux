@@ -177,7 +177,7 @@
 
 mod run;
 
-use self::run::Run;
+pub(super) use self::run::Run;
 use super::call::{Synthesize, Transcribe};
 use super::chain::{Chain, Steps};
 use super::stream::{Open, Opened};
@@ -266,7 +266,7 @@ impl Chain {
             .await
     }
 
-    fn wrong_kind(&self, asked: ChainKind) -> ChainError {
+    pub(super) fn wrong_kind(&self, asked: ChainKind) -> ChainError {
         ChainError::WrongKind {
             chain: self.kind(),
             asked,

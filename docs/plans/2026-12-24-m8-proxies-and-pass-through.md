@@ -300,8 +300,9 @@ Built as planned. What differs, and what the open questions came to:
 - reqwest does send `x-goog-api-key` and `X-API-Key-ID` on after a redirect to another host. The clients of
   the adapters now follow a redirect only within one origin.
 - A user name may have 255 bytes, the most SOCKS5 has room for.
-- Still open: a live session through each kind of proxy, which waits for live transcription on main, and one
-  short run through a real proxy on the owner's PC, for `done` in the manifests.
+- A live session goes through both kinds of proxy. The kit replays one through each for Deepgram, Gemini and
+  Gnani.
+- Still open: one short run through a real proxy on the owner's PC, for `done` in the manifests.
 
 ### Part 2, proxies on the page and in the commands
 

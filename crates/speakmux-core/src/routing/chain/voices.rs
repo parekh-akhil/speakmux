@@ -62,4 +62,17 @@ impl Chain {
         }
         formats.into_iter().collect()
     }
+
+    /// Whether a target of a speech-to-text chain transcribes speech while
+    /// it is spoken: its adapter opens live sessions, and its manifest does
+    /// not say that the model takes clips only.
+    #[must_use]
+    pub fn hears_live(&self) -> bool {
+        let Steps::Stt(steps) = &self.steps else {
+            return false;
+        };
+        steps.iter().flat_map(|step| &step.written).any(|written| {
+            !written.limits.no_live && written.providers.iter().any(|one| one.hears_live())
+        })
+    }
 }

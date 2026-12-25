@@ -61,14 +61,16 @@
 /// For each entry of `cap` the macro generates `cap_<section>_<key>`. It
 /// replays the recording `<section>_<key>` from `recordings` and runs the
 /// check of that name in [`checks`](crate::testkit::checks), which states the
-/// contract. Four entries differ:
+/// contract. These entries differ:
 ///
 /// - `tts.voices` replays `tts_voices` when the folder has it and otherwise
 ///   runs against a server with no recording, for a voice list fixed in code;
+/// - `stt.live` and `stt.live_partials` both replay the session
+///   `stt_live.frames.jsonl`;
 /// - `common.error_mapping` replays `error_auth` and `error_bad_request`;
 /// - `common.quota_detection` replays `error_quota`;
-/// - `common.outbound_proxy` replays `stt_sync` when `stt` is given and
-///   `tts_synthesis` and `tts_stream` when `tts` is, through an HTTP proxy and
+/// - `common.outbound_proxy` replays `stt_sync` and the session `stt_live`
+///   when `stt` is given and `tts_synthesis` and `tts_stream` when `tts` is, through an HTTP proxy and
 ///   through a SOCKS5 one. A provider whose two kinds stand in two calls of
 ///   the macro lists it in both.
 ///
@@ -169,6 +171,14 @@ macro_rules! __conformance_cap {
             cap_stt_confidence plain "stt_confidence" checks::stt_confidence $c
         }
     };
+    (stt live $c:tt) => {
+        $crate::__conformance_stt! { cap_stt_live session "stt_live" checks::stt_live $c }
+    };
+    (stt live_partials $c:tt) => {
+        $crate::__conformance_stt! {
+            cap_stt_live_partials session "stt_live" checks::stt_live_partials $c
+        }
+    };
     (tts synthesis $c:tt) => {
         $crate::__conformance_tts! {
             cap_tts_synthesis plain "tts_synthesis" checks::tts_synthesis $c
@@ -249,6 +259,14 @@ macro_rules! __conformance_unsupported {
             unsupported_stt_word_timestamps refused "" unsupported::stt_word_timestamps $c
         }
     };
+    (stt live $c:tt) => {
+        $crate::__conformance_stt! { unsupported_stt_live refused "" unsupported::stt_live $c }
+    };
+    (stt live_partials $c:tt) => {
+        $crate::__conformance_stt! {
+            unsupported_stt_live_partials refused "" unsupported::stt_live_partials $c
+        }
+    };
     (tts format_wav $c:tt) => {
         $crate::__conformance_tts! {
             unsupported_tts_format_wav refused "" unsupported::tts_format_wav $c
@@ -294,7 +312,8 @@ macro_rules! __conformance_unsupported {
 }
 
 /// Starts the server one generated test talks to. `plain` and `wire` replay a
-/// recording, `optional` replays it when it exists, `refused` has none.
+/// recording, `optional` replays it when it exists, `session` replays a live
+/// session, `refused` has none.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __conformance_server {
@@ -303,6 +322,9 @@ macro_rules! __conformance_server {
     };
     (optional $recordings:expr, $recording:literal) => {
         $crate::testkit::replay_if_recorded($recordings, $recording).await
+    };
+    (session $recordings:expr, $recording:literal) => {
+        $crate::testkit::replay_session($recordings, $recording).await
     };
     ($kind:ident $recordings:expr, $recording:literal) => {
         $crate::testkit::replay_from($recordings, $recording).await

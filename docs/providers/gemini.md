@@ -55,6 +55,7 @@ Limits were read from Google's pages on 2026-12-18. They were not measured.
 | Model | Kind | Limit |
 | --- | --- | --- |
 | `gemini-3.5-transcribe` | Speech to text | 20 MB per request; one hour of audio, 30 minutes with word timings |
+| `gemini-transcribe-live-1` | Live transcription | 10 minutes a session |
 | `gemini-3.8-flash-tts` | Text to speech | No limit on the text stated |
 | `gemini-3.8-flash-lite-tts` | Text to speech | No limit on the text stated |
 
@@ -66,6 +67,11 @@ The paid tier's prices, in dollars per million tokens, are from Google's
 | `gemini-3.5-transcribe` | $2.00, audio | $12.00, text | No change listed |
 | `gemini-3.8-flash-tts` | $0.50, text | $9.00, audio | $1.00 and $18.00 |
 | `gemini-3.8-flash-lite-tts` | $0.50, text | $6.00, audio | $1.00 and $12.00 |
+
+`gemini-transcribe-live-1` costs $2.50 per million tokens of audio and $15.00 per million tokens of
+text, on the page of
+[the model](https://aistudio.google.com/docs/models/gemini-transcribe-live-1), read on 2026-12-24. The
+same page puts both together at about $0.38 an hour, and the estimate of a session uses that figure.
 
 The free tier costs nothing. The gateway's estimates use these prices, so they
 are too high for a key on the free tier. Check the pricing page before you move
@@ -179,6 +185,39 @@ with `unsupported_capability` before anything is sent, and a chain moves on
 to its next target. With Gemini as the only or last target, the client gets
 that error. [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md) says what a fix would
 need.
+
+## Live transcription
+
+A [live transcription](../api.md#get-v1realtime) uses a model of its own,
+`gemini-transcribe-live-1`, over a WebSocket of Google's Live API. The two
+speech-to-text models do not stand in for each other: a clip sent to the live
+model, or a live session with `gemini-3.5-transcribe`, is refused with
+`unsupported_capability` before anything is sent, and a chain moves on.
+
+It is built from Google's
+[live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
+and its [Live API reference](https://ai.google.dev/api/live), read on
+2026-12-24. The copy of the guide served that day shows the older model it
+replaces. The live tests passed that day, and the first session is replayed
+by the conformance tests; the run through the gateway is still to come.
+
+| speakmux | Google |
+| --- | --- |
+| The key | The header `x-goog-api-key`, never the address. The guide puts it in the address; Google's own SDK for Python sends the header |
+| The audio | 16-bit PCM in base64, at 8000 or 16000 Hz. Another rate is brought to 16000 |
+| `language` | `languageCodes`; without one Google finds the language, but does not say which |
+| `prompt`, `keywords` | `customVocabulary`, as for a clip |
+| `turn_detection` with a silence | `silenceDurationMs` with that silence |
+| `turn_detection: null` | Google's own detection is off; `activityStart` goes before the audio and `activityEnd` with each commit |
+| `input_audio_buffer.commit` | `activityEnd`, or `audioStreamEnd` when Google finds the phrases. When nothing was left to say, the phrase is complete after 1.5 seconds |
+| Words that may change | `interimInputTranscription` |
+| Settled words | `inputTranscription` |
+
+Google gives no times of words and no time at which a phrase began. A session
+ends after 10 minutes, and speakmux does not carry it on yet: see
+[KNOWN_ISSUES.md](../../KNOWN_ISSUES.md). A session that is sent speech and
+answers nothing for `idle_timeout_ms` is ended with an error; reports in
+Google's forum say that sessions of the older model did fall silent.
 
 ## Text to speech
 
@@ -328,8 +367,8 @@ says whether the other one was; all three passed.
 
 ## Not supported
 
-- The Files API, Vertex AI, the older `generateContent` endpoint and the Live
-  API. A Vertex AI key or a service account does not work here.
+- The Files API, Vertex AI, the older `generateContent` endpoint, and the Live
+  API for anything but transcription. A Vertex AI key or a service account does not work here.
 - Segments, diarization, a detected language and confidence for speech to
   text. A request for segments is refused, also when it asks for words.
 - Raw PCM clips for speech to text, and any format but WAV and PCM for
@@ -346,7 +385,7 @@ They are skipped by default and never run in CI.
 cargo test -p speakmux-providers --lib gemini::live -- --ignored --test-threads=1 --nocapture
 ```
 
-One run makes 40 requests:
+One run makes 40 requests and opens 3 live sessions:
 
 - Speech to text, 8: the English, Hindi and Gujarati weather clips plain and
   with their language, `en-names.wav` with the prompt `Deshmukh`, and
@@ -356,6 +395,10 @@ One run makes 40 requests:
   Vindemiatrix, and streamed speech: the same sentences on both models, and a
   text of 224 characters on each in WAV and in PCM. `--nocapture` shows when
   its first and last sound came.
+- Live transcription, 3 sessions: the English clip with its language, the
+  Hindi one without and the Gujarati one with it, 13 seconds of audio at the
+  speed of speech. `gemini::live::sessions` runs these alone; with
+  `SPEAKMUX_RECORD=1` the first is saved as `stt_live.frames.jsonl`.
 - Errors, 2: a key Google does not know and a model it does not have.
 - The forms of [Which form Google takes](#which-form-google-takes), 6.
   `--nocapture` shows what they print.

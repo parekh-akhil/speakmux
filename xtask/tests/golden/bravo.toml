@@ -15,6 +15,8 @@ word_timestamps = { status = "done", live_verified = "2026-12-20" }
 verbose = { status = "partial", note = "first line\nsecond line" }
 confidence = { status = "done", live_verified = "2026-12-20" }
 max_clip = { status = "unsupported", note = "the provider has no clip limit" }
+live = { status = "planned", note = "tracked separately" }
+live_partials = { status = "planned", note = "tracked separately" }
 
 [tts]
 unsupported_reason = "not offered"

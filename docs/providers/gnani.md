@@ -39,8 +39,8 @@ on 2026-12-21. They are before GST and were not measured.
 
 | Model | Kind | Price | Limit |
 | --- | --- | --- | --- |
-| `prisma-v3.0` | Speech to text | ₹20 an hour | 30 seconds a clip |
-| `prisma-v2.5` | Speech to text | ₹20 an hour | 30 seconds a clip; Gnani's default |
+| `prisma-v3.0` | Speech to text | ₹20 an hour | 30 seconds a clip; 15 minutes a live session |
+| `prisma-v2.5` | Speech to text | ₹20 an hour | 30 seconds a clip; 15 minutes a live session; Gnani's default |
 | `timbre-v3.0` | Text to speech | ₹18 per 10,000 characters | 2,048 characters a request |
 | `timbre-v2.5` | Text to speech | ₹18 per 10,000 characters | 2,048 characters a request |
 
@@ -105,6 +105,32 @@ should expect, such as names. speakmux splits the prompt at commas and line
 ends, trims each part, drops empty ones and sends the terms as `keyterms`,
 joined with commas. Gnani takes up to 200 terms, and they cost nothing
 extra.
+
+## Live transcription
+
+A [live transcription](../api.md#get-v1realtime) is a WebSocket at
+`/stt/v3/stream`, for both models. It is built from
+[Gnani's page](https://docs.gnani.ai/api/STT/stt-websocket), read on
+2026-12-24. The live tests passed that day on both models, and the first
+session is replayed by the conformance tests; the run through the gateway is
+still to come. `prisma-v2.5` can take more than four seconds after the end
+of an utterance to give its words, so speakmux waits up to ten.
+
+| speakmux | Gnani |
+| --- | --- |
+| The settings | Headers: `language_code`, `format=transcribe`, `model`, `keyterms` and `x-sample-rate`, with the rules of a clip: `prisma-v2.5` needs a language and takes no key terms |
+| The audio | 16-bit PCM at 8000 or 16000 Hz, in messages of exactly 1,024 bytes. Another rate is brought to 16000 |
+| The pace | About the speed of speech, as Gnani asks: audio that waited, or that an app sends at once, goes at most a quarter faster |
+| `turn_detection` with a silence | `x-min-silence-ms`, from 100 to 2000; a silence outside that is brought to the nearer end |
+| `turn_detection: null` | Gnani still finds the utterances itself. speakmux gathers them into one phrase until the app commits |
+| `input_audio_buffer.commit` | `commit`. When nothing was left to say, the phrase is complete after 1.5 seconds, and after 10 when Gnani heard speech and gives no words for it |
+| Settled words | `transcript`, each utterance whole |
+| Nobody sends audio | `x-idle-timeout-sec` of 900, the longest there is; `client_idle_seconds` ends the session earlier |
+
+There are no words before an utterance is over, so an app that shows words
+early gets none from Gnani, and there are no times of words. A session ends
+after 15 minutes, and speakmux does not carry it on yet: see
+[KNOWN_ISSUES.md](../../KNOWN_ISSUES.md). Gnani allows 20 sessions at once.
 
 ## Text to speech
 
@@ -211,7 +237,7 @@ test shows none.
 
 ## Not supported
 
-- Live transcription, Gnani's batch API, and its WebSocket speech.
+- Gnani's batch API, and its WebSocket speech.
 - Word timings, segments and confidence, as above.
 - Raw PCM and WebM clips, and FLAC, Ogg Vorbis, WebM and MPEG-4 audio for
   speech.
@@ -226,7 +252,9 @@ cargo test -p speakmux-providers --lib gnani::live -- --ignored --test-threads=1
 ```
 
 Each call waits 1.1 seconds after the one before, for Gnani's limit of one
-request a second. One run makes 62 requests: 14 for speech to text (the
+request a second. One run opens 4 live sessions, the English and the Hindi
+clip on `prisma-v3.0`, the Hindi one without its language, and the English
+and the Gujarati clip on `prisma-v2.5`, and makes 62 requests: 14 for speech to text (the
 English, Hindi and Gujarati clips, a prompt, both models, a clip over 30
 seconds, two errors and the two key tests) and 48 for speech (34 of them
 speak with each voice of `timbre-v3.0`, and five are of streamed speech). At
@@ -246,6 +274,11 @@ way on every run.
 The rate-limit answer, `error_quota`, is not provoked. It is built from
 Gnani's documented 429 and says so in its note. It is written by the same
 command with `SPEAKMUX_RECORD=1`.
+
+`gnani::live::sessions` in place of `gnani::live` runs the live sessions
+alone. With recording on, the first is saved as `stt_live.frames.jsonl`, and
+every id in it is replaced with zeros. With `--nocapture` each prints what was
+sent and came when, by the type of each message and never its words.
 
 Read every file under `recordings/` before you commit it.
 

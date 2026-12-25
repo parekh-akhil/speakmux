@@ -21,6 +21,9 @@ pub const MAX_COUNT: u32 = 1_000;
 /// tried first.
 pub const MIN_EXPLORE_ONE_IN: u32 = 2;
 
+/// The largest value of a field in seconds: 24 hours.
+const MAX_SECONDS: u32 = 86_400;
+
 /// The largest value of `max_connections`.
 pub const MAX_CONNECTIONS: u32 = 65_535;
 
@@ -92,6 +95,26 @@ pub(super) fn millis(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Finding
             ConfigErrorKind::OutOfRange,
             format!(
                 "`{name}` must be a whole number of milliseconds from 1 to {MAX_MILLIS} (24 hours)"
+            ),
+        );
+    }
+    value
+}
+
+/// A whole number of seconds, from 1 to [`MAX_SECONDS`].
+pub(super) fn seconds(raw: Option<&Spanned<Whole>>, name: &str, out: &mut Findings) -> Option<u32> {
+    let raw = raw?;
+    let value = raw
+        .get_ref()
+        .0
+        .and_then(|value| u32::try_from(value).ok())
+        .filter(|value| (1..=MAX_SECONDS).contains(value));
+    if value.is_none() {
+        out.push(
+            raw.span().start,
+            ConfigErrorKind::OutOfRange,
+            format!(
+                "`{name}` must be a whole number of seconds from 1 to {MAX_SECONDS} (24 hours)"
             ),
         );
     }

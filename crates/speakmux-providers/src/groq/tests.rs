@@ -130,7 +130,7 @@ mod short {
             common.quota_detection,
             common.outbound_proxy,
         ],
-        unsupported: [],
+        unsupported: [stt.live, stt.live_partials],
     }
 }
 

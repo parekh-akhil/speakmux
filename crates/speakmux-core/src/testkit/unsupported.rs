@@ -17,8 +17,8 @@ use super::case::{SttCase, TtsCase};
 use super::checks::{assert_case_has, describe, named, streamed};
 use super::replay::ReplayServer;
 use crate::speech::{
-    AudioFormat, ErrorKind, ProviderError, SttDetail, SttProvider, SttRequest, TtsProvider,
-    TtsRequest,
+    AudioFormat, ErrorKind, LiveRequest, ProviderError, SttDetail, SttProvider, SttRequest,
+    TtsProvider, TtsRequest, Turns,
 };
 
 /// `stt.language_hint`: a transcription that names a language is refused. A
@@ -67,6 +67,29 @@ pub async fn stt_word_timestamps(
     };
     let result = provider.transcribe(request).await;
     assert_refused("stt.word_timestamps", &result, server);
+}
+
+/// `stt.live`: a live session is refused.
+pub async fn stt_live(provider: &dyn SttProvider, case: &SttCase, server: &ReplayServer) {
+    let result = provider.live(live_request(case)).await;
+    assert_refused("stt.live", &result, server);
+}
+
+/// `stt.live_partials`: a provider that has no live sessions has no words
+/// that may still change either.
+pub async fn stt_live_partials(provider: &dyn SttProvider, case: &SttCase, server: &ReplayServer) {
+    let result = provider.live(live_request(case)).await;
+    assert_refused("stt.live_partials", &result, server);
+}
+
+fn live_request(case: &SttCase) -> LiveRequest {
+    LiveRequest {
+        model: case.model.clone(),
+        language: Some(case.language.clone()).filter(|language| !language.is_empty()),
+        prompt: None,
+        sample_rate: 16_000,
+        turns: Turns::Committed,
+    }
 }
 
 /// `tts.format_wav`: a synthesis asked for WAV is refused.

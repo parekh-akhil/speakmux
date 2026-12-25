@@ -26,6 +26,28 @@ restart.
   through one. The admin API has `GET /admin/api/proxies` and seven new changes. See `docs/api.md`.
 - Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
   pass-through is not built yet.
+- Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
+  OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
+  said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
+  A chain falls back until a provider has opened a session. It is built for Deepgram's `nova-3`,
+  Gemini's `gemini-transcribe-live-1` and Gnani's two Prisma models, whose live
+  tests passed on 2026-12-24. A provider that says nothing while someone speaks for `idle_timeout_ms` ends the
+  session with an error. `[streaming]` has `max_sessions`,
+  `max_session_seconds` and `client_idle_seconds`. Three error codes are new: `forbidden_origin`,
+  `too_many_sessions` and `session_expired`.
+- The usage log marks live transcriptions (`live`, also in the CSV export) and prices them with a
+  model's streaming price. The store's tables move to version 10 at the next start, and an older
+  speakmux then refuses the file.
+- Live transcription on the web page. **Listen** has **Live**: the words appear while you speak, from up
+  to three services side by side, with the time to the first words and the running cost. **Activity**
+  marks a live transcription and gives the time to its first words, and **Services** marks the models
+  that hear live speech, from the new field `live` of `GET /admin/api/services` and
+  `GET /admin/api/routes`.
+- `scripts/e2e/live.py`: checks live transcription through a running gateway, with nothing to install.
+- `clips` for the models of `GET /admin/api/services` and the routes of `GET /admin/api/routes`: whether
+  a finished recording can be sent there. **Listen** does not offer a model that only hears live speech.
+- The capabilities `stt.live` and `stt.live_partials` in every provider manifest.
+- Decision record 0014: live transcription. It is accepted.
 - `speakmux models`, `voices`, `say`, `transcribe` and `usage`: what an app can name, a text spoken into a
   file, a clip written down, and what was used and what it cost, from the terminal. See
   `docs/commands.md`.
@@ -60,6 +82,11 @@ restart.
   `first_ms`, also in the CSV export), and two outcomes: `stream_broken` and `client_closed`. The
   store's tables move to version 8 at the next start, and an older speakmux then refuses the file.
 - Decision record 0013: speech sent on while it is made. It is accepted.
+- Streamed speech on the web page. **Speak** has **Play as it arrives**, which plays from the first
+  sound and says how long that and the whole answer took. **Activity** marks a streamed answer, gives
+  the time to its first sound, and says when an app left early or a service stopped part-way.
+  **Services** marks the models that send speech while they make it, from the new field `streams` of
+  `GET /admin/api/services`: today those of Deepgram, Gemini and Gnani.
 - The provider kind `gnani`: Prisma for speech to text and Timbre for speech, over Gnani's Vachana
   REST API, in ten Indian languages, priced in rupees. Its live tests passed, last on 2026-12-24,
   with their answers recorded and replayed, and the owner stated that day that the run through the

@@ -206,6 +206,9 @@ pub(super) struct RawChunking {
 pub(super) struct RawStreaming {
     pub enabled: Option<bool>,
     pub idle_timeout_ms: Option<Spanned<Whole>>,
+    pub max_sessions: Option<Spanned<Whole>>,
+    pub max_session_seconds: Option<Spanned<Whole>>,
+    pub client_idle_seconds: Option<Spanned<Whole>>,
 }
 
 /// `[admin]`.

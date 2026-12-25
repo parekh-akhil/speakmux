@@ -12,6 +12,7 @@ import { routesQuery, servicesQuery, useSignedIn } from '../../api/admin';
 import type { SpeechRequest } from '../../api/gateway';
 import { useModels } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
+import { canPlayLive } from '../../audio/live';
 import { count } from '../../i18n/format';
 import { languageOfText } from '../../i18n/script';
 import { Button } from '../../ui/Button';
@@ -69,7 +70,10 @@ export function SpeakPage() {
   );
   const format = formats === null || formats.includes(options.format) ? options.format : 'wav';
   const ready = text.trim() !== '' && shown.every((choice) => choice.model && choice.voice.trim());
+  const canStream = !compare && format === 'wav' && canPlayLive();
   const pending = run?.states.some((state) => state.status === 'pending') ?? false;
+
+  const arriving = run?.states.some((state) => state.status === 'arriving') ?? false;
 
   const submit = () => {
     if (!ready) return;
@@ -82,7 +86,7 @@ export function SpeakPage() {
       instructions: options.instructions.trim() || undefined,
       language: options.language || undefined,
     }));
-    start(requests);
+    start(requests, canStream && options.asItArrives);
   };
 
   const update = (id: number, change: Partial<Choice>) =>
@@ -224,7 +228,12 @@ export function SpeakPage() {
           ) : null}
         </Panel>
 
-        <SpeakOptions value={{ ...options, format }} formats={formats} onChange={setOptions} />
+        <SpeakOptions
+          value={{ ...options, format }}
+          formats={formats}
+          canStream={canStream}
+          onChange={setOptions}
+        />
 
         <div className="flex flex-wrap items-center gap-4">
           <Button
@@ -238,7 +247,11 @@ export function SpeakPage() {
             {pending ? <Trans>Speaking</Trans> : <Trans>Speak it</Trans>}
           </Button>
           <p id={statusId} role="status" className="text-text-2">
-            {pending ? <Trans>Asking the gateway…</Trans> : null}
+            {pending ? (
+              <Trans>Asking the gateway…</Trans>
+            ) : arriving ? (
+              <Trans>Playing as it arrives…</Trans>
+            ) : null}
           </p>
         </div>
       </Form>

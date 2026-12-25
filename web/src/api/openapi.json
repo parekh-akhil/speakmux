@@ -1024,6 +1024,7 @@
           "outcome",
           "status",
           "latency_ms",
+          "live",
           "attempts"
         ],
         "properties": {
@@ -1106,7 +1107,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The time until the first sound of a streamed answer, in\nmilliseconds.",
+            "description": "The time until the first sound of a streamed answer, in\nmilliseconds; for a live transcription, from its first audio to its\nfirst words.",
             "minimum": 0
           },
           "id": {
@@ -1132,8 +1133,12 @@
           "latency_ms": {
             "type": "integer",
             "format": "int64",
-            "description": "The time the answer took, in milliseconds: for a streamed one, until\nits end.",
+            "description": "The time the answer took, in milliseconds: for a streamed one, until\nits end, and for a live transcription, how long it was open.",
             "minimum": 0
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether it was a live transcription."
           },
           "model": {
             "type": "string",
@@ -2925,9 +2930,15 @@
           "health",
           "languages",
           "formats",
-          "segments"
+          "segments",
+          "clips",
+          "live"
         ],
         "properties": {
+          "clips": {
+            "type": "boolean",
+            "description": "Whether a service of a speech-to-text route transcribes a finished\nclip. False for text to speech."
+          },
           "deadline_ms": {
             "type": "integer",
             "format": "int64",
@@ -2983,6 +2994,10 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether a service of a speech-to-text route transcribes speech while\nit is spoken. False for text to speech."
           },
           "name": {
             "type": "string",
@@ -3211,9 +3226,16 @@
           "id",
           "side",
           "formats",
-          "segments"
+          "segments",
+          "clips",
+          "live",
+          "streams"
         ],
         "properties": {
+          "clips": {
+            "type": "boolean",
+            "description": "Whether it transcribes a finished clip: false for a speech-to-text\nmodel that only transcribes live audio, and for text to speech."
+          },
           "formats": {
             "type": "array",
             "items": {
@@ -3225,6 +3247,10 @@
             "type": "string",
             "description": "The model, or a note in its place when it may be a secret."
           },
+          "live": {
+            "type": "boolean",
+            "description": "Whether it transcribes speech while it is spoken, over a WebSocket.\nFalse for text to speech."
+          },
           "segments": {
             "type": "boolean",
             "description": "Whether it gives a transcription's timed segments: false for a\nspeech-to-text model whose service says it gives none, and for text\nto speech."
@@ -3232,6 +3258,10 @@
           "side": {
             "type": "string",
             "description": "`stt` for speech to text, `tts` for text to speech."
+          },
+          "streams": {
+            "type": "boolean",
+            "description": "Whether it sends its speech while it makes it, by its service's\nmanifest. The speech of any other text-to-speech model can be\nstreamed too, in finished pieces."
           }
         }
       },

@@ -85,8 +85,8 @@ answers read for what they bill, and would be wrong for what speakmux has no pri
 
 ## Consequences
 
-- Live transcription follows the same proxies when it comes, because it uses the
-  adapter's client.
+- Live transcription follows the same proxies, because it opens its WebSocket with
+  the adapter's client. The conformance kit checks that too.
 - The download of local models can use `[network] proxy` through the same clients.
 - One client for each proxy means one pool of connections for each, which is small.
 - An update of the HTTP library may change its words for a proxy's failure. The test

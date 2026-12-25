@@ -77,10 +77,10 @@ The first of these that says something decides:
 
 `"direct"` means no proxy, whatever the later ones say.
 
-Everything the gateway asks a provider goes that way: speech and transcription, streamed speech, lists
-of voices and models, the test of a key, and what Deepgram billed. What OpenAI billed by day is read with
-a key of its own, so it follows `proxy` of [`[billing.openai]`](configuration.md#billingopenai), or else
-`[network]`.
+Everything the gateway asks a provider goes that way: speech and transcription, streamed speech, live
+transcription, lists of voices and models, the test of a key, and what Deepgram billed. What OpenAI billed
+by day is read with a key of its own, so it follows `proxy` of
+[`[billing.openai]`](configuration.md#billingopenai), or else `[network]`.
 
 ## The kinds of proxy
 

@@ -1,11 +1,11 @@
 /**
- * Listen: record or choose a clip and get the words back, from one route or
- * from up to three services side by side, with the word error rate against
- * what was really said.
+ * Listen: record or choose a clip and get the words back, or speak and see
+ * them come, from one route or from up to three services side by side, with
+ * the word error rate against what was really said.
  */
 import { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { FileText, Mic, Plus, X } from 'lucide-react';
+import { AudioLines, FileText, Mic, Plus, X } from 'lucide-react';
 import { Form, Radio, RadioGroup, Label } from 'react-aria-components';
 import { useQuery } from '@tanstack/react-query';
 import { routesQuery, servicesQuery, useSignedIn } from '../../api/admin';
@@ -19,6 +19,7 @@ import { TextField } from '../../ui/Field';
 import { IconButton } from '../../ui/IconButton';
 import { PageHeader } from '../../ui/PageHeader';
 import { Panel } from '../../ui/Panel';
+import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Select } from '../../ui/Select';
 import { Skeleton } from '../../ui/Skeleton';
 import { Spinner } from '../../ui/Spinner';
@@ -28,8 +29,11 @@ import { RequestError } from '../shared/RequestError';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { ClipPicker, type Clip } from './ClipPicker';
 import { ListenResult } from './ListenResult';
-import { givesSegments } from './segments';
+import { LiveMicrophone } from './LiveMicrophone';
+import { LiveResult } from './LiveResult';
+import { givesSegments, hearsLive, takesClips } from './segments';
 import { useListenRun } from './useListenRun';
+import { useLiveRun } from './useLiveRun';
 
 const MAX_CHOICES = 3;
 
@@ -37,6 +41,7 @@ export function ListenPage() {
   const { t, i18n } = useLingui();
   useTitle(t`Listen`);
   const models = useModels('stt');
+  const [way, setWay] = useState<'clip' | 'live'>('clip');
   const [clip, setClip] = useState<Clip | null>(null);
   const [languageMode, setLanguageMode] = useState<'find' | 'choose'>('find');
   const [language, setLanguage] = useState('en');
@@ -49,15 +54,20 @@ export function ListenPage() {
   const [reference, setReference] = useState('');
   const [needsClip, setNeedsClip] = useState(false);
   const { run, start } = useListenRun();
+  const live = useLiveRun();
   const signedIn = useSignedIn();
   const routes = useQuery({ ...routesQuery, enabled: signedIn });
   const services = useQuery({ ...servicesQuery, enabled: signedIn });
 
-  const fallback = models.data ? defaultModel(models.data) : null;
+  const isLive = way === 'live';
+  const fits = isLive ? hearsLive : takesClips;
+  const offered = models.data?.filter((model) => fits(model.id, routes.data, services.data));
+  const fallback = offered ? defaultModel(offered) : null;
 
   const shown = (compare ? choices : choices.slice(0, 1)).map((choice) => ({
     ...choice,
-    model: choice.model ?? fallback,
+    // A choice made for the other way may not be offered here.
+    model: offered?.some((model) => model.id === choice.model) ? choice.model : fallback,
   }));
   const ready = clip !== null && shown.every((choice) => choice.model);
   const pending = run?.states.some((state) => state.status === 'pending') ?? false;
@@ -72,7 +82,13 @@ export function ListenPage() {
     }
   };
 
+  const spoken = {
+    language: languageMode === 'choose' ? language : undefined,
+    prompt: prompt.trim() || undefined,
+  };
+
   const submit = () => {
+    if (isLive) return;
     if (clip === null) {
       setNeedsClip(true);
       return;
@@ -83,8 +99,7 @@ export function ListenPage() {
       model: choice.model ?? '',
       file: clip.blob,
       fileName,
-      language: languageMode === 'choose' ? language : undefined,
-      prompt: prompt.trim() || undefined,
+      ...spoken,
       words: timings,
       segments: givesSegments(choice.model ?? '', routes.data, services.data),
     }));
@@ -102,10 +117,42 @@ export function ListenPage() {
         }}
       >
         <Panel aria-labelledby="listen-clip" className="area-listen">
-          <h2 id="listen-clip" className="m-0 text-xl">
-            <Trans>The recording</Trans>
-          </h2>
-          {clip === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="listen-clip" className="m-0 text-xl">
+              {isLive ? <Trans>Live</Trans> : <Trans>The recording</Trans>}
+            </h2>
+            <SegmentedControl
+              label={t`What to listen to`}
+              value={way}
+              onChange={(next) => {
+                live.finish();
+                setWay(next);
+              }}
+              segments={[
+                {
+                  id: 'clip',
+                  label: t`A recording`,
+                  icon: <FileText aria-hidden="true" className="size-4" />,
+                },
+                {
+                  id: 'live',
+                  label: t`Live`,
+                  icon: <AudioLines aria-hidden="true" className="size-4" />,
+                },
+              ]}
+            />
+          </div>
+          {isLive ? (
+            <LiveMicrophone
+              microphone={live.microphone}
+              problem={live.problem}
+              isDisabled={!shown.every((choice) => choice.model)}
+              onStart={() =>
+                void live.start(shown.map(({ model }) => ({ model: model ?? '', ...spoken })))
+              }
+              onStop={live.finish}
+            />
+          ) : clip === null ? (
             <ClipPicker onClip={pick} />
           ) : (
             <div className="flex flex-col gap-4">
@@ -145,10 +192,8 @@ export function ListenPage() {
             </div>
           ) : models.isError ? (
             <RequestError error={models.error} />
-          ) : models.data.length === 0 ? (
-            <EmptyState title={<Trans>No speech-to-text service is set up yet</Trans>}>
-              <Trans>Add one to the settings file of the gateway, then open this page again.</Trans>
-            </EmptyState>
+          ) : !offered?.length ? (
+            <NothingOffered isLive={isLive} />
           ) : (
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {shown.map((choice, index) => (
@@ -156,7 +201,7 @@ export function ListenPage() {
                   <Select
                     className="flex-1 tablet:max-w-md"
                     label={compare ? t`Service or route ${index + 1}` : t`Route or service`}
-                    options={modelOptions(models.data, i18n)}
+                    options={modelOptions(offered, i18n)}
                     value={choice.model}
                     onChange={(model) =>
                       setChoices((all) =>
@@ -178,7 +223,7 @@ export function ListenPage() {
               ))}
             </ul>
           )}
-          {compare && shown.length < MAX_CHOICES && models.data && models.data.length > 0 ? (
+          {compare && shown.length < MAX_CHOICES && offered?.length ? (
             <div>
               <Button
                 variant="quiet"
@@ -202,7 +247,11 @@ export function ListenPage() {
             className="flex flex-col gap-2"
           >
             <Label className="font-semibold">
-              <Trans>Language of the recording</Trans>
+              {isLive ? (
+                <Trans>Language you speak</Trans>
+              ) : (
+                <Trans>Language of the recording</Trans>
+              )}
             </Label>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <LanguageRadio value="find">
@@ -236,36 +285,60 @@ export function ListenPage() {
                 onChange={setPrompt}
                 hint={<Trans>Helps the service spell names like Ahmedabad or speakmux.</Trans>}
               />
-              <Switch isSelected={timings} onChange={setTimings}>
-                <Trans>Show when each word was said</Trans>
-              </Switch>
+              {isLive ? null : (
+                <Switch isSelected={timings} onChange={setTimings}>
+                  <Trans>Show when each word was said</Trans>
+                </Switch>
+              )}
             </div>
           </Disclosure>
         </Panel>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <Button
-            type="submit"
-            variant="primary"
-            size="big"
-            isDisabled={models.isPending}
-            isPending={pending}
-          >
-            {pending ? <Spinner /> : <FileText aria-hidden="true" className="size-5" />}
-            {pending ? <Trans>Listening</Trans> : <Trans>Get the words</Trans>}
-          </Button>
-          <p role="status" className="text-text-2">
-            {pending ? <Trans>Asking the gateway…</Trans> : null}
-          </p>
-          {needsClip ? (
-            <p role="alert" className="font-semibold text-bad">
-              <Trans>Add a recording first: record, choose a file or pick a sample.</Trans>
+        {isLive ? null : (
+          <div className="flex flex-wrap items-center gap-4">
+            <Button
+              type="submit"
+              variant="primary"
+              size="big"
+              isDisabled={models.isPending}
+              isPending={pending}
+            >
+              {pending ? <Spinner /> : <FileText aria-hidden="true" className="size-5" />}
+              {pending ? <Trans>Listening</Trans> : <Trans>Get the words</Trans>}
+            </Button>
+            <p role="status" className="text-text-2">
+              {pending ? <Trans>Asking the gateway…</Trans> : null}
             </p>
-          ) : null}
-        </div>
+            {needsClip ? (
+              <p role="alert" className="font-semibold text-bad">
+                <Trans>Add a recording first: record, choose a file or pick a sample.</Trans>
+              </p>
+            ) : null}
+          </div>
+        )}
       </Form>
 
-      {run ? (
+      {isLive && live.run ? (
+        <Panel aria-label={t`Results`}>
+          <div
+            className={
+              live.run.requests.length > 1 ? 'grid gap-8 desktop:grid-cols-2' : 'flex flex-col'
+            }
+          >
+            {live.run.requests.map((request, index) => (
+              <LiveResult
+                key={`${live.run?.id}-${index}`}
+                request={request}
+                words={live.run?.words[index] ?? null}
+                showTitle={(live.run?.requests.length ?? 0) > 1}
+                reference={reference}
+              />
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+
+      {!isLive && run ? (
         <Panel aria-label={t`Results`}>
           <div
             className={run.requests.length > 1 ? 'grid gap-8 desktop:grid-cols-2' : 'flex flex-col'}
@@ -304,6 +377,18 @@ export function ListenPage() {
   );
 }
 
+function NothingOffered({ isLive }: { isLive: boolean }) {
+  return isLive ? (
+    <EmptyState title={<Trans>No service here hears live speech</Trans>}>
+      <Trans>Deepgram, Gemini and Gnani do. Add one of them on Services.</Trans>
+    </EmptyState>
+  ) : (
+    <EmptyState title={<Trans>No speech-to-text service is set up yet</Trans>}>
+      <Trans>Add one to the settings file of the gateway, then open this page again.</Trans>
+    </EmptyState>
+  );
+}
+
 function LanguageRadio({ value, children }: { value: string; children: React.ReactNode }) {
   return (
     <Radio value={value} className="group inline-flex min-h-11 cursor-pointer items-center gap-2.5">
@@ -321,7 +406,7 @@ function LanguageRadio({ value, children }: { value: string; children: React.Rea
 function Header() {
   return (
     <PageHeader area="listen" icon={<Mic className="size-7" />} title={<Trans>Listen</Trans>}>
-      <Trans>Record yourself or add a recording, and get the words back as text.</Trans>
+      <Trans>Speak or add a recording, and get the words back as text.</Trans>
     </PageHeader>
   );
 }
