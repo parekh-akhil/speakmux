@@ -3,8 +3,8 @@
 ## Status
 
 Accepted, 2026-12-25. The owner took the suggested answers of the
-[milestone 7 plan](../plans/2026-12-25-m7-local-engines.md). Part 1, the library in the build, is
-built; the points about models, downloads and the process of their own are built by the parts after it.
+[milestone 7 plan](../plans/2026-12-25-m7-local-engines.md). Part 1, the library in the build, and
+Part 2, the models and their downloads, are built; the process of their own comes with Part 3.
 
 ## Context
 
@@ -49,7 +49,8 @@ program a second time to run the models. When that process ends, one request fai
 
 - The program grows by about 32 MB, and on Linux needs glibc 2.34 and the C++ library of GCC 12 or later.
 - `deny.toml` allows three more permissive licences, `CDLA-Permissive-2.0`, `bzip2-1.0.6` and `MIT-0`, each
-  for the one package that has it. None of the three packages is in the program.
+  for the one package that has it. Only the one with `bzip2-1.0.6`, which unpacks the models, is in the
+  program.
 - A new version of the library means new checksums, so Dependabot's pull request for it fails until someone
   writes them.
 - A process of its own costs a little time for each request and a copy of the audio, and gives back all memory

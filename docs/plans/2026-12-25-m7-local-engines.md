@@ -243,6 +243,18 @@ Part 1:
 - A transcript that reaches the token limit is an error, so that a route moves on when a model repeats
   itself, as Whisper does with Gujarati.
 
+Part 2:
+
+- **A download names the licence that was agreed to.** The admin API refuses one without it, so no page or
+  script can fetch a model without having seen its licence.
+- Downloads are made one after the other. A second one waits. They go through the proxy of `[network]`, and
+  follow the redirect that GitHub sends, which the clients for providers do not.
+- Removing a model that is being downloaded stops the download; there is no command of its own for that.
+- `[local]` has only `models_dir` so far. `threads` and `keep_loaded_minutes` come with Part 3, which uses them.
+- The archives stay `.tar.bz2`, so unpacking takes longer than the download on a fast line: a
+  minute for the largest, on the computer of the measurements above.
+- While a command downloads because no gateway runs, none can be started with the same settings.
+
 ## Pages
 
 | What | Where |

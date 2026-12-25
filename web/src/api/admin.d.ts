@@ -206,6 +206,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/local-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The speech models for this computer, and how far their downloads are. */
+        get: operations["list_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/local-models/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Removes a model, or stops its download and deletes what came of it. Does
+         *     nothing when there is neither.
+         */
+        delete: operations["remove_model"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/local-models/{name}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starts the download of a model, or does nothing while it runs or when the
+         *     model is there. The list says how far it is.
+         */
+        post: operations["download_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/problems": {
         parameters: {
             query?: never;
@@ -1157,6 +1214,81 @@ export interface components {
          * @enum {string}
          */
         LanguageSwitchName: "detect" | "enforce";
+        /** @description A speech model for this computer. */
+        LocalModel: {
+            /** @description What it is good for and what not. */
+            about: string;
+            /**
+             * Format: int64
+             * @description The room its files take, in bytes.
+             */
+            disk_bytes: number;
+            /**
+             * Format: int64
+             * @description The size of its download, in bytes.
+             */
+            download_bytes: number;
+            /** @description Its licence. */
+            license: components["schemas"]["LocalModelLicense"];
+            /**
+             * Format: int64
+             * @description The memory it takes while it is loaded, in bytes, where that was
+             *     measured.
+             */
+            memory_bytes?: number | null;
+            /** @description Its name, as requests write it. */
+            name: string;
+            /** @description Why its last download failed. */
+            problem?: string | null;
+            /**
+             * Format: int64
+             * @description How much of its download is here, in bytes: also after one that broke
+             *     off, and the next one goes on from there. 0 once it is unpacked.
+             */
+            received_bytes: number;
+            /** @description `stt` or `tts`. */
+            side: string;
+            /** @description Where it stands. */
+            state: components["schemas"]["LocalModelState"];
+            /** @description Its name for people, with who made it. */
+            title: string;
+        };
+        /** @description The yes to a download. */
+        LocalModelDownload: {
+            /** @description The name of the licence of the model, which was shown and agreed to. */
+            license: string;
+        };
+        /** @description The licence of a model. */
+        LocalModelLicense: {
+            /** @description What it asks of whoever uses the model, in a sentence or two. */
+            about: string;
+            /** @description Its short name, such as `MIT`: what a download is agreed to with. */
+            name: string;
+            /** @description Where its text is. */
+            url: string;
+        };
+        /** @description The speech models for this computer. */
+        LocalModelList: {
+            /**
+             * @description Whether this speakmux was built with speech on this computer. Without
+             *     it no model can be downloaded.
+             */
+            built_in: boolean;
+            /** @description The folder of the models. */
+            folder: string;
+            /**
+             * Format: int64
+             * @description The room left on its disk, in bytes, when the system says it.
+             */
+            free_bytes?: number | null;
+            /** @description The models, those for speech to text first. */
+            models: components["schemas"]["LocalModel"][];
+        };
+        /**
+         * @description Where a model stands.
+         * @enum {string}
+         */
+        LocalModelState: "absent" | "waiting" | "downloading" | "unpacking" | "ready" | "broken" | "failed";
         /** @description A key just made: the only answer that holds the key. */
         MadeKey: {
             /** @description The key, as made. */
@@ -2190,6 +2322,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Kind"][];
                 };
+            };
+        };
+    };
+    list_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The models */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalModelList"];
+                };
+            };
+        };
+    };
+    remove_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of the model */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is not on this computer any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description speakmux offers no such model (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A file could not be deleted (`model_files_failed`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    download_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of the model */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalModelDownload"];
+            };
+        };
+        responses: {
+            /** @description The download runs */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description speakmux offers no such model (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `license` is not the licence of the model (`license_not_agreed`), or this speakmux has no speech on this computer (`no_local_speech`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

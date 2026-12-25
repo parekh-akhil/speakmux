@@ -98,9 +98,9 @@ fn serve_text(text: &str, path: &Path, file: &str, background: bool) -> Result<(
     let checked = checked
         .with_admin(admin.clone())
         .reloads_with(Arc::new(ProcessEnv));
-    runtime
-        .block_on(serve(checked, &admin, held.as_ref(), background))
-        .map_err(lines)
+    let served = runtime.block_on(serve(checked, &admin, held.as_ref(), background));
+    admin.halt_downloads();
+    served.map_err(lines)
 }
 
 /// Takes the lock of the configuration at `path`, shown as `file`. A folder

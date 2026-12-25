@@ -13,6 +13,7 @@ use super::chains::{self, Context};
 use super::error::Findings;
 use super::gateway;
 use super::language_check::language;
+use super::local;
 use super::names::is_shown_name;
 use super::prices;
 use super::providers::provider;
@@ -336,6 +337,7 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         admin: admin::admin(&raw.admin),
         store: admin::store(&raw.store, out),
         usage: admin::usage(&raw.usage, out),
+        local: local::local(&raw.local, out),
         voices: voices(&raw.voices, &names, out),
         language: language(&raw.language, out),
         prices: prices::prices(&raw.prices, &names, out),

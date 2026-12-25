@@ -176,13 +176,21 @@ pub(super) fn admin(raw: &RawAdmin) -> AdminConfig {
 /// What `[store]` sets. A `path` that is refused leaves the default in
 /// place, and a finding says why.
 pub(super) fn store(raw: &RawStore, out: &mut Findings) -> StoreConfig {
-    let path = raw.path.as_ref().and_then(|raw| path(raw, out));
+    let path = raw
+        .path
+        .as_ref()
+        .and_then(|raw| path(raw, "path", "store", out));
     path.map_or_else(StoreConfig::default, |path| StoreConfig { path })
 }
 
-/// A `path` of `[store]`: 1 to [`MAX_PATH_LENGTH`] characters, none a
-/// control character.
-fn path(raw: &Spanned<String>, out: &mut Findings) -> Option<PathBuf> {
+/// The path that `field` of `[section]` sets: 1 to [`MAX_PATH_LENGTH`]
+/// characters, none a control character.
+pub(super) fn path(
+    raw: &Spanned<String>,
+    field: &str,
+    section: &str,
+    out: &mut Findings,
+) -> Option<PathBuf> {
     let text = raw.get_ref();
     let length = text.chars().count();
     if length == 0 || length > MAX_PATH_LENGTH || text.chars().any(char::is_control) {
@@ -190,7 +198,7 @@ fn path(raw: &Spanned<String>, out: &mut Findings) -> Option<PathBuf> {
             raw.span().start,
             ConfigErrorKind::InvalidPath,
             format!(
-                "`path` of `[store]` must be a file path of 1 to {MAX_PATH_LENGTH} characters \
+                "`{field}` of `[{section}]` must be a file path of 1 to {MAX_PATH_LENGTH} characters \
                  without control characters"
             ),
         );

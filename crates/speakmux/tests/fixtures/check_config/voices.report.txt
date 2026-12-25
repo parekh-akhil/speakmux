@@ -268,6 +268,8 @@ Gateway settings
     enabled = true
     retention_days = 90
     inr_per_usd = 92.37
+  [local]
+    models_dir = "models"
   [billing]
     deepgram = true
   [prices] (0)

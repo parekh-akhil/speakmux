@@ -501,6 +501,15 @@ text, the audio, the prompt, the voice, a key or a header.
 | `retention_days` | `90` | 1 to 3650 | How many days a request is kept. Older rows are removed at the start and once an hour |
 | `inr_per_usd` | `92.37` | above 0, at most 10000 | The rupees to a dollar that a price in rupees, such as Gnani's, is converted at for an estimate. The default is the Reserve Bank of India's reference rate of 18 December 2026; each logged request keeps the rate it was converted at |
 
+### `[local]`
+
+The speech models on this computer. See
+[Models on this computer](commands.md#speakmux-model-models-on-this-computer).
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `models_dir` | `"models"` | 1 to 1024 characters without control characters | The folder of the models. A relative path starts at the folder of the configuration file. It is made with the first download. Models that are in the old folder stay there: move them yourself, or download them again |
+
 ### `[billing]`
 
 What the gateway reads of what a service billed, beside its own estimate. Only Deepgram reports the
@@ -606,7 +615,7 @@ No proxy may be named `direct`, because `proxy = "direct"` means none.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `proxy` | None | The name of a `[proxies.<name>]` table, or `"direct"` | The proxy of every call to a provider for which nothing else names one, except to a server on this computer. Without it, the proxy that the environment names is used, if any (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`). See [The proxy of the environment](proxies.md#the-proxy-of-the-environment) |
+| `proxy` | None | The name of a `[proxies.<name>]` table, or `"direct"` | The proxy of every call to a provider for which nothing else names one, except to a server on this computer, and of the downloads of [`speakmux model get`](commands.md#speakmux-model-models-on-this-computer). Without it, the proxy that the environment names is used, if any (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`). See [The proxy of the environment](proxies.md#the-proxy-of-the-environment) |
 
 ## Voices and languages
 
@@ -875,7 +884,7 @@ What the report shows:
 - For a chain of text to speech, its `default_voice` and `default_language`, and for a chain of
   either kind, its `languages` with the chain each language names, as far as the chain sets them.
 - Under "Gateway settings": every field of `[server]`, `[server.auth]`, `[chunking]`,
-  `[streaming]`, `[admin]`, `[store]` and `[usage]`, marked
+  `[streaming]`, `[admin]`, `[store]`, `[usage]` and `[local]`, marked
   `(default N)` where it is not the default, and each gateway key by the name of its variable,
   with whether the variable is set.
 - Under `[proxies]`: each proxy with its address and whether its password is set; a user name written

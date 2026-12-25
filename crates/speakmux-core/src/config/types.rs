@@ -9,8 +9,9 @@ use url::Url;
 use super::names::is_model;
 use super::{
     AdminConfig, ByLanguage, ChunkingConfig, FallbackConfig, FallbackOverride, HealthConfig,
-    HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, RetryConfig, RetryOverride,
-    SecretRef, ServerConfig, StoreConfig, StreamingConfig, UsageConfig, VoicesConfig,
+    HealthOverride, LanguageConfig, LatencyConfig, LatencyOverride, LocalConfig, RetryConfig,
+    RetryOverride, SecretRef, ServerConfig, StoreConfig, StreamingConfig, UsageConfig,
+    VoicesConfig,
 };
 use super::{BillingConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig};
 
@@ -42,6 +43,8 @@ pub struct Config {
     pub store: StoreConfig,
     /// `[usage]`.
     pub usage: UsageConfig,
+    /// `[local]`.
+    pub local: LocalConfig,
     /// `[voices]` and its aliases.
     pub voices: VoicesConfig,
     /// `[language]` and `[language.scripts]`.

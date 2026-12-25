@@ -7,11 +7,20 @@
 //! opens a model from its files and runs it: `Recognizer` writes speech down
 //! and `Synthesizer` speaks a text.
 //!
+//! [`models`] lists the models speakmux offers, [`shelf`] says which of them
+//! are on this computer, and [`downloads`] fetches one when its owner asks.
+//! These need no engine.
+//!
 //! Every call into the library keeps a thread busy until it is done, for
 //! seconds at a time. An async caller runs it on a blocking thread.
 
+pub mod downloads;
 #[cfg(feature = "engine")]
 pub mod engine;
+mod fetch;
+pub mod models;
+pub mod shelf;
+mod unpack;
 
 /// The speech library a build has in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

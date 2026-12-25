@@ -9,6 +9,7 @@ mod gateway;
 mod help;
 mod home;
 mod keys;
+mod local_models;
 mod log;
 mod logs;
 mod outcome;
@@ -248,6 +249,18 @@ enum Command {
     #[command(subcommand)]
     #[command(display_order = 32)]
     Proxy(ProxyCommand),
+    /// List, download and remove speech models for this computer
+    ///
+    /// They turn speech into text and text into speech without a provider and
+    /// without a network. Nothing is downloaded until you ask for it. The
+    /// names your apps may use as their model are in `speakmux models`.
+    #[command(after_help = "Examples:\n  \
+        speakmux model list\n  \
+        speakmux model get whisper-turbo\n  \
+        speakmux model remove whisper-turbo")]
+    #[command(subcommand)]
+    #[command(display_order = 33)]
+    Model(ModelCommand),
     /// Make, list and remove the keys that your apps use
     ///
     /// An app sends its key to this gateway, and never sees the keys of the
@@ -570,6 +583,56 @@ enum ProviderCommand {
     #[command(after_help = "Example:\n  \
         speakmux provider import-keys")]
     ImportKeys {
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
+enum ModelCommand {
+    /// List the models, what each is good for and which are here
+    #[command(after_help = "Examples:\n  \
+        speakmux model list\n  \
+        speakmux model list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Download a model, after a yes to its licence
+    ///
+    /// It shows the size and the licence first. While the gateway runs, the
+    /// gateway downloads it; otherwise this command does. A download that
+    /// broke off goes on where it stopped when you run the command again.
+    #[command(after_help = "Examples:\n  \
+        speakmux model get\n  \
+        speakmux model get omnilingual-1b\n  \
+        speakmux model get supertonic-3 --yes")]
+    Get {
+        /// The model, by its name [default: asks]
+        #[arg(value_name = "MODEL")]
+        name: Option<String>,
+        /// Agree to its licence, and do not ask
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Remove a model from this computer
+    ///
+    /// A download that runs is stopped, and what an unfinished one left is
+    /// removed too.
+    #[command(after_help = "Example:\n  \
+        speakmux model remove whisper-turbo")]
+    Remove {
+        /// The model, by its name
+        #[arg(value_name = "MODEL")]
+        name: String,
         /// Do not ask first
         #[arg(long, short)]
         yes: bool,
@@ -935,6 +998,19 @@ fn main() -> ExitCode {
             settings,
         } => settings.read(|path| tools::usage(path, days, json)),
         Command::Provider(command) => command.run(),
+        Command::Model(ModelCommand::List { json, settings }) => {
+            settings.read(|path| local_models::list(path, json))
+        }
+        Command::Model(ModelCommand::Get {
+            name,
+            yes,
+            settings,
+        }) => settings.read(|path| local_models::get(path, name, yes)),
+        Command::Model(ModelCommand::Remove {
+            name,
+            yes,
+            settings,
+        }) => settings.read(|path| local_models::remove(path, &name, yes)),
         Command::Proxy(command) => command.run(),
         Command::Key(KeyCommand::Create { name, settings }) => {
             settings.read(|path| keys::create(path, &name))

@@ -30,8 +30,8 @@ allow = [
   "MPL-2.0",
 ]
 # Permissive too, and for one package each. All three come with the build
-# script of sherpa-onnx-sys, which unpacks the speech library, and are not in
-# the program.
+# script of sherpa-onnx-sys, which unpacks the speech library. Only
+# libbz2-rs-sys is in the program too: it unpacks the models.
 exceptions = [
   { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
   { crate = "ppmd-rust", allow = ["MIT-0"] },
