@@ -214,7 +214,7 @@ export interface paths {
             cookie?: never;
         };
         /** The speech models for this computer, and how far their downloads are. */
-        get: operations["list"];
+        get: operations["list_models"];
         put?: never;
         post?: never;
         delete?: never;
@@ -237,7 +237,7 @@ export interface paths {
          * Removes a model, or stops its download and deletes what came of it. Does
          *     nothing when there is neither.
          */
-        delete: operations["remove"];
+        delete: operations["remove_model"];
         options?: never;
         head?: never;
         patch?: never;
@@ -256,7 +256,7 @@ export interface paths {
          * Starts the download of a model, or does nothing while it runs or when the
          *     model is there. The list says how far it is.
          */
-        post: operations["download"];
+        post: operations["download_model"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2325,7 +2325,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_models: {
         parameters: {
             query?: never;
             header?: never;
@@ -2345,7 +2345,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    remove_model: {
         parameters: {
             query?: never;
             header?: never;
@@ -2380,7 +2380,7 @@ export interface operations {
             };
         };
     };
-    download: {
+    download_model: {
         parameters: {
             query?: never;
             header?: never;
