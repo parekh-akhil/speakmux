@@ -555,8 +555,8 @@ The implementation plan should be written per milestone; each ends with CI green
    a terminal. Its five parts are built.
    [Plan](plans/2026-12-24-m6e-command-line.md),
    [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
-7. Local engines and the model download manager, in five parts. Built: the speech library, the
-   downloads, speech to text and text to speech. [Plan](plans/2026-12-25-m7-local-engines.md),
+7. Local engines and the model download manager, in five parts, all built: the speech library, the
+   downloads, speech to text, text to speech and the page. [Plan](plans/2026-12-25-m7-local-engines.md),
    [decision record 0016](adr/0016-local-engines.md).
 8. Outbound proxies and pass-through, in four parts. Parts 1 and 2, the proxies, are built: in the
    settings file, on the web page and in the commands. So is pass-through, parts 3 and 4, in the same places.

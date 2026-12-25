@@ -33,6 +33,16 @@ export function percent(value: number): string {
   );
 }
 
+/** A size on a disk, such as "564 MB" or "1.8 GB"; a megabyte is a million bytes. */
+export function size(bytes: number): string {
+  const large = bytes >= 1e9;
+  return new Intl.NumberFormat(i18n.locale, {
+    style: 'unit',
+    unit: large ? 'gigabyte' : 'megabyte',
+    maximumFractionDigits: large ? 1 : 0,
+  }).format(bytes / (large ? 1e9 : 1e6));
+}
+
 /** How long a call took, from milliseconds: "840 milliseconds" or "1.2 seconds". */
 export function took(milliseconds: number): string {
   if (milliseconds < 1000) {

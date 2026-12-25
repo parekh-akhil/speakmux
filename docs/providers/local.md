@@ -17,6 +17,9 @@ speakmux model get supertonic-3
 speakmux say "Good morning" --out morning.wav --model local/supertonic-3 --voice female-1
 ```
 
+`speakmux setup` asks for all of this. On the web page, choose **Services**, **Add a service** and "This
+computer", then **Download** under **Models on this computer**.
+
 In the settings file that is one line:
 
 ```toml

@@ -290,6 +290,13 @@ Part 4:
 - The voices are named `female-1` to `male-5`, because the file of the model numbers them and holds no names.
 - All 31 languages of the makers are listed. Only English and Hindi were tried.
 
+Part 5:
+
+- The models have a panel of their own on the Services page, below the services, and not a page. It is shown once
+  the service for this computer is added.
+- `speakmux setup` offers a model for each side that has none here, and puts only models that are here into the
+  routes it makes. With `--yes` it downloads nothing, because the licence needs its owner's own yes.
+
 ## Pages
 
 | What | Where |

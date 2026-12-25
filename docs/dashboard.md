@@ -125,6 +125,11 @@ serves on and off, each marked by whether its key can use it.
 endpoints or everything. Each app's key then needs **May use pass-through** under Access keys. See
 [pass-through.md](pass-through.md).
 
+**Models on this computer**, below the services once "This computer" is one of them, lists the speech models
+that run here with what each is good at, its size and its licence. **Download** asks for a yes to the licence;
+the gateway then downloads, also when the page is closed, and the page shows how far it is. **Stop** ends a
+download and **Remove** deletes a model. See [providers/local.md](providers/local.md).
+
 **Proxies**, below the services, is for a network that lets nothing out directly. Add a proxy with its
 address and, if it asks for them, a user name and a password, which are never shown again. Then choose what
 every service is called through. Once there is a proxy, **Choose a proxy** on a service gives it, or one of

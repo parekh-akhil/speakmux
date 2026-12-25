@@ -8,6 +8,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
+use speakmux_core::config::LOCAL_KIND;
 use speakmux_providers::registry;
 use speakmux_server::admin::SETUP_LINK;
 
@@ -16,7 +17,7 @@ use crate::gateway::Gateway;
 use crate::outcome::{run as run_command, say};
 use crate::provider::{Imported, KeyFrom, New};
 use crate::start::{checked, launch};
-use crate::{ask, home, keys, provider, web};
+use crate::{ask, home, keys, local_models, provider, web};
 
 /// The two routes that setup makes, with the side of each.
 const ROUTES: [(&str, &str, &str); 2] = [
@@ -62,6 +63,7 @@ pub fn run(config: &Path, given: Given) -> ExitCode {
         make_settings(config)?;
         providers(config, &given).await?;
         copy_keys(config, given.yes).await?;
+        local_models::offer_missing(config, given.yes).await?;
         for (side, route, shown) in ROUTES {
             add_route(config, side, route, shown, given.yes).await?;
         }
@@ -187,7 +189,8 @@ async fn add_route(
         {
             return Ok(());
         }
-        targets(&gateway.get("/services").await?, side)
+        let ready = local_models::ready(&gateway).await?;
+        targets(&gateway.get("/services").await?, side, &ready)
     };
     if targets.is_empty() {
         return Ok(());
@@ -232,8 +235,9 @@ async fn add_route(
 }
 
 /// Every model that `services` serve on `side`, as `provider/model`. The
-/// models of a provider are in the order its manifest gives them.
-fn targets(services: &Value, side: &str) -> Vec<String> {
+/// models of a provider are in the order its manifest gives them. Of the
+/// models on this computer only those that are `ready` count.
+fn targets(services: &Value, side: &str, ready: &[String]) -> Vec<String> {
     let mut targets = Vec::new();
     for service in services.as_array().into_iter().flatten() {
         let name = service["name"].as_str().unwrap_or_default();
@@ -244,6 +248,7 @@ fn targets(services: &Value, side: &str) -> Vec<String> {
             .flatten()
             .filter(|model| model["side"] == side)
             .filter_map(|model| model["id"].as_str())
+            .filter(|model| service["kind"] != LOCAL_KIND || ready.iter().any(|name| name == model))
             .collect();
         models.sort_by_key(|model| {
             let place = known.iter().position(|(id, _)| id == model);
@@ -501,7 +506,7 @@ mod tests {
                 { "id": "whisper-large-v3", "side": "stt" },
             ] },
         ]);
-        let stt = targets(&services, "stt");
+        let stt = targets(&services, "stt", &[]);
         assert_eq!(
             stt,
             [
@@ -515,7 +520,21 @@ mod tests {
             first_of_each(&stt),
             ["deepgram/nova-3", "mine/whisper-large-v3"]
         );
-        assert_eq!(targets(&services, "tts"), ["deepgram/aura-2"]);
+        assert_eq!(targets(&services, "tts", &[]), ["deepgram/aura-2"]);
+    }
+
+    #[test]
+    fn a_model_of_this_computer_is_in_a_route_once_it_is_here() {
+        let services = json!([
+            { "name": "here", "kind": "local", "models": [
+                { "id": "whisper-turbo", "side": "stt" }, { "id": "omnilingual-1b", "side": "stt" },
+                { "id": "supertonic-3", "side": "tts" },
+            ] },
+        ]);
+        assert!(targets(&services, "stt", &[]).is_empty());
+        let ready = names(&["omnilingual-1b"]);
+        assert_eq!(targets(&services, "stt", &ready), ["here/omnilingual-1b"]);
+        assert!(targets(&services, "tts", &ready).is_empty());
     }
 
     #[test]

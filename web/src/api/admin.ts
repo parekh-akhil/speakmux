@@ -36,6 +36,8 @@ export type VoiceSettings = Schemas['VoiceSettings'];
 export type ProxySettings = Schemas['ProxySettings'];
 export type ProxyItem = Schemas['ProxyItem'];
 export type AliasItem = Schemas['AliasItem'];
+export type LocalModel = Schemas['LocalModel'];
+export type LocalModelList = Schemas['LocalModelList'];
 export type LanguageSettings = Schemas['LanguageSettings'];
 
 const client = createClient<paths>({
@@ -296,6 +298,40 @@ export const kindsQuery = queryOptions({
   queryFn: ({ signal }) => unwrap(client.GET('/admin/api/kinds', { signal })),
   staleTime: Infinity,
 });
+
+/** How often a download under way is looked at. */
+const DOWNLOAD_MS = 1_000;
+
+/** The speech models for this computer; looked at often while one comes. */
+export const localModelsQuery = queryOptions({
+  queryKey: ['admin', 'local-models'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/local-models', { signal })),
+  refetchInterval: (query) =>
+    query.state.data?.models.some((model) => isComing(model)) ? DOWNLOAD_MS : false,
+  refetchIntervalInBackground: false,
+});
+
+/** Whether a download of `model` is under way or waits for its turn. */
+export function isComing(model: LocalModel): boolean {
+  return ['waiting', 'downloading', 'unpacking'].includes(model.state);
+}
+
+/** Downloads `model`, whose licence its owner was shown and agreed to. */
+export async function downloadLocalModel(model: LocalModel): Promise<void> {
+  await unwrapEmpty(
+    client.POST('/admin/api/local-models/{name}/download', {
+      params: { path: { name: model.name } },
+      body: { license: model.license.name },
+    }),
+  );
+}
+
+/** Removes a model, or stops its download and deletes what came of it. */
+export async function removeLocalModel(name: string): Promise<void> {
+  await unwrapEmpty(
+    client.DELETE('/admin/api/local-models/{name}', { params: { path: { name } } }),
+  );
+}
 
 /** Saves `changes` to the settings file at `version` and applies them. */
 export function saveChanges(version: string, changes: Change[]): Promise<Applied> {

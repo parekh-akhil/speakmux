@@ -59,11 +59,13 @@ Asks one question at a time, in a terminal, and does this:
 2. Adds a provider, tests its key at no cost, and offers another one.
 3. Offers to copy keys that the settings take from environment variables into `secrets.toml`, because a
    gateway in the background does not have your terminal's variables.
-4. Makes the routes `default-stt` and `default-tts` from the models you choose, in your order. Your app
+4. For the provider `local`, offers to download a model for each side that has none on this computer.
+5. Makes the routes `default-stt` and `default-tts` from the models you choose, in your order. Your app
    names a route, so you can change the provider later without changing the app. `default-tts` speaks with
-   the voice alias `default`, the first voice of each model; the web page changes it.
-5. Makes a key for your app, and takes a password for the web page.
-6. Starts the gateway, and offers to start it each time you sign in.
+   the voice alias `default`, the first voice of each model; the web page changes it. A model of this
+   computer is offered once it is downloaded.
+6. Makes a key for your app, and takes a password for the web page.
+7. Starts the gateway, and offers to start it each time you sign in.
 
 It ends with the base URL, the models, the key and a few lines of Python. Run it again whenever you like:
 it asks only for what is missing and takes nothing away.
@@ -180,7 +182,8 @@ speakmux model remove omnilingual-1b
 | `omnilingual-300m` | Speech to text on a slow computer, mainly Hindi | 293 MB | 366 MB | Apache-2.0 |
 | `supertonic-3` | Text to speech in English and Hindi, ten voices. No Gujarati | 129 MB | 146 MB | OpenRAIL-M |
 
-A megabyte is a million bytes here.
+A megabyte is a million bytes here. **Services** on the web page has the same list, with **Download** and
+**Remove**, once the service "This computer" is added.
 
 - `get` shows the size, the free room and the licence, and downloads only after your yes. `--yes` agrees to
   the licence for a script. Without a name it asks which model. While the gateway runs, the gateway downloads

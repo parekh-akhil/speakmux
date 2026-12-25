@@ -47,6 +47,7 @@ import { Refused, type Settings, SettingsOutcome, useSettings } from '../setting
 import { LoadState } from '../shared/LoadState';
 import { type Offer, listedFor, offerOf } from '../shared/keyModels';
 import { AddService } from './AddService';
+import { LocalModels } from './LocalModels';
 import { PassThrough, reachText } from './PassThrough';
 import { ProxiesPanel, ServiceProxy, wayOf } from './Proxies';
 
@@ -123,6 +124,7 @@ export function ServicesPage() {
           )
         }
       </LoadState>
+      {services.data?.some((service) => service.kind === 'local') ? <LocalModels /> : null}
       {proxies.data ? <ProxiesPanel proxies={proxies.data} settings={settings} /> : null}
       {adding ? (
         <AddService
