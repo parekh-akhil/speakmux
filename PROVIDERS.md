@@ -30,11 +30,11 @@
 
 | Provider | error_mapping | quota_detection | multi_credential | outbound_proxy | passthrough | cost_estimate | recorded_tests | live_test | docs_page |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Gnani Vachana](https://gnani.ai) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
-| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
-| [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | ⏳ | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [Deepgram](https://deepgram.com) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [Gnani Vachana](https://gnani.ai) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
+| [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ |
+| [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | 🟡 | ⏳ | 🟡 | ✅ | ✅ | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
 ## Models
@@ -62,7 +62,7 @@
 
 - deepgram · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. Speech to text is priced as pre-recorded Nova-3 monolingual, with key terms ($0.0013 a minute more) added when a request has a prompt. Live transcription has the streaming prices, that of the multilingual model when a session names no language. For a clip the multilingual price is not modelled: the gateway never asks for that model there, and whether detection is billed as multilingual has not been compared with a bill. No estimate has been compared with an invoice.
 - deepgram · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Deepgram with two keys is recorded.
-- deepgram · common.outbound_proxy: Built in the gateway, in a later milestone.
+- deepgram · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
 - deepgram · common.passthrough: Built in the gateway, in a later milestone.
 - deepgram · common.quota_detection: The recorded check passes. Its recording is built from Deepgram's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Deepgram documents none.
 - deepgram · stt.live: A WebSocket at /v1/listen with linear16 audio at the client's rate: 8000, 16000, 24000 or 48000 Hz. A pause ends a phrase (endpointing, and utterance_end_ms over noise), or the client does with Finalize. A session that names no language asks for language=multi, Deepgram's model for ten languages. Passed the live test on nova-3 with the English and Gujarati clips, and the Hindi one without a language; the first session is replayed. Partial until the gateway run is reported.
@@ -72,7 +72,7 @@
 - deepgram · tts.stream: The body of POST /v1/speak is passed on as it arrives, in every format. Passed the live test in all five formats with thalia-en, and its WAV recording is replayed. Partial until the gateway run with --stream is reported.
 - gemini · common.cost_estimate: The gateway estimates the cost of each answered request from the tokens Google reports in the answer's usage, at the paid tier's prices below, and from 25 audio tokens a second when an answer has none; the web page shows it. The prices double on 2027-01-01, which the manifest lists as a price change. A free-tier key pays nothing, so its estimate is too high, and no estimate has been compared with an invoice.
 - gemini · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Google with two keys is recorded.
-- gemini · common.outbound_proxy: Built in the gateway, in a later milestone.
+- gemini · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
 - gemini · common.passthrough: Built in the gateway, in a later milestone.
 - gemini · common.quota_detection: The recorded check passes. Its recording is built from the error shape and the code rate_limit_exceeded of Google's errors page, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Google documents none.
 - gemini · stt.confidence: Google's documentation shows no confidence in the answer, so none is returned.
@@ -88,7 +88,7 @@
 - gemini · tts.stream: Sent with stream set to true, and the audio of each step.delta event is passed on as it arrives; for WAV, raw PCM at 24000 Hz is asked for and the header is written by the adapter. PCM at another rate is refused before anything is sent: Google refused to stream at 16000 Hz on 2026-12-24. Passed the live test on both speech models with Kore, and its recordings in English, Hindi and Gujarati are replayed. Partial until the gateway run with --stream is reported.
 - gnani · common.cost_estimate: The gateway estimates the cost of each answered request from the rupee prices below, converted to dollars at inr_per_usd of [usage], and the web page shows it. Gnani's prices are before GST, and no estimate has been compared with an invoice.
 - gnani · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Gnani with two keys is recorded.
-- gnani · common.outbound_proxy: Built in the gateway, in a later milestone.
+- gnani · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
 - gnani · common.passthrough: Built in the gateway, in a later milestone.
 - gnani · common.quota_detection: The recorded check passes. Its recording is built from Gnani's documented 429 answer, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent; Gnani says it sends none today. Gnani allows one request a second and one at a time.
 - gnani · stt.confidence: Gnani returns no confidence, so none is returned.
@@ -102,7 +102,7 @@
 - groq · common.cost_estimate: The gateway estimates the cost of each answered request from the prices below, and the web page shows it. A transcription under 10 seconds is priced as 10 seconds, as Groq bills it. No estimate has been compared with an invoice.
 - groq · common.live_test: Live tests cover speech to text, text to speech and errors. All were last run on 2026-12-11.
 - groq · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Groq with two keys is recorded.
-- groq · common.outbound_proxy: Built in the gateway, in a later milestone.
+- groq · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
 - groq · common.passthrough: Built in the gateway, in a later milestone.
 - groq · common.quota_detection: The recorded check passes. Its recording is built from Groq's documented 429 answer and retry-after header, not captured: the live tests do not provoke a rate limit.
 - groq · common.recorded_tests: Speech-to-text, text-to-speech and error answers are recorded. The two text-to-speech recordings are WAV answers of canopylabs/orpheus-v1-english.
@@ -119,7 +119,7 @@
 - groq · tts.stream: Groq's API reference and its Orpheus page, read on 2026-12-23, name no way to receive speech while it is made. A streamed answer has the audio of each piece of the text, at most 200 characters, as soon as Groq has finished it.
 - openai · common.cost_estimate: The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice.
 - openai · common.multi_credential: Built in the gateway, in a later milestone.
-- openai · common.outbound_proxy: Built in the gateway, in a later milestone.
+- openai · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.
 - openai · common.passthrough: Built in the gateway, in a later milestone.
 - openai · common.quota_detection: The recorded check passes. Its recording is built from the error shape of OpenAI's reference, not captured: the live tests do not provoke a rate limit. 402 and 429 are quota errors, with the wait of a retry-after header when one is sent.
 - openai · stt.confidence: gpt-transcribe can return token log probabilities (include[]=logprobs), from which a score could be made; no other provider's score is made that way, so none is returned.

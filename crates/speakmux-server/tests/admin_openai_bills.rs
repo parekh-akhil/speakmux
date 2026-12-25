@@ -16,6 +16,7 @@ use server_replay::{TRANSCRIPTIONS, form};
 use speakmux_core::config::Strategy;
 use speakmux_core::routing::chain::Provider;
 use speakmux_core::speech::{ProviderError, SttProvider, SttRequest, Transcript};
+use speakmux_core::testkit::{PROXIED_HOST, ProxyScheme, ProxyServer};
 use speakmux_server::admin::Admin;
 use speakmux_server::daily_bills::read_daily_bills;
 use speakmux_server::{AppState, ConfigFile, app, check};
@@ -305,4 +306,31 @@ async fn without_billing_openai_usage_has_no_openai_bills_and_nothing_is_read() 
     assert!(server.received_requests().await.unwrap().is_empty());
     let usage = gateway.read("/usage").await;
     assert_eq!(usage["openai_billed"], Value::Null);
+}
+
+/// The bills are read through the proxy of `[billing.openai]`, not through
+/// that of `[network]`.
+#[tokio::test]
+async fn the_bills_are_read_through_their_own_proxy() {
+    let (now, start) = today();
+    let (_server, base) =
+        costs_server(200, &costs(&[(start, "gpt-transcribe", "key_a", 0.25)])).await;
+    let bills = ProxyServer::start(ProxyScheme::Http, &base, None).await;
+    let rest = ProxyServer::start(ProxyScheme::Http, &base, None).await;
+    let gateway = Gateway::start(&format!(
+        "[billing.openai]\nadmin_key = \"env:{ADMIN_VARIABLE}\"\nproxy = \"bills\"\n\n\
+         [network]\nproxy = \"rest\"\n\n[proxies.bills]\nurl = \"{}\"\n\n\
+         [proxies.rest]\nurl = \"{}\"\n",
+        bills.url(),
+        rest.url()
+    ))
+    .await;
+    let port = base.port().unwrap();
+    let base = Url::parse(&format!("http://{PROXIED_HOST}:{port}/v1")).unwrap();
+
+    let read = read_daily_bills(&gateway.state, now, &base).await.unwrap();
+
+    assert_eq!(read, 1);
+    assert_eq!(bills.asked(), [format!("{PROXIED_HOST}:{port}")]);
+    assert!(rest.asked().is_empty());
 }

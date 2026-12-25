@@ -16,6 +16,7 @@ use super::language_check::language;
 use super::names::is_shown_name;
 use super::prices;
 use super::providers::provider;
+use super::proxies;
 use super::raw::{RawConfig, RawStep};
 use super::voices_check::voices;
 use super::{
@@ -295,6 +296,11 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         .keys()
         .map(|name| name.get_ref().as_str())
         .collect();
+    let proxy_names: BTreeSet<&str> = raw
+        .proxies
+        .keys()
+        .map(|name| name.get_ref().as_str())
+        .collect();
     let facts = chain_languages::facts(&raw.chains);
     let context = Context {
         providers: &names,
@@ -305,7 +311,12 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         providers: raw
             .providers
             .iter()
-            .map(|(name, raw)| (name.get_ref().clone(), provider(name, raw, out)))
+            .map(|(name, raw)| {
+                (
+                    name.get_ref().clone(),
+                    provider(name, raw, &proxy_names, out),
+                )
+            })
             .collect(),
         chains: raw
             .chains
@@ -328,6 +339,8 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         voices: voices(&raw.voices, &names, out),
         language: language(&raw.language, out),
         prices: prices::prices(&raw.prices, &names, out),
-        billing: prices::billing(&raw.billing, out),
+        billing: prices::billing(&raw.billing, &proxy_names, out),
+        proxies: proxies::proxies(&raw.proxies, out),
+        network: proxies::network(&raw.network, &proxy_names, out),
     }
 }

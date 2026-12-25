@@ -1,4 +1,5 @@
 //! A small provider that speaks HTTP to a replay server, for the kit's tests.
+#![allow(dead_code)]
 
 use async_trait::async_trait;
 use serde_json::{Value, json};

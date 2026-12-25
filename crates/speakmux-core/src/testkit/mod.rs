@@ -10,6 +10,7 @@
 //!   to the real provider and keeps the answer as a recording;
 //! - a [`ChunkServer`] answers in timed pieces and can break off, for an
 //!   adapter that streams;
+//! - a [`ProxyServer`] is an outbound proxy that notes what goes through it;
 //! - a [`ScriptedSpeech`] is a provider that does the same without a server,
 //!   for what uses providers;
 //! - a [`SocketServer`] plays a provider's side of a live session, and a
@@ -42,6 +43,7 @@ mod frames;
 mod harness;
 mod live;
 mod macros;
+mod proxy;
 mod recording;
 mod relay;
 mod replay;
@@ -57,6 +59,10 @@ pub use harness::{
     replay_from, replay_if_recorded, replayed_synthesize, replayed_transcribe, run, test_context,
 };
 pub use live::{Cue, ScriptedLive, Sent};
+pub use proxy::{
+    PROXIED_HOST, ProxyScheme, ProxyServer, proxied, speaks_through_proxies,
+    transcribes_through_proxies,
+};
 pub use recording::{Recording, load, save};
 pub use relay::Relay;
 pub use replay::{ReplayServer, SeenRequest, replay, silent};

@@ -79,6 +79,8 @@ kinds! {
     InvalidSecretRef => "invalid_secret_ref",
     /// A `base_url` that is not an absolute `http` or `https` URL with a
     /// host, or that holds a user name, a password, a query or a fragment.
+    /// Also the `url` of a proxy that is not `http`, `https` or `socks5`, or
+    /// that holds more than a host and a port.
     InvalidUrl => "invalid_url",
     /// A target that is not written `provider/model`, or whose model breaks
     /// the rule for models.
@@ -155,6 +157,14 @@ kinds! {
     /// or `min_billed_seconds` or `prompt_addon` with a price that is not
     /// per audio hour.
     InvalidPrice => "invalid_price",
+    /// A `proxy` that names a proxy the file does not have.
+    UnknownProxy => "unknown_proxy",
+    /// A name in `key_proxies` of a provider that is not one of its
+    /// credentials.
+    UnknownCredential => "unknown_credential",
+    /// A `username` of a proxy that is empty, too long, or holds a `:` or a
+    /// control character.
+    InvalidUsername => "invalid_username",
 }
 
 /// One problem with a configuration.

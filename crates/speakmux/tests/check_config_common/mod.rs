@@ -17,6 +17,16 @@ pub const VARIABLES: [&str; 4] = [
 /// there, so the file passes only where it is set.
 pub const GATEWAY_KEY: &str = "SPEAKMUX_CHECK_FIXTURE_GATEWAY_KEY";
 
+/// The variables that name a proxy, which the report says are set.
+pub const PROXY_VARIABLES: [&str; 6] = [
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+];
+
 /// A value no output may ever hold.
 pub const SECRET: &str = "sk-check-config-secret-0123456789";
 
@@ -55,7 +65,7 @@ pub fn check_in(dir: &Path, args: &[&str], set: &[&str]) -> Ran {
     command.current_dir(dir).arg("check-config").args(args);
     // Whoever runs the tests may have settings of their own.
     command.env("SPEAKMUX_HOME", home());
-    for variable in VARIABLES {
+    for variable in VARIABLES.iter().chain(&PROXY_VARIABLES) {
         command.env_remove(variable);
     }
     for variable in set {

@@ -16,6 +16,9 @@ use super::secret::ENV_PREFIX;
 #[path = "edit_voices.rs"]
 mod voices;
 
+/// The table of a service that gives one of its keys a proxy of its own.
+const KEY_PROXIES: &str = "key_proxies";
+
 /// The `deadline_ms` of a route that [`Change::AddRoute`] adds: the time a
 /// clip of a few minutes or a long text needs, with a second provider after
 /// the first.
@@ -50,7 +53,8 @@ pub enum Change {
         /// The key.
         key: SecretRef,
     },
-    /// Removes a key from a service's `credentials`.
+    /// Removes a key from a service's `credentials`, and from its
+    /// `key_proxies`.
     RemoveKey {
         /// The service.
         service: String,
@@ -58,8 +62,8 @@ pub enum Change {
         key: SecretRef,
     },
     /// Writes `secret:NAME` wherever the file names the environment variable
-    /// `env:NAME`: in the `credentials` of the services, the gateway keys and
-    /// the admin key of `[billing.openai]`.
+    /// `env:NAME`: in the `credentials` of the services, the gateway keys,
+    /// the admin key of `[billing.openai]` and the proxies.
     ImportKey {
         /// The name, of the variable and of the key in the secrets file.
         name: String,
@@ -372,6 +376,13 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             let place = listed(credentials, key)
                 .ok_or_else(|| EditError::new(format!("service `{service}` has no key `{key}`")))?;
             credentials.remove(place);
+            let table = service_table(document, service)?;
+            if let Some(proxies) = below_table(table, KEY_PROXIES) {
+                proxies.remove(&key.to_string());
+                if proxies.is_empty() {
+                    table.remove(KEY_PROXIES);
+                }
+            }
             Ok(())
         }
         Change::ImportKey { name } => import_key(document, name),
@@ -561,6 +572,14 @@ fn import_key(document: &mut DocumentMut, name: &str) -> Result<(), EditError> {
             in_list(service.get_mut("credentials"));
         }
     }
+    // The names of `key_proxies` are keys of the entry, already found above.
+    if let Some(providers) = below(document.as_item_mut(), "providers") {
+        for (_, service) in providers.iter_mut() {
+            if let Some(proxies) = below(service, KEY_PROXIES) {
+                rename(proxies, &old, &new);
+            }
+        }
+    }
     if let Some(auth) = document
         .get_mut("server")
         .and_then(|server| server.get_mut("auth"))
@@ -572,6 +591,15 @@ fn import_key(document: &mut DocumentMut, name: &str) -> Result<(), EditError> {
         .and_then(|billing| billing.get_mut("openai")?.get_mut("admin_key"));
     if let Some(admin_key) = admin_key.and_then(Item::as_value_mut) {
         replace(admin_key);
+    }
+    if let Some(proxies) = below(document.as_item_mut(), "proxies") {
+        for (_, proxy) in proxies.iter_mut() {
+            for field in ["username", "password"] {
+                if let Some(value) = proxy.get_mut(field).and_then(Item::as_value_mut) {
+                    replace(value);
+                }
+            }
+        }
     }
     if found {
         Ok(())
@@ -585,6 +613,21 @@ fn import_key(document: &mut DocumentMut, name: &str) -> Result<(), EditError> {
 /// The table `name` below `item`, however it is written.
 fn below<'a>(item: &'a mut Item, name: &str) -> Option<&'a mut dyn toml_edit::TableLike> {
     item.get_mut(name)?.as_table_like_mut()
+}
+
+/// Gives the entry `old` of `table` the name `new`, at the same place.
+fn rename(table: &mut dyn toml_edit::TableLike, old: &str, new: &str) {
+    if !table.contains_key(old) {
+        return;
+    }
+    let entries: Vec<(String, Item)> = table
+        .iter()
+        .map(|(name, item)| (name.to_owned(), item.clone()))
+        .collect();
+    table.clear();
+    for (name, item) in entries {
+        table.insert(if name == old { new } else { &name }, item);
+    }
 }
 
 /// Writes `enabled = on` in `[server.auth]`, which is made when it is not
@@ -877,6 +920,11 @@ fn credentials<'a>(
                 "`credentials` of service `{service}` is not a list, so it cannot be changed here"
             ))
         })
+}
+
+/// The table `name` of `table`, however it is written.
+fn below_table<'a>(table: &'a mut Table, name: &str) -> Option<&'a mut dyn toml_edit::TableLike> {
+    table.get_mut(name)?.as_table_like_mut()
 }
 
 /// Where `key` is in `credentials`.

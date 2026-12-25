@@ -4,9 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use speakmux_core::config::Position;
+use speakmux_core::config::{Position, load};
 use speakmux_providers::check::{
-    HIDDEN_MODEL, Problem, UNLISTED_MODEL, WRONG_SIDE, check, check_with,
+    HIDDEN_MODEL, Problem, UNLISTED_MODEL, WRONG_SIDE, check, check_with, proxy_warnings,
 };
 use speakmux_providers::registry::{self, Sides};
 
@@ -122,4 +122,31 @@ fn a_model_the_manifest_does_not_list_is_a_warning_once_per_chain_and_a_secret_i
     assert!(warnings[0].message.contains("groq/whisper-9"));
     assert!(warnings[1].message.contains(HIDDEN_MODEL));
     assert!(!warnings[1].message.contains("gsk_"));
+}
+
+#[test]
+fn a_proxy_that_others_can_read_is_a_warning() {
+    let text = "[proxies.home]\nurl = \"http://127.0.0.1:3128\"\nusername = \"u\"\n\
+                password = \"env:PW\"\n\
+                [proxies.open]\nurl = \"http://open.example\"\n\
+                [proxies.plain]\nurl = \"socks5://plain.example\"\nusername = \"u\"\n\
+                password = \"env:PW\"\n\
+                [proxies.sealed]\nurl = \"https://sealed.example\"\nusername = \"u\"\n\
+                password = \"env:PW\"\n\
+                [providers.around]\nkind = \"openai_compatible\"\n\
+                base_url = \"http://speech.example/v1\"\ncredentials = [\"env:K\"]\n\
+                proxy = \"direct\"\n\
+                [providers.near]\nkind = \"openai_compatible\"\n\
+                base_url = \"http://speech.example/v1\"\ncredentials = [\"env:K\", \"env:L\"]\n\
+                key_proxies = { \"env:L\" = \"open\" }\n\
+                [providers.safe]\nkind = \"openai_compatible\"\n\
+                base_url = \"https://speech.example/v1\"\ncredentials = [\"env:K\"]\n\
+                proxy = \"open\"\n";
+
+    let warnings = proxy_warnings(&load(text, "config.toml").unwrap());
+
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(warnings[0].starts_with("proxy `plain`: "), "{warnings:?}");
+    assert!(warnings[1].starts_with("provider `near`: "), "{warnings:?}");
+    assert!(warnings[1].contains("proxy `open`"), "{warnings:?}");
 }

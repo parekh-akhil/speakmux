@@ -265,6 +265,7 @@ mod short {
             stt.live,
             common.error_mapping,
             common.quota_detection,
+            common.outbound_proxy,
         ],
         unsupported: [stt.verbose, stt.word_timestamps],
     }
@@ -340,6 +341,7 @@ mod speech {
             tts.voices,
             tts.speed,
             tts.stream,
+            common.outbound_proxy,
         ],
         unsupported: [],
     }

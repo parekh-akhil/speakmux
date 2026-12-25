@@ -16,7 +16,7 @@ pub enum RegistryErrorKind {
     BaseUrlNotAllowed,
     /// An environment variable a credential refers to is unset or empty.
     SecretNotSet,
-    /// The HTTP client that every target shares could not be built.
+    /// An HTTP client that targets share could not be built.
     HttpClient,
     /// The adapter itself could not be built.
     Adapter,
