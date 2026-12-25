@@ -338,6 +338,18 @@ fn usage_text(usage: &Value, days: u32) -> String {
             usage["total"]["unpriced"]
         ));
     }
+    let passed = usage["passed"].as_array().into_iter().flatten();
+    let calls: u64 = passed.filter_map(|group| group["calls"].as_u64()).sum();
+    if calls > 0 {
+        let calls = if calls == 1 {
+            "1 call".to_owned()
+        } else {
+            format!("{calls} calls")
+        };
+        text.push_str(&format!(
+            "\n\nApps made {calls} to a provider's own API as well. What these cost is not known."
+        ));
+    }
     if usage["enabled"] == false {
         text.push_str("\n\nRequests are not logged now: `enabled` in `[usage]` is off.");
     }
@@ -423,5 +435,11 @@ mod tests {
         let text = usage_text(&none, 1);
         assert!(text.starts_with("No request in the last day."), "{text}");
         assert!(text.contains("not logged"), "{text}");
+
+        let passed = json!({
+            "total": { "requests": 0 },
+            "passed": [{ "calls": 2 }, { "calls": 1 }],
+        });
+        assert!(usage_text(&passed, 1).contains("Apps made 3 calls to a provider's own API"));
     }
 }

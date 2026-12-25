@@ -21,7 +21,9 @@ use speakmux_core::speech::{
 };
 use speakmux_core::testkit::{Recording, ReplayServer, SttCase, TtsCase, replay};
 
-use super::{Deepgram, provider_at};
+use crate::pass_through_check::passes_through;
+
+use super::{Deepgram, NATIVE, provider_at};
 
 /// The speech-to-text model of the live tests.
 pub(super) const MODEL: &str = "nova-3";
@@ -378,4 +380,9 @@ fn cap_common_cost_estimate() {
     };
     let cost = heard.estimate(&prompted, 0.0).unwrap().usd;
     assert!((cost - 0.336).abs() < 1e-12, "{cost}");
+}
+
+#[tokio::test]
+async fn cap_common_passthrough() {
+    passes_through(NATIVE, "authorization", "Token zq-provider-key").await;
 }

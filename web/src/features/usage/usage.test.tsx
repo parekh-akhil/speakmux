@@ -45,6 +45,27 @@ describe('Usage', () => {
     expect(within(days).getByText('Show as table')).toBeVisible();
   });
 
+  it('counts pass-through calls apart, also when nothing else was used', async () => {
+    const { unmount } = renderAt('/usage');
+    await screen.findByRole('region', { name: 'Totals' });
+    expect(screen.queryByRole('region', { name: 'Pass-through' })).toBeNull();
+    unmount();
+
+    const calls = { calls: 14, failures: 3, bytes_in: 10, bytes_out: 20 };
+    admin.usage.passed = [
+      { service: 'groq', app: 'Kitchen radio', ...calls },
+      { service: 'groq', app: null, ...calls, calls: 2 },
+    ];
+    admin.usage.total.requests = 0;
+    renderAt('/usage');
+    const passed = await screen.findByRole('region', { name: 'Pass-through' });
+    expect(within(passed).getByText(/not known here/)).toBeVisible();
+    const [, first, second] = within(passed).getAllByRole('row');
+    expect(first).toHaveTextContent('GroqKitchen radio143');
+    expect(second).toHaveTextContent('GroqWithout a key23');
+    expect(screen.getByText('Nothing used yet')).toBeVisible();
+  });
+
   it('links the CSV of the range', async () => {
     renderAt('/usage');
     const link = await screen.findByRole('link', { name: 'Download as CSV' });

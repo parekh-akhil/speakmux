@@ -138,6 +138,26 @@ const MIGRATIONS: &[&str] = &[
     // 10: whether a request was a live transcription.
     "ALTER TABLE requests ADD COLUMN live INTEGER NOT NULL DEFAULT 0
          CHECK (live IN (0, 1));",
+    // 11: which access keys may call a provider's own API, and those calls:
+    // they are no speech requests, and have no cost that is known. No query,
+    // header or body of one is kept.
+    "ALTER TABLE access_keys ADD COLUMN pass_through INTEGER NOT NULL DEFAULT 0
+         CHECK (pass_through IN (0, 1));
+     CREATE TABLE passed_calls (
+         id INTEGER PRIMARY KEY,
+         at INTEGER NOT NULL,
+         service TEXT NOT NULL,
+         method TEXT NOT NULL,
+         endpoint TEXT NOT NULL,
+         status INTEGER NOT NULL,
+         outcome TEXT NOT NULL,
+         latency_ms INTEGER NOT NULL,
+         bytes_in INTEGER NOT NULL,
+         bytes_out INTEGER NOT NULL,
+         app_key INTEGER,
+         app TEXT
+     ) STRICT;
+     CREATE INDEX passed_calls_by_time ON passed_calls (at);",
 ];
 
 /// The newest version of the tables this speakmux knows.
@@ -219,6 +239,24 @@ mod tests {
         assert_eq!(old.request.first_ms, None);
         assert!(!old.request.live);
         assert_eq!(store.usage(0, 2_000, 0).unwrap().total.mean_latency_ms, 700);
+    }
+
+    #[test]
+    fn a_key_from_before_pass_through_may_not_use_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("speakmux.db");
+        old_file(
+            &path,
+            10,
+            "INSERT INTO access_keys (id, name, folded_name, hash, last_four, created_at, enabled)
+                 VALUES (4, 'App', 'app', zeroblob(32), 'abcd', 5, 1);",
+        );
+
+        let store = Store::open(&path).unwrap();
+
+        assert!(!store.access_keys().unwrap()[0].pass_through);
+        assert!(!store.access_key_hashes().unwrap()[0].pass_through);
+        assert_eq!(count(&path, "passed_calls"), 0);
     }
 
     #[test]

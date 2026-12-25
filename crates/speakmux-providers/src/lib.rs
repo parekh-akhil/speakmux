@@ -6,7 +6,8 @@
 //! in [`openai_compatible`] with its own base URL and options; one that does not, such as [`deepgram`], [`gemini`] and
 //! [`gnani`],
 //! has code of its own. What every HTTP adapter shares lives in file modules
-//! beside them. The [`registry`] builds a provider from the `kind` of a
+//! beside them. What an app may call of a provider's own API is in
+//! [`pass_through`]. The [`registry`] builds a provider from the `kind` of a
 //! configuration entry, and [`check`] says what is wrong with a configuration
 //! file.
 
@@ -22,6 +23,9 @@ mod live_stream;
 mod live_transcription;
 pub mod openai;
 pub mod openai_compatible;
+pub mod pass_through;
+#[cfg(test)]
+mod pass_through_check;
 #[cfg(test)]
 mod recording_check;
 pub mod registry;

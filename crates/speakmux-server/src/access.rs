@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use arc_swap::ArcSwap;
 use sha2::{Digest, Sha256};
-use speakmux_store::{ACCESS_KEY_HASH_BYTES, Store, StoreError};
+use speakmux_store::{ACCESS_KEY_HASH_BYTES, KeyHash, Store, StoreError};
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 
 /// What every access key starts with, so that a key can be recognised in a
@@ -47,7 +47,7 @@ pub(crate) struct AccessKeys(Arc<Shared>);
 
 struct Shared {
     store: Arc<Store>,
-    on: ArcSwap<Vec<(i64, [u8; ACCESS_KEY_HASH_BYTES])>>,
+    on: ArcSwap<Vec<KeyHash>>,
     noted: Mutex<HashMap<i64, u64>>,
 }
 
@@ -91,12 +91,18 @@ impl AccessKeys {
         let on = self.0.on.load();
         let mut found = Choice::from(0);
         let mut id = 0_i64;
-        for (key_id, kept) in on.iter() {
-            let equal = kept.ct_eq(&hash);
-            id = i64::conditional_select(&id, key_id, equal);
+        for kept in on.iter() {
+            let equal = kept.hash.ct_eq(&hash);
+            id = i64::conditional_select(&id, &kept.id, equal);
             found |= equal;
         }
         bool::from(found).then_some(id)
+    }
+
+    /// Whether the key numbered `id` is on and may call a provider's own API.
+    pub(crate) fn passes(&self, id: i64) -> bool {
+        let on = self.0.on.load();
+        on.iter().any(|kept| kept.id == id && kept.pass_through)
     }
 
     /// Notes that a request used the key numbered `id` at `now`, at most

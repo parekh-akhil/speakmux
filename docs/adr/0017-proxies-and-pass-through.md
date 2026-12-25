@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted, 2026-12-25. The outbound proxies (points 1 to 4) are built. Pass-through
-(points 5 to 7) is decided and not built yet.
+Accepted, 2026-12-25. The outbound proxies (points 1 to 4) and pass-through
+(points 5 to 9) are built.
 
 The plan that builds this record is [stage 8](../plans/2026-12-24-m8-proxies-and-pass-through.md).
 
@@ -65,7 +65,7 @@ key to another host.
 
 ### 5. Pass-through is off, and is turned on twice
 
-`/passthrough/<entry>/<the provider's own path>` will send a request on with the
+`/passthrough/<entry>/<the provider's own path>` sends a request on with the
 provider's key in place of the app's. It is off until the owner turns it on for the
 provider entry (`passthrough`) and for the app key. Keys written in `[server.auth]`
 have no switch and may use it wherever the entry allows it, since only the owner can
@@ -83,8 +83,29 @@ A pass-through call is logged with its app, provider, endpoint, status, time and
 size. Its cost is said to be not known. An estimate would need each provider's
 answers read for what they bill, and would be wrong for what speakmux has no price of.
 
+### 8. One place decides what leaves, by what is allowed
+
+The provider's address is fixed, the path is put after it as text, and an address that
+does not read back as exactly that is refused. A path that could be read another way
+(`..`, `%2f`, `//`, `;`) is refused and not mended, since the provider's server may mend
+it differently. Every header that some provider reads a key from is taken off before the
+entry's own key is set, and so is any other header that repeats the app's key. Redirects
+are neither followed nor passed on: the app's library would take the gateway key to
+wherever they point.
+
+### 9. An answer of a provider is a stranger at the gateway's address
+
+The web page and the admin session live at the same address as `/passthrough/`. An answer
+there loses its cookies, its CORS headers and its own policy, and gets one that runs no
+script, so that a file an account holds cannot act for the owner who opens it.
+
 ## Consequences
 
+- An app that has leave spends on the owner's account with no limit of speakmux's and no
+  cost shown. The row says how often and how much was sent.
+- Gemini makes speech and text at the same addresses. `"speech"` therefore lets an app chat
+  with its models. The body would have to be read to tell the two apart, and Google's
+  format changes too often for that; `check-config` says so instead.
 - Live transcription follows the same proxies, because it opens its WebSocket with
   the adapter's client. The conformance kit checks that too.
 - The download of local models can use `[network] proxy` through the same clients.

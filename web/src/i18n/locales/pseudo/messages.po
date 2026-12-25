@@ -31,7 +31,7 @@ msgid "{0, plural, one {# voice} other {# voices}}"
 msgstr ""
 
 #. placeholder {0}: count(total.unpriced)
-#: src/features/usage/UsagePage.tsx:140
+#: src/features/usage/UsagePage.tsx:147
 msgid "{0} answered requests have no cost, because their service publishes no price speakmux knows, such as a server of your own."
 msgstr ""
 
@@ -42,8 +42,8 @@ msgstr ""
 
 #. placeholder {0}: count(group.sums.failures)
 #. placeholder {0}: percent(total.failures / total.requests)
-#: src/features/usage/UsagePage.tsx:120
-#: src/features/usage/UsagePage.tsx:255
+#: src/features/usage/UsagePage.tsx:127
+#: src/features/usage/UsagePage.tsx:263
 msgid "{0} failed"
 msgstr ""
 
@@ -56,7 +56,7 @@ msgid "{0} has no voice for {1}, which {2} uses. A request for {3} skips it ther
 msgstr ""
 
 #. placeholder {0}: key.name
-#: src/features/access-keys/AccessKeysPage.tsx:177
+#: src/features/access-keys/AccessKeysPage.tsx:184
 msgid "{0} is off. Apps that use it are refused."
 msgstr ""
 
@@ -68,18 +68,18 @@ msgid "{0} of audio."
 msgstr ""
 
 #. placeholder {0}: count(group.sums.requests)
-#: src/features/usage/UsagePage.tsx:239
+#: src/features/usage/UsagePage.tsx:247
 msgid "{0} requests"
 msgstr ""
 
 #. placeholder {0}: count(usage.dropped)
-#: src/features/usage/UsagePage.tsx:148
+#: src/features/usage/UsagePage.tsx:155
 msgid "{0} requests came faster than the gateway could write them down since it started, so these sums leave them out."
 msgstr ""
 
 #. placeholder {0}: count(group.sums.requests)
 #. placeholder {1}: dollars(group.sums.spent_usd)
-#: src/features/usage/UsagePage.tsx:235
+#: src/features/usage/UsagePage.tsx:243
 msgid "{0} requests, {1}"
 msgstr ""
 
@@ -102,7 +102,7 @@ msgstr ""
 msgid "{answered} answered"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:188
+#: src/features/usage/UsagePage.tsx:196
 msgid "{billed} as billed for {requests} requests, the rest estimated"
 msgstr ""
 
@@ -135,25 +135,25 @@ msgstr ""
 msgid "{star} stars"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:227
+#: src/features/usage/UsagePage.tsx:235
 msgid "{value} characters"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:306
+#: src/features/usage/UsagePage.tsx:314
 msgid "{value} chars"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:305
+#: src/features/usage/UsagePage.tsx:313
 msgid "{value} min"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:226
+#: src/features/usage/UsagePage.tsx:234
 msgid "{value} minutes of audio"
 msgstr ""
 
 #. placeholder {0}: service.name
 #. placeholder {1}: service.kind
-#: src/features/services/ServicesPage.tsx:172
+#: src/features/services/ServicesPage.tsx:173
 msgid "<0>{0}</0> in the file, kind <1>{1}</1>"
 msgstr ""
 
@@ -166,16 +166,16 @@ msgid "24 hours"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:95
-#: src/features/usage/UsagePage.tsx:62
+#: src/features/usage/UsagePage.tsx:63
 msgid "30 days"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:94
-#: src/features/usage/UsagePage.tsx:61
+#: src/features/usage/UsagePage.tsx:62
 msgid "7 days"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:63
+#: src/features/usage/UsagePage.tsx:64
 msgid "90 days"
 msgstr ""
 
@@ -235,7 +235,7 @@ msgstr ""
 msgid "A service is a provider such as Groq, with your key for it."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:330
+#: src/features/services/ServicesPage.tsx:343
 msgid "A service needs one key on. Remove the service instead."
 msgstr ""
 
@@ -256,8 +256,8 @@ msgid "About {amount}, at the service's published price as of {asOf}."
 msgstr ""
 
 #: src/app/nav.ts:77
-#: src/features/access-keys/AccessKeysPage.tsx:50
-#: src/features/access-keys/AccessKeysPage.tsx:61
+#: src/features/access-keys/AccessKeysPage.tsx:52
+#: src/features/access-keys/AccessKeysPage.tsx:65
 msgid "Access keys"
 msgstr ""
 
@@ -271,20 +271,20 @@ msgstr ""
 msgid "Activity could not be loaded"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:380
+#: src/features/access-keys/AccessKeysPage.tsx:396
 msgid "Activity shows the new name for the app's earlier requests too."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:332
+#: src/features/access-keys/AccessKeysPage.tsx:348
 msgid "Activity shows this name next to the app's requests."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:216
+#: src/features/services/ServicesPage.tsx:223
 msgid "Add a key"
 msgstr ""
 
 #. placeholder {0}: service.display_name ?? serviceName(service.name)
-#: src/features/services/ServicesPage.tsx:410
+#: src/features/services/ServicesPage.tsx:423
 msgid "Add a key to {0}"
 msgstr ""
 
@@ -302,7 +302,7 @@ msgid "Add a route with a fallback"
 msgstr ""
 
 #: src/features/services/AddService.tsx:85
-#: src/features/services/ServicesPage.tsx:81
+#: src/features/services/ServicesPage.tsx:82
 msgid "Add a service"
 msgstr ""
 
@@ -339,15 +339,15 @@ msgstr ""
 msgid "Add one to the settings file of the gateway, then open this page again."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:100
+#: src/features/services/ServicesPage.tsx:101
 msgid "Add one to the settings file, set its key in an environment variable, and start the gateway again."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:95
+#: src/features/services/ServicesPage.tsx:96
 msgid "Add one with its key, and the gateway can call it at once."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:448
+#: src/features/services/ServicesPage.tsx:461
 msgid "Add the key"
 msgstr ""
 
@@ -371,7 +371,7 @@ msgstr ""
 msgid "Address of the server"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:180
+#: src/features/services/ServicesPage.tsx:181
 msgid "Address:"
 msgstr ""
 
@@ -391,6 +391,14 @@ msgstr ""
 msgid "Allow it from the icon next to the address, then press the button again."
 msgstr ""
 
+#: src/features/services/PassThrough.tsx:87
+msgid "An app can call every address of the service with your key, also those that change or delete what your account holds."
+msgstr ""
+
+#: src/features/services/PassThrough.tsx:53
+msgid "An app can send a request in the service's own form, for what speakmux has no option for. The gateway puts your key in place of the app's."
+msgstr ""
+
 #: src/features/activity/ActivityPage.tsx:325
 msgid "An app, without a key"
 msgstr ""
@@ -408,7 +416,7 @@ msgstr ""
 msgid "and {more} more"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:333
+#: src/features/access-keys/AccessKeysPage.tsx:349
 msgid "Another key has this name."
 msgstr ""
 
@@ -439,10 +447,11 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:123
 #: src/features/usage/ByApp.tsx:27
+#: src/features/usage/PassedCalls.tsx:35
 msgid "App"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:562
+#: src/features/services/ServicesPage.tsx:575
 msgid "Apps and routes can name the models that are on. Turn every one on to serve whatever this kind lists."
 msgstr ""
 
@@ -502,11 +511,16 @@ msgstr ""
 msgid "Asks for no user name"
 msgstr ""
 
+#. placeholder {0}: service.name
+#: src/features/services/PassThrough.tsx:71
+msgid "At <0>/passthrough/{0}/</0> and the path of the service's own API. Then let the key of an app use it, under Access keys."
+msgstr ""
+
 #: src/features/auth/SetupPage.tsx:111
 msgid "At least {MIN_PASSWORD_CHARS} characters. A few words with spaces are easy to remember and hard to guess. A password manager works too."
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:131
+#: src/features/usage/UsagePage.tsx:138
 msgid "At prices as of {asOf}"
 msgstr ""
 
@@ -548,15 +562,15 @@ msgstr ""
 msgid "By app"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:335
+#: src/features/usage/UsagePage.tsx:343
 msgid "By day"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:271
+#: src/features/usage/UsagePage.tsx:279
 msgid "By model"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:218
+#: src/features/usage/UsagePage.tsx:226
 msgid "By service"
 msgstr ""
 
@@ -569,25 +583,34 @@ msgstr ""
 msgid "Call it"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:185
+#: src/features/services/ServicesPage.tsx:186
 msgid "Called"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:339
-#: src/features/access-keys/AccessKeysPage.tsx:385
-#: src/features/access-keys/AccessKeysPage.tsx:414
+#: src/features/usage/PassedCalls.tsx:38
+msgid "Calls"
+msgstr ""
+
+#: src/features/usage/PassedCalls.tsx:22
+msgid "Calls that apps made to a service's own API. They are not in the sums above, and what they cost is not known here: look at the service's own bill."
+msgstr ""
+
+#: src/features/access-keys/AccessKeysPage.tsx:355
+#: src/features/access-keys/AccessKeysPage.tsx:401
+#: src/features/access-keys/AccessKeysPage.tsx:430
 #: src/features/routes/RoutesPage.tsx:504
 #: src/features/routes/RoutesPage.tsx:603
 #: src/features/routes/RoutesPage.tsx:736
 #: src/features/routes/VoicesSection.tsx:388
 #: src/features/services/AddService.tsx:157
+#: src/features/services/PassThrough.tsx:96
 #: src/features/services/Proxies.tsx:362
 #: src/features/services/Proxies.tsx:390
 #: src/features/services/Proxies.tsx:477
-#: src/features/services/ServicesPage.tsx:379
-#: src/features/services/ServicesPage.tsx:445
-#: src/features/services/ServicesPage.tsx:476
-#: src/features/services/ServicesPage.tsx:595
+#: src/features/services/ServicesPage.tsx:392
+#: src/features/services/ServicesPage.tsx:458
+#: src/features/services/ServicesPage.tsx:489
+#: src/features/services/ServicesPage.tsx:608
 msgid "Cancel"
 msgstr ""
 
@@ -660,11 +683,11 @@ msgstr ""
 msgid "Choose a file of 25 MB or less."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:225
+#: src/features/services/ServicesPage.tsx:232
 msgid "Choose a proxy"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:220
+#: src/features/services/ServicesPage.tsx:227
 msgid "Choose models"
 msgstr ""
 
@@ -723,7 +746,7 @@ msgstr ""
 msgid "Copy address"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:290
+#: src/features/access-keys/AccessKeysPage.tsx:306
 msgid "Copy it now"
 msgstr ""
 
@@ -732,15 +755,15 @@ msgstr ""
 msgid "Copy text"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:307
+#: src/features/access-keys/AccessKeysPage.tsx:323
 msgid "Copy the key"
 msgstr ""
 
 #: src/features/home/HomePage.tsx:157
 #: src/features/usage/ByApp.tsx:36
-#: src/features/usage/UsagePage.tsx:126
-#: src/features/usage/UsagePage.tsx:287
-#: src/features/usage/UsagePage.tsx:405
+#: src/features/usage/UsagePage.tsx:133
+#: src/features/usage/UsagePage.tsx:295
+#: src/features/usage/UsagePage.tsx:413
 msgid "Cost"
 msgstr ""
 
@@ -752,7 +775,7 @@ msgstr ""
 msgid "Dark"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:396
+#: src/features/usage/UsagePage.tsx:404
 msgid "Day"
 msgstr ""
 
@@ -774,13 +797,13 @@ msgstr ""
 msgid "Defaults of {0}"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:217
-#: src/features/access-keys/AccessKeysPage.tsx:430
+#: src/features/access-keys/AccessKeysPage.tsx:224
+#: src/features/access-keys/AccessKeysPage.tsx:446
 msgid "Delete"
 msgstr ""
 
 #. placeholder {0}: key.name
-#: src/features/access-keys/AccessKeysPage.tsx:401
+#: src/features/access-keys/AccessKeysPage.tsx:417
 msgid "Delete the key for {0}?"
 msgstr ""
 
@@ -814,7 +837,7 @@ msgstr ""
 msgid "Discard"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:309
+#: src/features/access-keys/AccessKeysPage.tsx:325
 #: src/features/routes/RoutesPage.tsx:507
 #: src/features/routes/RoutesPage.tsx:606
 #: src/features/routes/RoutesPage.tsx:739
@@ -826,7 +849,7 @@ msgstr ""
 msgid "Download {name}"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:73
+#: src/features/usage/UsagePage.tsx:74
 msgid "Download as CSV"
 msgstr ""
 
@@ -852,8 +875,8 @@ msgid "Each result then shows its word error rate: the share of words that diffe
 msgstr ""
 
 #. placeholder {0}: key.last_four
-#: src/features/access-keys/AccessKeysPage.tsx:195
-#: src/features/services/ServicesPage.tsx:294
+#: src/features/access-keys/AccessKeysPage.tsx:202
+#: src/features/services/ServicesPage.tsx:307
 msgid "ending in {0}"
 msgstr ""
 
@@ -876,7 +899,7 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:344
 #: src/features/home/HomePage.tsx:157
-#: src/features/usage/UsagePage.tsx:130
+#: src/features/usage/UsagePage.tsx:137
 msgid "Estimated cost"
 msgstr ""
 
@@ -884,11 +907,15 @@ msgstr ""
 msgid "Estimated from"
 msgstr ""
 
+#: src/features/services/PassThrough.tsx:22
+msgid "Every address, with your key"
+msgstr ""
+
 #: src/features/activity/ActivityPage.tsx:128
 msgid "Every app"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:122
+#: src/features/access-keys/AccessKeysPage.tsx:126
 msgid "Every app needs one of these keys. A request without one is refused."
 msgstr ""
 
@@ -900,15 +927,20 @@ msgstr ""
 msgid "Every service is called"
 msgstr ""
 
+#: src/features/services/PassThrough.tsx:66
+msgid "Everything"
+msgstr ""
+
 #: src/features/activity/ActivityPage.tsx:117
 #: src/features/activity/ActivityPage.tsx:277
 #: src/features/home/HomePage.tsx:149
 #: src/features/usage/ByApp.tsx:33
-#: src/features/usage/UsagePage.tsx:402
+#: src/features/usage/PassedCalls.tsx:41
+#: src/features/usage/UsagePage.tsx:410
 msgid "Failed"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:658
+#: src/features/services/ServicesPage.tsx:671
 msgid "Fastest first, by how long recent calls took."
 msgstr ""
 
@@ -969,7 +1001,7 @@ msgid "From rupees, at {rate} a dollar"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:88
-#: src/features/usage/UsagePage.tsx:56
+#: src/features/usage/UsagePage.tsx:57
 msgid "From the last"
 msgstr ""
 
@@ -981,6 +1013,10 @@ msgstr ""
 msgid "Full menu"
 msgstr ""
 
+#: src/features/services/PassThrough.tsx:79
+msgid "Gemini makes speech and text at the same addresses, so an app can also chat with its models on your account."
+msgstr ""
+
 #: src/features/listen/ListenPage.tsx:307
 msgid "Get the words"
 msgstr ""
@@ -989,7 +1025,7 @@ msgstr ""
 msgid "Give a voice one name, and choose what it sounds like on each service. Apps send that name as their voice, and whichever service answers uses its own matching voice."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:69
+#: src/features/access-keys/AccessKeysPage.tsx:73
 msgid "Give each app its own key, so you can see what it does and turn it off on its own."
 msgstr ""
 
@@ -997,7 +1033,7 @@ msgstr ""
 msgid "Give it a voice on at least one service."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:302
+#: src/features/access-keys/AccessKeysPage.tsx:318
 msgid "Give it to the app as its API key, with the address on Home under Connect an app."
 msgstr ""
 
@@ -1025,7 +1061,7 @@ msgstr ""
 msgid "Health check"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:642
+#: src/features/services/ServicesPage.tsx:655
 msgid "Hears live speech"
 msgstr ""
 
@@ -1067,7 +1103,7 @@ msgstr ""
 msgid "How good was this voice?"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:49
+#: src/features/usage/UsagePage.tsx:50
 msgid "How much each service was used, and what it may have cost. Costs are estimates from each service's published prices."
 msgstr ""
 
@@ -1094,8 +1130,8 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:139
 #: src/features/routes/RoutesPage.tsx:99
-#: src/features/services/ServicesPage.tsx:105
-#: src/features/usage/UsagePage.tsx:98
+#: src/features/services/ServicesPage.tsx:106
+#: src/features/usage/UsagePage.tsx:99
 msgid "In config.toml"
 msgstr ""
 
@@ -1103,7 +1139,7 @@ msgstr ""
 msgid "In finished pieces"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:660
+#: src/features/services/ServicesPage.tsx:673
 msgid "In order: the first, then the next if it fails."
 msgstr ""
 
@@ -1155,7 +1191,7 @@ msgstr ""
 msgid "it is out of quota for now"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:291
+#: src/features/access-keys/AccessKeysPage.tsx:307
 msgid "It is shown only this once. If it is lost, make a new key and delete this one."
 msgstr ""
 
@@ -1164,7 +1200,7 @@ msgstr ""
 msgid "It is the default of {0}. Change that first."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:440
+#: src/features/services/ServicesPage.tsx:453
 msgid "It is tried after the keys the service has."
 msgstr ""
 
@@ -1197,7 +1233,7 @@ msgid "It was used already, or it is more than an hour old. The command speakmux
 msgstr ""
 
 #: src/features/routes/RoutesPage.tsx:661
-#: src/features/services/ServicesPage.tsx:612
+#: src/features/services/ServicesPage.tsx:625
 msgid "Its key can use it"
 msgstr ""
 
@@ -1226,12 +1262,12 @@ msgstr ""
 msgid "Keep track"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:317
+#: src/features/services/ServicesPage.tsx:330
 msgid "Kept by speakmux"
 msgstr ""
 
 #. placeholder {0}: shortDay(key.added_at)
-#: src/features/services/ServicesPage.tsx:315
+#: src/features/services/ServicesPage.tsx:328
 msgid "Kept by speakmux, added {0}"
 msgstr ""
 
@@ -1243,19 +1279,19 @@ msgstr ""
 msgid "Key"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:307
+#: src/features/access-keys/AccessKeysPage.tsx:323
 msgid "Key copied"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:190
+#: src/features/services/ServicesPage.tsx:197
 msgid "Keys"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:126
+#: src/features/access-keys/AccessKeysPage.tsx:130
 msgid "Keys are not required yet, so any app on this computer can use the gateway without one. Make a key for each app first, then require them."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:442
+#: src/features/access-keys/AccessKeysPage.tsx:458
 msgid "Keys in the settings file"
 msgstr ""
 
@@ -1310,7 +1346,7 @@ msgid "Last read on {0} at {1}."
 msgstr ""
 
 #. placeholder {0}: serviceName(service.name)
-#: src/features/services/ServicesPage.tsx:375
+#: src/features/services/ServicesPage.tsx:388
 msgid "Leave it empty to show {0}."
 msgstr ""
 
@@ -1357,8 +1393,8 @@ msgstr ""
 msgid "Listening with {0}"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:210
-#: src/features/services/ServicesPage.tsx:571
+#: src/features/services/ServicesPage.tsx:217
+#: src/features/services/ServicesPage.tsx:584
 msgid "Listens with"
 msgstr ""
 
@@ -1395,12 +1431,12 @@ msgstr ""
 
 #. placeholder {0}: shortDay(key.created_at)
 #. placeholder {1}: moment(key.last_used_at)
-#: src/features/access-keys/AccessKeysPage.tsx:204
+#: src/features/access-keys/AccessKeysPage.tsx:211
 msgid "Made {0}, last used {1}"
 msgstr ""
 
 #. placeholder {0}: shortDay(key.created_at)
-#: src/features/access-keys/AccessKeysPage.tsx:202
+#: src/features/access-keys/AccessKeysPage.tsx:209
 msgid "Made {0}, never used"
 msgstr ""
 
@@ -1409,8 +1445,8 @@ msgstr ""
 msgid "Main"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:65
-#: src/features/access-keys/AccessKeysPage.tsx:316
+#: src/features/access-keys/AccessKeysPage.tsx:69
+#: src/features/access-keys/AccessKeysPage.tsx:332
 msgid "Make a key"
 msgstr ""
 
@@ -1422,24 +1458,28 @@ msgstr ""
 msgid "Make a key for each app and require one, so only your apps can use it."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:148
+#: src/features/access-keys/AccessKeysPage.tsx:152
 msgid "Make a key, and give it to the app as its API key."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:82
+#: src/features/access-keys/AccessKeysPage.tsx:86
 msgid "Make one for each app that calls the gateway, such as a website or a script."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:342
+#: src/features/access-keys/AccessKeysPage.tsx:358
 msgid "Make the key"
 msgstr ""
 
+#: src/features/access-keys/AccessKeysPage.tsx:233
+msgid "May use pass-through"
+msgstr ""
+
 #: src/features/routes/RoutesPage.tsx:720
-#: src/features/usage/UsagePage.tsx:278
+#: src/features/usage/UsagePage.tsx:286
 msgid "Model"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:544
+#: src/features/services/ServicesPage.tsx:557
 msgid "Models of {shown}"
 msgstr ""
 
@@ -1476,7 +1516,7 @@ msgstr ""
 msgid "Moves on when a service fails"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:375
+#: src/features/access-keys/AccessKeysPage.tsx:391
 #: src/features/services/Proxies.tsx:310
 msgid "Name"
 msgstr ""
@@ -1496,7 +1536,7 @@ msgstr ""
 #: src/features/routes/RoutesPage.tsx:497
 #: src/features/routes/VoicesSection.tsx:326
 #: src/features/services/AddService.tsx:134
-#: src/features/services/ServicesPage.tsx:372
+#: src/features/services/ServicesPage.tsx:385
 msgid "Name on this page"
 msgstr ""
 
@@ -1512,11 +1552,11 @@ msgstr ""
 msgid "No admin password is set yet. This command prints a setup link. Open that link on this computer to choose the password. It works once, within an hour."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:147
+#: src/features/access-keys/AccessKeysPage.tsx:151
 msgid "No app can use the gateway yet"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:80
+#: src/features/access-keys/AccessKeysPage.tsx:84
 msgid "No keys yet"
 msgstr ""
 
@@ -1525,11 +1565,11 @@ msgstr ""
 msgid "No microphone was found"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:575
+#: src/features/services/ServicesPage.tsx:588
 msgid "No models to choose yet."
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:312
+#: src/features/usage/UsagePage.tsx:320
 msgid "No price"
 msgstr ""
 
@@ -1537,7 +1577,7 @@ msgstr ""
 msgid "No price known"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:131
+#: src/features/usage/UsagePage.tsx:138
 msgid "No price was known"
 msgstr ""
 
@@ -1553,7 +1593,7 @@ msgstr ""
 msgid "No routes yet"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:222
+#: src/features/usage/UsagePage.tsx:230
 msgid "No service answered"
 msgstr ""
 
@@ -1569,7 +1609,7 @@ msgstr ""
 msgid "no service of the route could answer"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:92
+#: src/features/services/ServicesPage.tsx:93
 msgid "No services yet"
 msgstr ""
 
@@ -1589,7 +1629,7 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:122
+#: src/features/usage/UsagePage.tsx:129
 msgid "None failed"
 msgstr ""
 
@@ -1618,7 +1658,7 @@ msgid "Not known: {service} did not report it to this key"
 msgstr ""
 
 #: src/features/routes/RoutesPage.tsx:663
-#: src/features/services/ServicesPage.tsx:618
+#: src/features/services/ServicesPage.tsx:631
 msgid "Not offered to its key"
 msgstr ""
 
@@ -1634,10 +1674,11 @@ msgstr ""
 msgid "Not read yet. The gateway reads OpenAI's costs every hour."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:299
+#: src/features/services/ServicesPage.tsx:312
 msgid "Not set"
 msgstr ""
 
+#: src/features/services/PassThrough.tsx:64
 #: src/features/services/Proxies.tsx:337
 msgid "Nothing"
 msgstr ""
@@ -1650,7 +1691,7 @@ msgstr ""
 msgid "Nothing to check yet."
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:104
+#: src/features/usage/UsagePage.tsx:108
 msgid "Nothing used yet"
 msgstr ""
 
@@ -1671,7 +1712,7 @@ msgstr ""
 msgid "Nothing, it failed"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:388
+#: src/features/usage/UsagePage.tsx:396
 msgid "Of them failed"
 msgstr ""
 
@@ -1680,8 +1721,8 @@ msgstr ""
 msgid "off"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:198
-#: src/features/services/ServicesPage.tsx:298
+#: src/features/access-keys/AccessKeysPage.tsx:205
+#: src/features/services/ServicesPage.tsx:311
 msgid "Off"
 msgstr ""
 
@@ -1690,11 +1731,11 @@ msgstr ""
 msgid "on"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:211
+#: src/features/access-keys/AccessKeysPage.tsx:218
 msgid "On"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:106
+#: src/features/usage/UsagePage.tsx:111
 msgid "Once apps or this page send requests, their sums show up here."
 msgstr ""
 
@@ -1754,6 +1795,19 @@ msgstr ""
 
 #: src/features/listen/ClipPicker.tsx:181
 msgid "Or use a sample clip"
+msgstr ""
+
+#: src/features/services/ServicesPage.tsx:236
+#: src/features/usage/PassedCalls.tsx:19
+msgid "Pass-through"
+msgstr ""
+
+#: src/features/services/PassThrough.tsx:39
+msgid "Pass-through to {shown}"
+msgstr ""
+
+#: src/features/services/ServicesPage.tsx:191
+msgid "Pass-through:"
 msgstr ""
 
 #: src/features/settings/KeyFields.tsx:94
@@ -1837,7 +1891,7 @@ msgstr ""
 msgid "Rated {stars} of 5. Kept in this browser only."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:320
+#: src/features/services/ServicesPage.tsx:333
 msgid "Read from the environment variable"
 msgstr ""
 
@@ -1880,8 +1934,8 @@ msgstr ""
 #: src/features/routes/VoicesSection.tsx:371
 #: src/features/services/Proxies.tsx:227
 #: src/features/services/Proxies.tsx:401
-#: src/features/services/ServicesPage.tsx:232
-#: src/features/services/ServicesPage.tsx:485
+#: src/features/services/ServicesPage.tsx:242
+#: src/features/services/ServicesPage.tsx:498
 msgid "Remove"
 msgstr ""
 
@@ -1895,7 +1949,7 @@ msgstr ""
 msgid "Remove {0}?"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:467
+#: src/features/services/ServicesPage.tsx:480
 msgid "Remove {shown}?"
 msgstr ""
 
@@ -1905,18 +1959,18 @@ msgstr ""
 msgid "Remove choice {0}"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:214
+#: src/features/access-keys/AccessKeysPage.tsx:221
 #: src/features/routes/RoutesPage.tsx:241
-#: src/features/services/ServicesPage.tsx:229
+#: src/features/services/ServicesPage.tsx:239
 msgid "Rename"
 msgstr ""
 
 #. placeholder {0}: key.name
 #. placeholder {0}: route.name
 #. placeholder {0}: service.name
-#: src/features/access-keys/AccessKeysPage.tsx:358
+#: src/features/access-keys/AccessKeysPage.tsx:374
 #: src/features/routes/RoutesPage.tsx:483
-#: src/features/services/ServicesPage.tsx:355
+#: src/features/services/ServicesPage.tsx:368
 msgid "Rename {0}"
 msgstr ""
 
@@ -1924,19 +1978,19 @@ msgstr ""
 #: src/features/home/HomePage.tsx:143
 #: src/features/usage/ByApp.tsx:30
 #: src/features/usage/OpenAiBills.tsx:53
-#: src/features/usage/UsagePage.tsx:118
-#: src/features/usage/UsagePage.tsx:281
-#: src/features/usage/UsagePage.tsx:384
-#: src/features/usage/UsagePage.tsx:399
+#: src/features/usage/UsagePage.tsx:125
+#: src/features/usage/UsagePage.tsx:289
+#: src/features/usage/UsagePage.tsx:392
+#: src/features/usage/UsagePage.tsx:407
 msgid "Requests"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:135
-#: src/features/usage/UsagePage.tsx:94
+#: src/features/usage/UsagePage.tsx:95
 msgid "Requests are not kept"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:340
+#: src/features/usage/UsagePage.tsx:348
 msgid "Requests on each day with requests; the table below has the numbers."
 msgstr ""
 
@@ -1944,7 +1998,7 @@ msgstr ""
 msgid "Requests show up here a moment after they end. Try Speak or Listen, or widen the range."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:138
+#: src/features/access-keys/AccessKeysPage.tsx:142
 msgid "Require a key from apps"
 msgstr ""
 
@@ -2007,12 +2061,13 @@ msgstr ""
 msgid "Rupees to a dollar"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:388
+#: src/features/access-keys/AccessKeysPage.tsx:404
 #: src/features/routes/RoutesPage.tsx:177
+#: src/features/services/PassThrough.tsx:99
 #: src/features/services/Proxies.tsx:365
 #: src/features/services/Proxies.tsx:480
-#: src/features/services/ServicesPage.tsx:382
-#: src/features/services/ServicesPage.tsx:598
+#: src/features/services/ServicesPage.tsx:395
+#: src/features/services/ServicesPage.tsx:611
 msgid "Save"
 msgstr ""
 
@@ -2037,7 +2092,7 @@ msgstr ""
 msgid "See how"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:637
+#: src/features/services/ServicesPage.tsx:650
 msgid "Sends speech as it is made"
 msgstr ""
 
@@ -2046,6 +2101,7 @@ msgid "Sent"
 msgstr ""
 
 #: src/features/routes/RoutesPage.tsx:707
+#: src/features/usage/PassedCalls.tsx:32
 msgid "Service"
 msgstr ""
 
@@ -2057,8 +2113,8 @@ msgstr ""
 
 #: src/app/nav.ts:61
 #: src/features/health/HealthPage.tsx:190
-#: src/features/services/ServicesPage.tsx:57
-#: src/features/services/ServicesPage.tsx:70
+#: src/features/services/ServicesPage.tsx:58
+#: src/features/services/ServicesPage.tsx:71
 msgid "Services"
 msgstr ""
 
@@ -2086,7 +2142,7 @@ msgstr ""
 msgid "Show a code example"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:391
+#: src/features/usage/UsagePage.tsx:399
 msgid "Show as table"
 msgstr ""
 
@@ -2133,7 +2189,7 @@ msgstr ""
 msgid "Skip to the page"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:147
+#: src/features/usage/UsagePage.tsx:154
 msgid "Some requests were not kept"
 msgstr ""
 
@@ -2182,9 +2238,17 @@ msgstr ""
 msgid "Speaking with {0}"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:211
-#: src/features/services/ServicesPage.tsx:571
+#: src/features/services/ServicesPage.tsx:218
+#: src/features/services/ServicesPage.tsx:584
 msgid "Speaks with"
+msgstr ""
+
+#: src/features/services/PassThrough.tsx:65
+msgid "Speech"
+msgstr ""
+
+#: src/features/services/PassThrough.tsx:22
+msgid "Speech endpoints"
 msgstr ""
 
 #: src/features/speak/SpeakResult.tsx:96
@@ -2263,11 +2327,15 @@ msgstr ""
 msgid "Streamed"
 msgstr ""
 
+#: src/features/usage/PassedCalls.tsx:27
+msgid "Table of pass-through calls"
+msgstr ""
+
 #: src/features/usage/ByApp.tsx:22
 msgid "Table of use by app"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:273
+#: src/features/usage/UsagePage.tsx:281
 msgid "Table of use by model"
 msgstr ""
 
@@ -2279,11 +2347,11 @@ msgstr ""
 msgid "Table of what OpenAI billed by day"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:656
+#: src/features/services/ServicesPage.tsx:669
 msgid "Takes turns: each request starts one further along."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:326
+#: src/features/services/ServicesPage.tsx:339
 msgid "Test"
 msgstr ""
 
@@ -2328,7 +2396,7 @@ msgstr ""
 msgid "The alphabets and the routes for each language are changed in the settings file."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:405
+#: src/features/access-keys/AccessKeysPage.tsx:421
 msgid "The app is refused from its next request on, and this cannot be undone. Turn the key off instead if the app may come back."
 msgstr ""
 
@@ -2390,7 +2458,7 @@ msgstr ""
 msgid "The gateway listens beyond this computer, so apps need a gateway key. Add one."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:143
+#: src/features/access-keys/AccessKeysPage.tsx:147
 msgid "The gateway listens on a network address, so keys are always required."
 msgstr ""
 
@@ -2414,12 +2482,12 @@ msgstr ""
 msgid "The gateway still runs the settings from before. Reload to use the file."
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:469
+#: src/features/services/ServicesPage.tsx:482
 msgid "The gateway stops calling it. A route that uses it has to change first. Undo brings it back."
 msgstr ""
 
 #. placeholder {0}: made.key.name
-#: src/features/access-keys/AccessKeysPage.tsx:285
+#: src/features/access-keys/AccessKeysPage.tsx:301
 msgid "The key for {0}"
 msgstr ""
 
@@ -2431,7 +2499,7 @@ msgstr ""
 msgid "The length of the audio or text"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:135
+#: src/features/usage/UsagePage.tsx:142
 msgid "The mean time an answer took"
 msgstr ""
 
@@ -2510,7 +2578,7 @@ msgid "The settings file names it secret:{0}."
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:137
-#: src/features/usage/UsagePage.tsx:96
+#: src/features/usage/UsagePage.tsx:97
 msgid "The settings file turns the usage log off. To keep requests, set:"
 msgstr ""
 
@@ -2530,7 +2598,7 @@ msgstr ""
 msgid "The settings would have these problems:"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:86
+#: src/features/services/ServicesPage.tsx:87
 msgid "The speech services this gateway can call, and the keys it calls them with."
 msgstr ""
 
@@ -2569,11 +2637,11 @@ msgstr ""
 msgid "There is no page here"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:557
+#: src/features/services/ServicesPage.tsx:570
 msgid "These are the models its keys' tests listed and those it serves now. Test a key to see more."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:445
+#: src/features/access-keys/AccessKeysPage.tsx:461
 msgid "These keep working. They are changed in config.toml, under [server.auth], and show in Activity by the name of their variable."
 msgstr ""
 
@@ -2593,12 +2661,16 @@ msgstr ""
 msgid "This key can use"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:306
+#: src/features/services/ServicesPage.tsx:319
 msgid "This key may not read what the service billed, so its requests keep their estimates. Give it a role that may read usage."
 msgstr ""
 
 #: src/features/health/fixes.tsx:71
 msgid "This model works the other way round, such as speaking in a route that listens."
+msgstr ""
+
+#: src/features/services/PassThrough.tsx:86
+msgid "This opens your whole account"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:325
@@ -2679,7 +2751,7 @@ msgstr ""
 msgid "Took"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:116
+#: src/features/usage/UsagePage.tsx:123
 msgid "Totals"
 msgstr ""
 
@@ -2725,11 +2797,11 @@ msgstr ""
 msgid "Try it"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:334
+#: src/features/services/ServicesPage.tsx:347
 msgid "Turn off"
 msgstr ""
 
-#: src/features/services/ServicesPage.tsx:334
+#: src/features/services/ServicesPage.tsx:347
 msgid "Turn on"
 msgstr ""
 
@@ -2765,18 +2837,18 @@ msgstr ""
 msgid "Type something to speak."
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:134
+#: src/features/usage/UsagePage.tsx:141
 msgid "Typical answer"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:246
+#: src/features/access-keys/AccessKeysPage.tsx:262
 #: src/features/settings/useSettings.tsx:169
 msgid "Undo"
 msgstr ""
 
 #: src/app/nav.ts:53
-#: src/features/usage/UsagePage.tsx:38
-#: src/features/usage/UsagePage.tsx:47
+#: src/features/usage/UsagePage.tsx:39
+#: src/features/usage/UsagePage.tsx:48
 msgid "Usage"
 msgstr ""
 
@@ -2821,7 +2893,7 @@ msgstr ""
 msgid "Use this in your own app"
 msgstr ""
 
-#: src/features/usage/UsagePage.tsx:284
+#: src/features/usage/UsagePage.tsx:292
 msgid "Used"
 msgstr ""
 
@@ -2911,6 +2983,10 @@ msgstr ""
 msgid "What {0} hears"
 msgstr ""
 
+#: src/features/services/PassThrough.tsx:59
+msgid "What apps reach"
+msgstr ""
+
 #: src/features/shared/WhatHappened.tsx:53
 msgid "What happened"
 msgstr ""
@@ -2971,7 +3047,7 @@ msgstr ""
 msgid "Whether the settings file is sound, and whether each service answers. This page keeps itself up to date."
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:326
+#: src/features/access-keys/AccessKeysPage.tsx:342
 msgid "Which app is it for?"
 msgstr ""
 
@@ -3000,7 +3076,7 @@ msgstr ""
 msgid "While it was made"
 msgstr ""
 
-#: src/features/access-keys/AccessKeysPage.tsx:118
+#: src/features/access-keys/AccessKeysPage.tsx:122
 msgid "Who can use the gateway"
 msgstr ""
 
@@ -3020,6 +3096,7 @@ msgid "With the OpenAI library for {0}"
 msgstr ""
 
 #: src/features/usage/ByApp.tsx:16
+#: src/features/usage/PassedCalls.tsx:51
 msgid "Without a key"
 msgstr ""
 

@@ -33,12 +33,13 @@ fn place(code: Code) -> usize {
         Code::ForbiddenOrigin => 17,
         Code::TooManySessions => 18,
         Code::SessionExpired => 19,
+        Code::PassthroughNotAllowed => 20,
     }
 }
 
 #[test]
 fn every_code_is_in_the_table_once() {
-    assert_eq!(Code::ALL.len(), 20);
+    assert_eq!(Code::ALL.len(), 21);
     for (at, code) in Code::ALL.iter().enumerate() {
         assert_eq!(place(*code), at, "{code:?}");
     }
@@ -68,6 +69,7 @@ fn every_code_has_its_status_type_and_a_fixed_message() {
         (403, "permission_error", "forbidden_origin"),
         (429, "rate_limit_error", "too_many_sessions"),
         (408, invalid, "session_expired"),
+        (403, "permission_error", "passthrough_not_allowed"),
     ];
     let mut names = std::collections::BTreeSet::new();
     for code in Code::ALL {

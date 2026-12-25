@@ -92,12 +92,24 @@ pub struct Gateway {
 
 impl Gateway {
     pub async fn start(auth: &str) -> Self {
-        let text = text(auth);
+        Self::start_with(auth, "", "", &[]).await
+    }
+
+    /// The same with `settings` in `[server]`, `rest` at the end of the
+    /// configuration, and `pairs` in the environment.
+    pub async fn start_with(
+        auth: &str,
+        settings: &str,
+        rest: &str,
+        pairs: &[(&str, &str)],
+    ) -> Self {
+        let text = text(auth).replacen("[server]\n", &format!("[server]\n{settings}\n"), 1) + rest;
         let folder = tempfile::tempdir().unwrap();
         let config = folder.path().join("config.toml");
         std::fs::write(&config, &text).unwrap();
         let store = speakmux_store::Store::open(&folder.path().join("speakmux.db")).unwrap();
-        let env = env(&[(GROQ_VARIABLE, GROQ_KEY)]);
+        let mut env = env(pairs);
+        env.insert(GROQ_VARIABLE.to_owned(), GROQ_KEY.to_owned());
         let opened = Admin::open(store, false, Some(config)).unwrap();
         let code = opened.setup_code.clone().unwrap();
         let file = ConfigFile {

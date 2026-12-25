@@ -16,7 +16,7 @@ use speakmux_providers::registry::{self, direct_models, targets};
 use tokio::net::TcpListener;
 
 use crate::admin::Admin;
-use crate::app::{AppState, Source};
+use crate::app::{AppState, Passing, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
 use crate::live::{LeftOut, ProviderHook, Reload};
@@ -55,6 +55,8 @@ pub struct Checked {
     no_keys: Option<ConfigError>,
     /// The resolved admin key of `[billing.openai]`.
     openai_reader: Option<OpenAiReader>,
+    /// The provider's own API of each entry that has pass-through on.
+    passing: Passing,
 }
 
 /// Checks the configuration `file`, with the secrets of `env`, in this
@@ -99,6 +101,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
     }
     let targets = targets(&config, env).map_err(|errors| refused(name, errors))?;
     let (providers, clients) = (targets.providers(), targets.clients().clone());
+    let passing = targets.passing().clone();
     let direct = direct_models(&config).map_err(|errors| refused_at(name, errors.placed(text)))?;
     let keys = gateway_keys(&config, env, name)?;
     let openai_reader = match &config.billing.openai {
@@ -127,6 +130,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         sessions: Places::default(),
         no_keys: no_keys.into_iter().next(),
         openai_reader,
+        passing,
     })
 }
 
@@ -280,6 +284,7 @@ impl Checked {
             sessions,
             no_keys,
             openai_reader,
+            passing,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
@@ -323,6 +328,7 @@ impl Checked {
             clients,
             openai_reader,
             sessions,
+            passing,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

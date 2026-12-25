@@ -44,6 +44,9 @@ export const USAGE = {
     { source: 'playground', app: null, sums: sums(30, 0, 0.0219) },
     { source: 'app', app: 'Old website', sums: sums(6, 4, 0.0028) },
   ],
+  passed: [
+    { service: 'groq', app: 'Kitchen radio', calls: 14, failures: 1, bytes_in: 0, bytes_out: 0 },
+  ],
   by_day: [12, 18, 9, 22, 25, 14, 20].map((requests, index) => ({
     start: START + index * DAY,
     sums: sums(requests, index % 3 === 0 ? 1 : 0, requests * 0.0007),
@@ -60,6 +63,7 @@ export const TODAY = {
   by_service: [],
   by_model: [],
   by_app: [],
+  passed: [],
   by_day: [],
 };
 
@@ -109,6 +113,7 @@ export const ACCESS_KEYS = {
       created_at: 1_766_000_000,
       last_used_at: 1_766_150_000,
       on: true,
+      pass_through: true,
     },
     {
       id: 2,
@@ -117,6 +122,7 @@ export const ACCESS_KEYS = {
       created_at: 1_765_000_000,
       last_used_at: null,
       on: false,
+      pass_through: false,
     },
   ],
 };

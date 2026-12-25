@@ -4,7 +4,7 @@
 
 use speakmux_store::usage::{Entry, Filter, OK, Request};
 use speakmux_store::{
-    ACCESS_KEY_HASH_BYTES, AccessKey, KeyChange, MAX_ACCESS_KEYS, NewAccessKey, Store,
+    ACCESS_KEY_HASH_BYTES, AccessKey, KeyChange, KeyHash, MAX_ACCESS_KEYS, NewAccessKey, Store,
 };
 
 fn fresh() -> (tempfile::TempDir, Store) {
@@ -26,6 +26,15 @@ fn make(store: &Store, name: &str, byte: u8, now: u64) -> KeyChange {
             now,
         })
         .unwrap()
+}
+
+/// What a request is checked against for `key`, made from `byte`.
+fn held(key: &AccessKey, byte: u8) -> KeyHash {
+    KeyHash {
+        id: key.id,
+        hash: hash(byte),
+        pass_through: key.pass_through,
+    }
 }
 
 fn made(store: &Store, name: &str, byte: u8) -> AccessKey {
@@ -82,7 +91,7 @@ fn a_new_key_is_on_with_its_name_and_last_four_and_no_use() {
     assert_eq!(key.last_used_at, None);
     assert!(key.on);
     assert_eq!(store.access_keys().unwrap(), std::slice::from_ref(&key));
-    assert_eq!(store.access_key_hashes().unwrap(), [(key.id, hash(1))]);
+    assert_eq!(store.access_key_hashes().unwrap(), [held(&key, 1)]);
 }
 
 #[test]
@@ -143,7 +152,7 @@ fn a_key_turned_off_leaves_the_hashes_and_comes_back_when_turned_on() {
     assert!(store.access_key_hashes().unwrap().is_empty());
 
     store.switch_access_key(key.id, true).unwrap();
-    assert_eq!(store.access_key_hashes().unwrap(), [(key.id, hash(1))]);
+    assert_eq!(store.access_key_hashes().unwrap(), [held(&key, 1)]);
     assert_eq!(store.switch_access_key(99, true).unwrap(), None);
 }
 
@@ -255,4 +264,23 @@ fn usage_sums_requests_by_source_and_app() {
             ("playground".to_owned(), None, 1),
         ]
     );
+}
+
+#[test]
+fn a_key_may_call_a_providers_own_api_only_when_it_is_let() {
+    let (_folder, store) = fresh();
+    let key = made(&store, "App", 1);
+    assert!(!key.pass_through);
+
+    let on = store.let_access_key_pass(key.id, true).unwrap().unwrap();
+    assert!(on.pass_through && on.on);
+    assert_eq!(store.access_key_hashes().unwrap(), [held(&on, 1)]);
+    // Another change leaves it as it is.
+    store.switch_access_key(key.id, false).unwrap();
+    let back = store.switch_access_key(key.id, true).unwrap().unwrap();
+    assert!(back.pass_through);
+
+    store.let_access_key_pass(key.id, false).unwrap();
+    assert!(!store.access_key_hashes().unwrap()[0].pass_through);
+    assert_eq!(store.let_access_key_pass(99, true).unwrap(), None);
 }

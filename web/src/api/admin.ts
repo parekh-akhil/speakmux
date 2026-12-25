@@ -336,10 +336,10 @@ export function makeAccessKey(name: string): Promise<MadeKey> {
   return unwrap(client.POST('/admin/api/access-keys', { body: { name } }));
 }
 
-/** Renames a key, or turns it on or off. */
+/** Renames a key, turns it on or off, or says whether it may use pass-through. */
 export function editAccessKey(
   id: number,
-  change: { name?: string; on?: boolean },
+  change: { name?: string; on?: boolean; pass_through?: boolean },
 ): Promise<AccessKeyItem> {
   return unwrap(
     client.PATCH('/admin/api/access-keys/{id}', { params: { path: { id } }, body: change }),

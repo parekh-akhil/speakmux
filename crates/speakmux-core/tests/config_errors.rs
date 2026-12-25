@@ -6,7 +6,7 @@
 mod config_common;
 
 use config_common::{CHAIN_BODY, STEP, chain, errors, single};
-use speakmux_core::config::{ConfigErrorKind, Position, load};
+use speakmux_core::config::{ConfigErrorKind, Passthrough, Position, load};
 
 #[test]
 fn invalid_toml() {
@@ -80,6 +80,33 @@ fn unknown_strategy_on_a_provider_and_on_a_step() {
         ),
         ConfigErrorKind::UnknownStrategy,
         8,
+    );
+}
+
+#[test]
+fn passthrough_is_off_until_it_is_one_of_three_words() {
+    let entry = "[providers.groq]\ncredentials = [\"env:K\"]\n";
+    let read = |line: &str| {
+        let config = load(&format!("{entry}{line}\n"), "config.toml").unwrap();
+        config.providers["groq"].passthrough
+    };
+    assert_eq!(read(""), Passthrough::Off);
+    assert_eq!(read("passthrough = \"off\""), Passthrough::Off);
+    assert_eq!(read("passthrough = \"speech\""), Passthrough::Speech);
+    assert_eq!(read("passthrough = \"all\""), Passthrough::All);
+
+    let error = single(
+        &format!("{entry}passthrough = \"ALL\"\n"),
+        ConfigErrorKind::UnknownPassthrough,
+        3,
+    );
+    for allowed in ["`off`", "`speech`", "`all`"] {
+        assert!(error.message.contains(allowed), "{error}");
+    }
+    single(
+        &format!("{entry}passthrough = true\n"),
+        ConfigErrorKind::WrongType,
+        3,
     );
 }
 

@@ -147,6 +147,45 @@ pub struct ProviderEntry {
     /// For a key of [`credentials`](Self::credentials) that has a proxy of
     /// its own, that proxy, in place of [`proxy`](Self::proxy).
     pub key_proxies: BTreeMap<SecretRef, ProxyChoice>,
+    /// What of the provider's own API an app may call through the gateway
+    /// with this entry's keys. Default [`Passthrough::Off`].
+    pub passthrough: Passthrough,
+}
+
+/// The `passthrough` of a provider entry: what of the provider's own API an
+/// app may call at `/passthrough/<entry>/` (decision record 0017).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Passthrough {
+    /// Nothing.
+    #[default]
+    Off,
+    /// The speech endpoints and the list of models.
+    Speech,
+    /// Everything the entry's keys may do, the provider's account included.
+    All,
+}
+
+impl Passthrough {
+    /// Every value, in the order a message lists them.
+    pub const ALL_VALUES: [Self; 3] = [Self::Off, Self::Speech, Self::All];
+
+    /// The value as the file writes it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Speech => "speech",
+            Self::All => "all",
+        }
+    }
+
+    /// The value `text` writes.
+    #[must_use]
+    pub fn of(text: &str) -> Option<Self> {
+        Self::ALL_VALUES
+            .into_iter()
+            .find(|value| value.name() == text)
+    }
 }
 
 impl ProviderEntry {
