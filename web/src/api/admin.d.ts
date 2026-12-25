@@ -282,6 +282,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outbound proxies. */
+        get: operations["proxy_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/routes": {
         parameters: {
             query?: never;
@@ -886,6 +903,60 @@ export interface components {
             /** @description `detect` or `enforce`. */
             switch: components["schemas"]["LanguageSwitchName"];
         } | {
+            /** @description Its name in the file: lowercase letters, digits, `_` and `-`. */
+            name: string;
+            /** @enum {string} */
+            op: "add_proxy";
+            password?: components["schemas"]["KeyBody"] | null;
+            /**
+             * @description Its address, `http://`, `https://` or `socks5://`, without a user
+             *     name or a password.
+             */
+            url: string;
+            /** @description The user name it asks for, or `env:NAME` or `secret:NAME`. */
+            username?: string | null;
+        } | {
+            /** @description The proxy. */
+            name: string;
+            /** @enum {string} */
+            op: "proxy_address";
+            /** @description Its new address. */
+            url: string;
+        } | {
+            /** @description The proxy. */
+            name: string;
+            /** @enum {string} */
+            op: "proxy_sign_in";
+            password?: components["schemas"]["KeyBody"] | null;
+            /** @description The user name, or `env:NAME` or `secret:NAME`. */
+            username?: string | null;
+        } | {
+            /** @description The proxy. */
+            name: string;
+            /** @enum {string} */
+            op: "remove_proxy";
+        } | {
+            /** @enum {string} */
+            op: "network_proxy";
+            /** @description A proxy, `direct` for none, or null to go by the environment. */
+            proxy?: string | null;
+        } | {
+            /** @enum {string} */
+            op: "service_proxy";
+            /** @description A proxy, `direct` for none, or null for the gateway's own. */
+            proxy?: string | null;
+            /** @description The service. */
+            service: string;
+        } | {
+            /** @description The key, `env:NAME` or `secret:NAME`. */
+            key: string;
+            /** @enum {string} */
+            op: "key_proxy";
+            /** @description A proxy, `direct` for none, or null for the service's own. */
+            proxy?: string | null;
+            /** @description The service. */
+            service: string;
+        } | {
             /**
              * Format: double
              * @description The rate, or none for the default.
@@ -1061,6 +1132,11 @@ export interface components {
             key: components["schemas"]["KeyBody"];
             /** @description The kind of service. */
             kind: string;
+            /**
+             * @description The proxy the test goes through, or `direct` for none; without
+             *     it, the gateway's own.
+             */
+            proxy?: string | null;
         };
         /** @description A kind of service the gateway can add. */
         Kind: {
@@ -1286,6 +1362,36 @@ export interface components {
             /** @description What is valid and may still be a mistake. */
             warnings: components["schemas"]["WarningItem"][];
         };
+        /** @description One outbound proxy. Never its password or its user name. */
+        ProxyItem: {
+            /** @description Whether it has a user name. */
+            has_username: boolean;
+            /** @description Its name in the file. */
+            name: string;
+            /** @description Where its password is, when it has one: `env:NAME` or `secret:NAME`. */
+            password?: string | null;
+            /** @description Whether its password crosses the network to it unencrypted. */
+            password_in_clear: boolean;
+            /** @description Its address, which holds no user name and no password. */
+            url: string;
+        };
+        /** @description The outbound proxies of the configuration. */
+        ProxySettings: {
+            /**
+             * @description The variables of the environment that name a proxy, when calls go
+             *     through it: empty when there are none, and when every service names
+             *     its own way out.
+             */
+            environment: string[];
+            /**
+             * @description What calls go through when nothing else names a proxy for them: the
+             *     name of a proxy, or `direct` for none. Null when the file does not
+             *     say, so a proxy of the environment is used.
+             */
+            network?: string | null;
+            /** @description The proxies, in the order of their names. */
+            proxies: components["schemas"]["ProxyItem"][];
+        };
         /** @description One route: a chain of the configuration. */
         Route: {
             /**
@@ -1385,6 +1491,11 @@ export interface components {
             /** @description The name of the entry in the file. */
             name: string;
             /**
+             * @description The proxy its calls go through, or `direct` for none. Null when the
+             *     entry names none, so the gateway's own applies (`GET /proxies`).
+             */
+            proxy?: string | null;
+            /**
              * @description The order its keys are tried in: `ordered`, `round_robin` or
              *     `latency`.
              */
@@ -1412,6 +1523,11 @@ export interface components {
              *     until it is removed from the secrets file.
              */
             on: boolean;
+            /**
+             * @description The proxy its calls go through, or `direct` for none, when the
+             *     service names one for this key alone.
+             */
+            proxy?: string | null;
             /**
              * @description Whether the service let it read what it billed, the last time the
              *     gateway asked: `true` when it did, `false` when it refused, so the
@@ -2255,6 +2371,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problems"];
+                };
+            };
+        };
+    };
+    proxy_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The outbound proxies and what every call goes through */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProxySettings"];
                 };
             };
         };

@@ -10,6 +10,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux provider add` | Adds a provider, or another key for one, and tests the key first |
 | `speakmux provider list`, `test`, `remove` | Shows the providers, tests their keys at no cost, takes one out |
 | `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
+| `speakmux proxy add`, `list`, `use`, `remove` | The proxies that calls to providers go through |
 | `speakmux model list`, `get`, `remove` | The speech models on this computer |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
 | `speakmux models`, `voices` | What an app can name as its model and its voice |
@@ -103,6 +104,9 @@ speakmux provider add openai_compatible --name local \
   --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small
 ```
 
+`--proxy NAME` is for a provider that can only be reached through a proxy: the key is tested through it, and
+its calls go through it from then on. For another key of a provider that is there, only that key does.
+
 - `list` shows each provider with its keys, by name and last four characters, and its models. It calls
   nothing. `--json` prints it for a script.
 - `test` tests the keys again, of one provider or of all, and shows the models a key may use. The exit
@@ -118,6 +122,24 @@ settings file that you changed by hand and that the gateway does not use yet is 
 `speakmux restart` first.
 
 A command asks questions only in a terminal. In a script it names the missing option and ends.
+
+## `speakmux proxy`
+
+```bash
+speakmux proxy add office --url http://proxy.example:3128
+speakmux proxy use office                      # every provider
+speakmux proxy use direct --provider groq      # but not this one
+speakmux proxy list
+```
+
+- `add` describes a proxy in the settings file. Nothing goes through it yet. With `--username`, it asks for
+  the password and saves it in `secrets.toml`; `--password-stdin` and `--password-env NAME` are for scripts.
+- `use` says what calls go through: a proxy, or `direct` for none, for every provider, for one with
+  `--provider`, or for one key of it with `--key` too. `--reset` takes the choice back.
+- `list` shows each proxy and what goes through it. `--json` prints it for a script.
+- `remove` asks first, or takes `--yes`. A proxy that anything uses stays, and the command says what does.
+
+[proxies.md](proxies.md) explains which choice wins, what a proxy can see and what to check when one fails.
 
 ## `speakmux model`: models on this computer
 

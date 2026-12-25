@@ -1,6 +1,6 @@
 # speakmux Milestone 8 (Outbound Proxies and Pass-Through) Implementation Plan
 
-Status: accepted, 2026-12-25. The owner took every suggested answer. Part 1 is built; see [Outcome](#outcome).
+Status: accepted, 2026-12-25. The owner took every suggested answer. Parts 1 and 2 are built; see [Outcome](#outcome).
 
 **Goal:** two things that a gateway between apps and speech providers still lacks:
 
@@ -303,3 +303,14 @@ Built as planned. What differs, and what the open questions came to:
 - A live session goes through both kinds of proxy. The kit replays one through each for Deepgram, Gemini and
   Gnani.
 - Still open: one short run through a real proxy on the owner's PC, for `done` in the manifests.
+
+### Part 2, proxies on the page and in the commands
+
+Built as planned. What differs:
+
+- The page has no Settings page, so the proxies are a panel on Services, next to what they are for.
+- The commands also have `speakmux proxy use`, which chooses what goes through a proxy. Without it, a
+  proxy added from a terminal could only be used by editing the file.
+- `--proxy` of `provider add` tests the key through the proxy before anything is saved. For another key of a
+  provider that is there, it sets the way of that key only.
+- The page and the commands never show a proxy's user name, only that there is one.

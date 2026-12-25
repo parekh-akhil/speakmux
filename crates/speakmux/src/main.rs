@@ -14,6 +14,7 @@ mod log;
 mod logs;
 mod outcome;
 mod provider;
+mod proxy;
 mod report;
 mod running;
 mod serve;
@@ -237,6 +238,17 @@ enum Command {
     #[command(subcommand)]
     #[command(display_order = 30)]
     Provider(ProviderCommand),
+    /// Send the calls to providers through a proxy
+    ///
+    /// For a network that lets nothing out directly, or to reach a provider
+    /// from another address.
+    #[command(after_help = "Examples:\n  \
+        speakmux proxy add office --url http://proxy.example:3128\n  \
+        speakmux proxy use office\n  \
+        speakmux proxy list")]
+    #[command(subcommand)]
+    #[command(display_order = 32)]
+    Proxy(ProxyCommand),
     /// List, download and remove speech models for this computer
     ///
     /// They turn speech into text and text into speech without a provider and
@@ -247,7 +259,7 @@ enum Command {
         speakmux model get whisper-turbo\n  \
         speakmux model remove whisper-turbo")]
     #[command(subcommand)]
-    #[command(display_order = 32)]
+    #[command(display_order = 33)]
     Model(ModelCommand),
     /// Make, list and remove the keys that your apps use
     ///
@@ -492,6 +504,10 @@ enum ProviderCommand {
         /// Save the key even when the test could not tell whether it works
         #[arg(long)]
         untested: bool,
+        /// The proxy its calls go through, or `direct` for none; for another
+        /// key of a provider that is there, the proxy of that key
+        #[arg(long)]
+        proxy: Option<String>,
         #[command(flatten)]
         settings: Settings,
     },
@@ -606,6 +622,134 @@ enum ModelCommand {
 }
 
 #[derive(Subcommand)]
+enum ProxyCommand {
+    /// Add a proxy
+    ///
+    /// Nothing goes through it until `speakmux proxy use` says so. With a
+    /// user name, its password is asked for and kept in `secrets.toml`. A
+    /// password is never an argument, because other users of a computer can
+    /// see those.
+    #[command(after_help = "Examples:\n  \
+        speakmux proxy add office --url http://proxy.example:3128\n  \
+        speakmux proxy add paris --url socks5://paris.example:1080 --username me")]
+    Add {
+        /// A short name for it
+        name: String,
+        /// Its address: http://, https:// or socks5://, a host and a port
+        #[arg(long)]
+        url: String,
+        /// The user name it asks for
+        #[arg(long, value_name = "NAME")]
+        username: Option<String>,
+        /// Read its password from standard input
+        #[arg(long, conflicts_with = "password_env")]
+        password_stdin: bool,
+        /// Take its password from this environment variable
+        #[arg(long, value_name = "NAME")]
+        password_env: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the proxies, and what goes through them
+    #[command(after_help = "Examples:\n  \
+        speakmux proxy list\n  \
+        speakmux proxy list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Choose what the calls to providers go through
+    ///
+    /// Every provider, unless you name one. `direct` means no proxy, also
+    /// when the environment names one. `--reset` takes the choice back: a
+    /// provider then goes by what every provider goes by, and those by the
+    /// environment.
+    #[command(after_help = "Examples:\n  \
+        speakmux proxy use office\n  \
+        speakmux proxy use direct --provider groq\n  \
+        speakmux proxy use paris --provider groq --key GROQ_API_KEY_2\n  \
+        speakmux proxy use --reset --provider groq")]
+    Use {
+        /// The proxy, by its name, or `direct`
+        #[arg(required_unless_present = "reset", conflicts_with = "reset")]
+        proxy: Option<String>,
+        /// Take the choice back
+        #[arg(long)]
+        reset: bool,
+        /// For this provider only
+        #[arg(long, value_name = "NAME")]
+        provider: Option<String>,
+        /// For this key of the provider only, by the name `speakmux provider
+        /// list` shows
+        #[arg(long, value_name = "NAME", requires = "provider")]
+        key: Option<String>,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Remove a proxy
+    ///
+    /// One that anything uses stays, and the command says what does. The
+    /// password stays in `secrets.toml`.
+    #[command(after_help = "Example:\n  \
+        speakmux proxy remove office")]
+    Remove {
+        /// The proxy, by its name
+        name: String,
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+impl ProxyCommand {
+    fn run(self) -> ExitCode {
+        match self {
+            Self::Add {
+                name,
+                url,
+                username,
+                password_stdin,
+                password_env,
+                settings,
+            } => {
+                let given = proxy::Given {
+                    name,
+                    url,
+                    username,
+                    password: key_from(password_env, password_stdin),
+                };
+                settings.read(|path| proxy::add(path, given))
+            }
+            Self::List { json, settings } => settings.read(|path| proxy::list(path, json)),
+            Self::Use {
+                proxy,
+                reset: _,
+                provider,
+                key,
+                settings,
+            } => {
+                let chosen = proxy::Use {
+                    proxy,
+                    provider,
+                    key,
+                };
+                settings.read(|path| proxy::choose(path, &chosen))
+            }
+            Self::Remove {
+                name,
+                yes,
+                settings,
+            } => settings.read(|path| proxy::remove(path, &name, yes)),
+        }
+    }
+}
+
+#[derive(Subcommand)]
 enum KeyCommand {
     /// Make a key for an app and print it, once
     #[command(after_help = "Example:\n  \
@@ -705,6 +849,7 @@ impl ProviderCommand {
                 key_stdin,
                 key_env,
                 untested,
+                proxy,
                 settings,
             } => {
                 let given = provider::Given {
@@ -715,6 +860,7 @@ impl ProviderCommand {
                     tts_models,
                     key: key_from(key_env, key_stdin),
                     untested,
+                    proxy,
                 };
                 settings.read(|path| provider::add(path, given))
             }
@@ -824,6 +970,7 @@ fn main() -> ExitCode {
             yes,
             settings,
         }) => settings.read(|path| local_models::remove(path, &name, yes)),
+        Command::Proxy(command) => command.run(),
         Command::Key(KeyCommand::Create { name, settings }) => {
             settings.read(|path| keys::create(path, &name))
         }

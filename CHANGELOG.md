@@ -86,6 +86,10 @@ restart.
   A proxy that fails is named as the cause and is never gone around. `check-config` shows the proxies,
   says when a proxy of the environment is used, as it always was, and warns of what a proxy can read. See
   `docs/proxies.md`.
+- Proxies on the web page and in the commands. **Proxies** on Services adds, changes and removes them and
+  chooses what every service is called through; a service or a key can have another way. `speakmux proxy
+  add`, `list`, `use` and `remove` do the same, and `speakmux provider add --proxy` tests and adds a key
+  through one. The admin API has `GET /admin/api/proxies` and seven new changes. See `docs/api.md`.
 - Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
   pass-through is not built yet.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two

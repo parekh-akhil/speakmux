@@ -87,6 +87,7 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
             "display_name": "Our own server",
             "kind": "openai_compatible",
             "base_url": format!("{}/v1", provider.uri()),
+            "proxy": null,
             "strategy": "ordered",
             "keys": [{
                 "key": format!("env:{PROVIDER_VARIABLE}"),
@@ -99,6 +100,7 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "test": null,
                 "models": null,
                 "reads_billing": null,
+                "proxy": null,
             }],
             "models": [
                 { "id": "voice-model", "side": "tts", "formats": [], "segments": false, "clips": false, "live": false, "streams": false },

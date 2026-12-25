@@ -39,6 +39,7 @@ mod error;
 mod guard;
 mod local_models;
 pub mod password;
+mod proxy_settings;
 mod read;
 mod secret;
 mod session;
@@ -129,6 +130,7 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(read::services))
         .routes(routes!(read::routes))
         .routes(routes!(voice_settings::voice_settings))
+        .routes(routes!(proxy_settings::proxy_settings))
         .routes(routes!(read::health))
         .routes(routes!(read::problems))
         .routes(routes!(usage::activity))
