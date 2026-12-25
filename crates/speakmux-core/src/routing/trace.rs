@@ -64,6 +64,11 @@ impl Attempt {
         self.error.as_ref().and_then(ProviderError::status)
     }
 
+    /// Why it failed, when it did.
+    pub(super) fn error(&self) -> Option<&ProviderError> {
+        self.error.as_ref()
+    }
+
     /// Why the gateway itself did not send the request to the target: fixed
     /// text that holds nothing of a provider or of the request, for any log.
     /// `None` when it was sent.

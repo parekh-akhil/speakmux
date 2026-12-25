@@ -1,6 +1,7 @@
 # OpenAI
 
-[OpenAI](https://openai.com/api) serves `gpt-transcribe` for speech to text.
+[OpenAI](https://openai.com/api) serves `gpt-transcribe` for speech to text, and
+`gpt-live-transcribe` for speech while it is spoken.
 Its transcription endpoint is the OpenAI audio format itself, so speakmux
 reaches it through the shared [OpenAI-compatible adapter](openai_compatible.md),
 as the kind `openai`, with OpenAI's options.
@@ -19,6 +20,10 @@ OpenAI on 2026-12-24, and the test suite replays the answers recorded then;
 [PROVIDERS.md](../../PROVIDERS.md) gives each capability's status. No run
 through the gateway is recorded yet. See
 [Run the live tests](#run-the-live-tests).
+
+Live transcription, and the text of a clip while it is found, are built from
+the same documentation, read on 2026-12-24. They have not been tried with
+OpenAI itself yet.
 
 ## Get a key
 
@@ -45,6 +50,11 @@ the same day.
 | Model | Kind | Price | Limit |
 | --- | --- | --- | --- |
 | `gpt-transcribe` | Speech to text | $0.0045 a minute ($0.27 an hour) | 25 MB a file |
+| `gpt-live-transcribe` | Live transcription | $0.017 a minute ($1.02 an hour) | 60 minutes a session |
+
+The live price is from the
+[model page](https://developers.openai.com/api/docs/models/gpt-live-transcribe),
+read on 2026-12-24. That model has no free tier either.
 
 OpenAI's older transcription models, `whisper-1`, `gpt-4o-transcribe`,
 `gpt-4o-mini-transcribe` and `gpt-4o-transcribe-diarize`, shut down on
@@ -83,12 +93,43 @@ either, `verbose_json` included, is refused with `unsupported_capability`
 before anything is sent, so a chain moves on to a provider that has them,
 such as Groq or Deepgram. See [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md).
 
+### The text while it is found
+
+With `stream` in a request ([api.md](../api.md#the-text-as-it-is-found)) the
+form has `stream=true` too, and OpenAI's events `transcript.text.delta` and
+`transcript.text.done` are passed on as they come. The clip itself must be
+finished: this is not live transcription.
+
+## Live transcription
+
+`gpt-live-transcribe` transcribes speech while it is spoken, through
+[`GET /v1/realtime`](../api.md#get-v1realtime) and **Live** on **Listen**. The
+gateway opens a transcription session of OpenAI's
+[Realtime API](https://developers.openai.com/api/docs/guides/realtime-transcription),
+a WebSocket at `/v1/realtime?intent=transcription`.
+
+| Setting | Sent as |
+| --- | --- |
+| Language | `languages`, a list of one |
+| Prompt | `prompt` |
+| Audio | PCM at 24000 Hz, the one rate OpenAI takes. Audio at another rate is brought to it |
+
+- **Only the app ends a phrase.** The model finds no pauses. A session that
+  asks for `server_vad` by name is refused with `unsupported_capability`, and a
+  chain moves on. One that does not mention `turn_detection` is taken, and
+  `session.updated` says `turn_detection: null`: the app then sends
+  `input_audio_buffer.commit`. On **Listen** the phrase ends when you stop.
+- **Early words** come as `speakmux.transcript.partial`. OpenAI's guide calls
+  only the text at the end of a phrase final, so the settled words come then.
+- OpenAI refuses to end a phrase with less than 100 milliseconds of audio. The
+  gateway fills a shorter one up with silence.
+
 ## Why no speech
 
 OpenAI's speech endpoint, `POST /audio/speech`, and its three models,
 `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts`, shut down on 2027-01-06. The
-successor OpenAI names, `gpt-realtime-2.1-mini`, works only on its Realtime
-API, a WebSocket session that speakmux does not use yet, and OpenAI's own
+successor OpenAI names, `gpt-realtime-2.1-mini`, works only in conversations
+of its Realtime API, which speakmux does not use, and OpenAI's own
 page says it is not a model of the speech endpoint. Speech through the
 Realtime API is left for a later stage.
 
@@ -110,7 +151,7 @@ A client gets the code and a fixed message, never OpenAI's text. A
 ## Test a key
 
 The web page's key test reads `GET /models`, which costs nothing, and shows
-`gpt-transcribe` when the key may use it. The rest of OpenAI's list, its chat
+`gpt-transcribe` and `gpt-live-transcribe` when the key may use them. The rest of OpenAI's list, its chat
 and image models among them, is left out.
 
 ## What OpenAI billed
@@ -124,7 +165,7 @@ See [configuration.md](../configuration.md#billingopenai) and
 ## Not supported
 
 - Speech, as above.
-- Streaming, diarization, translation and the Realtime API.
+- Diarization, translation and conversations over the Realtime API.
 - Segments, word timings and confidence.
 
 ## Run the live tests
@@ -140,8 +181,9 @@ cargo test -p speakmux-providers --lib openai::live -- --ignored --test-threads=
 
 One run transcribes five short clips from `testdata/audio`, sends one request
 with a key OpenAI does not know and one for a model it does not have, and
-reads the list of models once. At the listed price the clips cost well under
-one cent.
+reads the list of models once. It also opens two live sessions, with the English
+and the Hindi clip at the speed of speech, and reads the text of one clip as
+events. At the listed prices all of it costs about one cent.
 
 Set `$env:SPEAKMUX_RECORD = "1"` to save the answers under
 `crates/speakmux-providers/src/openai/recordings/`, with those of the Hindi
@@ -155,8 +197,11 @@ The rate-limit answer, `error_quota`, is not provoked. It is built from the
 error shape of OpenAI's reference and says so in its note. It is written by
 the same command with `SPEAKMUX_RECORD` set to `1`.
 
-Read every file under `recordings/` before you commit it. None is committed
-yet.
+A live session is saved as `stt_live.frames.jsonl`: what OpenAI said, with every
+id replaced by zeros, and only the length of what it was sent.
+
+Read every file under `recordings/` before you commit it. Those of the clips
+were saved on 2026-12-24.
 
 The costs reader has a live test of its own, which needs an admin key in
 `OPENAI_ADMIN_KEY`. It reads the last seven days, prints the dollars of speech

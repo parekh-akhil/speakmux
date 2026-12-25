@@ -2,6 +2,7 @@
 //! open, with audio going in and words coming out at the same time.
 
 use std::fmt;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -46,6 +47,10 @@ pub enum Turns {
     Detected {
         /// The silence that ends a phrase.
         silence_ms: Option<u32>,
+        /// Whether a provider that finds no pauses may take the request too,
+        /// as one for [`Committed`](Self::Committed): the client did not say
+        /// that it relies on them.
+        optional: bool,
     },
     /// Only [`LiveInput::commit`].
     Committed,
@@ -56,6 +61,12 @@ pub enum Turns {
 pub struct LiveSession {
     /// The rate, in Hz, of the audio the input takes.
     pub sample_rate: u32,
+    /// Whether the provider ends phrases at pauses. `false` when only
+    /// [`LiveInput::commit`] ends one.
+    pub finds_pauses: bool,
+    /// The longest the provider lets a session go on, when it says. The
+    /// gateway opens another one before.
+    pub lasts: Option<Duration>,
     /// Where the audio goes in.
     pub input: Box<dyn LiveInput>,
     /// Where the words come out.
@@ -66,6 +77,8 @@ impl fmt::Debug for LiveSession {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LiveSession")
             .field("sample_rate", &self.sample_rate)
+            .field("finds_pauses", &self.finds_pauses)
+            .field("lasts", &self.lasts)
             .finish_non_exhaustive()
     }
 }

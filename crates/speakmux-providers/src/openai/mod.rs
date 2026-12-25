@@ -1,4 +1,5 @@
-//! OpenAI: speech to text with `gpt-transcribe`.
+//! OpenAI: speech to text with `gpt-transcribe`, and live with
+//! `gpt-live-transcribe`.
 //!
 //! OpenAI's transcription endpoint is the OpenAI audio format itself, so this
 //! module only builds the shared adapter in
@@ -20,6 +21,7 @@ mod scrub;
 mod tests;
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use speakmux_core::speech::{ErrorKind, ProviderContext, ProviderError};
 use url::Url;
@@ -68,6 +70,9 @@ fn options() -> VendorOptions {
     VendorOptions {
         unsupported: BTreeSet::from([Capability::Segments, Capability::WordTimestamps]),
         language_as_list: true,
+        realtime: true,
+        live_lasts: Some(Duration::from_secs(3_600)),
+        streams_text: true,
         ..VendorOptions::default()
     }
 }

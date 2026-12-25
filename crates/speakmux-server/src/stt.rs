@@ -13,6 +13,7 @@
 //! | `prompt` | no | Text that guides the transcription, passed on to the provider |
 //! | `response_format` | no | `json` (the default), `text` or `verbose_json` |
 //! | `timestamp_granularities[]` | no, any number | `word` and `segment`; only with `verbose_json` |
+//! | `stream` | no | `true` for the text as events while it is found; not with `verbose_json` |
 //! | `temperature` | no | Accepted and not used: it is not passed on |
 //!
 //! The language of a request is the one it sends; none is found from the
@@ -44,31 +45,44 @@
 //!   `words` is there when `word` was asked for, each as `{"word", "start",
 //!   "end"}`. Nothing is made up: a value is the provider's or `null`.
 //!
+//! With `stream` the answer is OpenAI's events: `transcript.text.delta` for
+//! each piece of the text, then `transcript.text.done` with all of it. A
+//! provider that answers only at the end gives one piece.
+//! `X-Speakmux-Streamed` says which it was: `provider` or `pieces`. Until the
+//! first words the request is routed as any other; from then on it belongs
+//! to its target, and a provider that fails ends the events with one of type
+//! `error`. While `[streaming]` is off, `stream` is refused.
+//!
 //! Every answer, success or error, carries the routing headers
-//! ([`headers`](crate::headers)). Every error answer is in the OpenAI
+//! ([`headers`]). Every error answer is in the OpenAI
 //! shape, with a fixed message ([`error`](crate::error)). A request whose
 //! form or model is wrong gets its error before any provider is called.
 
 mod form;
 mod verbose;
 
-use axum::Json;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::{Multipart, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use serde_json::json;
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::language::Request;
 use speakmux_core::routing::time::RandomJitter;
-use speakmux_core::routing::trace::ChainError;
+use speakmux_core::routing::trace::{ChainError, Routed};
+use speakmux_core::routing::words::StreamedTranscript;
 use speakmux_core::speech::{SttRequest, Transcript, wav_duration};
 
 use self::form::{ResponseFormat, Upload};
 use crate::app::AppState;
 use crate::error::{ApiError, Code};
+use crate::log::Arrival;
 use crate::routed::Route;
+use crate::streamed::made;
 use crate::usage::{Facts, note};
+use crate::waiting::Waiting;
+use crate::{headers, streamed_text};
 
 /// The path of the endpoint.
 pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
@@ -76,9 +90,10 @@ pub const TRANSCRIPTIONS: &str = "/v1/audio/transcriptions";
 /// Answers one transcription request.
 pub(crate) async fn transcriptions(
     State(state): State<AppState>,
+    Extension(arrival): Extension<Arrival>,
     multipart: Result<Multipart, MultipartRejection>,
 ) -> Response {
-    let upload = match form::read(multipart).await {
+    let upload = match form::read(multipart, state.config().streaming.enabled).await {
         Ok(upload) => upload,
         Err(error) => return error.into_response(),
     };
@@ -119,6 +134,20 @@ pub(crate) async fn transcriptions(
         .language()
         .and_then(|language| language.shown())
         .map(str::to_owned);
+    if upload.stream {
+        let facts = facts(language, None);
+        let waiting = Waiting::new(&state, arrival, route.untried(), facts.clone());
+        let opened = route
+            .chain()
+            .transcribe_stream(request, &RandomJitter)
+            .await;
+        waiting.answered();
+        let answer = match opened {
+            Ok(routed) => streamed(&route, routed, uploaded_seconds),
+            Err(error) => route.failed(&error, failed(&error)),
+        };
+        return note(answer, facts);
+    }
     match route.chain().transcribe(request, &RandomJitter).await {
         Ok(routed) => note(
             route.answered(answer(&upload, &routed.value), &routed),
@@ -126,6 +155,30 @@ pub(crate) async fn transcriptions(
         ),
         Err(error) => note(route.failed(&error, failed(&error)), facts(language, None)),
     }
+}
+
+/// The answer that sends the transcript of `routed` on while it is found,
+/// with its headers. `seconds` is the length of the clip, when it is known.
+fn streamed(
+    route: &Route<'_>,
+    routed: Routed<StreamedTranscript>,
+    seconds: Option<f64>,
+) -> Response {
+    let Routed {
+        value: transcript,
+        target,
+        attempts,
+        latency,
+    } = routed;
+    let how = made(transcript.as_made());
+    let answer = headers::streamed(streamed_text::answer(transcript, seconds), how);
+    let routed = Routed {
+        value: (),
+        target,
+        attempts,
+        latency,
+    };
+    route.answered(answer, &routed)
 }
 
 /// The answer in the shape `upload` asked for.

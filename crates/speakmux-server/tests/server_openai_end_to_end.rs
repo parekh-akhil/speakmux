@@ -23,7 +23,7 @@ use server_adapters::{
 };
 use server_capture::capture;
 use server_common::{Running, env, error_answer};
-use server_replay::{TRANSCRIPTIONS, post};
+use server_replay::{TRANSCRIPTIONS, header, post};
 use speakmux_server::{ConfigFile, ServeError, check};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -148,6 +148,155 @@ async fn the_chain_falls_back_from_groq_to_openai() {
             format!("Bearer {}", GROQ.1)
         );
     }
+    gateway.stop().await.unwrap();
+}
+
+/// OpenAI's own events, for a server that answers a clip with `events`.
+async fn openai_streaming(events: &[Value]) -> MockServer {
+    let server = MockServer::start().await;
+    let body: String = events
+        .iter()
+        .map(|event| format!("data: {event}\n\n"))
+        .collect();
+    Mock::given(method("POST"))
+        .and(path(TRANSCRIPTIONS))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(body, "text/event-stream"))
+        .mount(&server)
+        .await;
+    server
+}
+
+/// The events of an answer, in order.
+fn events(body: &str) -> Vec<Value> {
+    let read = |event: &str| serde_json::from_str(event.strip_prefix("data: ").unwrap()).unwrap();
+    body.split_terminator("\n\n").map(read).collect()
+}
+
+/// With `stream` the words go on as OpenAI finds them, after the fallback,
+/// and the log keeps how it went.
+#[tokio::test]
+async fn a_client_that_asks_for_events_gets_the_words_as_they_are_found() {
+    let words = [
+        json!({ "type": "transcript.text.delta", "delta": "What is the weather" }),
+        json!({ "type": "transcript.text.delta", "delta": " in Mumbai today?" }),
+        json!({ "type": "transcript.text.done", "text": HEARD, "languages": [{ "code": "en" }],
+                "usage": { "type": "tokens", "input_tokens": 40, "output_tokens": 9,
+                           "total_tokens": 49 } }),
+    ];
+    let (groq, openai) = (groq(false).await, openai_streaming(&words).await);
+    let (log, _guard) = capture();
+    let gateway = start(&groq, &openai).await;
+
+    let form = transcription("en-weather.wav", &[("model", "listen"), ("stream", "true")]);
+    let heard = post(&gateway, form).await;
+
+    let attempts = format!("{WHISPER} provider_auth, {TRANSCRIBE} ok");
+    answered(&heard, TRANSCRIBE, &attempts);
+    assert_eq!(header(&heard, "x-speakmux-streamed").unwrap(), "provider");
+    let kind = header(&heard, "content-type").unwrap();
+    assert_eq!(kind, "text/event-stream; charset=utf-8");
+    let heard = events(&heard.text().await.unwrap());
+    assert_eq!(heard[..2], words[..2]);
+    assert_eq!(
+        heard[2],
+        json!({ "type": "transcript.text.done", "text": HEARD, "usage": {
+            "type": "tokens", "input_tokens": 40, "output_tokens": 9, "total_tokens": 49,
+            "input_token_details": { "audio_tokens": 40, "text_tokens": 0 } } })
+    );
+    gateway.stop().await.unwrap();
+    let lines = log.lines().join("\n");
+    assert!(lines.contains("streamed=\"provider\""), "{lines}");
+    assert!(!lines.contains("Mumbai"), "{lines}");
+}
+
+/// A provider that breaks off after the first words ends the events with an
+/// error, which repeats nothing of its message.
+#[tokio::test]
+async fn events_that_break_off_end_with_an_error() {
+    let words = [
+        json!({ "type": "transcript.text.delta", "delta": "What" }),
+        json!({ "type": "error", "error": { "type": "server_error", "message": "zq-secret" } }),
+    ];
+    let (groq, openai) = (groq(false).await, openai_streaming(&words).await);
+    let (log, _guard) = capture();
+    let gateway = start(&groq, &openai).await;
+
+    let form = transcription(
+        "en-weather.wav",
+        &[("model", TRANSCRIBE), ("stream", "true")],
+    );
+    let body = post(&gateway, form).await.text().await.unwrap();
+
+    let heard = events(&body);
+    assert_eq!(heard[0], words[0]);
+    assert_eq!(heard[1]["type"], "error");
+    assert_eq!(heard[1]["error"]["code"], "provider_error");
+    assert_eq!(heard.len(), 2);
+    gateway.stop().await.unwrap();
+    let lines = log.lines().join("\n");
+    assert!(lines.contains("cut_short=\"stream_broken\""), "{lines}");
+    assert!(!body.contains("zq") && !lines.contains("zq"), "{lines}");
+}
+
+/// One that answers only at the end gives its words as one event, so a
+/// client that asked for events gets events from every provider.
+#[tokio::test]
+async fn a_whole_answer_comes_as_one_piece() {
+    let (groq, openai) = (groq(false).await, openai().await);
+    let (_log, _guard) = capture();
+    let gateway = start(&groq, &openai).await;
+
+    let fields = [
+        ("model", TRANSCRIBE),
+        ("stream", "True"),
+        ("response_format", "text"),
+    ];
+    let heard = post(&gateway, transcription("en-weather.wav", &fields)).await;
+
+    assert_eq!(header(&heard, "x-speakmux-streamed").unwrap(), "pieces");
+    assert_eq!(
+        events(&heard.text().await.unwrap()),
+        [
+            json!({ "type": "transcript.text.delta", "delta": HEARD }),
+            json!({ "type": "transcript.text.done", "text": HEARD }),
+        ]
+    );
+    gateway.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn events_are_refused_where_they_cannot_be_given() {
+    let (groq, openai) = (groq(false).await, openai().await);
+    let (_log, _guard) = capture();
+    let gateway = start(&groq, &openai).await;
+    let refused = [
+        &[("model", TRANSCRIBE), ("stream", "yes")][..],
+        &[
+            ("model", TRANSCRIBE),
+            ("stream", "true"),
+            ("response_format", "verbose_json"),
+        ],
+    ];
+    for fields in refused {
+        let answer = post(&gateway, transcription("en-weather.wav", fields)).await;
+        let error = error_answer(answer, 400, "invalid_request").await;
+        assert_eq!(error["error"]["param"], "stream");
+    }
+    let whole = [("model", TRANSCRIBE), ("stream", "false")];
+    let heard = post(&gateway, transcription("en-weather.wav", &whole)).await;
+    assert_eq!(
+        heard.json::<Value>().await.unwrap(),
+        json!({ "text": HEARD })
+    );
+    gateway.stop().await.unwrap();
+
+    let off = format!("{}\n[streaming]\nenabled = false\n", config());
+    let served = vec![("groq", groq_at(&groq)), ("openai", openai_at(&openai))];
+    let gateway = server_adapters::gateway(&off, served).await;
+    let fields = [("model", TRANSCRIBE), ("stream", "true")];
+    let answer = post(&gateway, transcription("en-weather.wav", &fields)).await;
+    let error = error_answer(answer, 400, "invalid_request").await;
+    assert_eq!(error["error"]["param"], "stream");
     gateway.stop().await.unwrap();
 }
 

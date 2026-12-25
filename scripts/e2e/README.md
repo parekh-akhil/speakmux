@@ -142,7 +142,7 @@ paid balance; the 5 with your key cost under one cent at the price of
 
 With `--stream` the script checks [streamed speech](../../docs/api.md#streamed-speech)
 in place of the checks above, with the same configurations, for every provider
-but OpenAI. The checks are in `checks_stream.py`:
+that speaks. The checks are in `checks_stream.py`:
 
 - a short and a longer text as WAV, sent as they are made; the first sound of
   the longer one must come well before its last;
@@ -164,29 +164,44 @@ and the last sound came.
 | `gemini` | 5 | 1,418, 95 seconds of audio | $0.02, or the free tier |
 | `gnani` | 7 | 3,642 | ₹7 |
 
+For `openai` it checks [the text of a clip as events](../../docs/api.md#the-text-as-it-is-found) in place
+of speech: three clips, whose pieces must make up the whole text. They cost well under one cent.
+
 ## Live transcription
 
-`live.py` checks [live transcription](../../docs/api.md#get-v1realtime) with Deepgram, Gemini or Gnani.
+`live.py` checks [live transcription](../../docs/api.md#get-v1realtime) with Deepgram, Gemini, Gnani or OpenAI.
 It needs the gateway started as for the checks above and `SPEAKMUX_E2E_GATEWAY_KEY`, and no package:
 
 ```sh
 python scripts/e2e/live.py --provider deepgram
 python scripts/e2e/live.py --provider gemini
 python scripts/e2e/live.py --provider gnani
+python scripts/e2e/live.py --provider openai
 ```
 
 It sends clips at the speed of speech and prints when the first words came:
 
 - a model that does not exist, which reaches no provider;
 - an app that goes away after one second of speech;
-- the English weather clip, with its phrase ended by the app; from Deepgram and Gemini words must come
+- the English weather clip, with its phrase ended by the app; from Deepgram, Gemini and OpenAI words must come
   before they are settled;
 - the Hindi clip with and without its language, and the Gujarati clip with it;
-- two English clips with a pause after each, which the silences end;
+- two English clips with a pause after each, which the silences end; OpenAI finds no silences, so
+  there the check is that a session which relies on them is refused;
 - the fallback of a chain whose first target has a key the provider rejects.
 
 `--words` prints the transcripts too. One run opens 7 sessions with your key and one with the rejected
-one, and sends about 40 seconds of audio, which costs less than one cent. It takes about a minute.
+one, and sends about 40 seconds of audio, which costs less than one cent, or about one cent with OpenAI. It takes about a minute.
+
+`--long` checks one session that is longer than the provider allows, in place of the checks above: 11
+minutes for Gemini, whose sessions end after 10, and 16 for Gnani, whose end after 15. The weather clip is
+said again and again, and every round must come back, also around the moment the gateway goes on in a new
+session. It runs for as long as it says and costs about $0.07 with Gemini and ₹6 with Gnani:
+
+```sh
+python scripts/e2e/live.py --provider gemini --long 11
+python scripts/e2e/live.py --provider gnani --long 16
+```
 
 ## Notes on the SDK
 

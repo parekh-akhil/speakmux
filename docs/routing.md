@@ -367,6 +367,9 @@ sound:
 - Of a text in pieces, the first piece is spoken before the answer starts, and each later one after it.
   A later piece that fails before its first sound is sent again by the usual retries.
 
+The text of a clip that an app asks for with `stream` ([api.md](api.md#the-text-as-it-is-found)) goes the
+same way, with its first words in place of the first sound.
+
 ## Live transcription
 
 A live transcription ([api.md](api.md#get-v1realtime)) goes through the chain like any other request
@@ -377,13 +380,23 @@ until a provider has opened a session:
   refuses with `unsupported_capability`, so the next one is asked, and a language it does not list is
   refused as for a clip.
 - Audio that arrives meanwhile is held, up to five seconds of it, and goes to the target that opened.
-- After it nothing falls back: a provider that fails part-way ends the session. So does one that has been
+- When the provider's session then breaks, the request goes through the chain again and the session that
+  opens is first sent the audio whose words are not complete, up to 30 seconds of it. The target that broke
+  is asked again first, because it has the same model and price. After its second break in a row it is
+  passed over, unless there is no other. A third break without a complete phrase ends the session with an
+  error, and so does one after the app's last audio.
+- The same happens shortly before the longest a provider allows, 10 minutes for Gemini, 15 for Gnani and
+  60 for OpenAI: in the last tenth of that time, at most 90 seconds, at the first moment nobody speaks.
+  When nobody pauses, it happens a little before the end.
+- Words an app was given as settled are not taken back. When a phrase goes on in another session, its
+  further words come as ones that may change, and the whole phrase when it is over.
+- A session is also broken once it has been
   sent at least three seconds of speech since it last said anything and says nothing for
   `idle_timeout_ms` of `[streaming]`. Silence and faint noise are not counted as speech, so a quiet room
-  ends nothing.
+  ends nothing. Such a target is passed over at once when there is another.
 - A model may be for live audio only, or for clips only: its manifest marks `sync` or `live`
   `unsupported`. It refuses the other with `unsupported_capability` before anything is sent.
-- For health, the request is over when the session is. A session that breaks off is a failure of its
+- Health hears of each session of a provider when it is over. One that breaks is a failure of its
   target. An app that leaves is none.
 - For `latency`, the time to an open session is kept apart from the times of other answers.
 

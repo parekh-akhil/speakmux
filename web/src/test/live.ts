@@ -59,8 +59,8 @@ export class FakeSocket {
     });
   }
 
-  partial(transcript: string) {
-    this.says({ type: 'speakmux.transcript.partial', transcript });
+  partial(transcript: string, id?: string) {
+    this.says({ type: 'speakmux.transcript.partial', item_id: id, transcript });
   }
 
   delta(id: string, delta: string) {

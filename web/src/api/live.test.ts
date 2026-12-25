@@ -105,6 +105,24 @@ describe('a live transcription', () => {
     expect(socket.readyState).toBe(FakeSocket.CLOSED);
   });
 
+  it('shows the words of a phrase once, settled or not', () => {
+    const { socket, last } = open();
+    socket.open();
+    socket.updated();
+    socket.delta('a', 'What is');
+    socket.partial('What is the weather', 'a');
+    expect(settledText(last())).toBe('What is');
+    expect(last().partial).toBe(' the weather');
+
+    // Another service heard the phrase again, and heard it differently.
+    socket.partial('Water is the weather', 'a');
+    expect(settledText(last())).toBe('');
+    expect(last().partial).toBe('Water is the weather');
+    socket.completed('a', 'What is the weather?');
+    expect(settledText(last())).toBe('What is the weather?');
+    expect(last().partial).toBe('');
+  });
+
   it('does not wait for ever for them', () => {
     vi.useFakeTimers();
     const { line, socket, last } = open();

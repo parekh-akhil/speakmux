@@ -166,7 +166,8 @@ What works today:
     OpenAI-compatible adapter. Speech is not offered: OpenAI shuts its speech endpoint down on
     2027-01-06. It is tested against answers written from OpenAI's API reference, and through the
     gateway with a fallback from Groq. It passed its live tests on 2026-12-24, and the test suite
-    replays the answers recorded then.
+    replays the answers recorded then. `gpt-live-transcribe`, for live transcription, is built from
+    OpenAI's documentation and has not been tried with OpenAI itself yet.
 
   [scripts/e2e](scripts/e2e/README.md) has the scripts for a run through the gateway. Groq, Deepgram,
   Gemini and Gnani have passed theirs.
@@ -199,9 +200,10 @@ What does not exist yet:
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
 - Outbound proxies and pass-through of provider-native APIs.
-- Live transcription from any provider but Deepgram, Gemini and Gnani. An app can open one at
-  `/v1/realtime`, and **Listen** has it under **Live**; its live tests passed for all three, and a run through the gateway
-  is still to come. Speech can be streamed: Deepgram, Gemini and Gnani send it while they make it,
+- Live transcription from Groq and from servers of the OpenAI format. An app can open one at
+  `/v1/realtime` with Deepgram, Gemini, Gnani or OpenAI, and **Listen** has it under **Live**. Its live
+  tests passed for the first three; OpenAI's have not run yet, and a run through the gateway is still to
+  come for all. Speech can be streamed: Deepgram, Gemini and Gnani send it while they make it,
   which live runs have checked but not yet through the gateway, and the other providers in finished
   pieces.
 - Changing `[server]`, `[admin]` and `[store]` from the web page. Those settings are changed in the
@@ -243,7 +245,7 @@ The sections below describe the plan for v1, not what works today.
 - **Bring your own keys.** speakmux never shares or resells provider access.
 - **One small binary.** Rust core with the React dashboard embedded.
 
-Live transcription over a WebSocket is planned for v1. Realtime voice is planned after it.
+Realtime voice is planned after v1.
 
 ## Project documents
 

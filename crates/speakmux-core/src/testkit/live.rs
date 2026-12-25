@@ -13,7 +13,7 @@ use tokio::time::Instant;
 
 use crate::speech::{
     ErrorKind, LiveEvent, LiveEvents, LiveInput, LiveRequest, LiveSession, Phrase, ProviderError,
-    SttProvider, SttRequest, Transcript,
+    SttProvider, SttRequest, Transcript, Turns,
 };
 
 /// One thing a [`ScriptedLive`] does during a session, once the one before
@@ -106,6 +106,8 @@ pub struct ScriptedLive {
     repeats: Option<Vec<Cue>>,
     sample_rate: Option<u32>,
     watched: bool,
+    pauseless: bool,
+    lasts: Option<Duration>,
     requests: Mutex<Vec<LiveRequest>>,
     sent: Mutex<Vec<watch::Receiver<Sent>>>,
 }
@@ -126,6 +128,8 @@ impl ScriptedLive {
             repeats: None,
             sample_rate: None,
             watched: false,
+            pauseless: false,
+            lasts: None,
             requests: Mutex::default(),
             sent: Mutex::default(),
         }
@@ -144,6 +148,22 @@ impl ScriptedLive {
     #[must_use]
     pub fn at(mut self, sample_rate: u32) -> Self {
         self.sample_rate = Some(sample_rate);
+        self
+    }
+
+    /// The same provider, which finds no pauses: only the client ends
+    /// phrases.
+    #[must_use]
+    pub fn without_pauses(mut self) -> Self {
+        self.pauseless = true;
+        self
+    }
+
+    /// The same provider, which allows a session of `lasts` at most. It does
+    /// not end one itself.
+    #[must_use]
+    pub fn lasting(mut self, lasts: Duration) -> Self {
+        self.lasts = Some(lasts);
         self
     }
 
@@ -197,6 +217,7 @@ impl SttProvider for ScriptedLive {
 
     async fn live(&self, request: LiveRequest) -> Result<LiveSession, ProviderError> {
         let sample_rate = self.sample_rate.unwrap_or(request.sample_rate);
+        let finds_pauses = request.turns != Turns::Committed && !self.pauseless;
         let number = {
             let mut requests = locked(&self.requests);
             requests.push(request);
@@ -220,6 +241,8 @@ impl SttProvider for ScriptedLive {
         locked(&self.sent).push(sent.clone());
         Ok(LiveSession {
             sample_rate,
+            finds_pauses,
+            lasts: self.lasts,
             input: Box::new(Input(Arc::clone(&sender))),
             events: Box::new(Events {
                 cues,

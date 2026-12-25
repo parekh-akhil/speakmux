@@ -62,13 +62,15 @@ fn request() -> LiveRequest {
     }
 }
 
-async fn open(chain: &Chain) -> Result<Routed<Live>, ChainError> {
-    chain.live(request(), &FixedJitter(1.0)).await
+const JITTER: FixedJitter = FixedJitter(1.0);
+
+async fn open(chain: &Chain) -> Result<Routed<Live<'_>>, ChainError> {
+    chain.live(request(), &JITTER).await
 }
 
 /// Every event until the end, and the kind of the error that broke the
 /// session, if one did.
-async fn rest(said: &mut Said) -> (Vec<LiveEvent>, Option<ErrorKind>) {
+async fn rest(said: &mut Said<'_>) -> (Vec<LiveEvent>, Option<ErrorKind>) {
     let mut events = Vec::new();
     loop {
         match said.next().await {
@@ -126,7 +128,7 @@ async fn audio_goes_in_while_words_come_out() {
         ..Phrase::default()
     });
     assert_eq!(events, [settled, phrase]);
-    assert_eq!(said.provider_requests(), ["session-1"]);
+    assert_eq!(said.stays()[0].provider_requests, ["session-1"]);
     assert_eq!(hearing.heard(), Duration::from_micros(250));
     let sent = &live.sent()[0];
     assert_eq!(sent.audio, b"aabbccdd");
@@ -179,26 +181,32 @@ async fn a_language_the_model_does_not_take_is_refused_before_a_call() {
     assert!(live.requests().is_empty());
 }
 
+/// Three breaks without a phrase end the session, and three failures in a row
+/// set a target aside.
 #[tokio::test(start_paused = true)]
-async fn an_open_session_that_breaks_is_not_tried_elsewhere_and_counts() {
-    let first = Arc::new(ScriptedLive::always(vec![
+async fn a_target_that_always_breaks_ends_the_session_and_counts() {
+    let live = Arc::new(ScriptedLive::always(vec![
         Cue::settled("he"),
         Cue::fail(ErrorKind::Transport),
     ]));
-    let second = Arc::new(ScriptedLive::new([]));
-    let built = providers(vec![first, second.clone()], &[]);
-    let chain = chain(vec![ordered(&["a/v", "b/v"])], &built);
+    let built = providers(vec![live.clone()], &[]);
+    let chain = chain(vec![ordered(&["a/v"])], &built);
 
-    for session in 1..=3 {
-        assert!(!cooling(&chain), "before session {session}");
-        let (_hearing, mut said) = open(&chain).await.unwrap().value;
-        let (events, error) = rest(&mut said).await;
-        assert_eq!(events.len(), 1);
-        assert_eq!(error, Some(ErrorKind::Transport));
-    }
+    let (_hearing, mut said) = open(&chain).await.unwrap().value;
+    let (events, error) = rest(&mut said).await;
 
+    let first = LiveEvent::Settled {
+        text: "he".to_owned(),
+    };
+    let again = LiveEvent::Partial {
+        text: "he".to_owned(),
+    };
+    assert_eq!(events, [first, again.clone(), again]);
+    assert_eq!(error, Some(ErrorKind::Transport));
+    assert_eq!(live.requests().len(), 3);
+    assert_eq!(said.stays().len(), 1);
+    assert_eq!(said.stays()[0].attempts.len(), 3);
     assert!(cooling(&chain), "three breaks in a row set a target aside");
-    assert!(second.requests().is_empty());
 }
 
 /// Leaving says nothing against the target: it had answered, which clears
@@ -209,22 +217,23 @@ async fn a_client_that_leaves_is_no_failure_and_ends_the_session() {
     let live = Arc::new(ScriptedLive::new([
         breaks(),
         breaks(),
-        vec![],
+        vec![Cue::partial("hello")],
         breaks(),
         breaks(),
+        vec![Cue::partial("hello")],
     ]));
     let chain = chain(vec![ordered(&["a/v"])], &providers(vec![live.clone()], &[]));
 
-    for number in 0..5 {
+    for number in 1..=2 {
         let (hearing, mut said) = open(&chain).await.unwrap().value;
-        if number == 2 {
-            assert!(!live.sent()[2].closed);
-            drop((hearing, said));
-            assert!(live.sent()[2].closed);
-        } else {
-            rest(&mut said).await;
+        for _ in 0..3 {
+            assert!(said.next().await.unwrap().is_some());
         }
-        assert!(!cooling(&chain), "after session {number}");
+        let last = number * 3 - 1;
+        assert!(!live.sent()[last].closed);
+        drop((hearing, said));
+        assert!(live.sent()[last].closed);
+        assert!(!cooling(&chain), "after client {number}");
     }
 }
 
@@ -272,7 +281,13 @@ fn speech() -> Bytes {
 /// `idle_timeout_ms` (15 seconds) after the first speech it left unanswered.
 #[tokio::test(start_paused = true)]
 async fn a_provider_that_stops_answering_speech_breaks_the_session() {
-    let silent = || ScriptedLive::always(vec![Cue::Heard(16_000), Cue::settled("hello")]);
+    let silent = || {
+        ScriptedLive::new([
+            vec![Cue::Heard(16_000), Cue::settled("hello")],
+            vec![Cue::fail(ErrorKind::Auth)],
+            vec![Cue::fail(ErrorKind::Auth)],
+        ])
+    };
     for (live, breaks) in [(silent().watched(), true), (silent(), false)] {
         let chain = chain(
             vec![ordered(&["a/v"])],

@@ -41,6 +41,9 @@ const TELEPHONE: u32 = 8_000;
 /// it can be asked for, in seconds. The gateway has a limit of its own.
 const IDLE: &str = "900";
 
+/// The longest Gnani lets a session go on.
+const LASTS: Duration = Duration::from_secs(900);
+
 /// The silences Gnani takes for the end of an utterance, in milliseconds.
 const SILENCES: std::ops::RangeInclusive<u32> = 100..=2_000;
 
@@ -108,6 +111,7 @@ impl Gnani {
             .header("x-idle-timeout-sec", IDLE);
         if let Ending::Detected {
             silence_ms: Some(silence),
+            ..
         } = request.turns
         {
             let silence = silence.clamp(*SILENCES.start(), *SILENCES.end());
@@ -129,6 +133,8 @@ impl Gnani {
         };
         Ok(LiveSession {
             sample_rate: rate,
+            finds_pauses: request.turns != Ending::Committed,
+            lasts: Some(LASTS),
             input: Box::new(Input {
                 sender,
                 tell,

@@ -19,13 +19,23 @@ restart.
   yet. `speakmux --version` says whether a build has it. On Windows the program now needs no Visual C++
   runtime.
 - Decision record 0016: speech models on this computer. It is accepted.
+- A live transcription goes on when a provider's session breaks or gets close to its limit (10 minutes
+  for Gemini, 15 for Gnani, 60 for OpenAI). The gateway opens another session, with the same target or
+  the next in the chain, and sends it the audio whose words are not complete. `max_session_seconds` is
+  now 3600 by default. A session that moves to another target has a row in the usage log for each.
+- Live transcription with OpenAI's `gpt-live-transcribe`. Only the app ends its phrases, because the model
+  finds no pauses; a session that names `server_vad` is refused by it, so a chain moves on. It is
+  built from OpenAI's documentation and has not been tried with OpenAI itself yet.
+- `stream` of `POST /v1/audio/transcriptions`: OpenAI's events `transcript.text.delta` and
+  `transcript.text.done`. `gpt-transcribe` sends the words while it finds them; from the other providers
+  the whole text is one event. A request that already sent `stream=true`, which was ignored, now gets events.
 - Live transcription: `GET /v1/realtime?intent=transcription` is a WebSocket with the messages of
   OpenAI's Realtime API. An app sends audio while someone speaks and gets the words back as they are
   said, with an event of speakmux's own, `speakmux.transcript.partial`, for words that may still change.
   A chain falls back until a provider has opened a session. It is built for Deepgram's `nova-3`,
   Gemini's `gemini-transcribe-live-1` and Gnani's two Prisma models, whose live
-  tests passed on 2026-12-24. A provider that says nothing while someone speaks for `idle_timeout_ms` ends the
-  session with an error. `[streaming]` has `max_sessions`,
+  tests passed on 2026-12-24. A provider that says nothing while someone speaks for `idle_timeout_ms` counts
+  as failed. `[streaming]` has `max_sessions`,
   `max_session_seconds` and `client_idle_seconds`. Three error codes are new: `forbidden_origin`,
   `too_many_sessions` and `session_expired`.
 - The usage log marks live transcriptions (`live`, also in the CSV export) and prices them with a

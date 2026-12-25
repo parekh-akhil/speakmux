@@ -94,10 +94,12 @@ pub mod realtime;
 mod routed;
 mod start;
 mod streamed;
+mod streamed_text;
 pub mod stt;
 pub mod tts;
 pub mod usage;
 pub mod voices;
+mod waiting;
 pub mod web;
 mod write_timeout;
 

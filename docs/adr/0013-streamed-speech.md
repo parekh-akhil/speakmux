@@ -98,6 +98,15 @@ At most 1 MiB is held for a client. Then the gateway stops reading from the
 provider until the client has read. A client that reads nothing at all is closed
 by `write_timeout_ms`.
 
+### The text of a clip follows the same rules
+
+Added on 2026-12-24. `stream` of a transcription, OpenAI's field, gives
+`transcript.text.delta` and `transcript.text.done`. The first words are the
+commit point, a break ends the events with one of type `error`, and the row is
+written at the end. A provider that answers only at the end gives its text as
+one `delta`: that is no faster, but an app that asked for events can read the
+answer.
+
 ## Consequences
 
 - The first sound of a long text comes after its first piece from every

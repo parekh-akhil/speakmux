@@ -82,6 +82,9 @@ count as a failure; when the service failed part-way, the details say so. In the
 results are `client_closed` and `stream_broken`. The CSV file has the columns `streamed` and `first_ms`, the
 time to the first sound.
 
+A live transcription has one line too. When another service went on with it after the first one failed,
+it has a line for each, with what each heard and may have cost.
+
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
 can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published
 prices, or from your own in `[prices]`, except where a service reported what it billed: then the

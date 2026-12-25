@@ -24,6 +24,7 @@ fn request() -> LiveRequest {
         sample_rate: 24_000,
         turns: Turns::Detected {
             silence_ms: Some(500),
+            optional: false,
         },
     }
 }

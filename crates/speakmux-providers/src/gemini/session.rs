@@ -40,6 +40,9 @@ use crate::{key_terms, socket};
 const RATE: u32 = 16_000;
 const TELEPHONE: u32 = 8_000;
 
+/// The longest Google lets a session go on.
+const LASTS: Duration = Duration::from_secs(600);
+
 /// The most audio in one message, in bytes: one second at [`RATE`].
 const PIECE: usize = 32_000;
 
@@ -86,6 +89,8 @@ impl Gemini {
         };
         Ok(LiveSession {
             sample_rate: rate,
+            finds_pauses: !committed,
+            lasts: Some(LASTS),
             input: Box::new(Input {
                 sender,
                 tell,
@@ -131,8 +136,9 @@ fn setup(request: &LiveRequest, language: Option<&str>) -> Value {
         Ending::Committed => json!({ "disabled": true }),
         Ending::Detected {
             silence_ms: Some(silence),
+            ..
         } => json!({ "silenceDurationMs": silence }),
-        Ending::Detected { silence_ms: None } => json!({}),
+        Ending::Detected { .. } => json!({}),
     };
     json!({ "setup": {
         "model": format!("models/{}", request.model),
