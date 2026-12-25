@@ -611,8 +611,10 @@ It is off until it is turned on twice:
 
 1. For the provider, with [`passthrough`](configuration.md#providers-providersname). `"speech"` reaches the
    endpoints of the table, and `"all"` every path of the provider's API.
-2. For the app's key. A key of `[server.auth]` may use it wherever it is on. A key made under Access keys may
-   not, and gets 403 `passthrough_not_allowed`; the switch for it comes with a later change.
+2. For the app's key, with **May use pass-through** under Access keys. Until then it gets 403
+   `passthrough_not_allowed`. A key of `[server.auth]` may use it wherever it is on.
+
+[pass-through.md](pass-through.md) has the steps and what to do when a call fails.
 
 | Kind | What `"speech"` reaches |
 | --- | --- |
@@ -786,14 +788,14 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/config/reload` | Applies the file as it is on disk, after a hand edit. |
 | `POST /admin/api/config/undo` | Goes back to the file before the last save or undo: `{"version"}`. 404 `no_backup` when there is none. |
 | `POST /admin/api/keys/test` | Tests a key with a call that costs nothing: `{"service", "key"}` for a key of a service, or `{"kind", "base_url", "key", "proxy"}` for one not saved yet, `proxy` being optional. The result is `works`, `rejected`, `unknown` or `not_offered`; a saved key's result is kept. A key that works comes with `models`, the models the service lists for it that the gateway can use (for `openai_compatible`, every model it lists), when the list could be read: Deepgram's are those of the key's projects, Gemini's are the same for every key (`per_key` is `false`). A saved key keeps its list in place of the last one. |
-| `GET /admin/api/access-keys` | The access keys of apps, each by its number, name and last four characters, with when it was made and last used and whether it is on; whether apps need a key (`required`) and may stop needing one (`may_turn_off`, only on a loopback address); and the keys of `[server.auth]` by reference. Never a key. |
-| `POST /admin/api/access-keys` | Makes a key for an app, on: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
-| `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or both: `{"name", "on"}`. A key turned off is refused from the next request on. 404 `not_found`. |
+| `GET /admin/api/access-keys` | The access keys of apps, each by its number, name and last four characters, with when it was made and last used, whether it is on and whether it may use pass-through; whether apps need a key (`required`) and may stop needing one (`may_turn_off`, only on a loopback address); and the keys of `[server.auth]` by reference. Never a key. |
+| `POST /admin/api/access-keys` | Makes a key for an app, on and without pass-through: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
+| `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or says whether it may call a [provider's own API](#passthroughprovider): any of `{"name", "on", "pass_through"}`. It counts from the next request on. 404 `not_found`. |
 | `DELETE /admin/api/access-keys/{id}` | Deletes a key: 204. Its requests keep the name it had. |
 | `GET /admin/api/kinds` | The kinds of service the gateway can add, with their names, sides, whether they need a `base_url`, the models their manifest lists (`models`, each with its `side`) and whether a key test reads the key's own list (`lists_per_key`). |
 | `GET /admin/api/activity` | The speech requests of the usage log, the newest first, 50 at a time: `from` and `to` (seconds since 1970, default the last 30 days), `side` (`stt`, `tts`), `outcome` (`ok`, `failed`), `service`, `source` (`app`, `playground`), `app` (the name of an app), `limit` (1 to 200) and `cursor`, the `next_cursor` of the page before. Each request names its `app`. |
 | `GET /admin/api/activity/{id}` | One request with every attempt, in order. 404 `not_found` once it is removed. |
-| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). |
+| `GET /admin/api/usage` | The sums of a range (`from`, `to`), in total, by service, by model, by app and by day; `offset_minutes` east of UTC (-1080 to 1080) sets where a day starts. Also the date of the oldest price used, how many requests were not kept, and the rupees to a dollar a price in rupees is converted at now (`inr_per_usd`) and by default (`default_inr_per_usd`). `passed` counts the calls to a provider's own API by service and app, which are in no other sum. |
 | `GET /admin/api/usage.csv` | The requests of a range as CSV, one line each, at most 100 000. |
 | `/admin/api/playground/*` | `models`, `voices`, `speech` and `transcriptions`, as under `/v1`, for the page's Speak and Listen, with no gateway key. An answer whose model has a known price carries `X-Speakmux-Cost-Usd`, the estimated cost in US dollars, and `X-Speakmux-Price-As-Of`, the date of the price. `realtime` is the WebSocket of [`GET /v1/realtime`](#get-v1realtime) for a signed-in admin, from the gateway's own page only. Its `session.updated` adds `speakmux.cost`: `usd_per_hour`, the estimated price of an hour, and `price_as_of`, its date, when the price is known. |
 
@@ -850,6 +852,7 @@ changes, each an object with an `op`:
 | `remove_proxy` | `name` | Removes a proxy. Refused while anything names it, and the problem says what does |
 | `network_proxy` | `proxy` | Writes `proxy` of `[network]`: a proxy's name, `direct`, or `null` to go by the environment |
 | `service_proxy` | `service`, `proxy` | Writes `proxy` of a service, or removes it with `null` so that it goes by `[network]` |
+| `service_passthrough` | `service`, `passthrough` (`off`, `speech`, `all`) | Writes `passthrough` of a service; `off` removes it |
 | `key_proxy` | `service`, `key` (`env:NAME` or `secret:NAME`), `proxy` | Writes the key's proxy in `key_proxies`, or removes it with `null` so that it goes by its service |
 | `usage_rate` | `inr_per_usd` | Writes `inr_per_usd` in `[usage]`, kept to two decimals, or removes it with `null` so the default applies. It must be above 0 and at most 10000 |
 

@@ -88,6 +88,7 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
             "kind": "openai_compatible",
             "base_url": format!("{}/v1", provider.uri()),
             "proxy": null,
+            "passthrough": "off",
             "strategy": "ordered",
             "keys": [{
                 "key": format!("env:{PROVIDER_VARIABLE}"),

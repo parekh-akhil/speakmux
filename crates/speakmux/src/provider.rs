@@ -476,6 +476,36 @@ fn key_name(key: &Value) -> String {
     }
 }
 
+/// Says what of its own API the provider `name` lets apps reach: `reach` is
+/// `off`, `speech` or `all`.
+pub fn passthrough(config: &Path, name: &str, reach: &str) -> ExitCode {
+    run_command(async {
+        let gateway = Gateway::open(config).await?;
+        let services = gateway.get("/services").await?;
+        entry(&services, name).ok_or_else(|| not_there(name))?;
+        let change = json!({ "op": "service_passthrough", "service": name, "passthrough": reach });
+        gateway.change(&[change]).await?;
+        say(&match reach {
+            "off" => format!("Apps no longer reach the own API of `{name}`."),
+            "all" => format!(
+                "Apps with leave reach every address of `{name}` at {}/passthrough/{name}/, with \
+                 your key there: also those that change or delete what your account holds.\n{LEAVE}",
+                gateway.url()
+            ),
+            _ => format!(
+                "Apps with leave reach the speech endpoints of `{name}` at \
+                 {}/passthrough/{name}/.\n{LEAVE}",
+                gateway.url()
+            ),
+        });
+        Ok(ExitCode::SUCCESS)
+    })
+}
+
+/// Who has leave.
+const LEAVE: &str = "Keys of the settings file have leave. `speakmux key passthrough NAME on` \
+                     gives it to the key of an app.";
+
 /// Prints the providers of the settings file `config`, as JSON with
 /// `as_json`. It calls none of them.
 pub fn list(config: &Path, as_json: bool) -> ExitCode {
@@ -512,6 +542,12 @@ fn listed(service: &Value) -> String {
     }
     if let Some(proxy) = service["proxy"].as_str() {
         text.push_str(&format!("\n  Proxy           {proxy}"));
+    }
+    if let Some(reach) = service["passthrough"]
+        .as_str()
+        .filter(|reach| *reach != "off")
+    {
+        text.push_str(&format!("\n  Pass-through    {reach}"));
     }
     for key in keys_of(service) {
         let proxy = key["proxy"]

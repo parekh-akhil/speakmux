@@ -38,6 +38,9 @@ pub struct AccessKeyItem {
     pub last_used_at: Option<u64>,
     /// Whether a request may use it.
     pub on: bool,
+    /// Whether a request with it may call a provider's own API, where the
+    /// service has that on.
+    pub pass_through: bool,
 }
 
 /// The access keys, and how the gateway asks apps for a key.
@@ -74,7 +77,8 @@ pub struct MadeKey {
     pub secret: String,
 }
 
-/// A change of a key: its name, whether it is on, or both.
+/// A change of a key: its name, whether it is on, what it may call, or more
+/// than one of these.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct KeyEdit {
@@ -82,6 +86,8 @@ pub struct KeyEdit {
     pub name: Option<String>,
     /// Whether a request may use it.
     pub on: Option<bool>,
+    /// Whether a request with it may call a provider's own API.
+    pub pass_through: Option<bool>,
 }
 
 /// The access keys, and how the gateway asks apps for a key.
@@ -144,8 +150,9 @@ pub(crate) async fn make(
     Ok((StatusCode::CREATED, Json(made)).into_response())
 }
 
-/// Renames a key, turns it off or on, or both. A key turned off is refused
-/// from the next request on.
+/// Renames a key, turns it off or on, or says whether it may call a
+/// provider's own API, or more than one of these. It counts from the next
+/// request on.
 #[utoipa::path(
     patch,
     path = "/access-keys/{id}",
@@ -166,12 +173,12 @@ pub(crate) async fn edit(
 ) -> Result<Json<AccessKeyItem>, AdminError> {
     let Path(id) = id.map_err(|_| AdminError::NoSuchKey)?;
     let Json(body) = body.map_err(|_| AdminError::InvalidRequest)?;
-    if body.name.is_none() && body.on.is_none() {
+    if body.name.is_none() && body.on.is_none() && body.pass_through.is_none() {
         return Err(AdminError::InvalidRequest);
     }
     let name = body.name.as_deref().map(valid_name).transpose()?;
     let admin = admin_of(&state)?;
-    let on = body.on;
+    let (on, pass_through) = (body.on, body.pass_through);
     let key = blocking(admin, move |store| {
         if let Some(name) = &name {
             match store.rename_access_key(id, name)? {
@@ -179,10 +186,13 @@ pub(crate) async fn edit(
                 other => return Ok(Err(other)),
             }
         }
-        let key = match on {
-            Some(on) => store.switch_access_key(id, on)?,
-            None => store.access_keys()?.into_iter().find(|key| key.id == id),
-        };
+        if let Some(on) = on {
+            store.switch_access_key(id, on)?;
+        }
+        if let Some(pass_through) = pass_through {
+            store.let_access_key_pass(id, pass_through)?;
+        }
+        let key = store.access_keys()?.into_iter().find(|key| key.id == id);
         Ok(Ok(key))
     })
     .await?;
@@ -192,7 +202,12 @@ pub(crate) async fn edit(
         Err(change) => done(change)?,
     };
     refresh(admin).await?;
-    tracing::info!(key = key.id, on = key.on, "an access key was changed");
+    tracing::info!(
+        key = key.id,
+        on = key.on,
+        pass_through = key.pass_through,
+        "an access key was changed"
+    );
     Ok(Json(item(key)))
 }
 
@@ -261,6 +276,7 @@ fn item(key: AccessKey) -> AccessKeyItem {
         created_at: key.created_at,
         last_used_at: key.last_used_at,
         on: key.on,
+        pass_through: key.pass_through,
     }
 }
 

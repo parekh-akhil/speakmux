@@ -555,7 +555,7 @@ The implementation plan should be written per milestone; each ends with CI green
    [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
 7. Local engines and the model download manager.
 8. Outbound proxies and pass-through, in four parts. Parts 1 and 2, the proxies, are built: in the
-   settings file, on the web page and in the commands. So is part 3, pass-through in the settings file.
+   settings file, on the web page and in the commands. So is pass-through, parts 3 and 4, in the same places.
    [Plan](plans/2026-12-24-m8-proxies-and-pass-through.md),
    [decision record 0017](adr/0017-proxies-and-pass-through.md).
 9. Release packaging, user documentation, first public release.

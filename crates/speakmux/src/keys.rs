@@ -62,8 +62,13 @@ fn text(list: &Value) -> String {
         } else {
             ""
         };
+        let passes = if key["pass_through"] == true {
+            ", may use pass-through"
+        } else {
+            ""
+        };
         lines.push(format!(
-            "{:width$}  ...{}  {used}{off}",
+            "{:width$}  ...{}  {used}{off}{passes}",
             name_of(key),
             key["last_four"].as_str().unwrap_or_default(),
             width = width.unwrap_or_default(),
@@ -88,19 +93,38 @@ fn name_of(key: &Value) -> &str {
     key["name"].as_str().unwrap_or_default()
 }
 
+/// The number of the key of the app `name`.
+async fn number(gateway: &Gateway, name: &str) -> Result<i64, String> {
+    let list = gateway.get(KEYS).await?;
+    let mut keys = list["keys"].as_array().into_iter().flatten();
+    keys.find(|key| name_of(key).to_lowercase() == name.to_lowercase())
+        .and_then(|key| key["id"].as_i64())
+        .ok_or_else(|| format!("no app has a key named `{name}`; `speakmux key list` shows them"))
+}
+
+/// Says whether the key of the app `name` may call a provider's own API.
+pub fn passthrough(config: &Path, name: &str, on: bool) -> ExitCode {
+    run_command(async {
+        let gateway = Gateway::open(config).await?;
+        let id = number(&gateway, name).await?;
+        let change = json!({ "pass_through": on });
+        gateway.patch(&format!("{KEYS}/{id}"), &change).await?;
+        say(&if on {
+            format!(
+                "The key of {name} may use pass-through, for each provider that has it on.\n\
+                 `speakmux provider passthrough PROVIDER speech` turns it on for one."
+            )
+        } else {
+            format!("The key of {name} may no longer use pass-through.")
+        });
+        Ok(ExitCode::SUCCESS)
+    })
+}
+
 /// Deletes the key of the app `name`, after a question unless `sure`.
 pub fn remove(config: &Path, name: &str, sure: bool) -> ExitCode {
     run_command(async {
-        let list = Gateway::open(config).await?.get(KEYS).await?;
-        let keys = list["keys"].as_array();
-        let id = keys
-            .into_iter()
-            .flatten()
-            .find(|key| name_of(key).to_lowercase() == name.to_lowercase())
-            .and_then(|key| key["id"].as_i64())
-            .ok_or_else(|| {
-                format!("no app has a key named `{name}`; `speakmux key list` shows them")
-            })?;
+        let id = number(&Gateway::open(config).await?, name).await?;
         let question = format!("Remove the key of {name}? Its app is refused from then on.");
         if !sure && !ask::yes(&question, false, "`--yes`")? {
             say("Nothing was changed.");
