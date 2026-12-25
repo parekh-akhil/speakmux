@@ -1,0 +1,24 @@
+[package]
+name = "speakmux-local"
+description = "Speech to text and text to speech on this computer, for speakmux."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Links the speech library, sherpa-onnx. `cargo xtask local-engine` fetches it
+# first. Without the feature the crate says that it has no engine.
+engine = ["dep:serde_json", "dep:sherpa-onnx", "dep:thiserror"]
+
+[dependencies]
+serde_json = { workspace = true, optional = true }
+sherpa-onnx = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true

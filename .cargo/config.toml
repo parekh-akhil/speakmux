@@ -1,2 +1,14 @@
 [alias]
 xtask = "run --package xtask --"
+
+# Where the speech library lies that `cargo xtask local-engine` fetched and
+# checked. With this set, the build script of sherpa-onnx-sys takes it from
+# there and downloads nothing itself: it checks no checksum.
+[env]
+SHERPA_ONNX_ARCHIVE_DIR = { value = ".local-engine", relative = true }
+
+# The speech library for Windows is made for the static C runtime, and one
+# program cannot hold both. It also means that nobody has to install the
+# Visual C++ runtime to run speakmux.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -29,6 +29,14 @@ allow = [
   "Zlib",
   "MPL-2.0",
 ]
+# Permissive too, and for one package each. All three come with the build
+# script of sherpa-onnx-sys, which unpacks the speech library, and are not in
+# the program.
+exceptions = [
+  { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+  { crate = "ppmd-rust", allow = ["MIT-0"] },
+  { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+]
 
 [bans]
 multiple-versions = "warn"

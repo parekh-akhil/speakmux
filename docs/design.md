@@ -119,7 +119,7 @@ Cargo workspace **(call)**:
 |---|---|
 | `speakmux-core` | Request and response types, `SttProvider` and `TtsProvider` traits and the error type (`speech`); the configuration schema and its loader (`config`); the chain engine with retry, fallback, health and selection (`routing`); manifest types; audio helpers |
 | `speakmux-providers` | One module per cloud provider, each with its `provider.toml`, and the registry that builds providers from configuration entries (`registry`) |
-| `speakmux-local` | sherpa-onnx adapter and model download manager; behind the `local-speech` feature |
+| `speakmux-local` | sherpa-onnx adapter and model download manager; the library behind the `local-speech` feature |
 | `speakmux-server` | axum routes, auth, pass-through, admin API, usage log, embedded UI |
 | `speakmux` (binary) | Command line: guided setup, running in the background, providers and app keys, trying speech, `serve` and `check-config`. See [commands.md](commands.md) |
 | `xtask` | Manifest validation, `PROVIDERS.md` generation |
@@ -127,7 +127,7 @@ Cargo workspace **(call)**:
 
 Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
 keys, the endpoints of section 5.1 and graceful shutdown, and the `speakmux` binary with
-`check-config` and `serve`. Not built: `speakmux-local`; of the server, the admin API,
+`check-config` and `serve`. Started: `speakmux-local`, which has the library and no provider yet. Not built: of the server, the admin API,
 the usage log and the embedded UI; the `models` command; and the helpers that decode and resample
 audio.
 
@@ -295,11 +295,14 @@ Confidence is therefore an optional field of the STT result, never compared acro
 
 ### 5.6 Local engines
 
-sherpa-onnx, statically linked, exact version pinned. Models: Whisper (tiny to large-v3-turbo)
-for STT; Kokoro (English) and Supertonic 3 (Hindi and 30 other languages) for TTS. A download
-manager fetches models on first use into a models directory, verifies checksums, and shows each
-model's licence. Local Gujarati TTS is `unsupported` in v1 (the available weights are
-non-commercial or need GPL code).
+sherpa-onnx, statically linked, exact version pinned. Models: Whisper (base and large-v3-turbo) and
+Meta's Omnilingual (300M and 1B, for Hindi and Gujarati, which Whisper writes badly or not at all)
+for STT; Supertonic 3 (English, Hindi and 29 other languages) for TTS. Kokoro was planned and
+left out: it skips words it does not know, such as Indian names. A download manager fetches a model
+when its owner asks, never during a request, into a models directory, verifies its checksum, and
+shows its licence first. Local Gujarati TTS is `unsupported` in v1 (the available weights are
+non-commercial or need GPL code). The gateway runs the models in a process of its own, because the
+library can end the process it is in ([decision record 0016](adr/0016-local-engines.md)).
 
 Builds: the default release includes `local-speech`; a lite build without it is published for
 small targets and for contributors who only touch cloud adapters.
@@ -553,7 +556,9 @@ The implementation plan should be written per milestone; each ends with CI green
    a terminal. Its five parts are built.
    [Plan](plans/2026-12-24-m6e-command-line.md),
    [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
-7. Local engines and the model download manager.
+7. Local engines and the model download manager, in five parts. Started with part 1, the speech
+   library in the build. [Plan](plans/2026-12-25-m7-local-engines.md),
+   [decision record 0016](adr/0016-local-engines.md).
 8. Outbound proxies and pass-through, in four parts. Parts 1 and 2, the proxies, are built: in the
    settings file, on the web page and in the commands. So is pass-through, parts 3 and 4, in the same places.
    [Plan](plans/2026-12-24-m8-proxies-and-pass-through.md),

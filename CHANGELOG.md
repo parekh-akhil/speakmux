@@ -14,6 +14,11 @@ restart.
 
 ### Added
 
+- The feature `local-speech`, which links the speech library sherpa-onnx into the program, and
+  `cargo xtask local-engine`, which fetches the library and compares its checksum. No provider uses it
+  yet. `speakmux --version` says whether a build has it. On Windows the program now needs no Visual C++
+  runtime.
+- Decision record 0016: speech models on this computer. It is accepted.
 - A live transcription goes on when a provider's session breaks or gets close to its limit (10 minutes
   for Gemini, 15 for Gnani, 60 for OpenAI). The gateway opens another session, with the same target or
   the next in the chain, and sends it the audio whose words are not complete. `max_session_seconds` is
@@ -444,6 +449,8 @@ restart.
 
 ### Fixed
 
+- On Windows a gateway could fail to start, or a change of its settings to be saved, when another program
+  such as `speakmux status` read the file at that moment. It is written again for up to two seconds.
 - A provider's answer that redirects to another host is no longer followed. The HTTP library would have
   sent the headers that carry a Gemini or Gnani key along.
 - **Stop recording** on Listen did nothing when clicked or tapped: the ring that pulses around it
