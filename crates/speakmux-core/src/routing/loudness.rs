@@ -34,7 +34,7 @@ impl Loudness {
     /// For audio at `rate` Hz.
     pub(super) fn at(rate: u32) -> Self {
         Self {
-            stretch: usize::try_from(rate / 50).unwrap_or(1).max(1),
+            stretch: stretch(rate),
             unanswered: Mutex::default(),
         }
     }
@@ -78,6 +78,16 @@ impl Loudness {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Whether some of `audio`, mono PCM at `rate` Hz, is as loud as speech.
+pub(super) fn has_speech(audio: &[u8], rate: u32) -> bool {
+    audio.chunks(stretch(rate) * 2).any(is_loud)
+}
+
+/// The samples of one stretch at `rate` Hz.
+fn stretch(rate: u32) -> usize {
+    usize::try_from(rate / 50).unwrap_or(1).max(1)
 }
 
 /// Whether the samples of `chunk` are as loud as speech.

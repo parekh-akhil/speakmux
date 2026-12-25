@@ -107,6 +107,7 @@ pub struct ScriptedLive {
     sample_rate: Option<u32>,
     watched: bool,
     pauseless: bool,
+    lasts: Option<Duration>,
     requests: Mutex<Vec<LiveRequest>>,
     sent: Mutex<Vec<watch::Receiver<Sent>>>,
 }
@@ -128,6 +129,7 @@ impl ScriptedLive {
             sample_rate: None,
             watched: false,
             pauseless: false,
+            lasts: None,
             requests: Mutex::default(),
             sent: Mutex::default(),
         }
@@ -154,6 +156,14 @@ impl ScriptedLive {
     #[must_use]
     pub fn without_pauses(mut self) -> Self {
         self.pauseless = true;
+        self
+    }
+
+    /// The same provider, which allows a session of `lasts` at most. It does
+    /// not end one itself.
+    #[must_use]
+    pub fn lasting(mut self, lasts: Duration) -> Self {
+        self.lasts = Some(lasts);
         self
     }
 
@@ -232,6 +242,7 @@ impl SttProvider for ScriptedLive {
         Ok(LiveSession {
             sample_rate,
             finds_pauses,
+            lasts: self.lasts,
             input: Box::new(Input(Arc::clone(&sender))),
             events: Box::new(Events {
                 cues,

@@ -38,6 +38,7 @@ impl<'s> Waiting<'s> {
                 live: false,
                 first_ms: None,
                 cut_short: Some(CLIENT_CLOSED),
+                earlier: Vec::new(),
             }),
         }
     }

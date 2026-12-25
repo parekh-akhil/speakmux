@@ -144,7 +144,10 @@ class Socket:
 class Session:
     """What the gateway said in one session."""
 
-    def __init__(self):
+    def __init__(self, strict=True):
+        # Whether the settled words must be the phrase. They may differ when
+        # a phrase goes on in another session of the provider.
+        self.strict = strict
         self.phrases = []
         self.settled = {}
         self.partials = 0
@@ -175,7 +178,8 @@ class Session:
             self.settled[item] = self.settled.get(item, "") + event["delta"]
         elif kind == TRANSCRIPTION + "completed":
             settled = self.settled.get(event["item_id"], "")
-            require(settled == event["transcript"], "the settled words are not the phrase")
+            same = settled == event["transcript"]
+            require(same or not self.strict, "the settled words are not the phrase")
             self.phrases.append(event["transcript"])
 
 
@@ -337,6 +341,43 @@ def fallback(gateway, provider):
     return session, "the second target answered"
 
 
+def long_session(gateway, provider, minutes):
+    """One session of `minutes`, over the longest one the provider allows.
+
+    The weather clip is said again and again with a pause after it, and every
+    round must come back.
+    """
+    require(provider not in NO_PAUSES, "OpenAI's sessions last 60 minutes and end no phrases")
+    rate, sound = samples(["en-weather.wav"], pause=4)
+    round_seconds = len(sound) / 2 / rate
+    rounds = int(minutes * 60 / round_seconds) + 1
+    session = Session(strict=False)
+    line = Socket(*gateway)
+    turns = {"type": "server_vad", "silence_duration_ms": 500}
+    line.send(settings(MODELS[provider], rate, "en", turns))
+
+    def say():
+        try:
+            for _ in range(rounds):
+                speak(line, rate, sound)
+            line.close()
+        except OSError:
+            # The gateway said why before it closed the socket.
+            pass
+
+    speaker = threading.Thread(target=say, daemon=True)
+    for event in line.events():
+        session.heard(event)
+        if event["type"] == "session.updated" and session.began is None:
+            session.began = time.monotonic()
+            speaker.start()
+    speaker.join(PATIENCE_SECONDS)
+    line.stream.close()
+    heard = sum("weather" in phrase.lower() for phrase in session.phrases)
+    require(heard >= rounds, f"{heard} of {rounds} phrases came back")
+    return session, f"{heard} phrases in {rounds * round_seconds / 60:.0f} minutes, none missing"
+
+
 CHECKS = [unknown_model, sudden_close, english, hindi, hindi_found, gujarati, a_pause, fallback]
 
 
@@ -345,6 +386,12 @@ def main():
     parser.add_argument("--provider", choices=sorted(MODELS), required=True)
     parser.add_argument("--pause", type=float, default=1.2, help="seconds before each check")
     parser.add_argument("--words", action="store_true", help="print the transcripts")
+    parser.add_argument(
+        "--long",
+        type=float,
+        metavar="MINUTES",
+        help="only check one session of this length, such as 11 for Gemini or 16 for Gnani",
+    )
     options = parser.parse_args()
     key = os.environ.get("SPEAKMUX_E2E_GATEWAY_KEY")
     if not key:
@@ -353,8 +400,15 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
 
+    checks = CHECKS
+    if options.long:
+
+        def long(gateway, provider):
+            return long_session(gateway, provider, options.long)
+
+        checks = [long]
     failed = 0
-    for check in CHECKS:
+    for check in checks:
         time.sleep(options.pause)
         name = check.__name__.replace("_", " ")
         try:
@@ -371,7 +425,7 @@ def main():
         print(f"PASS  {name}: {note}")
         if session and options.words:
             print(f"      {session.text}")
-    print(f"{len(CHECKS) - failed} of {len(CHECKS)} checks passed")
+    print(f"{len(checks) - failed} of {len(checks)} checks passed")
     return 1 if failed else 0
 
 

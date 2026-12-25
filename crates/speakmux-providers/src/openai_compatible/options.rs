@@ -1,6 +1,7 @@
 //! What one vendor of the OpenAI audio format offers.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 use speakmux_core::speech::{AudioFormat, ErrorKind, ProviderError, Refusal, Voice};
 
@@ -134,6 +135,9 @@ pub struct VendorOptions {
     /// transcription sessions of OpenAI's Realtime API at `<base
     /// URL>/realtime`. The default is `false`.
     pub realtime: bool,
+    /// The longest the vendor lets such a session go on. The default is
+    /// `None`: it does not say.
+    pub live_lasts: Option<Duration>,
     /// Whether the vendor gives the text of a clip while it finds it, as
     /// server-sent events, when the form has `stream` set. The default is
     /// `false`: the text then comes at once, when it is complete.
@@ -148,6 +152,7 @@ impl Default for VendorOptions {
             pcm_sample_rate: DEFAULT_PCM_SAMPLE_RATE,
             language_as_list: false,
             realtime: false,
+            live_lasts: None,
             streams_text: false,
         }
     }

@@ -83,6 +83,7 @@ impl OpenAiCompatible {
         Ok(LiveSession {
             sample_rate: RATE,
             finds_pauses: false,
+            lasts: self.options.live_lasts,
             input: Box::new(Input {
                 sender,
                 tell,

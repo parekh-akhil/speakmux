@@ -152,7 +152,7 @@ export function openLive(request: LiveRequest, onChange: (words: LiveWords) => v
         if (committed) hurry();
         break;
       case 'speakmux.transcript.partial':
-        change({ partial: said });
+        change(early(words.phrases, event.item_id ?? '', said));
         break;
       case `${TRANSCRIPTION}delta`:
         change({ partial: '', phrases: added(words.phrases, event.item_id ?? '', said) });
@@ -267,6 +267,22 @@ function added(phrases: Phrase[], id: string, text: string): Phrase[] {
   return phrases.some((phrase) => phrase.id === id)
     ? phrases.map((phrase) => (phrase.id === id ? { id, text: phrase.text + text } : phrase))
     : [...phrases, { id, text }];
+}
+
+/**
+ * The words of the phrase `id` that may still change. The gateway repeats
+ * the settled ones before them. When they differ from those, another service
+ * went on with the phrase and all of it may change.
+ */
+function early(
+  phrases: Phrase[],
+  id: string,
+  text: string,
+): Pick<LiveWords, 'phrases' | 'partial'> {
+  const settled = phrases.find((phrase) => phrase.id === id)?.text ?? '';
+  return text.startsWith(settled)
+    ? { phrases, partial: text.slice(settled.length) }
+    : { phrases: phrases.filter((phrase) => phrase.id !== id), partial: text };
 }
 
 /** The bytes of `piece`, little-endian, in base64. */
