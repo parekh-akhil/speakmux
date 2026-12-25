@@ -242,9 +242,11 @@ function RestingTarget({
         <p className="text-sm text-text-2">
           {target.until != null ? (
             <Trans>
-              Back {fromNow(target.until, now)}, at {timeOfDay(target.until)}. Route {route}, key{' '}
-              {target.key}.
+              Back {fromNow(target.until, now)}, at {timeOfDay(target.until)}.
             </Trans>
+          ) : null}{' '}
+          {target.key === '' ? (
+            <Trans>Route {route}.</Trans>
           ) : (
             <Trans>
               Route {route}, key {target.key}.

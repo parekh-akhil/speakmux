@@ -3,11 +3,12 @@ use clap::CommandFactory as _;
 use super::*;
 
 /// Every command below `command`, itself included, with the words that name
-/// it. The `help` that clap adds is left out.
+/// it. Left out are the `help` that clap adds and hidden commands, which
+/// speakmux itself starts.
 fn all(command: &clap::Command, words: &str, found: &mut Vec<(String, clap::Command)>) {
     found.push((words.to_owned(), command.clone()));
     for below in command.get_subcommands() {
-        if below.get_name() != "help" {
+        if below.get_name() != "help" && !below.is_hide_set() {
             all(below, &format!("{words} {}", below.get_name()), found);
         }
     }

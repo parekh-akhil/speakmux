@@ -489,4 +489,3 @@ its quota: the seconds until the first such key is used again.
 - **The defaults are not tuned against real traffic.** They are starting values.
 - **A target that failed and never answered** waits behind the measured ones under the `latency`
   strategy. It is called again when they fail or are skipped, or on an exploring request.
-- **A provider without a key cannot be configured yet**, so a local engine cannot be a target.

@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use speakmux_core::config::{ConfigFiles, SecretsFile, is_entry_name, load};
+use speakmux_core::config::{ConfigFiles, LOCAL_KIND, SecretsFile, is_entry_name, load};
 use speakmux_providers::registry;
 
 use crate::check_config::read;
@@ -52,8 +52,8 @@ pub struct New {
     pub base_url: Option<String>,
     pub stt_models: Vec<String>,
     pub tts_models: Vec<String>,
-    /// Its key.
-    pub value: String,
+    /// Its key; `None` for the models on this computer.
+    pub value: Option<String>,
     pub untested: bool,
     /// The proxy of the provider, or, for another key of one that is there,
     /// of the key.
@@ -106,9 +106,9 @@ pub fn asked(given: Given, services: &Value) -> Result<New, String> {
     let name = match given.name {
         Some(name) => name,
         None if needs_base_url && ask::can_ask() => {
-            let name = ask::line("A short name for it [local]:", "`--name`")?;
+            let name = ask::line("A short name for it [server]:", "`--name`")?;
             if name.is_empty() {
-                "local".to_owned()
+                "server".to_owned()
             } else {
                 name
             }
@@ -143,7 +143,21 @@ pub fn asked(given: Given, services: &Value) -> Result<New, String> {
             flags,
         )?);
     }
-    let value = key(&given.key, &shown_name(&kind), needs_base_url)?;
+    let value = if registry::needs_key(&kind) == Some(false) {
+        if !matches!(given.key, KeyFrom::Asked) {
+            return Err(format!(
+                "`{kind}` runs on this computer, so it takes no key"
+            ));
+        }
+        if given.proxy.is_some() {
+            return Err(format!(
+                "`{kind}` runs on this computer, so no proxy is used"
+            ));
+        }
+        None
+    } else {
+        Some(key(&given.key, &shown_name(&kind), needs_base_url)?)
+    };
     Ok(New {
         kind,
         name,
@@ -157,16 +171,21 @@ pub fn asked(given: Given, services: &Value) -> Result<New, String> {
 }
 
 /// The kinds of provider, the ones with an address of the user's own last.
+/// The models on this computer are one when this speakmux can run them.
 fn kinds() -> Vec<&'static str> {
     let mut kinds = registry::kinds().to_vec();
+    kinds.retain(|kind| *kind != LOCAL_KIND || speakmux_local::library().is_some());
     kinds.sort_by_key(|kind| registry::needs_base_url(kind));
     kinds
 }
 
 /// `kind`, when the gateway has it.
 fn known(kind: String) -> Result<String, String> {
-    if registry::kinds().contains(&kind.as_str()) {
+    if kinds().contains(&kind.as_str()) {
         return Ok(kind);
+    }
+    if kind == LOCAL_KIND {
+        return Err("this speakmux was built without speech on this computer".to_owned());
     }
     Err(format!(
         "there is no provider `{}`. speakmux has {}",
@@ -248,16 +267,19 @@ pub async fn save(gateway: &Gateway, config: &Path, new: &New) -> Result<String,
     if let Some(there) = there {
         may_have_another_key(there, new)?;
     }
+    let Some(value) = &new.value else {
+        return save_without_key(gateway, new, there.is_some()).await;
+    };
     let secrets = ConfigFiles::at(config)
         .secrets()
         .map_err(|error| error.to_string())?;
-    if there.is_some_and(|there| has_key(there, &secrets, &new.value)) {
+    if there.is_some_and(|there| has_key(there, &secrets, value)) {
         return Err(format!("`{}` has this key already", new.name));
     }
     let provider = shown_name(&new.kind);
     let secret = json!({ "new_secret": {
-        "name": free_name(&new.name, "_API_KEY", &secrets, &new.value),
-        "value": new.value,
+        "name": free_name(&new.name, "_API_KEY", &secrets, value),
+        "value": value,
     }});
 
     ask::show("Testing the key, which costs nothing...\n");
@@ -304,16 +326,7 @@ pub async fn save(gateway: &Gateway, config: &Path, new: &New) -> Result<String,
             "key": secret,
         })
     }];
-    for (side, models) in [("stt", &new.stt_models), ("tts", &new.tts_models)] {
-        if !models.is_empty() {
-            changes.push(json!({
-                "op": "service_models",
-                "service": new.name,
-                "side": side,
-                "models": models,
-            }));
-        }
-    }
+    changes.extend(chosen_models(new));
     let reference = format!(
         "secret:{}",
         secret["new_secret"]["name"].as_str().unwrap_or("")
@@ -345,6 +358,42 @@ pub async fn save(gateway: &Gateway, config: &Path, new: &New) -> Result<String,
     } else {
         format!("{found} {provider} is added as `{}`.{models}", new.name)
     })
+}
+
+/// Saves `new`, whose models run on this computer: there is no key to test.
+async fn save_without_key(gateway: &Gateway, new: &New, there: bool) -> Result<String, String> {
+    if there {
+        return Err(format!("`{}` is there already", new.name));
+    }
+    let mut changes = vec![json!({
+        "op": "add_service",
+        "name": new.name,
+        "kind": new.kind,
+    })];
+    changes.extend(chosen_models(new));
+    gateway.change(&changes).await?;
+    let services = gateway.get("/services").await?;
+    let models = entry(&services, &new.name).map_or_else(String::new, models_of);
+    Ok(format!(
+        "{} is added as `{}`. It needs no key.{models}\n`speakmux model get` downloads a model.",
+        shown_name(&new.kind),
+        new.name
+    ))
+}
+
+/// The changes that choose the models `new` names.
+fn chosen_models(new: &New) -> impl Iterator<Item = Value> {
+    [("stt", &new.stt_models), ("tts", &new.tts_models)]
+        .into_iter()
+        .filter(|(_, models)| !models.is_empty())
+        .map(|(side, models)| {
+            json!({
+                "op": "service_models",
+                "service": new.name,
+                "side": side,
+                "models": models,
+            })
+        })
 }
 
 /// That the provider `there` may get the key of `new`: they are the same
@@ -578,6 +627,9 @@ pub fn test(config: &Path, name: Option<&str>) -> ExitCode {
         let mut works = true;
         for service in chosen {
             let name = service["name"].as_str().unwrap_or_default();
+            if keys_of(service).next().is_none() {
+                say(&format!("{name}  needs no key"));
+            }
             for key in keys_of(service).filter(|key| key["on"] == true) {
                 let saved = json!({ "service": name, "key": key["key"] });
                 let line = match gateway.post("/keys/test", Some(&saved)).await {
@@ -629,10 +681,10 @@ fn not_there(name: &str) -> String {
 /// route uses stays. Its keys stay in the secrets file.
 pub fn remove(config: &Path, name: &str, sure: bool) -> ExitCode {
     run_command(async {
-        {
+        let has_key = {
             let gateway = Gateway::open(config).await?;
             let services = gateway.get("/services").await?;
-            entry(&services, name).ok_or_else(|| not_there(name))?;
+            let there = entry(&services, name).ok_or_else(|| not_there(name))?;
             let routes = routes_with(&gateway.get("/routes").await?, name);
             if !routes.is_empty() {
                 return Err(format!(
@@ -641,7 +693,8 @@ pub fn remove(config: &Path, name: &str, sure: bool) -> ExitCode {
                     routes.join(", ")
                 ));
             }
-        }
+            keys_of(there).next().is_some()
+        };
         if !sure && !ask::yes(&format!("Remove the provider {name}?"), false, "`--yes`")? {
             say("Nothing was changed.");
             return Ok(ExitCode::SUCCESS);
@@ -652,7 +705,12 @@ pub fn remove(config: &Path, name: &str, sure: bool) -> ExitCode {
             .change(&[json!({ "op": "remove_service", "name": name })])
             .await?;
         say(&format!(
-            "The provider {name} is removed. Its key stays in `secrets.toml` until you take it out."
+            "The provider {name} is removed. {}",
+            if has_key {
+                "Its key stays in `secrets.toml` until you take it out."
+            } else {
+                "The models that were downloaded stay until `speakmux model remove`."
+            }
         ));
         Ok(ExitCode::SUCCESS)
     })

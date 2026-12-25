@@ -269,7 +269,7 @@ fn failed(error: &ChainError, source: Option<Source>, defaulted: bool) -> ApiErr
         };
         return ApiError::new(code, message).with_param("voice");
     }
-    let answer = ApiError::of(code);
+    let answer = ApiError::of_chain(error);
     match code {
         Code::InputTooLarge => answer.with_param("input"),
         Code::UnsupportedFormat => answer.with_param("response_format"),

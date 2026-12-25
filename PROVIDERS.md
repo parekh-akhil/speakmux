@@ -12,6 +12,7 @@
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ⏳ | ✅ | ✅ | ➖ | ⏳ | ⏳ | 🟡 | 🟡 |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | 🟡 | ➖ |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ⏳ | ✅ | ✅ | ✅ | ⏳ | ⏳ | ➖ | ➖ |
+| [This computer](https://github.com/k2-fsa/sherpa-onnx) | Free (On your computer) | ✅ | ✅ | 🟡 | ➖ | ➖ | ➖ | ➖ | 🟡 | ➖ | ➖ |
 | [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | 🟡 | 🟡 |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ➖ |
 
@@ -23,6 +24,7 @@
 | [Gemini API](https://ai.google.dev) | Free (Free tier) | ✅ | ✅ | ➖ | ✅ | ✅ | ➖ | ➖ | ⏳ | 🟡 |
 | [Gnani Vachana](https://gnani.ai) | Free (Signup credit) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏳ | 🟡 |
 | [Groq](https://groq.com) | Free | ✅ | ✅ | ➖ | ✅ | ➖ | ➖ | ➖ | ⏳ | ➖ |
+| [This computer](https://github.com/k2-fsa/sherpa-onnx) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [OpenAI](https://openai.com/api) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
@@ -34,6 +36,7 @@
 | [Gemini API](https://ai.google.dev) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [Gnani Vachana](https://gnani.ai) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [Groq](https://groq.com) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
+| [This computer](https://github.com/k2-fsa/sherpa-onnx) | ✅ | ➖ | ➖ | ➖ | ➖ | ✅ | ➖ | ✅ | ✅ |
 | [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
 
@@ -53,6 +56,10 @@
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english
 - groq · tts · canopylabs/orpheus-arabic-saudi
+- local · stt · whisper-turbo
+- local · stt · omnilingual-1b
+- local · stt · whisper-base
+- local · stt · omnilingual-300m
 - openai · stt · gpt-transcribe
 - openai · stt · gpt-live-transcribe (untested)
 - openai_compatible · stt · configured-by-user (untested)
@@ -117,6 +124,20 @@
 - groq · tts.format_pcm: Observed on 2026-12-11 on canopylabs/orpheus-v1-english: Groq answered a request for PCM with status 400 and "response_format must be one of [wav]". The adapter refuses such a request before it is sent.
 - groq · tts.speed: Groq accepted a speed and ignored it. Observed on 2026-12-11 on canopylabs/orpheus-v1-english: a request with a speed of 1.25 and one with a speed of 2.0 each came back with status 200, and the speech in the audio took as long as without a speed. This was a one-off check: no test repeats the call to Groq, and canopylabs/orpheus-arabic-saudi was not checked. Groq's Orpheus page lists no speed parameter; its API reference lists one from 0.5 to 5. speakmux therefore refuses a request with a speed other than 1.0, for either model, before anything is sent. A speed of 1.0 is sent without the speed field.
 - groq · tts.stream: Groq's API reference and its Orpheus page, read on 2026-12-23, name no way to receive speech while it is made. A streamed answer has the audio of each piece of the text, at most 200 characters, as soon as Groq has finished it.
+- local · common.multi_credential: There is no key.
+- local · common.outbound_proxy: Nothing is sent anywhere. The download of a model goes through the proxy of [network].
+- local · common.passthrough: There is no API to pass a request to.
+- local · common.quota_detection: There is no quota.
+- local · common.recorded_tests: There are no answers over the network to record. The tests use a stand-in for the process that runs a model.
+- local · stt.confidence: The models give no score for a transcript.
+- local · stt.language_detect: Whisper names the language of the first piece of a recording. Without a language in the request it finds that of each piece, so a recording may change its language. Omnilingual does not say which language it heard.
+- local · stt.live: The models read finished recordings only.
+- local · stt.live_partials: See live.
+- local · stt.max_clip: A recording may last two hours. It is cut at quiet moments into pieces the model can read. That of WAV is known before the model starts; that of MP3, FLAC and Ogg Vorbis when it is read. A recording of 56 seconds is the longest that was tried with a real model.
+- local · stt.prompt: The library that runs the models has no way to give them one. A request with a prompt is refused, and its route moves on.
+- local · stt.verbose: Not offered: the models are asked for their words only. A request for segments is refused, and its route moves on.
+- local · stt.word_timestamps: Not offered. A request for word timings is refused, and its route moves on.
+- local · tts: Not built yet: speech from a model on this computer is the next part of milestone 7.
 - openai · common.cost_estimate: The gateway estimates the cost of each answered request from the price below and the length of the clip, or the seconds OpenAI reports it billed, and the web page shows it. No estimate has been compared with an invoice.
 - openai · common.multi_credential: Built in the gateway, in a later milestone.
 - openai · common.outbound_proxy: Every call goes through the proxy the configuration names, HTTP or SOCKS5, checked with recorded answers and a local proxy. Partial until a live run through a real proxy is reported.

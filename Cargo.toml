@@ -59,6 +59,7 @@ sha2 = "0.11.3"
 # belongs to it, by name and checksum. Change both together.
 sherpa-onnx = "=2.0.4"
 subtle = "2.6.1"
+symphonia = { version = "0.6.1", default-features = false, features = ["flac", "mp3", "ogg", "opt-simd", "pcm", "vorbis", "wav"] }
 tar = { version = "0.4.47", default-features = false }
 tempfile = "3.27.0"
 thiserror = "2.0.21"

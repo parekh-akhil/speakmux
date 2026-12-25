@@ -103,7 +103,7 @@ impl Targets {
 }
 
 /// Builds every provider `config` asks for: one per credential of each
-/// provider entry. Each credential reference is resolved through `env`,
+/// provider entry, and one for an entry that runs on this computer. Each credential reference is resolved through `env`,
 /// here and nowhere else. Providers whose calls leave the same way share an
 /// HTTP client ([`Clients`]).
 ///
@@ -215,6 +215,9 @@ fn entry_targets(
     let ready = Ready::check(&entry.kind, entry.base_url.as_ref())
         .map_err(&mut *report)
         .ok();
+    if entry.is_local() {
+        return vec![Built::on_this_computer()];
+    }
     let mut built = Vec::new();
     for (index, reference) in entry.credentials.iter().enumerate() {
         let Ok(credential) = reference.resolve(env) else {

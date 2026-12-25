@@ -397,10 +397,16 @@ async fn a_gateway_that_cannot_reload_says_so() {
     assert_eq!(state["can_change"], false);
     let refused = gateway.save(json!([])).await;
     error_answer(refused, 409, "not_reloadable").await;
-    let kinds = gateway.get("/kinds").await;
+    let mut kinds = gateway.get("/kinds").await;
+    let kinds = kinds.as_array_mut().unwrap();
+    // This computer is offered only by a build that can run its models.
+    let local = kinds.iter().position(|kind| kind["kind"] == "local");
+    assert_eq!(local.is_some(), speakmux_local::library().is_some());
+    if let Some(local) = local {
+        assert_eq!(kinds.remove(local)["needs_key"], false);
+    }
+    assert!(kinds.iter().all(|kind| kind["needs_key"] == true));
     let listed: Vec<_> = kinds
-        .as_array()
-        .unwrap()
         .iter()
         .map(|kind| (kind["kind"].clone(), kind["needs_base_url"].clone()))
         .collect();

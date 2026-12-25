@@ -127,7 +127,7 @@ Cargo workspace **(call)**:
 
 Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
 keys, the endpoints of section 5.1 and graceful shutdown, and the `speakmux` binary with
-`check-config` and `serve`. Started: `speakmux-local`, which has the library and no provider yet. Not built: of the server, the admin API,
+`check-config` and `serve`. `speakmux-local` runs the models for speech to text; those that speak are not used yet. Not built: of the server, the admin API,
 the usage log and the embedded UI; the `models` command; and the helpers that decode and resample
 audio.
 
@@ -272,8 +272,7 @@ Confidence is therefore an optional field of the STT result, never compared acro
   routes in the file, and reloads a file changed by hand, without a restart; `[admin]`, `[store]` and
   part of `[server]` take effect at the next start.
 - A secret is referenced as `env:NAME` and is never written in `config.toml`. A provider entry
-  needs at least one such reference today, so a provider without a key (a local engine) cannot be
-  configured until the local-engine milestone. A key pasted on the web page goes to a `secrets.toml`
+  needs at least one such reference; only the models on this computer (`kind = "local"`) have none. A key pasted on the web page goes to a `secrets.toml`
   with owner-only permissions and is referenced as `secret:NAME`. Secrets are never written to logs
   or returned by the admin API after entry. **(call)**
 - A SQLite file holds the usage log, the admin password's hash, the sessions and the access keys.
@@ -556,8 +555,8 @@ The implementation plan should be written per milestone; each ends with CI green
    a terminal. Its five parts are built.
    [Plan](plans/2026-12-24-m6e-command-line.md),
    [decision record 0015](adr/0015-commands-and-the-running-gateway.md).
-7. Local engines and the model download manager, in five parts. Started with part 1, the speech
-   library in the build. [Plan](plans/2026-12-25-m7-local-engines.md),
+7. Local engines and the model download manager, in five parts. Built: the speech library, the
+   downloads and speech to text. [Plan](plans/2026-12-25-m7-local-engines.md),
    [decision record 0016](adr/0016-local-engines.md).
 8. Outbound proxies and pass-through, in four parts. Parts 1 and 2, the proxies, are built: in the
    settings file, on the web page and in the commands. So is pass-through, parts 3 and 4, in the same places.

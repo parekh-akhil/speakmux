@@ -1,0 +1,106 @@
+# The models on this computer. They are run by speakmux itself, through
+# sherpa-onnx, in a process of their own. crates/speakmux-local/src/models.rs
+# has their names, sizes, checksums and licences; a test holds the names here to
+# those there.
+#
+# On 2026-12-25 `speakmux model get` downloaded each of the four on Linux, and
+# `speakmux transcribe` had a running gateway write down clips of testdata/audio
+# with it. The live tests cover Whisper large-v3-turbo and Omnilingual 1B. What
+# was measured is in docs/plans/2026-12-25-m7-local-engines.md.
+
+schema = 1
+id = "local"
+name = "This computer"
+homepage = "https://github.com/k2-fsa/sherpa-onnx"
+docs = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md"
+terms = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md#licences"
+auth = "none"
+
+[stt.capabilities]
+sync = { status = "done", live_verified = "2026-12-25" }
+language_hint = { status = "done", live_verified = "2026-12-25", note = "For Whisper. The Omnilingual models find the language themselves." }
+language_detect = { status = "partial", live_verified = "2026-12-25", note = "Whisper names the language of the first piece of a recording. Without a language in the request it finds that of each piece, so a recording may change its language. Omnilingual does not say which language it heard." }
+prompt = { status = "unsupported", note = "The library that runs the models has no way to give them one. A request with a prompt is refused, and its route moves on." }
+word_timestamps = { status = "unsupported", note = "Not offered. A request for word timings is refused, and its route moves on." }
+verbose = { status = "unsupported", note = "Not offered: the models are asked for their words only. A request for segments is refused, and its route moves on." }
+confidence = { status = "unsupported", note = "The models give no score for a transcript." }
+max_clip = { status = "partial", live_verified = "2026-12-25", note = "A recording may last two hours. It is cut at quiet moments into pieces the model can read. That of WAV is known before the model starts; that of MP3, FLAC and Ogg Vorbis when it is read. A recording of 56 seconds is the longest that was tried with a real model." }
+live = { status = "unsupported", note = "The models read finished recordings only." }
+live_partials = { status = "unsupported", note = "See live." }
+
+[tts]
+unsupported_reason = "Not built yet: speech from a model on this computer is the next part of milestone 7."
+
+[common.capabilities]
+error_mapping = { status = "done", live_verified = "2026-12-25", note = "A recording that cannot be read and a damaged model each fail their one request." }
+quota_detection = { status = "unsupported", note = "There is no quota." }
+multi_credential = { status = "unsupported", note = "There is no key." }
+outbound_proxy = { status = "unsupported", note = "Nothing is sent anywhere. The download of a model goes through the proxy of [network]." }
+passthrough = { status = "unsupported", note = "There is no API to pass a request to." }
+cost_estimate = { status = "done", live_verified = "2026-12-25", note = "A request costs nothing." }
+recorded_tests = { status = "unsupported", note = "There are no answers over the network to record. The tests use a stand-in for the process that runs a model." }
+live_test = { status = "done", live_verified = "2026-12-25" }
+docs_page = { status = "done" }
+
+# Whisper has a sign for 99 languages. Gujarati is one of them and is left out
+# here, because the model repeated itself or wrote nonsense in the Gujarati
+# clips it was given: a route then goes on to a model that knows it. Besides
+# Gujarati only English and Hindi were tried.
+
+[[models]]
+id = "whisper-turbo"
+kind = "stt"
+group = "free"
+badge = "On your computer"
+languages = [
+    "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "en", "es",
+    "et", "eu", "fa", "fi", "fo", "fr", "gl", "ha", "haw", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "jw",
+    "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my",
+    "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr",
+    "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh",
+]
+live_verified = "2026-12-25"
+max_clip_seconds = 7200
+input_formats = ["wav", "mp3", "flac", "ogg"]
+price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-25", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }
+
+# Meta names more than 1,600 languages, so none is listed and none is refused.
+[[models]]
+id = "omnilingual-1b"
+kind = "stt"
+group = "free"
+badge = "On your computer"
+live_verified = "2026-12-25"
+max_clip_seconds = 7200
+input_formats = ["wav", "mp3", "flac", "ogg"]
+price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-25", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }
+
+[models.capabilities]
+language_hint = { status = "unsupported", note = "The model finds the language itself. A language that is sent changes nothing, and the request is not refused." }
+language_detect = { status = "unsupported", note = "The model does not say which language it found." }
+
+# The small Whisper is offered for English only: its Hindi is not usable.
+[[models]]
+id = "whisper-base"
+kind = "stt"
+group = "free"
+badge = "On your computer"
+languages = ["en"]
+live_verified = "2026-12-25"
+max_clip_seconds = 7200
+input_formats = ["wav", "mp3", "flac", "ogg"]
+price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-25", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }
+
+[[models]]
+id = "omnilingual-300m"
+kind = "stt"
+group = "free"
+badge = "On your computer"
+live_verified = "2026-12-25"
+max_clip_seconds = 7200
+input_formats = ["wav", "mp3", "flac", "ogg"]
+price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-25", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }
+
+[models.capabilities]
+language_hint = { status = "unsupported", note = "The model finds the language itself. A language that is sent changes nothing, and the request is not refused." }
+language_detect = { status = "unsupported", note = "The model does not say which language it found." }

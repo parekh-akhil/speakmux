@@ -15,7 +15,7 @@ use speakmux_providers::check::{WRONG_SIDE, file_problems};
 use speakmux_providers::registry::{self, direct_models, targets};
 use tokio::net::TcpListener;
 
-use crate::admin::Admin;
+use crate::admin::{self, Admin};
 use crate::app::{AppState, Passing, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
@@ -257,7 +257,8 @@ impl Checked {
             })
     }
 
-    /// The state of the server: the voices of every text-to-speech model
+    /// The state of the server: the models on this computer are given what the
+    /// admin state runs them with; the voices of every text-to-speech model
     /// are asked for once, over the network, then every chain of the
     /// configuration and every direct chain is built. A voice that an alias
     /// names for a target and the provider's list lacks is a warning in the
@@ -289,6 +290,10 @@ impl Checked {
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
         }
+        let providers = match &admin {
+            Some(admin) => admin::run_local_models(providers, &config, admin),
+            None => providers,
+        };
         let providers = if left_out.voices {
             providers
         } else {

@@ -454,6 +454,10 @@ enum Command {
         #[arg(long)]
         print: bool,
     },
+    /// Run a speech model for the gateway, which starts this itself
+    #[cfg(feature = "local-speech")]
+    #[command(hide = true)]
+    LocalWorker,
     /// Manage the admin of the web page
     #[command(after_help = "Example:\n  \
         speakmux admin help reset-password")]
@@ -1035,6 +1039,8 @@ fn main() -> ExitCode {
         Command::Status { settings, json } => settings.read(|path| status::run(path, json)),
         Command::Stop { settings, force } => settings.read(|path| stop::run(path, force)),
         Command::Web { settings, print } => settings.read(|path| web::run(path, print)),
+        #[cfg(feature = "local-speech")]
+        Command::LocalWorker => local_models::work(),
         Command::Admin(AdminCommand::ResetPassword { settings }) => {
             settings.read(admin::reset_password)
         }

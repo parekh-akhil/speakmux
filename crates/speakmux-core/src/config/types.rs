@@ -72,6 +72,9 @@ impl Config {
         if before.kind != now.kind || before.base_url != now.base_url {
             return None;
         }
+        if now.is_local() {
+            return Some(place);
+        }
         let reference = before.credentials.get(place)?;
         if self.leaves_otherwise(earlier, entry, reference) {
             return None;
@@ -119,7 +122,9 @@ pub struct ProviderEntry {
     /// absolute `http` or `https` URL with a host and without a user name, a
     /// password, a query or a fragment, so that it cannot carry a secret.
     pub base_url: Option<Url>,
-    /// The credentials, at least one and none twice. Each is one target.
+    /// The credentials, at least one and none twice. Each is one target. None
+    /// for a provider that runs on this computer
+    /// ([`is_local`](Self::is_local)), which is one target.
     pub credentials: Vec<SecretRef>,
     /// The order in which the credentials are tried. `latency` among
     /// credentials uses the `[latency]` values of the chain being served,

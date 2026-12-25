@@ -193,3 +193,38 @@ fn a_key_comes_and_goes_while_a_gateway_runs() {
 fn a_key_comes_and_goes_while_none_runs() {
     a_key_comes_and_goes(&Home::new());
 }
+
+/// The models on this computer need no key: nothing asks for one, and nothing
+/// is tested. A build without the speech library does not add them.
+#[test]
+fn this_computer_is_added_without_a_key() {
+    let home = Home::new();
+    let run = |args: &[&str]| {
+        let mut command = home.command(args);
+        Ran::of(command.stdin(Stdio::null()).output().unwrap())
+    };
+    let added = run(&["provider", "add", "local"]);
+    if !cfg!(feature = "local-speech") {
+        assert_eq!(added.code, Some(1), "{added:?}");
+        assert!(added.stderr.contains("built without speech"), "{added:?}");
+        return;
+    }
+    assert_eq!(added.code, Some(0), "{added:?}");
+    assert!(added.stdout.contains("local/whisper-turbo"), "{added:?}");
+    assert!(added.stdout.contains("speakmux model get"), "{added:?}");
+    assert!(read(&home, "config.toml").contains("[providers.local]\nkind = \"local\"\n"));
+    assert!(!home.path("secrets.toml").exists());
+
+    let again = run(&["provider", "add", "local"]);
+    assert!(again.stderr.contains("is there already"), "{again:?}");
+    let keyed = run(&["provider", "add", "local", "--key-env", "ZQ_KEY"]);
+    assert!(keyed.stderr.contains("takes no key"), "{keyed:?}");
+    let sent = run(&["provider", "add", "local", "--proxy", "direct"]);
+    assert!(sent.stderr.contains("no proxy is used"), "{sent:?}");
+    let tested = run(&["provider", "test", "local"]);
+    assert_eq!(tested.code, Some(0), "{tested:?}");
+    assert!(tested.stdout.contains("needs no key"), "{tested:?}");
+    let removed = run(&["provider", "remove", "local", "--yes"]);
+    assert_eq!(removed.code, Some(0), "{removed:?}");
+    assert!(!removed.stdout.contains("Its key"), "{removed:?}");
+}

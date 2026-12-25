@@ -31,18 +31,18 @@ a client may name directly. The adapter cannot ask the server for its models,
 so you list them, once for each side:
 
 ```toml
-[providers.local]
+[providers.server]
 kind = "openai_compatible"
 base_url = "http://127.0.0.1:8000/v1"
-credentials = ["env:LOCAL_KEY"]
+credentials = ["env:SERVER_KEY"]
 stt_models = ["whisper-small"]
 tts_models = ["piper-en"]
 ```
 
-A client then sends `local/whisper-small` or `local/piper-en` as its `model`. A
+A client then sends `server/whisper-small` or `server/piper-en` as its `model`. A
 chain may name any model of the entry, also one that is not in a list. For a
-server that needs no key, set the variable to any text: an entry without a
-credential cannot be configured yet.
+server that needs no key, set the variable to any text: an entry of this kind
+needs a credential.
 
 The gateway knows no limits for these models. It sends the server a clip or a
 text of any size, up to `max_request_bytes`, and never splits text for it. The

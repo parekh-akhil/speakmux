@@ -1,6 +1,7 @@
 /**
  * Adding a service in three steps: which kind (and its address, for a
- * server of one's own), its key with a free test, and its name. Saving
+ * server of one's own), its key with a free test, and its name. A kind that
+ * needs no key, the models on this computer, skips the second. Saving
  * writes it to the settings file and the gateway can call it at once.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -80,11 +81,16 @@ export function AddService({
   const keyReady = isComplete(draft);
   const nameReady = SERVICE_NAME.test(name) && !taken.includes(name);
   const base_url = kind?.needs_base_url ? baseUrl.trim() : null;
+  const needsKey = kind?.needs_key ?? true;
+  const steps = needsKey ? 3 : 2;
+  const place = !needsKey && step === 3 ? 2 : step;
 
   return (
     <Dialog title={<Trans>Add a service</Trans>} isOpen onOpenChange={onClose}>
       <p className="text-sm font-semibold text-text-2">
-        <Trans>Step {step} of 3</Trans>
+        <Trans>
+          Step {place} of {steps}
+        </Trans>
       </p>
       {step === 1 ? (
         <div className="flex flex-col gap-4">
@@ -149,7 +155,7 @@ export function AddService({
       <Refused settings={settings} />
       <div className="flex justify-between gap-2">
         {step > 1 ? (
-          <Button variant="quiet" onPress={() => setStep((step - 1) as 1 | 2)}>
+          <Button variant="quiet" onPress={() => setStep(needsKey && step === 3 ? 2 : 1)}>
             <Trans>Back</Trans>
           </Button>
         ) : (
@@ -161,7 +167,7 @@ export function AddService({
           <Button
             variant="primary"
             isDisabled={step === 1 ? !kindReady : !keyReady}
-            onPress={() => setStep((step + 1) as 2 | 3)}
+            onPress={() => setStep(needsKey && step === 1 ? 2 : 3)}
           >
             <Trans>Next</Trans>
           </Button>
@@ -179,9 +185,9 @@ export function AddService({
                     kind: kind.kind,
                     base_url,
                     display_name: displayName.trim() === '' ? null : displayName.trim(),
-                    key: keyBody(draft),
+                    key: needsKey ? keyBody(draft) : null,
                   },
-                  ...(proxy === null
+                  ...(proxy === null || !needsKey
                     ? []
                     : [{ op: 'service_proxy' as const, service: name, proxy }]),
                 ])

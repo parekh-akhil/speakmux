@@ -167,6 +167,9 @@ kinds! {
     InvalidUsername => "invalid_username",
     /// A `passthrough` of a provider that is not `off`, `speech` or `all`.
     UnknownPassthrough => "unknown_passthrough",
+    /// A provider that runs on this computer with a setting that only one with
+    /// an address has, such as `credentials`.
+    NotForLocal => "not_for_local",
 }
 
 /// One problem with a configuration.

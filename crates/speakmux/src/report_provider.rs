@@ -38,8 +38,12 @@ pub(super) fn provider(
     if let Some(base_url) = base_url {
         lines.add(2, &format!("base_url = \"{base_url}\""));
     }
-    lines.add(2, &format!("strategy = \"{strategy}\""));
-    lines.add(2, &format!("credentials ({}):", credentials.len()));
+    if entry.is_local() {
+        lines.add(2, "runs on this computer, no key");
+    } else {
+        lines.add(2, &format!("strategy = \"{strategy}\""));
+        lines.add(2, &format!("credentials ({}):", credentials.len()));
+    }
     for credential in credentials {
         let own = key_proxies.get(credential);
         let own = own.map_or_else(String::new, |own| format!(", proxy = {:?}", own.name()));

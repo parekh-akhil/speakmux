@@ -11,11 +11,14 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use speakmux_core::config::folder_of;
+use speakmux_core::config::{Config, folder_of};
+use speakmux_core::routing::chain::Providers;
 use speakmux_local::Library;
 use speakmux_local::downloads::{Catalogue, Downloads, Standing};
+use speakmux_local::host::{Host, Start};
 use speakmux_local::models::{Model, Side};
 use speakmux_local::shelf::Shelf;
+use speakmux_providers::local::{self, Speech};
 use tokio::task::spawn_blocking;
 use utoipa::ToSchema;
 
@@ -28,6 +31,7 @@ use crate::app::AppState;
 pub struct LocalModels {
     downloads: Downloads,
     library: Option<Library>,
+    host: Option<Host>,
 }
 
 impl Default for LocalModels {
@@ -45,6 +49,22 @@ impl LocalModels {
         Self {
             downloads: Downloads::new(catalogue),
             library,
+            host: None,
+        }
+    }
+
+    /// Whether this speakmux has what runs them.
+    pub(super) fn built_in(&self) -> bool {
+        self.library.is_some()
+    }
+
+    /// The same models, run in processes that `program` starts. Without it, a
+    /// request for one is refused.
+    #[must_use]
+    pub fn run_by(self, program: impl Start + 'static) -> Self {
+        Self {
+            host: Some(Host::new(program)),
+            ..self
         }
     }
 
@@ -148,8 +168,10 @@ pub(crate) async fn list_models(
     State(state): State<AppState>,
 ) -> Result<Json<LocalModelList>, AdminError> {
     let admin = admin_of(&state)?;
-    let shelf = shelf(&state, admin);
-    let LocalModels { downloads, library } = admin.local_models().clone();
+    let shelf = shelf(state.config(), admin);
+    let LocalModels {
+        downloads, library, ..
+    } = admin.local_models().clone();
     // A look at the disk, which may be a slow one.
     let list = spawn_blocking(move || LocalModelList {
         built_in: library.is_some(),
@@ -184,7 +206,9 @@ pub(crate) async fn download_model(
     body: Result<Json<LocalModelDownload>, JsonRejection>,
 ) -> Result<StatusCode, AdminError> {
     let admin = admin_of(&state)?;
-    let LocalModels { downloads, library } = admin.local_models();
+    let LocalModels {
+        downloads, library, ..
+    } = admin.local_models();
     let model = downloads.model(&name).ok_or(AdminError::NoSuchModel)?;
     if library.is_none() {
         return Err(AdminError::NoLocalSpeech);
@@ -193,7 +217,7 @@ pub(crate) async fn download_model(
     if agreed.license != model.license.name {
         return Err(AdminError::LicenseNotAgreed);
     }
-    start(&state, downloads, &shelf(&state, admin), model)?;
+    start(&state, downloads, &shelf(state.config(), admin), model)?;
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -217,11 +241,32 @@ pub(crate) async fn remove_model(
     let admin = admin_of(&state)?;
     let downloads = &admin.local_models().downloads;
     let model = downloads.model(&name).ok_or(AdminError::NoSuchModel)?;
+    if let Some(host) = &admin.local_models().host {
+        // Its process holds the files open, which Windows does not delete.
+        host.let_go(model.name).await;
+    }
     downloads
-        .remove(&shelf(&state, admin), model)
+        .remove(&shelf(state.config(), admin), model)
         .await
         .map_err(|error| AdminError::ModelFiles(error.to_string()))?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `providers` with the entries of `config` that run on this computer served
+/// by the models of `admin`.
+pub(crate) fn run(providers: Providers, config: &Config, admin: &Admin) -> Providers {
+    let LocalModels {
+        downloads, host, ..
+    } = admin.local_models();
+    let Some(host) = host else {
+        return providers;
+    };
+    let speech = Speech {
+        host: host.clone(),
+        models: downloads.models(),
+        shelf: shelf(config, admin),
+    };
+    local::run_with(providers, config, &speech)
 }
 
 fn admin_of(state: &AppState) -> Result<&Admin, AdminError> {
@@ -230,11 +275,11 @@ fn admin_of(state: &AppState) -> Result<&Admin, AdminError> {
 
 /// The folder of the models: `models_dir` of `[local]`, which, when relative,
 /// starts at the folder of the configuration file.
-fn shelf(state: &AppState, admin: &Admin) -> Shelf {
+fn shelf(config: &Config, admin: &Admin) -> Shelf {
     let folder = admin
         .config_path()
         .map_or(FilePath::new(""), |path| folder_of(path));
-    Shelf::new(folder.join(&state.config().local.models_dir))
+    Shelf::new(folder.join(&config.local.models_dir))
 }
 
 /// Starts the download of `model` to `shelf`. Every download gets its HTTP

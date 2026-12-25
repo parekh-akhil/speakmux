@@ -36,6 +36,15 @@ jobs:
       - run: cargo fmt --all --check
       # The speech library that `--all-features` links, with its checksum.
       - run: cargo --locked xtask local-engine
+      # Its build script unpacks the library into a folder of `target`. The
+      # restored cache holds that folder without its files, and a record that
+      # the script has run, so neither may stay.
+      - name: Unpack the speech library again
+        shell: bash
+        run: |
+          rm -rf target/sherpa-onnx-prebuilt
+          cargo clean --locked -p sherpa-onnx-sys
+          cargo clean --locked --release -p sherpa-onnx-sys
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
@@ -101,6 +110,15 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo --locked xtask local-engine
+      # Its build script unpacks the library into a folder of `target`. The
+      # restored cache holds that folder without its files, and a record that
+      # the script has run, so neither may stay.
+      - name: Unpack the speech library again
+        shell: bash
+        run: |
+          rm -rf target/sherpa-onnx-prebuilt
+          cargo clean --locked -p sherpa-onnx-sys
+          cargo clean --locked --release -p sherpa-onnx-sys
       # As a release is built, with the speech library in it. The build
       # without it is tested in rust-checks.
       - run: cargo build --workspace --release --locked --features speakmux/local-speech

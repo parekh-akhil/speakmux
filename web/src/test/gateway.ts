@@ -398,26 +398,24 @@ function make(change: Record<string, unknown>) {
   const route = admin.routes.find((found) => found.name === change.route);
   switch (change.op) {
     case 'add_service': {
-      const key = change.key as Record<string, unknown>;
-      const secret = key.new_secret as { name: string } | undefined;
-      const name = secret?.name ?? (key.env as string);
+      const key = change.key as Record<string, unknown> | null;
+      const secret = key?.new_secret as { name: string } | undefined;
+      const name = secret?.name ?? (key?.env as string);
       admin.services.push({
         name: change.name as string,
         kind: change.kind as string,
         display_name: (change.display_name as string | null) ?? (change.name as string),
         base_url: (change.base_url as string | null) ?? null,
-        keys: [
-          {
-            key: `${secret ? 'secret' : 'env'}:${name}`,
-            name,
-            source: secret ? 'secret' : 'env',
-            on: true,
-            set: true,
-            last_four: null,
-            added_at: 1_766_160_000,
-            test: null,
-          },
-        ],
+        keys: (key === null ? [] : [key]).map(() => ({
+          key: `${secret ? 'secret' : 'env'}:${name}`,
+          name,
+          source: secret ? 'secret' : 'env',
+          on: true,
+          set: true,
+          last_four: null,
+          added_at: 1_766_160_000,
+          test: null,
+        })),
         proxy: null,
         passthrough: 'off',
         strategy: 'ordered',
@@ -648,6 +646,7 @@ const handlers = [
         kind: 'deepgram',
         name: 'Deepgram',
         needs_base_url: false,
+        needs_key: true,
         stt: true,
         tts: true,
         models: [
@@ -660,6 +659,7 @@ const handlers = [
         kind: 'gemini',
         name: 'Gemini API',
         needs_base_url: false,
+        needs_key: true,
         stt: true,
         tts: true,
         models: [
@@ -672,6 +672,7 @@ const handlers = [
         kind: 'groq',
         name: 'Groq',
         needs_base_url: false,
+        needs_key: true,
         stt: true,
         tts: true,
         models: [
@@ -682,9 +683,20 @@ const handlers = [
         lists_per_key: true,
       },
       {
+        kind: 'local',
+        name: 'This computer',
+        needs_base_url: false,
+        needs_key: false,
+        stt: true,
+        tts: false,
+        models: [{ id: 'whisper-turbo', side: 'stt' }],
+        lists_per_key: true,
+      },
+      {
         kind: 'openai_compatible',
         name: 'An OpenAI-compatible server',
         needs_base_url: true,
+        needs_key: true,
         stt: true,
         tts: true,
         models: [],

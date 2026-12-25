@@ -55,7 +55,7 @@ pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use files::{BACKUPS, Backup, ConfigFiles, Current, FilesError, KEPT_BACKUPS, version};
 pub use language::{LanguageConfig, Script};
 pub use load::{load, model_positions, provider_positions, target_positions};
-pub use local::LocalConfig;
+pub use local::{LOCAL_KIND, LocalConfig};
 pub use names::{
     HIDDEN_NAME, HIDDEN_VOICE, MAX_DISPLAY_NAME_LENGTH, MAX_MODEL_LENGTH, MAX_NAME_LENGTH,
     MAX_SHOWN_NAME_LENGTH, MAX_VOICE_LENGTH, is_entry_name, is_shown_model, is_shown_name,

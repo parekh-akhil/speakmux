@@ -13,21 +13,25 @@ workspace = true
 [features]
 # Links the speech library, sherpa-onnx. `cargo xtask local-engine` fetches it
 # first. Without the feature the crate says that it has no engine.
-engine = ["dep:serde_json", "dep:sherpa-onnx"]
+engine = ["dep:sherpa-onnx"]
+# What stands in for a model in the tests of other crates.
+testkit = []
 
 [dependencies]
+serde = { workspace = true }
+speakmux-core = { path = "../speakmux-core" }
+symphonia.workspace = true
 bytes.workspace = true
 bzip2.workspace = true
 fs4.workspace = true
 reqwest.workspace = true
-serde_json = { workspace = true, optional = true }
+serde_json.workspace = true
 sha2.workspace = true
 sherpa-onnx = { workspace = true, optional = true }
 tar.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 
 [dev-dependencies]
-speakmux-core = { path = "../speakmux-core" }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "test-util"] }

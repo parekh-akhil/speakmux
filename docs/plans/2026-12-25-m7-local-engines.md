@@ -255,6 +255,25 @@ Part 2:
   minute for the largest, on the computer of the measurements above.
 - While a command downloads because no gateway runs, none can be started with the same settings.
 
+Part 3:
+
+- **A long recording is cut at its quietest moment, without Silero's detector.** Between 15 and 30 seconds
+  (20 and 40 for Omnilingual) the quietest fifth of a second is the cut, and a piece without any sound is
+  left out. A recording of 56 seconds in three languages was cut between sentences. That saves a second model
+  and its download.
+- Reading the recording happens in the process that runs the model too, so a damaged file can harm no more
+  than its own request.
+- A request that its route no longer waits for ends the process of its model, because the library cannot be
+  stopped in the middle. The next request opens the model again.
+- `threads = 0` means half of the cores and four at most, so that the documented default is the same on every
+  computer.
+- **A model that is not there is refused with what to do,** and does not count as a failure of the target, so
+  a route uses it as soon as it was downloaded.
+- Whisper turbo's list of languages leaves out Gujarati, and Whisper base lists English only, so a request
+  that names another language goes on to the next target. Omnilingual lists none.
+- A request with a `prompt` or for timings is refused, as other adapters do with what they cannot do.
+- The Services page adds "This computer" with no key already in this part. The downloads come with Part 5.
+
 ## Pages
 
 | What | Where |

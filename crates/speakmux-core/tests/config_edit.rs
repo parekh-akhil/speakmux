@@ -115,7 +115,7 @@ fn a_new_service_comes_after_the_last_one() {
         kind: "groq".into(),
         base_url: None,
         display_name: Some("Groq, second account".into()),
-        key: key("secret:GROQ_2"),
+        key: Some(key("secret:GROQ_2")),
     }]);
     let service = text.find("[providers.groq_2]").unwrap();
     let other = text.find("[providers.other]").unwrap();
@@ -129,6 +129,21 @@ fn a_new_service_comes_after_the_last_one() {
 }
 
 #[test]
+fn the_models_of_this_computer_are_added_without_a_key() {
+    let text = edited(&[Change::AddService {
+        name: "local".into(),
+        kind: "local".into(),
+        base_url: None,
+        display_name: None,
+        key: None,
+    }]);
+    assert!(
+        text.contains("[providers.local]\nkind = \"local\"\n\n"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_service_is_added_to_a_file_without_any() {
     let text = apply(
         "[server]\nlisten = \"127.0.0.1:8080\"\n",
@@ -137,7 +152,7 @@ fn a_service_is_added_to_a_file_without_any() {
             kind: "groq".into(),
             base_url: None,
             display_name: None,
-            key: key("env:GROQ_KEY"),
+            key: Some(key("env:GROQ_KEY")),
         }],
     )
     .unwrap();
@@ -157,7 +172,7 @@ fn a_service_that_exists_is_not_added_again_and_one_is_removed() {
             kind: "groq".into(),
             base_url: None,
             display_name: None,
-            key: key("env:X"),
+            key: Some(key("env:X")),
         }],
     );
     assert_eq!(

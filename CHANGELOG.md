@@ -14,15 +14,22 @@ restart.
 
 ### Added
 
+- Speech to text on this computer, with no key and no network: the provider `local`, with Whisper
+  large-v3-turbo and base and Meta's Omnilingual 1B and 300M. It needs a program built with
+  `local-speech` and a model that `speakmux model get` downloaded. Each model runs in a process of its own,
+  one request at a time, and is let go after ten minutes: `threads` and `keep_loaded_minutes` of `[local]`
+  change that. A recording of up to two hours in WAV, MP3, FLAC or Ogg Vorbis is cut at quiet moments.
+  `speakmux provider add local` adds it, and so does the Services page. `GET /admin/api/kinds` says as
+  `needs_key` whether a kind needs a key, and `add_service` needs none for this one. See
+  `docs/providers/local.md`.
 - `speakmux model list`, `get` and `remove`: five speech models for this computer, for English, Hindi,
   Gujarati and about 100 other languages. A model is downloaded only after a yes to its licence, goes on
-  where it stopped, and is compared with the SHA-256 speakmux knows. No provider uses the models yet. The
+  where it stopped, and is compared with the SHA-256 speakmux knows. The
   setting `models_dir` of the new `[local]` names their folder. The admin API has `GET
   /admin/api/local-models`, `POST /admin/api/local-models/{name}/download` and `DELETE
   /admin/api/local-models/{name}`. See `docs/commands.md`.
 - The feature `local-speech`, which links the speech library sherpa-onnx into the program, and
-  `cargo xtask local-engine`, which fetches the library and compares its checksum. No provider uses it
-  yet. `speakmux --version` says whether a build has it. On Windows the program now needs no Visual C++
+  `cargo xtask local-engine`, which fetches the library and compares its checksum. `speakmux --version` says whether a build has it. On Windows the program now needs no Visual C++
   runtime.
 - Decision record 0016: speech models on this computer. It is accepted.
 - A live transcription goes on when a provider's session breaks or gets close to its limit (10 minutes
