@@ -19,6 +19,17 @@ use super::{Config, ConfigErrorKind, ProviderEntry, SecretRef};
 /// name.
 pub const DIRECT: &str = "direct";
 
+/// The variables that name a proxy of the environment, which calls go
+/// through by [`ProxyRoute::Environment`].
+pub const PROXY_VARIABLES: [&str; 6] = [
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+];
+
 /// The most bytes the `username` of a proxy may have, as UTF-8: what the
 /// user names of SOCKS5 (RFC 1929) have room for.
 pub const MAX_USERNAME_LENGTH: usize = 255;
@@ -107,7 +118,9 @@ impl ProxyChoice {
         }
     }
 
-    fn route(&self) -> ProxyRoute<'_> {
+    /// The way a call leaves by this choice.
+    #[must_use]
+    pub fn route(&self) -> ProxyRoute<'_> {
         match self {
             Self::Direct => ProxyRoute::Direct,
             Self::Named(name) => ProxyRoute::Named(name),

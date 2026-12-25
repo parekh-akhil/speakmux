@@ -4,7 +4,8 @@
  * can be added in three steps, its keys tested, added, turned off and on,
  * its models chosen and its name changed; each change is saved to the file
  * and used by the next request, with Undo. A test of a key shows the models
- * the key may use.
+ * the key may use. Below them are the outbound proxies the services are
+ * called through.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import {
   type Service,
   type ServiceKey,
   kindsQuery,
+  proxiesQuery,
   servicesQuery,
   useSignedIn,
 } from '../../api/admin';
@@ -45,6 +47,7 @@ import { Refused, type Settings, SettingsOutcome, useSettings } from '../setting
 import { LoadState } from '../shared/LoadState';
 import { type Offer, listedFor, offerOf } from '../shared/keyModels';
 import { AddService } from './AddService';
+import { ProxiesPanel, ServiceProxy, wayOf } from './Proxies';
 
 /** The lines a settings file adds for a first service. */
 const FIRST_SERVICE = ['[providers.groq]', 'credentials = ["env:GROQ_API_KEY"]'].join('\n');
@@ -55,8 +58,10 @@ export function ServicesPage() {
   const signedIn = useSignedIn();
   const services = useQuery({ ...servicesQuery, enabled: signedIn });
   const kinds = useQuery({ ...kindsQuery, enabled: signedIn && services.isSuccess });
+  const proxies = useQuery({ ...proxiesQuery, enabled: signedIn && services.isSuccess });
   const settings = useSettings();
   const [adding, setAdding] = useState(false);
+  const names = proxies.data?.proxies.map((proxy) => proxy.name) ?? [];
   return (
     <>
       <PageHeader
@@ -108,6 +113,7 @@ export function ServicesPage() {
                   <ServiceCard
                     service={service}
                     kind={kinds.data?.find((kind) => kind.kind === service.kind)}
+                    proxies={names}
                     settings={settings}
                   />
                 </li>
@@ -116,9 +122,11 @@ export function ServicesPage() {
           )
         }
       </LoadState>
+      {proxies.data ? <ProxiesPanel proxies={proxies.data} settings={settings} /> : null}
       {adding ? (
         <AddService
           taken={services.data?.map((service) => service.name) ?? []}
+          proxies={names}
           settings={settings}
           onClose={() => setAdding(false)}
         />
@@ -127,22 +135,28 @@ export function ServicesPage() {
   );
 }
 
+type CardDialog = 'rename' | 'key' | 'remove' | 'models' | 'proxy';
+
 function ServiceCard({
   service,
   kind,
+  proxies,
   settings,
 }: {
   service: Service;
   kind: Kind | undefined;
+  /** The names of the proxies it may be called through. */
+  proxies: string[];
   settings: Settings;
 }) {
+  const { t } = useLingui();
   const shown = service.display_name ?? serviceName(service.name);
   const listens = service.models.filter((model) => model.side === 'stt');
   const speaks = service.models.filter((model) => model.side === 'tts');
   const headingId = `service-${service.name}`;
   const on = service.keys.filter((key) => key.on);
-  const [dialog, setDialog] = useState<'rename' | 'key' | 'remove' | 'models' | null>(null);
-  const open = (which: 'rename' | 'key' | 'remove' | 'models') => {
+  const [dialog, setDialog] = useState<CardDialog | null>(null);
+  const open = (which: CardDialog) => {
     settings.dismiss();
     setDialog(which);
   };
@@ -164,6 +178,11 @@ function ServiceCard({
       {service.base_url ? (
         <p className="break-all text-sm text-text-2">
           <Trans>Address:</Trans> <code>{service.base_url}</code>
+        </p>
+      ) : null}
+      {service.proxy != null ? (
+        <p className="text-sm text-text-2">
+          <Trans>Called</Trans> <strong>{t(wayOf(service.proxy))}</strong>
         </p>
       ) : null}
       <div className="flex flex-col gap-2">
@@ -201,6 +220,11 @@ function ServiceCard({
               <Trans>Choose models</Trans>
             </Button>
           ) : null}
+          {proxies.length > 0 || service.proxy != null ? (
+            <Button variant="quiet" onPress={() => open('proxy')}>
+              <Trans>Choose a proxy</Trans>
+            </Button>
+          ) : null}
           <Button variant="quiet" onPress={() => open('rename')}>
             <Trans>Rename</Trans>
           </Button>
@@ -217,6 +241,14 @@ function ServiceCard({
       ) : null}
       {dialog === 'remove' ? (
         <Remove service={service} settings={settings} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'proxy' ? (
+        <ServiceProxy
+          service={service}
+          proxies={proxies}
+          settings={settings}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
       {dialog === 'models' && kind ? (
         <ChooseModels
@@ -266,6 +298,7 @@ function KeyRow({
         {!key.on ? <Badge tone="neutral">{t`Off`}</Badge> : null}
         {!key.set ? <Badge tone="warn">{t`Not set`}</Badge> : null}
         {key.test ? <TestResult tested={key.test} withTime /> : null}
+        {key.proxy != null ? <Badge tone="info">{t(wayOf(key.proxy))}</Badge> : null}
       </div>
       {key.test?.result === 'works' ? <KeyModelList models={key.models ?? null} /> : null}
       {key.reads_billing === false ? (
@@ -394,7 +427,12 @@ function AddKey({
         <KeyTest
           toTest={
             complete
-              ? { kind: service.kind, base_url: service.base_url ?? null, key: keyBody(draft) }
+              ? {
+                  kind: service.kind,
+                  base_url: service.base_url ?? null,
+                  key: keyBody(draft),
+                  proxy: service.proxy ?? null,
+                }
               : null
           }
         />

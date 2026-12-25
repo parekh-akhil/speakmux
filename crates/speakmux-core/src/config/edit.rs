@@ -13,6 +13,9 @@ use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
 use super::SecretRef;
 use super::secret::ENV_PREFIX;
 
+#[path = "edit_proxies.rs"]
+mod proxies;
+
 #[path = "edit_voices.rs"]
 mod voices;
 
@@ -218,6 +221,61 @@ pub enum Change {
         /// On or off.
         on: bool,
     },
+    /// Adds the proxy `name`, `[proxies.NAME]`.
+    AddProxy {
+        /// Its name.
+        name: String,
+        /// Its address.
+        url: String,
+        /// The user name it asks for, as the file writes it: the name
+        /// itself, or `env:NAME` or `secret:NAME`.
+        username: Option<String>,
+        /// Where the password that goes with it is.
+        password: Option<SecretRef>,
+    },
+    /// Changes the address of a proxy.
+    ProxyAddress {
+        /// The proxy.
+        name: String,
+        /// Its new address.
+        url: String,
+    },
+    /// Sets or, with `None`, removes what a proxy asks for.
+    ProxySignIn {
+        /// The proxy.
+        name: String,
+        /// The user name, as [`AddProxy`](Self::AddProxy) takes it.
+        username: Option<String>,
+        /// Where the password that goes with it is.
+        password: Option<SecretRef>,
+    },
+    /// Removes a proxy. Refused while anything names it.
+    RemoveProxy {
+        /// The proxy.
+        name: String,
+    },
+    /// Sets or, with `None`, removes the `proxy` of `[network]`.
+    NetworkProxy {
+        /// The name of a proxy, or [`DIRECT`](super::DIRECT).
+        proxy: Option<String>,
+    },
+    /// Sets or, with `None`, removes the `proxy` of a service.
+    ServiceProxy {
+        /// The service.
+        service: String,
+        /// The name of a proxy, or [`DIRECT`](super::DIRECT).
+        proxy: Option<String>,
+    },
+    /// Sets or, with `None`, removes the proxy of one key of a service, in
+    /// its `key_proxies`.
+    KeyProxy {
+        /// The service.
+        service: String,
+        /// The key.
+        key: SecretRef,
+        /// The name of a proxy, or [`DIRECT`](super::DIRECT).
+        proxy: Option<String>,
+    },
     /// Sets or, with `None`, removes `inr_per_usd` of `[usage]`, in
     /// hundredths of a rupee: `9237` writes `92.37`.
     UsageRate {
@@ -297,6 +355,13 @@ impl Change {
             Self::RouteVoice { .. } => "route_voice",
             Self::RouteLanguage { .. } => "route_language",
             Self::Language { .. } => "language",
+            Self::AddProxy { .. } => "add_proxy",
+            Self::ProxyAddress { .. } => "proxy_address",
+            Self::ProxySignIn { .. } => "proxy_sign_in",
+            Self::RemoveProxy { .. } => "remove_proxy",
+            Self::NetworkProxy { .. } => "network_proxy",
+            Self::ServiceProxy { .. } => "service_proxy",
+            Self::KeyProxy { .. } => "key_proxy",
             Self::UsageRate { .. } => "usage_rate",
         }
     }
@@ -542,6 +607,28 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             voices::route_value(document, route, "default_language", language.as_deref())
         }
         Change::Language { switch, on } => voices::language_switch(document, *switch, *on),
+        Change::AddProxy {
+            name,
+            url,
+            username,
+            password,
+        } => proxies::add_proxy(document, name, url, username.as_deref(), password.as_ref()),
+        Change::ProxyAddress { name, url } => proxies::proxy_address(document, name, url),
+        Change::ProxySignIn {
+            name,
+            username,
+            password,
+        } => proxies::proxy_sign_in(document, name, username.as_deref(), password.as_ref()),
+        Change::RemoveProxy { name } => proxies::remove_proxy(document, name),
+        Change::NetworkProxy { proxy } => proxies::network_proxy(document, proxy.as_deref()),
+        Change::ServiceProxy { service, proxy } => {
+            proxies::service_proxy(document, service, proxy.as_deref())
+        }
+        Change::KeyProxy {
+            service,
+            key,
+            proxy,
+        } => proxies::key_proxy(document, service, key, proxy.as_deref()),
         Change::UsageRate { hundredths } => voices::usage_rate(document, *hundredths),
     }
 }

@@ -36,12 +36,15 @@ export interface KeyDraft {
 /** A name a key may have: letters, digits and `_`, not starting with a digit. */
 const KEY_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** A first name for a key of `service`, such as `GROQ_KEY`, not one of `taken`. */
-export function suggestedName(service: string, taken: string[]): string {
+/**
+ * A first name for a key of `service`, such as `GROQ_KEY`, or for a secret
+ * that `what` ends the name of, not one of `taken`.
+ */
+export function suggestedName(service: string, taken: string[], what = 'KEY'): string {
   const base = `${service
     .toUpperCase()
     .replace(/[^A-Z0-9_]/g, '_')
-    .replace(/^(\d)/, '_$1')}_KEY`;
+    .replace(/^(\d)/, '_$1')}_${what}`;
   if (!taken.includes(base)) return base;
   let number = 2;
   while (taken.includes(`${base}_${number}`)) number += 1;
@@ -63,9 +66,12 @@ export function keyBody(draft: KeyDraft): KeyBody {
 export function KeyFields({
   draft,
   onChange,
+  isPassword = false,
 }: {
   draft: KeyDraft;
   onChange: (draft: KeyDraft) => void;
+  /** Whether it is the password of a proxy and not a key. */
+  isPassword?: boolean;
 }) {
   const { t } = useLingui();
   const [shown, setShown] = useState(false);
@@ -73,7 +79,7 @@ export function KeyFields({
   return (
     <div className="flex flex-col gap-4">
       <SegmentedControl
-        label={t`Where the key comes from`}
+        label={isPassword ? t`Where the password comes from` : t`Where the key comes from`}
         showLabel
         value={draft.source}
         onChange={(source) => onChange({ ...draft, source })}
@@ -85,7 +91,7 @@ export function KeyFields({
       {draft.source === 'paste' ? (
         <>
           <TextField
-            label={t`Key`}
+            label={isPassword ? t`Password` : t`Key`}
             type={shown ? 'text' : 'password'}
             autoComplete="off"
             spellCheck="false"
@@ -99,7 +105,15 @@ export function KeyFields({
             }
             trailing={
               <IconButton
-                label={shown ? t`Hide the key` : t`Show the key`}
+                label={
+                  isPassword
+                    ? shown
+                      ? t`Hide the password`
+                      : t`Show the password`
+                    : shown
+                      ? t`Hide the key`
+                      : t`Show the key`
+                }
                 onPress={() => setShown(!shown)}
                 className="size-9 border-transparent"
               >

@@ -149,6 +149,7 @@ async fn add(
         tts_models: Vec::new(),
         key,
         untested,
+        proxy: None,
     };
     let new: New = provider::asked(given, services)?;
     let gateway = Gateway::open(config).await?;
