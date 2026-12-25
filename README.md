@@ -199,7 +199,9 @@ What does not exist yet:
   has no voice for either.
 - Finding a language from words rather than from the script, and choosing a language for each
   sentence of a text. Hindi written in Latin letters is not found.
-- Pass-through of provider-native APIs.
+- Pass-through of provider-native APIs for the keys of single apps. A key of `[server.auth]` reaches a
+  provider's own API at `/passthrough/` once `passthrough` is on for the provider; no run against a real
+  provider is recorded yet.
 - Live transcription from Groq and from servers of the OpenAI format. An app can open one at
   `/v1/realtime` with Deepgram, Gemini, Gnani or OpenAI, and **Listen** has it under **Live**. Its live
   tests passed for the first three; OpenAI's have not run yet, and a run through the gateway is still to

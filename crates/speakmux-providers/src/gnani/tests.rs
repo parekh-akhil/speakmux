@@ -20,7 +20,9 @@ use speakmux_core::speech::{
 };
 use speakmux_core::testkit::{Recording, ReplayServer, SttCase, TtsCase, replay};
 
-use super::{Gnani, provider_at};
+use crate::pass_through_check::passes_through;
+
+use super::{Gnani, NATIVE, provider_at};
 
 /// The speech-to-text model of the tests.
 pub(super) const MODEL: &str = "prisma-v3.0";
@@ -377,4 +379,9 @@ fn cap_common_cost_estimate() {
         };
         assert!((cost.unwrap() - expected).abs() < 1e-12, "{}", model.id);
     }
+}
+
+#[tokio::test]
+async fn cap_common_passthrough() {
+    passes_through(NATIVE, "x-api-key-id", "zq-provider-key").await;
 }

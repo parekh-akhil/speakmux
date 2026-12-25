@@ -40,6 +40,15 @@
 //! INFO speakmux::request: request method=GET path=/v1/realtime status=101 latency_ms=61200 live=true first_ms=410 model="listen" attempts=1
 //! ```
 //!
+//! The line of a call to a provider's own API holds the `provider` entry it
+//! went to and the `endpoint`, with the parts an app chooses unfilled, or
+//! `(other)` for one that is no speech endpoint. When the call had no answer
+//! that could be passed on, `failure` says why, in fixed text of the gateway.
+//!
+//! ```text
+//! INFO speakmux::request: request method=POST path=/passthrough/{provider}/{*path} status=200 latency_ms=840 first_ms=790 provider="deepgram" endpoint="/v1/listen" model="-" attempts=0
+//! ```
+//!
 //! An attempt line follows for each attempt, in order: the target `tried`
 //! as `provider/model` (never with a key's number), the `code` of its
 //! outcome (`ok` for an answer), its `latency_ms`, and the HTTP status the
@@ -89,6 +98,7 @@ use crate::ending::Ending;
 use crate::error::Code;
 use crate::headers::{HIDDEN_MODEL, shown_model};
 use crate::models::ONE_MODEL;
+use crate::pass_through::Passed;
 use crate::usage::{self, Ended, Facts};
 
 /// The target of the request lines, by which a subscriber can choose them.
@@ -171,6 +181,8 @@ pub(crate) struct Line {
     /// Who heard the start of a live transcription that moved, in order.
     /// Their attempts are the first of `routing`.
     pub(crate) earlier: Vec<Earlier>,
+    /// What a call to a provider's own API was.
+    pub(crate) passed: Option<Passed>,
 }
 
 /// The part of a live transcription that a target heard before another one
@@ -213,6 +225,7 @@ pub(crate) async fn log_request(
         first_ms: None,
         cut_short: None,
         earlier: Vec::new(),
+        passed: extensions.remove::<Passed>(),
         status: StatusCode::OK,
     };
     let ending = extensions.remove::<Ending>();
@@ -263,6 +276,10 @@ impl Arrival {
             }
         }
         let entry = rows.into_iter().next_back();
+        let passed = line.passed.as_ref();
+        if let (Some(passed), Some(log)) = (passed, state.usage()) {
+            log.send_passed(passed.row(line, self.method, latency_ms, self.slot.take()));
+        }
         let routing = line.routing.as_ref();
         let shown = |name| {
             if state.shows(name) {
@@ -283,6 +300,9 @@ impl Arrival {
             first_ms = line.first_ms,
             cut_short = line.cut_short,
             code = line.live.then(|| line.code.map(Code::as_str)).flatten(),
+            provider = passed.map(|passed| passed.service.as_str()),
+            endpoint = passed.map(|passed| passed.endpoint),
+            failure = passed.and_then(|passed| passed.failure.as_deref()),
             model = routing.map_or("-", |routing| shown(&routing.model)),
             language = routing.and_then(|routing| routing.language.as_deref()),
             chain = routing.and_then(|routing| routing.chain.as_deref()).map(shown),

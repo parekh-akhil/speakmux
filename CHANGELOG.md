@@ -79,8 +79,13 @@ restart.
   chooses what every service is called through; a service or a key can have another way. `speakmux proxy
   add`, `list`, `use` and `remove` do the same, and `speakmux provider add --proxy` tests and adds a key
   through one. The admin API has `GET /admin/api/proxies` and seven new changes. See `docs/api.md`.
-- Decision record 0017: outbound proxies, and pass-through of a provider's own API. It is accepted;
-  pass-through is not built yet.
+- Pass-through: `/passthrough/{provider}/...` is a provider's own API with a gateway key in place of the
+  provider's. It is off until `passthrough` of a provider entry is `"speech"`, for its speech endpoints and
+  list of models, or `"all"`, and a key of `[server.auth]` may then use it. `check-config` shows it and warns
+  of what it opens. The log and a table of the usage log keep the calls without query, header or body. The
+  store's tables move to version 11 at the next start, and an older speakmux then refuses the file. New error
+  code: `passthrough_not_allowed`. See `docs/api.md`.
+- Decision record 0017: outbound proxies, and pass-through of a provider's own API.
 - Streamed speech: `stream_format` of `POST /v1/audio/speech` takes `audio` and `sse`, OpenAI's two
   forms. The answer starts at the first sound, a chain falls back until then, and speech that breaks
   off never looks complete. `X-Speakmux-Streamed` says how the audio comes. Deepgram,

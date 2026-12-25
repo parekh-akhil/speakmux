@@ -109,6 +109,41 @@ fn the_report_shows_the_proxies_and_no_user_name() {
     assert!(!report.contains("HTTPS_PROXY"), "{report}");
 }
 
+/// What pass-through reaches, where it is on, and a warning for what it lets
+/// an app do beyond speech.
+#[test]
+fn the_report_shows_pass_through_where_it_is_on() {
+    let entry = |name: &str, more: &str| {
+        format!("[providers.{name}]\ncredentials = [\"env:KEY_A\"]\n{more}\n")
+    };
+    let env = set(&["KEY_A"]);
+    let plain = [
+        entry("groq", ""),
+        entry("deepgram", "passthrough = \"off\""),
+    ];
+    let report = report_of(&plain.concat(), &env);
+    assert!(!report.contains("passthrough"), "{report}");
+    assert!(!report.contains("Warning"), "{report}");
+
+    let on = [
+        entry("groq", "passthrough = \"all\""),
+        entry("deepgram", "passthrough = \"speech\""),
+        entry("gemini", "passthrough = \"speech\""),
+        "[server.auth]\nenabled = false\n".to_owned(),
+    ];
+    let report = report_of(&on.concat(), &env);
+    assert_eq!(report.matches("passthrough = \"speech\"\n").count(), 2);
+    assert_eq!(report.matches("passthrough = \"all\"\n").count(), 1);
+    for warning in [
+        "\nWarning: provider `groq`: `passthrough = \"all\"` lets an app call every address",
+        "\nWarning: provider `gemini`: Gemini makes speech and text",
+        "\nWarning: authentication is off and pass-through is on: ",
+    ] {
+        assert!(report.contains(warning), "{warning}: {report}");
+    }
+    assert!(!report.contains("provider `deepgram`:"), "{report}");
+}
+
 /// With no proxy named, the report says which variables name one.
 #[test]
 fn the_report_names_the_environments_proxy_when_it_counts() {

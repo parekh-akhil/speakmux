@@ -5,9 +5,10 @@
 //! # Which requests are the page's
 //!
 //! A `GET` or `HEAD` request is the page's when its path is not `/health`
-//! and not under `/v1`, and it names a file of the page, is `/`, or comes
-//! from a browser that asks for HTML (`Accept: text/html`): a browser that
-//! opens `/speak` gets `index.html`, and the page shows the right screen.
+//! and not under `/v1` or `/passthrough`, and it names a file of the page, is
+//! `/`, or comes from a browser that asks for HTML (`Accept: text/html`): a
+//! browser that opens `/speak` gets `index.html`, and the page shows the right
+//! screen.
 //! Any other request goes on to the API as before, so an API client that
 //! mistypes a path still gets 404 `not_found` in the OpenAI shape. The page
 //! needs no gateway key: it holds no secret, and the API it calls asks for
@@ -83,6 +84,7 @@ pub fn is_page(request: &Request) -> bool {
     let api = path == HEALTH
         || path == "/v1"
         || path.starts_with("/v1/")
+        || crate::pass_through::is_pass_through(path)
         || crate::admin::is_admin_path(path);
     readable
         && !api

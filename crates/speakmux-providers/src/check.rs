@@ -11,8 +11,9 @@
 use std::collections::BTreeSet;
 
 use speakmux_core::config::{
-    ChainKind, Config, ConfigError, ConfigErrorKind, Position, ProviderEntry, ProxyRoute,
-    SecretSource, TargetRef, is_shown_model, load, provider_positions, target_positions,
+    ChainKind, Config, ConfigError, ConfigErrorKind, Passthrough, Position, ProviderEntry,
+    ProxyRoute, SecretSource, TargetRef, is_shown_model, load, provider_positions,
+    target_positions,
 };
 
 use crate::registry::{self, RegistryErrorKind, Sides};
@@ -283,6 +284,40 @@ fn unlisted(chain: &str, side: ChainKind, target: &TargetRef, config: &Config) -
             shown(model)
         ),
     })
+}
+
+/// What pass-through lets the apps of `config` do beyond speech, once for
+/// each entry that has it on. Each is valid, and may be what is wanted.
+#[must_use]
+pub fn pass_through_warnings(config: &Config) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for (name, entry) in &config.providers {
+        match entry.passthrough {
+            Passthrough::Off => {}
+            Passthrough::All => warnings.push(format!(
+                "provider `{name}`: `passthrough = \"all\"` lets an app call every address of the \
+                 provider with your key there, also those that read, change or delete what your \
+                 account holds. `\"speech\"` reaches its speech endpoints only."
+            )),
+            Passthrough::Speech if entry.kind == "gemini" => warnings.push(format!(
+                "provider `{name}`: Gemini makes speech and text at the same addresses, so with \
+                 pass-through an app can also chat with its models on your account."
+            )),
+            Passthrough::Speech => {}
+        }
+    }
+    let on = config
+        .providers
+        .values()
+        .any(|entry| entry.passthrough != Passthrough::Off);
+    if on && !config.server.auth.enabled {
+        warnings.push(
+            "authentication is off and pass-through is on: every program on this computer can use \
+             your provider accounts through it."
+                .to_owned(),
+        );
+    }
+    warnings
 }
 
 /// What the proxies of `config` let others read: a password sent to a proxy

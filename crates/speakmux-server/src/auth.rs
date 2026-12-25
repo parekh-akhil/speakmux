@@ -6,8 +6,10 @@
 //! other form, no key and a key that is neither one of `[server.auth]` nor
 //! an access key that is on ([`crate::access`]) get 401 with code
 //! `invalid_api_key` and `WWW-Authenticate: Bearer`. `/health` needs no
-//! key. The app whose key let a request through is kept for the usage log
-//! (`AppSlot`): the access key's number, or the name of the variable of
+//! key. A request for a provider's own API, under `/passthrough/`, may send
+//! the gateway key where that provider's library puts a key: after `Token`,
+//! or in `x-goog-api-key` or `X-API-Key-ID`. The app whose key let a request
+//! through is kept for the usage log (`AppSlot`): the access key's number, or the name of the variable of
 //! a key of `[server.auth]`.
 //!
 //! # Comparison in constant time
@@ -35,11 +37,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::extract::{Request, State};
-use axum::http::header;
+use axum::http::header::{self, HeaderMap, HeaderName};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use speakmux_core::config::{ConfigError, SecretRef, SecretSource};
 use speakmux_core::speech::Credential;
+use speakmux_providers::pass_through::KEY_HEADERS;
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 
 use crate::access::{AccessKeys, App};
@@ -47,6 +50,7 @@ use crate::admin::is_admin_path;
 use crate::app::HEALTH;
 use crate::body::unread;
 use crate::error::{ApiError, Code};
+use crate::pass_through::is_pass_through;
 use crate::web::is_page;
 
 /// The message of a request without a valid key.
@@ -55,6 +59,9 @@ const NO_VALID_KEY: &str =
 
 /// The scheme of the `Authorization` header, compared in any case.
 const SCHEME: &[u8] = b"Bearer";
+
+/// The scheme that Deepgram's own library sends a key with.
+const TOKEN: &[u8] = b"Token";
 
 /// The gateway keys, read from their variables at start, each with the
 /// name of its variable.
@@ -146,16 +153,55 @@ fn equal(key: &[u8], sent: &[u8]) -> Choice {
     same_length & fitted.as_slice().ct_eq(key)
 }
 
-/// The key of an `Authorization` header value written `Bearer <key>`: the
+/// The value of the header `name`, when the request has it once.
+fn one<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a [u8]> {
+    let mut values = headers.get_all(name).iter();
+    match (values.next(), values.next()) {
+        (Some(value), None) => Some(value.as_bytes()),
+        _ => None,
+    }
+}
+
+/// The gateway key of a request for a provider's own API: where the
+/// provider's own library puts a key, since the app gives it the gateway's.
+/// `Authorization` decides when there is one.
+fn own_header(headers: &HeaderMap) -> Option<&[u8]> {
+    if headers.contains_key(header::AUTHORIZATION) {
+        let value = one(headers, &header::AUTHORIZATION)?;
+        return after(SCHEME, value).or_else(|| after(TOKEN, value));
+    }
+    let names = KEY_HEADERS;
+    let mut named = names.iter().filter(|name| headers.contains_key(*name));
+    match (named.next(), named.next()) {
+        (Some(name), None) => one(headers, name).filter(|key| !key.is_empty()),
+        _ => None,
+    }
+}
+
+/// Whether `app` may call a provider's own API. A key of `[server.auth]` may,
+/// since only the owner can write one, and an access key when it is let.
+fn may_pass(door: &Door, app: &App) -> bool {
+    match app {
+        App::File(_) => true,
+        App::Key(id) => door.access.as_ref().is_some_and(|keys| keys.passes(*id)),
+    }
+}
+
+/// What [`require_key`] puts on a request for a provider's own API whose key
+/// may make one.
+#[derive(Clone, Copy)]
+pub(crate) struct MayPass;
+
+/// The key of an `Authorization` header value written `<scheme> <key>`: the
 /// scheme in any case, one space, and a key that is not empty and does not
 /// start with more whitespace.
-fn bearer(value: &[u8]) -> Option<&[u8]> {
-    let (scheme, rest) = value.split_at_checked(SCHEME.len())?;
+fn after<'a>(wanted: &[u8], value: &'a [u8]) -> Option<&'a [u8]> {
+    let (scheme, rest) = value.split_at_checked(wanted.len())?;
     let key = rest.strip_prefix(b" ")?;
     let starts_well = key
         .first()
         .is_some_and(|first| !first.is_ascii_whitespace());
-    (scheme.eq_ignore_ascii_case(SCHEME) && starts_well).then_some(key)
+    (scheme.eq_ignore_ascii_case(wanted) && starts_well).then_some(key)
 }
 
 /// What [`require_key`] needs: the keys of `[server.auth]`, the access
@@ -198,10 +244,11 @@ pub(crate) async fn require_key(
     if request.uri().path() == HEALTH || is_page(&request) || is_admin_path(request.uri().path()) {
         return next.run(request).await;
     }
-    let mut values = request.headers().get_all(header::AUTHORIZATION).iter();
-    let sent = match (values.next(), values.next()) {
-        (Some(value), None) => bearer(value.as_bytes()),
-        _ => None,
+    let passing = is_pass_through(request.uri().path());
+    let sent = if passing {
+        own_header(request.headers())
+    } else {
+        one(request.headers(), &header::AUTHORIZATION).and_then(|value| after(SCHEME, value))
     };
     let app = sent.and_then(|sent| {
         // Both are asked, so that the time does not say which kind of key
@@ -213,6 +260,10 @@ pub(crate) async fn require_key(
     if let Some(app) = app {
         if let (App::Key(id), Some(keys)) = (&app, &door.access) {
             keys.used(*id, crate::models::unix_now());
+        }
+        let mut request = request;
+        if passing && may_pass(&door, &app) {
+            request.extensions_mut().insert(MayPass);
         }
         if let Some(slot) = request.extensions().get::<AppSlot>() {
             slot.set(app);
@@ -259,8 +310,8 @@ mod tests {
 
     #[test]
     fn the_bearer_scheme_is_read_in_any_case_with_one_space() {
-        assert_eq!(bearer(b"Bearer zq-key"), Some(&b"zq-key"[..]));
-        assert_eq!(bearer(b"bEARER zq-key"), Some(&b"zq-key"[..]));
+        assert_eq!(after(SCHEME, b"Bearer zq-key"), Some(&b"zq-key"[..]));
+        assert_eq!(after(SCHEME, b"bEARER zq-key"), Some(&b"zq-key"[..]));
         for refused in [
             &b"Bearer  zq-key"[..],
             b"Bearer",
@@ -270,7 +321,36 @@ mod tests {
             b"Bearer \tzq-key",
             b"zq-key",
         ] {
-            assert_eq!(bearer(refused), None, "{refused:?}");
+            assert_eq!(after(SCHEME, refused), None, "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn a_providers_library_may_send_the_key_in_its_own_header() {
+        let key = |pairs: &[(&'static str, &'static str)]| {
+            let mut headers = HeaderMap::new();
+            for (name, value) in pairs {
+                headers.append(*name, header::HeaderValue::from_static(value));
+            }
+            own_header(&headers).map(<[u8]>::to_vec)
+        };
+        let found = Some(b"zq-key".to_vec());
+        assert_eq!(key(&[("authorization", "Bearer zq-key")]), found);
+        assert_eq!(key(&[("authorization", "token zq-key")]), found);
+        assert_eq!(key(&[("x-goog-api-key", "zq-key")]), found);
+        assert_eq!(key(&[("x-api-key-id", "zq-key")]), found);
+        let both = [("authorization", "Bearer zq-key"), ("x-goog-api-key", "x")];
+        assert_eq!(key(&both), found, "`Authorization` decides");
+        let refused: [&[(&'static str, &'static str)]; 6] = [
+            &[],
+            &[("x-goog-api-key", "")],
+            &[("authorization", "Basic a"), ("x-goog-api-key", "zq-key")],
+            &[("x-goog-api-key", "zq-key"), ("x-goog-api-key", "b")],
+            &[("x-goog-api-key", "zq-key"), ("x-api-key-id", "zq-key")],
+            &[("x-other", "zq-key")],
+        ];
+        for pairs in refused {
+            assert_eq!(key(pairs), None, "{pairs:?}");
         }
     }
 

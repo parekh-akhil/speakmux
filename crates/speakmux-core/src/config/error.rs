@@ -165,6 +165,8 @@ kinds! {
     /// A `username` of a proxy that is empty, too long, or holds a `:` or a
     /// control character.
     InvalidUsername => "invalid_username",
+    /// A `passthrough` of a provider that is not `off`, `speech` or `all`.
+    UnknownPassthrough => "unknown_passthrough",
 }
 
 /// One problem with a configuration.

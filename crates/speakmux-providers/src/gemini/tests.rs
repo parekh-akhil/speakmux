@@ -24,7 +24,9 @@ use speakmux_core::speech::{
 };
 use speakmux_core::testkit::{Recording, ReplayServer, SttCase, TtsCase, replay};
 
-use super::{Gemini, provider_at};
+use crate::pass_through_check::passes_through;
+
+use super::{Gemini, NATIVE, provider_at};
 
 /// The speech-to-text model of the tests.
 pub(super) const MODEL: &str = "gemini-3.5-transcribe";
@@ -435,4 +437,9 @@ fn cap_common_cost_estimate() {
     };
     assert_eq!(rate(Date::constant(2026, 12, 31)), Some(9.0));
     assert_eq!(rate(Date::constant(2027, 1, 1)), Some(18.0));
+}
+
+#[tokio::test]
+async fn cap_common_passthrough() {
+    passes_through(NATIVE, "x-goog-api-key", "zq-provider-key").await;
 }

@@ -36,7 +36,8 @@ use speakmux_core::speech::{
 use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
-use crate::{deepgram, gemini, gnani, groq, openai};
+use crate::pass_through::Native;
+use crate::{deepgram, gemini, gnani, groq, openai, openai_compatible};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
@@ -108,6 +109,8 @@ struct Kind {
     /// reads. A test holds the two to each other.
     manifest: &'static str,
     builder: Builder,
+    /// What an app may call of its own API.
+    native: Native,
 }
 
 /// Every kind, in the order [`kinds`] lists them.
@@ -120,6 +123,7 @@ const TABLE: &[Kind] = &[
             |context| Ok(Built::both(deepgram::provider(context)?)),
             Some(|base_url, context| Ok(Built::both(deepgram::provider_at(base_url, context)))),
         ),
+        native: deepgram::NATIVE,
     },
     Kind {
         name: "gemini",
@@ -129,6 +133,7 @@ const TABLE: &[Kind] = &[
             |context| Ok(Built::both(gemini::provider(context)?)),
             Some(|base_url, context| Ok(Built::both(gemini::provider_at(base_url, context)))),
         ),
+        native: gemini::NATIVE,
     },
     Kind {
         name: "gnani",
@@ -138,12 +143,14 @@ const TABLE: &[Kind] = &[
             |context| Ok(Built::both(gnani::provider(context)?)),
             Some(|base_url, context| Ok(Built::both(gnani::provider_at(base_url, context)))),
         ),
+        native: gnani::NATIVE,
     },
     Kind {
         name: "groq",
         sides: Sides::BOTH,
         manifest: include_str!("groq/provider.toml"),
         builder: Builder::Fixed(|context| Ok(Built::both(groq::provider(context)?)), None),
+        native: groq::NATIVE,
     },
     // OpenAI's speech endpoint shuts down on 2027-01-06, so the kind serves
     // speech to text only; see the module.
@@ -155,6 +162,7 @@ const TABLE: &[Kind] = &[
             |context| Ok(Built::stt(openai::provider(context)?)),
             Some(|base_url, context| Ok(Built::stt(openai::provider_at(base_url, context)))),
         ),
+        native: openai::NATIVE,
     },
     // A server that speaks the OpenAI API may offer either side or both,
     // and which it does cannot be known without calling it. The kind is
@@ -170,6 +178,7 @@ const TABLE: &[Kind] = &[
                 base_url, context, options,
             )))
         }),
+        native: openai_compatible::NATIVE,
     },
 ];
 
@@ -213,6 +222,12 @@ pub fn sides(kind: &str) -> Option<Sides> {
 pub fn needs_base_url(kind: &str) -> Option<bool> {
     let found = TABLE.iter().find(|known| known.name == kind)?;
     Some(matches!(found.builder, Builder::AtBaseUrl(_)))
+}
+
+/// The API of `kind`, as an app reaches it at `/passthrough/`.
+fn native(kind: &str) -> Option<Native> {
+    let found = TABLE.iter().find(|known| known.name == kind)?;
+    Some(found.native)
 }
 
 /// One built provider: what it can do, each side behind the trait the

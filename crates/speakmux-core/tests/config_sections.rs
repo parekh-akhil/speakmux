@@ -141,6 +141,7 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::UnknownProxy => 36,
         ConfigErrorKind::UnknownCredential => 37,
         ConfigErrorKind::InvalidUsername => 38,
+        ConfigErrorKind::UnknownPassthrough => 39,
     }
 }
 
@@ -148,5 +149,5 @@ fn place(kind: ConfigErrorKind) -> usize {
 fn all_lists_every_kind_once() {
     let places: Vec<_> = ConfigErrorKind::ALL.into_iter().map(place).collect();
 
-    assert_eq!(places, (0..39).collect::<Vec<_>>());
+    assert_eq!(places, (0..40).collect::<Vec<_>>());
 }
