@@ -11,7 +11,9 @@ changing configuration, not code.
 > **Status: early development.** The gateway runs from source and routes requests to
 > [Groq](docs/providers/groq.md), [Deepgram](docs/providers/deepgram.md),
 > [Gemini](docs/providers/gemini.md), [Gnani](docs/providers/gnani.md) and
-> [OpenAI](docs/providers/openai.md). Groq, Deepgram, Gemini and Gnani have passed live tests
+> [OpenAI](docs/providers/openai.md) — or to models on your own computer: Whisper and
+> Omnilingual for speech-to-text and Supertonic for text-to-speech (English and Hindi), with
+> no key, no network and no cost. Groq, Deepgram, Gemini and Gnani have passed live tests
 > against the provider itself and a run through the gateway. OpenAI passed its live tests on
 > 2026-12-24. There is no release yet, and the configuration and the API may
 > still change. This repository is public from the first commit so the design and the work can be
@@ -19,8 +21,10 @@ changing configuration, not code.
 
 ## Quick start
 
-You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 or newer for the web page, and a key
-of one provider, such as [Groq](https://console.groq.com/keys). For speech with Groq,
+You need [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 22 or newer for the web page.
+For cloud speech you also need a key of one provider, such as
+[Groq](https://console.groq.com/keys); for local speech you need no key at all —
+`speakmux setup` offers to download a model for each side that has none. For speech with Groq,
 [accept the terms](docs/providers/groq.md#accept-the-model-terms-first) of the Orpheus model in Groq's
 console first.
 
