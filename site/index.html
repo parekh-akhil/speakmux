@@ -206,7 +206,7 @@ console.log(text.text);</code></pre>
       </div>
     </section>
 
-    <!-- The agent section. To take it out: this section, its link at the top, and llms.txt here and in build.mjs. -->
+    <!-- The agent section. The skill it speaks of is in skills/speakmux, and the docs show it too. -->
     <section class="band mint" id="agents">
       <div class="wrap">
         <div class="split">
@@ -239,19 +239,32 @@ console.log(text.text);</code></pre>
           <div><h3>Your keys stay yours</h3><p>You type them into speakmux, never into a chat.</p></div>
           <div><h3>It stays on your computer</h3><p>Nobody else can reach it unless you choose that.</p></div>
         </div>
-        <div class="ask-it">
-          <h3>Then just ask</h3>
-          <ul>
-            <li>“Write down this meeting.”</li>
-            <li>“Read this page to me.”</li>
-            <li>“Add voice to my app.”</li>
-          </ul>
-          <p>The speakmux skill teaches your agent all three:</p>
-          <div class="line">
-            <code>npx skills add parekh-akhil/speakmux --global</code>
-            <button class="button main copy-one" type="button" data-copy="npx skills add parekh-akhil/speakmux --global">Copy</button>
+        <div class="ask-it" id="skill">
+          <div>
+            <h3>Then just ask</h3>
+            <p>With the speakmux skill, your agent knows what to do when you say:</p>
+            <ul>
+              <li>“Write down this meeting.”</li>
+              <li>“Read this page to me.”</li>
+              <li>“Add voice to my app.”</li>
+            </ul>
           </div>
-          <p class="fine">Found by Claude Code, Codex, Gemini CLI and OpenCode in our tests. It is made in the open Agent Skills format, so others that read it should work too. <a href="https://github.com/parekh-akhil/speakmux/tree/main/skills/speakmux">Read the skill</a>.</p>
+          <article class="skill">
+            <h3>The speakmux skill</h3>
+            <p>A folder of plain instructions that your agent reads when it needs them. It covers:</p>
+            <ul>
+              <li><b>Recordings</b> written down as text</li>
+              <li><b>Text</b> read aloud, saved as a sound file</li>
+              <li><b>Your app</b> connected to speakmux</li>
+              <li><b>speakmux itself</b> installed, updated and fixed</li>
+            </ul>
+            <div class="line">
+              <code>npx skills add <span>parekh-akhil/speakmux</span> <span>--global</span></code>
+              <button class="button main copy-one" type="button" data-copy="npx skills add parekh-akhil/speakmux --global">Copy</button>
+            </div>
+            <p class="more"><a href="docs/skill.html">Read the skill</a> <a href="docs/agents.html">How to use it with your agent</a></p>
+          </article>
+          <p class="fine">Found by Claude Code, Codex, Gemini CLI and OpenCode in our tests. It is made in the open Agent Skills format, so others that read it should work too. The command needs Node.js.</p>
         </div>
       </div>
     </section>

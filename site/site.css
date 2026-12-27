@@ -178,12 +178,17 @@ code,pre{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
 .read blockquote{margin:6px 0 0;padding:18px 20px;border-radius:20px;background:light-dark(#fff,#123f3a);font-size:16px;overflow-wrap:anywhere}
 .read blockquote p+p{margin-top:12px}
 .mint .fine{margin-top:12px}
-.ask-it{margin-top:clamp(36px,5vw,60px);display:grid;gap:18px;justify-items:start}
+.ask-it{margin-top:clamp(40px,6vw,72px);display:grid;gap:28px 56px}
+@media(min-width:900px){.ask-it{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center}.ask-it>.fine{grid-column:1/-1}}
 .ask-it h3{font-size:clamp(24px,2.4vw,30px)}
-.ask-it p{color:var(--ink2);max-width:680px}
-.ask-it ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px}
-.ask-it li{background:var(--dark);color:#fff;border-radius:24px 24px 8px 24px;padding:14px 20px;font-size:18px;font-weight:550}
-.ask-it .line{margin-top:0;width:100%}
+.ask-it p{color:var(--ink2);max-width:680px;margin-top:12px}
+.ask-it ul{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px;justify-items:start}
+.ask-it>div li{background:var(--dark);color:#fff;border-radius:24px 24px 8px 24px;padding:14px 20px;font-size:18px;font-weight:550}
+.skill{background:light-dark(#fff,#123f3a);border-radius:32px;padding:clamp(24px,3vw,36px)}
+.skill li{position:relative;padding-left:26px}
+.skill li::before{content:"";position:absolute;left:0;top:.42em;width:12px;height:12px;border-radius:50%;background:light-dark(#0b6b6b,#a8f0d6)}
+.skill .line{margin-top:24px;max-width:none}
+.skill .more{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:20px}
 
 /* What travels along the route. */
 .ball{position:absolute;left:20px;top:0;width:18px;height:18px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 4px var(--panel);opacity:0;z-index:1}

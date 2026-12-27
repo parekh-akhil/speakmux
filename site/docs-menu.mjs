@@ -47,6 +47,19 @@ export const MENU = [
     ],
   },
   {
+    title: 'AI agents',
+    pages: [
+      { file: 'docs/agents.md', title: 'Your AI agent', about: 'Let it install speakmux, then just ask it' },
+      {
+        file: 'skills/speakmux/SKILL.md',
+        out: 'docs/skill.html',
+        title: 'The speakmux skill',
+        about: 'What your agent reads, word for word',
+        note: 'This is the skill itself, written for an AI agent. To use it, start with <a href="agents.html">Your AI agent</a>.',
+      },
+    ],
+  },
+  {
     title: 'Build with it',
     pages: [{ file: 'docs/api.md', title: 'API', about: 'Every endpoint, with examples, headers and errors' }],
   },

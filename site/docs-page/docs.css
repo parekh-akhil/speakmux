@@ -57,6 +57,7 @@ main code{font-size:.88em;background:var(--tint);border-radius:7px;padding:2px 6
 main h1 code,main h2 code,main h3 code{font-size:.86em;background:none;padding:0;letter-spacing:-.04em}
 main pre{position:relative;background:#1b1f2e;color:#e6e9f3;border-radius:18px;padding:18px 20px;font-size:14px;line-height:1.7;overflow-x:auto}
 main pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+main pre code.language-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .with-copy{position:relative}
 .with-copy .copy{position:absolute;right:6px;top:6px;margin:0;background:#39405a;opacity:0;transition:opacity .15s}
 .with-copy:hover .copy,.with-copy .copy:focus-visible{opacity:1}
@@ -91,3 +92,6 @@ main .scroll{overflow-x:auto}
 .groups li span{color:var(--ink2)}
 .groups ul{margin-top:14px}
 @media(min-width:640px){.groups li{grid-template-columns:210px minmax(0,1fr)}}
+
+/* Above a page that is not written for people. */
+.note{padding:14px 18px;border-radius:16px;background:light-dark(#c9f5e5,#0f4a43)}

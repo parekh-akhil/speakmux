@@ -48,7 +48,7 @@ const slugger = () => {
 const pages = MENU.flatMap((group) => group.pages.map((page) => ({ ...page, group: group.title })));
 for (const page of pages) {
   // docs/providers/groq.md becomes docs/providers/groq.html, and KNOWN_ISSUES.md docs/known-issues.html.
-  page.out = page.file.startsWith('docs/')
+  page.out ??= page.file.startsWith('docs/')
     ? page.file.replace(/\.md$/, '.html')
     : `docs/${page.file.toLowerCase().replaceAll('_', '-').replace(/\.md$/, '.html')}`;
 }
@@ -117,9 +117,14 @@ function read(page) {
     },
   });
   page.html = marked
-    .parse(readFileSync(path.join(ROOT, page.file), 'utf8').replace(/<!--[\s\S]*?-->/g, ''))
+    .parse(
+      readFileSync(path.join(ROOT, page.file), 'utf8')
+        .replace(/^---\n[\s\S]*?\n---\n/, '') // what a skill says about itself, for agents
+        .replace(/<!--[\s\S]*?-->/g, ''),
+    )
     .replaceAll('<table>', '<div class="scroll" tabindex="0"><table>')
     .replaceAll('</table>', '</table></div>');
+  if (page.note) page.html = page.html.replace('</h1>', `</h1>\n<p class="note">${page.note}</p>`);
   page.description = plain(page.html.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? page.about)
     .replace(/\s+/g, ' ')
     .slice(0, 300)
