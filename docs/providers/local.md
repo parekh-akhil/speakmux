@@ -32,8 +32,8 @@ for any provider. The
 settings of [`[local]`](../configuration.md#local) say where the models are, how many threads they use and how
 long one stays in memory.
 
-A program built from source has local speech only with `--features local-speech`; see
-[CONTRIBUTING](../../CONTRIBUTING.md). Without it a request is refused with `unsupported_capability`, and its
+The `lite` downloads have no local speech, and neither has a program built from source without
+`--features local-speech` ([install.md](../install.md#build-it-from-source)). In them a request is refused with `unsupported_capability`, and its
 route goes on.
 
 ## Speech to text

@@ -1,0 +1,49 @@
+name: Publish the image
+
+# When a maintainer publishes a release, the Docker image is made from its
+# archives and pushed to GitHub's registry.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.release.tag_name }}
+      - name: The Linux archives of the release, as they were checked
+        run: |
+          mkdir -p packaging/out
+          cd packaging/out
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS \
+            --pattern 'speakmux-linux-*.tar.gz'
+          sha256sum --check --ignore-missing SHA256SUMS
+      - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+      # The builder that comes with Docker makes images for one processor.
+      - run: docker buildx create --use
+      - run: |
+          version=${TAG#v}
+          tags=(--tag "$IMAGE:$version")
+          if [ "$PRERELEASE" = false ]; then
+            tags+=(--tag "$IMAGE:${version%.*}" --tag "$IMAGE:latest")
+          fi
+          packaging/docker/build.sh amd64,arm64 "${tags[@]}" \
+            --label "org.opencontainers.image.version=$version" --push
+      - run: |
+          docker run --rm "$IMAGE:${TAG#v}" --version

@@ -23,3 +23,10 @@ secrets.toml
 /web/*.tsbuildinfo
 /scripts/e2e/speakmux.db*
 __pycache__/
+
+# What packaging/ makes, and what it is given to make it.
+/packaging/out
+/packaging/licences-default
+/packaging/licences-lite
+/packaging/docker/amd64
+/packaging/docker/arm64

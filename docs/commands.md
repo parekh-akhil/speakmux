@@ -30,10 +30,9 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux help` | Lists the commands, or shows the help of one: `speakmux help stop` |
 
 
-From a copy of the repository, write `cargo run -p speakmux --` in place of `speakmux`, or install the
-program once with `cargo install --path crates/speakmux --locked`. Install it before you use `start` on
-Windows: a program that runs cannot be built again there, so a gateway started with `cargo run` stops the
-next build.
+[install.md](install.md) says how to get the program. From a copy of the repository, write
+`cargo run -p speakmux --` in place of `speakmux`. Install it before you use `start` on Windows: a program that
+runs cannot be built again there, so a gateway started with `cargo run` stops the next build.
 
 ## Which settings file
 
@@ -200,8 +199,8 @@ A megabyte is a million bytes here. **Services** on the web page has the same li
   names another one, for example on a larger disk.
 - They come from the release pages of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases), the
   library that runs them. speakmux knows the size and the SHA-256 of each file and keeps no other.
-- A program built from source has local speech only with `--features local-speech`; see
-  [CONTRIBUTING](../CONTRIBUTING.md). Without it `list` works and `get` says so.
+- The `lite` downloads have no local speech, and neither has a program built from source without
+  `--features local-speech` ([install.md](install.md#build-it-from-source)). In them `list` works and `get` says so.
 
 ## `speakmux key`
 
@@ -290,7 +289,7 @@ There is a file for each day, by the date in UTC, in the folder `logs` next to t
 speakmux is running at http://127.0.0.1:8080
   Base URL   http://127.0.0.1:8080/v1
   Web page   http://127.0.0.1:8080/
-  Running    for 2 h 5 min in the background, version 0.0.0, process 11589
+  Running    for 2 h 5 min in the background, version 0.1.0, process 11589
   Providers  deepgram, groq
   Routes     2
   Settings   /home/you/.speakmux/config.toml

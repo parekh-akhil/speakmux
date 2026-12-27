@@ -20,7 +20,7 @@ HTTP/1.1, without TLS.
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
 checkout of the repository, and expect a gateway with the configuration of the
-[terminal example](../README.md#in-a-terminal-or-without-installing) and its key in `SPEAKMUX_GATEWAY_KEY`.
+[terminal example](../README.md#without-the-setup) and its key in `SPEAKMUX_GATEWAY_KEY`.
 
 ## Authentication
 

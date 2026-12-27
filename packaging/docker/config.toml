@@ -1,0 +1,13 @@
+# The settings of speakmux in a container. The web page and commands such as
+# `docker exec -it speakmux speakmux provider add` change this file, and so may
+# you: `docker restart speakmux` uses what you changed.
+# Every setting: https://github.com/parekh-akhil/speakmux/blob/main/docs/configuration.md
+
+# Inside a container the gateway listens on every address, and the port you
+# publish says who reaches it. `-p 127.0.0.1:8080:8080` is this computer only.
+[server]
+listen = "0.0.0.0:8080"
+
+# To the gateway, a browser outside the container is on another computer.
+[admin]
+allow_remote = true

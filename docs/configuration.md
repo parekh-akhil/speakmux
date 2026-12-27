@@ -7,10 +7,10 @@ where it listens, the keys a client must send, and whether long text is split.
 Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux check-config` checks
 it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the home folder
 of speakmux without it: `.speakmux` in your own folder ([which settings
-file](commands.md#which-settings-file)). The file is read once, when the command starts: after a change, start the
-gateway again.
+file](commands.md#which-settings-file)). After a change by hand, run `speakmux restart`, or choose
+**Health check** on the web page and reload the file.
 
-The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
+The [README](../README.md#without-the-setup) has a small file to begin with. What a client may send to
 the gateway is described in [api.md](api.md). How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
 rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (routing) and
 [0006](adr/0006-http-server-and-public-api.md) (the server).
@@ -85,8 +85,7 @@ The kinds, and where each sends its requests:
 The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
 suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
-passed its live tests against Gnani on 2026-12-21; the answers of that run are not in the test suite
-yet.
+passed its live tests against Gnani, last on 2026-12-24.
 OpenAI's live tests passed on 2026-12-24, and the test suite replays the answers recorded then.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the

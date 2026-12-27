@@ -105,6 +105,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/v1': gateway,
+      '/admin/api': { target: gateway, ws: true },
       '/health': gateway,
     },
   },
