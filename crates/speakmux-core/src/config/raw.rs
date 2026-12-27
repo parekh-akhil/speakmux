@@ -72,6 +72,7 @@ pub(super) struct RawConfig {
     pub billing: RawBilling,
     pub proxies: BTreeMap<Spanned<String>, Spanned<RawProxy>>,
     pub network: RawNetwork,
+    pub metrics: RawMetrics,
 }
 
 /// `[providers.<name>]`.
@@ -297,6 +298,26 @@ pub(super) struct RawProxy {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawNetwork {
+    pub proxy: Option<Spanned<String>>,
+}
+
+/// `[metrics]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawMetrics {
+    pub enabled: Option<bool>,
+    pub key: Option<Spanned<String>>,
+    pub otlp: Option<Spanned<RawOtlp>>,
+}
+
+/// `[metrics.otlp]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawOtlp {
+    pub endpoint: Option<Spanned<String>>,
+    pub headers: BTreeMap<Spanned<String>, Spanned<String>>,
+    pub interval_seconds: Option<Spanned<Whole>>,
+    pub temporality: Option<Spanned<String>>,
     pub proxy: Option<Spanned<String>>,
 }
 

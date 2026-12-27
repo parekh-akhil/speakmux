@@ -2,7 +2,7 @@
 //! chains, the routing sections, `[voices]` and `[language]`, and the
 //! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`, `[streaming]`,
 //! `[admin]`, `[store]`, `[usage]`, `[local]`, `[prices]` and `[billing]`), and the
-//! outbound proxies (`[proxies.<name>]` and `[network]`).
+//! outbound proxies (`[proxies.<name>]` and `[network]`) and `[metrics]`.
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
@@ -30,6 +30,7 @@ mod language;
 mod language_check;
 mod load;
 mod local;
+mod metrics;
 mod names;
 mod prices;
 mod providers;
@@ -56,6 +57,9 @@ pub use files::{BACKUPS, Backup, ConfigFiles, Current, FilesError, KEPT_BACKUPS,
 pub use language::{LanguageConfig, Script};
 pub use load::{load, model_positions, provider_positions, target_positions};
 pub use local::{LOCAL_KIND, LocalConfig};
+pub use metrics::{
+    MAX_INTERVAL_SECONDS, MIN_INTERVAL_SECONDS, MetricsConfig, OtlpConfig, Temporality,
+};
 pub use names::{
     HIDDEN_NAME, HIDDEN_VOICE, MAX_DISPLAY_NAME_LENGTH, MAX_MODEL_LENGTH, MAX_NAME_LENGTH,
     MAX_SHOWN_NAME_LENGTH, MAX_VOICE_LENGTH, is_entry_name, is_shown_model, is_shown_name,

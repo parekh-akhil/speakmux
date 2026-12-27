@@ -8,6 +8,16 @@ new second number may change settings or the API, and this file says how.
 
 ## [Unreleased]
 
+### Added
+
+- **Monitoring**, off until you turn it on with `speakmux metrics on`, on Health check or in `[metrics]`: requests,
+  errors, delays and estimated cost for your own tool. Prometheus reads them at `/metrics`, and the gateway can send
+  them to an OpenTelemetry collector. `docs/monitoring.md` comes with a Grafana dashboard and alerts.
+
+### Fixed
+
+- `check-config` prints the fields of `[billing.openai]`, which it left out.
+
 ## [0.1.0] - 2026-12-29
 
 The first release: a self-hosted gateway that puts speech-to-text and text-to-speech providers, and models on

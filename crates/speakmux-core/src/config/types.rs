@@ -13,7 +13,7 @@ use super::{
     RetryOverride, SecretRef, ServerConfig, StoreConfig, StreamingConfig, UsageConfig,
     VoicesConfig,
 };
-use super::{BillingConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig};
+use super::{BillingConfig, MetricsConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig};
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
 /// checks everything this type promises.
@@ -57,6 +57,8 @@ pub struct Config {
     pub proxies: BTreeMap<String, ProxyConfig>,
     /// `[network]`.
     pub network: NetworkConfig,
+    /// `[metrics]`.
+    pub metrics: MetricsConfig,
 }
 
 impl Config {

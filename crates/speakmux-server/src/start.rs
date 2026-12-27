@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 use std::sync::Arc;
 
+use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use speakmux_core::config::{
     Config, ConfigError, ConfigErrorKind, Position, SecretSource, ServerConfig, load,
 };
@@ -16,10 +17,12 @@ use speakmux_providers::registry::{self, direct_models, targets};
 use tokio::net::TcpListener;
 
 use crate::admin::{self, Admin};
-use crate::app::{AppState, Passing, Source};
+use crate::app::{AppState, Counted, Passing, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
 use crate::live::{LeftOut, ProviderHook, Reload};
+use crate::metrics::otlp::Target;
+use crate::metrics::{Door, Metrics};
 use crate::realtime::Places;
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
@@ -57,6 +60,17 @@ pub struct Checked {
     openai_reader: Option<OpenAiReader>,
     /// The provider's own API of each entry that has pass-through on.
     passing: Passing,
+    /// The resolved secrets of `[metrics]`, while it is on.
+    monitoring: Option<Monitoring>,
+    /// The metrics of the state this one comes after, on a reload.
+    metrics: Option<Metrics>,
+}
+
+/// The resolved secrets of `[metrics]`: the key that reading takes, and the
+/// headers of each sending.
+struct Monitoring {
+    keys: Option<GatewayKeys>,
+    headers: HeaderMap,
 }
 
 /// Checks the configuration `file`, with the secrets of `env`, in this
@@ -114,6 +128,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
             api_key_id: openai.api_key_id.clone(),
         }),
     };
+    let monitoring = monitoring(&config, env, name)?;
     Ok(Checked {
         config,
         text: text.to_owned(),
@@ -131,6 +146,8 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         no_keys: no_keys.into_iter().next(),
         openai_reader,
         passing,
+        monitoring,
+        metrics: None,
     })
 }
 
@@ -232,6 +249,7 @@ impl Checked {
             env: Some(reload.env),
             hook: reload.hook,
             usage: now.usage().cloned(),
+            metrics: now.metrics().map(|(metrics, _)| metrics.clone()),
             left_out: reload.left_out,
             sessions: now.sessions().clone(),
             ..self
@@ -286,6 +304,8 @@ impl Checked {
             no_keys,
             openai_reader,
             passing,
+            monitoring,
+            metrics,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
@@ -317,6 +337,25 @@ impl Checked {
             .map(|admin| {
                 usage.unwrap_or_else(|| UsageLog::start(admin.store(), config.usage.retention_days))
             });
+        let metrics = monitoring
+            .filter(|_| !left_out.usage)
+            .map(|monitoring| Counted {
+                numbers: metrics.unwrap_or_default(),
+                door: Door::new(monitoring.keys),
+                target: config.metrics.otlp.as_ref().and_then(|otlp| {
+                    Some(Target {
+                        // Loading the configuration made sure that the proxy
+                        // is there.
+                        http: clients.get(config.route_of_otlp(otlp))?.clone(),
+                        address: otlp.address(),
+                        headers: monitoring.headers,
+                        interval: otlp.interval(),
+                        temporality: otlp.temporality,
+                        sessions: sessions.clone(),
+                        usage: usage.clone(),
+                    })
+                }),
+            });
         let reload = env.map(|env| Reload {
             env,
             hook,
@@ -334,6 +373,7 @@ impl Checked {
             openai_reader,
             sessions,
             passing,
+            metrics,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }
@@ -364,6 +404,46 @@ fn gateway_keys(
     GatewayKeys::resolve(&auth.keys, env)
         .map(Some)
         .map_err(|errors| refused(file, errors))
+}
+
+/// The secrets of `[metrics]` while it is on. `file` names the configuration
+/// in messages, none of which holds a value.
+fn monitoring(
+    config: &Config,
+    env: &dyn SecretSource,
+    file: &str,
+) -> Result<Option<Monitoring>, ServeError> {
+    if !config.metrics.enabled {
+        return Ok(None);
+    }
+    let keys = config
+        .metrics
+        .key
+        .as_ref()
+        .map(|key| GatewayKeys::resolve(std::slice::from_ref(key), env))
+        .transpose()
+        .map_err(|errors| refused(file, errors))?;
+    let mut headers = HeaderMap::new();
+    for (name, value) in config.metrics.otlp.iter().flat_map(|otlp| &otlp.headers) {
+        let secret = value
+            .resolve(env)
+            .map_err(|error| refused(file, [error.message]))?;
+        let header = HeaderName::from_bytes(name.as_bytes())
+            .ok()
+            .zip(HeaderValue::from_str(secret.expose()).ok());
+        let Some((name, mut value)) = header else {
+            return Err(refused(
+                file,
+                [format!(
+                    "header `{name}` of `[metrics.otlp]`: the value of `{value}` cannot be sent \
+                     in a header"
+                )],
+            ));
+        };
+        value.set_sensitive(true);
+        headers.insert(name, value);
+    }
+    Ok(Some(Monitoring { keys, headers }))
 }
 
 /// The errors of the configuration, printed with their file and place,

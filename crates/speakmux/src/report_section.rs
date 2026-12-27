@@ -48,7 +48,8 @@ pub(super) fn section<C: Default>(
 }
 
 /// One section of a chain, or of the gateway's own settings. Each list holds
-/// every field of the section in the same order, by the name the file uses.
+/// the fields of the section in the same order, by the name the file uses. A
+/// field without a default is only in the lists that set it.
 pub(super) struct Section {
     title: &'static str,
     /// The values the chain runs with.
@@ -91,9 +92,14 @@ impl Section {
             Some(note) => lines.add(depth, &format!("{}  ({note})", self.title)),
             None => lines.add(depth, self.title),
         }
-        let fields = self.effective.iter().zip(&self.default).zip(&self.gateway);
-        for (((field, value), (_, default)), (_, gateway)) in fields {
-            let marks = marks(value, default, gateway, self.on_chain.contains(field));
+        for (field, value) in &self.effective {
+            let marks = match (of(&self.default, field), of(&self.gateway, field)) {
+                (Some(default), Some(gateway)) => {
+                    marks(value, default, gateway, self.on_chain.contains(field))
+                }
+                // A field without a default is listed only when it is set.
+                _ => Vec::new(),
+            };
             if marks.is_empty() {
                 lines.add(depth + 1, &format!("{field} = {value}"));
             } else {
@@ -102,6 +108,12 @@ impl Section {
             }
         }
     }
+}
+
+/// The value of `field` in `fields`, when they have it.
+fn of<'f>(fields: &'f [(&'static str, String)], field: &str) -> Option<&'f str> {
+    let found = fields.iter().find(|(name, _)| *name == field);
+    found.map(|(_, value)| value.as_str())
 }
 
 /// The marks of a field whose effective value is `value`: the default when

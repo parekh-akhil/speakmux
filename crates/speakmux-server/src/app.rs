@@ -18,13 +18,15 @@ use speakmux_core::routing::chain::{Chain, Direct, Providers};
 use speakmux_providers::pass_through::PassThrough;
 
 use crate::admin::{self, Admin};
-use crate::auth::{Door, GatewayKeys, require_key};
+use crate::auth::{self, GatewayKeys, require_key};
 use crate::body::{MAX_DRAIN_TIME, limit_length, read_whole, set_aside, unread};
 use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::host::{Gate, same_machine};
 use crate::live::{Live, Reload, Switched};
 use crate::log::log_request;
+use crate::metrics::otlp::Target;
+use crate::metrics::{self, Door, METRICS, Metrics};
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::pass_through::{PASS_THROUGH, pass_through};
 use crate::realtime::{Places, REALTIME, realtime};
@@ -71,6 +73,16 @@ struct Shared {
     sessions: Places,
     /// The provider's own API of each entry that has pass-through on.
     passing: Passing,
+    /// What `[metrics]` needs, while it is on.
+    metrics: Option<Counted>,
+}
+
+/// The metrics of a state: the numbers, who may read them, and where they are
+/// sent.
+pub(crate) struct Counted {
+    pub numbers: Metrics,
+    pub door: Door,
+    pub target: Option<Target>,
 }
 
 /// The provider's own API of each entry that has pass-through on, by name.
@@ -90,6 +102,7 @@ pub(crate) struct Source {
     pub openai_reader: Option<OpenAiReader>,
     pub sessions: Places,
     pub passing: Passing,
+    pub metrics: Option<Counted>,
 }
 
 impl AppState {
@@ -116,6 +129,7 @@ impl AppState {
             openai_reader,
             sessions,
             passing,
+            metrics,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -134,6 +148,7 @@ impl AppState {
             openai_reader,
             sessions,
             passing,
+            metrics,
         }))
     }
 
@@ -147,6 +162,27 @@ impl AppState {
     /// has pass-through on.
     pub(crate) fn passing(&self, entry: &str) -> Option<&Arc<PassThrough>> {
         self.0.passing.get(entry)
+    }
+
+    /// The numbers of the gateway and who may read them, while `[metrics]` is
+    /// on.
+    pub(crate) fn metrics(&self) -> Option<(&Metrics, &metrics::Door)> {
+        let counted = self.0.metrics.as_ref()?;
+        Some((&counted.numbers, &counted.door))
+    }
+
+    /// Sends the metrics from now on where this state says, or nowhere: for
+    /// the state that serves.
+    pub(crate) fn send_metrics(&self) {
+        if let Some(counted) = &self.0.metrics {
+            counted.numbers.send_to(counted.target.clone());
+        }
+    }
+
+    /// Whether `model`, what a request named, is a chain or a
+    /// `provider/model` of the configuration.
+    pub(crate) fn serves(&self, model: &str) -> bool {
+        self.chain(model).is_some() || self.direct(model).is_some()
     }
 
     /// Whether a request needs a gateway key.
@@ -288,8 +324,10 @@ impl std::fmt::Debug for AppState {
 /// Otherwise `state` serves every request.
 ///
 /// The usage log reads what providers billed with the providers of the
-/// state that serves now ([`billing`](crate::billing)).
+/// state that serves now ([`billing`](crate::billing)), and the metrics are
+/// sent where that state says, which takes a running Tokio runtime.
 pub fn app(state: AppState) -> Router {
+    state.send_metrics();
     let file = state.admin().and_then(|admin| admin.config_path().cloned());
     match (state.0.reload.clone(), file) {
         (Some(reload), Some(file)) => {
@@ -332,7 +370,8 @@ pub fn app(state: AppState) -> Router {
 /// computer as its host and must not be a browser's request from another
 /// site. A `GET` of a path outside `/v1` that the web page has, or that a
 /// browser opens, is answered by the page ([`web`](crate::web)) and needs no
-/// key.
+/// key. `GET /metrics` is there only while `[metrics]` is on, and has a check
+/// of its own ([`metrics`](crate::metrics)).
 ///
 /// The endpoints: `GET /health`, `POST /v1/audio/transcriptions`
 /// ([`stt`](crate::stt)), `POST /v1/audio/speech` ([`tts`](crate::tts)),
@@ -362,7 +401,7 @@ pub(crate) fn routes(state: AppState) -> Router {
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn_with_state(state.clone(), limit_length));
     if let Some(keys) = &state.0.keys {
-        let door = Door {
+        let door = auth::Door {
             keys: Arc::clone(keys),
             access: state.admin().map(|admin| admin.access_keys().clone()),
             drain_time: state.drain_time(),
@@ -373,6 +412,14 @@ pub(crate) fn routes(state: AppState) -> Router {
             drain_time: state.drain_time(),
         };
         router = router.layer(middleware::from_fn_with_state(gate, same_machine));
+    }
+    if state.metrics().is_some() {
+        // Outside the check of the gateway keys: who may read the metrics is a
+        // question of its own.
+        let own = get(metrics::endpoint::read)
+            .fallback(method_not_allowed)
+            .layer(middleware::from_fn_with_state(state.clone(), set_aside));
+        router = router.route(METRICS, own);
     }
     router
         .layer(middleware::map_response(headers::always))

@@ -94,7 +94,7 @@ fn the_report_shows_the_proxies_and_no_user_name() {
             "username (set, not shown)",
             "[network]",
             "proxy = \"abroad\"",
-            "[voices]",
+            "[metrics]",
         ]
     );
     for line in [
@@ -156,7 +156,7 @@ fn the_report_names_the_environments_proxy_when_it_counts() {
         assert!(!report.contains(SECRET), "{report}");
         block(&report, "[network]")
             .iter()
-            .take_while(|line| !line.starts_with("[voices"))
+            .take_while(|line| !line.starts_with("[metrics"))
             .map(|line| (*line).to_owned())
             .collect::<Vec<_>>()
     };

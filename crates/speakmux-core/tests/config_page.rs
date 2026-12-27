@@ -5,8 +5,8 @@
 
 use speakmux_core::config::{
     AdminConfig, AuthConfig, BillingConfig, ChunkingConfig, FallbackConfig, HealthConfig,
-    LanguageConfig, LatencyConfig, LocalConfig, RetryConfig, ServerConfig, StoreConfig,
-    StreamingConfig, UsageConfig, VoicesConfig,
+    LanguageConfig, LatencyConfig, LocalConfig, MetricsConfig, RetryConfig, ServerConfig,
+    StoreConfig, StreamingConfig, UsageConfig, VoicesConfig,
 };
 
 const PAGE: &str = include_str!("../../../docs/configuration.md");
@@ -65,6 +65,7 @@ fn the_page_lists_every_gateway_field_with_the_default_of_the_code() {
         ("`[usage]`", UsageConfig::default().fields()),
         ("`[local]`", LocalConfig::default().fields()),
         ("`[billing]`", BillingConfig::default().fields()),
+        ("`[metrics]`", MetricsConfig::default().fields()),
     ];
     for (title, fields) in sections {
         assert_eq!(documented(title), built(fields), "{title}");

@@ -266,6 +266,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The owner's own monitoring. */
+        get: operations["metrics_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/problems": {
         parameters: {
             query?: never;
@@ -975,6 +992,15 @@ export interface components {
             /** @description The service. */
             service: string;
         } | {
+            /** @description On or off. */
+            on: boolean;
+            /** @enum {string} */
+            op: "metrics";
+        } | {
+            key?: components["schemas"]["KeyBody"] | null;
+            /** @enum {string} */
+            op: "metrics_key";
+        } | {
             /**
              * Format: double
              * @description The rate, or none for the default.
@@ -1300,6 +1326,19 @@ export interface components {
             /** @description The key itself. It is not kept and is never shown again. */
             secret: string;
         };
+        /** @description The owner's own monitoring. */
+        MetricsSettings: {
+            /** @description Whether it is on. */
+            enabled: boolean;
+            /**
+             * @description Where the key is that reading them takes, `env:NAME` or
+             *     `secret:NAME`. Null when only this computer is answered.
+             */
+            key?: string | null;
+            otlp?: components["schemas"]["OtlpItem"] | null;
+            /** @description The path a monitoring tool reads the numbers at. */
+            path: string;
+        };
         /**
          * @description What OpenAI billed by day, read from its costs API with the admin key of
          *     `[billing.openai]`. OpenAI counts days in UTC, so these days are days in
@@ -1349,6 +1388,27 @@ export interface components {
              * @description The start of the day, at midnight UTC, in seconds since 1970.
              */
             start: number;
+        };
+        /** @description Where the numbers are sent over OpenTelemetry. Never a header's value. */
+        OtlpItem: {
+            /**
+             * Format: int64
+             * @description When they last arrived, in seconds since 1970.
+             */
+            arrived_at?: number | null;
+            /** @description The address, which holds no key. */
+            endpoint: string;
+            /** @description The names of the headers that go with them. */
+            headers: string[];
+            /**
+             * Format: int32
+             * @description How often, in seconds.
+             */
+            interval_seconds: number;
+            /** @description Why the last sending did not arrive, when it did not. */
+            problem?: string | null;
+            /** @description `cumulative` or `delta`. */
+            temporality: string;
         };
         /** @description One problem of the file. */
         ProblemItem: {
@@ -2420,6 +2480,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    metrics_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the gateway counts, who may read it and where it is sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsSettings"];
+                };
             };
         };
     };

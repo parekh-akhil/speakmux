@@ -12,8 +12,8 @@ use std::collections::BTreeSet;
 
 use speakmux_core::config::{
     ChainKind, Config, ConfigError, ConfigErrorKind, Passthrough, Position, ProviderEntry,
-    ProxyRoute, SecretSource, TargetRef, is_shown_model, load, provider_positions,
-    target_positions,
+    ProxyRoute, SecretSource, TargetRef, is_shown_model, is_this_computer, load,
+    provider_positions, target_positions,
 };
 
 use crate::registry::{self, RegistryErrorKind, Sides};
@@ -358,6 +358,26 @@ pub fn proxy_warnings(config: &Config) -> Vec<String> {
         ))
     });
     passwords.chain(providers).collect()
+}
+
+/// What sending the metrics of `config` lets others read: a header, which may
+/// be a key, that goes to a collector unencrypted. It is valid, and right on
+/// a network that is trusted.
+#[must_use]
+pub fn metrics_warnings(config: &Config) -> Vec<String> {
+    let metrics = &config.metrics;
+    let sent = metrics.otlp.iter().filter(|otlp| {
+        metrics.enabled
+            && !otlp.headers.is_empty()
+            && otlp.endpoint.scheme() == "http"
+            && !is_this_computer(&otlp.endpoint)
+    });
+    sent.map(|_| {
+        "`[metrics.otlp]`: its headers are sent unencrypted, so whoever is on the network between \
+         can read them. An `https://` address does not have this."
+            .to_owned()
+    })
+    .collect()
 }
 
 /// `model` as a message shows it: as written when it may be shown

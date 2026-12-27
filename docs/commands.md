@@ -12,6 +12,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux provider import-keys` | Copies keys from this terminal's environment variables into `secrets.toml` |
 | `speakmux provider passthrough`, `speakmux key passthrough` | Whether apps reach a provider's own API, and which app may |
 | `speakmux proxy add`, `list`, `use`, `remove` | The proxies that calls to providers go through |
+| `speakmux metrics on`, `off`, `status`, `key` | Numbers for your own monitoring tool |
 | `speakmux model list`, `get`, `remove` | The speech models on this computer |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
 | `speakmux models`, `voices` | What an app can name as its model and its voice |
@@ -155,6 +156,25 @@ speakmux proxy list
 - `remove` asks first, or takes `--yes`. A proxy that anything uses stays, and the command says what does.
 
 [proxies.md](proxies.md) explains which choice wins, what a proxy can see and what to check when one fails.
+
+## `speakmux metrics`
+
+```bash
+speakmux metrics on           # /metrics answers programs on this computer
+speakmux metrics key          # and other computers, with this key
+speakmux metrics status
+speakmux metrics off
+```
+
+Numbers about requests, errors, delays and cost for a monitoring tool of your own, such as Prometheus and
+Grafana. They are off until you turn them on, and nothing goes to anyone else. [monitoring.md](monitoring.md)
+says how to connect a tool.
+
+- `key` makes a key, shows it once and keeps it in `secrets.toml`. From then on every reader needs it. Made
+  again, the new key takes the place of the last one; `key --remove` takes it back.
+- `status` says who may read them and where they are sent. With `--json` it prints that for a script.
+- Where they are sent over OpenTelemetry is written in the settings file:
+  [`[metrics.otlp]`](configuration.md#metricsotlp).
 
 ## `speakmux model`: models on this computer
 

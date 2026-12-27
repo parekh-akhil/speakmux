@@ -20,6 +20,11 @@ impl Places {
         let place = Place(Arc::clone(&self.0));
         (taken < most).then_some(place)
     }
+
+    /// How many are taken.
+    pub(crate) fn open(&self) -> u32 {
+        self.0.load(Ordering::Acquire)
+    }
 }
 
 impl Drop for Place {

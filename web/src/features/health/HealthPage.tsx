@@ -1,13 +1,14 @@
 /**
  * Health check: what is wrong with the settings file, what may be wrong,
- * which keys are not set, and which services rest after failing. Refreshes
- * on its own while the page is open.
+ * which keys are not set, which services rest after failing, and the owner's
+ * own monitoring. Refreshes on its own while the page is open.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, HeartPulse } from 'lucide-react';
 import {
   healthQuery,
+  metricsQuery,
   problemsQuery,
   type Health,
   type Problems,
@@ -24,6 +25,7 @@ import { Panel } from '../../ui/Panel';
 import { ServiceBadge } from '../../ui/ServiceBadge';
 import { Refused, type Settings, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
+import { Monitoring } from './Monitoring';
 import { problemFix, restCause, warningFix } from './fixes';
 
 export function HealthPage() {
@@ -32,6 +34,7 @@ export function HealthPage() {
   const signedIn = useSignedIn();
   const problems = useQuery({ ...problemsQuery, enabled: signedIn });
   const health = useQuery({ ...healthQuery, enabled: signedIn });
+  const metrics = useQuery({ ...metricsQuery, enabled: signedIn });
   const settings = useSettings();
   return (
     <>
@@ -50,6 +53,9 @@ export function HealthPage() {
       </LoadState>
       <LoadState query={health} rows={2}>
         {(read) => <Resting health={read} />}
+      </LoadState>
+      <LoadState query={metrics} rows={1}>
+        {(read) => <Monitoring metrics={read} />}
       </LoadState>
     </>
   );

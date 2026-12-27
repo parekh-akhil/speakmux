@@ -22,6 +22,15 @@ pub(super) fn pass_through(config: &Config) -> Vec<String> {
         .collect()
 }
 
+/// One line for each warning about where the metrics of `config` go
+/// ([`check::metrics_warnings`]), each starting with `Warning:`.
+pub(super) fn metrics(config: &Config) -> Vec<String> {
+    check::metrics_warnings(config)
+        .into_iter()
+        .map(|warning| format!("Warning: {warning}"))
+        .collect()
+}
+
 /// One line for each warning about the proxies of `config`
 /// ([`check::proxy_warnings`]), each starting with `Warning:`.
 pub(super) fn proxies(config: &Config) -> Vec<String> {

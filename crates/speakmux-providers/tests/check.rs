@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use speakmux_core::config::{Position, load};
 use speakmux_providers::check::{
-    HIDDEN_MODEL, Problem, UNLISTED_MODEL, WRONG_SIDE, check, check_with, proxy_warnings,
+    HIDDEN_MODEL, Problem, UNLISTED_MODEL, WRONG_SIDE, check, check_with, metrics_warnings,
+    proxy_warnings,
 };
 use speakmux_providers::registry::{self, Sides};
 
@@ -122,6 +123,22 @@ fn a_model_the_manifest_does_not_list_is_a_warning_once_per_chain_and_a_secret_i
     assert!(warnings[0].message.contains("groq/whisper-9"));
     assert!(warnings[1].message.contains(HIDDEN_MODEL));
     assert!(!warnings[1].message.contains("gsk_"));
+}
+
+#[test]
+fn a_header_that_crosses_a_network_unencrypted_is_a_warning() {
+    let warned = |on: bool, endpoint: &str, headers: &str| {
+        let text = format!(
+            "[metrics]\nenabled = {on}\n[metrics.otlp]\nendpoint = \"{endpoint}\"\n{headers}"
+        );
+        metrics_warnings(&load(&text, "config.toml").unwrap()).len()
+    };
+    let headers = "headers = { a = \"env:K\" }\n";
+    assert_eq!(warned(true, "http://otel.example:4318", headers), 1);
+    assert_eq!(warned(false, "http://otel.example:4318", headers), 0);
+    assert_eq!(warned(true, "http://otel.example:4318", ""), 0);
+    assert_eq!(warned(true, "https://otel.example", headers), 0);
+    assert_eq!(warned(true, "http://127.0.0.1:4318", headers), 0);
 }
 
 #[test]

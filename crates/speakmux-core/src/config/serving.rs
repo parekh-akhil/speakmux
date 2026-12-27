@@ -30,13 +30,16 @@ impl Config {
     ///   [`ConfigErrorKind::SecretNotSet`] with no place;
     ///
     /// - so is each user name and password of a proxy whose variable is not
-    ///   set, naming the proxy.
+    ///   set, naming the proxy;
+    ///
+    /// - and so is the key of `[metrics]` and each header of
+    ///   `[metrics.otlp]` while the section is on.
     ///
     /// A message names the variable, never a value. With authentication off
     /// no gateway key is required, whether keys are listed or not. The
     /// errors come in this order: the gateway's, then those of each entry by
     /// its name, each in the order of its list, then the admin key's, then those
-    /// of each proxy by its name.
+    /// of each proxy by its name, then those of `[metrics]`.
     ///
     /// `text` and `file_name` are the text this configuration was loaded
     /// from and the name given to `load`; they serve only to say where each
@@ -84,12 +87,18 @@ impl Config {
                 error(None, ConfigErrorKind::SecretNotSet, message)
             }));
         }
+        for (field, secret) in self.metrics.secrets() {
+            if !secret.is_set(env) {
+                let message = format!("{field}: {}", secret.missing());
+                problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
+            }
+        }
         problems
     }
 
     /// The names of the environment variables that serving reads, for the
-    /// gateway keys, the credentials, the admin key of `[billing.openai]` and
-    /// the proxies, in the order of the names.
+    /// gateway keys, the credentials, the admin key of `[billing.openai]`,
+    /// the proxies and `[metrics]` while it is on, in the order of the names.
     #[must_use]
     pub fn environment_variables(&self) -> BTreeSet<&str> {
         let auth = &self.server.auth;
@@ -99,6 +108,7 @@ impl Config {
         keys.chain(credentials)
             .chain(billing)
             .chain(self.proxies.values().flat_map(ProxyConfig::secrets))
+            .chain(self.metrics.secrets().map(|(_, secret)| secret))
             .filter(|secret| secret.origin() == Origin::Env)
             .map(SecretRef::name)
             .collect()

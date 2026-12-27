@@ -162,6 +162,11 @@ fn one<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a [u8]> {
     }
 }
 
+/// The key of `Authorization: Bearer <key>`, when `headers` have it once.
+pub(crate) fn bearer(headers: &HeaderMap) -> Option<&[u8]> {
+    one(headers, &header::AUTHORIZATION).and_then(|value| after(SCHEME, value))
+}
+
 /// The gateway key of a request for a provider's own API: where the
 /// provider's own library puts a key, since the app gives it the gateway's.
 /// `Authorization` decides when there is one.
@@ -248,7 +253,7 @@ pub(crate) async fn require_key(
     let sent = if passing {
         own_header(request.headers())
     } else {
-        one(request.headers(), &header::AUTHORIZATION).and_then(|value| after(SCHEME, value))
+        bearer(request.headers())
     };
     let app = sent.and_then(|sent| {
         // Both are asked, so that the time does not say which kind of key

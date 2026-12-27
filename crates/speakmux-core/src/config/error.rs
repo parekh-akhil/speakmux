@@ -170,6 +170,8 @@ kinds! {
     /// A provider that runs on this computer with a setting that only one with
     /// an address has, such as `credentials`.
     NotForLocal => "not_for_local",
+    /// A `temporality` that is not one speakmux knows.
+    UnknownTemporality => "unknown_temporality",
 }
 
 /// One problem with a configuration.

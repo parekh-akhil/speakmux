@@ -15,9 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use speakmux_core::config::{
     AdminConfig, AuthConfig, BillingConfig, ChainConfig, ChunkingConfig, Config, Effective,
-    FallbackConfig, HealthConfig, LatencyConfig, LocalConfig, Origin, ProviderEntry, ProxyConfig,
-    RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig, StoreConfig, Strategy,
-    StreamingConfig, TargetRef, UsageConfig, is_shown_model,
+    FallbackConfig, HealthConfig, LatencyConfig, LocalConfig, MetricsConfig, Origin, ProviderEntry,
+    ProxyConfig, RetryConfig, SecretRef, SecretSource, ServerConfig, StepConfig, StoreConfig,
+    Strategy, StreamingConfig, TargetRef, UsageConfig, is_shown_model,
 };
 use speakmux_core::routing::chain::ModelInfo;
 use speakmux_core::routing::target::expand;
@@ -118,6 +118,7 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
     lines.blank();
     let mut warnings = warning::unlisted_models(config);
     warnings.extend(warning::proxies(config));
+    warnings.extend(warning::metrics(config));
     warnings.extend(warning::pass_through(config));
     warnings.extend(voice_warning::voices_and_languages(config));
     for warning in &warnings {
@@ -172,7 +173,8 @@ const NO_GATEWAY_KEY: &str = "no key is listed: an app is served only with an ac
 
 /// The gateway's own settings: `[server]`, `[server.auth]` with each key
 /// and whether its variable is set, `[chunking]`, `[streaming]`, `[admin]`, `[store]`,
-/// `[usage]`, `[local]`, `[billing]`, `[prices]`, `[proxies]` and `[network]`.
+/// `[usage]`, `[local]`, `[billing]`, `[prices]`, `[proxies]`, `[network]`
+/// and `[metrics]`.
 fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     let ServerConfig {
         listen: _,
@@ -207,6 +209,10 @@ fn gateway(config: &Config, env: &dyn SecretSource, lines: &mut Lines) {
     gateway_section("[billing]", &config.billing, BillingConfig::fields).print(1, lines);
     prices(config, lines);
     proxies::proxies(config, env, lines);
+    gateway_section("[metrics]", &config.metrics, MetricsConfig::fields).print(1, lines);
+    for (_, secret) in config.metrics.secrets() {
+        lines.add(3, &is_set(secret, env));
+    }
     voices::voices(config, lines);
     voices::language(config, lines);
 }

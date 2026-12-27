@@ -12,6 +12,7 @@ mod keys;
 mod local_models;
 mod log;
 mod logs;
+mod metrics;
 mod outcome;
 mod provider;
 mod proxy;
@@ -249,6 +250,18 @@ enum Command {
     #[command(subcommand)]
     #[command(display_order = 32)]
     Proxy(ProxyCommand),
+    /// Let your monitoring tool read requests, errors, delays and cost
+    ///
+    /// It is off until you turn it on, and nothing goes to anyone but the
+    /// tool you choose. docs/monitoring.md says how to connect Prometheus,
+    /// Grafana and OpenTelemetry.
+    #[command(after_help = "Examples:\n  \
+        speakmux metrics on\n  \
+        speakmux metrics status\n  \
+        speakmux metrics key")]
+    #[command(subcommand)]
+    #[command(display_order = 34)]
+    Metrics(MetricsCommand),
     /// List, download and remove speech models for this computer
     ///
     /// They turn speech into text and text into speech without a provider and
@@ -774,6 +787,61 @@ impl ProxyCommand {
 }
 
 #[derive(Subcommand)]
+enum MetricsCommand {
+    /// Say whether they are on, who may read them and where they are sent
+    #[command(after_help = "Examples:\n  \
+        speakmux metrics status\n  \
+        speakmux metrics status --json")]
+    Status {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Turn them on: `/metrics` then answers programs on this computer
+    #[command(after_help = "Example:\n  \
+        speakmux metrics on")]
+    On {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Turn them off
+    #[command(after_help = "Example:\n  \
+        speakmux metrics off")]
+    Off {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Make a key that reads them from another computer
+    ///
+    /// It is shown once and kept in `secrets.toml`. From then on every
+    /// reader needs it, on this computer too. A new key takes the place of
+    /// the last one.
+    #[command(after_help = "Examples:\n  \
+        speakmux metrics key\n  \
+        speakmux metrics key --remove")]
+    Key {
+        /// Take the key back: only this computer is answered again
+        #[arg(long)]
+        remove: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+impl MetricsCommand {
+    fn run(self) -> ExitCode {
+        match self {
+            Self::Status { json, settings } => settings.read(|path| metrics::status(path, json)),
+            Self::On { settings } => settings.read(|path| metrics::turn(path, true)),
+            Self::Off { settings } => settings.read(|path| metrics::turn(path, false)),
+            Self::Key { remove, settings } => settings.read(|path| metrics::key(path, remove)),
+        }
+    }
+}
+
+#[derive(Subcommand)]
 enum KeyCommand {
     /// Make a key for an app and print it, once
     #[command(after_help = "Example:\n  \
@@ -1016,6 +1084,7 @@ fn main() -> ExitCode {
             settings,
         }) => settings.read(|path| local_models::remove(path, &name, yes)),
         Command::Proxy(command) => command.run(),
+        Command::Metrics(command) => command.run(),
         Command::Key(KeyCommand::Create { name, settings }) => {
             settings.read(|path| keys::create(path, &name))
         }

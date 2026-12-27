@@ -17,6 +17,7 @@ HTTP/1.1, without TLS.
 | [`GET /v1/audio/voices`](#get-v1audiovoices) | The voices of a text-to-speech model |
 | [`/passthrough/{provider}/...`](#passthroughprovider) | A provider's own API, with a gateway key in place of the provider's |
 | [`GET /health`](#get-health) | Whether the server runs |
+| [`GET /metrics`](#get-metrics) | Numbers for the owner's own monitoring, while that is on |
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
 checkout of the repository, and expect a gateway with the configuration of the
@@ -657,6 +658,13 @@ the body each way, in a table of its own. Neither keeps the query, a header or a
 Answers `{"status":"ok"}` with status 200, without a key. It says that the server runs. It does not
 ask a provider.
 
+## `GET /metrics`
+
+Numbers about the requests, for a monitoring tool of whoever runs the gateway, as text in the format of
+Prometheus. The path is there only while [`[metrics]`](configuration.md#metrics) is on, and a gateway key does not
+open it: it answers programs on the same computer, or whoever sends the key of that section. Another computer
+gets 403 `forbidden_host`, and a wrong key 401 `invalid_api_key`. [monitoring.md](monitoring.md) lists the numbers.
+
 ## Response headers
 
 "Every answer" below is every answer to a valid HTTP request. A request that is not valid HTTP gets a
@@ -785,6 +793,7 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `GET /admin/api/routes` | Each chain with its steps, targets, strategies and time limits; for speech, its `default_voice`, `default_language`, routes for each language (`languages`) and the speech `formats` its services make together, empty when any may be asked for; for speech to text, whether every service of it gives timed `segments`. |
 | `GET /admin/api/voices` | The voice aliases, each with its display name and its voice for each target and language; whether `[voices]` is on; and `[language]`: `detect`, `enforce`, `min_share_percent` and the scripts it finds. |
 | `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when; and `model_offered`, whether the last test of its key listed its model, `null` when no test read a list or the service gives every key the same list (Gemini). |
+| `GET /admin/api/metrics` | The owner's own monitoring: whether it is on (`enabled`), the `path` a tool reads, the reference of its `key`, and where the numbers are sent (`otlp`): `endpoint`, `interval_seconds`, `temporality`, the names of its `headers`, when they last arrived (`arrived_at`) and why the last sending did not (`problem`). Never a key. |
 | `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset keys, and whether it differs from the settings the gateway runs. A warning `model_not_offered` names a key of a route's target whose last test did not list the target's model. |
 | `GET /admin/api/config` | The configuration file: the `version` on disk, the `running_version` the gateway runs, whether they are the same (`applied`), whether the page may change settings (`can_change`) and how many earlier versions Undo can go back to (`backups`). |
 | `POST /admin/api/config/changes` | Makes a batch of changes, saves it and applies it: `{"version", "changes"}`, `version` being the `running_version`. See [Changing settings](#changing-settings). |
@@ -860,6 +869,8 @@ changes, each an object with an `op`:
 | `service_proxy` | `service`, `proxy` | Writes `proxy` of a service, or removes it with `null` so that it goes by `[network]` |
 | `service_passthrough` | `service`, `passthrough` (`off`, `speech`, `all`) | Writes `passthrough` of a service; `off` removes it |
 | `key_proxy` | `service`, `key` (`env:NAME` or `secret:NAME`), `proxy` | Writes the key's proxy in `key_proxies`, or removes it with `null` so that it goes by its service |
+| `metrics` | `on` | Writes `enabled` in `[metrics]` |
+| `metrics_key` | `key` | Writes the `key` that reading the metrics takes, or removes it with `null` so that only this computer is answered |
 | `usage_rate` | `inr_per_usd` | Writes `inr_per_usd` in `[usage]`, kept to two decimals, or removes it with `null` so the default applies. It must be above 0 and at most 10000 |
 
 A `key`, and the `password` of a proxy, is `{"env": "NAME"}`, `{"secret": "NAME"}` for a key already in the secrets file, or
@@ -961,7 +972,7 @@ ran when the language chose another. A `language` without the form of a code is 
 
 | Code | Status | `type` | What it means | What to do |
 | --- | --- | --- | --- | --- |
-| `invalid_api_key` | 401 | `authentication_error` | The request has no valid gateway key | Send one of the gateway's keys, not a provider's |
+| `invalid_api_key` | 401 | `authentication_error` | The request has no valid gateway key, or one to `/metrics` has not the key of `[metrics]` | Send one of the gateway's keys, not a provider's |
 | `model_not_found` | 404 | `invalid_request_error` | `model` is neither a chain nor a `provider/model` this endpoint serves | Take a name from `GET /v1/models`, and look at its `kinds` |
 | `invalid_request` | 400 | `invalid_request_error` | A field is missing or has a value the endpoint does not take, the body cannot be read, or a provider refused the request as invalid | Correct the field in `param`. When `param` is `null` and `X-Speakmux-Attempts` is not empty, a provider refused it: the operator finds its reason in the log with `log_provider_messages` on |
 | `unsupported_format` | 400 | `invalid_request_error` | The audio format is not known, or no target takes or gives it | Send or ask for another format |
@@ -977,7 +988,7 @@ ran when the language chose another. A `language` without the form of a code is 
 | `not_found` | 404 | `invalid_request_error` | No endpoint has this path | Check the base URL: it ends with `/v1` |
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
 | `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
-| `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
+| `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site. Or it is for `/metrics` from another computer while `[metrics]` has no `key` | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
 | `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live transcription](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
 | `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live transcriptions are open | Try again when one has ended, or raise `max_sessions` |
 | `session_expired` | 408 | `invalid_request_error` | A live transcription reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |

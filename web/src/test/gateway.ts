@@ -176,6 +176,12 @@ function initialAdmin() {
       },
     },
     health: { read_at: 1_766_160_600, routes: [] as unknown[] },
+    metrics: {
+      enabled: false,
+      path: '/metrics',
+      key: null as string | null,
+      otlp: null as Record<string, unknown> | null,
+    },
     activity: {
       enabled: true,
       next_cursor: null as number | null,
@@ -613,6 +619,9 @@ function make(change: Record<string, unknown>) {
       access.required = change.on as boolean;
       admin.status.authentication = change.on as boolean;
       break;
+    case 'metrics':
+      admin.metrics.enabled = change.on as boolean;
+      break;
     case 'usage_rate':
       admin.usage.inr_per_usd =
         (change.inr_per_usd as number | null) ?? admin.usage.default_inr_per_usd;
@@ -662,6 +671,7 @@ const handlers = [
   http.get('*/admin/api/routes', () => HttpResponse.json(admin.routes)),
   http.get('*/admin/api/voices', () => HttpResponse.json(admin.voices)),
   http.get('*/admin/api/health', () => HttpResponse.json(admin.health)),
+  http.get('*/admin/api/metrics', () => HttpResponse.json(admin.metrics)),
   http.get('*/admin/api/problems', () => HttpResponse.json(admin.problems)),
   http.get('*/admin/api/config', () => HttpResponse.json(admin.config)),
   http.get('*/admin/api/kinds', () =>

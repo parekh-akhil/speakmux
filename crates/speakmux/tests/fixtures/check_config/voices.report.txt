@@ -278,6 +278,8 @@ Gateway settings
   [proxies] (0)
   [network]
     proxy not set: a proxy the environment names is used
+  [metrics]
+    enabled = false
   [voices]
     enabled = true
     aliases (2):

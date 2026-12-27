@@ -24,6 +24,7 @@ local-speech = ["speakmux-local/engine"]
 
 [dependencies]
 clap.workspace = true
+getrandom.workspace = true
 reqwest.workspace = true
 rpassword.workspace = true
 serde.workspace = true

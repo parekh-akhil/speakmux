@@ -98,6 +98,13 @@ fn from_a_browser(admin: &Admin, request: &Request) -> Result<(), AdminError> {
     Ok(())
 }
 
+/// Whether a request comes from a program on this computer, by the rules of
+/// the admin API without `allow_remote`.
+pub(crate) fn from_this_computer(request: &Request) -> bool {
+    let headers = request.headers();
+    peer(request).is_some_and(is_loopback) && sent_directly(headers) && from_local_page(headers)
+}
+
 /// Refuses a request without a running session that is not a command's.
 pub(crate) async fn signed_in(
     State(state): State<AppState>,

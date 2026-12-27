@@ -14,6 +14,7 @@ use super::error::Findings;
 use super::gateway;
 use super::language_check::language;
 use super::local;
+use super::metrics;
 use super::names::is_shown_name;
 use super::prices;
 use super::providers::provider;
@@ -344,5 +345,6 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         billing: prices::billing(&raw.billing, &proxy_names, out),
         proxies: proxies::proxies(&raw.proxies, out),
         network: proxies::network(&raw.network, &proxy_names, out),
+        metrics: metrics::metrics(&raw.metrics, &proxy_names, out),
     }
 }

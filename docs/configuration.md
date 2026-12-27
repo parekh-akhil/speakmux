@@ -352,10 +352,10 @@ The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 
 ## The gateway's own settings
 
-Seven sections hold for the whole gateway, and `[prices]` sets prices of your own. A chain has no
+Ten sections hold for the whole gateway, and `[prices]` sets prices of your own. A chain has no
 table of them.
 
-The first two columns of the seven tables below are checked by a test against the defaults in the
+The first two columns of their tables below are checked by a test against the defaults in the
 code, as those of the routing sections are.
 
 ### `[server]`
@@ -613,7 +613,8 @@ as_of = "2026-12-21"
 ### `[proxies]`
 
 Proxies that calls to providers may go through, one table `[proxies.<name>]` for each. A proxy is used
-only where something names it: `[network]`, a provider entry or one of its keys, or `[billing.openai]`.
+only where something names it: `[network]`, a provider entry or one of its keys, `[billing.openai]` or
+`[metrics.otlp]`.
 The web page and [`speakmux proxy`](commands.md#speakmux-proxy) write them too.
 [proxies.md](proxies.md) explains them with examples, and says what a proxy can see.
 
@@ -637,6 +638,33 @@ No proxy may be named `direct`, because `proxy = "direct"` means none.
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
 | `proxy` | None | The name of a `[proxies.<name>]` table, or `"direct"` | The proxy of every call to a provider for which nothing else names one, except to a server on this computer, and of the downloads of [`speakmux model get`](commands.md#speakmux-model-models-on-this-computer). Without it, the proxy that the environment names is used, if any (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`). See [The proxy of the environment](proxies.md#the-proxy-of-the-environment) |
+
+### `[metrics]`
+
+Numbers about the requests, for your own monitoring tool. [monitoring.md](monitoring.md) says how to
+connect one, what the numbers are and what they never hold.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `false` | `true`, `false` | Whether the gateway counts and answers `GET /metrics`. With `false` nothing is counted, there is no such path and nothing is sent, and the secrets of this section need not be set |
+
+#### The key of `[metrics]`
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `key` | No | `env:NAME` or `secret:NAME` | The key that `GET /metrics` takes, sent as `Authorization: Bearer`. Without it, only programs on this computer are answered, by the rule of [`[admin]`](#admin) with `allow_remote = false`. It opens nothing else, and an app's key does not open `/metrics` |
+
+#### `[metrics.otlp]`
+
+Where the numbers are sent over OpenTelemetry. Without this table nothing is sent.
+
+| Field | Required | Allowed | What it does |
+| --- | --- | --- | --- |
+| `endpoint` | Yes | An `http://` or `https://` URL with a host, and no user name, password, query or fragment | The collector or service. `/v1/metrics` is added unless the address ends with it |
+| `headers` | No | A table from the names of headers to `env:NAME` or `secret:NAME` | Headers of each sending, such as the key of a hosted service. The whole value of a header is one secret, for `Authorization` too: `Bearer` and the key |
+| `interval_seconds` | No, 60 | 5 to 3600 | How often the numbers are sent |
+| `temporality` | No, `"cumulative"` | `"cumulative"`, `"delta"` | Whether a count is sent as its total or as what was added since the last sending that arrived |
+| `proxy` | No | The name of a [`[proxies.<name>]`](#proxies) table, or `"direct"` | The proxy the numbers are sent through, in place of the one of [`[network]`](#network) |
 
 ## Voices and languages
 
