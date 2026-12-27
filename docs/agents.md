@@ -15,10 +15,12 @@ Give it this:
 ```text
 Set up speakmux on this computer, so that you can turn text into speech and recordings into text for me.
 
-First read https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/SKILL.md and, in the same folder, references/install.md. Follow them.
+First read https://raw.githubusercontent.com/parekh-akhil/speakmux/v0.1.0/skills/speakmux/SKILL.md and, in the same folder, references/install.md. Follow them.
 
 Show me your plan and wait for my yes before you install, download or change anything. Never ask me for a provider key in this chat.
 ```
+
+The address names a release, so the instructions are the ones that were reviewed with it and do not change later.
 
 It asks whether speech should be made on your own computer, which is free and private, or by a cloud provider you have a
 key for. Then it shows what it would install, how large it is and under which licences, and waits.
@@ -41,16 +43,16 @@ Without it, on Linux and macOS, for Claude Code:
 
 ```sh
 mkdir -p ~/.claude/skills
-curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/heads/main.tar.gz |
-  tar -xz -C ~/.claude/skills --strip-components=2 speakmux-main/skills/speakmux
+curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/tags/v0.1.0.tar.gz |
+  tar -xz -C ~/.claude/skills --strip-components=2 speakmux-0.1.0/skills/speakmux
 ```
 
 and for the other agents of the table:
 
 ```sh
 mkdir -p ~/.agents/skills
-curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/heads/main.tar.gz |
-  tar -xz -C ~/.agents/skills --strip-components=2 speakmux-main/skills/speakmux
+curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/tags/v0.1.0.tar.gz |
+  tar -xz -C ~/.agents/skills --strip-components=2 speakmux-0.1.0/skills/speakmux
 ```
 
 | Agent | Folder for your own skills | Tried |

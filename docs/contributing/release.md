@@ -20,7 +20,8 @@ draft with them, their checksums and the two scripts that install it. Nothing is
 2. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date, put an empty `[Unreleased]` above it, and
    renew the links at the end. The page of the release shows this section.
 3. When a command, a message or a line that installs speakmux changed, change the [skill](../../skills/speakmux/SKILL.md)
-   for AI agents too.
+   for AI agents too. Set the new version in the addresses of [agents.md](../agents.md), three in all, and in the prompt on
+   the website.
 4. Start the workflow `Release` by hand on the branch, with **Run workflow**. Its artifact `release` has the files to
    try. A pull request that changes `packaging/` runs it on its own.
 
