@@ -12,9 +12,10 @@ use tokio::sync::Notify;
 use tokio::time::Instant;
 
 use super::command::Commands;
+use super::hashing::Hashing;
 use super::local_models::LocalModels;
 use super::secret;
-use super::slow::Limiter;
+use super::slow::{Attempt, Limiter};
 use crate::access::AccessKeys;
 
 /// How long a setup code may be used.
@@ -46,6 +47,7 @@ struct Shared {
     commands: Mutex<Option<Commands>>,
     /// Told when a command asks the gateway to stop.
     stop: Notify,
+    hashing: Hashing,
 }
 
 /// A setup code that may still be used: its hash, and until when.
@@ -127,6 +129,7 @@ impl Admin {
             limiter: Mutex::new(Limiter::default()),
             commands: Mutex::new(None),
             stop: Notify::new(),
+            hashing: Hashing::default(),
         }));
         Ok(Opened { admin, setup_code })
     }
@@ -198,13 +201,27 @@ impl Admin {
         self.0.config_path.as_ref()
     }
 
-    /// Whether `code` is the setup code and may still be used at `now`.
-    pub(crate) fn setup_code_fits(&self, code: &str, now: Instant) -> bool {
-        let setup = lock(&self.0.setup);
-        setup.as_ref().is_some_and(|setup| {
-            now < setup.until
-                && secret::is_hex(code, secret::SETUP_CODE_BYTES)
-                && secret::matches(code, &setup.hash)
+    /// The bound on the password hashes that run at one time.
+    pub(crate) fn hashing(&self) -> &Hashing {
+        &self.0.hashing
+    }
+
+    /// Whether `code` is the setup code and may still be used. A wrong one
+    /// counts as a failed try of `address`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the seconds `address` must wait before its next try, without
+    /// looking at `code`, after too many failed ones.
+    pub(crate) fn check_setup_code(&self, address: IpAddr, code: &str) -> Result<bool, u64> {
+        let mut limiter = lock(&self.0.limiter);
+        let now = Instant::now();
+        limiter.check(address, now, || {
+            lock(&self.0.setup).as_ref().is_some_and(|setup| {
+                now < setup.until
+                    && secret::is_hex(code, secret::SETUP_CODE_BYTES)
+                    && secret::matches(code, &setup.hash)
+            })
         })
     }
 
@@ -213,20 +230,41 @@ impl Admin {
         *lock(&self.0.setup) = None;
     }
 
-    /// The seconds `address` must wait at `now` before it may try to sign
-    /// in or set up, or `None` when it may try now.
-    pub(crate) fn wait(&self, address: IpAddr, now: Instant) -> Option<u64> {
-        lock(&self.0.limiter).wait(address, now)
+    /// The seconds `address` must wait before it may try to sign in or set
+    /// up, or `None` when it may try now.
+    pub(crate) fn wait(&self, address: IpAddr) -> Option<u64> {
+        let mut limiter = lock(&self.0.limiter);
+        limiter.wait(address, Instant::now())
     }
 
-    /// Counts a failed try of `address`.
-    pub(crate) fn failed(&self, address: IpAddr, now: Instant) {
-        lock(&self.0.limiter).failed(address, now);
+    /// Counts a sign-in of `address` as failed until
+    /// [`succeeded`](Self::succeeded) takes it back.
+    ///
+    /// # Errors
+    ///
+    /// Returns the seconds `address` must wait, and counts nothing, when it
+    /// may not try now.
+    pub(crate) fn reserve(&self, address: IpAddr) -> Result<Attempt, u64> {
+        // The time is read under the lock, so that the counts are in order.
+        let mut limiter = lock(&self.0.limiter);
+        limiter.reserve(address, Instant::now())
+    }
+
+    /// Takes back the count of `attempt`, which was right, and forgets the
+    /// failed tries of its address.
+    pub(crate) fn succeeded(&self, attempt: Attempt) {
+        lock(&self.0.limiter).succeeded(attempt);
+    }
+
+    /// Starts the wait after `attempt`, which was wrong.
+    pub(crate) fn wrong(&self, attempt: &Attempt) {
+        let mut limiter = lock(&self.0.limiter);
+        limiter.wrong(attempt, Instant::now());
     }
 
     /// Forgets the failed tries of `address`.
-    pub(crate) fn succeeded(&self, address: IpAddr) {
-        lock(&self.0.limiter).succeeded(address);
+    pub(crate) fn forget(&self, address: IpAddr) {
+        lock(&self.0.limiter).forget(address);
     }
 }
 

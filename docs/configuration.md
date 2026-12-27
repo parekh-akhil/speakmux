@@ -482,7 +482,22 @@ Who may use the web page's admin API: signing in, seeing the gateway, Speak and 
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `allow_remote` | `false` | `true`, `false` | With `false`, the admin API answers only requests from this computer (a loopback peer address), whatever `listen` is. With `true`, it answers other computers too, and the session cookie travels over HTTPS only, so a proxy with HTTPS must stand in front of the gateway |
+| `allow_remote` | `false` | `true`, `false` | With `false`, the admin API answers only requests from this computer, whatever `listen` is. With `true`, it answers other computers too, and the session cookie travels over HTTPS only, so a proxy with HTTPS must stand in front of the gateway |
+
+With `false`, a request counts as from this computer when all of these hold. Any other gets 403
+`admin_not_local`:
+
+- The connection comes from a loopback address.
+- `Host` is `localhost`, a name under `.localhost` or a loopback address, with any port. Open the page
+  by one of these, not by the computer's own name.
+- An `Origin` header, if there is one, names one of these too.
+- The request has no header that a proxy adds: `Forwarded`, `Via`, `X-Real-IP`, any that starts with
+  `X-Forwarded`, such as `X-Forwarded-For`, or a similar one of a content delivery network.
+
+This does not catch every proxy. One on the same computer that sets `Host` to the gateway's address and
+adds none of these headers, as nginx does with a bare `proxy_pass`, sends requests that look local. Do
+not forward `/admin/api` through such a proxy: see
+[Before you expose the gateway to a network](#before-you-expose-the-gateway-to-a-network).
 
 ### `[store]`
 
@@ -782,12 +797,25 @@ you set `listen` to another address:
      again each time it is closed or by sending a small request such as `GET /health` every few
      seconds. Enough of them use up `max_connections`, and no one else is served. Set a limit on the
      connections and the requests of each address in the proxy.
-2. **Use long, random gateway keys**, one for each client, so that you can take one away without
+2. **Decide who may reach the admin API through the proxy.** Whoever reaches `/admin/api` can try the
+   admin password.
+   - **No one:** leave `allow_remote` off and forward only `/v1` and `/health`, or block `/admin/api` in
+     the proxy. Do not count on `allow_remote = false` alone: the gateway refuses the requests it can
+     tell came through a proxy, and a proxy can be set up so that it cannot tell (see
+     [`[admin]`](#admin)). To use the page from another computer all the same, open an SSH tunnel,
+     such as `ssh -L 8080:127.0.0.1:8080 server`, and then `http://127.0.0.1:8080` in the browser.
+   - **Other computers too:** set `allow_remote = true`, serve the page over HTTPS only, and let the proxy
+     pass `Host` on unchanged. All clients of a proxy have one address for the gateway, the proxy's,
+     because the gateway does not trust `X-Forwarded-For`, which any client can write. So they share the
+     wait after failed sign-ins (see [The admin API](api.md#the-admin-api)), and someone who fails on
+     purpose can slow down your own sign-in. Limit the requests of each address to `/admin/api` in the
+     proxy, or let only the addresses you use reach it.
+3. **Use long, random gateway keys**, one for each client, so that you can take one away without
    changing the others. Removing a key takes a restart. Every key may use every model: there are no
    rights and no quota for a key.
-3. **Set limits with your providers.** Each request spends your quota or your money. The gateway does
+4. **Set limits with your providers.** Each request spends your quota or your money. The gateway does
    not count what a client uses.
-4. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
+5. **Keep `max_request_bytes` as low as your clips allow.** The body of a request is held in memory, so
    the bodies of forms can take about `max_connections` times that size, and more while a form is read.
    The JSON body of a speech request is not made into a tree of values: the gateway keeps the few fields
    it reads and skips the rest as it reads it, so a long list of small objects or numbers no longer
@@ -803,15 +831,15 @@ you set `listen` to another address:
    about a tenth of a second in a release build when it was measured, and Latin text less. That
    time is spent on one of the server's worker threads, which answers no other request meanwhile;
    a lower `max_request_bytes` bounds it too.
-5. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
+6. **Leave `log_provider_messages` off** unless you are looking for a fault. A provider's own text may
    name your accounts.
 
-6. **Allow enough open files.** Each connection is an open file, and so is each call to a provider. A
+7. **Allow enough open files.** Each connection is an open file, and so is each call to a provider. A
    system that allows a process fewer than `max_connections`, such as macOS with its default of 256, runs
    out of files before the gateway reaches its own limit. The gateway then logs that a connection could
    not be accepted, waits a second and tries again, and calls to providers can fail. Raise the limit of
    the process (`ulimit -n`), or lower `max_connections`.
-7. **Give it time to stop.** Ctrl+C, `speakmux stop` and the signal `SIGTERM`, which `systemctl stop` and
+8. **Give it time to stop.** Ctrl+C, `speakmux stop` and the signal `SIGTERM`, which `systemctl stop` and
    `docker stop` send, all let requests in progress finish within `shutdown_grace_ms`. Docker ends a
    container after 10 seconds on its own, which is also the default of `shutdown_grace_ms`: give it a
    little more with `docker stop --time 15`.
@@ -824,6 +852,40 @@ does not apply to bodies.
 With authentication off, the gateway refuses to start on an address that is not a loopback address.
 A proxy on the same machine makes such a gateway reachable all the same, so turn authentication on
 when you use one.
+
+This is a server for nginx that keeps the admin API to this computer. It forwards `/v1` and `/health`
+and nothing else, so the web page is not served either:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name voice.example.com;
+    # ssl_certificate and ssl_certificate_key go here.
+
+    # At least max_request_bytes of [server]; the default of nginx is 1 MB.
+    client_max_body_size 25m;
+
+    location /v1/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location / {
+        return 404;
+    }
+}
+```
+
+`X-Forwarded-For` tells the gateway that a request came through a proxy. If `/admin/api` is forwarded by
+mistake later, the gateway then still refuses it while `allow_remote` is off.
 
 ## Checking a file
 

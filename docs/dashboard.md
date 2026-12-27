@@ -17,8 +17,11 @@ computer and choose an admin password. Later `speakmux web` opens the page
 forget it, `speakmux admin reset-password` sets a new one and signs out every
 browser.
 
-The admin pages answer only browsers on the same computer, unless `[admin] allow_remote` is on (see
+The admin pages answer only browsers on the same computer that open the gateway as `localhost` or
+`127.0.0.1`, not through a proxy, unless `[admin] allow_remote` is on (see
 [configuration.md](configuration.md#admin)); then the gateway must stand behind a proxy with HTTPS.
+Before you put any proxy in front of the gateway, read
+[Before you expose the gateway to a network](configuration.md#before-you-expose-the-gateway-to-a-network).
 
 ![The sign-in page](../web/e2e/__screenshots__/visual.spec.ts/sign-in-desktop-light.png)
 
