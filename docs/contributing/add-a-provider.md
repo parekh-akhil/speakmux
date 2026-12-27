@@ -797,21 +797,23 @@ The rules:
 
 A recording name uses only ASCII letters, digits, `_` and `-`.
 
-## The release bar for v1
+## The release bar
 
-For an adapter to ship in v1, these capabilities must be `done`:
+For an adapter to ship in a 0.x version, these capabilities must be `done`:
 
-- Speech to text: `sync`, `language_hint`, `max_clip`.
-- Text to speech: `synthesis`, `voices`, `format_wav`, `chunking`.
-- Common: `error_mapping`, `quota_detection`, `outbound_proxy`,
-  `cost_estimate`, `recorded_tests`, `live_test`, `docs_page`.
+- Speech to text: `sync`, `language_hint`.
+- Text to speech: `synthesis`, `voices`, `format_wav`.
+- Common: `error_mapping`, `docs_page`.
 
-Everything else can be `planned` or `unsupported`.
+Everything else can be `partial`, `planned` or `unsupported`, with a note that
+says what is missing. For 1.0 these must be `done` too: `max_clip`, `chunking`,
+`quota_detection`, `outbound_proxy`, `cost_estimate`, `recorded_tests` and
+`live_test`.
 
 If a provider cannot meet the bar for one side, for example it has no free
 tier for speech to text or has retired a model, that side ships as
 `unsupported` with the reason in the note. Alternatively the adapter moves to
-the next release. Neither blocks v1.
+the next release. Neither blocks a release.
 
 No provider meets the bar today. No live run through a real proxy has been
 reported, no cost estimate has been compared with an invoice, and `max_clip`

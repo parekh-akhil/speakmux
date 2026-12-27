@@ -1,5 +1,5 @@
-# The licence, advisory and ban checks cover the platforms speakmux is intended
-# to be released for; there is no release workflow yet. Extend this list before
+# The licence, advisory and ban checks cover the platforms speakmux is
+# released for (.github/workflows/release.yml). Extend this list before
 # adding a new platform (for example wasm32, Android or iOS), so its
 # dependencies are checked too.
 [graph]
