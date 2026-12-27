@@ -2,7 +2,7 @@
  * Builds the site into dist/: the landing page as it is, and the docs from the Markdown of the repository.
  *
  *   npm run build
- *   SITE_URL=https://example.org/speakmux/ npm run build    also writes what needs the full address of the site
+ *   SITE_URL=https://speakmux.com/ npm run build    also writes what needs the full address of the site
  *
  * It stops at a link, an anchor or a picture that leads nowhere, and at a guide the menu does not know.
  * REPO_ROOT reads the Markdown from another checkout.

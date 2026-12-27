@@ -55,10 +55,10 @@ says something, and text with a contrast of at least 4.5 to 1.
 
 ## Put it online
 
-Build it with the address it will have, ending in a slash:
+Build it with its address, ending in a slash:
 
 ```sh
-SITE_URL=https://example.org/speakmux/ npm run build
+SITE_URL=https://speakmux.com/ npm run build
 ```
 
 That adds what needs a full address: the picture of a shared link, the canonical links, `sitemap.xml` and `robots.txt`.
