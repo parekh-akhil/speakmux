@@ -1,20 +1,40 @@
 /**
  * Which script a text is written in, so the page can mark it with its
- * language (for screen readers and fonts) and suggest the language to send.
+ * language, for screen readers and fonts. The gateway finds the language to
+ * speak it in by itself (`[language.scripts]`).
  */
 
-const DEVANAGARI = /\p{Script=Devanagari}/gu;
-const GUJARATI = /\p{Script=Gujarati}/gu;
-const LATIN = /\p{Script=Latin}/gu;
+/** Scripts that stand for one language, most of all; Latin says nothing. */
+const SCRIPTS: [RegExp, string][] = Object.entries({
+  Arabic: 'ar',
+  Armenian: 'hy',
+  Bengali: 'bn',
+  Cyrillic: 'ru',
+  Devanagari: 'hi',
+  Ethiopic: 'am',
+  Georgian: 'ka',
+  Greek: 'el',
+  Gujarati: 'gu',
+  Gurmukhi: 'pa',
+  Hangul: 'ko',
+  Hebrew: 'he',
+  Hiragana: 'ja',
+  Kannada: 'kn',
+  Katakana: 'ja',
+  Khmer: 'km',
+  Lao: 'lo',
+  Malayalam: 'ml',
+  Myanmar: 'my',
+  Oriya: 'or',
+  Sinhala: 'si',
+  Tamil: 'ta',
+  Telugu: 'te',
+  Thai: 'th',
+  // After the two of Japanese, which writes with Han too.
+  Han: 'zh',
+}).map(([script, code]) => [new RegExp(`\\p{Script=${script}}`, 'u'), code]);
 
-/** `hi` or `gu` when most letters are Devanagari or Gujarati, `en` for Latin, else null. */
-export function languageOfText(text: string): 'en' | 'hi' | 'gu' | null {
-  const devanagari = text.match(DEVANAGARI)?.length ?? 0;
-  const gujarati = text.match(GUJARATI)?.length ?? 0;
-  const latin = text.match(LATIN)?.length ?? 0;
-  const most = Math.max(devanagari, gujarati, latin);
-  if (most === 0) return null;
-  if (most === devanagari) return 'hi';
-  if (most === gujarati) return 'gu';
-  return 'en';
+/** The language that the letters of `text` give away, or null. */
+export function languageOfText(text: string): string | null {
+  return SCRIPTS.find(([script]) => script.test(text))?.[1] ?? null;
 }

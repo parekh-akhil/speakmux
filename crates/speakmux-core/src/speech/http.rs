@@ -91,13 +91,32 @@ struct TooManyRedirects;
 /// Returns a [`ProviderError`] of kind [`ErrorKind::Transport`] when reqwest
 /// cannot build the client from `builder`. The message does not repeat
 /// reqwest's own text, so nothing set on the builder (a proxy address, a
-/// header) can leak through it.
+/// header) can leak through it. It says so when the system has no root
+/// certificates, as in a container without the package `ca-certificates`.
 pub fn http_client_from(builder: reqwest::ClientBuilder) -> Result<reqwest::Client, ProviderError> {
     install_crypto_provider();
     builder
         .build()
-        .map_err(|_| ProviderError::new(ErrorKind::Transport, "the HTTP client could not be built"))
+        .map_err(|error| ProviderError::new(ErrorKind::Transport, not_built(&error)))
 }
+
+/// Why a client could not be built, as far as it can be said without the
+/// text of `error`.
+fn not_built(error: &(dyn std::error::Error + 'static)) -> &'static str {
+    let mut cause = Some(error);
+    while let Some(error) = cause {
+        // What rustls-platform-verifier says when it finds none.
+        if error.to_string().contains("CA certificates") {
+            return NO_CERTIFICATES;
+        }
+        cause = error.source();
+    }
+    "the HTTP client could not be built"
+}
+
+/// The message for a system without root certificates.
+const NO_CERTIFICATES: &str = "this system has no root certificates, which check that a provider \
+     is who it says it is: install the package `ca-certificates`";
 
 fn install_crypto_provider() {
     CRYPTO_PROVIDER.call_once(|| {
@@ -108,4 +127,24 @@ fn install_crypto_provider() {
         // An error means a provider is already installed, which is what we want.
         let _ = provider.install_default();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, thiserror::Error)]
+    #[error("builder error for http://user:pass@proxy")]
+    struct Outer(#[source] rustls::Error);
+
+    #[test]
+    fn a_system_without_certificates_is_named_and_nothing_else_is_repeated() {
+        let none = rustls::Error::General("No CA certificates were loaded from the system".into());
+        assert_eq!(not_built(&Outer(none)), NO_CERTIFICATES);
+        let other = rustls::Error::General("something else".into());
+        assert_eq!(
+            not_built(&Outer(other)),
+            "the HTTP client could not be built"
+        );
+    }
 }

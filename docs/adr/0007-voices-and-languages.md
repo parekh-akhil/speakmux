@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted, 2026-12-16.
+Accepted, 2026-12-16. Point 3 was changed on 2026-12-27, before the first release: `[language.scripts]` can name
+14 more scripts, and every script that writes one large language stands for it by default, where only Devanagari and
+Gujarati did. speakmux is for every language, and a text in Thai or Greek sent to an English voice is the same noise
+as one in Hindi. Arabic and Cyrillic are left to the file, because each writes several large languages.
+[configuration.md](../configuration.md#languagescripts) has the table.
 
 This record replaces two sentences of [record 0006](0006-http-server-and-public-api.md):
 the last paragraph of its Context, and its last point under Consequences. Both

@@ -15,14 +15,19 @@ export const SAMPLES: Sample[] = [
     text: 'Your order has shipped and will arrive on Friday.',
   },
   {
+    id: 'spanish',
+    label: msg`A Spanish greeting`,
+    text: '¡Hola! Te damos la bienvenida. ¿En qué puedo ayudarte hoy?',
+  },
+  {
     id: 'hindi',
     label: msg`A Hindi greeting`,
     text: 'नमस्ते! आपका स्वागत है। आज मैं आपकी क्या मदद कर सकता हूँ?',
   },
   {
-    id: 'gujarati',
-    label: msg`A Gujarati greeting`,
-    text: 'નમસ્તે! તમારું સ્વાગત છે. આજે હું તમારી શું મદદ કરી શકું?',
+    id: 'japanese',
+    label: msg`A Japanese greeting`,
+    text: 'こんにちは、ようこそ。今日はどのようなご用件でしょうか。',
   },
   {
     id: 'long',

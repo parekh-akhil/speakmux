@@ -37,7 +37,7 @@ npm ci
 npm run dev
 ```
 
-The dev server sends `/v1` and `/health` to a gateway at `http://127.0.0.1:8080`, or at the address
+The dev server sends `/v1`, `/admin/api` and `/health` to a gateway at `http://127.0.0.1:8080`, or at the address
 in `SPEAKMUX_URL`. The page signs in to that gateway with its admin password, the same as when the
 gateway serves it; the session cookie is the gateway's.
 

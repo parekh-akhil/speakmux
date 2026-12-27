@@ -100,8 +100,8 @@ pub const MODELS: &[Model] = &[
         name: "whisper-turbo",
         title: "Whisper large-v3-turbo by OpenAI",
         side: Side::Stt,
-        about: "English with names and punctuation, good Hindi, and about 100 languages. No usable \
-                Gujarati.",
+        about: "About 100 languages, with punctuation. English and Hindi were tried here and are \
+                good; Gujarati is not usable.",
         memory_bytes: Some(1_800_000_000),
         license: MIT_WHISPER,
         archive: "asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
@@ -129,8 +129,9 @@ pub const MODELS: &[Model] = &[
         name: "omnilingual-1b",
         title: "Omnilingual ASR 1B by Meta",
         side: Side::Stt,
-        about: "The best here for Hindi and Gujarati, and it knows most Indian languages. It writes \
-                no punctuation and no capitals, and misspells English names.",
+        about: "More than 1,600 languages by its makers' account, many that no other model here \
+                knows. Hindi and Gujarati were tried and are the best here. No punctuation, no \
+                capitals, and English names are misspelt.",
         memory_bytes: Some(1_400_000_000),
         license: APACHE_OMNILINGUAL,
         archive: "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05.tar.bz2",
@@ -186,8 +187,8 @@ pub const MODELS: &[Model] = &[
         name: "omnilingual-300m",
         title: "Omnilingual ASR 300M by Meta",
         side: Side::Stt,
-        about: "For a slow computer and Hindi: good Hindi, weaker Gujarati, and English with many \
-                misspellings.",
+        about: "As omnilingual-1b, for a slow computer: good Hindi, weaker Gujarati, and English \
+                with many misspellings.",
         memory_bytes: Some(800_000_000),
         license: APACHE_OMNILINGUAL,
         archive: "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05.tar.bz2",
@@ -215,7 +216,8 @@ pub const MODELS: &[Model] = &[
         name: "supertonic-3",
         title: "Supertonic 3 by Supertone",
         side: Side::Tts,
-        about: "Speech in English and Hindi, in ten voices. No Gujarati.",
+        about: "Speech in 31 languages, from Arabic to Vietnamese, in ten voices. English and Hindi \
+                were tried here.",
         memory_bytes: Some(300_000_000),
         license: OPEN_RAIL_SUPERTONIC,
         archive: "tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",

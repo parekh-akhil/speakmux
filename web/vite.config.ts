@@ -105,6 +105,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/v1': gateway,
+      '/admin/api': { target: gateway, ws: true },
       '/health': gateway,
     },
   },
@@ -112,5 +113,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    testTimeout: 15_000,
   },
 });

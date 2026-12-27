@@ -4,7 +4,7 @@
 
 use speakmux_core::config::{HIDDEN_NAME, HIDDEN_VOICE};
 
-use super::tests::{block, report_of, set};
+use super::tests::{DEFAULT_SCRIPTS, block, report_of, set};
 
 const VOICES: &str = include_str!("../tests/fixtures/check_config/voices.toml");
 const GOLDEN: &str = include_str!("../tests/fixtures/check_config/voices.report.txt");
@@ -53,9 +53,7 @@ fn the_default_settings_have_no_mark_and_no_alias() {
             "detect = true",
             "enforce = true",
             "min_share_percent = 20",
-            "scripts (2):",
-            "devanagari = \"hi\"",
-            "gujarati = \"gu\"",
+            DEFAULT_SCRIPTS,
         ]
     );
 }
@@ -83,9 +81,7 @@ fn aliases_that_are_switched_off_are_printed_and_not_checked() {
             "detect = true",
             "enforce = true",
             "min_share_percent = 20",
-            "scripts (2):",
-            "devanagari = \"hi\"",
-            "gujarati = \"gu\"",
+            DEFAULT_SCRIPTS,
         ]
     );
     assert_eq!(
@@ -137,9 +133,7 @@ fn a_voice_or_an_alias_name_that_may_be_a_secret_is_not_printed() {
             "detect = true",
             "enforce = true",
             "min_share_percent = 20",
-            "scripts (2):",
-            "devanagari = \"hi\"",
-            "gujarati = \"gu\"",
+            DEFAULT_SCRIPTS,
         ]
     );
     assert_eq!(

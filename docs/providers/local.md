@@ -32,18 +32,18 @@ for any provider. The
 settings of [`[local]`](../configuration.md#local) say where the models are, how many threads they use and how
 long one stays in memory.
 
-A program built from source has local speech only with `--features local-speech`; see
-[CONTRIBUTING](../../CONTRIBUTING.md). Without it a request is refused with `unsupported_capability`, and its
+The `lite` downloads have no local speech, and neither has a program built from source without
+`--features local-speech` ([install.md](../install.md#build-it-from-source)). In them a request is refused with `unsupported_capability`, and its
 route goes on.
 
 ## Speech to text
 
 | Model | Languages | Memory while loaded | A clip of 4 to 6 seconds took |
 | --- | --- | --- | --- |
-| `whisper-turbo` | English with names and punctuation, Hindi with a wrong word here and there. About 100 languages in all, the others not tried. **No Gujarati**: it repeats itself or writes nonsense | 1.8 GB | 1.4 to 2.8 s |
-| `omnilingual-1b` | Hindi and Gujarati nearly word for word, and more than 1,600 languages by Meta's account. No punctuation and no capitals; English names are misspelt | 1.4 GB | 1.2 to 1.8 s |
+| `whisper-turbo` | About 100 languages, with punctuation. Tried: English with names, Hindi with a wrong word here and there. **Not Gujarati**: it repeats itself or writes nonsense | 1.8 GB | 1.4 to 2.8 s |
+| `omnilingual-1b` | More than 1,600 languages by Meta's account. Tried: Hindi and Gujarati nearly word for word. No punctuation and no capitals; English names are misspelt | 1.4 GB | 1.2 to 1.8 s |
 | `whisper-base` | English only | not measured | 0.3 to 1.1 s |
-| `omnilingual-300m` | Hindi; weaker Gujarati | 0.8 GB | 0.4 to 1.0 s |
+| `omnilingual-300m` | As the larger one, with more slips. Tried: Hindi; weaker Gujarati | 0.8 GB | 0.4 to 1.0 s |
 
 Measured on 2026-12-24 on Linux with 4 cores of a 2.1 GHz Xeon, on ten short clips of one voice. That rules a
 model out and does not rank two close ones. [commands.md](../commands.md#speakmux-model-models-on-this-computer)
@@ -81,9 +81,12 @@ in it, and a piece without any sound is left out.
 
 ## Text to speech
 
-`supertonic-3` speaks **English and Hindi**, also mixed in one sentence, in ten voices: `female-1` to
-`female-5` and `male-1` to `male-5`. Its makers name 29 more languages, from Arabic to Vietnamese, which were
-not tried. It has **no Gujarati**: such text is refused with `unsupported_language`, and a route goes on.
+`supertonic-3` speaks **31 languages** by its makers' account, in ten voices: `female-1` to `female-5` and
+`male-1` to `male-5`. They are Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French,
+German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese,
+Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. English and Hindi were
+tried, also mixed in one sentence. If you speak one of the others, tell us in an issue how it sounds. Text in any other
+language is refused with `unsupported_language`, and a route goes on.
 
 - **`language`** is not needed. With one the model is told it, without one it reads the text as it finds it.
 - **`speed`** may be 0.7 to 2.0. Over 1.0 speakmux shortens the sound and keeps its pitch, because the model

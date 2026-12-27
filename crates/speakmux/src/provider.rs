@@ -71,7 +71,7 @@ pub fn add(config: &Path, given: Given) -> ExitCode {
             Value::Null
         };
         let new = asked(given, &there)?;
-        home::make(config, home::PORT)?;
+        home::make(config)?;
         let gateway = Gateway::open(config).await?;
         let mut text = save(&gateway, config, &new).await?;
         if !gateway.runs() {
@@ -375,7 +375,8 @@ async fn save_without_key(gateway: &Gateway, new: &New, there: bool) -> Result<S
     let services = gateway.get("/services").await?;
     let models = entry(&services, &new.name).map_or_else(String::new, models_of);
     Ok(format!(
-        "{} is added as `{}`. It needs no key.{models}\n`speakmux model get` downloads a model.",
+        "{} is added as `{}`. It needs no key.{models}\n`speakmux model get` downloads a model, \
+         and `speakmux setup` then makes a route for it.",
         shown_name(&new.kind),
         new.name
     ))

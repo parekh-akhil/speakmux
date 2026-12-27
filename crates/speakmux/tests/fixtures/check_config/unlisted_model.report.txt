@@ -149,9 +149,7 @@ Gateway settings
     detect = true
     enforce = true
     min_share_percent = 20
-    scripts (2):
-      devanagari = "hi"
-      gujarati = "gu"
+    scripts (22): armenian = "hy", bengali = "bn", devanagari = "hi", ethiopic = "am", georgian = "ka", greek = "el", gujarati = "gu", gurmukhi = "pa", han = "zh", hangul = "ko", hebrew = "he", kana = "ja", kannada = "kn", khmer = "km", lao = "lo", malayalam = "ml", myanmar = "my", odia = "or", sinhala = "si", tamil = "ta", telugu = "te", thai = "th"
 
 Warning: chain `listen`: the target `groq/whisper-larg-v3` names a model that the manifest of kind `groq` does not list for speech to text. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.
 Warning: chain `speak`: the target `groq/whisper-large-v3` names a model that the manifest of kind `groq` does not list for text to speech. Check the name: the gateway knows no limits of such a model and calls the provider with it all the same.

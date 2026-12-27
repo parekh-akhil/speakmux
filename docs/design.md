@@ -30,7 +30,7 @@ Goals for v1:
 
 1. One OpenAI-compatible API for STT and TTS: a clip in and its text out, a text in and its speech
    out, which can be streamed; and live transcription.
-2. 13 provider adapters (section 6), each behind the same trait.
+2. 13 provider adapters (section 6), each behind the same trait, over several releases.
 3. Local offline STT and TTS in the default build.
 4. Fallback chains with deadlines, selectable per language.
 5. A dashboard with STT and TTS as separate areas, providers grouped Free and Paid in each, and a
@@ -126,10 +126,9 @@ Cargo workspace **(call)**:
 | `web/` | React + Vite + TypeScript dashboard and playground |
 
 Built so far: `speakmux-core`, `speakmux-providers`, `xtask`, `speakmux-server` with the gateway
-keys, the endpoints of section 5.1 and graceful shutdown, and the `speakmux` binary with
-`check-config` and `serve`. `speakmux-local` runs the models on this computer. Not built: of the server, the admin API,
-the usage log and the embedded UI; the `models` command; and the helpers that decode and resample
-audio.
+keys, the endpoints of section 5.1, the admin API and the embedded page, `speakmux-store` with the usage
+log, `speakmux-local`, which runs the models on this computer, and the `speakmux` binary with its commands
+([commands.md](commands.md)). Not built: the helpers that decode audio other than WAV.
 
 ### 5.1 Public API
 
@@ -180,8 +179,8 @@ Voice and language for TTS **(call)**. Built as
   that have a voice for a target a request to it can reach; with `provider/model` it returns that provider's voices and its
   aliases.
 - The speech request accepts an optional `language` field, a gateway extension to the OpenAI shape.
-  When absent, the language is found from the script of the input text (Devanagari is Hindi and
-  Gujarati script is Gujarati by default; eight more scripts can be named), otherwise it is the
+  When absent, the language is found from the script of the input text (22 scripts stand for a
+  language by default, and two more can be named), otherwise it is the
   chain's `default_language`. The language chooses the voice of an alias, may hand the request to
   another chain named in the chain's `languages`, and is handed to the provider's adapter. The answer
   names it in `X-Speakmux-Language`, and in `X-Speakmux-Ignored` only when the client sent it and the
@@ -295,7 +294,7 @@ Confidence is therefore an optional field of the STT result, never compared acro
 ### 5.6 Local engines
 
 sherpa-onnx, statically linked, exact version pinned. Models: Whisper (base and large-v3-turbo) and
-Meta's Omnilingual (300M and 1B, for Hindi and Gujarati, which Whisper writes badly or not at all)
+Meta's Omnilingual (300M and 1B, for the many languages Whisper writes badly or not at all, Gujarati among them)
 for STT; Supertonic 3 (English, Hindi and 29 other languages) for TTS. Kokoro was planned and
 left out: it skips words it does not know, such as Indian names. A download manager fetches a model
 when its owner asks, never during a request, into a models directory, verifies its checksum, and
@@ -562,7 +561,9 @@ The implementation plan should be written per milestone; each ends with CI green
    settings file, on the web page and in the commands. So is pass-through, parts 3 and 4, in the same places.
    [Plan](plans/2026-12-24-m8-proxies-and-pass-through.md),
    [decision record 0017](adr/0017-proxies-and-pass-through.md).
-9. Release packaging, user documentation, first public release.
+9. Release packaging, user documentation, first public release: 0.1.0, with the adapters built so far
+   and the local engines. [release.md](contributing/release.md) says how a release is made. The eight cloud
+   adapters left of milestone 6 follow in later releases, as section 7 allows.
 
 ## 10. Left to the builder
 

@@ -6,6 +6,7 @@ import { TextField } from '../../ui/Field';
 import { Panel } from '../../ui/Panel';
 import { Select } from '../../ui/Select';
 import { Switch } from '../../ui/Switch';
+import { languageOptions } from '../shared/languageOptions';
 
 export interface Options {
   format: string;
@@ -103,9 +104,7 @@ export function SpeakOptions({
             hint={<Trans>Most services find the language from the text.</Trans>}
             options={[
               { id: 'none', label: t`Let the service decide` },
-              { id: 'en', label: t`English` },
-              { id: 'hi', label: t`Hindi` },
-              { id: 'gu', label: t`Gujarati` },
+              ...languageOptions(t`Languages of your browser`, t`All languages`),
             ]}
           />
           <div className="flex flex-col gap-1 tablet:col-span-2">

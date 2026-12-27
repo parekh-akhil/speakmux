@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { transcribe } from '../../api/gateway';
 import { admin, gateway, resetAdmin } from '../../test/gateway';
 import { renderAt } from '../../test/render';
@@ -10,6 +9,7 @@ beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   gateway.resetHandlers();
   resetAdmin();
+  vi.restoreAllMocks();
 });
 afterAll(() => gateway.close());
 
@@ -71,13 +71,15 @@ describe('Listen', () => {
   });
 
   it('asks a model with no segments for word timings, or with a prompt for the text alone', async () => {
+    // The form as the page gives it to `fetch`: newer versions of Node cannot
+    // read a form with a file back from a request in these tests.
     const sent: FormData[] = [];
-    gateway.use(
-      http.post('*/admin/api/playground/transcriptions', async ({ request }) => {
-        sent.push(await request.formData());
-        return HttpResponse.json({ text: 'hello', words: [{ word: 'hello', start: 0, end: 1 }] });
-      }),
-    );
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => {
+      sent.push(init?.body as FormData);
+      return Promise.resolve(
+        Response.json({ text: 'hello', words: [{ word: 'hello', start: 0, end: 1 }] }),
+      );
+    });
     const file = new Blob([new Uint8Array([1])]);
     const base = { model: 'gemini-listening', file, fileName: 'a.wav', segments: false };
 

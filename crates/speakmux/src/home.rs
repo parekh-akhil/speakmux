@@ -7,6 +7,7 @@
 //! `config.toml` of their own.
 
 use std::ffi::OsString;
+use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 
 use speakmux_core::config::folder_of;
@@ -37,6 +38,9 @@ pub fn settings(given: Option<PathBuf>) -> Result<PathBuf, String> {
 /// The port of a new gateway.
 pub const PORT: u16 = 8080;
 
+/// How many ports after the usual one are tried for a free one.
+const PORTS: u16 = 20;
+
 /// What a new settings file holds, before the port and a line end.
 const NEW: &str = "\
 # The settings of speakmux. The web page and commands such as `speakmux provider
@@ -48,15 +52,16 @@ listen = \"127.0.0.1:";
 
 /// Makes the settings file at `path`, and its folder, when there is none.
 /// The folder is for its owner only on Unix. Its gateway will listen on
-/// `port`. Whether it was made.
+/// [`PORT`], or on the next port that is free. The port, when it was made.
 ///
 /// # Errors
 ///
 /// The one problem that it could not be made.
-pub fn make(path: &Path, port: u16) -> Result<bool, String> {
+pub fn make(path: &Path) -> Result<Option<u16>, String> {
     if path.exists() {
-        return Ok(false);
+        return Ok(None);
     }
+    let port = free_port(PORT);
     let make = || {
         let folder = folder_of(path);
         if !folder.is_dir() {
@@ -69,7 +74,15 @@ pub fn make(path: &Path, port: u16) -> Result<bool, String> {
         std::fs::write(path, format!("{NEW}{port}\"\n"))
     };
     make().map_err(|error| format!("{}: could not be made: {error}", path.display()))?;
-    Ok(true)
+    Ok(Some(port))
+}
+
+/// The first port from `usual` on that no program uses; `usual` when there is
+/// none near it, so that the start says what is wrong.
+fn free_port(usual: u16) -> u16 {
+    (usual..usual.saturating_add(PORTS))
+        .find(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).is_ok())
+        .unwrap_or(usual)
 }
 
 /// What to do about a settings file at `path` that does not exist.
@@ -108,6 +121,15 @@ fn folder(variable: Option<OsString>, user: Option<PathBuf>) -> Option<PathBuf> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_port_that_is_taken_is_passed_over() {
+        let Ok(taken) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else {
+            return;
+        };
+        let port = taken.local_addr().map_or(0, |address| address.port());
+        assert_ne!(free_port(port), port);
+    }
 
     #[test]
     fn the_variable_wins_over_the_users_folder() {

@@ -51,7 +51,7 @@ export function SpeakPage() {
   const [choices, setChoices] = useState<Choice[]>([{ id: 1, model: null, voice: '' }]);
   const [options, setOptions] = useState<Options>(DEFAULT_OPTIONS);
   const { run, start } = useSpeakRun();
-  const textLang = languageOfText(text) ?? undefined;
+  const textLang = options.language || languageOfText(text) || undefined;
   const statusId = useId();
 
   const fallback = models.data ? defaultModel(models.data) : null;

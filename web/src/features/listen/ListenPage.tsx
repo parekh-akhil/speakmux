@@ -26,6 +26,7 @@ import { Spinner } from '../../ui/Spinner';
 import { Switch } from '../../ui/Switch';
 import { Player } from '../shared/Player';
 import { RequestError } from '../shared/RequestError';
+import { languageOptions } from '../shared/languageOptions';
 import { defaultModel, modelOptions } from '../shared/modelOptions';
 import { ClipPicker, type Clip } from './ClipPicker';
 import { ListenResult } from './ListenResult';
@@ -268,11 +269,7 @@ export function ListenPage() {
               label={t`Language`}
               value={language}
               onChange={setLanguage}
-              options={[
-                { id: 'en', label: t`English` },
-                { id: 'hi', label: t`Hindi` },
-                { id: 'gu', label: t`Gujarati` },
-              ]}
+              options={languageOptions(t`Languages of your browser`, t`All languages`)}
             />
           ) : null}
 

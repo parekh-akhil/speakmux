@@ -34,10 +34,66 @@ fn every_script() -> LanguageConfig {
 }
 
 #[test]
-fn hindi_gujarati_and_english_by_default() {
-    assert_eq!(found(HINDI).as_deref(), Some("hi"));
-    assert_eq!(found(GUJARATI).as_deref(), Some("gu"));
-    assert_eq!(found("Hello world, how are you?"), None);
+fn a_script_of_one_large_language_is_found_by_default() {
+    for (text, language) in [
+        ("Բարեւ ձեզ", "hy"),
+        ("আপনাকে স্বাগতম", "bn"),
+        (HINDI, "hi"),
+        ("እንኳን ደህና መጡ", "am"),
+        ("კეთილი იყოს თქვენი მობრძანება", "ka"),
+        ("Καλώς ήρθατε", "el"),
+        (GUJARATI, "gu"),
+        ("ਜੀ ਆਇਆਂ ਨੂੰ", "pa"),
+        ("欢迎光临", "zh"),
+        ("환영합니다", "ko"),
+        ("ברוכים הבאים", "he"),
+        ("ようこそ", "ja"),
+        ("ಸ್ವಾಗತ", "kn"),
+        ("សូមស្វាគមន៍", "km"),
+        ("ຍິນດີຕ້ອນຮັບ", "lo"),
+        ("സ്വാഗതം", "ml"),
+        ("ကြိုဆိုပါတယ်", "my"),
+        ("ସ୍ୱାଗତ", "or"),
+        ("ආයුබෝවන්", "si"),
+        ("வரவேற்பு", "ta"),
+        ("స్వాగతం", "te"),
+        ("ยินดีต้อนรับ", "th"),
+    ] {
+        assert_eq!(found(text).as_deref(), Some(language), "{text}");
+    }
+}
+
+/// Latin, Cyrillic and Arabic letters write many languages, so none is
+/// guessed.
+#[test]
+fn a_script_of_many_languages_is_not_found_by_default() {
+    for text in [
+        "Hello world, how are you?",
+        "¿Cómo estás?",
+        "Добро пожаловать",
+        "Ласкаво просимо",
+        "مرحبا بكم",
+        "خوش آمدید",
+    ] {
+        assert_eq!(found(text), None, "{text}");
+    }
+}
+
+#[test]
+fn japanese_is_not_taken_for_chinese() {
+    // More Han than kana, as in much of written Japanese.
+    assert_eq!(found("東京都知事選挙の投票日").as_deref(), Some("ja"));
+    assert_eq!(found("東京の天気は晴れです").as_deref(), Some("ja"));
+    assert_eq!(found("会議は午後三時に始まります").as_deref(), Some("ja"));
+    // A Chinese text that quotes one kana stays Chinese.
+    let quoting = format!("{}の", "这个日语字母的意思是什么".repeat(3));
+    assert_eq!(found(&quoting).as_deref(), Some("zh"));
+    // Without kana in the table, Han keeps its letters.
+    let only_han = LanguageConfig {
+        scripts: BTreeMap::from([(Script::Han, "zh".to_owned())]),
+        ..LanguageConfig::default()
+    };
+    assert_eq!(detect("東京の天気は晴れです", &only_han), Some("zh"));
 }
 
 #[test]
@@ -237,6 +293,62 @@ fn every_script_is_found_by_its_letters() {
             Script::Telugu,
             ["\u{0C15}", "\u{0C5D}", "\u{0C05}", "\u{0C3D}"],
         ),
+        (
+            Script::Armenian,
+            ["\u{0561}", "\u{0531}", "\u{FB13}", "\u{0587}"],
+        ),
+        (
+            Script::Cyrillic,
+            ["\u{0436}", "\u{0416}", "\u{1C80}", "\u{A640}"],
+        ),
+        (
+            Script::Ethiopic,
+            ["\u{1200}", "\u{12A0}", "\u{2D80}", "\u{AB01}"],
+        ),
+        (
+            Script::Georgian,
+            ["\u{10D0}", "\u{10A0}", "\u{1C90}", "\u{2D00}"],
+        ),
+        (
+            Script::Greek,
+            ["\u{03B1}", "\u{0391}", "\u{1F00}", "\u{0370}"],
+        ),
+        (
+            Script::Han,
+            ["\u{6F22}", "\u{4E00}", "\u{3400}", "\u{20000}"],
+        ),
+        (
+            Script::Hangul,
+            ["\u{D55C}", "\u{AC00}", "\u{1100}", "\u{3131}"],
+        ),
+        (
+            Script::Hebrew,
+            ["\u{05D0}", "\u{05EA}", "\u{FB1D}", "\u{05F0}"],
+        ),
+        (
+            Script::Kana,
+            ["\u{3042}", "\u{30A2}", "\u{31F0}", "\u{FF71}"],
+        ),
+        (
+            Script::Khmer,
+            ["\u{1780}", "\u{17A2}", "\u{17B6}", "\u{17DC}"],
+        ),
+        (
+            Script::Lao,
+            ["\u{0E81}", "\u{0EDC}", "\u{0EB0}", "\u{0EC0}"],
+        ),
+        (
+            Script::Myanmar,
+            ["\u{1000}", "\u{AA60}", "\u{A9E0}", "\u{103F}"],
+        ),
+        (
+            Script::Sinhala,
+            ["\u{0D85}", "\u{0D9A}", "\u{0DCF}", "\u{0DF2}"],
+        ),
+        (
+            Script::Thai,
+            ["\u{0E01}", "\u{0E40}", "\u{0E30}", "\u{0E46}"],
+        ),
     ];
     assert_eq!(samples.len(), Script::ALL.len());
     let config = every_script();
@@ -255,13 +367,12 @@ fn every_script_is_found_by_its_letters() {
 }
 
 /// Characters of other scripts, Common characters and the neighbours of the
-/// ranges are not letters of any of the ten.
+/// ranges are not letters of any script that can be named.
 #[test]
 fn letters_of_other_scripts_are_no_letters_of_these() {
     let config = every_script();
     for text in [
-        "a", "Z", "é", "ж", "漢", "한", "ひ", "α", "ա", "ა", "ሀ", "ก", "ꯀ", "ᬅ", "ꦲ", "ᠠ", "ᄀ",
-        "\u{0345}",
+        "a", "Z", "é", "ꯀ", "ᬅ", "ꦲ", "ᠠ", "ཀ", "Ꭰ", "ⴰ", "ߊ", "\u{0345}",
     ] {
         assert_eq!(detect(text, &config), None, "{text}");
     }

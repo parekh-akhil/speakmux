@@ -2,7 +2,7 @@
 //! variables.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use super::tests::{SECRET, block, report_of, set, small};
+use super::tests::{DEFAULT_SCRIPTS, SECRET, block, report_of, set, small};
 
 /// The line on the variables names each once; the last line counts every
 /// credential and gateway key `serve` would miss, so a variable two
@@ -91,9 +91,7 @@ fn the_default_gateway_settings_follow_the_chains_unmarked() {
             "detect = true",
             "enforce = true",
             "min_share_percent = 20",
-            "scripts (2):",
-            "devanagari = \"hi\"",
-            "gujarati = \"gu\"",
+            DEFAULT_SCRIPTS,
         ]
     );
 }
@@ -176,9 +174,7 @@ fn a_gateway_value_that_is_not_the_default_is_marked_and_each_key_says_if_it_is_
             "detect = true",
             "enforce = true",
             "min_share_percent = 20",
-            "scripts (2):",
-            "devanagari = \"hi\"",
-            "gujarati = \"gu\"",
+            DEFAULT_SCRIPTS,
         ]
     );
     assert!(report.ends_with(

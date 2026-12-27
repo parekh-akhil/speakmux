@@ -9,11 +9,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 To report a security problem, read [SECURITY.md](SECURITY.md) first. Do not open
 a public issue for it.
 
-The project is in early development. The gateway runs: it serves speech to
-text and text to speech in the OpenAI format, routes requests through chains
-to several providers, and has a web page to try it and change its settings.
-Most of the planned providers and the local engines do not exist yet.
-The status section of [README.md](README.md) says what is built. Read
+[README.md](README.md) says what speakmux does today. Read
 [docs/design.md](docs/design.md) to see where the project is going, and the
 [decision records](docs/adr/README.md) to see why some choices were made.
 
@@ -59,8 +55,10 @@ cargo build --workspace
 | Command | What it does |
 | --- | --- |
 | `cargo xtask check-manifests` | Checks every provider manifest, and the tests, recordings and pages that back its capabilities, against the repository rules. It asks Cargo for the list of compiled tests in `speakmux-providers`. Prints `N manifests ok` on success. |
+| `cargo xtask web` | Installs the packages of the web page and builds it into `web/dist`, for the gateway to embed. |
 | `cargo xtask gen-providers` | Writes `PROVIDERS.md` from the provider manifests. |
 | `cargo xtask gen-providers --check` | Fails if `PROVIDERS.md` is out of date. Writes nothing. |
+| `cargo xtask licences --out <file>` | Writes the licence texts of everything a release ships. Add `--features local-speech` for the build that has it. It needs the built web page. |
 | `cargo xtask local-engine` | Fetches the speech library for your computer (25 MB, on Windows 130 MB) into `.local-engine/` and compares its checksum. `--all-features` and `--features local-speech` need it. |
 
 Each command works on this repository by default. Add `--repo-root <path>` to run
@@ -356,8 +354,9 @@ Rules for this code:
 - The tables of codes, headers, formats and endpoints in `docs/api.md` are
   compared with the code by `tests/api_page.rs`. Change both together.
 
-To run the gateway from a checkout without installing it, see
-[README.md](README.md#in-a-terminal-or-without-installing).
+To run the gateway from a checkout without installing it, write `cargo run -p speakmux --` in place of
+`speakmux`, as in `cargo run -p speakmux -- serve --config config.toml`.
+[README.md](README.md#without-the-setup) has a small `config.toml`.
 
 ## Documentation
 
@@ -423,6 +422,11 @@ already `done`. `docs_page` needs no run: it is `done` when the page exists.
 
 The full rules, the capability list and the release bar are in
 [docs/contributing/add-a-provider.md](docs/contributing/add-a-provider.md).
+
+## Releases
+
+[docs/contributing/release.md](docs/contributing/release.md) has the steps. `packaging/` holds what makes the
+downloads and the Docker image, and the workflow `Release` runs it.
 
 ## Decisions
 

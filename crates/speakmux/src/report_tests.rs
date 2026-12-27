@@ -11,6 +11,9 @@ use super::report;
 const VALID: &str = include_str!("../tests/fixtures/check_config/valid.toml");
 const GOLDEN: &str = include_str!("../tests/fixtures/check_config/valid.report.txt");
 
+/// The line of `[language.scripts]` when the file writes no such table.
+pub(super) const DEFAULT_SCRIPTS: &str = "scripts (22): armenian = \"hy\", bengali = \"bn\", devanagari = \"hi\", ethiopic = \"am\", georgian = \"ka\", greek = \"el\", gujarati = \"gu\", gurmukhi = \"pa\", han = \"zh\", hangul = \"ko\", hebrew = \"he\", kana = \"ja\", kannada = \"kn\", khmer = \"km\", lao = \"lo\", malayalam = \"ml\", myanmar = \"my\", odia = \"or\", sinhala = \"si\", tamil = \"ta\", telugu = \"te\", thai = \"th\"";
+
 pub(super) const SECRET: &str = "sk-report-secret-0123456789";
 
 /// The report on `text`, loaded as written, with the variables of `env`
