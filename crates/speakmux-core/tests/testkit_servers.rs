@@ -5,13 +5,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use speakmux_core::speech::{Credential, http_client, http_client_from};
 use speakmux_core::testkit::{Recording, capture, replay, save, silent};
+use tokio::net::TcpSocket;
 use url::Url;
 use wiremock::matchers::any;
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -50,12 +50,16 @@ fn upstream_base(server: &MockServer, path: &str) -> Url {
     Url::parse(&format!("{}{path}", server.uri())).unwrap()
 }
 
-/// A local address nothing listens on.
-fn closed_port() -> Url {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    drop(listener);
-    Url::parse(&format!("http://127.0.0.1:{port}/v1")).unwrap()
+/// A local address nothing listens on, for as long as the socket is kept.
+///
+/// The socket has the port but does not listen, so a connection is refused
+/// and no server of another test can be given the same port meanwhile.
+fn closed_port() -> (TcpSocket, Url) {
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    let url = Url::parse(&format!("http://127.0.0.1:{port}/v1")).unwrap();
+    (socket, url)
 }
 
 #[tokio::test]
@@ -124,7 +128,8 @@ async fn a_silent_server_answers_404_and_remembers_the_request() {
 async fn the_base_url_of_every_server_ends_with_the_v1_prefix() {
     let replayed = replay(&recording("stt_sync", 200, &[], b"{}")).await;
     let quiet = silent().await;
-    let capturing = capture(closed_port()).await;
+    let (_port, nowhere) = closed_port();
+    let capturing = capture(nowhere).await;
 
     for url in [replayed.url(), quiet.url(), capturing.url()] {
         assert_eq!(url.scheme(), "http");
@@ -355,7 +360,8 @@ async fn capture_keeps_the_last_answer_and_forgets_it_when_a_call_fails() {
 
 #[tokio::test]
 async fn capture_answers_502_when_the_upstream_cannot_be_reached() {
-    let server = capture(closed_port()).await;
+    let (_port, nowhere) = closed_port();
+    let server = capture(nowhere).await;
 
     let response = http_client()
         .unwrap()
