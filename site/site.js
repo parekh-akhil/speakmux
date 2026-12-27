@@ -149,6 +149,68 @@
   }
   show();
 
+  // The sound goes down the route, turns round at a service that failed and ends at the one that answers.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const ball = document.createElement('i');
+  ball.className = 'ball';
+  $('lanes').append(ball);
+  const travel = () => {
+    if (calm.matches) return;
+    const steps = [[0, -10]];
+    for (const lane of lanes) {
+      const middle = lane.offsetTop + lane.offsetHeight / 2 - 9;
+      steps.push([0, middle], [32, middle]);
+      if (lane.className === 'on') break;
+      steps.push([0, middle]);
+    }
+    const last = steps.length - 1;
+    ball.animate(
+      steps.map(([x, y], i) => ({
+        transform: `translate(${x}px,${y}px) scale(${i === last ? 1.5 : 1})`,
+        opacity: i === 0 ? 0 : 1,
+      })),
+      { duration: 330 * last, easing: 'linear' },
+    );
+  };
+  for (const lane of lanes) lane.querySelector('.switch')?.addEventListener('click', travel);
+
+  // Things that move once, when they come into view.
+  const once = (element, act) => {
+    if (calm.matches || !element) return;
+    element.classList.add('waits');
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        watch.disconnect();
+        element.classList.remove('waits');
+        element.classList.add('starts');
+        act?.();
+      },
+      { threshold: 0.3 },
+    );
+    watch.observe(element);
+  };
+  for (const list of document.querySelectorAll('.hello,.chat')) {
+    list.querySelectorAll('li').forEach((item, i) => item.style.setProperty('--i', i + 1));
+    once(list);
+  }
+  once(board, travel);
+
+  const copies = (button, text) => {
+    const label = button.textContent;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text());
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Your browser did not allow it';
+      }
+      setTimeout(() => (button.textContent = label), 2000);
+    });
+  };
+  copies($('line-copy'), () => $('line').textContent);
+  for (const button of document.querySelectorAll('.copy-one')) copies(button, () => button.dataset.copy);
+
   for (const group of document.querySelectorAll('[data-tabs]')) {
     const tabs = [...group.querySelectorAll('[role=tab]')];
     const pick = (tab, focus) => {
@@ -168,24 +230,15 @@
       });
     });
     if (group.id === 'install') {
-      const system = navigator.userAgent;
-      if (/Windows/.test(system)) pick($('t-win'));
-      else if (/Mac OS X/.test(system) && !/iPhone|iPad/.test(system)) pick($('t-mac'));
+      // The first screen shows the line of the visitor's own system.
+      if (/Windows/.test(navigator.userAgent)) {
+        pick($('t-win'));
+        $('line').textContent = $('p-win').textContent;
+      }
     }
 
-    for (const copy of group.querySelectorAll('.copy')) {
-      const label = copy.textContent;
-      copy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(
-            copy.dataset.copy ?? group.querySelector('pre:not([hidden])').textContent,
-          );
-          copy.textContent = 'Copied';
-        } catch {
-          copy.textContent = 'Your browser did not allow it';
-        }
-        setTimeout(() => (copy.textContent = label), 2000);
-      });
+    for (const button of group.querySelectorAll('.copy')) {
+      copies(button, () => group.querySelector('pre:not([hidden])').textContent);
     }
   }
 }

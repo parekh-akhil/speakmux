@@ -156,7 +156,7 @@ function write(out, values) {
 }
 
 rmSync(OUT, { recursive: true, force: true });
-for (const part of ['index.html', 'site.css', 'site.js', 'audio', 'fonts', 'img']) {
+for (const part of ['index.html', 'site.css', 'site.js', 'talk.js', 'audio', 'fonts', 'img']) {
   cpSync(path.join(HERE, part), path.join(OUT, part), { recursive: true });
 }
 for (const part of ['docs.css', 'docs.js']) {

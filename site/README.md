@@ -17,13 +17,14 @@ in `docs/` that `docs-menu.mjs` does not know.
 | --- | --- |
 | `index.html` | All the text. The title, the description and the structured data for search are together at the top |
 | `site.css` | The look, with the colours and fonts of the web page in `web/` |
-| `site.js` | The board at the top, the tabs and the Copy buttons. The page can be read without it |
+| `site.js` | The board of the route, the tabs, the Copy buttons and what moves once when it comes into view. The page can be read without it |
+| `talk.js` | The conversation at the top, where sound turns into words. Its lines are a list at the start of the file |
 | `docs-menu.mjs` | The guides in the menu of the docs, in order, and the folders that stay out of it |
 | `docs-page/` | The look, the search and the start page of the docs. Their text is in `docs/` and nowhere else |
 | `build.mjs` | Puts it all in `dist/` |
 | `audio/recording.wav` | A copy of `testdata/audio/en-long.wav` |
 | `img/` | Pictures of the web page, cut from `web/e2e/__screenshots__/visual.spec.ts`, and the picture for shared links |
-| `fonts/` | Figtree, Gabarito and JetBrains Mono, and for each greeting the few letters of Noto Sans it needs. `OFL.txt` has their licence |
+| `fonts/` | Figtree, Gabarito and JetBrains Mono, and for each greeting (`hello-`) and each line of the conversation (`say-`) the few letters of Noto Sans it needs: a new line in another script needs a new file. `OFL.txt` has their licence |
 
 ## Keep it true
 
@@ -34,6 +35,23 @@ The docs follow the Markdown. Change the landing page in the same pull request a
 - the numbers of languages, from `docs/providers/local.md`, and the 22 scripts, from `[language.scripts]` in
   `docs/configuration.md`
 - the two answers on the board, which are recordings of the provider tests; `site.js` names the files
+
+## The colours
+
+Each colour has one meaning, in the light and in the dark theme, so that people can learn it from the first screen:
+
+| Colour | Meaning | Why this one |
+| --- | --- | --- |
+| Blue | speakmux itself | speakmux holds people's keys and recordings, and studies of brands link blue with competence |
+| Coral | Sound: a voice, a recording, the way it takes | Warm, like a person speaking, and as far from green as the eye needs to tell them apart |
+| Green | Text that was written down, and what works | The usual colour of "done" on a screen |
+| Yellow | Your next step | The one bright spot on blue. Nothing else is yellow, so it is found first |
+
+The evidence is thin. [A review of the field](https://pmc.ncbi.nlm.nih.gov/articles/PMC4383146) asks for patience before
+anyone applies it, because many studies are small. [A study in 30 nations](https://eprints.whiterose.ac.uk/id/eprint/169496/)
+found that people link colours and feelings in similar ways, with differences between nations, but a link is not an
+effect on what people do. What does not depend on it: one meaning for each colour, a word beside every colour that
+says something, and text with a contrast of at least 4.5 to 1.
 
 ## Put it online
 

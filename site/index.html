@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <!-- Words for search and for shared links. Change them here, and in the h1 and the first lines of the page. -->
-  <title>speakmux: open-source speech gateway</title>
-  <meta name="description" content="A free, self-hosted gateway for speech to text and text to speech. Put cloud services and local models such as Whisper behind one OpenAI-compatible API, with a fallback when one fails.">
-  <meta property="og:title" content="speakmux: every speech engine, one API">
-  <meta property="og:description" content="A free, self-hosted gateway for speech to text and text to speech, in the cloud and on your own computer.">
+  <title>OpenAI-compatible speech-to-text and TTS gateway | speakmux</title>
+  <meta name="description" content="Open-source, self-hosted gateway for speech-to-text and text-to-speech. One OpenAI-compatible API for Deepgram, Gemini, Groq, Gnani and local Whisper.">
+  <meta property="og:title" content="speakmux: one OpenAI-compatible API for every speech engine">
+  <meta property="og:description" content="Open-source, self-hosted gateway for speech-to-text and text-to-speech, in the cloud and on your own computer.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="img/share.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -19,7 +19,9 @@
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Windows, macOS, Linux",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
-    "codeRepository": "https://github.com/parekh-akhil/speakmux",
+    "softwareVersion": "0.1.0",
+    "downloadUrl": "https://github.com/parekh-akhil/speakmux/releases/latest",
+    "sameAs": "https://github.com/parekh-akhil/speakmux",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
@@ -29,7 +31,7 @@
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css">
-  <noscript><style>[role=tabpanel][hidden]{display:block!important}.play,.switch,.copy{display:none}</style></noscript>
+  <noscript><style>[role=tabpanel][hidden]{display:block!important}.play,.switch,.copy,.copy-one,#line-copy,.talk{display:none}</style></noscript>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the content</a>
@@ -42,8 +44,8 @@
       </a>
       <span class="links">
         <a href="#start">Install</a>
+        <a href="#agents">AI agents</a>
         <a href="#services">Services</a>
-        <a href="#languages">Languages</a>
         <a href="#questions">Questions</a>
         <a href="docs/index.html">Docs</a>
       </span>
@@ -55,15 +57,64 @@
     <section class="band hero">
       <div class="wrap">
         <div class="pitch">
-          <h1>Every speech engine, one API.</h1>
-          <p class="lead">speakmux is an open-source gateway for speech to text and text to speech. Your app talks to one address. You decide which service answers, and which one takes over when it can’t.</p>
+          <h1><span class="wide">One <span>OpenAI-compatible</span></span> API for every speech engine.</h1>
+          <p class="lead">speakmux is an open-source, self-hosted gateway for speech-to-text (STT) and text-to-speech (TTS). Your app talks to one address. When a service is down, the next one answers.</p>
+          <div class="line">
+            <code id="line"><span>curl -fsSL https://github.com/</span><span>parekh-akhil/speakmux/releases/</span><span>latest/download/install.sh | sh</span></code>
+            <button class="button main" id="line-copy" type="button">Copy</button>
+          </div>
           <p class="actions">
-            <a class="button main" href="#start">Get started</a>
-            <a class="button quiet" href="https://github.com/parekh-akhil/speakmux">View the source</a>
+            <a class="button quiet" href="#start">Windows, Docker and more</a>
+            <a class="button quiet" href="#route">Hear it work</a>
           </p>
-          <p class="fine">Free under Apache 2.0. You host it, on Windows, macOS or Linux, with your own keys or with none.</p>
+          <p class="fine"><!-- Take the next sentence out once 0.1.0 is released. -->The line starts working with version 0.1.0. Free under Apache 2.0. speakmux runs on your own Windows, Mac or Linux computer, with your own keys or with none.</p>
         </div>
 
+        <div class="talk">
+          <div id="talk" role="img" aria-label="People speak Spanish, Arabic, Japanese and more. The sound in their speech bubbles turns into words, and speakmux reads its own words aloud."></div>
+          <p class="fine">Coral is sound, green is text. <button type="button" id="talk-pause">Pause the animation</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band sun" id="start">
+      <div class="wrap">
+        <div class="intro">
+          <h2>Self-hosted in a few minutes, with or without Docker</h2>
+          <p>One line fetches the right file for your computer and checks it before it installs anything.</p>
+          <!-- Take this line out once 0.1.0 is released. -->
+          <p class="fine">It starts working with version 0.1.0.</p>
+        </div>
+        <div class="term one" data-tabs id="install">
+          <div class="tabs" role="tablist" aria-label="Your system">
+            <button type="button" role="tab" id="t-unix" aria-controls="p-unix" aria-selected="true">macOS and Linux</button>
+            <button type="button" role="tab" id="t-win" aria-controls="p-win" aria-selected="false" tabindex="-1">Windows</button>
+            <button type="button" role="tab" id="t-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1">Docker</button>
+          </div>
+          <pre role="tabpanel" id="p-unix" aria-labelledby="t-unix" tabindex="0"><code>curl -fsSL https://github.com/parekh-akhil/speakmux/releases/latest/download/install.sh | sh</code></pre>
+          <pre role="tabpanel" id="p-win" aria-labelledby="t-win" tabindex="0" hidden><code>irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps1 | iex</code></pre>
+          <pre role="tabpanel" id="p-docker" aria-labelledby="t-docker" tabindex="0" hidden><code>docker run --detach --name speakmux --restart unless-stopped \
+  --publish 127.0.0.1:8080:8080 --volume speakmux:/data \
+  ghcr.io/parekh-akhil/speakmux
+docker exec -it speakmux speakmux setup</code></pre>
+          <button class="copy button main" type="button">Copy</button>
+        </div>
+        <ol class="steps three">
+          <li><b>Install one program.</b> There is no database server to run and no runtime to add.</li>
+          <li><b>Answer its questions.</b> <code>speakmux setup</code> takes a key and tests it at no cost, or downloads a model that needs none.</li>
+          <li><b>Point your app at it.</b> Setup ends with the address, the route names and a key for your app.</li>
+        </ol>
+        <p class="fine">Would you rather see each step? <a href="docs/install.html">The install guide</a> does it by hand, on every system. <a href="https://github.com/parekh-akhil/speakmux/releases/latest">All downloads</a> are on GitHub.</p>
+      </div>
+    </section>
+
+    <section class="band" id="route">
+      <div class="wrap split">
+        <div>
+          <h2>When one service fails, the next one answers</h2>
+          <p>This is a real recording and what two real services made of it. Play it, then switch a service off and watch the sound find another way.</p>
+          <p>You choose the order. Your app asks for the route and never has to know who answered.</p>
+        </div>
         <div class="board" id="board">
           <div class="clip">
             <button class="play" id="play" type="button" aria-label="Play the recording">
@@ -102,53 +153,10 @@
       </div>
     </section>
 
-    <section class="band night-band" id="start">
-      <div class="wrap split">
-        <div>
-          <h2>Running in a few minutes</h2>
-          <ol class="steps">
-            <li><b>Install one program.</b> There is no database and no runtime to add.</li>
-            <li><b>Answer its questions.</b> <code>speakmux setup</code> takes a key and tests it at no cost, or downloads a model that needs none.</li>
-            <li><b>Point your app at it.</b> Setup ends with the address, the route names and a key for your app.</li>
-          </ol>
-          <p><a href="docs/install.html">The install guide</a> has every system, a smaller build and how to check a download. <a href="https://github.com/parekh-akhil/speakmux/releases/latest">All downloads</a> are on GitHub.</p>
-        </div>
-        <div class="term" data-tabs id="install">
-          <div class="tabs" role="tablist" aria-label="Your system">
-            <button type="button" role="tab" id="t-linux" aria-controls="p-linux" aria-selected="true">Linux</button>
-            <button type="button" role="tab" id="t-mac" aria-controls="p-mac" aria-selected="false" tabindex="-1">macOS</button>
-            <button type="button" role="tab" id="t-win" aria-controls="p-win" aria-selected="false" tabindex="-1">Windows</button>
-            <button type="button" role="tab" id="t-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1">Docker</button>
-          </div>
-          <pre role="tabpanel" id="p-linux" aria-labelledby="t-linux" tabindex="0"><code>curl -fL https://github.com/parekh-akhil/speakmux/releases/latest/download/speakmux-linux-x64.tar.gz | tar -xz
-sudo cp speakmux-linux-x64/speakmux /usr/local/bin/
-speakmux setup</code></pre>
-          <pre role="tabpanel" id="p-mac" aria-labelledby="t-mac" tabindex="0" hidden><code># On an Intel Mac, write x64 in place of arm64
-curl -fL https://github.com/parekh-akhil/speakmux/releases/latest/download/speakmux-macos-arm64.tar.gz | tar -xz
-sudo mkdir -p /usr/local/bin
-sudo cp speakmux-macos-arm64/speakmux /usr/local/bin/
-speakmux setup</code></pre>
-          <pre role="tabpanel" id="p-win" aria-labelledby="t-win" tabindex="0" hidden><code># In PowerShell
-$from = "https://github.com/parekh-akhil/speakmux/releases/latest/download"
-$zip = "$env:TEMP\speakmux.zip"
-Invoke-WebRequest "$from/speakmux-windows-x64.zip" -OutFile $zip
-Expand-Archive $zip "$env:LOCALAPPDATA\Programs" -Force
-cd "$env:LOCALAPPDATA\Programs\speakmux-windows-x64"
-.\speakmux.exe setup</code></pre>
-          <pre role="tabpanel" id="p-docker" aria-labelledby="t-docker" tabindex="0" hidden><code>docker run --detach --name speakmux --restart unless-stopped \
-  --publish 127.0.0.1:8080:8080 --volume speakmux:/data \
-  ghcr.io/parekh-akhil/speakmux
-docker exec -it speakmux speakmux setup</code></pre>
-          <button class="copy" type="button">Copy</button>
-          <button class="copy" type="button" data-copy="Install speakmux, an open-source speech gateway, on this computer. Follow its install guide: https://github.com/parekh-akhil/speakmux/blob/main/docs/install.md. Then let me run `speakmux setup` myself, because it asks for my provider keys: never ask me for a key here. When it is done, change my code so that its speech to text and text to speech go through speakmux, with the address, the key and the route names that setup printed. The API is described in https://github.com/parekh-akhil/speakmux/blob/main/docs/api.md.">Copy a prompt for a coding agent</button>
-        </div>
-      </div>
-    </section>
-
     <section class="band" id="code">
       <div class="wrap split">
         <div>
-          <h2>Keep your code, change three values</h2>
+          <h2>Keep your OpenAI code, change three values</h2>
           <p>speakmux answers in the format of OpenAI’s audio API, so OpenAI’s own libraries work with it. Give them the gateway’s address, a key you made and the name of a route.</p>
           <p>From then on, changing the service behind the route is a setting. Your app never notices.</p>
           <ul class="ticks">
@@ -197,6 +205,29 @@ console.log(text.text);</code></pre>
       </div>
     </section>
 
+    <section class="band mint" id="agents">
+      <div class="wrap split">
+        <div>
+          <h2>Let your coding agent set it up</h2>
+          <p>Paste one prompt into the agent you use. It installs speakmux, then changes your code to send its speech through it.</p>
+          <p>You keep the keys: the agent is told to let you type them into <code>speakmux setup</code> yourself.</p>
+          <p class="actions"><button class="button main copy-one" type="button" data-copy="Install speakmux, an open-source speech gateway, on this computer. Follow its install guide: https://github.com/parekh-akhil/speakmux/blob/main/docs/install.md. Then let me run `speakmux setup` myself, because it asks for my provider keys: never ask me for a key here. When it is done, change my code so that its speech to text and text to speech go through speakmux, with the address, the key and the route names that setup printed. The API is described in https://github.com/parekh-akhil/speakmux/blob/main/docs/api.md.">Copy the prompt</button></p>
+        </div>
+        <div class="chat" id="chat" aria-hidden="true">
+          <p class="mine">Install speakmux and move this app’s speech to it.</p>
+          <div class="theirs">
+            <span class="face mux"><i class="eyes"></i><i class="mouth"></i></span>
+            <ul>
+              <li>Read the install guide</li>
+              <li>Installed speakmux</li>
+              <li>Your turn: run <code>speakmux setup</code></li>
+              <li>Changed three values in <code>speech.py</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="band tint" id="page">
       <div class="wrap">
         <div class="intro">
@@ -238,7 +269,7 @@ console.log(text.text);</code></pre>
     <section class="band" id="services">
       <div class="wrap">
         <div class="intro">
-          <h2>Bring the services you have, or start with none</h2>
+          <h2>Deepgram, Gemini, Groq, OpenAI, or Whisper on your own computer</h2>
           <p>Use your own keys with cloud services, download a model and stay offline, or mix them in one route.</p>
         </div>
         <table class="services">
@@ -250,7 +281,7 @@ console.log(text.text);</code></pre>
             <tr><th scope="row">Gnani</th><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
             <tr><th scope="row">Groq</th><td class="y">Yes</td><td class="y">Yes</td><td>No</td></tr>
             <tr><th scope="row">OpenAI</th><td class="y">Yes</td><td>No</td><td>Built, not tried yet</td></tr>
-            <tr><th scope="row">Your own server <small>Anything that speaks OpenAI’s audio format</small></th><td class="y">Yes</td><td class="y">Yes</td><td>No</td></tr>
+            <tr><th scope="row">Your own server <small>Anything that speaks OpenAI’s audio format</small></th><td>Built, not tried yet</td><td>Built, not tried yet</td><td>No</td></tr>
           </tbody>
         </table>
         <p class="next"><b>Planned, not working yet:</b> AssemblyAI, Cloudflare Workers AI, ElevenLabs, MiniMax, Sarvam, Soniox, xAI and YourVoic. <a href="docs/providers.html">See what each service can do</a> or <a href="https://github.com/parekh-akhil/speakmux/issues/new/choose">ask for another</a>.</p>
@@ -326,6 +357,10 @@ console.log(text.text);</code></pre>
             <p>They are gateways for AI models of every kind, chat first, and they carry speech too. speakmux does speech only: it runs speech models on your own computer, compares voices side by side and finds the language of a text. If most of what you need is chat, one of them fits better.</p>
           </details>
           <details>
+            <summary>What can replace OpenAI’s tts-1?</summary>
+            <p><a href="https://developers.openai.com/api/docs/deprecations">OpenAI shuts down</a> tts-1, tts-1-hd and gpt-4o-mini-tts on January 6, 2027, and the model it suggests instead does not work on <code>/v1/audio/speech</code>. speakmux answers there with Deepgram, Gemini, Groq, Gnani or a model on your own computer. Send the name of your route and a voice of that service, and name the file format: without one speakmux sends WAV, where OpenAI sends MP3.</p>
+          </details>
+          <details>
             <summary>Does it cost anything?</summary>
             <p>speakmux is free. Cloud services bill you directly for what you use, on your own keys. Models on your own computer cost nothing.</p>
           </details>
@@ -350,7 +385,7 @@ console.log(text.text);</code></pre>
     <div class="wrap">
       <div class="close">
         <h2>Give your app a voice, and a backup.</h2>
-        <a class="button main" href="#start">Get started</a>
+        <a class="button main" href="#start">Install speakmux</a>
       </div>
       <nav aria-label="More">
         <a href="https://github.com/parekh-akhil/speakmux">GitHub</a>
@@ -365,5 +400,6 @@ console.log(text.text);</code></pre>
   </footer>
 
   <script src="site.js"></script>
+  <script src="talk.js"></script>
 </body>
 </html>

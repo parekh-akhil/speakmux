@@ -24,7 +24,7 @@ main{padding:36px 0 72px;max-width:780px;width:100%;margin:auto}
 .menu nav{padding-bottom:22px}
 .menu li a{display:block;padding:8px 12px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:500;line-height:1.35}
 .menu li a:hover{background:var(--tint)}
-.menu li a[aria-current]{background:var(--coral);color:#23100b;font-weight:650}
+.menu li a[aria-current]{background:var(--blue);color:#fff;font-weight:650}
 .parts{display:none}
 @media(min-width:900px){
   .shell{grid-template-columns:230px minmax(0,1fr)}
