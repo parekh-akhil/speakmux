@@ -75,7 +75,9 @@ function SentTo({ otlp }: { otlp: NonNullable<MetricsSettings['otlp']> }) {
       </p>
       {otlp.problem != null ? (
         <Notice tone="warn" title={<Trans>The last sending did not arrive</Trans>}>
-          {otlp.problem}
+          <span lang="en" translate="no">
+            {otlp.problem}
+          </span>
         </Notice>
       ) : null}
     </>

@@ -4,18 +4,20 @@
  * (1280 pixels at twice the size, which lays out as 640), and in the pseudo
  * language every text the page wrote is translated and still fits, with axe.
  * Requests other tests send must not change what is checked, so Activity,
- * Usage and Access keys get fixed answers.
+ * Usage, Access keys and the cards of telemetry get fixed answers.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { PAGES } from './pages';
-import { ACCESS_KEYS, ACTIVITY, USAGE } from './usage-data';
+import { ACCESS_KEYS, ACTIVITY, METRICS, TELEMETRY, USAGE } from './usage-data';
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'the layout rules are checked in one browser');
   await page.route('**/admin/api/usage?*', (route) => route.fulfill({ json: USAGE }));
   await page.route('**/admin/api/activity?*', (route) => route.fulfill({ json: ACTIVITY }));
   await page.route('**/admin/api/access-keys', (route) => route.fulfill({ json: ACCESS_KEYS }));
+  await page.route('**/admin/api/metrics', (route) => route.fulfill({ json: METRICS }));
+  await page.route('**/admin/api/telemetry', (route) => route.fulfill({ json: TELEMETRY }));
 });
 
 /** Opens `path` and waits until it has drawn what it loads. */

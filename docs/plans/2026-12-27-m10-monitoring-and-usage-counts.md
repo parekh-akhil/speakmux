@@ -238,7 +238,12 @@ Parts 1 to 3, the monitoring:
 - The gateway needs `reqwest` in its server crate for the sending. The program had it already.
 - `check-config` did not print the fields of `[billing.openai]`. It does now.
 - Measured on Linux x86-64: counting takes about 2 microseconds a request, and no difference was seen over HTTP, on
-  or off. The program grew by 372 KB, more than the 300 KB planned. With part 4 it is 588 KB, about 3 percent.
+  or off. The new code of parts 1 to 4 is about 590 KB, more than the 300 KB planned for monitoring: it is spread over
+  the settings, the commands and the description of the admin API, with nothing large to take out. But every
+  command had a copy of the runtime of its own. They share one now, which took 710 KB off, so the program is
+  about 120 KB smaller than before.
+- The browser tests open Health check with both cards on, at phone and desktop size, light and dark, at 320 pixels
+  and in the pseudo language. They run in CI.
 
 Part 4, the counts in the gateway:
 

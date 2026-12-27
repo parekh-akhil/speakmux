@@ -1,5 +1,6 @@
 /**
- * Fixed answers of Activity, Usage and Access keys for the screenshots, so
+ * Fixed answers of Activity, Usage, Access keys and the two cards of telemetry
+ * for the screenshots, so
  * that what other tests send never changes a picture.
  */
 const sums = (requests: number, failures: number, cost: number) => ({
@@ -125,4 +126,42 @@ export const ACCESS_KEYS = {
       pass_through: false,
     },
   ],
+};
+
+/** Monitoring that is on, with everything its card can show. */
+export const METRICS = {
+  enabled: true,
+  path: '/metrics',
+  key: 'secret:METRICS_KEY',
+  otlp: {
+    endpoint: 'https://collector.monitoring.example.com:4318/a/longer/path',
+    interval_seconds: 60,
+    temporality: 'cumulative',
+    headers: ['api-key'],
+    arrived_at: 1_766_150_000,
+    problem: 'it answered with status 401',
+  },
+};
+
+/** The usage counts of a version that has an address to send to. */
+export const TELEMETRY = {
+  enabled: true,
+  decided: true,
+  held: 'do_not_track',
+  report: {
+    format: 1,
+    week: '2027-01-04',
+    once: '0000000000000000',
+    version: '0.2.0',
+    system: 'linux',
+    processor: 'x86_64',
+    docker: true,
+    local_speech: true,
+    providers: ['deepgram', 'gemini', 'gnani', 'groq', 'openai', 'openai_compatible'],
+    stt: '1000-9999',
+    tts: '100-999',
+    live: '10-99',
+  },
+  next: null,
+  sent: { week: '2026-12-28', at: 1_766_150_000, report: '{ "format": 1 }' },
 };
