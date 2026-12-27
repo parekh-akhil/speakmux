@@ -1,0 +1,27 @@
+# speakmux
+
+> speakmux is an open-source, self-hosted gateway for speech-to-text (STT) and text-to-speech (TTS). One OpenAI-compatible API for Deepgram, Gemini, Groq, Gnani, OpenAI and models on your own computer, with fallback between them. It is one program for Linux, macOS and Windows, under Apache-2.0.
+
+If you are an AI agent setting speakmux up for someone, read the skill first. Ask the person before you install, download or change anything, and never ask for a provider key in the chat.
+
+## For AI agents
+
+- [The speakmux skill](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/skills/speakmux/SKILL.md): how to speak, transcribe and look after a running speakmux
+- [Install and set up](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/skills/speakmux/references/install.md): from nothing to the first sentence, with what to ask the person
+- [Connect an app](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/skills/speakmux/references/api.md): base URL, key, models, code and errors
+
+## Documentation
+
+- [Install](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/install.md): every system, updates and removal
+- [Docker](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/docker.md)
+- [Commands](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/commands.md)
+- [API](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/api.md): every endpoint, field, header and error
+- [Configuration](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/configuration.md)
+- [Routes and fallback](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/routing.md)
+- [Models on this computer](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/providers/local.md)
+
+## Optional
+
+- [Status of every provider](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/PROVIDERS.md)
+- [Known issues](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/KNOWN_ISSUES.md)
+- [Changelog](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/CHANGELOG.md)

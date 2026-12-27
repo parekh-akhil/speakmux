@@ -1,29 +1,15 @@
 # OpenAI
 
-[OpenAI](https://openai.com/api) serves `gpt-transcribe` for speech to text, and
-`gpt-live-transcribe` for speech while it is spoken.
-Its transcription endpoint is the OpenAI audio format itself, so speakmux
-reaches it through the shared [OpenAI-compatible adapter](openai_compatible.md),
-as the kind `openai`, with OpenAI's options.
+[OpenAI](https://openai.com/api) turns speech into text with `gpt-transcribe`, and transcribes speech while it is
+spoken with `gpt-live-transcribe`.
 
-The base URL is `https://api.openai.com/v1`. It is fixed: an entry of the
-kind `openai` refuses a `base_url`. To reach another server that speaks the
-OpenAI format, use the kind `openai_compatible`.
-
-The kind serves **speech to text only**. A speech chain cannot name an
-`openai` entry. See [Why no speech](#why-no-speech).
-
-The provider is built from OpenAI's documentation at
-<https://developers.openai.com/api/docs>, read on 2026-12-21, and tested
-against answers written from its API reference. Its live tests passed against
-OpenAI on 2026-12-24, and the test suite replays the answers recorded then;
-[PROVIDERS.md](../../PROVIDERS.md) gives each capability's status. No run
-through the gateway is recorded yet. See
-[Run the live tests](#run-the-live-tests).
-
-Live transcription, and the text of a clip while it is found, are built from
-the same documentation, read on 2026-12-24. They have not been tried with
-OpenAI itself yet.
+| | |
+| --- | --- |
+| Speech to text | `gpt-transcribe`, for files up to 25 MB. OpenAI publishes no list of its languages |
+| Live transcription | `gpt-live-transcribe`, up to 60 minutes a session |
+| Text to speech | None. OpenAI shuts its speech models down on 2027-01-06: see [Why no speech](#why-no-speech) |
+| Cost | $0.27 an hour of audio, or $1.02 an hour live. There is no free tier |
+| Good to know | There are no word times and no segments. Live transcription has not been tried with OpenAI itself yet |
 
 ## Get a key
 
@@ -38,6 +24,17 @@ OpenAI itself yet.
    ```
 
    It is sent as `Authorization: Bearer <key>`, never in the URL.
+
+`speakmux provider add openai` does step 3 for you: it asks for the key, tests it at no cost and saves it. Then
+try it with a recording of your own. This is a paid call:
+
+```sh
+speakmux transcribe recording.wav --model openai/gpt-transcribe
+```
+
+An app names the same model, `openai/gpt-transcribe`, or a route that has it. The base URL is
+`https://api.openai.com/v1`. It is fixed: an entry of the kind `openai` refuses a `base_url`. To reach another
+server that speaks the OpenAI format, use the kind [`openai_compatible`](openai_compatible.md).
 
 ## Models
 
@@ -126,6 +123,8 @@ a WebSocket at `/v1/realtime?intent=transcription`.
 
 ## Why no speech
 
+The kind `openai` serves speech to text only, so a speech chain cannot name an `openai` entry.
+
 OpenAI's speech endpoint, `POST /audio/speech`, and its three models,
 `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts`, shut down on 2027-01-06. The
 successor OpenAI names, `gpt-realtime-2.1-mini`, works only in conversations
@@ -167,6 +166,20 @@ See [configuration.md](../configuration.md#billingopenai) and
 - Speech, as above.
 - Diarization, translation and conversations over the Realtime API.
 - Segments, word timings and confidence.
+
+## How it was tested
+
+OpenAI's transcription endpoint is the OpenAI audio format itself, so speakmux reaches it through the shared
+[OpenAI-compatible adapter](openai_compatible.md), as the kind `openai`, with OpenAI's options. It is built from
+OpenAI's documentation at <https://developers.openai.com/api/docs>, read on 2026-12-21, and tested against
+answers written from its API reference.
+
+- **Speech to text:** the live tests passed against OpenAI on 2026-12-24, and the test suite replays the answers
+  recorded then. No run through the gateway is recorded yet.
+- **Live transcription, and the text of a clip while it is found:** both are built from the same documentation,
+  read on 2026-12-24. They have not been tried with OpenAI itself yet.
+
+[PROVIDERS.md](../../PROVIDERS.md) gives the status of each capability.
 
 ## Run the live tests
 

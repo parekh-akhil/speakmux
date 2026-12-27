@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3459ea">
+  <link rel="icon" href="{{up}}img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{up}}site.css">
+  <link rel="stylesheet" href="{{up}}docs/docs.css">
+  {{head}}
+</head>
+<body class="docs">
+  <a class="skip" href="#content">Skip to the content</a>
+  <header class="bar">
+    <a class="logo" href="{{up}}index.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M8 14v4M12 11v10M16 8v16M20 12v8M24 15v2"/></svg>
+      speakmux
+    </a>
+    <a class="home" href="{{up}}docs/index.html">Docs</a>
+    <div class="search" id="search" data-up="{{up}}docs/">
+      <input id="search-text" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="search-found">
+      <ul id="search-found" role="listbox" aria-label="Found" hidden></ul>
+    </div>
+    <a class="button quiet" href="https://github.com/parekh-akhil/speakmux">GitHub</a>
+  </header>
+  <div class="shell">
+    <details class="menu" id="menu" open>
+      <summary>All guides</summary>
+      <nav aria-label="Guides">
+{{menu}}
+      </nav>
+    </details>
+    <main id="content">
+{{body}}
+{{foot}}
+    </main>
+    {{parts}}
+  </div>
+  <script src="{{up}}docs/docs.js"></script>
+</body>
+</html>

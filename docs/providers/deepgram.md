@@ -1,18 +1,14 @@
 # Deepgram
 
-[Deepgram](https://deepgram.com) serves Nova-3 for speech to text and Aura-2
-for text to speech. Its API is not in the OpenAI audio format, so speakmux
-reaches it through an adapter of its own, the kind `deepgram`.
+[Deepgram](https://deepgram.com) turns speech into text with Nova-3 and text into speech with Aura-2.
 
-The base URL is `https://api.deepgram.com/v1`. It is fixed: an entry of the
-kind `deepgram` refuses a `base_url`.
-
-The adapter is built from Deepgram's documentation, read on 2026-12-17 and
-2026-12-18, and was checked against Deepgram itself on 2026-12-20: the 16
-live tests passed with recording on, and the test suite replays what they
-saved. The same day the OpenAI Python SDK passed 18 checks through a running
-gateway. [PROVIDERS.md](../../PROVIDERS.md) gives each capability's status;
-see [Run the live tests](#run-the-live-tests).
+| | |
+| --- | --- |
+| Speech to text | `nova-3`, in 99 languages by Deepgram's list, with word times, segments and confidence |
+| Live transcription | `nova-3`, with words that show while someone is still speaking |
+| Text to speech | `aura-2`, with 90 voices in 7 languages, as WAV, PCM, MP3, Opus or FLAC |
+| Cost | $0.258 an hour of audio and $0.030 for 1,000 characters of speech; a new account gets a $200 credit. See [Models](#models) |
+| Good to know | Name the language of a Gujarati clip: Deepgram [does not detect it](#without-a-language) |
 
 ## Get a key
 
@@ -28,6 +24,17 @@ see [Run the live tests](#run-the-live-tests).
    ```
 
    It is sent as `Authorization: Token <key>`, never in the URL.
+
+`speakmux provider add deepgram` does step 3 for you: it asks for the key, tests it at no cost and saves it. Then
+try it. Both commands are paid calls:
+
+```sh
+speakmux say "Hello from speakmux." --out hello.wav --model deepgram/aura-2 --voice thalia-en
+speakmux transcribe hello.wav --model deepgram/nova-3
+```
+
+An app names the same models, `deepgram/aura-2` and `deepgram/nova-3`, or a route that has them. The base URL is
+`https://api.deepgram.com/v1`. It is fixed: an entry of the kind `deepgram` refuses a `base_url`.
 
 ## Models
 
@@ -110,10 +117,9 @@ it.
 
 ### Live transcription
 
-A [live transcription](../api.md#get-v1realtime) is a WebSocket at `/v1/listen`. It is built from
+A [live transcription](../api.md#get-v1realtime) is a WebSocket at `/v1/listen`. It follows
 Deepgram's [reference](https://developers.deepgram.com/reference/speech-to-text/listen-streaming), read
-on 2026-12-23. Its live tests passed on 2026-12-24, and the first session is replayed by the
-conformance tests; the run through the gateway is still to come.
+on 2026-12-23. No run of it through the gateway is recorded yet; see [How it was tested](#how-it-was-tested).
 
 | speakmux | Deepgram |
 | --- | --- |
@@ -187,9 +193,8 @@ that cannot be used, and a client gets `provider_error`.
 Deepgram sends the audio of `POST /v1/speak` while it makes it, in every
 format of the table, so [streamed speech](../api.md#streamed-speech) is the
 same request, and speakmux passes each part on as it arrives
-(`X-Speakmux-Streamed: provider`). The live test of this passed in every format
-on 2026-12-24, and its recording is replayed; the run through the gateway is
-still to come.
+(`X-Speakmux-Streamed: provider`). No run of it through the gateway is recorded
+yet; see [How it was tested](#how-it-was-tested).
 
 ### Speaking speed
 
@@ -269,6 +274,21 @@ is their sum once every piece is billed.
 - Raw PCM clips for speech to text, and Ogg Vorbis, WebM and MPEG-4 audio for
   speech.
 - `mip_opt_out`, as above.
+
+## How it was tested
+
+Deepgram's API is not in the OpenAI audio format, so speakmux reaches it through an adapter of its own, the kind
+`deepgram`. The adapter is built from Deepgram's documentation, read on 2026-12-17 and 2026-12-18, and was
+checked against Deepgram itself:
+
+| What | When | Through the gateway |
+| --- | --- | --- |
+| Speech to text and text to speech | The 16 live tests passed on 2026-12-20 | The OpenAI Python SDK passed 18 checks the same day |
+| Live transcription | The live tests passed on 2026-12-24 | Still to come |
+| Streamed speech | The live test passed in every format on 2026-12-24 | Still to come |
+
+The test suite replays what these runs saved. [PROVIDERS.md](../../PROVIDERS.md) gives the status of each
+capability.
 
 ## Run the live tests
 

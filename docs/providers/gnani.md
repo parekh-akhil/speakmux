@@ -1,20 +1,16 @@
 # Gnani
 
-[Gnani](https://gnani.ai) serves Prisma for speech to text and Timbre for
-text to speech through its Vachana API, with ten Indian languages. Its API is
-not in the OpenAI audio format, so speakmux reaches it through an adapter of
-its own, the kind `gnani`.
+[Gnani](https://gnani.ai) turns speech into text with Prisma and text into speech with Timbre, in ten Indian
+languages.
 
-The base URL is `https://api.vachana.ai`. It is fixed: an entry of the kind
-`gnani` refuses a `base_url`.
-
-The adapter is built from Gnani's documentation at <https://docs.gnani.ai>,
-read on 2026-12-21. Its live tests ran against Gnani itself, last on
-2026-12-24, and the test suite replays the answers they saved. The owner
-stated that day that the run through a gateway in front of Gnani passed too.
-Streamed speech passed its live test, and its own gateway run is still to be
-reported, so it is `partial` in [PROVIDERS.md](../../PROVIDERS.md). See
-[What the live run checked](#what-the-live-run-checked).
+| | |
+| --- | --- |
+| Speech to text | `prisma-v3.0` and `prisma-v2.5`, for clips of at most 30 seconds |
+| Live transcription | Both Prisma models, up to 15 minutes a session |
+| Text to speech | `timbre-v3.0` with 34 voices and `timbre-v2.5` with 42, as WAV, PCM, MP3 or Opus |
+| Languages | Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Punjabi, Tamil and Telugu |
+| Cost | ₹20 an hour of audio and ₹18 for 10,000 characters of speech, before GST; a new account gets 5,000 credits, worth ₹5,000. See [Models](#models) |
+| Good to know | Gnani takes [one request at a time](../../KNOWN_ISSUES.md#gnani-allows-one-request-at-a-time) on a key, and gives no word times or segments. Put another provider after it in your route |
 
 ## Get a key
 
@@ -30,6 +26,17 @@ reported, so it is `partial` in [PROVIDERS.md](../../PROVIDERS.md). See
    ```
 
    It is sent in the header `X-API-Key-ID`, never in the URL.
+
+`speakmux provider add gnani` does step 3 for you: it asks for the key, tests it at no cost and saves it. Then
+try it. Both commands are paid calls:
+
+```sh
+speakmux say "Hello from speakmux." --out hello.wav --model gnani/timbre-v3.0 --voice Avinash
+speakmux transcribe hello.wav --model gnani/prisma-v3.0
+```
+
+An app names the same models, or a route that has them. The base URL is `https://api.vachana.ai`. It is fixed:
+an entry of the kind `gnani` refuses a `base_url`.
 
 ## Models
 
@@ -111,9 +118,8 @@ extra.
 A [live transcription](../api.md#get-v1realtime) is a WebSocket at
 `/stt/v3/stream`, for both models. It is built from
 [Gnani's page](https://docs.gnani.ai/api/STT/stt-websocket), read on
-2026-12-24. The live tests passed that day on both models, and the first
-session is replayed by the conformance tests; the run through the gateway is
-still to come. `prisma-v2.5` can take more than four seconds after the end
+2026-12-24. No run of it through the gateway is recorded yet; see
+[How it was tested](#how-it-was-tested). `prisma-v2.5` can take more than four seconds after the end
 of an utterance to give its words, so speakmux waits up to ten.
 
 | speakmux | Gnani |
@@ -242,6 +248,45 @@ test shows none.
 - Raw PCM and WebM clips, and FLAC, Ogg Vorbis, WebM and MPEG-4 audio for
   speech.
 
+## How it was tested
+
+Gnani's API, Vachana, is not in the OpenAI audio format, so speakmux reaches it through an adapter of its own,
+the kind `gnani`. The adapter is built from Gnani's documentation at <https://docs.gnani.ai>, read on 2026-12-21.
+Its live tests ran against Gnani itself, last on 2026-12-24, and the test suite replays the answers they saved.
+The live tests of live transcription passed that day on both models. Streamed speech passed its live test, and
+its run through the gateway is still to be reported, so it is `partial` in [PROVIDERS.md](../../PROVIDERS.md),
+which gives the status of each capability.
+
+### What the live run checked
+
+The live tests ran on 2026-12-21, when all 15 passed, and again on 2026-12-24
+with recording on and a test of streamed speech:
+
+| What | Checked with |
+| --- | --- |
+| Transcription | `prisma-v3.0`, the English clip |
+| Language hint | `prisma-v3.0`, the English, Hindi and Gujarati clips; `prisma-v2.5`, the English clip |
+| Language found | `prisma-v3.0`, the same three clips with no language |
+| Prompt | `prisma-v3.0`, `en-names.wav` with one key term; whether it improves the spelling was not measured |
+| Clip over 30 seconds | Gnani's refusal is read as `input_too_large` |
+| Speech | `timbre-v3.0` with `Avinash` in English, Hindi and Gujarati; `timbre-v2.5` with `Falak` in English |
+| Voices | Each of the 34 voices of `timbre-v3.0` spoke; of `timbre-v2.5` only `Falak` was called |
+| Speed | 1.2 on `timbre-v3.0` |
+| Formats | WAV, PCM at 24000 Hz, MP3 and Opus on `timbre-v3.0` |
+| Streamed speech | An English sentence on `timbre-v3.0` |
+| Errors | A key Gnani does not know, and a model it does not have |
+| Key test | A key that works and one that does not |
+
+The speech tests check that audio came back, and for WAV that it is a WAV
+file. They do not judge how it sounds, and the transcription tests do not
+measure accuracy.
+
+Still open:
+
+- The run of [scripts/e2e](../../scripts/e2e/README.md) through a gateway in
+  front of Gnani is reported as passed on 2026-12-24 by the owner; its output
+  was not kept. Its part for streamed speech, `--stream`, is not reported yet.
+
 ## Run the live tests
 
 The live tests need a key in the environment variable `GNANI_API_KEY`. They
@@ -281,36 +326,6 @@ every id in it is replaced with zeros. With `--nocapture` each prints what was
 sent and came when, by the type of each message and never its words.
 
 Read every file under `recordings/` before you commit it.
-
-### What the live run checked
-
-The live tests ran on 2026-12-21, when all 15 passed, and again on 2026-12-24
-with recording on and a test of streamed speech:
-
-| What | Checked with |
-| --- | --- |
-| Transcription | `prisma-v3.0`, the English clip |
-| Language hint | `prisma-v3.0`, the English, Hindi and Gujarati clips; `prisma-v2.5`, the English clip |
-| Language found | `prisma-v3.0`, the same three clips with no language |
-| Prompt | `prisma-v3.0`, `en-names.wav` with one key term; whether it improves the spelling was not measured |
-| Clip over 30 seconds | Gnani's refusal is read as `input_too_large` |
-| Speech | `timbre-v3.0` with `Avinash` in English, Hindi and Gujarati; `timbre-v2.5` with `Falak` in English |
-| Voices | Each of the 34 voices of `timbre-v3.0` spoke; of `timbre-v2.5` only `Falak` was called |
-| Speed | 1.2 on `timbre-v3.0` |
-| Formats | WAV, PCM at 24000 Hz, MP3 and Opus on `timbre-v3.0` |
-| Streamed speech | An English sentence on `timbre-v3.0` |
-| Errors | A key Gnani does not know, and a model it does not have |
-| Key test | A key that works and one that does not |
-
-The speech tests check that audio came back, and for WAV that it is a WAV
-file. They do not judge how it sounds, and the transcription tests do not
-measure accuracy.
-
-Still open:
-
-- The run of [scripts/e2e](../../scripts/e2e/README.md) through a gateway in
-  front of Gnani is reported as passed on 2026-12-24 by the owner; its output
-  was not kept. Its part for streamed speech, `--stream`, is not reported yet.
 
 ## Terms
 

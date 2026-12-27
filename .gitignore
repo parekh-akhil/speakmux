@@ -12,6 +12,7 @@ secrets.toml
 *.toml.????-??-??.log
 .DS_Store
 
+/site/.wrangler
 /web/coverage
 /web/test-results
 /web/playwright-report
