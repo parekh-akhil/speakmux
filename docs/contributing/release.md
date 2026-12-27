@@ -2,7 +2,7 @@
 
 A release is made by the workflow [Release](../../.github/workflows/release.yml), from a tag. It builds the program for
 five systems, with and without local speech, tries every download on a clean system and in Docker, and makes a
-draft. Nothing is public until a maintainer publishes that draft.
+draft with them, their checksums and the two scripts that install it. Nothing is public until a maintainer publishes that draft.
 
 ## Before
 

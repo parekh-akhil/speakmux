@@ -24,14 +24,19 @@ changing configuration, not code.
 
 ## Quick start
 
-**1. Install it.** On Linux, or on macOS with `macos-arm64` in place of `linux-x64`:
+**1. Install it.** On Linux and macOS:
 
 ```sh
-curl -fL https://github.com/parekh-akhil/speakmux/releases/latest/download/speakmux-linux-x64.tar.gz | tar -xz
-sudo cp speakmux-linux-x64/speakmux /usr/local/bin/
+curl -fsSL https://github.com/parekh-akhil/speakmux/releases/latest/download/install.sh | sh
 ```
 
-[docs/install.md](docs/install.md) has the steps for Windows, for every other system and for a build from source.
+On Windows, in PowerShell:
+
+```powershell
+irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps1 | iex
+```
+
+[docs/install.md](docs/install.md) says what these do, and has the steps by hand and for a build from source.
 [docs/docker.md](docs/docker.md) runs it in Docker.
 
 **2. Set it up**, from any folder:

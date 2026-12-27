@@ -1,7 +1,27 @@
 # Install speakmux
 
-speakmux is one program with no installer: you download it, put it where your system finds commands, and
-run `speakmux setup`. There is also [a Docker image](docker.md).
+speakmux is one program. One line downloads it, checks it and puts it where your system finds commands.
+
+On Linux and macOS:
+
+```sh
+curl -fsSL https://github.com/parekh-akhil/speakmux/releases/latest/download/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps1 | iex
+```
+
+Then run `speakmux setup`: see [the first run](#the-first-run). The same line updates it later.
+
+The program goes to `~/.local/bin`, or to `%LOCALAPPDATA%\Programs\speakmux` on Windows, for you alone and
+without an administrator. Both scripts are short and say at the top what they do and what you can set, such as the
+smaller build: read [install.sh](../packaging/install.sh) or [install.ps1](../packaging/install.ps1) first
+if you like. There is also [a Docker image](docker.md).
+
+## By hand
 
 | System | File |
 | --- | --- |
@@ -19,7 +39,7 @@ on Alpine Linux. A very small system, such as a bare container, also needs its p
 [speech models on your own computer](providers/local.md) and has everything else. Take it when you only use
 cloud providers or servers of your own.
 
-## Windows
+### Windows
 
 In PowerShell:
 
@@ -43,7 +63,7 @@ Keep `speakmux.exe` and `speakmuxw.exe` in one folder: the second starts speakmu
 The programs are not signed. If you downloaded the file with a browser, Windows may say that it protected your
 PC: choose **More info** and **Run anyway**, after you have [checked the file](#check-the-download).
 
-## macOS
+### macOS
 
 In a terminal, on a Mac with Apple silicon:
 
@@ -59,7 +79,7 @@ On an Intel Mac, write `x64` in place of `arm64`.
 The program is not signed with an Apple certificate. A file that a browser downloaded is held back by macOS
 until you allow it: `xattr -d com.apple.quarantine speakmux-macos-arm64/speakmux`. A file from `curl` is not.
 
-## Linux
+### Linux
 
 ```sh
 curl -fL https://github.com/parekh-akhil/speakmux/releases/latest/download/speakmux-linux-x64.tar.gz | tar -xz
@@ -119,12 +139,8 @@ on **Routes**.
    may change settings or the API.
 2. Copy the folder `.speakmux` in your home folder. A new version may change the file `speakmux.db` in it so
    that an older one cannot read it any more.
-3. Stop it, replace the program as above, and start it:
-
-   ```sh
-   speakmux stop
-   speakmux start
-   ```
+3. On Linux and macOS, run the line that installs it again, then `speakmux restart`. On Windows, run
+   `speakmux stop` first, then the line, then `speakmux start`. By hand it is the same with the new file.
 
 ## Remove it
 
@@ -133,8 +149,13 @@ speakmux autostart off
 speakmux stop
 ```
 
-Then delete the program and the folder `.speakmux` in your home folder. It holds your settings, your keys, the
-usage log and the models you downloaded.
+Then delete the program:
+
+- Linux and macOS: `rm ~/.local/bin/speakmux`
+- Windows: `Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\speakmux"`
+
+The folder `.speakmux` in your home folder holds your settings, your keys, the usage log and the models you
+downloaded. Delete it too if you will not come back.
 
 ## Build it from source
 

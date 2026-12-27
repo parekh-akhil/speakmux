@@ -39,8 +39,8 @@ your own computer, behind one API in the format of OpenAI's.
   what Deepgram billed for the request and OpenAI for the day.
 - **Proxies.** HTTP, HTTPS and SOCKS5 proxies for all providers, one provider or one key. Pass-through of a
   provider's own API with a key of the gateway, which is off until you turn it on.
-- **Downloads** for Linux and macOS on x86-64 and ARM64 and for Windows on x86-64, with checksums, and a Docker
-  image.
+- **Downloads** for Linux and macOS on x86-64 and ARM64 and for Windows on x86-64, with checksums and one line that
+  installs them, and a Docker image.
 
 ### Known limits
 

@@ -214,6 +214,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: package-*
@@ -225,16 +228,69 @@ jobs:
           sha256sum speakmux-* > SHA256SUMS
           cat SHA256SUMS
           [ "$(wc -l < SHA256SUMS)" = 10 ]
+      - name: The scripts that install it
+        run: cp packaging/install.sh packaging/install.ps1 release/
       - uses: actions/upload-artifact@v7
         with:
           name: release
           path: release/*
           retention-days: 30
 
+  # The scripts of install.md, with the files of this run in place of a release.
+  install:
+    name: install (${{ matrix.os }}, ${{ matrix.shell }})
+    needs: [prepare, collect]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, shell: bash }
+          - { os: macos-latest, shell: bash }
+          - { os: windows-latest, shell: pwsh }
+          # The PowerShell that every Windows has.
+          - { os: windows-latest, shell: powershell }
+    env:
+      SPEAKMUX_DOWNLOAD: http://127.0.0.1:8099
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: A folder of a release, and one with a changed file
+        shell: bash
+        run: |
+          mkdir release/changed
+          cp release/SHA256SUMS release/changed/
+          for file in release/speakmux-*; do echo changed > "release/changed/$(basename "$file")"; done
+          python3 -m http.server 8099 --bind 127.0.0.1 --directory release > server.log 2>&1 &
+          curl -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8099/SHA256SUMS
+      - name: Install it twice, and refuse the changed file
+        if: runner.os != 'Windows'
+        run: |
+          for time in first second; do
+            curl -fsSL "$SPEAKMUX_DOWNLOAD/install.sh" | sh
+            "$HOME/.local/bin/speakmux" --version | grep -qx "speakmux $VERSION"
+          done
+          export SPEAKMUX_BIN=$PWD/changed
+          if SPEAKMUX_DOWNLOAD=$SPEAKMUX_DOWNLOAD/changed sh release/install.sh; then exit 1; fi
+          [ ! -e "$SPEAKMUX_BIN" ]
+      - if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: packaging/try-install.ps1
+      - if: matrix.shell == 'powershell'
+        shell: powershell
+        run: packaging/try-install.ps1
+
   draft:
     name: draft
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [prepare, collect, local-speech, clean-linux, image]
+    needs: [prepare, collect, local-speech, clean-linux, image, install]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
