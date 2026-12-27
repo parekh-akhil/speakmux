@@ -20,6 +20,7 @@ use super::prices;
 use super::providers::provider;
 use super::proxies;
 use super::raw::{RawConfig, RawStep};
+use super::telemetry;
 use super::voices_check::voices;
 use super::{
     ChainKind, Config, ConfigError, ConfigErrorKind, ConfigErrors, Effective, FallbackConfig,
@@ -346,5 +347,6 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         proxies: proxies::proxies(&raw.proxies, out),
         network: proxies::network(&raw.network, &proxy_names, out),
         metrics: metrics::metrics(&raw.metrics, &proxy_names, out),
+        telemetry: telemetry::telemetry(&raw.telemetry),
     }
 }

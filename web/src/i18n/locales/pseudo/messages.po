@@ -604,7 +604,7 @@ msgstr ""
 
 #. placeholder {0}: fromNow(target.until, now)
 #. placeholder {1}: timeOfDay(target.until)
-#: src/features/health/HealthPage.tsx:250
+#: src/features/health/HealthPage.tsx:256
 msgid "Back {0}, at {1}."
 msgstr ""
 
@@ -726,7 +726,7 @@ msgid "Check how accurate it was"
 msgstr ""
 
 #. placeholder {0}: timeOfDay(health.read_at)
-#: src/features/health/HealthPage.tsx:199
+#: src/features/health/HealthPage.tsx:205
 msgid "Checked at {0}"
 msgstr ""
 
@@ -909,6 +909,10 @@ msgstr ""
 msgid "Discard"
 msgstr ""
 
+#: src/features/health/UsageCounts.tsx:68
+msgid "DO_NOT_TRACK is set where the gateway runs, and that keeps it off."
+msgstr ""
+
 #: src/features/access-keys/AccessKeysPage.tsx:325
 #: src/features/routes/RoutesPage.tsx:535
 #: src/features/routes/RoutesPage.tsx:634
@@ -1005,7 +1009,7 @@ msgstr ""
 msgid "Every app needs one of these keys. A request without one is refused."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:208
+#: src/features/health/HealthPage.tsx:214
 msgid "Every service is available."
 msgstr ""
 
@@ -1015,6 +1019,10 @@ msgstr ""
 
 #: src/features/services/PassThrough.tsx:66
 msgid "Everything"
+msgstr ""
+
+#: src/features/health/UsageCounts.tsx:32
+msgid "Everything it says, with your last seven days"
 msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:117
@@ -1146,8 +1154,8 @@ msgid "Gujarati: the weather in Surat"
 msgstr ""
 
 #: src/app/nav.ts:85
-#: src/features/health/HealthPage.tsx:33
-#: src/features/health/HealthPage.tsx:44
+#: src/features/health/HealthPage.tsx:35
+#: src/features/health/HealthPage.tsx:47
 msgid "Health check"
 msgstr ""
 
@@ -1220,6 +1228,7 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:139
 #: src/features/health/Monitoring.tsx:39
+#: src/features/health/UsageCounts.tsx:44
 #: src/features/routes/RoutesPage.tsx:117
 #: src/features/services/ServicesPage.tsx:107
 #: src/features/usage/UsagePage.tsx:99
@@ -1234,7 +1243,7 @@ msgstr ""
 msgid "In order: the first, then the next if it fails."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:127
+#: src/features/health/HealthPage.tsx:133
 msgid "In the file"
 msgstr ""
 
@@ -1408,7 +1417,7 @@ msgstr ""
 msgid "Keys in the settings file"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:144
+#: src/features/health/HealthPage.tsx:150
 msgid "Keys that are not set"
 msgstr ""
 
@@ -1490,7 +1499,7 @@ msgstr ""
 
 #. placeholder {0}: problem.line
 #. placeholder {1}: problem.column ?? 1
-#: src/features/health/HealthPage.tsx:123
+#: src/features/health/HealthPage.tsx:129
 msgid "Line {0}, column {1}"
 msgstr ""
 
@@ -1716,7 +1725,7 @@ msgstr ""
 msgid "No price was known"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:108
+#: src/features/health/HealthPage.tsx:114
 msgid "No problems found."
 msgstr ""
 
@@ -1830,7 +1839,11 @@ msgstr ""
 msgid "Nothing goes through it until you choose it for a service or for all."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:206
+#: src/features/health/UsageCounts.tsx:66
+msgid "Nothing is sent now"
+msgstr ""
+
+#: src/features/health/HealthPage.tsx:212
 msgid "Nothing to check yet."
 msgstr ""
 
@@ -1888,6 +1901,10 @@ msgstr ""
 
 #: src/features/activity/ActivityPage.tsx:199
 msgid "One request"
+msgstr ""
+
+#: src/features/health/UsageCounts.tsx:26
+msgid "One small report a week helps its developers decide what to work on. It holds no text, audio, key, name or address, and no number that stays the same."
 msgstr ""
 
 #. placeholder {0}: serviceName(entry)
@@ -2017,7 +2034,7 @@ msgstr ""
 msgid "Prices in rupees"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:114
+#: src/features/health/HealthPage.tsx:120
 msgid "Problems the gateway would not start with"
 msgstr ""
 
@@ -2079,13 +2096,13 @@ msgstr ""
 msgid "Rejected"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:82
+#: src/features/health/HealthPage.tsx:88
 #: src/features/settings/useSettings.tsx:121
 #: src/features/settings/useSettings.tsx:147
 msgid "Reload from file"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:101
+#: src/features/health/HealthPage.tsx:107
 #: src/features/settings/useSettings.tsx:223
 msgid "Reloaded from the file"
 msgstr ""
@@ -2172,7 +2189,7 @@ msgstr ""
 msgid "Restart the gateway for these to take effect: {0}."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:264
+#: src/features/health/HealthPage.tsx:270
 msgid "Resting"
 msgstr ""
 
@@ -2192,16 +2209,16 @@ msgid "Results"
 msgstr ""
 
 #. placeholder {0}: warning.route
-#: src/features/health/HealthPage.tsx:170
+#: src/features/health/HealthPage.tsx:176
 msgid "Route {0}"
 msgstr ""
 
 #. placeholder {0}: target.key
-#: src/features/health/HealthPage.tsx:257
+#: src/features/health/HealthPage.tsx:263
 msgid "Route {route}, key {0}."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:255
+#: src/features/health/HealthPage.tsx:261
 msgid "Route {route}."
 msgstr ""
 
@@ -2261,6 +2278,10 @@ msgstr ""
 msgid "See how"
 msgstr ""
 
+#: src/features/health/UsageCounts.tsx:41
+msgid "Send it once a week"
+msgstr ""
+
 #: src/features/services/ServicesPage.tsx:662
 msgid "Sends speech as it is made"
 msgstr ""
@@ -2281,7 +2302,7 @@ msgid "Service or route {0}"
 msgstr ""
 
 #: src/app/nav.ts:61
-#: src/features/health/HealthPage.tsx:196
+#: src/features/health/HealthPage.tsx:202
 #: src/features/services/ServicesPage.tsx:59
 #: src/features/services/ServicesPage.tsx:72
 msgid "Services"
@@ -2303,7 +2324,7 @@ msgstr ""
 msgid "Set up"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:70
+#: src/features/health/HealthPage.tsx:76
 msgid "Settings file"
 msgstr ""
 
@@ -2531,6 +2552,10 @@ msgstr ""
 msgid "Takes turns: each request starts one further along."
 msgstr ""
 
+#: src/features/health/UsageCounts.tsx:23
+msgid "Tell the project that you use speakmux"
+msgstr ""
+
 #: src/features/services/ServicesPage.tsx:351
 msgid "Test"
 msgstr ""
@@ -2609,7 +2634,7 @@ msgstr ""
 msgid "The download is {0}, and the model takes {1} on the disk."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:78
+#: src/features/health/HealthPage.tsx:84
 msgid "The file changed since the gateway read it"
 msgstr ""
 
@@ -2617,7 +2642,7 @@ msgstr ""
 msgid "The file is not valid TOML here. Look for a missing quote, bracket or equals sign."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:147
+#: src/features/health/HealthPage.tsx:153
 msgid "The file names these environment variables, and the gateway does not have them."
 msgstr ""
 
@@ -2666,7 +2691,7 @@ msgstr ""
 msgid "The gateway says {why}."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:214
+#: src/features/health/HealthPage.tsx:220
 msgid "The gateway skips a service that keeps failing for a while, and tries the next one."
 msgstr ""
 
@@ -2685,6 +2710,11 @@ msgstr ""
 
 #: src/features/health/fixes.tsx:78
 msgid "The key's last test did not list this model, so requests may fail. Test the key again on Services, or pick a model it can use."
+msgstr ""
+
+#. placeholder {0}: moment(sent.at)
+#: src/features/health/UsageCounts.tsx:54
+msgid "The last one, sent {0}"
 msgstr ""
 
 #: src/features/health/Monitoring.tsx:77
@@ -2715,7 +2745,7 @@ msgstr ""
 msgid "The name the services of this route give the voice."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:102
+#: src/features/health/HealthPage.tsx:108
 #: src/features/settings/useSettings.tsx:180
 msgid "The next request uses it."
 msgstr ""
@@ -2726,6 +2756,10 @@ msgstr ""
 
 #: src/features/listen/ListenPage.tsx:123
 msgid "The recording"
+msgstr ""
+
+#: src/features/health/UsageCounts.tsx:70
+msgid "The report is made from the usage log, which is off or keeps fewer than 14 days."
 msgstr ""
 
 #: src/features/listen/ClipPicker.tsx:230
@@ -3259,11 +3293,15 @@ msgstr ""
 msgid "What was really said"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:88
+#: src/features/health/UsageCounts.tsx:55
+msgid "What was sent"
+msgstr ""
+
+#: src/features/health/HealthPage.tsx:94
 msgid "What you see here is the file as it is now. Reload it to use it; a file with problems is not used."
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:93
+#: src/features/health/HealthPage.tsx:99
 msgid "What you see here is the file as it is now. Start the gateway again to use it."
 msgstr ""
 
@@ -3291,7 +3329,7 @@ msgstr ""
 msgid "Where the password comes from"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:46
+#: src/features/health/HealthPage.tsx:49
 msgid "Whether the settings file is sound, and whether each service answers. This page keeps itself up to date."
 msgstr ""
 
@@ -3372,12 +3410,16 @@ msgstr ""
 msgid "Works"
 msgstr ""
 
-#: src/features/health/HealthPage.tsx:165
+#: src/features/health/HealthPage.tsx:171
 msgid "Worth a look"
 msgstr ""
 
 #: src/features/shared/explain.ts:28
 msgid "you are signed out; sign in again"
+msgstr ""
+
+#: src/features/health/UsageCounts.tsx:47
+msgid "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
 msgstr ""
 
 #: src/features/listen/ClipPicker.tsx:142

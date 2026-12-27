@@ -24,6 +24,7 @@ mod start;
 mod status;
 mod stop;
 mod store;
+mod telemetry;
 mod tools;
 mod web;
 
@@ -262,6 +263,17 @@ enum Command {
     #[command(subcommand)]
     #[command(display_order = 34)]
     Metrics(MetricsCommand),
+    /// Tell the speakmux project once a week that you use it, if you like
+    ///
+    /// It is off until you turn it on. `show` prints everything a report
+    /// says; docs/telemetry.md explains each field.
+    #[command(after_help = "Examples:\n  \
+        speakmux telemetry show\n  \
+        speakmux telemetry on\n  \
+        speakmux telemetry off")]
+    #[command(subcommand)]
+    #[command(display_order = 35)]
+    Telemetry(TelemetryCommand),
     /// List, download and remove speech models for this computer
     ///
     /// They turn speech into text and text into speech without a provider and
@@ -787,6 +799,45 @@ impl ProxyCommand {
 }
 
 #[derive(Subcommand)]
+enum TelemetryCommand {
+    /// Print what a report would say now, and the last one that was sent
+    #[command(after_help = "Examples:\n  \
+        speakmux telemetry show\n  \
+        speakmux telemetry show --json")]
+    Show {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Turn the usage counts on
+    #[command(after_help = "Example:\n  \
+        speakmux telemetry on")]
+    On {
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Turn the usage counts off
+    #[command(after_help = "Example:\n  \
+        speakmux telemetry off")]
+    Off {
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+impl TelemetryCommand {
+    fn run(self) -> ExitCode {
+        match self {
+            Self::Show { json, settings } => settings.read(|path| telemetry::show(path, json)),
+            Self::On { settings } => settings.read(|path| telemetry::turn(path, true)),
+            Self::Off { settings } => settings.read(|path| telemetry::turn(path, false)),
+        }
+    }
+}
+
+#[derive(Subcommand)]
 enum MetricsCommand {
     /// Say whether they are on, who may read them and where they are sent
     #[command(after_help = "Examples:\n  \
@@ -1085,6 +1136,7 @@ fn main() -> ExitCode {
         }) => settings.read(|path| local_models::remove(path, &name, yes)),
         Command::Proxy(command) => command.run(),
         Command::Metrics(command) => command.run(),
+        Command::Telemetry(command) => command.run(),
         Command::Key(KeyCommand::Create { name, settings }) => {
             settings.read(|path| keys::create(path, &name))
         }

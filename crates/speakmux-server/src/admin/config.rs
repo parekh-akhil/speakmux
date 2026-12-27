@@ -335,6 +335,12 @@ pub enum ChangeBody {
         /// On or off.
         on: bool,
     },
+    /// Turns the usage counts for the speakmux project on or off: `enabled`
+    /// of `[telemetry]`.
+    Telemetry {
+        /// On or off.
+        on: bool,
+    },
     /// Sets or removes the key that reading the metrics takes. Without one,
     /// only this computer is answered.
     MetricsKey {
@@ -1185,6 +1191,7 @@ fn change_of(
             passthrough: passthrough.into(),
         },
         ChangeBody::Metrics { on } => Change::Metrics { on },
+        ChangeBody::Telemetry { on } => Change::Telemetry { on },
         ChangeBody::MetricsKey { key } => Change::MetricsKey {
             key: key.map(&mut reference_of).transpose()?,
         },

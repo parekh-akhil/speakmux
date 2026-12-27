@@ -24,6 +24,7 @@ use crate::live::{LeftOut, ProviderHook, Reload};
 use crate::metrics::otlp::Target;
 use crate::metrics::{Door, Metrics};
 use crate::realtime::Places;
+use crate::telemetry::Telemetry;
 use crate::usage::UsageLog;
 use crate::{ConfigFile, ServeError};
 
@@ -64,6 +65,8 @@ pub struct Checked {
     monitoring: Option<Monitoring>,
     /// The metrics of the state this one comes after, on a reload.
     metrics: Option<Metrics>,
+    /// What the usage counts go by, that of the state before on a reload.
+    telemetry: Telemetry,
 }
 
 /// The resolved secrets of `[metrics]`: the key that reading takes, and the
@@ -148,6 +151,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         passing,
         monitoring,
         metrics: None,
+        telemetry: Telemetry::of(env),
     })
 }
 
@@ -223,6 +227,12 @@ impl Checked {
         }
     }
 
+    /// The same configuration with other usage counts, for their tests.
+    #[cfg(test)]
+    pub(crate) fn with_telemetry(self, telemetry: Telemetry) -> Self {
+        Self { telemetry, ..self }
+    }
+
     /// The same configuration for a command that reads or changes settings
     /// while no gateway runs ([`Inside`](crate::Inside)): no usage is logged,
     /// and unless `voices`, none are asked for, now or after a change.
@@ -250,6 +260,7 @@ impl Checked {
             hook: reload.hook,
             usage: now.usage().cloned(),
             metrics: now.metrics().map(|(metrics, _)| metrics.clone()),
+            telemetry: now.telemetry().clone(),
             left_out: reload.left_out,
             sessions: now.sessions().clone(),
             ..self
@@ -306,6 +317,7 @@ impl Checked {
             passing,
             monitoring,
             metrics,
+            telemetry,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
             return Err(refused_config(vec![no_keys]));
@@ -374,6 +386,7 @@ impl Checked {
             sessions,
             passing,
             metrics,
+            telemetry,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))
     }

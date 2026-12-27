@@ -1,7 +1,7 @@
 /**
  * Health check: what is wrong with the settings file, what may be wrong,
- * which keys are not set, which services rest after failing, and the owner's
- * own monitoring. Refreshes on its own while the page is open.
+ * which keys are not set, which services rest after failing, the owner's own
+ * monitoring, and the usage counts for the project. Refreshes on its own while the page is open.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import {
   healthQuery,
   metricsQuery,
   problemsQuery,
+  telemetryQuery,
   type Health,
   type Problems,
   type TargetHealth,
@@ -26,6 +27,7 @@ import { ServiceBadge } from '../../ui/ServiceBadge';
 import { Refused, type Settings, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
 import { Monitoring } from './Monitoring';
+import { UsageCounts } from './UsageCounts';
 import { problemFix, restCause, warningFix } from './fixes';
 
 export function HealthPage() {
@@ -35,6 +37,7 @@ export function HealthPage() {
   const problems = useQuery({ ...problemsQuery, enabled: signedIn });
   const health = useQuery({ ...healthQuery, enabled: signedIn });
   const metrics = useQuery({ ...metricsQuery, enabled: signedIn });
+  const telemetry = useQuery({ ...telemetryQuery, enabled: signedIn });
   const settings = useSettings();
   return (
     <>
@@ -57,6 +60,9 @@ export function HealthPage() {
       <LoadState query={metrics} rows={1}>
         {(read) => <Monitoring metrics={read} />}
       </LoadState>
+      {telemetry.data && telemetry.data.held !== 'no_address' ? (
+        <UsageCounts telemetry={telemetry.data} />
+      ) : null}
     </>
   );
 }

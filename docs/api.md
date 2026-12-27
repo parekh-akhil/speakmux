@@ -794,6 +794,7 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `GET /admin/api/voices` | The voice aliases, each with its display name and its voice for each target and language; whether `[voices]` is on; and `[language]`: `detect`, `enforce`, `min_share_percent` and the scripts it finds. |
 | `GET /admin/api/health` | Each target of each route, available or resting, and while resting why and until when; and `model_offered`, whether the last test of its key listed its model, `null` when no test read a list or the service gives every key the same list (Gemini). |
 | `GET /admin/api/metrics` | The owner's own monitoring: whether it is on (`enabled`), the `path` a tool reads, the reference of its `key`, and where the numbers are sent (`otlp`): `endpoint`, `interval_seconds`, `temporality`, the names of its `headers`, when they last arrived (`arrived_at`) and why the last sending did not (`problem`). Never a key. |
+| `GET /admin/api/telemetry` | The [usage counts](telemetry.md) for the speakmux project: whether they are on (`enabled`) and whether the settings say either (`decided`), why none can be sent (`held`: `no_address`, `do_not_track`, `no_usage_log`, or `null`), what a `report` would say with the counts of the last seven days, the one that waits (`next`) and the last that arrived (`sent`), word for word. |
 | `GET /admin/api/problems` | The configuration file as it is now on disk: its problems with line and column, warnings, unset keys, and whether it differs from the settings the gateway runs. A warning `model_not_offered` names a key of a route's target whose last test did not list the target's model. |
 | `GET /admin/api/config` | The configuration file: the `version` on disk, the `running_version` the gateway runs, whether they are the same (`applied`), whether the page may change settings (`can_change`) and how many earlier versions Undo can go back to (`backups`). |
 | `POST /admin/api/config/changes` | Makes a batch of changes, saves it and applies it: `{"version", "changes"}`, `version` being the `running_version`. See [Changing settings](#changing-settings). |
@@ -870,6 +871,7 @@ changes, each an object with an `op`:
 | `service_passthrough` | `service`, `passthrough` (`off`, `speech`, `all`) | Writes `passthrough` of a service; `off` removes it |
 | `key_proxy` | `service`, `key` (`env:NAME` or `secret:NAME`), `proxy` | Writes the key's proxy in `key_proxies`, or removes it with `null` so that it goes by its service |
 | `metrics` | `on` | Writes `enabled` in `[metrics]` |
+| `telemetry` | `on` | Writes `enabled` in `[telemetry]` |
 | `metrics_key` | `key` | Writes the `key` that reading the metrics takes, or removes it with `null` so that only this computer is answered |
 | `usage_rate` | `inr_per_usd` | Writes `inr_per_usd` in `[usage]`, kept to two decimals, or removes it with `null` so the default applies. It must be above 0 and at most 10000 |
 

@@ -827,6 +827,27 @@
         }
       }
     },
+    "/admin/api/telemetry": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "The usage counts for the speakmux project.",
+        "operationId": "telemetry_settings",
+        "responses": {
+          "200": {
+            "description": "Whether the usage counts are on, what would be sent and what was sent last",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetrySettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/api/usage": {
       "get": {
         "tags": [
@@ -1417,6 +1438,31 @@
           "version": {
             "type": "string",
             "description": "The version of the file now."
+          }
+        }
+      },
+      "ArrivedReport": {
+        "type": "object",
+        "description": "A report that arrived.",
+        "required": [
+          "week",
+          "at",
+          "report"
+        ],
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it arrived, in seconds since 1970.",
+            "minimum": 0
+          },
+          "report": {
+            "type": "string",
+            "description": "The report, word for word."
+          },
+          "week": {
+            "type": "string",
+            "description": "The Monday of the week it was about."
           }
         }
       },
@@ -2343,6 +2389,26 @@
                 "type": "string",
                 "enum": [
                   "metrics"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turns the usage counts for the speakmux project on or off: `enabled`\nof `[telemetry]`.",
+            "required": [
+              "on",
+              "op"
+            ],
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "On or off."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "telemetry"
                 ]
               }
             }
@@ -3379,6 +3445,80 @@
           "all"
         ]
       },
+      "Report": {
+        "type": "object",
+        "description": "One week of one gateway: everything that is sent.",
+        "required": [
+          "format",
+          "week",
+          "once",
+          "version",
+          "system",
+          "processor",
+          "docker",
+          "local_speech",
+          "providers",
+          "stt",
+          "tts",
+          "live"
+        ],
+        "properties": {
+          "docker": {
+            "type": "boolean",
+            "description": "Whether it runs from the Docker image of speakmux."
+          },
+          "format": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The list of fields it follows: [`FORMAT`].",
+            "minimum": 0
+          },
+          "live": {
+            "type": "string",
+            "description": "How many live transcriptions, as a step."
+          },
+          "local_speech": {
+            "type": "boolean",
+            "description": "Whether this build can run speech models on the computer."
+          },
+          "once": {
+            "type": "string",
+            "description": "A random number of this report alone, so that one that comes twice\ncounts once."
+          },
+          "processor": {
+            "type": "string",
+            "description": "`x86_64`, `aarch64` or `other`."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds of provider that answered, never a name the owner chose.",
+            "uniqueItems": true
+          },
+          "stt": {
+            "type": "string",
+            "description": "How many requests for speech to text, as a step."
+          },
+          "system": {
+            "type": "string",
+            "description": "`linux`, `macos`, `windows` or `other`."
+          },
+          "tts": {
+            "type": "string",
+            "description": "How many requests for text to speech, as a step."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of speakmux."
+          },
+          "week": {
+            "type": "string",
+            "description": "The Monday of the week it is about, as `YYYY-MM-DD`."
+          }
+        }
+      },
       "Route": {
         "type": "object",
         "description": "One route: a chain of the configuration.",
@@ -3905,6 +4045,58 @@
           }
         }
       },
+      "TelemetrySettings": {
+        "type": "object",
+        "description": "The usage counts for the speakmux project.",
+        "required": [
+          "enabled",
+          "decided",
+          "report"
+        ],
+        "properties": {
+          "decided": {
+            "type": "boolean",
+            "description": "Whether the settings say either, so that nobody is asked twice."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the owner turned them on."
+          },
+          "held": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why no report is sent whatever `enabled` says: `no_address`, this\nbuild does not know where to; `do_not_track`, the variable\n`DO_NOT_TRACK` is set; `no_usage_log`, the usage log is off or keeps\nfewer than 14 days. Null when nothing is in the way."
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WaitingReport",
+                "description": "The report that waits to be sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report",
+            "description": "Everything a report would say, with the counts of the last seven\ndays. Its random number is shown as zeros, because none is drawn\nbefore a report is made."
+          },
+          "sent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ArrivedReport",
+                "description": "The last report that arrived."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Undo": {
         "type": "object",
         "description": "The version an undo starts from.",
@@ -4258,6 +4450,26 @@
           "language": {
             "$ref": "#/components/schemas/LanguageSettings",
             "description": "`[language]`."
+          }
+        }
+      },
+      "WaitingReport": {
+        "type": "object",
+        "description": "A report that waits to be sent.",
+        "required": [
+          "week",
+          "due_at"
+        ],
+        "properties": {
+          "due_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it is sent, or tried again, in seconds since 1970.",
+            "minimum": 0
+          },
+          "week": {
+            "type": "string",
+            "description": "The Monday of the week it is about."
           }
         }
       },

@@ -1,6 +1,6 @@
 # speakmux Milestone 10 (Monitoring and Usage Counts) Plan
 
-Status: accepted, 2026-12-27. Parts 1 to 3 are built; see [Outcome](#outcome).
+Status: accepted, 2026-12-27. Parts 1 to 4 are built; see [Outcome](#outcome).
 
 **Goal:** two separate things, each off until someone turns it on.
 
@@ -237,6 +237,17 @@ Parts 1 to 3, the monitoring:
   set with the command and in the file.
 - The gateway needs `reqwest` in its server crate for the sending. The program had it already.
 - `check-config` did not print the fields of `[billing.openai]`. It does now.
+- Measured on Linux x86-64: counting takes about 2 microseconds a request, and no difference was seen over HTTP, on
+  or off. The program grew by 372 KB, more than the 300 KB planned. With part 4 it is 588 KB, about 3 percent.
+
+Part 4, the counts in the gateway:
+
+- The counts are read from the usage log instead of being counted a second time. A gateway without the log, or
+  that keeps it for fewer than 14 days, sends no report.
+- `providers` lists only entries that are still in the settings, because one that was removed has no kind.
+- A no in setup is written down as `enabled = false`, so that setup does not ask again.
+- While no address is built in, setup does not ask, the web page shows no card and `speakmux telemetry on` says
+  that there is nothing to turn on.
 
 ## Sources
 

@@ -22,6 +22,8 @@ COPY $TARGETARCH/speakmux /usr/local/bin/speakmux
 # start finds these settings. They belong to the user speakmux runs as.
 COPY --from=files --chown=10001:10001 /settings /data
 ENV SPEAKMUX_HOME=/data
+# So that usage counts, for who turns them on, can say that this is the image.
+ENV SPEAKMUX_IMAGE=docker
 USER 10001:10001
 VOLUME /data
 EXPOSE 8080

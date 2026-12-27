@@ -368,6 +368,13 @@ the usage log. Prometheus reads them at `/metrics`, or the gateway sends them to
 app's key does not open them, and they hold no text, audio, key or name of an app. Built;
 [monitoring.md](monitoring.md) and [decision record 0018](adr/0018-monitoring.md) say how.
 
+### 5.10 Usage counts for the project
+
+One report a week with the version, the kind of system, the kinds of provider and the number of requests in
+steps. Off until the owner says yes, with no number that stays with a gateway. The gateway's side is built and has
+no address to send to yet; [telemetry.md](telemetry.md) and
+[decision record 0019](adr/0019-usage-counts.md) say how.
+
 ## 6. Providers in v1
 
 | Adapter | STT | TTS | Group |
@@ -572,9 +579,9 @@ The implementation plan should be written per milestone; each ends with CI green
    and the local engines. [release.md](contributing/release.md) says how a release is made. The eight cloud
    adapters left of milestone 6 follow in later releases, as section 7 allows.
 10. Monitoring for the owner, and usage counts for the project that are sent only by who turns them on, in six
-   parts. Parts 1 to 3, the monitoring, are built.
+   parts. Parts 1 to 3, the monitoring, and part 4, the counts in the gateway, are built.
    [Plan](plans/2026-12-27-m10-monitoring-and-usage-counts.md),
-   [decision record 0018](adr/0018-monitoring.md).
+   [decision record 0018](adr/0018-monitoring.md), [decision record 0019](adr/0019-usage-counts.md).
 
 ## 10. Left to the builder
 

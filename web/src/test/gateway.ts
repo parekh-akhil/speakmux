@@ -176,6 +176,27 @@ function initialAdmin() {
       },
     },
     health: { read_at: 1_766_160_600, routes: [] as unknown[] },
+    telemetry: {
+      enabled: false,
+      decided: false,
+      held: 'no_address' as string | null,
+      report: {
+        format: 1,
+        week: '2027-01-04',
+        once: '0000000000000000',
+        version: '0.2.0',
+        system: 'linux',
+        processor: 'x86_64',
+        docker: false,
+        local_speech: false,
+        providers: ['groq'],
+        stt: '10-99',
+        tts: '1-9',
+        live: '0',
+      },
+      next: null as Record<string, unknown> | null,
+      sent: null as Record<string, unknown> | null,
+    },
     metrics: {
       enabled: false,
       path: '/metrics',
@@ -622,6 +643,10 @@ function make(change: Record<string, unknown>) {
     case 'metrics':
       admin.metrics.enabled = change.on as boolean;
       break;
+    case 'telemetry':
+      admin.telemetry.enabled = change.on as boolean;
+      admin.telemetry.decided = true;
+      break;
     case 'usage_rate':
       admin.usage.inr_per_usd =
         (change.inr_per_usd as number | null) ?? admin.usage.default_inr_per_usd;
@@ -672,6 +697,7 @@ const handlers = [
   http.get('*/admin/api/voices', () => HttpResponse.json(admin.voices)),
   http.get('*/admin/api/health', () => HttpResponse.json(admin.health)),
   http.get('*/admin/api/metrics', () => HttpResponse.json(admin.metrics)),
+  http.get('*/admin/api/telemetry', () => HttpResponse.json(admin.telemetry)),
   http.get('*/admin/api/problems', () => HttpResponse.json(admin.problems)),
   http.get('*/admin/api/config', () => HttpResponse.json(admin.config)),
   http.get('*/admin/api/kinds', () =>

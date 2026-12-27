@@ -4,7 +4,8 @@ speakmux can give your own monitoring tool numbers about its requests: how many 
 ended, how long they took and what they are estimated to cost. Prometheus and the tools that read its
 format can fetch them, and speakmux can send them to an OpenTelemetry collector.
 
-It is off until you turn it on. Nothing goes to anyone but the tool you choose. The reasons for the
+It is off until you turn it on. Nothing goes to anyone but the tool you choose. The
+[usage counts](telemetry.md) for the project are something else, with a switch of their own. The reasons for the
 rules here are in [decision record 0018](adr/0018-monitoring.md).
 
 ## Turn it on

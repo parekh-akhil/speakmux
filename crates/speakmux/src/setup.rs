@@ -16,7 +16,7 @@ use crate::gateway::Gateway;
 use crate::outcome::{run as run_command, say};
 use crate::provider::{Imported, KeyFrom, New};
 use crate::start::{checked, launch};
-use crate::{ask, home, keys, local_models, provider, web};
+use crate::{ask, home, keys, local_models, provider, telemetry, web};
 
 /// The two routes that setup makes, with the side of each.
 const ROUTES: [(&str, &str, &str); 2] = [
@@ -70,6 +70,9 @@ pub fn run(config: &Path, given: Given) -> ExitCode {
         if !given.no_start {
             start(config, given.yes).await?;
             at_sign_in(config, given.autostart, given.yes)?;
+        }
+        if !given.yes {
+            telemetry::offer(config).await?;
         }
         say(&last_words(config, secret.as_deref()).await?);
         Ok(ExitCode::SUCCESS)

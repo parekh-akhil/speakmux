@@ -337,4 +337,4 @@ fn nanos(time: SystemTime) -> u64 {
 
 #[cfg(test)]
 #[path = "tests.rs"]
-mod tests;
+pub(crate) mod tests;

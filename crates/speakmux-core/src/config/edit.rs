@@ -294,6 +294,11 @@ pub enum Change {
         /// Where the key is.
         key: Option<SecretRef>,
     },
+    /// Turns `enabled` of `[telemetry]` on or off.
+    Telemetry {
+        /// On or off.
+        on: bool,
+    },
     /// Sets or, with `None`, removes `inr_per_usd` of `[usage]`, in
     /// hundredths of a rupee: `9237` writes `92.37`.
     UsageRate {
@@ -383,6 +388,7 @@ impl Change {
             Self::ServicePassthrough { .. } => "service_passthrough",
             Self::Metrics { .. } => "metrics",
             Self::MetricsKey { .. } => "metrics_key",
+            Self::Telemetry { .. } => "telemetry",
             Self::UsageRate { .. } => "usage_rate",
         }
     }
@@ -655,11 +661,17 @@ fn make(document: &mut DocumentMut, change: &Change) -> Result<(), EditError> {
             passthrough,
         } => proxies::service_passthrough(document, service, *passthrough),
         Change::Metrics { on } => {
-            keep_decor(metrics_table(document)?, "enabled", Value::from(*on));
+            let table = section_or_new(document, "metrics")?;
+            keep_decor(table, "enabled", Value::from(*on));
+            Ok(())
+        }
+        Change::Telemetry { on } => {
+            let table = section_or_new(document, "telemetry")?;
+            keep_decor(table, "enabled", Value::from(*on));
             Ok(())
         }
         Change::MetricsKey { key } => {
-            let table = metrics_table(document)?;
+            let table = section_or_new(document, "metrics")?;
             match key {
                 Some(key) => keep_decor(table, "key", Value::from(key.to_string())),
                 None => {
@@ -771,13 +783,19 @@ fn rename(table: &mut dyn toml_edit::TableLike, old: &str, new: &str) {
     }
 }
 
-/// `[metrics]`, which is made when it is not there.
-fn metrics_table(document: &mut DocumentMut) -> Result<&mut dyn toml_edit::TableLike, EditError> {
-    if !document.contains_key("metrics") {
-        document.insert("metrics", Item::Table(Table::new()));
+/// The section `name`, which is made when it is not there.
+fn section_or_new<'d>(
+    document: &'d mut DocumentMut,
+    name: &str,
+) -> Result<&'d mut dyn toml_edit::TableLike, EditError> {
+    if !document.contains_key(name) {
+        document.insert(name, Item::Table(Table::new()));
     }
-    below(document.as_item_mut(), "metrics")
-        .ok_or_else(|| EditError::new("`metrics` is not a table, so it cannot be changed here"))
+    below(document.as_item_mut(), name).ok_or_else(|| {
+        EditError::new(format!(
+            "`{name}` is not a table, so it cannot be changed here"
+        ))
+    })
 }
 
 /// Writes `enabled = on` in `[server.auth]`, which is made when it is not

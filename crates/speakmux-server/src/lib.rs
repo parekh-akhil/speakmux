@@ -101,6 +101,7 @@ mod start;
 mod streamed;
 mod streamed_text;
 pub mod stt;
+pub mod telemetry;
 pub mod tts;
 pub mod usage;
 pub mod voices;

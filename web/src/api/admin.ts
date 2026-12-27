@@ -21,6 +21,7 @@ export type Problems = Schemas['Problems'];
 export type ActivityItem = Schemas['ActivityItem'];
 export type Usage = Schemas['Usage'];
 export type MetricsSettings = Schemas['MetricsSettings'];
+export type TelemetrySettings = Schemas['TelemetrySettings'];
 export type UsageGroup = Schemas['UsageGroup'];
 export type UsageApp = Schemas['UsageApp'];
 export type UsageSums = Schemas['UsageSums'];
@@ -182,6 +183,13 @@ export const metricsQuery = queryOptions({
   queryFn: ({ signal }) => unwrap(client.GET('/admin/api/metrics', { signal })),
   refetchInterval: LIVE_MS * 3,
   refetchIntervalInBackground: false,
+});
+
+/** The usage counts for the speakmux project. */
+export const telemetryQuery = queryOptions({
+  queryKey: ['admin', 'telemetry'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/telemetry', { signal })),
+  staleTime: 30_000,
 });
 
 export const problemsQuery = queryOptions({

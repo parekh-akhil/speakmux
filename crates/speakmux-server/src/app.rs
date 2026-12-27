@@ -31,6 +31,7 @@ use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::pass_through::{PASS_THROUGH, pass_through};
 use crate::realtime::{Places, REALTIME, realtime};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
+use crate::telemetry::Telemetry;
 use crate::tts::{SPEECH, speech};
 use crate::usage::UsageLog;
 use crate::voices::{VOICES, voices};
@@ -75,6 +76,8 @@ struct Shared {
     passing: Passing,
     /// What `[metrics]` needs, while it is on.
     metrics: Option<Counted>,
+    /// What the usage counts go by besides the configuration.
+    telemetry: Telemetry,
 }
 
 /// The metrics of a state: the numbers, who may read them, and where they are
@@ -103,6 +106,7 @@ pub(crate) struct Source {
     pub sessions: Places,
     pub passing: Passing,
     pub metrics: Option<Counted>,
+    pub telemetry: Telemetry,
 }
 
 impl AppState {
@@ -130,6 +134,7 @@ impl AppState {
             sessions,
             passing,
             metrics,
+            telemetry,
         } = source;
         Self(Arc::new(Shared {
             chains,
@@ -149,6 +154,7 @@ impl AppState {
             sessions,
             passing,
             metrics,
+            telemetry,
         }))
     }
 
@@ -162,6 +168,11 @@ impl AppState {
     /// has pass-through on.
     pub(crate) fn passing(&self, entry: &str) -> Option<&Arc<PassThrough>> {
         self.0.passing.get(entry)
+    }
+
+    /// What the usage counts go by besides the configuration.
+    pub(crate) fn telemetry(&self) -> &Telemetry {
+        &self.0.telemetry
     }
 
     /// The numbers of the gateway and who may read them, while `[metrics]` is

@@ -124,9 +124,10 @@ impl std::fmt::Debug for UsageLog {
 }
 
 impl UsageLog {
-    /// Starts the writer, the removal of rows older than `retention_days`
-    /// and the reading of what providers billed ([`billing`]), on the
-    /// running Tokio runtime.
+    /// Starts the writer, the removal of rows older than `retention_days`,
+    /// the reading of what providers billed ([`billing`]) and the usage
+    /// counts that are made from the rows
+    /// ([`telemetry`](crate::telemetry)), on the running Tokio runtime.
     #[must_use]
     pub fn start(store: Arc<Store>, retention_days: u32) -> Self {
         let (sender, receiver) = mpsc::channel(QUEUE);
@@ -135,6 +136,7 @@ impl UsageLog {
         tokio::spawn(prune(store, retention_days));
         tokio::spawn(billing::run(serving.clone()));
         tokio::spawn(crate::daily_bills::run(serving.clone()));
+        tokio::spawn(crate::telemetry::run(serving.clone()));
         Self {
             sender,
             dropped: Arc::new(AtomicU64::new(0)),

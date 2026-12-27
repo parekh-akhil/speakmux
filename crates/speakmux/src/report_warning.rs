@@ -3,6 +3,7 @@
 
 use speakmux_core::config::Config;
 use speakmux_providers::check;
+use speakmux_server::telemetry::KEPT_DAYS;
 
 /// One line for each warning of `config` ([`check::warnings`]), each
 /// starting with `Warning:`.
@@ -20,6 +21,18 @@ pub(super) fn pass_through(config: &Config) -> Vec<String> {
         .into_iter()
         .map(|warning| format!("Warning: {warning}"))
         .collect()
+}
+
+/// A line when the usage counts are on and the usage log they are made from
+/// is off or too short.
+pub(super) fn telemetry(config: &Config) -> Option<String> {
+    let kept = config.usage.enabled && config.usage.retention_days >= KEPT_DAYS;
+    (config.telemetry.enabled && !kept).then(|| {
+        format!(
+            "Warning: `[telemetry]`: no usage counts are sent, because they are made from the \
+             usage log, and `[usage]` turns that off or keeps fewer than {KEPT_DAYS} days"
+        )
+    })
 }
 
 /// One line for each warning about where the metrics of `config` go

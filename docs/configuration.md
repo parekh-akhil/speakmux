@@ -352,7 +352,7 @@ The chain `default-stt` runs with `max_attempts = 3` from the gateway's section,
 
 ## The gateway's own settings
 
-Ten sections hold for the whole gateway, and `[prices]` sets prices of your own. A chain has no
+Eleven sections hold for the whole gateway, and `[prices]` sets prices of your own. A chain has no
 table of them.
 
 The first two columns of their tables below are checked by a test against the defaults in the
@@ -665,6 +665,15 @@ Where the numbers are sent over OpenTelemetry. Without this table nothing is sen
 | `interval_seconds` | No, 60 | 5 to 3600 | How often the numbers are sent |
 | `temporality` | No, `"cumulative"` | `"cumulative"`, `"delta"` | Whether a count is sent as its total or as what was added since the last sending that arrived |
 | `proxy` | No | The name of a [`[proxies.<name>]`](#proxies) table, or `"direct"` | The proxy the numbers are sent through, in place of the one of [`[network]`](#network) |
+
+### `[telemetry]`
+
+Whether the gateway tells the speakmux project once a week that it is in use. It is off unless you turn it on.
+[telemetry.md](telemetry.md) lists everything that is sent.
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | `false` | `true`, `false` | Whether one report a week is sent. It needs the [usage log](#usage), kept for at least 14 days. `DO_NOT_TRACK=1` in the environment of the gateway keeps it off |
 
 ## Voices and languages
 

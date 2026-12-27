@@ -442,6 +442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The usage counts for the speakmux project. */
+        get: operations["telemetry_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/usage": {
         parameters: {
             query?: never;
@@ -741,6 +758,18 @@ export interface components {
             /** @description The version of the file now. */
             version: string;
         };
+        /** @description A report that arrived. */
+        ArrivedReport: {
+            /**
+             * Format: int64
+             * @description When it arrived, in seconds since 1970.
+             */
+            at: number;
+            /** @description The report, word for word. */
+            report: string;
+            /** @description The Monday of the week it was about. */
+            week: string;
+        };
         /** @description One change. */
         ChangeBody: {
             /** @description Its address, for a kind that needs one. */
@@ -996,6 +1025,11 @@ export interface components {
             on: boolean;
             /** @enum {string} */
             op: "metrics";
+        } | {
+            /** @description On or off. */
+            on: boolean;
+            /** @enum {string} */
+            op: "telemetry";
         } | {
             key?: components["schemas"]["KeyBody"] | null;
             /** @enum {string} */
@@ -1482,6 +1516,39 @@ export interface components {
          * @enum {string}
          */
         Reach: "off" | "speech" | "all";
+        /** @description One week of one gateway: everything that is sent. */
+        Report: {
+            /** @description Whether it runs from the Docker image of speakmux. */
+            docker: boolean;
+            /**
+             * Format: int32
+             * @description The list of fields it follows: [`FORMAT`].
+             */
+            format: number;
+            /** @description How many live transcriptions, as a step. */
+            live: string;
+            /** @description Whether this build can run speech models on the computer. */
+            local_speech: boolean;
+            /**
+             * @description A random number of this report alone, so that one that comes twice
+             *     counts once.
+             */
+            once: string;
+            /** @description `x86_64`, `aarch64` or `other`. */
+            processor: string;
+            /** @description The kinds of provider that answered, never a name the owner chose. */
+            providers: string[];
+            /** @description How many requests for speech to text, as a step. */
+            stt: string;
+            /** @description `linux`, `macos`, `windows` or `other`. */
+            system: string;
+            /** @description How many requests for text to speech, as a step. */
+            tts: string;
+            /** @description The version of speakmux. */
+            version: string;
+            /** @description The Monday of the week it is about, as `YYYY-MM-DD`. */
+            week: string;
+        };
         /** @description One route: a chain of the configuration. */
         Route: {
             /**
@@ -1753,6 +1820,28 @@ export interface components {
              */
             until?: number | null;
         };
+        /** @description The usage counts for the speakmux project. */
+        TelemetrySettings: {
+            /** @description Whether the settings say either, so that nobody is asked twice. */
+            decided: boolean;
+            /** @description Whether the owner turned them on. */
+            enabled: boolean;
+            /**
+             * @description Why no report is sent whatever `enabled` says: `no_address`, this
+             *     build does not know where to; `do_not_track`, the variable
+             *     `DO_NOT_TRACK` is set; `no_usage_log`, the usage log is off or keeps
+             *     fewer than 14 days. Null when nothing is in the way.
+             */
+            held?: string | null;
+            next?: components["schemas"]["WaitingReport"] | null;
+            /**
+             * @description Everything a report would say, with the counts of the last seven
+             *     days. Its random number is shown as zeros, because none is drawn
+             *     before a report is made.
+             */
+            report: components["schemas"]["Report"];
+            sent?: components["schemas"]["ArrivedReport"] | null;
+        };
         /** @description The version an undo starts from. */
         Undo: {
             /** @description The version of the file now. */
@@ -1946,6 +2035,16 @@ export interface components {
             enabled: boolean;
             /** @description `[language]`. */
             language: components["schemas"]["LanguageSettings"];
+        };
+        /** @description A report that waits to be sent. */
+        WaitingReport: {
+            /**
+             * Format: int64
+             * @description When it is sent, or tried again, in seconds since 1970.
+             */
+            due_at: number;
+            /** @description The Monday of the week it is about. */
+            week: string;
         };
         /** @description One warning about the file. */
         WarningItem: {
@@ -2730,6 +2829,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Status"];
+                };
+            };
+        };
+    };
+    telemetry_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the usage counts are on, what would be sent and what was sent last */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetrySettings"];
                 };
             };
         };

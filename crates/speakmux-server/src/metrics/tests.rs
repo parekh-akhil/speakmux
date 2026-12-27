@@ -23,7 +23,7 @@ use super::*;
 use crate::realtime::Places;
 
 /// A request for speech that groq answered after deepgram had failed.
-fn entry() -> Entry {
+pub(crate) fn entry() -> Entry {
     let attempt = |target: &str, outcome: &str, latency_ms| Attempt {
         target: target.to_owned(),
         outcome: outcome.to_owned(),

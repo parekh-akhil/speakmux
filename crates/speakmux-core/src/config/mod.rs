@@ -2,7 +2,8 @@
 //! chains, the routing sections, `[voices]` and `[language]`, and the
 //! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`, `[streaming]`,
 //! `[admin]`, `[store]`, `[usage]`, `[local]`, `[prices]` and `[billing]`), and the
-//! outbound proxies (`[proxies.<name>]` and `[network]`) and `[metrics]`.
+//! outbound proxies (`[proxies.<name>]` and `[network]`) `[metrics]` and
+//! `[telemetry]`.
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
@@ -42,6 +43,7 @@ mod secrets;
 mod sections;
 mod server;
 mod serving;
+mod telemetry;
 mod types;
 mod values;
 mod voices;
@@ -85,6 +87,7 @@ pub use server::{
     AuthConfig, ChunkingConfig, ChunkingOverride, Listen, ServerConfig, StreamingConfig,
     StreamingOverride,
 };
+pub use telemetry::TelemetryConfig;
 pub use types::{
     ChainConfig, ChainKind, Config, Effective, Passthrough, ProviderEntry, StepConfig, Strategy,
     TargetRef,

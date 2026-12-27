@@ -5,7 +5,7 @@
 Accepted, 2026-12-27. Built.
 
 The plan that builds this record is [stage 10](../plans/2026-12-27-m10-monitoring-and-usage-counts.md). Usage
-counts that go to the project are another thing with a record of their own.
+counts that go to the project are another thing, in [0019](0019-usage-counts.md).
 
 ## Context
 

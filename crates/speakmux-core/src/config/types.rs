@@ -13,7 +13,10 @@ use super::{
     RetryOverride, SecretRef, ServerConfig, StoreConfig, StreamingConfig, UsageConfig,
     VoicesConfig,
 };
-use super::{BillingConfig, MetricsConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig};
+use super::{
+    BillingConfig, MetricsConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig,
+    TelemetryConfig,
+};
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
 /// checks everything this type promises.
@@ -59,6 +62,8 @@ pub struct Config {
     pub network: NetworkConfig,
     /// `[metrics]`.
     pub metrics: MetricsConfig,
+    /// `[telemetry]`.
+    pub telemetry: TelemetryConfig,
 }
 
 impl Config {

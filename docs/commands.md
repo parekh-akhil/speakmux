@@ -13,6 +13,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux provider passthrough`, `speakmux key passthrough` | Whether apps reach a provider's own API, and which app may |
 | `speakmux proxy add`, `list`, `use`, `remove` | The proxies that calls to providers go through |
 | `speakmux metrics on`, `off`, `status`, `key` | Numbers for your own monitoring tool |
+| `speakmux telemetry show`, `on`, `off` | Usage counts for the project, off unless you turn them on |
 | `speakmux model list`, `get`, `remove` | The speech models on this computer |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
 | `speakmux models`, `voices` | What an app can name as its model and its voice |
@@ -175,6 +176,17 @@ says how to connect a tool.
 - `status` says who may read them and where they are sent. With `--json` it prints that for a script.
 - Where they are sent over OpenTelemetry is written in the settings file:
   [`[metrics.otlp]`](configuration.md#metricsotlp).
+
+## `speakmux telemetry`
+
+```bash
+speakmux telemetry show       # everything a report would say, and the last one that was sent
+speakmux telemetry on
+speakmux telemetry off
+```
+
+One small report a week tells the speakmux project that a gateway is in use and about how much. It is off unless
+you turn it on. [telemetry.md](telemetry.md) explains each field. With `--json`, `show` prints it for a script.
 
 ## `speakmux model`: models on this computer
 

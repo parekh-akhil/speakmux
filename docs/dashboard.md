@@ -175,6 +175,9 @@ the route's model, with a link to change it on Routes. It keeps itself up to dat
 **Monitoring**, at its end, lets a tool of your own, such as Prometheus, read numbers about requests, errors,
 delays and cost. It is off until you turn it on. See [monitoring.md](monitoring.md).
 
+In a version that has an address for them, **Tell the project that you use speakmux** shows the weekly
+[usage counts](telemetry.md) in full beside a switch, which is off.
+
 ![Health check](../web/e2e/__screenshots__/visual.spec.ts/health-check-desktop-light.png)
 
 ## Theme, language and signing out

@@ -152,6 +152,8 @@ Gateway settings
     proxy not set: a proxy the environment names is used
   [metrics]
     enabled = false
+  [telemetry]
+    enabled = false
   [voices]
     enabled = true
     aliases (0)

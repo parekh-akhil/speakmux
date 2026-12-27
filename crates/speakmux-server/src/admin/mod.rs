@@ -49,6 +49,7 @@ mod secret;
 mod session;
 mod slow;
 mod state;
+mod telemetry_settings;
 mod usage;
 mod voice_settings;
 
@@ -138,6 +139,7 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(voice_settings::voice_settings))
         .routes(routes!(proxy_settings::proxy_settings))
         .routes(routes!(metrics_settings::metrics_settings))
+        .routes(routes!(telemetry_settings::telemetry_settings))
         .routes(routes!(read::health))
         .routes(routes!(read::problems))
         .routes(routes!(usage::activity))

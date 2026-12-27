@@ -73,6 +73,7 @@ pub(super) struct RawConfig {
     pub proxies: BTreeMap<Spanned<String>, Spanned<RawProxy>>,
     pub network: RawNetwork,
     pub metrics: RawMetrics,
+    pub telemetry: RawTelemetry,
 }
 
 /// `[providers.<name>]`.
@@ -299,6 +300,13 @@ pub(super) struct RawProxy {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RawNetwork {
     pub proxy: Option<Spanned<String>>,
+}
+
+/// `[telemetry]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawTelemetry {
+    pub enabled: Option<bool>,
 }
 
 /// `[metrics]`.
