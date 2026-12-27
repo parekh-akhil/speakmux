@@ -71,7 +71,7 @@ pub fn add(config: &Path, given: Given) -> ExitCode {
             Value::Null
         };
         let new = asked(given, &there)?;
-        home::make(config, home::PORT)?;
+        home::make(config)?;
         let gateway = Gateway::open(config).await?;
         let mut text = save(&gateway, config, &new).await?;
         if !gateway.runs() {

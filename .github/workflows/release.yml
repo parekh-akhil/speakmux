@@ -149,7 +149,7 @@ jobs:
       - run: |
           cd packaging/out
           if [ -f speakmux-${{ matrix.name }}.zip ]; then
-            unzip -q speakmux-${{ matrix.name }}.zip
+            7z x -bso0 speakmux-${{ matrix.name }}.zip
           else
             tar -xzf speakmux-${{ matrix.name }}.tar.gz
           fi

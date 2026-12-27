@@ -34,7 +34,7 @@ pub fn add(config: &Path, given: Given) -> ExitCode {
                 return Err("a password needs a user name; add `--username`".to_owned());
             }
         };
-        home::make(config, home::PORT)?;
+        home::make(config)?;
         let gateway = Gateway::open(config).await?;
         let secrets = ConfigFiles::at(config)
             .secrets()

@@ -3,7 +3,6 @@
 //! Each step looks at what is there and asks only for what is missing, so
 //! the command can be run again and takes nothing away.
 
-use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -31,9 +30,6 @@ const VOICE: &str = "default";
 /// What a script is told that names no provider.
 const NO_PROVIDER: &str = "there is no provider yet: name one with `--provider`, and where its key \
                            comes from with `--key-env` or `--key-stdin`";
-
-/// How many ports after the usual one are tried for a free one.
-const PORTS: u16 = 20;
 
 /// What `setup` was given.
 pub struct Given {
@@ -82,12 +78,10 @@ pub fn run(config: &Path, given: Given) -> ExitCode {
 
 /// Makes the settings file when there is none, for a port that is free.
 fn make_settings(config: &Path) -> Result<(), String> {
-    if config.exists() {
+    let Some(port) = home::make(config)? else {
         ask::show(&format!("Your settings are in {}\n", config.display()));
         return Ok(());
-    }
-    let port = free_port(home::PORT);
-    home::make(config, port)?;
+    };
     ask::show(&format!("Your settings go in {}\n", config.display()));
     if port != home::PORT {
         ask::show(&format!(
@@ -96,14 +90,6 @@ fn make_settings(config: &Path) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-/// The first port from `usual` on that no program uses; `usual` when there is
-/// none near it, so that the start says what is wrong.
-fn free_port(usual: u16) -> u16 {
-    (usual..usual.saturating_add(PORTS))
-        .find(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).is_ok())
-        .unwrap_or(usual)
 }
 
 /// Adds the provider that was given, asks for one when there is none, and
@@ -535,15 +521,6 @@ mod tests {
         let ready = names(&["omnilingual-1b"]);
         assert_eq!(targets(&services, "stt", &ready), ["here/omnilingual-1b"]);
         assert!(targets(&services, "tts", &ready).is_empty());
-    }
-
-    #[test]
-    fn a_port_that_is_taken_is_passed_over() {
-        let Ok(taken) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else {
-            return;
-        };
-        let port = taken.local_addr().map_or(0, |address| address.port());
-        assert_ne!(free_port(port), port);
     }
 
     #[test]

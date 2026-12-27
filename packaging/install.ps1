@@ -59,7 +59,8 @@ function Install-Speakmux {
         }
 
         Expand-Archive "$work\$name.zip" $work
-        $version = (& "$work\$name\speakmux.exe" --version | Select-Object -First 1)
+        # All it says, and then its first line: stopping it early would lose its exit code.
+        $said = @(& "$work\$name\speakmux.exe" --version)
         if ($LASTEXITCODE -ne 0) { throw "speakmux was not installed: the program does not run here" }
         New-Item -ItemType Directory -Force $folder | Out-Null
         try {
@@ -67,7 +68,7 @@ function Install-Speakmux {
         } catch {
             throw "speakmux was not installed: $folder cannot be written to. If speakmux runs, stop it with: speakmux stop"
         }
-        Write-Host "$version is in $folder"
+        Write-Host "$($said[0]) is in $folder"
     } finally {
         Remove-Item -Recurse -Force $work
     }
