@@ -44,6 +44,8 @@ export const MENU = [
       { file: 'docs/configuration.md', title: 'Configuration', about: 'Every section and field of config.toml' },
       { file: 'docs/proxies.md', title: 'Proxies', about: 'Reach services through an HTTP or SOCKS5 proxy' },
       { file: 'docs/pass-through.md', title: 'Pass-through', about: 'Call a service’s own API with a gateway key' },
+      { file: 'docs/monitoring.md', title: 'Monitoring', about: 'Requests, errors and cost in your own tools' },
+      { file: 'docs/telemetry.md', title: 'Usage counts', about: 'What a report would hold, and how to say yes or no' },
     ],
   },
   {
