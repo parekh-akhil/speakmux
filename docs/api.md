@@ -610,7 +610,7 @@ curl "http://127.0.0.1:8080/passthrough/deepgram/v1/listen?model=nova-3&smart_fo
 
 It is off until it is turned on twice:
 
-1. For the provider, with [`passthrough`](configuration.md#providers-providersname). `"speech"` reaches the
+1. For the provider, with [`passthrough`](configuration.md#provider-entries-providersname). `"speech"` reaches the
    endpoints of the table, and `"all"` every path of the provider's API.
 2. For the app's key, with **May use pass-through** under Access keys. Until then it gets 403
    `passthrough_not_allowed`. A key of `[server.auth]` may use it wherever it is on.

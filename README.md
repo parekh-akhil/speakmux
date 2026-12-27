@@ -18,7 +18,7 @@ changing configuration, not code.
   network and no cost.
 - **A web page to try, compare and manage it**, with every request and what it cost.
 - **Your own keys.** speakmux never shares or resells provider access.
-- **One program.** Written in Rust, with the web page inside. No database, no runtime, nothing else to install.
+- **One program.** Written in Rust, with the web page inside. No database server, no runtime, nothing else to install.
 
 ![Home of the web page](web/e2e/__screenshots__/visual.spec.ts/home-desktop-light.png)
 
@@ -92,7 +92,7 @@ From then on:
 | [Gnani](docs/providers/gnani.md) | Yes | Yes | Yes |
 | [Groq](docs/providers/groq.md) | Yes | Yes | |
 | [OpenAI](docs/providers/openai.md) | Yes | No: OpenAI ends its speech endpoint on 2027-01-06 | Not tried with OpenAI yet |
-| [Any server with OpenAI's audio format](docs/providers/openai_compatible.md) | Yes | Yes | |
+| [Any server with OpenAI's audio format](docs/providers/openai_compatible.md) | Built, not tried with a self-hosted server yet | The same | |
 
 Which languages work depends on the provider and the model; the page of each says what it lists and what was
 tried. [PROVIDERS.md](PROVIDERS.md) has the status of every capability. It is generated from files that the tests

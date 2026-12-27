@@ -12,7 +12,11 @@ folder=$(mktemp -d)
 export SPEAKMUX_HOME=$folder/home
 
 case $archive in
-  *.zip) unzip -q "$archive" -d "$folder" ;;
+  *.zip)
+    from=$(cd "$(dirname "$archive")" && pwd)/$(basename "$archive")
+    # The bash of Windows has no unzip.
+    (cd "$folder" && if command -v unzip > /dev/null; then unzip -q "$from"; else 7z x -bso0 "$from"; fi)
+    ;;
   *) tar -xzf "$archive" -C "$folder" ;;
 esac
 unpacked=$folder/$(basename "$archive" | sed 's/\.zip$//; s/\.tar\.gz$//')
