@@ -22,13 +22,13 @@ your own computer, behind one API in the format of OpenAI's.
   for speech to text, and any server that speaks OpenAI's audio format. `PROVIDERS.md` says what each can do
   and what has been checked with the provider itself.
 - **Speech on this computer**, with no key and no network: Whisper and Omnilingual write down what is said, in
-  about 100 and more than 1,600 languages by their makers' account, and Supertonic speaks 31. A model is downloaded only when you ask for it and agree to its
-  licence. The `lite` builds leave this out.
+  about 100 and more than 1,600 languages by their makers' account, and Supertonic speaks 31. A model is
+  downloaded only when you ask for it and agree to its licence. The `lite` builds leave this out.
 - **Routes.** A name your app uses as its model, with providers in the order you choose: when one fails, is out of
   quota or does not know the language, the next one answers. Retries, deadlines, round-robin and
   lowest-latency order, several keys for one provider, and a rest for a key or a provider that keeps failing.
 - **Voices and languages.** One voice name for whatever provider answers, a route for each language, and the
-  language of a text found from the letters it is written in.
+  language of a text found from the letters it is written in, for 22 scripts from Amharic to Thai.
 - **A web page**, built into the program: try speech in both directions and compare up to three services side by
   side, add providers and keys, change routes without a restart and undo it, make a key for each app, and see
   every request and what it cost. It works by keyboard and screen reader, on a phone, in light and dark.

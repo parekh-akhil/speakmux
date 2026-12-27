@@ -68,6 +68,7 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             include_str!("../../../docs/configuration.md"),
         ),
         ("routing.md", include_str!("../../../docs/routing.md")),
+        ("docker.md", include_str!("../../../docs/docker.md")),
         ("README.md", include_str!("../../../README.md")),
     ];
     for (guide, text) in guides {
@@ -77,7 +78,7 @@ fn every_configuration_shown_in_the_guides_is_valid() {
             .skip(1)
             .filter_map(|after| after.split("```").next())
             .collect();
-        assert!(examples.len() >= 2, "{guide} shows configuration files");
+        assert!(!examples.is_empty(), "{guide} shows configuration files");
         for example in examples {
             if example.contains("[server") {
                 let checked = check(example, guide, &set(&["SPEAKMUX_GATEWAY_KEY"]));

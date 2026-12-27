@@ -713,20 +713,45 @@ speech, the language of the script found in the text; the chain's `default_langu
 
 ### `[language.scripts]`
 
-The scripts that detection looks for, each with the language it stands for. The names are `arabic`,
-`bengali`, `devanagari`, `gujarati`, `gurmukhi`, `kannada`, `malayalam`, `odia`, `tamil` and
-`telugu`. By default two are known:
+The scripts that detection looks for, each with the language it stands for. By default these are known:
 
 ```toml
 [language.scripts]
+armenian = "hy"
+bengali = "bn"
 devanagari = "hi"
+ethiopic = "am"
+georgian = "ka"
+greek = "el"
 gujarati = "gu"
+gurmukhi = "pa"
+han = "zh"
+hangul = "ko"
+hebrew = "he"
+kana = "ja"
+kannada = "kn"
+khmer = "km"
+lao = "lo"
+malayalam = "ml"
+myanmar = "my"
+odia = "or"
+sinhala = "si"
+tamil = "ta"
+telugu = "te"
+thai = "th"
 ```
+
+Two more can be named, `arabic` and `cyrillic`. They stand for nothing by default, because each writes several
+languages with many speakers, such as Arabic, Persian and Urdu, or Russian and Ukrainian. When your texts are in one
+of those, name it. Latin letters are not looked for: they say nothing about the language.
 
 A table written in the file replaces this one. Written empty, no script is known. Of the scripts in
 the table, the one with the most letters wins if it reaches `min_share_percent` of all the letters
-of the text. A script is not a language: Marathi and Nepali are written in Devanagari too, and Hindi
-written in Latin letters is not found. A client that knows the language sends `language`.
+of the text. Japanese is written in kana and Han together, so a text with both is taken as Japanese.
+
+A script is not a language: Marathi and Nepali are written in Devanagari too, and Hindi
+written in Latin letters is not found. When a text comes out as another language, or is refused with
+`unsupported_language`, send its `language` with the request, or change the table.
 
 ```toml
 [language]

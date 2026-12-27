@@ -2,6 +2,7 @@
  * Numbers and times in the words of the active language, through Intl.
  */
 import { i18n } from '@lingui/core';
+import { codeOf } from './languages';
 
 /** A duration in seconds, such as "4.2 seconds" or "0.84 seconds". */
 export function seconds(value: number): string {
@@ -58,9 +59,7 @@ export function took(milliseconds: number): string {
 
 /** The name of a language in the page's language, from a code or a name. */
 export function languageName(language: string): string {
-  const lower = language.toLowerCase();
-  const byName: Record<string, string> = { english: 'en', hindi: 'hi', gujarati: 'gu' };
-  const code = byName[lower] ?? lower;
+  const code = codeOf(language);
   try {
     const names = new Intl.DisplayNames([i18n.locale], { type: 'language' });
     return names.of(code) ?? language;

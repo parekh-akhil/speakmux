@@ -175,11 +175,11 @@ speakmux model remove omnilingual-1b
 
 | Model | Good for | Download | On the disk | Licence |
 | --- | --- | --- | --- | --- |
-| `whisper-turbo` | Speech to text: English with names and punctuation, good Hindi, about 100 languages. No usable Gujarati | 564 MB | 1,037 MB | MIT |
-| `omnilingual-1b` | Speech to text: the best here for Hindi and Gujarati. No punctuation, and English names are misspelt | 788 MB | 1,033 MB | Apache-2.0 |
+| `whisper-turbo` | Speech to text in about 100 languages, with punctuation. English and Hindi were tried and are good; Gujarati is not usable | 564 MB | 1,037 MB | MIT |
+| `omnilingual-1b` | Speech to text in more than 1,600 languages by its makers' account. Hindi and Gujarati were tried and are the best here. No punctuation, and English names are misspelt | 788 MB | 1,033 MB | Apache-2.0 |
 | `whisper-base` | Speech to text on a slow computer, English only | 208 MB | 161 MB | MIT |
-| `omnilingual-300m` | Speech to text on a slow computer, mainly Hindi | 293 MB | 366 MB | Apache-2.0 |
-| `supertonic-3` | Text to speech in English and Hindi, ten voices. No Gujarati | 129 MB | 146 MB | OpenRAIL-M |
+| `omnilingual-300m` | As `omnilingual-1b`, on a slow computer, with more slips | 293 MB | 366 MB | Apache-2.0 |
+| `supertonic-3` | Text to speech in 31 languages, ten voices. English and Hindi were tried | 129 MB | 146 MB | OpenRAIL-M |
 
 A megabyte is a million bytes here. **Services** on the web page has the same list, with **Download** and
 **Remove**, once the service "This computer" is added.

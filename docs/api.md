@@ -223,8 +223,8 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
   chain you named. When neither has one, and for a `provider/model`, the answer is 400
   `invalid_request` with `param` `voice`. An error of any other field, or of `model`, comes before this
   one. An empty or blank `voice` is always an error.
-- Without `language` the gateway looks at the letters of the text. By default it finds Hindi and
-  Gujarati, from their scripts. When it finds none, the language is the `default_language` of the chain
+- Without `language` the gateway looks at the letters of the text. By default it finds the 22
+  languages that a script of their own gives away, such as Hindi, Japanese, Korean, Greek and Thai. When it finds none, the language is the `default_language` of the chain
   you named, if it has one. A language the gateway found or took from the chain counts like one you
   send. [configuration.md](configuration.md#voices-and-languages) has the settings. The answer says
   which language was used in `X-Speakmux-Language`.
