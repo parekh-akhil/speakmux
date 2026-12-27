@@ -37,13 +37,20 @@ npx skills add parekh-akhil/speakmux --global
 `skills` is an open-source tool of Vercel, not part of speakmux. It asks which agents to install for, and it counts
 its use without your name; `DISABLE_TELEMETRY=1` before the command turns that off.
 
-Without it, on Linux and macOS:
+Without it, on Linux and macOS, for Claude Code:
 
 ```sh
-skills=~/.agents/skills    # for Claude Code: ~/.claude/skills
-mkdir -p "$skills"
+mkdir -p ~/.claude/skills
 curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/heads/main.tar.gz |
-  tar -xz -C "$skills" --strip-components=2 speakmux-main/skills/speakmux
+  tar -xz -C ~/.claude/skills --strip-components=2 speakmux-main/skills/speakmux
+```
+
+and for the other agents of the table:
+
+```sh
+mkdir -p ~/.agents/skills
+curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/heads/main.tar.gz |
+  tar -xz -C ~/.agents/skills --strip-components=2 speakmux-main/skills/speakmux
 ```
 
 | Agent | Folder for your own skills | Tried |

@@ -94,9 +94,9 @@ The key is the user's to type. Ask them to run this in their own terminal, not t
 speakmux setup
 ```
 
-It asks for the provider, reads the key without showing it, tests it at no cost and starts the gateway. If they would
-rather use a page, run `speakmux setup --yes`, have them open it with `speakmux web`, and add the key under **Services**.
-Then wait until they say that it is done, and run `speakmux setup --yes` once more for the routes.
+It asks for the provider, reads the key without showing it, tests it at no cost, makes the routes and starts the
+gateway. Wait until they say that it is done, then check with `speakmux status`. `speakmux setup --yes` does not help
+here: without a provider it only stops. Later keys can also be added on the web page, under **Services**.
 
 Do not use `--key-env` or `--key-stdin` on your own: they would take the key through your hands.
 
