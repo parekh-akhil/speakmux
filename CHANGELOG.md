@@ -487,6 +487,20 @@ restart.
   invalid escape such as a lone surrogate, or a number out of range inside it no longer makes the
   body invalid.
 
+### Security
+
+- The limit on failed sign-ins and setup codes also holds for tries sent at the same time. A sign-in
+  now counts before its password is checked, and a right password takes the count back; before, tries
+  that arrived together were all checked. At most two passwords are hashed at a time and at most 16
+  requests wait for that or run, so sign-ins can no longer make the gateway's memory grow without
+  bound.
+- With `[admin] allow_remote = false`, the default, the admin API no longer answers requests that a
+  reverse proxy on the same computer passes on. It refuses, with 403 `admin_not_local`, a request with
+  a forwarding header such as `X-Forwarded-For`, and one whose `Host` or `Origin` does not name this
+  computer. Open the page as `localhost` or `127.0.0.1`. If you run a proxy in front of the gateway,
+  check that it does not forward `/admin/api`: a proxy that rewrites `Host` and adds no forwarding
+  header cannot be told from a local program. `docs/configuration.md` has an example for nginx.
+
 ### Planned
 
 - A sponsor button (`.github/FUNDING.yml`), once the maintainer's sponsorship accounts exist.

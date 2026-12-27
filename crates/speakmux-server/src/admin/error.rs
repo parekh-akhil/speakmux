@@ -26,9 +26,11 @@ pub enum AdminError {
     /// A request that changes something lacks `X-Speakmux-Request: 1`, or
     /// does not come from the gateway's own page.
     ForbiddenOrigin,
-    /// The request comes from another computer and `allow_remote` is off.
+    /// The request comes from another computer, or through a proxy, and
+    /// `allow_remote` is off.
     NotLocal,
-    /// Too many failed tries; the next is taken after `retry_after` seconds.
+    /// Too many failed tries, or too many passwords under check; the next try
+    /// is taken after `retry_after` seconds.
     TooManyTries {
         /// The seconds to wait.
         retry_after: u64,
@@ -134,8 +136,8 @@ impl AdminError {
                 S::FORBIDDEN,
                 PERMISSION,
                 "admin_not_local",
-                "the admin API answers only this computer; `allow_remote` in `[admin]` opens it \
-                 to others",
+                "the admin API answers only this computer, called as localhost or a loopback \
+                 address and not through a proxy; `allow_remote` in `[admin]` opens it to others",
             ),
             Self::TooManyTries { .. } => (
                 S::TOO_MANY_REQUESTS,

@@ -5,8 +5,9 @@
 //! everyone tries; no rule on which kinds of character it has. Paste and
 //! password managers are welcome.
 
-use argon2::Argon2;
-use argon2::password_hash::{PasswordHasher, PasswordVerifier};
+use argon2::password_hash::PasswordHasher;
+use argon2::password_hash::phc::{Output, PasswordHash};
+use argon2::{Algorithm, Argon2, Block, Params, Version};
 
 /// The fewest characters a password may have.
 pub const MIN_PASSWORD_CHARS: usize = 12;
@@ -106,13 +107,36 @@ pub fn hash(password: &str) -> Option<String> {
         .map(|hash| hash.to_string())
 }
 
-/// Whether `password` is the one `hash` was made from. A hash that cannot
-/// be read matches nothing.
+/// The memory Argon2 fills while it checks a password, about 19 MB once
+/// used. Used again for the next check, it is not taken from the system
+/// anew each time.
+#[derive(Default)]
+pub struct Memory(Vec<Block>);
+
+/// Whether `password` is the one `hash` was made from, worked out in
+/// `memory`. A hash that cannot be read matches nothing.
 #[must_use]
-pub fn verify(password: &str, hash: &str) -> bool {
-    Argon2::default()
-        .verify_password(password.as_bytes(), hash)
-        .is_ok()
+pub fn verify(password: &str, hash: &str, memory: &mut Memory) -> bool {
+    matches(password, hash, memory).unwrap_or(false)
+}
+
+/// [`verify`], or `None` when `hash` cannot be read. It does what
+/// [`argon2::PasswordVerifier`] does, which takes no memory from outside: the
+/// algorithm, the version, the parameters and the salt are those of `hash`.
+fn matches(password: &str, hash: &str, memory: &mut Memory) -> Option<bool> {
+    let hash = PasswordHash::new(hash).ok()?;
+    let algorithm = Algorithm::try_from(hash.algorithm.as_str()).ok()?;
+    let version = hash.version.map(Version::try_from).transpose().ok()?;
+    let params = Params::try_from(&hash).ok()?;
+    let (salt, expected) = (hash.salt?, hash.hash?);
+    memory.0.resize(params.block_count(), Block::new());
+    let argon2 = Argon2::new(algorithm, version.unwrap_or_default(), params);
+    let mut output = vec![0; expected.len()];
+    argon2
+        .hash_password_into_with_memory(password.as_bytes(), &salt, &mut output, &mut memory.0)
+        .ok()?;
+    // Comparing two outputs takes the same time wherever they differ.
+    Some(Output::new(&output).ok()? == expected)
 }
 
 #[cfg(test)]
@@ -155,8 +179,32 @@ mod tests {
     fn a_hash_verifies_its_password_only() {
         let hash = hash("correct horse battery").unwrap_or_default();
         assert!(hash.starts_with("$argon2id$"), "{hash}");
-        assert!(verify("correct horse battery", &hash));
-        assert!(!verify("correct horse batterY", &hash));
-        assert!(!verify("correct horse battery", "not a hash"));
+        let mut memory = Memory::default();
+        assert!(verify("correct horse battery", &hash, &mut memory));
+        assert!(!verify("correct horse batterY", &hash, &mut memory));
+        assert!(!verify("correct horse battery", "not a hash", &mut memory));
+        assert!(
+            verify("correct horse battery", &hash, &mut memory),
+            "what an earlier check left in the memory plays no part"
+        );
+    }
+
+    #[test]
+    fn a_hash_is_checked_with_its_own_parameters() {
+        let mut memory = Memory::default();
+        for (algorithm, version, blocks, length) in [
+            (Algorithm::Argon2id, Version::V0x13, 64, 32),
+            (Algorithm::Argon2id, Version::V0x10, 32, 16),
+            (Algorithm::Argon2i, Version::V0x13, 128, 64),
+        ] {
+            let params = Params::new(blocks, 3, 2, Some(length)).unwrap_or_default();
+            let hash = Argon2::new(algorithm, version, params)
+                .hash_password(b"correct horse battery")
+                .map(|hash| hash.to_string())
+                .unwrap_or_default();
+            assert!(hash.contains(&format!("m={blocks},t=3,p=2")), "{hash}");
+            assert!(verify("correct horse battery", &hash, &mut memory));
+            assert!(!verify("correct horse batterY", &hash, &mut memory));
+        }
     }
 }

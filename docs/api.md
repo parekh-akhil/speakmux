@@ -763,8 +763,10 @@ may change between versions.
 The [commands](commands.md) use it too, with a key of their own: see [Requests of the
 commands](#requests-of-the-commands). Every other request to it is refused unless all of these hold:
 
-- **It comes from this computer**, unless `[admin] allow_remote = true` (see
-  [`[admin]`](configuration.md#admin)): otherwise 403 `admin_not_local`.
+- **It comes from this computer**, unless `[admin] allow_remote = true`: from a loopback address, with a
+  `Host` (and an `Origin`, if it has one) that names this computer, and without a header that a proxy
+  adds, such as `X-Forwarded-For`. Otherwise 403 `admin_not_local`. [`[admin]`](configuration.md#admin)
+  has the rules, and says which proxies they do not catch.
 - **A change comes from the page itself.** A `POST` must carry `X-Speakmux-Request: 1`, and either
   `Sec-Fetch-Site: same-origin` or an `Origin` that matches `Host`: otherwise 403
   `forbidden_origin`. A form or a page of another site cannot set either.
@@ -915,7 +917,17 @@ whatever happens. Setting a new password ends every session.
 further try from it is refused with 429 `too_many_tries` and a `Retry-After` header for 1 second,
 then 2, doubling up to 60. After 50 failures in an hour from all addresses together, every try waits
 5 seconds after the last failure. A success forgets the address's failures. The counts are in memory
-and start again with the gateway.
+and start again with the gateway. Behind a proxy every client has the proxy's address, so they share
+one count.
+
+A sign-in counts as failed from the moment its password is checked, and the count is taken back when the
+password is right. So sign-ins sent together get no more tries than sent one by one: of many at once from
+one address, five are checked and the rest get 429, even if the password is right. A client that
+disconnects before the answer has used its try. A request that tests no password, such as one with a
+body that cannot be read, counts nothing.
+
+At most two passwords are hashed at a time, and at most 16 requests are hashed or wait for their turn; one
+more gets 429 `too_many_tries` with `Retry-After: 1`, and does not count as a failure.
 
 ## Errors
 
