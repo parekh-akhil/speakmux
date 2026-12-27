@@ -1,20 +1,15 @@
 # Gemini API
 
-The [Gemini API](https://ai.google.dev) serves `gemini-3.5-transcribe` for
-speech to text and two Gemini speech models for text to speech. Its API is not
-in the OpenAI audio format, so speakmux reaches it through an adapter of its
-own, the kind `gemini`. Both sides use one endpoint,
-`POST /v1beta/interactions`, with a JSON body.
+The [Gemini API](https://ai.google.dev) turns speech into text with `gemini-3.5-transcribe` and text into speech
+with two Gemini speech models. It has a free tier.
 
-The base URL is `https://generativelanguage.googleapis.com/v1beta`. It is
-fixed: an entry of the kind `gemini` refuses a `base_url`.
-
-The adapter is built from Google's documentation, read on 2026-12-18, and was
-checked against Google itself on 2026-12-20: the 13 live tests passed with
-recording on, and the test suite replays what they saved. The same day the
-OpenAI Python SDK passed 16 checks through a running gateway.
-[PROVIDERS.md](../../PROVIDERS.md) gives each capability's status; see
-[Run the live tests](#run-the-live-tests).
+| | |
+| --- | --- |
+| Speech to text | `gemini-3.5-transcribe`, in 77 languages by Google's list, with word times |
+| Live transcription | `gemini-transcribe-live-1`, with words that show while someone is still speaking |
+| Text to speech | `gemini-3.8-flash-tts` in 125 languages and `gemini-3.8-flash-lite-tts` in 98, by Google's list, with 30 voices and instructions for the delivery, as WAV or PCM |
+| Cost | Nothing on the free tier, within its limits. See [Models](#models) for the paid tier |
+| Good to know | Google may use what you send [on the free tier](#free-tier-and-your-data) to improve its products. There are no segments and no speaking speed |
 
 ## Get a key
 
@@ -30,6 +25,18 @@ OpenAI Python SDK passed 16 checks through a running gateway.
    ```
 
    It is sent in the `x-goog-api-key` header, never in the URL.
+
+`speakmux provider add gemini` does step 3 for you: it asks for the key, tests it at no cost and saves it. Then
+try it. Both commands count against the limits of your key, or are paid:
+
+```sh
+speakmux say "Hello from speakmux." --out hello.wav --model gemini/gemini-3.8-flash-tts --voice Kore
+speakmux transcribe hello.wav --model gemini/gemini-3.5-transcribe
+```
+
+An app names the same models, or a route that has them. The base URL is
+`https://generativelanguage.googleapis.com/v1beta`. It is fixed: an entry of the kind `gemini` refuses a
+`base_url`.
 
 Every request speakmux sends sets `"store": false`, so Google is not asked to
 keep the request and its answer for later turns. Google's API reference does
@@ -198,8 +205,8 @@ It is built from Google's
 [live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
 and its [Live API reference](https://ai.google.dev/api/live), read on
 2026-12-24. The copy of the guide served that day shows the older model it
-replaces. The live tests passed that day, and the first session is replayed
-by the conformance tests; the run through the gateway is still to come.
+replaces. No run of it through the gateway is recorded yet; see
+[How it was tested](#how-it-was-tested).
 
 | speakmux | Google |
 | --- | --- |
@@ -303,9 +310,9 @@ before anything is sent, and so is audio that says it has another rate.
 The events are those of Google's
 [streaming guide](https://ai.google.dev/gemini-api/docs/interactions/streaming)
 and API reference, read on 2026-12-24. Neither shows an event with audio as it
-is sent. The live test passed that day on both speech models: each
-`step.delta` holds `audio/l16` with its `sample_rate`. Its recordings are
-replayed, and the run through the gateway is still to come.
+is sent; in the live run of that day each `step.delta` held `audio/l16` with
+its `sample_rate`. No run of streamed speech through the gateway is recorded
+yet; see [How it was tested](#how-it-was-tested).
 
 ### Speaking speed
 
@@ -349,6 +356,32 @@ Google's message, with the key removed, only with
 Google documents no `retry-after` header and advises waiting with growing
 pauses. When one is sent, speakmux passes its wait on.
 
+## Not supported
+
+- The Files API, Vertex AI, the older `generateContent` endpoint, and the Live
+  API for anything but transcription. A Vertex AI key or a service account does not work here.
+- Segments, diarization, a detected language and confidence for speech to
+  text. A request for segments is refused, also when it asks for words.
+- Raw PCM clips for speech to text, and any format but WAV and PCM for
+  speech. Mu-law and A-law, which Google can return, are not asked for.
+- A speaking speed, several speakers in one request, and voices beyond the 30
+  prebuilt ones.
+
+## How it was tested
+
+Google's API is not in the OpenAI audio format, so speakmux reaches it through an adapter of its own, the kind
+`gemini`. Both sides use one endpoint, `POST /v1beta/interactions`, with a JSON body. The adapter is built from
+Google's documentation, read on 2026-12-18, and was checked against Google itself:
+
+| What | When | Through the gateway |
+| --- | --- | --- |
+| Speech to text and text to speech | The 13 live tests passed on 2026-12-20 | The OpenAI Python SDK passed 16 checks the same day |
+| Live transcription | The live tests passed on 2026-12-24 | Still to come |
+| Streamed speech | The live test passed on both speech models on 2026-12-24 | Still to come |
+
+The test suite replays what these runs saved. [PROVIDERS.md](../../PROVIDERS.md) gives the status of each
+capability.
+
 ## Which form Google takes
 
 Google's guide pages and its API reference disagree in three places. speakmux
@@ -364,17 +397,6 @@ run of 2026-12-20 showed that Google takes speakmux's form of all three:
 Three live tests, `gemini::live::forms`, send both forms of each and print
 what Google made of them. Each fails when speakmux's form is not taken, and
 says whether the other one was; all three passed.
-
-## Not supported
-
-- The Files API, Vertex AI, the older `generateContent` endpoint, and the Live
-  API for anything but transcription. A Vertex AI key or a service account does not work here.
-- Segments, diarization, a detected language and confidence for speech to
-  text. A request for segments is refused, also when it asks for words.
-- Raw PCM clips for speech to text, and any format but WAV and PCM for
-  speech. Mu-law and A-law, which Google can return, are not asked for.
-- A speaking speed, several speakers in one request, and voices beyond the 30
-  prebuilt ones.
 
 ## Run the live tests
 

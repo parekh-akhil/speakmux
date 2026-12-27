@@ -511,7 +511,9 @@ Do not set anything to `done`, except `docs_page` once the page exists. See
 ### 10. Write the documentation page
 
 Write `docs/providers/my_provider.md`. Use
-[docs/providers/groq.md](../providers/groq.md) as the model. The page says:
+[docs/providers/groq.md](../providers/groq.md) as the model. Open it with a short table of what the provider
+offers and costs, then how to set it up, since that is what a new user came for. What was tested goes near the
+end. The page says:
 
 - how to get a key;
 - the models, their prices and limits, and the day you read them;

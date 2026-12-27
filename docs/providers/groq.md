@@ -1,26 +1,15 @@
 # Groq
 
-[Groq](https://groq.com) serves Whisper models for speech to text and Orpheus
-models for text to speech. Its API uses the OpenAI audio format, so speakmux
-reaches it through the [OpenAI-compatible adapter](openai_compatible.md). That
-page describes what is sent and how errors are reported. This page covers what
-is specific to Groq.
+[Groq](https://groq.com) turns speech into text with OpenAI's Whisper models and text into speech with Orpheus, in
+English and Arabic. It has a free tier with rate limits.
 
-The base URL is `https://api.groq.com/openai/v1`.
-
-There were two live runs:
-
-- **2026-12-11**, through the adapter. Its answers are recorded and replayed in
-  the test suite. The recorded speech answers are from
-  `canopylabs/orpheus-v1-english`.
-- **2026-12-15**, end to end: the OpenAI Python SDK called a running gateway.
-  The script is in [scripts/e2e](../../scripts/e2e/README.md), and all of its
-  checks passed.
-
-In both runs a plain transcription was called on both Whisper models, and the
-other speech-to-text checks on `whisper-large-v3` only. Speech was synthesized
-on both Orpheus models. A capability
-that passed in both runs is `done`.
+| | |
+| --- | --- |
+| Speech to text | `whisper-large-v3` and the cheaper `whisper-large-v3-turbo`, with word times and segments, for files up to 25 MB on the free tier |
+| Live transcription | None |
+| Text to speech | `canopylabs/orpheus-v1-english` and `canopylabs/orpheus-arabic-saudi`, six voices each, as WAV only |
+| Cost | $0.04 or $0.111 an hour of audio, and $22 or $40 for a million characters of speech. See [Models](#models) |
+| Good to know | [Accept the terms](#accept-the-model-terms-first) of the speech models in Groq's console first, or every speech request fails |
 
 ## Get a key
 
@@ -31,19 +20,34 @@ that passed in both runs is `done`.
 4. For text to speech, accept the terms of each Orpheus model in the console.
    See [Accept the model terms first](#accept-the-model-terms-first).
 
-Groq's documentation describes a free tier with rate limits.
+`speakmux provider add groq` does step 3 for you: it asks for the key, tests it at no cost and saves it. Or name
+it in the settings file:
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_API_KEY"]
+```
+
+Then try it. Both commands count against the limits of your key, or are paid:
+
+```sh
+speakmux say "Hello from speakmux." --out hello.wav --model groq/canopylabs/orpheus-v1-english --voice troy
+speakmux transcribe hello.wav --model groq/whisper-large-v3-turbo
+```
+
+An app names the same models, or a route that has them. The base URL is `https://api.groq.com/openai/v1`.
 
 ## Models
 
 Prices and limits were read from Groq's documentation on 2026-12-11. They
 were not measured. Check Groq's pages for current values.
 
-| Model | Kind | Price | Limit | Live call |
-| --- | --- | --- | --- | --- |
-| `whisper-large-v3` | Speech to text | $0.111 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-15 |
-| `whisper-large-v3-turbo` | Speech to text | $0.04 per hour of audio | 25 MB per upload on the free tier | Passed on 2026-12-15 |
-| `canopylabs/orpheus-v1-english` | Text to speech | $22 per million characters | 200 characters per request | Passed on 2026-12-15 |
-| `canopylabs/orpheus-arabic-saudi` | Text to speech | $40 per million characters | 200 characters per request | Passed on 2026-12-15 |
+| Model | Kind | Price | Limit |
+| --- | --- | --- | --- |
+| `whisper-large-v3` | Speech to text | $0.111 per hour of audio | 25 MB per upload on the free tier |
+| `whisper-large-v3-turbo` | Speech to text | $0.04 per hour of audio | 25 MB per upload on the free tier |
+| `canopylabs/orpheus-v1-english` | Text to speech | $22 per million characters | 200 characters per request |
+| `canopylabs/orpheus-arabic-saudi` | Text to speech | $40 per million characters | 200 characters per request |
 
 Groq's documentation says that a clip shorter than 10 seconds is billed as 10
 seconds. It lists these upload formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg,
@@ -51,19 +55,15 @@ wav and webm. Both live runs sent WAV only.
 
 ## Speech to text
 
-Each of these is `done`: it passed against Groq through the adapter on
-2026-12-11 and end to end through the gateway on 2026-12-15, and is replayed
-from recorded answers in the test suite.
+Both Whisper models take the same requests, through the [OpenAI-compatible adapter](openai_compatible.md):
 
-| Capability | What was checked | Models called |
-| --- | --- | --- |
-| Transcription | A short English clip comes back as text. | `whisper-large-v3`, `whisper-large-v3-turbo` |
-| Language hint | A clip sent with the hint `en` (through the adapter only), and a Hindi clip sent with the hint `hi`. The Hindi transcript comes back in Devanagari script. | `whisper-large-v3` |
-| Prompt | A clip with a personal name and a city, sent with a prompt that spells them. The check is that the prompt is sent and text comes back, not that the spelling improves. | `whisper-large-v3` |
-| Segment timings | A 12-second clip comes back with its duration and a segment with start and end times. | `whisper-large-v3` |
-| Word timings | The same clip comes back with a start and end time for each word. | `whisper-large-v3` |
-
-The recordings were all made with `whisper-large-v3`.
+| What an app may send | What it gets |
+| --- | --- |
+| A clip | Its text |
+| `language` | A hint for Whisper, such as `hi`. Without one, Whisper finds the language itself |
+| `prompt` | Names and terms to expect, passed on to Whisper |
+| `response_format=verbose_json` | Segments with their times, and the length of the clip |
+| `timestamp_granularities[]=word`, with `verbose_json` | The start and end of each word |
 
 Not available yet:
 
@@ -79,15 +79,6 @@ Not available yet:
   been observed.
 
 ## Text to speech
-
-Each of these is `done`: it passed against Groq through the adapter on
-2026-12-11 and end to end through the gateway on 2026-12-15.
-
-| Capability | What was checked | Models called |
-| --- | --- | --- |
-| Synthesis | A short sentence comes back as audio. The English answer is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
-| WAV output | The audio is a WAV file. The answer of the English model is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
-| Voices | Each model has its own voice list, fixed in code; there is no recorded answer. Two voices of the English model and one of the Arabic model produced speech in the live tests, and Groq rejected an Arabic voice for the English model. One voice of each model was called end to end. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
 
 ### Accept the model terms first
 
@@ -121,12 +112,6 @@ The voice names are from Groq's documentation. Each model has six:
 
 The voice list speakmux returns is the list of the model you ask about. The
 model name must match exactly. For any other model name the list is empty.
-
-The live tests, last run on 2026-12-11, synthesize with three voices: `troy`
-and `autumn` on the English model, and `abdullah` on the Arabic model. The
-end-to-end run of 2026-12-15 called `troy` and `abdullah`. On 2026-12-11
-`fahad` was also synthesized once by hand on the Arabic model; no test repeats
-that call. The other eight voices were not called.
 
 Groq rejects a voice of the other model. A request for the English model with
 the voice `fahad` was answered with status 400 and this message:
@@ -245,7 +230,48 @@ number covers, and speakmux has not measured it. Read Groq's
 documents about these headers and about the limits of each model. The console
 shows the limits of your own organisation.
 
-## The recordings
+## How it was tested
+
+Groq's API uses the OpenAI audio format, so speakmux reaches it through the
+[OpenAI-compatible adapter](openai_compatible.md), whose page describes what is sent and how errors are reported.
+There were two live runs:
+
+- **2026-12-11**, through the adapter. Its answers are recorded and replayed in the test suite. The recorded
+  speech answers are from `canopylabs/orpheus-v1-english`.
+- **2026-12-15**, end to end: the OpenAI Python SDK called a running gateway. The script is in
+  [scripts/e2e](../../scripts/e2e/README.md), and all of its checks passed. All four models answered.
+
+In both runs a plain transcription was called on both Whisper models, and the other speech-to-text checks on
+`whisper-large-v3` only. Speech was synthesized on both Orpheus models. Each capability below passed in
+both runs and is `done` in [PROVIDERS.md](../../PROVIDERS.md).
+
+### Speech to text, as checked
+
+| Capability | What was checked | Models called |
+| --- | --- | --- |
+| Transcription | A short English clip comes back as text. | `whisper-large-v3`, `whisper-large-v3-turbo` |
+| Language hint | A clip sent with the hint `en` (through the adapter only), and a Hindi clip sent with the hint `hi`. The Hindi transcript comes back in Devanagari script. | `whisper-large-v3` |
+| Prompt | A clip with a personal name and a city, sent with a prompt that spells them. The check is that the prompt is sent and text comes back, not that the spelling improves. | `whisper-large-v3` |
+| Segment timings | A 12-second clip comes back with its duration and a segment with start and end times. | `whisper-large-v3` |
+| Word timings | The same clip comes back with a start and end time for each word. | `whisper-large-v3` |
+
+The recordings were all made with `whisper-large-v3`.
+
+### Text to speech, as checked
+
+| Capability | What was checked | Models called |
+| --- | --- | --- |
+| Synthesis | A short sentence comes back as audio. The English answer is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+| WAV output | The audio is a WAV file. The answer of the English model is recorded. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+| Voices | Each model has its own voice list, fixed in code; there is no recorded answer. Two voices of the English model and one of the Arabic model produced speech in the live tests, and Groq rejected an Arabic voice for the English model. One voice of each model was called end to end. | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` |
+
+The live tests, last run on 2026-12-11, synthesize with three voices: `troy`
+and `autumn` on the English model, and `abdullah` on the Arabic model. The
+end-to-end run of 2026-12-15 called `troy` and `abdullah`. On 2026-12-11
+`fahad` was also synthesized once by hand on the Arabic model; no test repeats
+that call. The other eight voices were not called.
+
+### The recordings
 
 The recorded answers are in
 `crates/speakmux-providers/src/groq/recordings/`. They are Groq's own answers,

@@ -8,6 +8,7 @@ export const MENU = [
       { file: 'docs/docker.md', title: 'Docker', about: 'The image, Docker Compose and what it keeps' },
       { file: 'docs/dashboard.md', title: 'The web page', about: 'Try speech, add services, and see use and cost' },
       { file: 'docs/commands.md', title: 'Commands', about: 'Everything speakmux does from a terminal' },
+      { file: 'docs/troubleshooting.md', title: 'Troubleshooting', about: 'What a message means, and what to do' },
     ],
   },
   {

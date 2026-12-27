@@ -1,28 +1,15 @@
 # OpenAI-compatible server
 
-`openai_compatible` is the adapter for any server that speaks the OpenAI audio
-format: `POST /audio/transcriptions` for speech to text and `POST
-/audio/speech` for text to speech.
+Use the kind `openai_compatible` for any server that speaks the OpenAI audio format: a speech server you run
+yourself, or a vendor that has no page here yet.
 
-It has two uses:
-
-- **A self-hosted or unlisted server.** Point speakmux at a server of your own,
-  or at a vendor that has no page here yet, and name its models yourself.
-- **Shared code for named vendors.** A vendor that copied the OpenAI API has
-  its own provider, with its own page, manifest and tests. That provider is a
-  few lines that build this adapter with the vendor's base URL and options.
-
-## Status
-
-The statuses of a named vendor are on that vendor's page and in its row of
-[PROVIDERS.md](../../PROVIDERS.md). They are checked against that vendor's own
-recorded and live responses.
-
-Every capability of `openai_compatible` itself is `planned`, and nothing in
-its own row has been verified. The adapter code is tested, but no self-hosted
-server has been tested with it, and each server supports a different part of
-the format. What a named vendor's tests show holds for that vendor only. Treat
-a server you configure yourself as untested until you have tried it.
+| | |
+| --- | --- |
+| Speech to text | `POST /audio/transcriptions` of the server, with the models you name |
+| Text to speech | `POST /audio/speech` of the server, with the models and voices you name |
+| Live transcription | None |
+| Cost | Whatever your server costs. speakmux knows no price for it unless you give one in [`[prices]`](../configuration.md#prices) |
+| Good to know | **No self-hosted server has been tried with speakmux yet.** The code is tested, but try your own server before you rely on it, and tell us in an issue how it went |
 
 ## Configure it
 
@@ -49,6 +36,17 @@ text of any size, up to `max_request_bytes`, and never splits text for it. The
 server decides, and its refusal is treated as any provider's is: see
 [Errors](#errors).
 [configuration.md](../configuration.md) describes every field.
+
+`speakmux provider add openai_compatible` writes such an entry for you:
+
+```sh
+speakmux provider add openai_compatible --name server \
+  --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small
+speakmux transcribe recording.wav --model server/whisper-small
+```
+
+From inside the Docker image, `127.0.0.1` is the container itself:
+[docker.md](../docker.md#who-can-reach-it) has the address of a server on your computer.
 
 ## The base URL
 
@@ -191,6 +189,22 @@ the credential in its message, speakmux replaces it with `[redacted]`. A client
 of the gateway never sees this message: it gets the code with fixed text. The
 message is written to the log only with `log_provider_messages = true`. See
 [api.md](../api.md#errors).
+
+## Status
+
+The adapter is also the shared code for named vendors. A vendor that copied the OpenAI API has its own provider,
+with its own page, manifest and tests. That provider is a few lines that build this adapter with the vendor's base
+URL and options.
+
+The statuses of a named vendor are on that vendor's page and in its row of
+[PROVIDERS.md](../../PROVIDERS.md). They are checked against that vendor's own
+recorded and live responses.
+
+Every capability of `openai_compatible` itself is `planned`, and nothing in
+its own row has been verified. The adapter code is tested, but no self-hosted
+server has been tested with it, and each server supports a different part of
+the format. What a named vendor's tests show holds for that vendor only. Treat
+a server you configure yourself as untested until you have tried it.
 
 ## Terms
 
