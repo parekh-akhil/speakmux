@@ -33,11 +33,13 @@ log_provider_messages = true
 
 | What you see | What to do |
 | --- | --- |
-| The terminal does not know `speakmux` | The folder of the program is not in your `PATH`. On Windows, add it as [install.md](install.md#windows) shows, then open a new terminal |
+| The terminal does not know `speakmux` | Open a new terminal. If that does not help, the folder of the program is not in your `PATH`: `~/.local/bin` on Linux and macOS, `%LOCALAPPDATA%\Programs\speakmux` on Windows. The [install line](install.md) shows what to add at its end, or asks to add it on Windows |
+| `Your terminal still finds another one first: ...` | An older `speakmux` is in a folder that comes earlier in your `PATH`. Delete it, or start the new one by its whole path |
+| `the download is not the file of the release: its checksum is another one` | The file was damaged or changed on the way, and nothing was installed. Try again, from another network if it goes on |
+| `it needs glibc, which this system does not have` | Alpine Linux and a few others use another library. Use [the Docker image](docker.md) |
 | Windows says that it protected your PC | The program is not signed. [Check the file](install.md#check-the-download), then choose **More info** and **Run anyway** |
 | macOS holds the program back | It is not signed with an Apple certificate, and a browser downloaded it. [install.md](install.md#macos) has the command that allows it |
 | Linux names a missing `GLIBC_` version | Your system has a glibc older than 2.35. Use a newer system or [the Docker image](docker.md) |
-| It does not run on Alpine Linux | The Linux files need glibc, which Alpine does not have. Use [the Docker image](docker.md) |
 | `this system has no root certificates, ...: install the package ca-certificates` | Install that package. A very small system or a bare container often lacks it |
 
 ## Starting it
