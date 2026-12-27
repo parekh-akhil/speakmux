@@ -6,14 +6,14 @@
 
 **Every speech engine, one API.**
 
-speakmux is a self-hosted, open-source AI gateway for voice AI: it puts many speech-to-text and
-text-to-speech providers, cloud and local, behind one OpenAI-compatible API. Switch provider by
-changing configuration, not code.
+speakmux is a self-hosted, OpenAI-compatible gateway for speech-to-text (STT, ASR) and text-to-speech (TTS).
+It puts cloud and local speech engines behind one API, so you switch provider by changing configuration,
+not code.
 
 - **One API for speech-to-text (STT, ASR) and text-to-speech (TTS).** OpenAI's SDKs work after a change of the
   base URL and the key. Speech is streamed while it is made, and live transcription works over a WebSocket.
-- **Routes with fallback.** When a provider is down, out of quota or does not know the language, the next one
-  answers.
+- **Routes with fallback** between Deepgram, Gemini, Groq, OpenAI and local Whisper. When one is down, out of
+  quota or does not know the language, the next one answers.
 - **Speech on your own computer.** Whisper, Omnilingual and Supertonic run inside speakmux, with no account, no
   network and no cost.
 - **A web page to try, compare and manage it**, with every request and what it cost.

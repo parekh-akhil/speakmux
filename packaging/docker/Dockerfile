@@ -10,7 +10,7 @@ COPY config.toml /settings/config.toml
 FROM debian:13-slim
 ARG TARGETARCH
 LABEL org.opencontainers.image.title="speakmux" \
-  org.opencontainers.image.description="Every speech engine, one API: a self-hosted, OpenAI-compatible gateway for speech-to-text and text-to-speech" \
+  org.opencontainers.image.description="Self-hosted, OpenAI-compatible gateway for speech-to-text (STT) and text-to-speech (TTS), with fallback between cloud and local engines" \
   org.opencontainers.image.source="https://github.com/parekh-akhil/speakmux" \
   org.opencontainers.image.documentation="https://github.com/parekh-akhil/speakmux/blob/main/docs/docker.md" \
   org.opencontainers.image.licenses="Apache-2.0"
