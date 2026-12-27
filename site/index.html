@@ -206,25 +206,52 @@ console.log(text.text);</code></pre>
       </div>
     </section>
 
+    <!-- The agent section. To take it out: this section, its link at the top, and llms.txt here and in build.mjs. -->
     <section class="band mint" id="agents">
-      <div class="wrap split">
-        <div>
-          <h2>Let your coding agent set it up</h2>
-          <p>Paste one prompt into the agent you use. It installs speakmux, then changes your code to send its speech through it.</p>
-          <p>You keep the keys: the agent is told to let you type them into <code>speakmux setup</code> yourself.</p>
-          <p class="actions"><button class="button main copy-one" type="button" data-copy="Install speakmux, an open-source speech gateway, on this computer. Follow its install guide: https://github.com/parekh-akhil/speakmux/blob/main/docs/install.md. Then let me run `speakmux setup` myself, because it asks for my provider keys: never ask me for a key here. When it is done, change my code so that its speech to text and text to speech go through speakmux, with the address, the key and the route names that setup printed. The API is described in https://github.com/parekh-akhil/speakmux/blob/main/docs/api.md.">Copy the prompt</button></p>
-        </div>
-        <div class="chat" id="chat" aria-hidden="true">
-          <p class="mine">Install speakmux and move this app’s speech to it.</p>
-          <div class="theirs">
-            <span class="face mux"><i class="eyes"></i><i class="mouth"></i></span>
-            <ul>
-              <li>Read the install guide</li>
-              <li>Installed speakmux</li>
-              <li>Your turn: run <code>speakmux setup</code></li>
-              <li>Changed three values in <code>speech.py</code></li>
-            </ul>
+      <div class="wrap">
+        <div class="split">
+          <div>
+            <h2>Let your AI agent set it up</h2>
+            <p>Copy one prompt. Your agent shows you its plan, waits for your yes, and sets speakmux up on your computer.</p>
+            <p class="actions"><button class="button main copy-one" type="button" data-copy="Set up speakmux on this computer, so that you can turn text into speech and recordings into text for me.&#10;&#10;First read https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/SKILL.md and, in the same folder, references/install.md. Follow them.&#10;&#10;Show me your plan and wait for my yes before you install, download or change anything. Never ask me for a provider key in this chat.">Copy the prompt</button></p>
+            <!-- Take this line out once 0.1.0 is released. -->
+            <p class="fine">It starts working with version 0.1.0. Your agent needs a terminal on your computer.</p>
+            <details class="read">
+              <summary>Read the prompt first</summary>
+              <blockquote><p>Set up speakmux on this computer, so that you can turn text into speech and recordings into text for me.</p><p>First read https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/SKILL.md and, in the same folder, references/install.md. Follow them.</p><p>Show me your plan and wait for my yes before you install, download or change anything. Never ask me for a provider key in this chat.</p></blockquote>
+            </details>
           </div>
+          <div class="chat" aria-hidden="true">
+            <p class="mine">Set up speakmux on this computer.</p>
+            <div class="theirs">
+              <span class="face mux"><i class="eyes"></i><i class="mouth"></i></span>
+              <ul>
+                <li>Read the speakmux skill</li>
+                <li>Here is my plan. Should I go ahead?</li>
+                <li>Installed, and the download was checked</li>
+                <li>Spoke a first sentence and wrote it down</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="know">
+          <div><h3>It asks first</h3><p>You see what gets installed, how big it is and under which licence.</p></div>
+          <div><h3>Your keys stay yours</h3><p>You type them into speakmux, never into a chat.</p></div>
+          <div><h3>It stays on your computer</h3><p>Nobody else can reach it unless you choose that.</p></div>
+        </div>
+        <div class="ask-it">
+          <h3>Then just ask</h3>
+          <ul>
+            <li>“Write down this meeting.”</li>
+            <li>“Read this page to me.”</li>
+            <li>“Add voice to my app.”</li>
+          </ul>
+          <p>The speakmux skill teaches your agent all three:</p>
+          <div class="line">
+            <code>npx skills add parekh-akhil/speakmux --global</code>
+            <button class="button main copy-one" type="button" data-copy="npx skills add parekh-akhil/speakmux --global">Copy</button>
+          </div>
+          <p class="fine">Found by Claude Code, Codex, Gemini CLI and OpenCode in our tests. It is made in the open Agent Skills format, so others that read it should work too. <a href="https://github.com/parekh-akhil/speakmux/tree/main/skills/speakmux">Read the skill</a>.</p>
         </div>
       </div>
     </section>

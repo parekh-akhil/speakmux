@@ -164,14 +164,26 @@ code,pre{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
 .chat li+li{border-top:1px solid light-dark(#dff3ec,#215650)}
 .chat li::before{content:'';position:absolute;left:0;top:14px;width:24px;height:24px;border-radius:50%;background:light-dark(#0b6b6b,#a8f0d6)}
 .chat li::after{content:'';position:absolute;left:8px;top:18px;width:7px;height:12px;border:solid light-dark(#fff,#0c2b27);border-width:0 3px 3px 0;transform:rotate(42deg)}
-.chat li:nth-child(3)::before{background:var(--sun)}
-.chat li:nth-child(3)::after{border-color:var(--dark)}
+.chat li:nth-child(2)::before{background:var(--sun)}
+.chat li:nth-child(2)::after{border-color:var(--dark)}
 .chat code{font-size:15px}
 .chat.waits :is(li,.mine,.theirs){opacity:0}
 .chat.starts :is(li,.mine,.theirs){animation:rise .5s var(--ease) backwards}
 .chat.starts .theirs{animation-delay:.5s}
 .chat.starts li{animation-delay:calc(.4s + .6s*var(--i))}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+.read{margin-top:14px}
+.read summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--link)}
+.read blockquote{margin:6px 0 0;padding:18px 20px;border-radius:20px;background:light-dark(#fff,#123f3a);font-size:16px;overflow-wrap:anywhere}
+.read blockquote p+p{margin-top:12px}
+.mint .fine{margin-top:12px}
+.ask-it{margin-top:clamp(36px,5vw,60px);display:grid;gap:18px;justify-items:start}
+.ask-it h3{font-size:clamp(24px,2.4vw,30px)}
+.ask-it p{color:var(--ink2);max-width:680px}
+.ask-it ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px}
+.ask-it li{background:var(--dark);color:#fff;border-radius:24px 24px 8px 24px;padding:14px 20px;font-size:18px;font-weight:550}
+.ask-it .line{margin-top:0;width:100%}
 
 /* What travels along the route. */
 .ball{position:absolute;left:20px;top:0;width:18px;height:18px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 4px var(--panel);opacity:0;z-index:1}

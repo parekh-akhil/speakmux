@@ -19,6 +19,7 @@ in `docs/` that `docs-menu.mjs` does not know.
 | `site.css` | The look, with the colours and fonts of the web page in `web/` |
 | `site.js` | The board of the route, the tabs, the Copy buttons and what moves once when it comes into view. The page can be read without it |
 | `talk.js` | The conversation at the top, where sound turns into words. Its lines are a list at the start of the file |
+| `llms.txt` | A short index for AI agents that land on the site. Its links go to the files on GitHub |
 | `docs-menu.mjs` | The guides in the menu of the docs, in order, and the folders that stay out of it |
 | `docs-page/` | The look, the search and the start page of the docs. Their text is in `docs/` and nowhere else |
 | `build.mjs` | Puts it all in `dist/` |
