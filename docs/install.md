@@ -17,7 +17,9 @@ irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps
 Then run `speakmux setup`: see [the first run](#the-first-run). The same line updates it later.
 
 The program goes to `~/.local/bin`, or to `%LOCALAPPDATA%\Programs\speakmux` on Windows, for you alone and
-without an administrator. Both scripts are short and say at the top what they do and what you can set, such as the
+without an administrator. On Windows the script asks before it adds that folder to your Path; on Linux and macOS it
+shows the line to add when your terminal does not look there. Both check the file against the checksum of the release
+before they install it, are short, and say at the top what they do and what you can set, such as the
 smaller build: read [install.sh](../packaging/install.sh) or [install.ps1](../packaging/install.ps1) first
 if you like. There is also [a Docker image](docker.md).
 

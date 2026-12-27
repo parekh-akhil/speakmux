@@ -3,9 +3,9 @@
 #   irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps1 | iex
 #
 # It takes the file for Windows from the page of the release, compares its
-# checksum, copies the programs to %LOCALAPPDATA%\Programs\speakmux and adds
-# that folder to your own Path. It needs no administrator and changes nothing
-# else: your settings in the folder .speakmux stay as they are.
+# checksum and copies the programs to %LOCALAPPDATA%\Programs\speakmux. Then it
+# asks whether it may add that folder to your own Path. It needs no administrator
+# and changes nothing else: your settings in the folder .speakmux stay as they are.
 #
 # What can be set before it, such as $env:SPEAKMUX_LITE = "1":
 #
@@ -13,6 +13,7 @@
 #   SPEAKMUX_LITE       1 for the smaller build, without speech models of its own
 #   SPEAKMUX_BIN        the folder for the programs
 #   SPEAKMUX_DOWNLOAD   the address of a folder with the files of a release
+#   SPEAKMUX_ADD_TO_PATH   1 to add the folder to your Path without a question, 0 not to
 #
 # To remove it: speakmux autostart off; speakmux stop; then delete the folder.
 
@@ -74,19 +75,30 @@ function Install-Speakmux {
     # The Path as it is written, with names such as %USERPROFILE% left in it.
     $key = Get-Item "HKCU:\Environment"
     $path = [string]$key.GetValue("Path", "", "DoNotExpandEnvironmentNames")
-    if (($path -split ";") -notcontains $folder) {
+    $known = ($path -split ";") -contains $folder
+    $add = $env:SPEAKMUX_ADD_TO_PATH -eq "1"
+    if (-not $known -and -not $env:SPEAKMUX_ADD_TO_PATH -and -not [Console]::IsInputRedirected) {
+        $answer = Read-Host "Add it to your Path, so that you can type just speakmux? [Y/n]"
+        $add = $answer -notmatch "^\s*n"
+    }
+    if (-not $known -and $add) {
         $path = (@($path.TrimEnd(";"), $folder) | Where-Object { $_ }) -join ";"
         Set-ItemProperty "HKCU:\Environment" -Name Path -Value $path -Type ExpandString
         # Setting any variable this way tells the programs that run about the change.
         [Environment]::SetEnvironmentVariable("SPEAKMUX_INSTALL", "1", "User")
         [Environment]::SetEnvironmentVariable("SPEAKMUX_INSTALL", $null, "User")
         Write-Host "Your Path has the folder now, in every terminal you open from here on."
+        $known = $true
     }
-    if (($env:Path -split ";") -notcontains $folder) { $env:Path = "$env:Path;$folder" }
+    $program = "& `"$folder\speakmux.exe`""
+    if ($known) {
+        $program = "speakmux"
+        if (($env:Path -split ";") -notcontains $folder) { $env:Path = "$env:Path;$folder" }
+    }
     Write-Host ""
     Write-Host "To set it up:"
     Write-Host ""
-    Write-Host "    speakmux setup"
+    Write-Host "    $program setup"
 }
 
 Install-Speakmux

@@ -20,13 +20,14 @@ wire format and code of its own.
   replays recorded provider answers and checks each capability.
 - `openai_compatible`, an adapter for servers that use the OpenAI audio
   format.
-- One provider, Groq, built on that adapter. Its speech to text and its text
-  to speech are checked against recorded and live answers, and end to end
-  through the gateway.
-- Three providers with adapters of their own. Deepgram and Gemini are checked
-  against recorded and live answers, and end to end through the gateway.
-  Gnani passed its live tests, but its recordings are not committed and no run
-  through the gateway is recorded, so what it serves is still `planned`.
+- Groq, built on that adapter, for both directions, and OpenAI for speech to text.
+- Deepgram, Gemini and Gnani, with adapters of their own, for both directions.
+  They also stream speech while it is made and transcribe live, over a WebSocket.
+- `speakmux-local`, the models that run on this computer. It is no provider in
+  the cloud, so this guide does not cover it: see
+  [docs/providers/local.md](../providers/local.md).
+- [PROVIDERS.md](../../PROVIDERS.md), with what each of them can do and what is
+  still missing. It is made from the manifests.
 - The configuration file, the registry that builds providers from it, and the
   chains that route a request. See
   [docs/configuration.md](../configuration.md) and
