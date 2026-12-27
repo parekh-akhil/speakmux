@@ -10,18 +10,11 @@ page has a phone layout too, and a dark theme; the pictures of both are in
 
 ## Turn it on
 
-The page is built into the binary. From a copy of the repository, build it once, then start the
-gateway:
-
-```sh
-cargo xtask web
-cargo run -p speakmux -- serve --config config.toml
-```
-
-The first time, `serve` prints a setup link, and `speakmux web` gives a new one. Open it on the same
+The page is built into the program and runs whenever the gateway does. The first time, `speakmux setup` and
+`speakmux serve` print a setup link, and `speakmux web` gives a new one. Open it on the same
 computer and choose an admin password. Later `speakmux web` opens the page
 ([docs/commands.md](commands.md)). After that the page asks for that password, and a password manager may fill it in. If you
-forget it, `speakmux admin reset-password --config config.toml` sets a new one and signs out every
+forget it, `speakmux admin reset-password` sets a new one and signs out every
 browser.
 
 The admin pages answer only browsers on the same computer that open the gateway as `localhost` or
@@ -138,7 +131,8 @@ address and, if it asks for them, a user name and a password, which are never sh
 every service is called through. Once there is a proxy, **Choose a proxy** on a service gives it, or one of
 its keys, another way or none. The test of a key goes the way its calls go. See [proxies.md](proxies.md).
 
-**Routes** are the names apps ask for. Each route lists services in order; the gateway tries them in
+**Routes** are the names apps ask for. **Add a route** makes one: what it does, its name, the service to try
+first and the one to try when that fails, and for a speech route a voice on each. It is saved at once. Each route lists services in order; the gateway tries them in
 that order and moves on when one fails. The buttons next to each step move it up or down. **Add a
 service** adds one to a step, and the pencil next to a service changes it or its model; the models
 its key can use come first. A service whose key's last test did not list its model is marked. A

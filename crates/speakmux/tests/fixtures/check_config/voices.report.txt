@@ -291,7 +291,7 @@ Gateway settings
     detect = false  (default true)
     enforce = true
     min_share_percent = 30  (default 20)
-    scripts (3):  (default devanagari = "hi", gujarati = "gu")
+    scripts (3):  (default 22 scripts)
       arabic = "ar"
       devanagari = "hi"
       gujarati = "gu-IN"

@@ -4,6 +4,8 @@
  * names the services it knows and shows any other name as written.
  */
 
+import { codeOf } from '../i18n/languages';
+
 /** The services the page has a colour and a name for. */
 export type KnownService = 'groq' | 'gemini' | 'deepgram' | 'gnani' | 'openai';
 
@@ -51,10 +53,8 @@ export function splitTarget(target: string): { entry: string; model: string } {
   return { entry: target.slice(0, slash), model: target.slice(slash + 1) };
 }
 
-/** Language codes the page names in words. */
+/** The code of a language, without its region, from a code or an English name. */
 export function languageCode(language: string | null): string | null {
   if (language === null) return null;
-  const lower = language.toLowerCase();
-  const byName: Record<string, string> = { english: 'en', hindi: 'hi', gujarati: 'gu' };
-  return byName[lower] ?? lower.split('-')[0] ?? null;
+  return codeOf(language).split('-')[0] ?? null;
 }

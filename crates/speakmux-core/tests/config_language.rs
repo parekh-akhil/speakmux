@@ -24,10 +24,25 @@ fn the_defaults_are_those_of_the_decision_record() {
     assert!(config.detect);
     assert!(config.enforce);
     assert_eq!(config.min_share_percent, 20);
-    assert_eq!(
-        scripts(&config),
-        [(Script::Devanagari, "hi"), (Script::Gujarati, "gu")]
-    );
+    // Every script but the two that write several languages with many
+    // speakers each.
+    let named: Vec<Script> = scripts(&config)
+        .into_iter()
+        .map(|(script, _)| script)
+        .collect();
+    let usual: Vec<Script> = Script::ALL
+        .into_iter()
+        .filter(|script| !matches!(script, Script::Arabic | Script::Cyrillic))
+        .collect();
+    assert_eq!(named, usual);
+    for pair in [
+        (Script::Devanagari, "hi"),
+        (Script::Han, "zh"),
+        (Script::Kana, "ja"),
+        (Script::Thai, "th"),
+    ] {
+        assert!(scripts(&config).contains(&pair), "{pair:?}");
+    }
     assert_eq!(
         config.fields(),
         [
@@ -50,7 +65,11 @@ fn the_switches_and_the_share_are_read() {
     assert!(!config.detect);
     assert!(!config.enforce);
     assert_eq!(config.min_share_percent, 1);
-    assert_eq!(scripts(&config).len(), 2, "the scripts keep their default");
+    assert_eq!(
+        config.scripts,
+        LanguageConfig::default().scripts,
+        "the scripts keep their default"
+    );
     assert_eq!(
         load("[language]\nmin_share_percent = 100\n", "config.toml")
             .unwrap()
@@ -110,18 +129,32 @@ fn scripts_written_empty_leave_no_script_known() {
 }
 
 #[test]
-fn all_ten_script_names_are_known_and_in_order_of_name() {
+fn all_script_names_are_known_and_in_order_of_name() {
     let names = [
         "arabic",
+        "armenian",
         "bengali",
+        "cyrillic",
         "devanagari",
+        "ethiopic",
+        "georgian",
+        "greek",
         "gujarati",
         "gurmukhi",
+        "han",
+        "hangul",
+        "hebrew",
+        "kana",
         "kannada",
+        "khmer",
+        "lao",
         "malayalam",
+        "myanmar",
         "odia",
+        "sinhala",
         "tamil",
         "telugu",
+        "thai",
     ];
     let text: String = std::iter::once("[language.scripts]\n".to_owned())
         .chain(names.iter().rev().map(|name| format!("{name} = \"xx\"\n")))

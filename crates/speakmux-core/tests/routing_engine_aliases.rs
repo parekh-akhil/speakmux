@@ -379,5 +379,6 @@ fn a_chain_says_which_aliases_have_a_voice_on_its_targets() {
     assert_eq!(chain.aliases(), ["narrator", "only_b"]);
     let shown = format!("{chain:?}");
     assert!(!shown.contains("narrator"), "{shown}");
-    assert!(!shown.contains("anna"), "{shown}");
+    // With its quotes, since "Kannada" has it too.
+    assert!(!shown.contains("\"anna\""), "{shown}");
 }

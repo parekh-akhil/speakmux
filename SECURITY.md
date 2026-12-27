@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-speakmux has no release yet. Only the `main` branch is supported. This page will
-be updated when the first version is published.
+Fixes are made for the latest release and on the `main` branch. Before you report
+a problem, see whether it is still there in the
+[latest release](https://github.com/parekh-akhil/speakmux/releases/latest).
 
 ## Reporting a vulnerability
 

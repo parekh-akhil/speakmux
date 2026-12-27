@@ -21,8 +21,10 @@ use super::script_table::lookup;
 /// only. Of the scripts in `config.scripts`, the one with the most letters
 /// wins, and when two have as many the one first by name; it is found only if
 /// its letters are at least `min_share_percent` of all the letters of the
-/// text, of any script, compared in whole numbers without rounding. The
-/// answer is the language the configuration gives that script, borrowed from
+/// text, of any script, compared in whole numbers without rounding. Japanese
+/// is written in kana and Han together, so when `config` names kana and a
+/// twentieth of the two or more is kana, the letters of Han count as kana.
+/// The answer is the language the configuration gives that script, borrowed from
 /// `config`.
 ///
 /// `None` when `config.detect` is `false`, when the text has no letters, when
@@ -30,7 +32,7 @@ use super::script_table::lookup;
 /// share. `enforce` plays no part here.
 ///
 /// The text is read once, and nothing grows with its length. A character of
-/// the ten scripts is judged by one search of a table, an ASCII character by
+/// those scripts is judged by one search of a table, an ASCII character by
 /// its byte, and only another character by `char::is_alphabetic`. The answer
 /// is the same for the same text and configuration.
 #[must_use]
@@ -52,6 +54,14 @@ pub fn detect<'c>(text: &str, config: &'c LanguageConfig) -> Option<&'c str> {
             all += 1;
         }
     }
+    let japanese = letters[Script::Kana as usize] + letters[Script::Han as usize];
+    if config.scripts.contains_key(&Script::Kana)
+        && letters[Script::Kana as usize] > 0
+        && wide(letters[Script::Kana as usize]) * KANA_PART >= wide(japanese)
+    {
+        letters[Script::Kana as usize] = japanese;
+        letters[Script::Han as usize] = 0;
+    }
     let mut best: Option<(usize, &str)> = None;
     for (script, code) in &config.scripts {
         let count = letters[*script as usize];
@@ -63,6 +73,10 @@ pub fn detect<'c>(text: &str, config: &'c LanguageConfig) -> Option<&'c str> {
     let reached = wide(count) * 100 >= u128::from(config.min_share_percent) * wide(all);
     reached.then_some(code)
 }
+
+/// One letter in this many is kana at least in a Japanese text. A headline
+/// may have only one or two; a Chinese text has none but in a quotation.
+const KANA_PART: u128 = 20;
 
 /// `count` as a number that a product with 100 cannot overflow.
 fn wide(count: usize) -> u128 {

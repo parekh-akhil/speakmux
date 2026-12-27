@@ -23,7 +23,7 @@ pub struct Cli {
 }
 
 /// One `cargo xtask` subcommand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
+#[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum Command {
     /// Check every provider manifest and the evidence behind its capabilities.
     CheckManifests,
@@ -37,6 +37,15 @@ pub enum Command {
     Web,
     /// Fetch the speech library for this computer and check it, for `--features local-speech`.
     LocalEngine,
+    /// Write the licence texts of everything a release ships to a file. Build the web page first.
+    Licences {
+        /// The file to write.
+        #[arg(long, value_name = "PATH")]
+        out: PathBuf,
+        /// The features of the release, such as `local-speech`.
+        #[arg(long, value_delimiter = ',')]
+        features: Vec<String>,
+    },
     /// Write web/src/api/openapi.json, the description of the admin API.
     GenApi {
         /// Fail instead of writing when the file is not up to date.
@@ -91,6 +100,14 @@ where
         Command::CheckManifests => check_manifests(repo_root, out, load_tests),
         Command::GenProviders { check } => gen_providers(repo_root, check, out, err),
         Command::GenApi { check } => gen_api(repo_root, check, err),
+        Command::Licences { out: to, features } => {
+            crate::licences::write(repo_root, &features, &to, out)
+                .map(|()| true)
+                .or_else(|error| {
+                    writeln!(err, "{error}")?;
+                    Ok(false)
+                })
+        }
         Command::LocalEngine => crate::local_engine::fetch(repo_root, out)
             .map(|()| true)
             .or_else(|error| {

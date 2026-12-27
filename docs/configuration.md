@@ -7,10 +7,10 @@ where it listens, the keys a client must send, and whether long text is split.
 Two commands read it. `speakmux serve` runs the gateway from it, and `speakmux check-config` checks
 it and prints what it will do. Both take `--config <PATH>`, and read `config.toml` in the home folder
 of speakmux without it: `.speakmux` in your own folder ([which settings
-file](commands.md#which-settings-file)). The file is read once, when the command starts: after a change, start the
-gateway again.
+file](commands.md#which-settings-file)). After a change by hand, run `speakmux restart`, or choose
+**Health check** on the web page and reload the file.
 
-The [quick start](../README.md#quick-start) has a small file to begin with. What a client may send to
+The [README](../README.md#without-the-setup) has a small file to begin with. What a client may send to
 the gateway is described in [api.md](api.md). How a request moves through a chain is described in [routing.md](routing.md). The reasons for the
 rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (routing) and
 [0006](adr/0006-http-server-and-public-api.md) (the server).
@@ -85,8 +85,7 @@ The kinds, and where each sends its requests:
 The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
 suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
-passed its live tests against Gnani on 2026-12-21; the answers of that run are not in the test suite
-yet.
+passed its live tests against Gnani, last on 2026-12-24.
 OpenAI's live tests passed on 2026-12-24, and the test suite replays the answers recorded then.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
@@ -729,20 +728,45 @@ speech, the language of the script found in the text; the chain's `default_langu
 
 ### `[language.scripts]`
 
-The scripts that detection looks for, each with the language it stands for. The names are `arabic`,
-`bengali`, `devanagari`, `gujarati`, `gurmukhi`, `kannada`, `malayalam`, `odia`, `tamil` and
-`telugu`. By default two are known:
+The scripts that detection looks for, each with the language it stands for. By default these are known:
 
 ```toml
 [language.scripts]
+armenian = "hy"
+bengali = "bn"
 devanagari = "hi"
+ethiopic = "am"
+georgian = "ka"
+greek = "el"
 gujarati = "gu"
+gurmukhi = "pa"
+han = "zh"
+hangul = "ko"
+hebrew = "he"
+kana = "ja"
+kannada = "kn"
+khmer = "km"
+lao = "lo"
+malayalam = "ml"
+myanmar = "my"
+odia = "or"
+sinhala = "si"
+tamil = "ta"
+telugu = "te"
+thai = "th"
 ```
+
+Two more can be named, `arabic` and `cyrillic`. They stand for nothing by default, because each writes several
+languages with many speakers, such as Arabic, Persian and Urdu, or Russian and Ukrainian. When your texts are in one
+of those, name it. Latin letters are not looked for: they say nothing about the language.
 
 A table written in the file replaces this one. Written empty, no script is known. Of the scripts in
 the table, the one with the most letters wins if it reaches `min_share_percent` of all the letters
-of the text. A script is not a language: Marathi and Nepali are written in Devanagari too, and Hindi
-written in Latin letters is not found. A client that knows the language sends `language`.
+of the text. Japanese is written in kana and Han together, so a text with both is taken as Japanese.
+
+A script is not a language: Marathi and Nepali are written in Devanagari too, and Hindi
+written in Latin letters is not found. When a text comes out as another language, or is refused with
+`unsupported_language`, send its `language` with the request, or change the table.
 
 ```toml
 [language]

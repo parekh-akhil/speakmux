@@ -30,10 +30,9 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux help` | Lists the commands, or shows the help of one: `speakmux help stop` |
 
 
-From a copy of the repository, write `cargo run -p speakmux --` in place of `speakmux`, or install the
-program once with `cargo install --path crates/speakmux --locked`. Install it before you use `start` on
-Windows: a program that runs cannot be built again there, so a gateway started with `cargo run` stops the
-next build.
+[install.md](install.md) says how to get the program. From a copy of the repository, write
+`cargo run -p speakmux --` in place of `speakmux`. Install it before you use `start` on Windows: a program that
+runs cannot be built again there, so a gateway started with `cargo run` stops the next build.
 
 ## Which settings file
 
@@ -176,11 +175,11 @@ speakmux model remove omnilingual-1b
 
 | Model | Good for | Download | On the disk | Licence |
 | --- | --- | --- | --- | --- |
-| `whisper-turbo` | Speech to text: English with names and punctuation, good Hindi, about 100 languages. No usable Gujarati | 564 MB | 1,037 MB | MIT |
-| `omnilingual-1b` | Speech to text: the best here for Hindi and Gujarati. No punctuation, and English names are misspelt | 788 MB | 1,033 MB | Apache-2.0 |
+| `whisper-turbo` | Speech to text in about 100 languages, with punctuation. English and Hindi were tried and are good; Gujarati is not usable | 564 MB | 1,037 MB | MIT |
+| `omnilingual-1b` | Speech to text in more than 1,600 languages by its makers' account. Hindi and Gujarati were tried and are the best here. No punctuation, and English names are misspelt | 788 MB | 1,033 MB | Apache-2.0 |
 | `whisper-base` | Speech to text on a slow computer, English only | 208 MB | 161 MB | MIT |
-| `omnilingual-300m` | Speech to text on a slow computer, mainly Hindi | 293 MB | 366 MB | Apache-2.0 |
-| `supertonic-3` | Text to speech in English and Hindi, ten voices. No Gujarati | 129 MB | 146 MB | OpenRAIL-M |
+| `omnilingual-300m` | As `omnilingual-1b`, on a slow computer, with more slips | 293 MB | 366 MB | Apache-2.0 |
+| `supertonic-3` | Text to speech in 31 languages, ten voices. English and Hindi were tried | 129 MB | 146 MB | OpenRAIL-M |
 
 A megabyte is a million bytes here. **Services** on the web page has the same list, with **Download** and
 **Remove**, once the service "This computer" is added.
@@ -200,8 +199,8 @@ A megabyte is a million bytes here. **Services** on the web page has the same li
   names another one, for example on a larger disk.
 - They come from the release pages of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases), the
   library that runs them. speakmux knows the size and the SHA-256 of each file and keeps no other.
-- A program built from source has local speech only with `--features local-speech`; see
-  [CONTRIBUTING](../CONTRIBUTING.md). Without it `list` works and `get` says so.
+- The `lite` downloads have no local speech, and neither has a program built from source without
+  `--features local-speech` ([install.md](install.md#build-it-from-source)). In them `list` works and `get` says so.
 
 ## `speakmux key`
 
@@ -290,7 +289,7 @@ There is a file for each day, by the date in UTC, in the folder `logs` next to t
 speakmux is running at http://127.0.0.1:8080
   Base URL   http://127.0.0.1:8080/v1
   Web page   http://127.0.0.1:8080/
-  Running    for 2 h 5 min in the background, version 0.0.0, process 11589
+  Running    for 2 h 5 min in the background, version 0.1.0, process 11589
   Providers  deepgram, groq
   Routes     2
   Settings   /home/you/.speakmux/config.toml

@@ -1,6 +1,7 @@
 /**
  * A dialog over the page. Focus moves into it and back when it closes;
- * Escape closes it; the page behind cannot be reached meanwhile.
+ * Escape closes it; the page behind cannot be reached meanwhile. One that is
+ * taller than the window scrolls.
  */
 import type { ReactNode } from 'react';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
@@ -23,7 +24,7 @@ export function Dialog({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable={isDismissable}
-      className="fixed inset-0 z-50 grid place-items-center bg-[rgb(14_17_28/0.45)] p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(14_17_28/0.45)] p-4 backdrop-blur-[2px]"
     >
       <Modal className="sm-pop w-full max-w-lg rounded-panel bg-panel p-6 shadow-overlay">
         <AriaDialog className="flex flex-col gap-4 outline-none">

@@ -109,8 +109,7 @@ fn spoken(voices: &Voices) -> String {
 }
 
 /// `[language]` with its switches and marks, and under it each script with
-/// its language. The mark of `scripts` is the default table, when the file
-/// writes another. While `detect` is off the heading says that
+/// its language, or all in one line when they are the default. While `detect` is off the heading says that
 /// `min_share_percent` and the scripts are not used.
 pub(super) fn language(config: &Config, lines: &mut Lines) {
     let LanguageConfig {
@@ -123,11 +122,12 @@ pub(super) fn language(config: &Config, lines: &mut Lines) {
         .noted((!*detect).then_some(NO_DETECTION))
         .print(1, lines);
     let default = LanguageConfig::default().scripts;
-    let mark = if *scripts == default {
-        String::new()
-    } else {
-        format!("  (default {})", written(&default).join(", "))
-    };
+    if *scripts == default {
+        let all = written(scripts).join(", ");
+        lines.add(2, &format!("scripts ({}): {all}", scripts.len()));
+        return;
+    }
+    let mark = format!("  (default {} scripts)", default.len());
     if scripts.is_empty() {
         lines.add(2, &format!("scripts (0){mark}"));
         return;

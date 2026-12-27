@@ -1,0 +1,315 @@
+name: Release
+
+# Builds and tries what a release ships: the program for five systems, with
+# and without local speech, and the Docker image. A tag such as v0.1.0 also
+# makes a draft of the release with all of it. Nobody sees a draft: a
+# maintainer reads it and publishes it, and publish-image.yml then pushes the
+# image. docs/contributing/release.md has the steps.
+on:
+  push:
+    tags: ["v*"]
+  # A change to how a release is made is tried on its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - packaging/**
+      - xtask/src/licences.rs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The version, the web page and the licences, which are the same everywhere.
+  prepare:
+    name: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The version, and that the tag and the changelog have it too
+        id: version
+        run: packaging/version.sh "$GITHUB_REF" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - run: cargo --locked xtask web
+      - run: |
+          mkdir -p packaging/licences-default packaging/licences-lite
+          cargo --locked xtask licences --features local-speech \
+            --out packaging/licences-default/THIRD-PARTY-LICENCES.txt
+          cargo --locked xtask licences --out packaging/licences-lite/THIRD-PARTY-LICENCES.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepared
+          path: |
+            web/dist
+            packaging/licences-default
+            packaging/licences-lite
+          if-no-files-found: error
+          retention-days: 7
+
+  # Linux programs are built on Ubuntu 22.04, so that they run on systems as
+  # old as that. A program built on a newer one asks for its C library.
+  package:
+    name: package (${{ matrix.name }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest, container: "ubuntu:22.04" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, container: "ubuntu:22.04" }
+          - { name: macos-arm64, os: macos-latest }
+          - { name: macos-x64, os: macos-15-intel }
+          - { name: windows-x64, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The oldest macOS the speech library is made for, on Apple's processors.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: What Ubuntu needs to build it
+        if: matrix.container != ''
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends build-essential ca-certificates curl git
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      # Without a cache: what is published is built from nothing but its source.
+      - run: packaging/build.sh
+      - run: packaging/build.sh lite
+      - name: The programs run, from the archives
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          for archive in packaging/out/*; do
+            packaging/try.sh "$archive" "$VERSION"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.name }}
+          path: packaging/out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # A model speaks and another writes it down, with the program of the archive.
+  local-speech:
+    name: local speech (${{ matrix.name }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: macos-arm64, os: macos-latest }
+          - { name: macos-x64, os: macos-15-intel }
+          - { name: windows-x64, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-${{ matrix.name }}
+          path: packaging/out
+      - run: |
+          cd packaging/out
+          if [ -f speakmux-${{ matrix.name }}.zip ]; then
+            7z x -bso0 speakmux-${{ matrix.name }}.zip
+          else
+            tar -xzf speakmux-${{ matrix.name }}.tar.gz
+          fi
+      - run: scripts/e2e/local-models.sh packaging/out/speakmux-${{ matrix.name }}/speakmux
+
+  # Systems with nothing installed but what they come with, and the root
+  # certificates, which some images leave out.
+  clean-linux:
+    name: clean ${{ matrix.image }}
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:26.04", "debian:12-slim", "debian:13-slim", "fedora:latest"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-linux-x64
+          path: packaging/out
+      - env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          certificates=/etc/ssl/certs/ca-certificates.crt
+          for archive in packaging/out/*; do
+            docker run --rm --volume "$PWD:$PWD:ro" --workdir "$PWD" \
+              --volume "$certificates:$certificates:ro" --env "SSL_CERT_FILE=$certificates" "$IMAGE" \
+              packaging/try.sh "$archive" "$VERSION"
+          done
+
+  image:
+    name: image (${{ matrix.processor }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { processor: amd64, name: linux-x64, os: ubuntu-latest }
+          - { processor: arm64, name: linux-arm64, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-${{ matrix.name }}
+          path: packaging/out
+      - run: packaging/docker/build.sh ${{ matrix.processor }} --tag speakmux --load
+      - run: packaging/docker/try.sh speakmux
+
+  # Everything together with its checksums, to look at after any run.
+  collect:
+    name: collect
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: release
+          merge-multiple: true
+      - name: Ten archives and their checksums
+        run: |
+          cd release
+          sha256sum speakmux-* > SHA256SUMS
+          cat SHA256SUMS
+          [ "$(wc -l < SHA256SUMS)" = 10 ]
+      - name: The scripts that install it
+        run: cp packaging/install.sh packaging/install.ps1 release/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/*
+          retention-days: 30
+
+  # The scripts of install.md, with the files of this run in place of a release.
+  install:
+    name: install (${{ matrix.os }}, ${{ matrix.shell }})
+    needs: [prepare, collect]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, shell: bash }
+          - { os: macos-latest, shell: bash }
+          - { os: windows-latest, shell: pwsh }
+          # The PowerShell that every Windows has.
+          - { os: windows-latest, shell: powershell }
+    env:
+      SPEAKMUX_DOWNLOAD: http://127.0.0.1:8099
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: A folder of a release, and one with a changed file
+        shell: bash
+        run: |
+          mkdir release/changed
+          cp release/SHA256SUMS release/changed/
+          for file in release/speakmux-*; do echo changed > "release/changed/$(basename "$file")"; done
+          python3 -m http.server 8099 --bind 127.0.0.1 --directory release > server.log 2>&1 &
+          curl -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8099/SHA256SUMS
+      - name: Install it twice, and refuse the changed file
+        if: runner.os != 'Windows'
+        run: |
+          for time in first second; do
+            curl -fsSL "$SPEAKMUX_DOWNLOAD/install.sh" | sh
+            "$HOME/.local/bin/speakmux" --version | grep -qx "speakmux $VERSION"
+          done
+          export SPEAKMUX_BIN=$PWD/changed
+          if SPEAKMUX_DOWNLOAD=$SPEAKMUX_DOWNLOAD/changed sh release/install.sh; then exit 1; fi
+          [ ! -e "$SPEAKMUX_BIN" ]
+      - if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: packaging/try-install.ps1
+      - if: matrix.shell == 'powershell'
+        shell: powershell
+        run: packaging/try-install.ps1
+
+  draft:
+    name: draft
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [prepare, collect, local-speech, clean-linux, image, install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: A draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          packaging/notes.sh "$VERSION" > notes.md
+          before=()
+          case $VERSION in *-*) before=(--prerelease) ;; esac
+          gh release create "v$VERSION" release/* --draft --verify-tag \
+            --title "speakmux $VERSION" --notes-file notes.md "${before[@]}"

@@ -20,7 +20,7 @@ HTTP/1.1, without TLS.
 
 The shell examples on this page are for a POSIX shell, such as `bash`. They run in the root of a
 checkout of the repository, and expect a gateway with the configuration of the
-[terminal example](../README.md#in-a-terminal-or-without-installing) and its key in `SPEAKMUX_GATEWAY_KEY`.
+[terminal example](../README.md#without-the-setup) and its key in `SPEAKMUX_GATEWAY_KEY`.
 
 ## Authentication
 
@@ -223,8 +223,8 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
   chain you named. When neither has one, and for a `provider/model`, the answer is 400
   `invalid_request` with `param` `voice`. An error of any other field, or of `model`, comes before this
   one. An empty or blank `voice` is always an error.
-- Without `language` the gateway looks at the letters of the text. By default it finds Hindi and
-  Gujarati, from their scripts. When it finds none, the language is the `default_language` of the chain
+- Without `language` the gateway looks at the letters of the text. By default it finds the 22
+  languages that a script of their own gives away, such as Hindi, Japanese, Korean, Greek and Thai. When it finds none, the language is the `default_language` of the chain
   you named, if it has one. A language the gateway found or took from the chain counts like one you
   send. [configuration.md](configuration.md#voices-and-languages) has the settings. The answer says
   which language was used in `X-Speakmux-Language`.
@@ -610,7 +610,7 @@ curl "http://127.0.0.1:8080/passthrough/deepgram/v1/listen?model=nova-3&smart_fo
 
 It is off until it is turned on twice:
 
-1. For the provider, with [`passthrough`](configuration.md#providers-providersname). `"speech"` reaches the
+1. For the provider, with [`passthrough`](configuration.md#provider-entries-providersname). `"speech"` reaches the
    endpoints of the table, and `"all"` every path of the provider's API.
 2. For the app's key, with **May use pass-through** under Access keys. Until then it gets 403
    `passthrough_not_allowed`. A key of `[server.auth]` may use it wherever it is on.

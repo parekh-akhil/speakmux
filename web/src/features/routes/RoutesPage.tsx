@@ -2,7 +2,7 @@
  * Routes: each chain of the settings file, which apps name as their model,
  * with its steps and the services each step tries, then the voice names
  * and the language settings. While the gateway runs from a settings file,
- * steps and services move up and down, a step gets another service or a
+ * a route is added, steps and services move up and down, a step gets another service or a
  * service another model, picked from what its key may use, switches turn on
  * and off, a route gets a name and a speech route its default voice and
  * language, and voice
@@ -41,6 +41,7 @@ import { OfferText, StrategyText } from '../services/ServicesPage';
 import { type Settings, SettingsOutcome, useSettings } from '../settings/useSettings';
 import { LoadState } from '../shared/LoadState';
 import { byOffer, offerOf } from '../shared/keyModels';
+import { AddRoute } from './AddRoute';
 import { LanguageSection } from './LanguageSection';
 import { VoicesSection, aliasName } from './VoicesSection';
 import { type PageChange, type RouteChange, add, preview, previewVoices } from './edits';
@@ -63,6 +64,7 @@ export function RoutesPage() {
   const services = useQuery({ ...servicesQuery, enabled: signedIn });
   const settings = useSettings();
   const [changes, setChanges] = useState<PageChange[]>([]);
+  const [adding, setAdding] = useState(false);
   const change = (next: PageChange[]) => {
     settings.dismiss();
     setChanges((before) =>
@@ -76,6 +78,21 @@ export function RoutesPage() {
         area="routes"
         icon={<RouteIcon className="size-7" />}
         title={<Trans>Routes</Trans>}
+        action={
+          settings.canChange ? (
+            <Button
+              variant="primary"
+              isDisabled={changes.length > 0}
+              onPress={() => {
+                settings.dismiss();
+                setAdding(true);
+              }}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              <Trans>Add a route</Trans>
+            </Button>
+          ) : undefined
+        }
       >
         <Trans>
           A route is a name an app asks for. The gateway tries its services in order and moves on
@@ -96,7 +113,9 @@ export function RoutesPage() {
                   groq/whisper-large-v3-turbo. A route adds a fallback.
                 </Trans>
               </p>
-              <CodeBlock label={t`In config.toml`} code={FIRST_ROUTE} />
+              {settings.canChange ? null : (
+                <CodeBlock label={t`In config.toml`} code={FIRST_ROUTE} />
+              )}
             </EmptyState>
           ) : (
             <ul className="m-0 grid list-none gap-5 p-0">
@@ -130,6 +149,15 @@ export function RoutesPage() {
             onChange={change}
           />
         </div>
+      ) : null}
+      {adding && routes.data && services.data ? (
+        <AddRoute
+          routes={routes.data}
+          services={services.data}
+          aliases={(voices.data?.aliases ?? []).map((alias) => alias.name)}
+          settings={settings}
+          onClose={() => setAdding(false)}
+        />
       ) : null}
       {changes.length > 0 ? (
         <SaveBar
