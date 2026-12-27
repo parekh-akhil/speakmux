@@ -85,7 +85,8 @@ the base URL of `speakmux status`, a key of speakmux's own, and `default-stt` or
 
 - **Local models take only WAV, MP3, FLAC and Ogg Vorbis, and give only `wav` and `pcm`.** Phone recordings are often
   M4A or Opus. Convert a copy in the folder for temporary files and delete it afterwards:
-  `ffmpeg -i note.m4a -ar 16000 -ac 1 "$(mktemp -d)/note.wav"`.
+  `ffmpeg -i note.m4a -ar 16000 -ac 1 "$(mktemp -d)/note.wav"`, or in PowerShell
+  `ffmpeg -i note.m4a -ar 16000 -ac 1 "$env:TEMP\speakmux-note.wav"`.
 - **`whisper-base` knows only English.** Another language gives `provider_error` or nonsense. Use `whisper-turbo` or an
   `omnilingual` model.
 - **A recording over about five minutes can pass the time limit** of a route, one minute (`provider_timeout`). Cut a

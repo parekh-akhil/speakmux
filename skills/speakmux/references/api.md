@@ -15,7 +15,8 @@ stays out of the chat. Ask first. In a git repository, `git check-ignore .env` m
 `.env` to `.gitignore` before you write to it. Use the names of variables that the app reads already, if it has some:
 
 ```sh
-printf 'SPEAKMUX_BASE_URL=%s\nSPEAKMUX_API_KEY=%s\n' "http://127.0.0.1:8080/v1" \
+printf 'SPEAKMUX_BASE_URL=%s\nSPEAKMUX_API_KEY=%s\n' \
+  "$(speakmux status --json | grep -o 'http://[^"]*/v1')" \
   "$(speakmux key create my-app | grep -o 'smx_[0-9a-f]*')" >> .env
 chmod 600 .env
 ```
@@ -23,12 +24,12 @@ chmod 600 .env
 In PowerShell:
 
 ```powershell
-"SPEAKMUX_BASE_URL=http://127.0.0.1:8080/v1" | Add-Content .env
+"SPEAKMUX_BASE_URL=" + (speakmux status --json | Out-String | ConvertFrom-Json).base_url | Add-Content .env
 "SPEAKMUX_API_KEY=" + (speakmux key create my-app | Select-String 'smx_[0-9a-f]+').Matches.Value | Add-Content .env
 ```
 
-The port is often not 8080: take the address from `speakmux status --json`, here and in the examples below.
-`speakmux key remove my-app` takes the key away again. Do not write a key into source code.
+The gateway must run for this, since its port is not always 8080. `speakmux key remove my-app` takes the key away
+again. Do not write a key into source code.
 
 ## Python
 

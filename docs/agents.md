@@ -40,9 +40,10 @@ its use without your name; `DISABLE_TELEMETRY=1` before the command turns that o
 Without it, on Linux and macOS:
 
 ```sh
-mkdir -p ~/.agents/skills
+skills=~/.agents/skills    # for Claude Code: ~/.claude/skills
+mkdir -p "$skills"
 curl -fsSL https://github.com/parekh-akhil/speakmux/archive/refs/heads/main.tar.gz |
-  tar -xz -C ~/.agents/skills --strip-components=2 speakmux-main/skills/speakmux
+  tar -xz -C "$skills" --strip-components=2 speakmux-main/skills/speakmux
 ```
 
 | Agent | Folder for your own skills | Tried |
