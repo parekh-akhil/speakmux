@@ -10,5 +10,9 @@ SHERPA_ONNX_ARCHIVE_DIR = { value = ".local-engine", relative = true }
 # The speech library for Windows is made for the static C runtime, and one
 # program cannot hold both. It also means that nobody has to install the
 # Visual C++ runtime to run speakmux.
+#
+# Windows gives the first thread 1 MB of stack, where Linux and macOS give 8.
+# A build without optimization needs more than that to put the API's
+# description together, a release build about 0.1 MB. So all get 8 MB.
 [target.'cfg(all(windows, target_env = "msvc"))']
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/STACK:8388608"]
