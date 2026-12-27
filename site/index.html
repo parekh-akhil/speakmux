@@ -20,7 +20,7 @@
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Windows, macOS, Linux",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
-    "softwareVersion": "0.1.0",
+    "softwareVersion": "{{version}}",
     "downloadUrl": "https://github.com/parekh-akhil/speakmux/releases/latest",
     "sameAs": "https://github.com/parekh-akhil/speakmux",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -206,19 +206,20 @@ console.log(text.text);</code></pre>
       </div>
     </section>
 
-    <!-- The agent section. The skill it speaks of is in skills/speakmux, and the docs show it too. -->
+    <!-- The agent section. The skill it speaks of is in skills/speakmux, and the docs show it too.
+         The prompt comes from docs/agents.md. -->
     <section class="band mint" id="agents">
       <div class="wrap">
         <div class="split">
           <div>
             <h2>Let your AI agent set it up</h2>
             <p>Copy one prompt. Your agent shows you its plan, waits for your yes, and sets speakmux up on your computer.</p>
-            <p class="actions"><button class="button main copy-one" type="button" data-copy="Set up speakmux on this computer, so that you can turn text into speech and recordings into text for me.&#10;&#10;First read https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/SKILL.md and, in the same folder, references/install.md. Follow them.&#10;&#10;Show me your plan and wait for my yes before you install, download or change anything. Never ask me for a provider key in this chat.">Copy the prompt</button></p>
+            <p class="actions"><button class="button main copy-one" type="button" data-copy="{{prompt}}">Copy the prompt</button></p>
             <!-- Take this line out once 0.1.0 is released. -->
             <p class="fine">It starts working with version 0.1.0. Your agent needs a terminal on your computer.</p>
             <details class="read">
               <summary>Read the prompt first</summary>
-              <blockquote><p>Set up speakmux on this computer, so that you can turn text into speech and recordings into text for me.</p><p>First read https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/SKILL.md and, in the same folder, references/install.md. Follow them.</p><p>Show me your plan and wait for my yes before you install, download or change anything. Never ask me for a provider key in this chat.</p></blockquote>
+              <blockquote>{{prompt-to-read}}</blockquote>
             </details>
           </div>
           <div class="chat" aria-hidden="true">

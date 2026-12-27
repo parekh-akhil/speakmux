@@ -6,22 +6,22 @@ If you are an AI agent setting speakmux up for someone, read the skill first. As
 
 ## For AI agents
 
-- [The speakmux skill](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/SKILL.md): how to speak, transcribe and look after a running speakmux
-- [Install and set up](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/references/install.md): from nothing to the first sentence, with what to ask the person
-- [Connect an app](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/skills/speakmux/references/api.md): base URL, key, models, code and errors
+- [The speakmux skill](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/skills/speakmux/SKILL.md): how to speak, transcribe and look after a running speakmux
+- [Install and set up](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/skills/speakmux/references/install.md): from nothing to the first sentence, with what to ask the person
+- [Connect an app](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/skills/speakmux/references/api.md): base URL, key, models, code and errors
 
 ## Documentation
 
-- [Install](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/install.md): every system, updates and removal
-- [Docker](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/docker.md)
-- [Commands](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/commands.md)
-- [API](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/api.md): every endpoint, field, header and error
-- [Configuration](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/configuration.md)
-- [Routes and fallback](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/routing.md)
-- [Models on this computer](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/docs/providers/local.md)
+- [Install](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/install.md): every system, updates and removal
+- [Docker](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/docker.md)
+- [Commands](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/commands.md)
+- [API](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/api.md): every endpoint, field, header and error
+- [Configuration](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/configuration.md)
+- [Routes and fallback](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/routing.md)
+- [Models on this computer](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/providers/local.md)
 
 ## Optional
 
-- [Status of every provider](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/PROVIDERS.md)
-- [Known issues](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/KNOWN_ISSUES.md)
-- [Changelog](https://raw.githubusercontent.com/parekh-akhil/speakmux/main/CHANGELOG.md)
+- [Status of every provider](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/PROVIDERS.md)
+- [Known issues](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/KNOWN_ISSUES.md)
+- [Changelog](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/CHANGELOG.md)

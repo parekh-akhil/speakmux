@@ -166,6 +166,24 @@ rmSync(OUT, { recursive: true, force: true });
 for (const part of ['index.html', 'site.css', 'site.js', 'talk.js', 'llms.txt', 'audio', 'fonts', 'img']) {
   cpSync(path.join(HERE, part), path.join(OUT, part), { recursive: true });
 }
+// The prompt for an AI agent, and the release it names, are written in docs/agents.md only.
+const prompt = readFileSync(path.join(ROOT, 'docs/agents.md'), 'utf8').match(/```text\n([\s\S]*?)\n```/)?.[1] ?? '';
+const tag = prompt.match(/speakmux\/(v[\d.]+)\//)?.[1];
+if (!tag) problems.push('docs/agents.md: no prompt that names a release');
+const filled = (file, values) =>
+  writeFileSync(
+    path.join(OUT, file),
+    readFileSync(path.join(OUT, file), 'utf8').replace(/\{\{([\w-]+)\}\}/g, (_, name) => values[name]),
+  );
+filled('index.html', {
+  version: tag?.slice(1),
+  prompt: escape(prompt).replaceAll('\n', '&#10;'),
+  'prompt-to-read': prompt
+    .split('\n\n')
+    .map((part) => `<p>${escape(part)}</p>`)
+    .join(''),
+});
+filled('llms.txt', { tag });
 for (const part of ['docs.css', 'docs.js']) {
   mkdirSync(path.join(OUT, 'docs'), { recursive: true });
   cpSync(path.join(HERE, 'docs-page', part), path.join(OUT, 'docs', part));

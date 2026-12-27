@@ -19,7 +19,7 @@ in `docs/` that `docs-menu.mjs` does not know.
 | `site.css` | The look, with the colours and fonts of the web page in `web/` |
 | `site.js` | The board of the route, the tabs, the Copy buttons and what moves once when it comes into view. The page can be read without it |
 | `talk.js` | The conversation at the top, where sound turns into words. Its lines are a list at the start of the file |
-| `llms.txt` | A short index for AI agents that land on the site. Its links go to the files on GitHub |
+| `llms.txt` | A short index for AI agents that land on the site. Its links go to the files of a release on GitHub |
 | `wrangler.jsonc`, `_headers` | How Cloudflare serves the site |
 | `docs-menu.mjs` | The guides in the menu of the docs, in order, and the folders that stay out of it |
 | `docs-page/` | The look, the search and the start page of the docs. Their text is in `docs/` and nowhere else |
@@ -30,7 +30,7 @@ in `docs/` that `docs-menu.mjs` does not know.
 
 ## Keep it true
 
-The docs follow the Markdown. Change the landing page in the same pull request as what it describes:
+The docs follow the Markdown, and so does the prompt for AI agents, which comes from `docs/agents.md`. Change the landing page in the same pull request as what it describes:
 
 - the install commands, from `docs/install.md` and `docs/docker.md`
 - the table of services, from `PROVIDERS.md`; a planned provider stays in the line under the table
