@@ -127,9 +127,22 @@
     else follow();
   };
 
+  // Safari plays a file only from a server that can send a part of it, and not every host can. So the whole recording
+  // is loaded first, when someone gets near the button.
+  let recording = 'audio/recording.wav';
+  const load = async () => {
+    const answer = await fetch(recording);
+    if (answer.ok) recording = URL.createObjectURL(await answer.blob());
+  };
+  new IntersectionObserver((seen, watch) => {
+    if (!seen.some((entry) => entry.isIntersecting)) return;
+    watch.disconnect();
+    load().catch(() => {}); // the button still tries the file itself
+  }).observe(board);
+
   $('play').addEventListener('click', () => {
     if (!audio) {
-      audio = new Audio('audio/recording.wav');
+      audio = new Audio(recording);
       audio.addEventListener('play', () => playing(true));
       audio.addEventListener('pause', () => playing(false));
       audio.addEventListener('ended', () => {
@@ -137,8 +150,12 @@
         playing(false);
       });
     }
-    if (audio.paused) audio.play().catch(() => playing(false));
-    else audio.pause();
+    if (audio.paused) {
+      audio.play().catch(() => {
+        playing(false);
+        audio = undefined; // the next press takes the loaded recording
+      });
+    } else audio.pause();
   });
 
   for (const lane of lanes) {

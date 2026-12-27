@@ -1,8 +1,8 @@
 /*
  * Builds the site into dist/: the landing page as it is, and the docs from the Markdown of the repository.
  *
- *   npm run build
- *   SITE_URL=https://speakmux.com/ npm run build    also writes what needs the full address of the site
+ *   npm run build           for a look at it here
+ *   npm run build:online    for https://speakmux.com/: also what needs the full address, and links without .html
  *
  * It stops at a link, an anchor or a picture that leads nowhere, and at a guide the menu does not know.
  * REPO_ROOT reads the Markdown from another checkout.
@@ -17,7 +17,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(process.env.REPO_ROOT ?? path.join(HERE, '..'));
 const OUT = path.join(HERE, 'dist');
 const GITHUB = 'https://github.com/parekh-akhil/speakmux';
-const SITE_URL = process.env.SITE_URL?.replace(/\/*$/, '/');
+const SITE_URL = process.argv[2]?.replace(/\/*$/, '/');
+// The host serves docs/install.html as docs/install, and docs/index.html as docs/.
+const clean = (to) => to.replace(/(^|\/)index\.html(?=#|$)/, '$1').replace(/\.html(?=#|$)/, '');
 
 const problems = [];
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -154,7 +156,7 @@ ${group.pages
 
 function write(out, values) {
   const up = '../'.repeat(out.split('/').length - 1);
-  const head = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${out.replace(/index\.html$/, '')}">` : '';
+  const head = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${clean(out)}">` : '';
   const html = template.replace(/\{\{(\w+)\}\}/g, (_, name) => ({ up, head, ...values })[name] ?? '');
   mkdirSync(path.dirname(path.join(OUT, out)), { recursive: true });
   writeFileSync(path.join(OUT, out), html);
@@ -251,7 +253,7 @@ if (SITE_URL) {
       .replace('content="img/share.png"', `content="${SITE_URL}img/share.png"`)
       .replace('</head>', `  <link rel="canonical" href="${SITE_URL}">\n</head>`),
   );
-  const all = ['', 'docs/', ...pages.map((page) => page.out)];
+  const all = ['', 'docs/', ...pages.map((page) => clean(page.out))];
   writeFileSync(
     path.join(OUT, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all
@@ -259,6 +261,35 @@ if (SITE_URL) {
       .join('\n')}\n</urlset>\n`,
   );
   writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`);
+}
+
+if (SITE_URL) {
+  // For an address that leads nowhere, at any depth: so its own links start at the root.
+  const notFound = template.replace(/\{\{(\w+)\}\}/g, (_, name) => {
+    const values = {
+      up: '/',
+      head: '<meta name="robots" content="noindex">',
+      title: 'Page not found: speakmux',
+      description: 'This page does not exist.',
+      menu: menu(null, '/'),
+      body: readFileSync(path.join(HERE, 'docs-page/not-found.html'), 'utf8'),
+    };
+    return values[name] ?? '';
+  });
+  writeFileSync(path.join(OUT, '404.html'), notFound);
+  cpSync(path.join(HERE, '_headers'), path.join(OUT, '_headers'));
+
+  for (const file of ['index.html', 'docs/index.html', '404.html', ...pages.map((page) => page.out)]) {
+    const html = readFileSync(path.join(OUT, file), 'utf8');
+    writeFileSync(
+      path.join(OUT, file),
+      html.replace(/ href="(?!https?:|mailto:|#)([^"]+)"/g, (_, href) => ` href="${clean(href) || './'}"`),
+    );
+  }
+  writeFileSync(
+    path.join(OUT, 'docs/search-index.js'),
+    `window.speakmuxDocs=${JSON.stringify(index.map(([to, ...rest]) => [clean(to), ...rest]))};\n`,
+  );
 }
 
 if (problems.length) {

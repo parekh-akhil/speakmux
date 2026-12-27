@@ -20,6 +20,7 @@ in `docs/` that `docs-menu.mjs` does not know.
 | `site.js` | The board of the route, the tabs, the Copy buttons and what moves once when it comes into view. The page can be read without it |
 | `talk.js` | The conversation at the top, where sound turns into words. Its lines are a list at the start of the file |
 | `llms.txt` | A short index for AI agents that land on the site. Its links go to the files on GitHub |
+| `wrangler.jsonc`, `_headers` | How Cloudflare serves the site |
 | `docs-menu.mjs` | The guides in the menu of the docs, in order, and the folders that stay out of it |
 | `docs-page/` | The look, the search and the start page of the docs. Their text is in `docs/` and nowhere else |
 | `build.mjs` | Puts it all in `dist/` |
@@ -56,11 +57,19 @@ says something, and text with a contrast of at least 4.5 to 1.
 
 ## Put it online
 
-Build it with its address, ending in a slash:
+The site is at <https://speakmux.com>, served by Cloudflare as plain files. Cloudflare reads the repository: a change on
+`main` builds the site again, so a change to a guide is online a few minutes after it is merged. When a build fails, the
+last one stays.
 
-```sh
-SITE_URL=https://speakmux.com/ npm run build
-```
+| Setting of the build in Cloudflare | Value |
+| --- | --- |
+| Root directory | `site` |
+| Build command | `npm run build:online` |
+| Deploy command | `npx wrangler deploy` |
 
-That adds what needs a full address: the picture of a shared link, the canonical links, `sitemap.xml` and `robots.txt`.
-Then serve `dist/`.
+`npm run build:online` adds what needs the full address: the picture of a shared link, the canonical links, `sitemap.xml`
+and `robots.txt`. It also adds `404.html` and leaves `.html` out of the links, as the host does with the addresses. To
+look at that build with the redirects and headers of the host: `npx wrangler dev`.
+
+`wrangler.jsonc` has the addresses and `_headers` what is sent with each file. Two settings are in the Cloudflare
+dashboard only: the redirect rule from `http*://www.*` to `https://${2}`, and "Always Use HTTPS".
