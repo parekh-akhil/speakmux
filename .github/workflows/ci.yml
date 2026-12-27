@@ -164,6 +164,28 @@ jobs:
       - run: npm run licences
       - run: npm run build-storybook
 
+  # The program that receives the usage counts, in Cloudflare's own runtime.
+  counts:
+    name: counts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: counts
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: counts/package-lock.json
+      - run: npm ci
+      - run: npm test
+        env:
+          WRANGLER_SEND_METRICS: "false"
+
   # The real gateway with the page built in, in front of a fake provider,
   # driven by Playwright in Chromium, Firefox, WebKit and a phone, plus the
   # screenshots and an axe check of every Storybook story. Playwright runs in

@@ -1,6 +1,6 @@
 # speakmux Milestone 10 (Monitoring and Usage Counts) Plan
 
-Status: accepted, 2026-12-27. Parts 1 to 4 are built; see [Outcome](#outcome).
+Status: accepted, 2026-12-27. Parts 1 to 5 are built; see [Outcome](#outcome).
 
 **Goal:** two separate things, each off until someone turns it on.
 
@@ -253,6 +253,13 @@ Part 4, the counts in the gateway:
 - A no in setup is written down as `enabled = false`, so that setup does not ask again.
 - While no address is built in, setup does not ask, the web page shows no card and `speakmux telemetry on` says
   that there is nothing to turn on.
+
+Part 5, the receiver (`counts/`), for Cloudflare, as the owner chose:
+
+- A report writes about 13 rows, measured on Cloudflare's own runtime, so the free plan has room for about 35,000
+  gateways a week and not 17,000.
+- It makes its database and tables itself, so putting it online is one form in the Cloudflare dashboard.
+- A real gateway sent a report to it on one computer. It is not online yet.
 
 ## Sources
 

@@ -62,5 +62,14 @@ there is one, the program sends nothing, does not ask in setup and does not show
 - The project cannot tell whether a gateway stays, how many people use one, or whether a report is honest.
 - Reports that were counted cannot be taken out again, because nothing says whose they were. The page says so.
 - An address on the internet reaches the server with each report, as with any request. The server has to be
-  set up so that it keeps none, and its code has to be open for that to be believed.
-- The report and the server have to agree on the fields. The server's code will live in this repository.
+  set up so that it keeps none, and its code has to be open for that to be believed. Cloudflare still sees it, as any
+  host would.
+- The report and the server have to agree on the fields. The server's code is in `counts/`, and a test compares them.
+
+## Where they arrive
+
+A Worker at Cloudflare with a small database, at an address under speakmux.com (the owner's choice, 2026-12-27). It
+keeps only how many reports of a week had each value of each field, so the numbers of one gateway cannot be put
+together again. An analytics service would have kept every report, at a company whose business is to know such things.
+A server of our own would have needed updates and someone awake. The logs of requests are off in its settings
+file, where everyone can see it.

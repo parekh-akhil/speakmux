@@ -579,7 +579,8 @@ The implementation plan should be written per milestone; each ends with CI green
    and the local engines. [release.md](contributing/release.md) says how a release is made. The eight cloud
    adapters left of milestone 6 follow in later releases, as section 7 allows.
 10. Monitoring for the owner, and usage counts for the project that are sent only by who turns them on, in six
-   parts. Parts 1 to 3, the monitoring, and part 4, the counts in the gateway, are built.
+   parts. Parts 1 to 3, the monitoring, part 4, the counts in the gateway, and part 5, the receiver in
+   `counts/`, are built.
    [Plan](plans/2026-12-27-m10-monitoring-and-usage-counts.md),
    [decision record 0018](adr/0018-monitoring.md), [decision record 0019](adr/0019-usage-counts.md).
 

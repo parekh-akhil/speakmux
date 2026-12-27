@@ -328,3 +328,15 @@ fn the_page_lists_every_field_of_a_report() {
     assert_eq!(of_example, fields);
     assert_eq!(example["format"], FORMAT);
 }
+
+/// The program that receives the reports takes exactly what a gateway sends.
+#[test]
+fn the_receiver_knows_every_value_a_gateway_sends() {
+    let lists: Value =
+        serde_json::from_str(include_str!("../../../../counts/src/fields.json")).unwrap();
+    let kinds = speakmux_providers::registry::kinds();
+    let steps = [0, 1, 10, 100, 1_000, 10_000].map(step);
+    assert_eq!(lists["providers"], json!(kinds));
+    assert_eq!(lists["steps"], json!(steps));
+    assert_eq!(lists["format"], json!([FORMAT]));
+}

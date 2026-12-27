@@ -47,9 +47,13 @@ One report a week. This is all of it:
 file names, costs, error messages, the name of the computer, its time zone, or anything about the people who
 use it.
 
+**What happens to it:** the server adds one to the totals of the week for each value in the report, each field on
+its own, and throws the report away. It keeps the random number until reports of that week are no longer taken,
+about two weeks. [Its code](../counts/) is in this repository.
+
 **The address you connect from** reaches the server, as with anything sent over the internet. It is not in the
-report, and the server neither keeps it nor writes it to a log. It adds each report to the totals of its week and
-throws the report away.
+report. The server uses it for a minute, to refuse whoever sends many reports at once, and neither keeps it nor writes
+it to a log. The server runs at Cloudflare, which carries the connection and so sees the address, as any host does.
 
 There is no number that stays with your gateway. The project can count the reports of a week, but cannot tell
 whether they come from the same gateways as last week's.

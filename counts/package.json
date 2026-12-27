@@ -1,0 +1,17 @@
+{
+  "name": "speakmux-counts",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

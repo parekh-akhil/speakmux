@@ -23,6 +23,12 @@ updates:
       # typescript-eslint does.
       - dependency-name: typescript
         versions: [">=7.0.0"]
+  - package-ecosystem: npm
+    directory: /counts
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(deps)"
   - package-ecosystem: github-actions
     directory: /
     schedule:

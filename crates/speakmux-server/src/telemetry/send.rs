@@ -14,6 +14,10 @@ use crate::models::unix_now;
 /// How often the gateway looks whether a report is due.
 pub const EVERY: Duration = Duration::from_secs(900);
 
+/// How long after the start the gateway looks first: early enough for one that
+/// runs only minutes at a time, and late enough to have a state to look with.
+const FIRST_AFTER: Duration = Duration::from_secs(30);
+
 /// How long after a report did not arrive it is tried again.
 pub const RETRY: Duration = Duration::from_secs(6 * 3_600);
 
@@ -24,9 +28,10 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(20);
 /// those that did not arrive.
 const DUE_WITHIN: u64 = 5 * 86_400;
 
-/// Looks every [`EVERY`] whether a report is due, with the state `serving`
-/// gives, for as long as the server runs.
+/// Looks [`FIRST_AFTER`] the start and then every [`EVERY`] whether a report
+/// is due, with the state `serving` gives, for as long as the server runs.
 pub(crate) async fn run(serving: Serving) {
+    tokio::time::sleep(FIRST_AFTER).await;
     let mut every = tokio::time::interval(EVERY);
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
