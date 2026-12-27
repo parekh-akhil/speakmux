@@ -540,6 +540,27 @@ function make(change: Record<string, unknown>) {
       }
       break;
     }
+    case 'add_route':
+      admin.routes.push({
+        name: change.name as string,
+        display_name: null,
+        kind: change.side as string,
+        deadline_ms: 30_000,
+        retry: true,
+        fallback: true,
+        health: true,
+        steps: [
+          { deadline_ms: 30_000, strategy: 'ordered', targets: [...(change.targets as string[])] },
+        ],
+        default_voice: null,
+        default_language: null,
+        languages: {},
+        formats: [],
+        segments: change.side === 'stt',
+        clips: change.side === 'stt',
+        live: false,
+      });
+      break;
     case 'route_display_name':
       if (route) route.display_name = change.display_name as string;
       break;

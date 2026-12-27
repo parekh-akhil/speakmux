@@ -128,7 +128,8 @@ address and, if it asks for them, a user name and a password, which are never sh
 every service is called through. Once there is a proxy, **Choose a proxy** on a service gives it, or one of
 its keys, another way or none. The test of a key goes the way its calls go. See [proxies.md](proxies.md).
 
-**Routes** are the names apps ask for. Each route lists services in order; the gateway tries them in
+**Routes** are the names apps ask for. **Add a route** makes one: what it does, its name, the service to try
+first and the one to try when that fails, and for a speech route a voice on each. It is saved at once. Each route lists services in order; the gateway tries them in
 that order and moves on when one fails. The buttons next to each step move it up or down. **Add a
 service** adds one to a step, and the pencil next to a service changes it or its model; the models
 its key can use come first. A service whose key's last test did not list its model is marked. A

@@ -187,7 +187,7 @@ pub async fn offer_missing(config: &Path, yes: bool) -> Result<(), String> {
         if yes {
             ask::show(&format!(
                 "There is no model for {shown} on this computer yet: `speakmux model get` \
-                 downloads one.\n"
+                 downloads one, and `speakmux setup` then makes a route for it.\n"
             ));
             continue;
         }

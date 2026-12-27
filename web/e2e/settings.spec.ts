@@ -101,6 +101,42 @@ test('a route reordered on the page is used by the next request', async ({
   expect(await transcribe()).toMatch(/^busy\/whisper-small provider_quota/);
 });
 
+test('a route made on the page answers with a voice on each service', async ({
+  page,
+  request,
+  checkA11y,
+}) => {
+  await page.goto(`${GATEWAY}/routes`);
+  await page.getByRole('button', { name: 'Add a route' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a route' });
+  await dialog.getByRole('button', { name: /What it does/ }).click();
+  await page.getByRole('option', { name: 'Text to speech' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Name apps send' })).toHaveValue('default-tts');
+  await dialog.getByRole('button', { name: /Try first/ }).click();
+  await page.getByRole('option', { name: 'busy, piper-en' }).click();
+  await dialog.getByRole('button', { name: /When it fails, try/ }).click();
+  await page.getByRole('option', { name: 'local, piper-en' }).click();
+  await dialog.getByRole('textbox', { name: 'Voice on busy, piper-en' }).fill('alloy');
+  await dialog.getByRole('textbox', { name: 'Voice on local, piper-en' }).fill('amy');
+  await checkA11y();
+  await dialog.getByRole('button', { name: 'Add the route' }).click();
+  await expect(page.getByText('Saved and in use')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'default-tts' })).toBeVisible();
+
+  // The app names no voice: the route's own is used.
+  const answer = await request.post(`${GATEWAY}/v1/audio/speech`, {
+    data: { model: 'default-tts', input: 'Good morning' },
+  });
+  expect(answer.ok()).toBe(true);
+  expect(answer.headers()['x-speakmux-attempts']).toMatch(
+    /^busy\/piper-en provider_quota.*local\/piper-en ok$/,
+  );
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Back to the settings before')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'default-tts' })).toHaveCount(0);
+});
+
 test('a hand edit is noticed, never overwritten, and reloaded', async ({ page }) => {
   await page.goto(`${GATEWAY}/routes`);
   const route = page.getByRole('region', { name: 'everyday-voice' });

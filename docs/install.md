@@ -100,6 +100,9 @@ speakmux setup
 
 [This computer](providers/local.md) says which model suits which language and computer.
 
+Everything `speakmux setup` does can be done on the web page too: add a service on **Services**, then make a route
+on **Routes**.
+
 ## Check the download
 
 `SHA256SUMS` on the page of the release has the checksum of every file. With it in the same folder:
