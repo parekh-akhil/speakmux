@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Words for search and for shared links. Change them here, and in the h1 and the first lines of the page. -->
+  <title>OpenAI-compatible speech-to-text and TTS gateway | speakmux</title>
+  <meta name="description" content="Open-source, self-hosted gateway for speech-to-text and text-to-speech. One OpenAI-compatible API for Deepgram, Gemini, Groq, Gnani and local Whisper.">
+  <meta property="og:title" content="speakmux: one OpenAI-compatible API for every speech engine">
+  <meta property="og:description" content="Open-source, self-hosted gateway for speech-to-text and text-to-speech, in the cloud and on your own computer.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="img/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "speakmux",
+    "url": "https://speakmux.com/",
+    "description": "A self-hosted, open-source gateway that puts speech-to-text and text-to-speech providers, cloud and local, behind one OpenAI-compatible API.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows, macOS, Linux",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "softwareVersion": "{{version}}",
+    "downloadUrl": "https://github.com/parekh-akhil/speakmux/releases/latest",
+    "sameAs": "https://github.com/parekh-akhil/speakmux",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3459ea">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <noscript><style>[role=tabpanel][hidden]{display:block!important}.play,.switch,.copy,.copy-one,#line-copy,.talk{display:none}</style></noscript>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="band top">
+    <nav aria-label="Main">
+      <a class="logo" href="#main">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M8 14v4M12 11v10M16 8v16M20 12v8M24 15v2"/></svg>
+        speakmux
+      </a>
+      <span class="links">
+        <a href="#start">Install</a>
+        <a href="#agents">AI agents</a>
+        <a href="#services">Services</a>
+        <a href="#questions">Questions</a>
+        <a href="docs/index.html">Docs</a>
+      </span>
+      <a class="button quiet" href="https://github.com/parekh-akhil/speakmux">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="band hero">
+      <div class="wrap">
+        <div class="pitch">
+          <h1><span class="wide">One <span>OpenAI-compatible</span></span> API for every speech engine.</h1>
+          <p class="lead">speakmux is an open-source, self-hosted gateway for speech-to-text (STT) and text-to-speech (TTS). Your app talks to one address. When a service is down, the next one answers.</p>
+          <div class="line">
+            <code id="line"><span>curl -fsSL https://github.com/</span><span>parekh-akhil/speakmux/releases/</span><span>latest/download/install.sh | sh</span></code>
+            <button class="button main" id="line-copy" type="button">Copy</button>
+          </div>
+          <p class="actions">
+            <a class="button quiet" href="#start">Windows, Docker and more</a>
+            <a class="button quiet" href="#route">Hear it work</a>
+          </p>
+          <p class="fine"><!-- Take the next sentence out once 0.1.0 is released. -->The line starts working with version 0.1.0. Free under Apache 2.0. speakmux runs on your own Windows, Mac or Linux computer, with your own keys or with none.</p>
+        </div>
+
+        <div class="talk">
+          <div id="talk" role="img" aria-label="People speak Spanish, Arabic, Japanese and more. The sound in their speech bubbles turns into words, and speakmux reads its own words aloud."></div>
+          <p class="fine">Coral is sound, green is text. <button type="button" id="talk-pause">Pause the animation</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band sun" id="start">
+      <div class="wrap">
+        <div class="intro">
+          <h2>Self-hosted in a few minutes, with or without Docker</h2>
+          <p>One line fetches the right file for your computer and checks it before it installs anything. It needs no administrator. Then run <code>speakmux setup</code>.</p>
+          <!-- Take this line out once 0.1.0 is released. -->
+          <p class="fine">It starts working with version 0.1.0.</p>
+        </div>
+        <div class="term one" data-tabs id="install">
+          <div class="tabs" role="tablist" aria-label="Your system">
+            <button type="button" role="tab" id="t-unix" aria-controls="p-unix" aria-selected="true">macOS and Linux</button>
+            <button type="button" role="tab" id="t-win" aria-controls="p-win" aria-selected="false" tabindex="-1">Windows</button>
+            <button type="button" role="tab" id="t-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1">Docker</button>
+          </div>
+          <pre role="tabpanel" id="p-unix" aria-labelledby="t-unix" tabindex="0"><code>curl -fsSL https://github.com/parekh-akhil/speakmux/releases/latest/download/install.sh | sh</code></pre>
+          <pre role="tabpanel" id="p-win" aria-labelledby="t-win" tabindex="0" hidden><code>irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps1 | iex</code></pre>
+          <pre role="tabpanel" id="p-docker" aria-labelledby="t-docker" tabindex="0" hidden><code>docker run --detach --name speakmux --restart unless-stopped \
+  --publish 127.0.0.1:8080:8080 --volume speakmux:/data \
+  ghcr.io/parekh-akhil/speakmux
+docker exec -it speakmux speakmux setup</code></pre>
+          <button class="copy button main" type="button">Copy</button>
+        </div>
+        <ol class="steps three">
+          <li><b>Install one program.</b> There is no database server to run and no runtime to add.</li>
+          <li><b>Answer a few questions.</b> <code>speakmux setup</code> takes a key and tests it at no cost, or downloads a model that needs none.</li>
+          <li><b>Point your app at it.</b> Setup ends with the address, the route names and a key for your app.</li>
+        </ol>
+        <p class="fine">Would you rather see each step? <a href="docs/install.html">The install guide</a> says what the line does, and how to do it by hand. <a href="https://github.com/parekh-akhil/speakmux/releases/latest">All downloads</a> are on GitHub.</p>
+      </div>
+    </section>
+
+    <section class="band" id="route">
+      <div class="wrap split">
+        <div>
+          <h2>When one service fails, the next one answers</h2>
+          <p>This is a real recording and what two real services made of it. Play it, then switch a service off and watch the sound find another way.</p>
+          <p>You choose the order. Your app asks for the route and never has to know who answered.</p>
+        </div>
+        <div class="board" id="board">
+          <div class="clip">
+            <button class="play" id="play" type="button" aria-label="Play the recording">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="tri" d="M8 5.5v13l11-6.5z"/><path class="bars" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+            </button>
+            <div class="wave" id="wave" aria-hidden="true"></div>
+          </div>
+          <p class="ask">Your app sends this recording to the route <code>default-stt</code></p>
+
+          <ol class="lanes" id="lanes">
+            <li data-id="groq" class="off">
+              <i class="track"></i>
+              <span class="who"><b>Groq</b><small>whisper-large-v3</small></span>
+              <span class="state">Out of quota</span>
+              <button class="switch" id="sw-groq" type="button" role="switch" aria-checked="false" aria-label="Groq works"></button>
+            </li>
+            <li data-id="deepgram" class="on">
+              <i class="track"></i>
+              <span class="who"><b>Deepgram</b><small>nova-3</small></span>
+              <span class="state">Answers</span>
+              <button class="switch" id="sw-deepgram" type="button" role="switch" aria-checked="true" aria-label="Deepgram works"></button>
+            </li>
+            <li data-id="local" class="idle">
+              <i class="track"></i>
+              <span class="who"><b>This computer</b><small>whisper-turbo</small></span>
+              <span class="state">Waits its turn</span>
+            </li>
+          </ol>
+
+          <div class="answer" aria-live="polite">
+            <p class="text" id="text">Speech recognition turns a spoken word into text. A good system handles accent, background noise, and people who changes language in the middle of the sentence.</p>
+            <p class="tried"><span>X-Speakmux-Attempts:</span> <code id="tried">groq/whisper-large-v3 provider_quota, deepgram/nova-3 ok</code></p>
+          </div>
+          <p class="fine" id="note">Switch a service off and see who answers. The switches are a simulation; the text is Deepgram’s real answer to this recording, word for word.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="code">
+      <div class="wrap split">
+        <div>
+          <h2>Keep your OpenAI code, change three values</h2>
+          <p>speakmux answers in the format of OpenAI’s audio API, so OpenAI’s own libraries work with it. Give them the gateway’s address, a key you made and the name of a route.</p>
+          <p>From then on, changing the service behind the route is a setting. Your app never notices.</p>
+          <ul class="ticks">
+            <li>Speech to text, and text to speech that plays while it is made</li>
+            <li>Live transcription over a WebSocket</li>
+            <li>One voice name, matched to the right voice of whichever service answers</li>
+          </ul>
+        </div>
+        <div class="term" data-tabs>
+          <div class="tabs" role="tablist" aria-label="Language of the example">
+            <button type="button" role="tab" id="t-py" aria-controls="p-py" aria-selected="true">Python</button>
+            <button type="button" role="tab" id="t-js" aria-controls="p-js" aria-selected="false" tabindex="-1">JavaScript</button>
+            <button type="button" role="tab" id="t-curl" aria-controls="p-curl" aria-selected="false" tabindex="-1">curl</button>
+          </div>
+          <pre role="tabpanel" id="p-py" aria-labelledby="t-py" tabindex="0"><code>from openai import OpenAI
+
+client = OpenAI(
+    <mark>base_url="http://127.0.0.1:8080/v1",</mark>
+    <mark>api_key="smx_...",</mark>
+)
+
+text = client.audio.transcriptions.create(
+    <mark>model="default-stt",</mark>
+    file=open("hello.wav", "rb"),
+)
+print(text.text)</code></pre>
+          <pre role="tabpanel" id="p-js" aria-labelledby="t-js" tabindex="0" hidden><code>import fs from 'node:fs';
+import OpenAI from 'openai';
+
+const client = new OpenAI({
+  <mark>baseURL: 'http://127.0.0.1:8080/v1',</mark>
+  <mark>apiKey: 'smx_...',</mark>
+});
+
+const text = await client.audio.transcriptions.create({
+  <mark>model: 'default-stt',</mark>
+  file: fs.createReadStream('hello.wav'),
+});
+console.log(text.text);</code></pre>
+          <pre role="tabpanel" id="p-curl" aria-labelledby="t-curl" tabindex="0" hidden><code>curl <mark>http://127.0.0.1:8080/v1</mark>/audio/transcriptions \
+  -H "Authorization: Bearer <mark>smx_...</mark>" \
+  -F file=@hello.wav \
+  -F <mark>model=default-stt</mark></code></pre>
+          <button class="copy" type="button">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- The agent section. The skill it speaks of is in skills/speakmux, and the docs show it too.
+         The prompt comes from docs/agents.md. -->
+    <section class="band mint" id="agents">
+      <div class="wrap">
+        <div class="split">
+          <div>
+            <h2>Let your AI agent set it up</h2>
+            <p>Copy one prompt. Your agent shows you its plan, waits for your yes, and sets speakmux up on your computer.</p>
+            <p class="actions"><button class="button main copy-one" type="button" data-copy="{{prompt}}">Copy the prompt</button></p>
+            <!-- Take this line out once 0.1.0 is released. -->
+            <p class="fine">It starts working with version 0.1.0. Your agent needs a terminal on your computer.</p>
+            <details class="read">
+              <summary>Read the prompt first</summary>
+              <blockquote>{{prompt-to-read}}</blockquote>
+            </details>
+          </div>
+          <div class="chat" aria-hidden="true">
+            <p class="mine">Set up speakmux on this computer.</p>
+            <div class="theirs">
+              <span class="face mux"><i class="eyes"></i><i class="mouth"></i></span>
+              <ul>
+                <li>Read the speakmux skill</li>
+                <li>Here is my plan. Should I go ahead?</li>
+                <li>Installed, and the download was checked</li>
+                <li>Spoke a first sentence and wrote it down</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="know">
+          <div><h3>It asks first</h3><p>You see what gets installed, how big it is and under which licence.</p></div>
+          <div><h3>Your keys stay yours</h3><p>You type them into speakmux, never into a chat.</p></div>
+          <div><h3>It stays on your computer</h3><p>Nobody else can reach it unless you choose that.</p></div>
+        </div>
+        <div class="ask-it" id="skill">
+          <div>
+            <h3>Then just ask</h3>
+            <p>With the speakmux skill, your agent knows what to do when you say:</p>
+            <ul>
+              <li>“Write down this meeting.”</li>
+              <li>“Read this page to me.”</li>
+              <li>“Add voice to my app.”</li>
+            </ul>
+          </div>
+          <article class="skill">
+            <h3>The speakmux skill</h3>
+            <p>A folder of plain instructions that your agent reads when it needs them. It covers:</p>
+            <ul>
+              <li><b>Recordings</b> written down as text</li>
+              <li><b>Text</b> read aloud, saved as a sound file</li>
+              <li><b>Your app</b> connected to speakmux</li>
+              <li><b>speakmux itself</b> installed, updated and fixed</li>
+            </ul>
+            <div class="line">
+              <code>npx skills add <span>parekh-akhil/speakmux</span> <span>--global</span></code>
+              <button class="button main copy-one" type="button" data-copy="npx skills add parekh-akhil/speakmux --global">Copy</button>
+            </div>
+            <p class="more"><a href="docs/skill.html">Read the skill</a> <a href="docs/agents.html">How to use it with your agent</a></p>
+          </article>
+          <p class="fine">Found by Claude Code, Codex, Gemini CLI and OpenCode in our tests. It is made in the open Agent Skills format, so others that read it should work too. The command needs Node.js.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band tint" id="page">
+      <div class="wrap">
+        <div class="intro">
+          <h2>Try it, compare it and run it from one page</h2>
+          <p>The web page is inside the program. It works on a phone, in light and dark, by keyboard and with a screen reader.</p>
+        </div>
+        <div data-tabs class="shots">
+          <div class="tabs" role="tablist" aria-label="Pages">
+            <button type="button" role="tab" id="t-speak" aria-controls="p-speak" aria-selected="true">Speak</button>
+            <button type="button" role="tab" id="t-activity" aria-controls="p-activity" aria-selected="false" tabindex="-1">Activity</button>
+            <button type="button" role="tab" id="t-usage" aria-controls="p-usage" aria-selected="false" tabindex="-1">Usage</button>
+            <button type="button" role="tab" id="t-routes" aria-controls="p-routes" aria-selected="false" tabindex="-1">Routes</button>
+          </div>
+          <figure role="tabpanel" id="p-speak" aria-labelledby="t-speak" tabindex="0">
+            <figcaption><b>Hear a voice before you choose it.</b> Compare up to three services side by side on the same sentence, for sound, speed and cost.</figcaption>
+            <picture class="day"><source media="(max-width: 620px)" srcset="img/speak-phone-light.webp"><img src="img/speak-light.webp" width="1280" height="985" loading="lazy" alt="The Speak page: a box for the text, sample sentences, and a choice of route and voice"></picture>
+            <picture class="night"><source media="(max-width: 620px)" srcset="img/speak-phone-dark.webp"><img src="img/speak-dark.webp" width="1280" height="985" loading="lazy" alt="The Speak page: a box for the text, sample sentences, and a choice of route and voice"></picture>
+          </figure>
+          <figure role="tabpanel" id="p-activity" aria-labelledby="t-activity" tabindex="0" hidden>
+            <figcaption><b>See what happened to every request.</b> Which service answered, how long it took and what it cost. The text and the audio are never kept.</figcaption>
+            <picture class="day"><source media="(max-width: 620px)" srcset="img/activity-phone-light.webp"><img src="img/activity-light.webp" width="1280" height="985" loading="lazy" alt="The Activity page: a list of requests with the service that answered, the time and the cost"></picture>
+            <picture class="night"><source media="(max-width: 620px)" srcset="img/activity-phone-dark.webp"><img src="img/activity-dark.webp" width="1280" height="985" loading="lazy" alt="The Activity page: a list of requests with the service that answered, the time and the cost"></picture>
+          </figure>
+          <figure role="tabpanel" id="p-usage" aria-labelledby="t-usage" tabindex="0" hidden>
+            <figcaption><b>Know what you spend before the bill comes.</b> Estimates by service, model and app, from each service’s published prices or your own.</figcaption>
+            <picture class="day"><source media="(max-width: 620px)" srcset="img/usage-phone-light.webp"><img src="img/usage-light.webp" width="1280" height="985" loading="lazy" alt="The Usage page: requests, estimated cost and typical time, with a breakdown by service"></picture>
+            <picture class="night"><source media="(max-width: 620px)" srcset="img/usage-phone-dark.webp"><img src="img/usage-dark.webp" width="1280" height="985" loading="lazy" alt="The Usage page: requests, estimated cost and typical time, with a breakdown by service"></picture>
+          </figure>
+          <figure role="tabpanel" id="p-routes" aria-labelledby="t-routes" tabindex="0" hidden>
+            <figcaption><b>Change the order without a restart.</b> Move services up and down, add a backup, and undo it if you change your mind.</figcaption>
+            <picture class="day"><source media="(max-width: 620px)" srcset="img/routes-phone-light.webp"><img src="img/routes-light.webp" width="1280" height="985" loading="lazy" alt="The Routes page: a route with two steps, each with a service, and switches for what happens on a failure"></picture>
+            <picture class="night"><source media="(max-width: 620px)" srcset="img/routes-phone-dark.webp"><img src="img/routes-dark.webp" width="1280" height="985" loading="lazy" alt="The Routes page: a route with two steps, each with a service, and switches for what happens on a failure"></picture>
+          </figure>
+        </div>
+        <p class="fine">Pictures of the real page, with sample data.</p>
+      </div>
+    </section>
+
+    <section class="band" id="services">
+      <div class="wrap">
+        <div class="intro">
+          <h2>Deepgram, Gemini, Groq, OpenAI, or Whisper on your own computer</h2>
+          <p>Use your own keys with cloud services, download a model and stay offline, or mix them in one route.</p>
+        </div>
+        <table class="services">
+          <thead><tr><th scope="col">Service</th><th scope="col">Speech to text</th><th scope="col">Text to speech</th><th scope="col">Live transcription</th></tr></thead>
+          <tbody>
+            <tr class="own"><th scope="row">This computer <small>Whisper, Omnilingual, Supertonic. No account, no key, no cost.</small></th><td class="y">Yes</td><td class="y">Yes</td><td>No</td></tr>
+            <tr><th scope="row">Deepgram</th><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+            <tr><th scope="row">Gemini</th><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+            <tr><th scope="row">Gnani</th><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+            <tr><th scope="row">Groq</th><td class="y">Yes</td><td class="y">Yes</td><td>No</td></tr>
+            <tr><th scope="row">OpenAI</th><td class="y">Yes</td><td>No</td><td>Built, not tried yet</td></tr>
+            <tr><th scope="row">Your own server <small>Anything that speaks OpenAI’s audio format</small></th><td>Built, not tried yet</td><td>Built, not tried yet</td><td>No</td></tr>
+          </tbody>
+        </table>
+        <p class="next"><b>Planned, not working yet:</b> AssemblyAI, Cloudflare Workers AI, ElevenLabs, MiniMax, Sarvam, Soniox, xAI and YourVoic. <a href="docs/providers.html">See what each service can do</a> or <a href="https://github.com/parekh-akhil/speakmux/issues/new/choose">ask for another</a>.</p>
+      </div>
+    </section>
+
+    <section class="band coral" id="languages">
+      <div class="wrap">
+        <div class="intro">
+          <h2>Your users don’t all speak one language</h2>
+          <p>Send text to speak in any of these 22 scripts, and speakmux finds the language from the letters, then uses the route you chose for it.</p>
+        </div>
+        <ul class="hello">
+        <li><span lang="hy">Բարեւ</span><small>Armenian</small></li>
+        <li><span lang="bn">নমস্কার</span><small>Bangla</small></li>
+        <li><span lang="hi">नमस्ते</span><small>Hindi</small></li>
+        <li><span lang="am">ሰላም</span><small>Amharic</small></li>
+        <li><span lang="ka">გამარჯობა</span><small>Georgian</small></li>
+        <li><span lang="el">Γειά σου</span><small>Greek</small></li>
+        <li><span lang="gu">નમસ્તે</span><small>Gujarati</small></li>
+        <li><span lang="pa">ਸਤ ਸ੍ਰੀ ਅਕਾਲ</span><small>Punjabi</small></li>
+        <li><span lang="zh">你好</span><small>Chinese</small></li>
+        <li><span lang="ko">안녕하세요</span><small>Korean</small></li>
+        <li><span lang="he" dir="rtl">שלום</span><small>Hebrew</small></li>
+        <li><span lang="ja">こんにちは</span><small>Japanese</small></li>
+        <li><span lang="kn">ನಮಸ್ಕಾರ</span><small>Kannada</small></li>
+        <li><span lang="km">សួស្តី</span><small>Khmer</small></li>
+        <li><span lang="lo">ສະບາຍດີ</span><small>Lao</small></li>
+        <li><span lang="ml">നമസ്കാരം</span><small>Malayalam</small></li>
+        <li><span lang="my">မင်္ဂလာပါ</span><small>Burmese</small></li>
+        <li><span lang="or">ନମସ୍କାର</span><small>Odia</small></li>
+        <li><span lang="si">ආයුබෝවන්</span><small>Sinhala</small></li>
+        <li><span lang="ta">வணக்கம்</span><small>Tamil</small></li>
+        <li><span lang="te">నమస్కారం</span><small>Telugu</small></li>
+        <li><span lang="th">สวัสดี</span><small>Thai</small></li>
+        </ul>
+        <dl class="facts">
+          <div><dt>1,600+</dt><dd>languages written down on your own computer with Omnilingual, by Meta’s account</dd></div>
+          <div><dt>About 100</dt><dd>written down with Whisper, with punctuation</dd></div>
+          <div><dt>31</dt><dd>spoken aloud with Supertonic, in ten voices, by its makers’ account</dd></div>
+        </dl>
+        <p class="fine">For Latin, Arabic or Cyrillic letters, which many languages share, your app names the language or the route has a default. Which languages work, and how well, depends on the service and the model.</p>
+      </div>
+    </section>
+
+    <section class="band tint" id="contribute">
+      <div class="wrap">
+        <div class="intro">
+          <h2>Help it speak to more people</h2>
+          <p>speakmux is a young project, so a small contribution goes a long way. The tests run without a paid key.</p>
+        </div>
+        <div class="know">
+          <div><h3>Add a service</h3><p>Each one is a folder of its own, with recorded answers for its tests. <a href="docs/contributing/add-a-provider.html">The guide</a> goes from the first file to the pull request.</p></div>
+          <div><h3>Listen in your language</h3><p>The local voice speaks 31 languages and we have tried two. <a href="https://github.com/parekh-akhil/speakmux/issues/new/choose">Tell us in an issue</a> how yours sounds.</p></div>
+          <div><h3>Fix something small</h3><p><a href="docs/known-issues.html">Known issues</a> says what doesn’t work yet, why, and what a fix needs. Most of it is Rust, and the web page is React.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="questions">
+      <div class="wrap split top-align">
+        <div>
+          <h2>Questions developers ask</h2>
+          <p>Something else? <a href="https://github.com/parekh-akhil/speakmux/issues/new/choose">Ask in an issue</a>.</p>
+        </div>
+        <div class="faq">
+          <details open>
+            <summary>What is a speech gateway?</summary>
+            <p>A program between your app and the services that do speech recognition and speech synthesis. Your app learns one API. The gateway keeps the keys, picks a service, tries the next one when it fails and writes down what each request cost.</p>
+          </details>
+          <details>
+            <summary>How is it different from LiteLLM or OpenRouter?</summary>
+            <p>They are gateways for AI models of every kind, chat first, and they carry speech too. speakmux does speech only: it runs speech models on your own computer, compares voices side by side and finds the language of a text. If most of what you need is chat, one of them fits better.</p>
+          </details>
+          <details>
+            <summary>What can replace OpenAI’s tts-1?</summary>
+            <p><a href="https://developers.openai.com/api/docs/deprecations">OpenAI shuts down</a> tts-1, tts-1-hd and gpt-4o-mini-tts on January 6, 2027, and the model it suggests instead does not work on <code>/v1/audio/speech</code>. speakmux answers there with Deepgram, Gemini, Groq, Gnani or a model on your own computer. Send the name of your route and a voice of that service, and name the file format: without one speakmux sends WAV, where OpenAI sends MP3.</p>
+          </details>
+          <details>
+            <summary>Does it cost anything?</summary>
+            <p>speakmux is free. Cloud services bill you directly for what you use, on your own keys. Models on your own computer cost nothing.</p>
+          </details>
+          <details>
+            <summary>Can it work without the internet?</summary>
+            <p>Yes. Download a model once, and speech to text and text to speech both run on your computer. Live transcription needs a cloud service.</p>
+          </details>
+          <details>
+            <summary>Where do my recordings go?</summary>
+            <p>Only to the services of the route you chose, in the order they are tried. With a local model they never leave your computer. The gateway keeps a line for each request, never the text or the audio.</p>
+          </details>
+          <details>
+            <summary>Is it ready for production?</summary>
+            <p>It is an early release that one person maintains, and settings may still change between versions. Only programs on the same computer reach it at first. Before you open it to a network, read <a href="docs/configuration.html#before-you-expose-the-gateway-to-a-network">what to set up</a>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="band foot">
+    <div class="wrap">
+      <div class="close">
+        <h2>Give your app a voice, and a backup.</h2>
+        <a class="button main" href="#start">Install speakmux</a>
+      </div>
+      <nav aria-label="More">
+        <a href="https://github.com/parekh-akhil/speakmux">GitHub</a>
+        <a href="docs/index.html">Documentation</a>
+        <a href="docs/api.html">API</a>
+        <a href="docs/changelog.html">Changelog</a>
+        <a href="docs/contributing.html">Contribute</a>
+        <a href="https://github.com/parekh-akhil/speakmux/blob/main/SECURITY.md">Report a security problem</a>
+      </nav>
+      <p class="fine">Apache 2.0. The names of the services belong to their owners, who have no part in speakmux.</p>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+  <script src="talk.js"></script>
+</body>
+</html>

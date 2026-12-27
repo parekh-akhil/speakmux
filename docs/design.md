@@ -430,13 +430,19 @@ Rules enforced by `cargo xtask check-manifests` in CI:
 4. `PROVIDERS.md` and the dashboard badges are generated from the manifests; CI fails if the
    committed `PROVIDERS.md` is out of date.
 
-Release bar for v1 **(call)**. For an adapter to ship, these must be `done`: sync
-transcription, language hint, max clip handling (STT); synthesis, voice list, WAV output,
-long-text chunking (TTS); error mapping, rate-limit and quota detection, outbound proxy, cost
-estimate, recorded-response tests, live test, documentation page. Everything else may be
-`planned` or `unsupported`. If verification shows a provider cannot meet the bar for STT or TTS
-(for example a free tier without STT, or a retired model), that side ships as `unsupported` with
-the reason, or the adapter moves to the next release; neither blocks v1.
+Release bar for the 0.x versions (decided by the owner on 2026-12-27). For an adapter to ship, these
+must be `done`: sync transcription and language hint (STT); synthesis, voice list and WAV output
+(TTS); error mapping and the documentation page. Everything else may be `partial`, `planned` or
+`unsupported`, with a note that says what is missing, and `PROVIDERS.md` shows it. The adapter for
+servers of the user's own has no vendor to be checked against: it ships as untested and says so.
+
+Release bar for 1.0 **(call)**. These must be `done` too: max clip handling (STT); long-text chunking
+(TTS); rate-limit and quota detection, outbound proxy, cost estimate, recorded-response tests and
+live test.
+
+If verification shows a provider cannot meet the bar for STT or TTS (for example a free tier without
+STT, or a retired model), that side ships as `unsupported` with the reason, or the adapter moves to
+the next release; neither blocks a release.
 
 Recordings for the conformance suite are real provider responses, captured using the
 maintainer's own provider accounts. There is one exception: when provoking the real answer is

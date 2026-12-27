@@ -1,0 +1,19 @@
+// Where the site is served from: Cloudflare, as files only, with no code of its own. See "Put it online" in README.md.
+{
+  "name": "speakmux",
+  "compatibility_date": "2026-12-27",
+  "assets": {
+    "directory": "./dist",
+    // docs/install.html is served as /docs/install, and what does not exist as 404.html.
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  // Cloudflare makes the DNS records and the certificates of both. A redirect rule leads www to the main address.
+  "routes": [
+    { "pattern": "speakmux.com", "custom_domain": true },
+    { "pattern": "www.speakmux.com", "custom_domain": true }
+  ],
+  // One address for the site, so that search engines find no copy of it.
+  "workers_dev": false,
+  "preview_urls": false
+}
