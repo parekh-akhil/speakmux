@@ -74,14 +74,13 @@ Check it: `speakmux --version`.
 ### On this computer
 
 ```sh
-speakmux setup --yes --provider local --no-start
+speakmux provider add local
 speakmux model get MODEL_FOR_SPEECH_TO_TEXT --yes
 speakmux model get supertonic-3 --yes
 speakmux setup --yes
 ```
 
-- The first line makes the settings and takes the next free port when another program uses 8080. Adding `local` with
-  `provider add` instead does not look for a free port.
+- The first line makes the settings, and takes the next free port when another program uses 8080.
 - `--yes` on `model get` accepts the licence, so run it only for a model whose licence the user accepted in step 2.
 - A download can take minutes: allow a long time limit. One that breaks off goes on where it stopped when you run it again.
 - The last line makes the routes from the models that are there, and starts the gateway. If it fails, solve what it names

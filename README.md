@@ -39,6 +39,9 @@ irm https://github.com/parekh-akhil/speakmux/releases/latest/download/install.ps
 [docs/install.md](docs/install.md) says what these do, and has the steps by hand and for a build from source.
 [docs/docker.md](docs/docker.md) runs it in Docker.
 
+Or let your AI agent do it: [docs/agents.md](docs/agents.md) has the prompt for it, and the speakmux skill, with which
+agents such as Claude Code, Codex and Gemini CLI speak and transcribe for you.
+
 **2. Set it up**, from any folder:
 
 ```sh
@@ -154,6 +157,7 @@ curl http://127.0.0.1:8080/v1/audio/transcriptions \
 ## Documentation
 
 - [Install](docs/install.md), and [with Docker](docs/docker.md): every system, updates and removal.
+- [AI agents](docs/agents.md): let your agent install speakmux and use it.
 - [Commands](docs/commands.md) and [the web page](docs/dashboard.md).
 - [API](docs/api.md): every endpoint, with examples, headers and errors.
 - [Configuration](docs/configuration.md): every section and field of `config.toml`.
