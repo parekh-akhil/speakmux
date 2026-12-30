@@ -367,11 +367,13 @@ pub fn cannot_look(config: &Path, error: &std::io::Error) -> String {
     )
 }
 
-/// The problem of a gateway that runs and did not say how to reach it.
+/// The problem of a lock that is held by a program that does not say how to
+/// reach it. A command that works without a gateway, such as a download,
+/// holds the lock too.
 pub fn unreachable(config: &Path) -> String {
     format!(
-        "speakmux runs with {}, but has not said how to reach it: it is still starting, or \
-         another user runs it",
+        "speakmux runs with {}, but has not said how to reach it: it is still starting, another \
+         user runs it, or another command, such as a download, is not done yet",
         config.display()
     )
 }
