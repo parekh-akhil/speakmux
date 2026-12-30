@@ -4,12 +4,14 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { encodeWav } from '../../audio/wav';
 import { admin, gateway, resetAdmin } from '../../test/gateway';
+import { localModels, resetLocalModels } from '../../test/localModels';
 import { renderAt } from '../../test/render';
 
 beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   gateway.resetHandlers();
   resetAdmin();
+  resetLocalModels();
 });
 afterAll(() => gateway.close());
 
@@ -238,5 +240,33 @@ describe('Speak', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('my-cloned-voice'),
     );
+  });
+
+  it('says what to do when no model of this computer is downloaded', async () => {
+    const service = admin.services[0]!;
+    admin.services = [
+      {
+        ...service,
+        name: 'local',
+        kind: 'local',
+        keys: [],
+        models: [{ ...service.models[1]!, id: 'supertonic-3' }],
+      },
+    ];
+    for (const model of localModels.list.models) model.state = 'absent';
+    const model = {
+      id: 'local/supertonic-3',
+      owned_by: 'local',
+      speakmux: { kinds: ['tts'] },
+    };
+    gateway.use(
+      http.get('*/admin/api/playground/models', () =>
+        HttpResponse.json({ object: 'list', data: [model] }),
+      ),
+    );
+    renderAt('/speak');
+
+    expect(await screen.findByText('No voice is set up yet')).toBeVisible();
+    expect(screen.getByText(/download a model for this computer there/)).toBeVisible();
   });
 });

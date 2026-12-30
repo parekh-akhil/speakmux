@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 use speakmux_core::routing::trace::ChainError;
 use speakmux_core::speech::{ErrorKind, Refusal};
 
+use crate::model::MODEL;
+
 /// The stable code of an error answer, the `code` field of its body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Code {
@@ -348,7 +350,8 @@ impl ApiError {
         }
     }
 
-    /// The answer to a request a chain ended without one, naming no field:
+    /// The answer to a request a chain ended without one, naming no field
+    /// but `model`, for a model for this computer that is not there:
     /// its code ([`Code::of_chain`]), with the reason of the gateway itself
     /// when it did not send the request for what the request asks, or for a
     /// model for this computer that is not there, and else with the code's
@@ -364,9 +367,10 @@ impl ApiError {
             _ => None,
         };
         match refusal {
-            Some(refusal) if refusal == Refusal::ModelNotHere || code.is_of_the_request() => {
-                Self::new(code, refusal.reason())
+            Some(Refusal::ModelNotHere) => {
+                Self::new(code, Refusal::ModelNotHere.reason()).with_param(MODEL)
             }
+            Some(refusal) if code.is_of_the_request() => Self::new(code, refusal.reason()),
             _ => Self::of(code),
         }
     }

@@ -3,13 +3,13 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { GatewayError } from '../../api/gateway';
 import { Disclosure } from '../../ui/Disclosure';
 import { Notice } from '../../ui/Notice';
-import { ownReason, reason } from './explain';
+import { ownReason, reasonOf } from './explain';
 import { WhatHappened } from './WhatHappened';
 
 export function RequestError({ error }: { error: unknown }) {
   const { i18n } = useLingui();
   const gateway = error instanceof GatewayError ? error : null;
-  const why = gateway ? i18n._(reason(gateway.code)) : null;
+  const why = gateway ? i18n._(reasonOf(gateway)) : null;
   const own = gateway ? ownReason(gateway) : null;
   return (
     <div className="flex flex-col gap-3">

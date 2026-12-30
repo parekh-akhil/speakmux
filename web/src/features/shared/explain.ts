@@ -34,6 +34,14 @@ export function reason(code: string): MessageDescriptor {
   return REASONS[code] ?? msg`it gave the error ${code}`;
 }
 
+/** Why `error` came, in plain words: more than its code says, when it names the model. */
+export function reasonOf(error: GatewayError): MessageDescriptor {
+  // The gateway names the field only for a model that is not downloaded.
+  return error.code === 'provider_error' && error.param === 'model'
+    ? msg`this model is not on this computer yet; it can be downloaded on Services`
+    : reason(error.code);
+}
+
 /** The codes whose message says what of the request the gateway could not do. */
 const ABOUT_THE_REQUEST = [
   'invalid_request',

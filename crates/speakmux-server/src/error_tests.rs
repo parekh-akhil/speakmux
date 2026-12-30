@@ -204,7 +204,9 @@ fn a_reason_about_the_request_is_the_message() {
         assert_eq!(theirs.message, fixed, "{kind:?}");
     }
     let missing = ProviderError::refused(ErrorKind::Upstream, Refusal::ModelNotHere);
-    assert_eq!(answer(missing).message, Refusal::ModelNotHere.reason());
+    let missing = answer(missing);
+    assert_eq!(missing.message, Refusal::ModelNotHere.reason());
+    assert_eq!(missing.param, Some("model"));
 }
 
 /// The name of the way `ended` ended. The match has no wildcard, so a way

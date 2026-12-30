@@ -405,7 +405,7 @@ function NothingOffered({ isLive }: { isLive: boolean }) {
     </EmptyState>
   ) : (
     <EmptyState title={<Trans>No speech-to-text service is set up yet</Trans>}>
-      <Trans>Add one to the settings file of the gateway, then open this page again.</Trans>
+      <Trans>Add one on Services, or download a model for this computer there.</Trans>
     </EmptyState>
   );
 }
