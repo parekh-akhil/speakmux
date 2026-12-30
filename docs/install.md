@@ -79,8 +79,15 @@ speakmux setup
 
 On an Intel Mac, write `x64` in place of `arm64`.
 
-The program is not signed with an Apple certificate. A file that a browser downloaded is held back by macOS
-until you allow it: `xattr -d com.apple.quarantine speakmux-macos-arm64/speakmux`. A file from `curl` is not.
+The program is not signed with an Apple certificate. When a browser downloaded the file, macOS stops the program
+as soon as it starts: the terminal says `killed`, or nothing at all. [Check the file](#check-the-download), unpack
+it, and then allow its folder, before you copy the program:
+
+```sh
+xattr -dr com.apple.quarantine speakmux-macos-arm64
+```
+
+A file from `curl`, as above, needs none of this.
 
 ### Linux
 
@@ -156,6 +163,9 @@ Then delete the program:
 
 - Linux and macOS: `rm ~/.local/bin/speakmux`
 - Windows: `Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\speakmux"`
+
+On Linux with systemd, `start` leaves a small service file, stopped and off, for the next start:
+`rm ~/.config/systemd/user/speakmux*.service` deletes it.
 
 The folder `.speakmux` in your home folder holds your settings, your keys, the usage log and the models you
 downloaded. Delete it too if you will not come back.
