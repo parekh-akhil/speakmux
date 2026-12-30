@@ -410,6 +410,10 @@ msgstr "Address"
 msgid "Address copied"
 msgstr "Address copied"
 
+#: src/features/health/Monitoring.tsx:43
+msgid "Address for the tool"
+msgstr "Address for the tool"
+
 #: src/features/services/AddService.tsx:110
 msgid "Address of the server"
 msgstr "Address of the server"
@@ -442,6 +446,12 @@ msgstr "Allow it from the icon next to the address, then press record again. You
 #: src/features/listen/LiveMicrophone.tsx:89
 msgid "Allow it from the icon next to the address, then press the button again."
 msgstr "Allow it from the icon next to the address, then press the button again."
+
+#. placeholder {0}: otlp.endpoint
+#. placeholder {1}: otlp.interval_seconds
+#: src/features/health/Monitoring.tsx:69
+msgid "Also sent to <0>{0}</0> every {1} seconds."
+msgstr "Also sent to <0>{0}</0> every {1} seconds."
 
 #: src/features/services/PassThrough.tsx:87
 msgid "An app can call every address of the service with your key, also those that change or delete what your account holds."
@@ -594,7 +604,7 @@ msgstr "Back"
 
 #. placeholder {0}: fromNow(target.until, now)
 #. placeholder {1}: timeOfDay(target.until)
-#: src/features/health/HealthPage.tsx:244
+#: src/features/health/HealthPage.tsx:256
 msgid "Back {0}, at {1}."
 msgstr "Back {0}, at {1}."
 
@@ -716,7 +726,7 @@ msgid "Check how accurate it was"
 msgstr "Check how accurate it was"
 
 #. placeholder {0}: timeOfDay(health.read_at)
-#: src/features/health/HealthPage.tsx:193
+#: src/features/health/HealthPage.tsx:205
 msgid "Checked at {0}"
 msgstr "Checked at {0}"
 
@@ -899,6 +909,10 @@ msgstr "Directly, while the gateway's environment names no proxy"
 msgid "Discard"
 msgstr "Discard"
 
+#: src/features/health/UsageCounts.tsx:68
+msgid "DO_NOT_TRACK is set where the gateway runs, and that keeps it off."
+msgstr "DO_NOT_TRACK is set where the gateway runs, and that keeps it off."
+
 #: src/features/access-keys/AccessKeysPage.tsx:325
 #: src/features/routes/RoutesPage.tsx:535
 #: src/features/routes/RoutesPage.tsx:634
@@ -995,7 +1009,7 @@ msgstr "Every app"
 msgid "Every app needs one of these keys. A request without one is refused."
 msgstr "Every app needs one of these keys. A request without one is refused."
 
-#: src/features/health/HealthPage.tsx:202
+#: src/features/health/HealthPage.tsx:214
 msgid "Every service is available."
 msgstr "Every service is available."
 
@@ -1006,6 +1020,10 @@ msgstr "Every service is called"
 #: src/features/services/PassThrough.tsx:66
 msgid "Everything"
 msgstr "Everything"
+
+#: src/features/health/UsageCounts.tsx:32
+msgid "Everything it says, with your last seven days"
+msgstr "Everything it says, with your last seven days"
 
 #: src/features/activity/ActivityPage.tsx:117
 #: src/features/activity/ActivityPage.tsx:277
@@ -1136,8 +1154,8 @@ msgid "Gujarati: the weather in Surat"
 msgstr "Gujarati: the weather in Surat"
 
 #: src/app/nav.ts:85
-#: src/features/health/HealthPage.tsx:31
-#: src/features/health/HealthPage.tsx:41
+#: src/features/health/HealthPage.tsx:35
+#: src/features/health/HealthPage.tsx:47
 msgid "Health check"
 msgstr "Health check"
 
@@ -1209,6 +1227,8 @@ msgid "In a terminal"
 msgstr "In a terminal"
 
 #: src/features/activity/ActivityPage.tsx:139
+#: src/features/health/Monitoring.tsx:39
+#: src/features/health/UsageCounts.tsx:44
 #: src/features/routes/RoutesPage.tsx:117
 #: src/features/services/ServicesPage.tsx:107
 #: src/features/usage/UsagePage.tsx:99
@@ -1223,7 +1243,7 @@ msgstr "In finished pieces"
 msgid "In order: the first, then the next if it fails."
 msgstr "In order: the first, then the next if it fails."
 
-#: src/features/health/HealthPage.tsx:121
+#: src/features/health/HealthPage.tsx:133
 msgid "In the file"
 msgstr "In the file"
 
@@ -1401,7 +1421,7 @@ msgstr "Keys are not required yet, so any app on this computer can use the gatew
 msgid "Keys in the settings file"
 msgstr "Keys in the settings file"
 
-#: src/features/health/HealthPage.tsx:138
+#: src/features/health/HealthPage.tsx:150
 msgid "Keys that are not set"
 msgstr "Keys that are not set"
 
@@ -1469,6 +1489,10 @@ msgstr "Leave it empty to show the name apps send."
 msgid "left to the service"
 msgstr "left to the service"
 
+#: src/features/health/Monitoring.tsx:36
+msgid "Let my monitoring tool read them"
+msgstr "Let my monitoring tool read them"
+
 #: src/features/speak/SpeakOptions.tsx:106
 msgid "Let the service decide"
 msgstr "Let the service decide"
@@ -1479,7 +1503,7 @@ msgstr "Light"
 
 #. placeholder {0}: problem.line
 #. placeholder {1}: problem.column ?? 1
-#: src/features/health/HealthPage.tsx:117
+#: src/features/health/HealthPage.tsx:129
 msgid "Line {0}, column {1}"
 msgstr "Line {0}, column {1}"
 
@@ -1598,6 +1622,10 @@ msgstr "Models of {shown}"
 msgid "Models on this computer"
 msgstr "Models on this computer"
 
+#: src/features/health/Monitoring.tsx:22
+msgid "Monitoring"
+msgstr "Monitoring"
+
 #: src/app/Shell.tsx:266
 #: src/app/Shell.tsx:268
 msgid "More"
@@ -1701,7 +1729,7 @@ msgstr "No price known"
 msgid "No price was known"
 msgstr "No price was known"
 
-#: src/features/health/HealthPage.tsx:102
+#: src/features/health/HealthPage.tsx:114
 msgid "No problems found."
 msgstr "No problems found."
 
@@ -1815,7 +1843,11 @@ msgstr "Nothing else"
 msgid "Nothing goes through it until you choose it for a service or for all."
 msgstr "Nothing goes through it until you choose it for a service or for all."
 
-#: src/features/health/HealthPage.tsx:200
+#: src/features/health/UsageCounts.tsx:66
+msgid "Nothing is sent now"
+msgstr "Nothing is sent now"
+
+#: src/features/health/HealthPage.tsx:212
 msgid "Nothing to check yet."
 msgstr "Nothing to check yet."
 
@@ -1839,6 +1871,10 @@ msgstr "Nothing was saved"
 #: src/features/activity/ActivityPage.tsx:349
 msgid "Nothing, it failed"
 msgstr "Nothing, it failed"
+
+#: src/features/health/Monitoring.tsx:25
+msgid "Numbers about requests, errors, delays and cost for a monitoring tool of your own, such as Prometheus or Grafana. They hold no text and no audio, and go to nobody else."
+msgstr "Numbers about requests, errors, delays and cost for a monitoring tool of your own, such as Prometheus or Grafana. They hold no text and no audio, and go to nobody else."
 
 #: src/features/usage/UsagePage.tsx:396
 msgid "Of them failed"
@@ -1871,10 +1907,18 @@ msgstr "Once apps or this page send requests, their sums show up here."
 msgid "One request"
 msgstr "One request"
 
+#: src/features/health/UsageCounts.tsx:26
+msgid "One small report a week helps its developers decide what to work on. It holds no text, audio, key, name or address, and no number that stays the same."
+msgstr "One small report a week helps its developers decide what to work on. It holds no text, audio, key, name or address, and no number that stays the same."
+
 #. placeholder {0}: serviceName(entry)
 #: src/features/shared/modelOptions.ts:26
 msgid "Only {0} is asked, with no backup"
 msgstr "Only {0} is asked, with no backup"
+
+#: src/features/health/Monitoring.tsx:46
+msgid "Only programs on the gateway’s computer can read them. For a tool on another computer, make a key with <0>speakmux metrics key</0>."
+msgstr "Only programs on the gateway’s computer can read them. For a tool on another computer, make a key with <0>speakmux metrics key</0>."
 
 #: src/features/speak/SpeakOptions.tsx:66
 msgid "Only the file types the chosen services make are listed."
@@ -1999,7 +2043,7 @@ msgstr "Price"
 msgid "Prices in rupees"
 msgstr "Prices in rupees"
 
-#: src/features/health/HealthPage.tsx:108
+#: src/features/health/HealthPage.tsx:120
 msgid "Problems the gateway would not start with"
 msgstr "Problems the gateway would not start with"
 
@@ -2061,13 +2105,13 @@ msgstr "Recording needs the page to be opened on this computer, or over HTTPS."
 msgid "Rejected"
 msgstr "Rejected"
 
-#: src/features/health/HealthPage.tsx:76
+#: src/features/health/HealthPage.tsx:88
 #: src/features/settings/useSettings.tsx:121
 #: src/features/settings/useSettings.tsx:147
 msgid "Reload from file"
 msgstr "Reload from file"
 
-#: src/features/health/HealthPage.tsx:95
+#: src/features/health/HealthPage.tsx:107
 #: src/features/settings/useSettings.tsx:223
 msgid "Reloaded from the file"
 msgstr "Reloaded from the file"
@@ -2154,7 +2198,7 @@ msgstr "Require a key from apps"
 msgid "Restart the gateway for these to take effect: {0}."
 msgstr "Restart the gateway for these to take effect: {0}."
 
-#: src/features/health/HealthPage.tsx:258
+#: src/features/health/HealthPage.tsx:270
 msgid "Resting"
 msgstr "Resting"
 
@@ -2174,16 +2218,16 @@ msgid "Results"
 msgstr "Results"
 
 #. placeholder {0}: warning.route
-#: src/features/health/HealthPage.tsx:164
+#: src/features/health/HealthPage.tsx:176
 msgid "Route {0}"
 msgstr "Route {0}"
 
 #. placeholder {0}: target.key
-#: src/features/health/HealthPage.tsx:251
+#: src/features/health/HealthPage.tsx:263
 msgid "Route {route}, key {0}."
 msgstr "Route {route}, key {0}."
 
-#: src/features/health/HealthPage.tsx:249
+#: src/features/health/HealthPage.tsx:261
 msgid "Route {route}."
 msgstr "Route {route}."
 
@@ -2243,6 +2287,10 @@ msgstr "Saving the password did not work"
 msgid "See how"
 msgstr "See how"
 
+#: src/features/health/UsageCounts.tsx:41
+msgid "Send it once a week"
+msgstr "Send it once a week"
+
 #: src/features/services/ServicesPage.tsx:662
 msgid "Sends speech as it is made"
 msgstr "Sends speech as it is made"
@@ -2263,7 +2311,7 @@ msgid "Service or route {0}"
 msgstr "Service or route {0}"
 
 #: src/app/nav.ts:61
-#: src/features/health/HealthPage.tsx:190
+#: src/features/health/HealthPage.tsx:202
 #: src/features/services/ServicesPage.tsx:59
 #: src/features/services/ServicesPage.tsx:72
 msgid "Services"
@@ -2285,7 +2333,7 @@ msgstr "Services tried, in order"
 msgid "Set up"
 msgstr "Set up"
 
-#: src/features/health/HealthPage.tsx:64
+#: src/features/health/HealthPage.tsx:76
 msgid "Settings file"
 msgstr "Settings file"
 
@@ -2513,6 +2561,10 @@ msgstr "Table of what OpenAI billed by day"
 msgid "Takes turns: each request starts one further along."
 msgstr "Takes turns: each request starts one further along."
 
+#: src/features/health/UsageCounts.tsx:23
+msgid "Tell the project that you use speakmux"
+msgstr "Tell the project that you use speakmux"
+
 #: src/features/services/ServicesPage.tsx:351
 msgid "Test"
 msgstr "Test"
@@ -2591,7 +2643,7 @@ msgstr "The download failed"
 msgid "The download is {0}, and the model takes {1} on the disk."
 msgstr "The download is {0}, and the model takes {1} on the disk."
 
-#: src/features/health/HealthPage.tsx:72
+#: src/features/health/HealthPage.tsx:84
 msgid "The file changed since the gateway read it"
 msgstr "The file changed since the gateway read it"
 
@@ -2599,7 +2651,7 @@ msgstr "The file changed since the gateway read it"
 msgid "The file is not valid TOML here. Look for a missing quote, bracket or equals sign."
 msgstr "The file is not valid TOML here. Look for a missing quote, bracket or equals sign."
 
-#: src/features/health/HealthPage.tsx:141
+#: src/features/health/HealthPage.tsx:153
 msgid "The file names these environment variables, and the gateway does not have them."
 msgstr "The file names these environment variables, and the gateway does not have them."
 
@@ -2648,7 +2700,7 @@ msgstr "the gateway refused this page's address"
 msgid "The gateway says {why}."
 msgstr "The gateway says {why}."
 
-#: src/features/health/HealthPage.tsx:208
+#: src/features/health/HealthPage.tsx:220
 msgid "The gateway skips a service that keeps failing for a while, and tries the next one."
 msgstr "The gateway skips a service that keeps failing for a while, and tries the next one."
 
@@ -2668,6 +2720,15 @@ msgstr "The key for {0}"
 #: src/features/health/fixes.tsx:78
 msgid "The key's last test did not list this model, so requests may fail. Test the key again on Services, or pick a model it can use."
 msgstr "The key's last test did not list this model, so requests may fail. Test the key again on Services, or pick a model it can use."
+
+#. placeholder {0}: moment(sent.at)
+#: src/features/health/UsageCounts.tsx:54
+msgid "The last one, sent {0}"
+msgstr "The last one, sent {0}"
+
+#: src/features/health/Monitoring.tsx:77
+msgid "The last sending did not arrive"
+msgstr "The last sending did not arrive"
 
 #: src/features/activity/ActivityPage.tsx:425
 msgid "The length of the audio or text"
@@ -2693,7 +2754,7 @@ msgstr "The name the service gives a voice. Leave it empty if apps always name o
 msgid "The name the services of this route give the voice."
 msgstr "The name the services of this route give the voice."
 
-#: src/features/health/HealthPage.tsx:96
+#: src/features/health/HealthPage.tsx:108
 #: src/features/settings/useSettings.tsx:180
 msgid "The next request uses it."
 msgstr "The next request uses it."
@@ -2705,6 +2766,10 @@ msgstr "The part before /audio, such as https://api.example.com/v1."
 #: src/features/listen/ListenPage.tsx:132
 msgid "The recording"
 msgstr "The recording"
+
+#: src/features/health/UsageCounts.tsx:70
+msgid "The report is made from the usage log, which is off or keeps fewer than 14 days."
+msgstr "The report is made from the usage log, which is off or keeps fewer than 14 days."
 
 #: src/features/listen/ClipPicker.tsx:230
 msgid "The sample clip could not be loaded"
@@ -2839,6 +2904,11 @@ msgstr "These keep working. They are changed in config.toml, under [server.auth]
 #: src/features/services/LocalModels.tsx:44
 msgid "They cost nothing and send nothing anywhere. A model works as soon as it is downloaded."
 msgstr "They cost nothing and send nothing anywhere. A model works as soon as it is downloaded."
+
+#. placeholder {0}: timeOfDay(otlp.arrived_at)
+#: src/features/health/Monitoring.tsx:73
+msgid "They last arrived at {0}."
+msgstr "They last arrived at {0}."
 
 #: src/features/listen/ClipPicker.tsx:216
 msgid "This browser cannot record here"
@@ -3240,11 +3310,15 @@ msgstr "What to listen to"
 msgid "What was really said"
 msgstr "What was really said"
 
-#: src/features/health/HealthPage.tsx:82
+#: src/features/health/UsageCounts.tsx:55
+msgid "What was sent"
+msgstr "What was sent"
+
+#: src/features/health/HealthPage.tsx:94
 msgid "What you see here is the file as it is now. Reload it to use it; a file with problems is not used."
 msgstr "What you see here is the file as it is now. Reload it to use it; a file with problems is not used."
 
-#: src/features/health/HealthPage.tsx:87
+#: src/features/health/HealthPage.tsx:99
 msgid "What you see here is the file as it is now. Start the gateway again to use it."
 msgstr "What you see here is the file as it is now. Start the gateway again to use it."
 
@@ -3272,7 +3346,7 @@ msgstr "Where the key comes from"
 msgid "Where the password comes from"
 msgstr "Where the password comes from"
 
-#: src/features/health/HealthPage.tsx:43
+#: src/features/health/HealthPage.tsx:49
 msgid "Whether the settings file is sound, and whether each service answers. This page keeps itself up to date."
 msgstr "Whether the settings file is sound, and whether each service answers. This page keeps itself up to date."
 
@@ -3308,6 +3382,10 @@ msgstr "While it was made"
 #: src/features/access-keys/AccessKeysPage.tsx:122
 msgid "Who can use the gateway"
 msgstr "Who can use the gateway"
+
+#: src/features/health/Monitoring.tsx:51
+msgid "Whoever reads them needs the key made for it. An app’s key does not work."
+msgstr "Whoever reads them needs the key made for it. An app’s key does not work."
 
 #: src/features/home/ConnectApp.tsx:83
 #: src/features/speak/SpeakResult.tsx:142
@@ -3349,13 +3427,17 @@ msgstr "Words to listen for"
 msgid "Works"
 msgstr "Works"
 
-#: src/features/health/HealthPage.tsx:159
+#: src/features/health/HealthPage.tsx:171
 msgid "Worth a look"
 msgstr "Worth a look"
 
 #: src/features/shared/explain.ts:29
 msgid "you are signed out; sign in again"
 msgstr "you are signed out; sign in again"
+
+#: src/features/health/UsageCounts.tsx:47
+msgid "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
+msgstr "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
 
 #: src/features/listen/ClipPicker.tsx:142
 msgid "Your browser will ask to use the microphone the first time."

@@ -1,0 +1,22 @@
+// Where the usage counts arrive. It is a Worker of its own, with a name, an address and a folder of its own, so that
+// putting the site online never touches it. See "Put it online" in README.md.
+{
+  "name": "speakmux-counts",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-27",
+  // Cloudflare makes the DNS record and the certificate.
+  "routes": [{ "pattern": "counts.speakmux.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // No log of requests: one would hold the addresses they come from. docs/telemetry.md promises this.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
+  "logpush": false,
+  // The totals. Without an id, the first deployment makes the database, and later ones keep it.
+  "d1_databases": [{ "binding": "COUNTS" }],
+  // A gateway sends one report a week, and at most four tries a day.
+  "ratelimits": [{ "name": "FLOODS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }]
+}

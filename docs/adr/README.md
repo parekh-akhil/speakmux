@@ -56,3 +56,5 @@ the two.
 | [0015](0015-commands-and-the-running-gateway.md) | The commands and the running gateway: one settings file, a lock, a key for each run, and one way to stop |
 | [0016](0016-local-engines.md) | Speech models on this computer: the library, its checksum, which models, and a process of their own |
 | [0017](0017-proxies-and-pass-through.md) | Outbound proxies by name for the gateway, a provider or a key, and pass-through of a provider's own API, off until turned on |
+| [0018](0018-monitoring.md) | Numbers for the owner's own monitoring: what is counted, who may read them, and Prometheus and OpenTelemetry without new packages |
+| [0019](0019-usage-counts.md) | Usage counts for the project: off until a yes, no number that stays, and made from the usage log |

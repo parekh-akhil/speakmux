@@ -158,6 +158,18 @@ const MIGRATIONS: &[&str] = &[
          app TEXT
      ) STRICT;
      CREATE INDEX passed_calls_by_time ON passed_calls (at);",
+    // 12: where the usage counts for the project stand, one row: since when
+    // they are on, the report that waits, and the last one that arrived.
+    "CREATE TABLE telemetry (
+         one INTEGER PRIMARY KEY CHECK (one = 1),
+         since INTEGER,
+         week INTEGER,
+         once TEXT,
+         due_at INTEGER,
+         sent_week INTEGER,
+         sent_at INTEGER,
+         sent TEXT
+     ) STRICT;",
 ];
 
 /// The newest version of the tables this speakmux knows.

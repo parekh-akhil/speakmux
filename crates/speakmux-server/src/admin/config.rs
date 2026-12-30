@@ -329,6 +329,25 @@ pub enum ChangeBody {
         /// `all`.
         passthrough: Reach,
     },
+    /// Turns the metrics of the owner's own monitoring on or off: `enabled` of
+    /// `[metrics]`.
+    Metrics {
+        /// On or off.
+        on: bool,
+    },
+    /// Turns the usage counts for the speakmux project on or off: `enabled`
+    /// of `[telemetry]`.
+    Telemetry {
+        /// On or off.
+        on: bool,
+    },
+    /// Sets or removes the key that reading the metrics takes. Without one,
+    /// only this computer is answered.
+    MetricsKey {
+        /// The key, or null to remove it. One that was in the secrets file
+        /// stays there.
+        key: Option<KeyBody>,
+    },
     /// Sets the rupees to a dollar that a price in rupees is converted at,
     /// `inr_per_usd` of `[usage]`, kept to two decimals; none removes it, so
     /// the default applies. It must be above 0 and at most 10000.
@@ -1170,6 +1189,11 @@ fn change_of(
         } => Change::ServicePassthrough {
             service,
             passthrough: passthrough.into(),
+        },
+        ChangeBody::Metrics { on } => Change::Metrics { on },
+        ChangeBody::Telemetry { on } => Change::Telemetry { on },
+        ChangeBody::MetricsKey { key } => Change::MetricsKey {
+            key: key.map(&mut reference_of).transpose()?,
         },
         ChangeBody::UsageRate { inr_per_usd } => Change::UsageRate {
             hundredths: inr_per_usd.map(hundredths_of_rate).transpose()?,

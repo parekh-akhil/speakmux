@@ -28,6 +28,10 @@ test.describe('The admin pages', () => {
     await page.goto('/health-check');
     await expect(page.getByText('No problems found.')).toBeVisible();
     await expect(page.getByText('Every service is available.')).toBeVisible();
+    const monitoring = page.getByRole('region', { name: 'Monitoring' });
+    await expect(monitoring.getByRole('switch')).not.toBeChecked();
+    // No address for usage counts is built in, so nobody is asked for them.
+    await expect(page.getByText('Send it once a week')).toHaveCount(0);
     await checkA11y();
   });
 });

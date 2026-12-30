@@ -41,6 +41,7 @@ mod error;
 mod guard;
 mod hashing;
 mod local_models;
+mod metrics_settings;
 pub mod password;
 mod proxy_settings;
 mod read;
@@ -48,6 +49,7 @@ mod secret;
 mod session;
 mod slow;
 mod state;
+mod telemetry_settings;
 mod usage;
 mod voice_settings;
 
@@ -62,6 +64,7 @@ use utoipa_axum::routes;
 pub use command::{COMMAND_KEY_PREFIX, SETUP_LINK, STOP};
 pub use error::AdminError;
 pub use guard::REQUEST_HEADER;
+pub(crate) use guard::from_this_computer;
 pub use local_models::LocalModels;
 pub(crate) use local_models::run as run_local_models;
 pub use password::{MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS};
@@ -135,6 +138,8 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
         .routes(routes!(read::routes))
         .routes(routes!(voice_settings::voice_settings))
         .routes(routes!(proxy_settings::proxy_settings))
+        .routes(routes!(metrics_settings::metrics_settings))
+        .routes(routes!(telemetry_settings::telemetry_settings))
         .routes(routes!(read::health))
         .routes(routes!(read::problems))
         .routes(routes!(usage::activity))

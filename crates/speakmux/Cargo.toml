@@ -17,13 +17,14 @@ default = ["web-ui"]
 web-ui = ["speakmux-server/web-ui"]
 # Lets a `deepgram` or `gemini` entry set a `base_url`, for the browser
 # tests' fake service. No release is built with it.
-fake-addresses = ["speakmux-providers/fake-addresses"]
+fake-addresses = ["speakmux-providers/fake-addresses", "speakmux-server/fake-addresses"]
 # Speech models on this computer: links the speech library, which
 # `cargo xtask local-engine` fetches first.
 local-speech = ["speakmux-local/engine"]
 
 [dependencies]
 clap.workspace = true
+getrandom.workspace = true
 reqwest.workspace = true
 rpassword.workspace = true
 serde.workspace = true

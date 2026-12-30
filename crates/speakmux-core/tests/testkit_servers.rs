@@ -5,7 +5,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -51,11 +50,11 @@ fn upstream_base(server: &MockServer, path: &str) -> Url {
 }
 
 /// A local address nothing listens on.
+///
+/// Port 1 is never one of the free ports that a system hands out, so no
+/// server of another test can get it while this one expects it closed.
 fn closed_port() -> Url {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    drop(listener);
-    Url::parse(&format!("http://127.0.0.1:{port}/v1")).unwrap()
+    Url::parse("http://127.0.0.1:1/v1").unwrap()
 }
 
 #[tokio::test]

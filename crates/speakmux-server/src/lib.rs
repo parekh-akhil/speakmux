@@ -31,7 +31,10 @@
 //!   `GET /v1/models/{model}` gives one of them ([`models`]).
 //! - `GET /v1/audio/voices?model=` lists the voices of a text-to-speech
 //!   model and the voice aliases a request to it may name ([`voices`]).
-//! - Every request but `/health` needs a gateway key while authentication is on
+//! - `GET /metrics` gives numbers about the requests, for a monitoring tool,
+//!   while `[metrics]` is on, to programs on this computer or to those with a
+//!   key of its own ([`metrics`]).
+//! - Every request but these two needs a gateway key while authentication is on
 //!   ([`auth`]), except the web page: a `GET` outside `/v1` that the page has
 //!   or that a browser opens ([`web`]). While authentication is off, a
 //!   request must name this computer as its host and must not come from a
@@ -88,6 +91,7 @@ mod inside;
 mod listen;
 mod live;
 pub mod log;
+pub mod metrics;
 mod model;
 pub mod models;
 mod pass_through;
@@ -97,6 +101,7 @@ mod start;
 mod streamed;
 mod streamed_text;
 pub mod stt;
+pub mod telemetry;
 pub mod tts;
 pub mod usage;
 pub mod voices;
@@ -220,5 +225,8 @@ pub async fn serve_checked(
     let listener = checked.bind().await?;
     let state = checked.ready().await?;
     run(listener, app(state.clone()), state.server(), shutdown).await;
+    if let Some((metrics, _)) = state.metrics() {
+        metrics.send_last().await;
+    }
     Ok(())
 }

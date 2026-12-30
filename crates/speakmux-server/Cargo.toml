@@ -14,6 +14,9 @@ workspace = true
 # Embeds the web page built into `web/dist` (`cargo xtask web`). Without it,
 # or without the built files, `/` answers a page that says how to build it.
 web-ui = ["dep:rust-embed"]
+# Lets a variable name where the usage counts go, for tests. No release is
+# built with it.
+fake-addresses = []
 
 [dependencies]
 arc-swap.workspace = true
@@ -26,6 +29,7 @@ getrandom.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 jiff.workspace = true
+reqwest.workspace = true
 rust-embed = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -46,6 +50,8 @@ utoipa-axum.workspace = true
 async-trait.workspace = true
 bzip2.workspace = true
 
+opentelemetry-proto.workspace = true
+prost.workspace = true
 # Counts the memory a request takes, in a test binary of its own.
 peak_alloc = "0.3.0"
 reqwest = { workspace = true, features = ["cookies"] }

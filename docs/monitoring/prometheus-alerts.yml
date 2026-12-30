@@ -1,0 +1,63 @@
+# Alert rules for the metrics of speakmux. Set the amounts to yours, then name
+# this file under `rule_files` in prometheus.yml. docs/monitoring.md says how to
+# connect Prometheus; the rules take the job name `speakmux` from there.
+groups:
+  - name: speakmux
+    rules:
+      - alert: SpeakmuxUnreachable
+        expr: up{job="speakmux"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot read the metrics of speakmux at {{ $labels.instance }}
+          description: >-
+            The gateway is stopped, cannot be reached, or refuses the key. Run `speakmux status` on its
+            computer.
+
+      - alert: SpeakmuxProviderFailing
+        # More than half of the tries of a provider failed in half an hour, and more than one. A provider
+        # that keeps failing is tried only every few minutes, so a shorter time would miss it.
+        expr: >-
+          sum by (instance, provider) (increase(speakmux_provider_attempts_total{outcome!="ok"}[30m]))
+          / sum by (instance, provider) (increase(speakmux_provider_attempts_total[30m])) > 0.5
+          and sum by (instance, provider) (increase(speakmux_provider_attempts_total[30m])) >= 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.provider }} fails for {{ $value | humanizePercentage }} of its tries"
+          description: >-
+            Health check on the web page says why. A route with another provider goes on answering.
+
+      - alert: SpeakmuxQuotaUsedUp
+        # The second line finds the first time ever, which `increase` does not see.
+        expr: >-
+          sum by (instance, provider) (increase(speakmux_provider_attempts_total{outcome="provider_quota"}[15m])) > 0
+          or sum by (instance, provider) (speakmux_provider_attempts_total{outcome="provider_quota"}
+          unless speakmux_provider_attempts_total{outcome="provider_quota"} offset 15m) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A key of {{ $labels.provider }} is out of quota
+          description: Add another key or raise the limit with the provider.
+
+      - alert: SpeakmuxSpeechSlowToBegin
+        # One in twenty streamed answers took more than two seconds to begin.
+        expr: >-
+          histogram_quantile(0.95, sum by (instance, provider, le)
+          (rate(speakmux_first_output_seconds_bucket{side="tts"}[10m]))) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Speech of {{ $labels.provider }} takes {{ $value | humanizeDuration }} to begin
+
+      - alert: SpeakmuxDailyCost
+        # The estimated cost of the last 24 hours, in US dollars. 10 is an example.
+        expr: sum by (instance) (increase(speakmux_estimated_cost_usd_total[24h])) > 10
+        labels:
+          severity: warning
+        annotations:
+          summary: The last 24 hours cost about ${{ $value | printf "%.2f" }}
+          description: This is an estimate from list prices, not what a provider billed.

@@ -9,7 +9,8 @@
 //! ([`Store::create_session`], [`Store::session`]), and the usage log of
 //! speech requests ([`usage`]), what the web page knows of each key,
 //! never the key itself ([`Store::keys`]), and the access keys of apps,
-//! each by its hash ([`Store::access_keys`]).
+//! each by its hash ([`Store::access_keys`]). The usage counts for the
+//! project keep there where they stand ([`Store::telemetry`]).
 //!
 //! Every call is synchronous and may wait for the disk; an async caller
 //! runs it on a blocking thread. One [`Store`] may be shared by many
@@ -25,6 +26,7 @@ mod migrations;
 mod open;
 pub mod passed;
 mod sessions;
+mod telemetry;
 pub mod usage;
 
 use std::path::{Path, PathBuf};
@@ -37,6 +39,7 @@ pub use access_keys::{
 };
 pub use keys::{KeyModels, KeyNote, ModelNote, Test};
 pub use sessions::{SESSION_HASH_BYTES, Session, SessionLimits};
+pub use telemetry::{Counts, NextReport, SentReport, TelemetryNote};
 
 /// Why a call to the store failed.
 #[derive(Debug, thiserror::Error)]

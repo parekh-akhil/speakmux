@@ -143,6 +143,7 @@ fn place(kind: ConfigErrorKind) -> usize {
         ConfigErrorKind::InvalidUsername => 38,
         ConfigErrorKind::UnknownPassthrough => 39,
         ConfigErrorKind::NotForLocal => 40,
+        ConfigErrorKind::UnknownTemporality => 41,
     }
 }
 
@@ -150,5 +151,5 @@ fn place(kind: ConfigErrorKind) -> usize {
 fn all_lists_every_kind_once() {
     let places: Vec<_> = ConfigErrorKind::ALL.into_iter().map(place).collect();
 
-    assert_eq!(places, (0..41).collect::<Vec<_>>());
+    assert_eq!(places, (0..42).collect::<Vec<_>>());
 }

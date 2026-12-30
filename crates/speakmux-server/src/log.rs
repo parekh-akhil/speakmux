@@ -72,6 +72,10 @@
 //! name the provider's accounts or hosts; it is never in an answer, and with
 //! the switch off it is in no line at all.
 //!
+//! A request that read the metrics ([`metrics`](crate::metrics)) has no line,
+//! because a monitoring tool reads them every few seconds. One that was
+//! refused has its line.
+//!
 //! A model that may not be shown, because it could be a key sent where a
 //! model belongs, is written as
 //! [`HIDDEN_MODEL`], and so is such a `chain`; `model` is `"-"` for a
@@ -97,6 +101,7 @@ use crate::auth::AppSlot;
 use crate::ending::Ending;
 use crate::error::Code;
 use crate::headers::{HIDDEN_MODEL, shown_model};
+use crate::metrics::METRICS;
 use crate::models::ONE_MODEL;
 use crate::pass_through::Passed;
 use crate::usage::{self, Ended, Facts};
@@ -268,14 +273,29 @@ impl Arrival {
     /// gives its row to the usage log, after those of `earlier`. The row is
     /// `None` for a request that has none, and while the log is off.
     pub(crate) fn ended(&self, state: &AppState, line: &Line) -> Option<Entry> {
+        if self.path == METRICS && line.status == StatusCode::OK {
+            // Read every few seconds: its lines would be most of the log.
+            return None;
+        }
         let latency_ms = millis(self.began.elapsed());
         let rows = self.rows(state, line, latency_ms);
+        if let Some((metrics, _)) = state.metrics() {
+            metrics.response(&self.path, line.status.as_u16());
+            let named = line.routing.as_ref().map(|routing| routing.model.as_str());
+            let route = named.filter(|model| state.serves(model) && state.shows(model));
+            for row in &rows {
+                metrics.speech(row, route);
+            }
+        }
         if let Some(log) = state.usage() {
             for row in &rows {
                 log.send(row.clone());
             }
         }
-        let entry = rows.into_iter().next_back();
+        let entry = rows
+            .into_iter()
+            .next_back()
+            .filter(|_| state.usage().is_some());
         let passed = line.passed.as_ref();
         if let (Some(passed), Some(log)) = (passed, state.usage()) {
             log.send_passed(passed.row(line, self.method, latency_ms, self.slot.take()));
@@ -315,11 +335,12 @@ impl Arrival {
         entry
     }
 
-    /// The rows of the usage log, when it keeps any for the request: one, and
-    /// one more for each time a live transcription moved.
+    /// The rows of the request for the usage log and the metrics, when one of
+    /// them is on and it was for speech: one, and one more for each time a
+    /// live transcription moved.
     fn rows(&self, state: &AppState, line: &Line, latency_ms: u64) -> Vec<Entry> {
-        let (Some(_), Some(routing), Some(facts)) = (state.usage(), &line.routing, &line.facts)
-        else {
+        let wanted = state.usage().is_some() || state.metrics().is_some();
+        let (true, Some(routing), Some(facts)) = (wanted, &line.routing, &line.facts) else {
             return Vec::new();
         };
         let app = self.slot.take();

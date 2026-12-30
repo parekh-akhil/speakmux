@@ -4,7 +4,7 @@
  * are the same on every machine: `npm run test:visual` runs it there.
  */
 import { expect, ready, test } from './fixtures';
-import { ACCESS_KEYS, ACTIVITY, TODAY, USAGE } from './usage-data';
+import { ACCESS_KEYS, ACTIVITY, METRICS, TELEMETRY, TODAY, USAGE } from './usage-data';
 
 const PAGES = [
   '/',
@@ -104,4 +104,26 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     await expect(page).toHaveScreenshot(name);
   });
+}
+
+// Health check with monitoring on and the usage counts, which a version
+// without an address for them does not show.
+for (const scheme of ['light', 'dark'] as const) {
+  for (const size of SIZES) {
+    const name = `health-check-telemetry-${size.name}-${scheme}.png`;
+    test(name, async ({ page }) => {
+      await page.route('**/admin/api/metrics', (route) => route.fulfill({ json: METRICS }));
+      await page.route('**/admin/api/telemetry', (route) => route.fulfill({ json: TELEMETRY }));
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/health-check');
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.getByRole('switch', { name: 'Send it once a week' })).toBeVisible();
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await expect(page).toHaveScreenshot(name, {
+        fullPage: true,
+        mask: [page.getByText(/^Checked at /)],
+      });
+    });
+  }
 }

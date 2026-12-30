@@ -14,6 +14,7 @@ use speakmux_server::HEALTH;
 use speakmux_server::error::{ApiError, Code};
 use speakmux_server::headers::{HIDDEN_MODEL, MAX_ATTEMPTS_LENGTH};
 use speakmux_server::log::HIDDEN_LANGUAGE;
+use speakmux_server::metrics::METRICS;
 use speakmux_server::models::MODELS;
 use speakmux_server::realtime::REALTIME;
 use speakmux_server::stt::TRANSCRIPTIONS;
@@ -221,6 +222,7 @@ async fn the_page_lists_the_endpoints_the_server_answers() {
         ("GET", MODELS),
         ("GET", VOICES),
         ("GET", HEALTH),
+        ("GET", METRICS),
     ];
     let mut named: Vec<String> = endpoints
         .iter()
@@ -243,7 +245,7 @@ async fn the_page_lists_the_endpoints_the_server_answers() {
     assert_eq!(listed, named);
     assert_eq!(sections, named);
 
-    let server = Running::start(&config("")).await;
+    let server = Running::start(&config("[metrics]\nenabled = true\n")).await;
     for (method, path) in endpoints {
         let request = client()
             .request(method.parse().unwrap(), server.url(path))

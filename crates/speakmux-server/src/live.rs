@@ -138,6 +138,12 @@ impl Live {
     pub fn switch(&self, state: AppState) -> Vec<&'static str> {
         let before = self.state();
         let waiting = restart_needed(before.config(), state.config());
+        if let Some((numbers, _)) = before.metrics()
+            && state.metrics().is_none()
+        {
+            numbers.send_to(None);
+        }
+        state.send_metrics();
         let router = routes(state.clone());
         self.current.store(Arc::new(Current { state, router }));
         waiting

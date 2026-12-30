@@ -120,6 +120,10 @@ fn users(document: &mut DocumentMut, name: &str) -> Vec<String> {
     if names(billing.and_then(|openai| openai.get(PROXY))) {
         users.push("`[billing.openai]`".to_owned());
     }
+    let otlp = root.get("metrics").and_then(|metrics| metrics.get("otlp"));
+    if names(otlp.and_then(|otlp| otlp.get(PROXY))) {
+        users.push("`[metrics.otlp]`".to_owned());
+    }
     users
 }
 

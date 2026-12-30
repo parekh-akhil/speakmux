@@ -8,8 +8,19 @@ new second number may change settings or the API, and this file says how.
 
 ## [Unreleased]
 
+### Added
+
+- **Monitoring**, off until you turn it on with `speakmux metrics on`, on Health check or in `[metrics]`: requests,
+  errors, delays and estimated cost for your own tool. Prometheus reads them at `/metrics`, and the gateway can send
+  them to an OpenTelemetry collector. `docs/monitoring.md` comes with a Grafana dashboard and alerts.
+- **Usage counts for the project**, off unless you turn them on. `speakmux telemetry show` prints everything a weekly
+  report would say, and `docs/telemetry.md` explains each field. This version has no address to send to, so it
+  sends nothing and does not ask.
+- `speakmux.db` gets a table for them at the first start, after which an older version refuses the file.
+
 ### Fixed
 
+- `check-config` prints the fields of `[billing.openai]`, which it left out.
 - **The Windows install script** no longer ends with an error when a virus scanner still reads the new program. The
   program was installed, but the script did not get to your Path or say how to go on.
 

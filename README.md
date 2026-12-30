@@ -164,6 +164,8 @@ curl http://127.0.0.1:8080/v1/audio/transcriptions \
 - [Routes](docs/routing.md): what happens to a request, with examples.
 - [Providers](docs/providers/): one page for each, and [speech on this computer](docs/providers/local.md).
 - [Proxies](docs/proxies.md) and [pass-through](docs/pass-through.md) of a provider's own API.
+- [Monitoring](docs/monitoring.md): requests, errors, delays and cost in Prometheus, Grafana or OpenTelemetry.
+- [Usage counts](docs/telemetry.md) for the project: off unless you turn them on, with everything they say.
 - [Known issues](KNOWN_ISSUES.md) and the [changelog](CHANGELOG.md).
 - [The design](docs/design.md) and the [decision records](docs/adr/README.md).
 

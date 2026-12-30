@@ -3,6 +3,7 @@
 
 use std::future::Future;
 use std::io::{self, Write as _};
+use std::pin::Pin;
 use std::process::ExitCode;
 
 use crate::running::now;
@@ -22,6 +23,12 @@ pub fn failed(problem: &str) -> ExitCode {
 /// Runs the one command `command` to its end. A problem is printed on
 /// standard error, with exit code 1.
 pub fn run(command: impl Future<Output = Result<ExitCode, String>>) -> ExitCode {
+    run_boxed(Box::pin(command))
+}
+
+/// One runtime for every command: without the box, the compiler makes a copy
+/// of all of this for each of them: 0.7 MB in a program of 20.
+fn run_boxed(command: Pin<Box<dyn Future<Output = Result<ExitCode, String>> + '_>>) -> ExitCode {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build();
