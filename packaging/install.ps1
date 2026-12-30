@@ -70,7 +70,12 @@ function Install-Speakmux {
         }
         Write-Host "$($said[0]) is in $folder"
     } finally {
-        Remove-Item -Recurse -Force $work
+        # A virus scanner may still read the program that just ran, and Windows does not delete it
+        # then. What stays after five seconds is left in the folder for temporary files.
+        for ($try = 0; $try -lt 20 -and (Test-Path $work); $try++) {
+            if ($try) { Start-Sleep -Milliseconds 250 }
+            Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+        }
     }
 
     # The Path as it is written, with names such as %USERPROFILE% left in it.
