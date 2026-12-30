@@ -1,12 +1,13 @@
 /**
  * The voice of one choice: the voice names of the settings file first, then
  * the voices the model's services offer with their languages, or a box to
- * type one when there are none.
+ * type one when there are none. It starts on the route's own voice, the one
+ * an app gets that names none, or else on the first of the list.
  */
 import { useEffect } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useSignedIn, voicesQuery } from '../../api/admin';
+import { routesQuery, useSignedIn, voicesQuery } from '../../api/admin';
 import { useVoices } from '../../api/queries';
 import { languageName } from '../../i18n/format';
 import { serviceName, splitTarget } from '../../api/names';
@@ -26,7 +27,13 @@ export function VoicePicker({
 }) {
   const { t } = useLingui();
   const voices = useVoices(model);
-  const settings = useQuery({ ...voicesQuery, enabled: useSignedIn() });
+  const signedIn = useSignedIn();
+  const settings = useQuery({ ...voicesQuery, enabled: signedIn });
+  const routes = useQuery({ ...routesQuery, enabled: signedIn });
+  const route = routes.data?.find((found) => found.name === model);
+  /** Whether the model may still turn out to be a route with a voice of its own. */
+  const waits = !route && routes.isFetching;
+  const own = route?.default_voice ?? null;
   const rated = useRatings();
   /** `detail` with the average rating of `voice`, when it has one. */
   const withRating = (voice: string, detail: string) => {
@@ -69,16 +76,22 @@ export function VoicePicker({
       });
     }
   }
-  const first = options[0]?.id;
+  // A service need not list every voice it takes.
+  if (own !== null && options.length > 0 && !seen.has(own)) {
+    options.unshift({ id: own, label: own, detail: withRating(own, t`The voice of this route`) });
+  }
+  const first = voices.isPending || waits ? undefined : (own ?? options[0]?.id);
   useEffect(() => {
-    if (first !== undefined && !options.some((option) => option.id === value)) {
-      onChange(first);
-    }
+    if (first === undefined) return;
+    // In a box to type in, whatever was typed stays.
+    const fits =
+      options.length > 0 ? options.some((option) => option.id === value) : value.trim() !== '';
+    if (!fits) onChange(first);
     // Only when the list changes: picking another voice must not reset it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, model]);
 
-  if (voices.isPending && model !== null) {
+  if ((voices.isPending || waits) && model !== null) {
     return (
       <div aria-busy="true" aria-label={t`Loading voices`} className="flex flex-col gap-1.5">
         <Skeleton className="h-5 w-16" />

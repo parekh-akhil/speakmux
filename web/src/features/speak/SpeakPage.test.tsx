@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { delay, http, HttpResponse } from 'msw';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { encodeWav } from '../../audio/wav';
 import { admin, gateway, resetAdmin } from '../../test/gateway';
 import { renderAt } from '../../test/render';
@@ -12,6 +12,11 @@ afterEach(() => {
   resetAdmin();
 });
 afterAll(() => gateway.close());
+
+// The route has no voice of its own, unless a test gives it one.
+beforeEach(() => {
+  admin.routes[1]!.default_voice = null;
+});
 
 describe('Speak', () => {
   it('speaks the sample text through the first route and says what happened', async () => {
@@ -171,5 +176,67 @@ describe('Speak', () => {
         "Spoken as Hindi, found from the text or the route's default.",
       ),
     ).toBeVisible();
+  });
+
+  /** What the page sends to speak, and an answer to it. */
+  function hear() {
+    const sent: { model: string; voice: string }[] = [];
+    gateway.use(
+      http.post('*/admin/api/playground/speech', async ({ request }) => {
+        const { model, voice } = (await request.json()) as { model: string; voice: string };
+        sent.push({ model, voice });
+        return new HttpResponse(new Uint8Array(44), { headers: { 'content-type': 'audio/wav' } });
+      }),
+    );
+    return sent;
+  }
+
+  it("starts on the route's own voice, and lets another be chosen", async () => {
+    admin.routes[1]!.default_voice = 'hannah';
+    // The routes come after the voices, so the first of the list must wait.
+    gateway.use(
+      http.get('*/admin/api/routes', async () => {
+        await delay(150);
+        return HttpResponse.json(admin.routes);
+      }),
+    );
+    const sent = hear();
+    const user = userEvent.setup();
+    renderAt('/speak');
+    const voice = await screen.findByRole('button', { name: /Voice/ });
+    await waitFor(() => expect(voice).toHaveTextContent('Hannah'));
+    await user.click(screen.getByRole('button', { name: 'Speak it' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+
+    await user.click(voice);
+    await user.click(await screen.findByRole('option', { name: /Troy/ }));
+    expect(voice).toHaveTextContent('Troy');
+    await user.click(screen.getByRole('button', { name: 'Speak it' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+
+    expect(sent.map((one) => one.voice)).toEqual(['hannah', 'troy']);
+  });
+
+  it("changes to the next route's own voice, also one that no service lists", async () => {
+    const [, speech] = admin.routes;
+    admin.routes.push({ ...speech!, name: 'second', default_voice: 'my-cloned-voice' });
+    const route = (id: string) => ({ id, owned_by: 'speakmux', speakmux: { kinds: ['tts'] } });
+    gateway.use(
+      http.get('*/admin/api/playground/models', () =>
+        HttpResponse.json({ object: 'list', data: ['everyday-voice', 'second'].map(route) }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt('/speak');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
+    );
+
+    await user.click(screen.getByRole('button', { name: /Route or service/ }));
+    await user.click(await screen.findByRole('option', { name: /^second/ }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('my-cloned-voice'),
+    );
   });
 });
