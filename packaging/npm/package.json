@@ -1,0 +1,23 @@
+{
+  "name": "speakmux",
+  "version": "0.1.0",
+  "description": "Self-hosted, OpenAI-compatible gateway for speech-to-text and text-to-speech: one API for Deepgram, Gemini, Groq, OpenAI and local Whisper, with fallback.",
+  "keywords": ["speech-to-text", "text-to-speech", "stt", "tts", "openai-compatible", "self-hosted", "gateway", "whisper", "deepgram", "groq"],
+  "homepage": "https://speakmux.com/",
+  "bugs": "https://github.com/parekh-akhil/speakmux/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parekh-akhil/speakmux.git",
+    "directory": "packaging/npm"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": { "speakmux": "bin/speakmux.js" },
+  "files": ["bin", "lib", "checksums.json", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "os": ["linux", "darwin", "win32"],
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "node prepare.js"
+  }
+}

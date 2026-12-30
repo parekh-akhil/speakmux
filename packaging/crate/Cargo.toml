@@ -1,0 +1,17 @@
+# The page of speakmux on crates.io, and nothing else. The program is in crates/speakmux and is not published there: see
+# "crates.io" in docs/contributing/release.md.
+[package]
+name = "speakmux"
+version = "0.0.1"
+edition = "2021"
+description = "Self-hosted, OpenAI-compatible gateway for speech-to-text and text-to-speech. This crate is a signpost: install the program from speakmux.com."
+license = "Apache-2.0"
+homepage = "https://speakmux.com/"
+documentation = "https://speakmux.com/docs/"
+repository = "https://github.com/parekh-akhil/speakmux"
+readme = "README.md"
+keywords = ["speech-to-text", "text-to-speech", "openai", "whisper", "gateway"]
+categories = ["multimedia::audio"]
+
+# On its own, and not a member of the workspace around it.
+[workspace]
