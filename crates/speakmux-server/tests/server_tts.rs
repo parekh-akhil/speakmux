@@ -300,7 +300,7 @@ async fn a_voice_the_model_does_not_offer_is_named_as_the_field_at_fault() {
     assert_eq!(speed["error"]["param"], Value::Null);
     assert_eq!(
         speed["error"]["message"],
-        "the model does not offer what the request asks for"
+        "this provider does not support a speaking speed other than 1.0"
     );
     assert!(spoken(&provider).await.is_empty());
     adapter.stop().await.unwrap();

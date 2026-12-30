@@ -295,6 +295,19 @@ impl Code {
         }
     }
 
+    /// Whether an answer with this code is about what the request asks, so
+    /// another request may do better.
+    fn is_of_the_request(self) -> bool {
+        matches!(
+            self,
+            Self::InvalidRequest
+                | Self::UnsupportedFormat
+                | Self::UnsupportedLanguage
+                | Self::UnsupportedCapability
+                | Self::InputTooLarge
+        )
+    }
+
     /// The code of a provider error of `kind`: the same as
     /// [`ProviderError::code`](speakmux_core::speech::ProviderError::code).
     pub(crate) fn of_kind(kind: ErrorKind) -> Self {
@@ -336,19 +349,23 @@ impl ApiError {
     }
 
     /// The answer to a request a chain ended without one, naming no field:
-    /// its code ([`Code::of_chain`]) with the code's own fixed message, or
-    /// with what to do when the only thing that failed is a model for this
-    /// computer that is not there.
+    /// its code ([`Code::of_chain`]), with the reason of the gateway itself
+    /// when it did not send the request for what the request asks, or for a
+    /// model for this computer that is not there, and else with the code's
+    /// own fixed message. A reason is fixed text ([`Refusal`]). One about the
+    /// gateway's keys is for the log alone.
     #[must_use]
     pub fn of_chain(error: &ChainError) -> Self {
         let code = Code::of_chain(error);
-        match error {
+        let refusal = match error {
             ChainError::Stopped { error, .. }
             | ChainError::Refused { error, .. }
-            | ChainError::AllFailed { error, .. }
-                if error.refusal() == Some(Refusal::ModelNotHere) =>
-            {
-                Self::new(code, Refusal::ModelNotHere.reason())
+            | ChainError::AllFailed { error, .. } => error.refusal(),
+            _ => None,
+        };
+        match refusal {
+            Some(refusal) if refusal == Refusal::ModelNotHere || code.is_of_the_request() => {
+                Self::new(code, refusal.reason())
             }
             _ => Self::of(code),
         }

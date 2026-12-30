@@ -12,6 +12,7 @@ import { routesQuery, servicesQuery, useSignedIn } from '../../api/admin';
 import type { TranscriptionRequest } from '../../api/gateway';
 import { useModels } from '../../api/queries';
 import { useTitle } from '../../app/useTitle';
+import { listed } from '../../i18n/format';
 import { Button } from '../../ui/Button';
 import { Disclosure } from '../../ui/Disclosure';
 import { EmptyState } from '../../ui/EmptyState';
@@ -32,7 +33,7 @@ import { ClipPicker, type Clip } from './ClipPicker';
 import { ListenResult } from './ListenResult';
 import { LiveMicrophone } from './LiveMicrophone';
 import { LiveResult } from './LiveResult';
-import { givesSegments, hearsLive, takesClips } from './segments';
+import { hearsLive, takesClips, timingsOf } from './abilities';
 import { useListenRun } from './useListenRun';
 import { useLiveRun } from './useLiveRun';
 
@@ -88,6 +89,11 @@ export function ListenPage() {
     prompt: prompt.trim() || undefined,
   };
 
+  const timingsFor = (model: string | null) =>
+    timingsOf(model ?? '', spoken.language, routes.data, services.data);
+  const withoutWords = shown.filter((choice) => timingsFor(choice.model)?.words === 'none');
+  const neverWords = withoutWords.length === shown.length;
+
   const submit = () => {
     if (isLive) return;
     if (clip === null) {
@@ -96,14 +102,17 @@ export function ListenPage() {
     }
     if (!ready) return;
     const fileName = clip.name.includes('.') ? clip.name : 'recording.wav';
-    const requests: TranscriptionRequest[] = shown.map((choice) => ({
-      model: choice.model ?? '',
-      file: clip.blob,
-      fileName,
-      ...spoken,
-      words: timings,
-      segments: givesSegments(choice.model ?? '', routes.data, services.data),
-    }));
+    const requests = shown.map((choice): TranscriptionRequest => {
+      const known = timingsFor(choice.model);
+      return {
+        model: choice.model ?? '',
+        file: clip.blob,
+        fileName,
+        ...spoken,
+        words: timings && known?.words !== 'none',
+        gives: known && { segments: known.segments, words: known.words === 'all' },
+      };
+    });
     start(requests);
   };
 
@@ -283,9 +292,24 @@ export function ListenPage() {
                 hint={<Trans>Helps the service spell names like Ahmedabad or speakmux.</Trans>}
               />
               {isLive ? null : (
-                <Switch isSelected={timings} onChange={setTimings}>
-                  <Trans>Show when each word was said</Trans>
-                </Switch>
+                <div className="flex flex-col gap-1">
+                  <Switch
+                    isSelected={timings && !neverWords}
+                    onChange={setTimings}
+                    isDisabled={neverWords}
+                  >
+                    <Trans>Show when each word was said</Trans>
+                  </Switch>
+                  {neverWords || (timings && withoutWords.length > 0) ? (
+                    <p className="m-0 text-sm text-text-2">
+                      <Trans>
+                        Only the text comes from{' '}
+                        {listed([...new Set(withoutWords.map((choice) => choice.model ?? ''))])},
+                        without the time of each word.
+                      </Trans>
+                    </p>
+                  ) : null}
+                </div>
               )}
             </div>
           </Disclosure>

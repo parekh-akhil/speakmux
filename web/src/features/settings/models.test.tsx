@@ -87,6 +87,7 @@ describe('The models each key can use', () => {
       side: 'stt',
       formats: [],
       segments: true,
+      words: true,
       clips: true,
       live: false,
       streams: false,
