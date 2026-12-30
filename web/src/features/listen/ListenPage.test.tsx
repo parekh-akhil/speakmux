@@ -1,14 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { transcribe } from '../../api/gateway';
 import { admin, gateway, resetAdmin } from '../../test/gateway';
+import { localModels, resetLocalModels } from '../../test/localModels';
 import { renderAt } from '../../test/render';
 
 beforeAll(() => gateway.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   gateway.resetHandlers();
   resetAdmin();
+  resetLocalModels();
   vi.restoreAllMocks();
 });
 afterAll(() => gateway.close());
@@ -212,5 +215,92 @@ describe('Listen', () => {
     expect(alert).toHaveTextContent('The gateway says it cannot do what the request asks for.');
     expect(alert).toHaveTextContent('Its reason: a model on this computer takes no prompt.');
     expect(alert).not.toHaveTextContent('voice');
+  });
+
+  /** A service of this computer with two models that listen, of which one is downloaded. */
+  function onThisComputer() {
+    const service = admin.services[0]!;
+    admin.services.push({
+      ...service,
+      name: 'local',
+      kind: 'local',
+      display_name: 'This computer',
+      keys: [],
+      models: ['whisper-base', 'whisper-turbo'].map((id) => ({ ...service.models[0]!, id })),
+    });
+    localModels.list.models.push({
+      ...localModels.list.models[0]!,
+      name: 'whisper-base',
+      state: 'ready',
+    });
+    const model = (id: string) => ({
+      id: `local/${id}`,
+      owned_by: 'local',
+      speakmux: { kinds: ['stt'] },
+    });
+    gateway.use(
+      http.get('*/admin/api/playground/models', () =>
+        HttpResponse.json({
+          object: 'list',
+          data: [
+            { id: 'everyday-listening', owned_by: 'speakmux', speakmux: { kinds: ['stt'] } },
+            model('whisper-base'),
+            model('whisper-turbo'),
+          ],
+        }),
+      ),
+    );
+  }
+
+  it('leaves out a model of this computer that is not downloaded', async () => {
+    onThisComputer();
+    const user = userEvent.setup();
+    renderAt('/listen');
+
+    const choice = await screen.findByRole('button', { name: /Route or service/ });
+    await user.click(choice);
+
+    const names = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(names).toHaveLength(2);
+    expect(names[1]).toContain('whisper-base');
+  });
+
+  it('offers every model when the page cannot read which are downloaded', async () => {
+    onThisComputer();
+    gateway.use(
+      http.get('*/admin/api/local-models', () => new HttpResponse(null, { status: 500 })),
+    );
+    const user = userEvent.setup();
+    renderAt('/listen');
+
+    await user.click(await screen.findByRole('button', { name: /Route or service/ }));
+
+    expect(await screen.findAllByRole('option')).toHaveLength(3);
+  });
+
+  it('says that a model is not on this computer, and where to get it', async () => {
+    // A route may still name one that was removed.
+    hear(() =>
+      Response.json(
+        {
+          error: {
+            code: 'provider_error',
+            message: 'the model is not on this computer; `speakmux model get` downloads it',
+            param: 'model',
+            type: 'api_error',
+          },
+        },
+        { status: 502 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt('/listen');
+    await screen.findByRole('heading', { level: 1, name: 'Listen' });
+
+    const results = await listen(user);
+
+    expect(await within(results).findByRole('alert')).toHaveTextContent(
+      'The gateway says this model is not on this computer yet; it can be downloaded on Services.',
+    );
   });
 });

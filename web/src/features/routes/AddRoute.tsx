@@ -4,12 +4,11 @@
  * saved at once; everything else is changed on its card.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { type Change, type Route, type Service, localModelsQuery } from '../../api/admin';
+import { type Change, type Route, type Service } from '../../api/admin';
 import type { Voices } from '../../api/gateway';
 import { serviceName } from '../../api/names';
-import { useVoices } from '../../api/queries';
+import { useDownloaded, useVoices } from '../../api/queries';
 import { languageName } from '../../i18n/format';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -52,15 +51,7 @@ export function AddRoute({
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const local = useQuery({
-    ...localModelsQuery,
-    enabled: services.some((service) => service.kind === 'local'),
-  });
-  const absent = new Set(
-    (local.data?.models ?? [])
-      .filter((model) => model.state !== 'ready')
-      .map((model) => model.name),
-  );
+  const local = useDownloaded(services);
   // A model of this computer that is not downloaded answers nothing yet.
   const targets = (side: Side): SelectOption[] =>
     services.flatMap((service) =>
@@ -70,7 +61,7 @@ export function AddRoute({
         service.models
           .filter((model) => model.side === side)
           .map((model) => model.id)
-          .filter((model) => service.kind !== 'local' || !absent.has(model)),
+          .filter((model) => local.isHere(service.name, model)),
       ).map((model) => ({
         id: `${service.name}/${model}`,
         label: `${service.display_name ?? serviceName(service.name)}, ${model}`,

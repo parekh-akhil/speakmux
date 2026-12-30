@@ -972,7 +972,7 @@ ran when the language chose another. A `language` without the form of a code is 
 | `input_too_large` | 413 | `invalid_request_error` | The body is over `max_request_bytes`, or the clip or the text is over the limit of every target | Send less |
 | `provider_quota` | 429 | `rate_limit_error` | Every key that was tried is out of quota | Wait for the time in `Retry-After`, then try again |
 | `provider_auth` | 502 | `api_error` | The provider refused the gateway's key for it, now or at an earlier request: then `X-Speakmux-Attempts` names no call. Your key is fine | Do not repeat it. The operator must correct the provider's key |
-| `provider_error` | 502 | `api_error` | The provider failed, could not be reached, or gave an answer that cannot be used | Try again later |
+| `provider_error` | 502 | `api_error` | The provider failed, could not be reached, or gave an answer that cannot be used. When `param` is `model`, a model for the gateway's own computer is not downloaded | Try again later. For a missing model, the operator runs `speakmux model get` |
 | `chain_exhausted` | 503 | `api_error` | The targets failed for different reasons, or every one answered that it does not know its model (status 404), which the attempts show as `invalid_request` | Read `X-Speakmux-Attempts`. With `Retry-After`, wait for that time. When every attempt is `invalid_request`, the operator must correct the models of the chain |
 | `provider_timeout` | 504 | `api_error` | No target answered before the deadline | Try again, send less, or raise the deadline of the chain |
 | `not_found` | 404 | `invalid_request_error` | No endpoint has this path | Check the base URL: it ends with `/v1` |

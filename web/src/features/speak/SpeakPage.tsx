@@ -54,7 +54,8 @@ export function SpeakPage() {
   const textLang = options.language || languageOfText(text) || undefined;
   const statusId = useId();
 
-  const fallback = models.data ? defaultModel(models.data) : null;
+  const offered = models.data ?? [];
+  const fallback = defaultModel(offered);
 
   const shown = (compare ? choices : choices.slice(0, 1)).map((choice) => ({
     ...choice,
@@ -157,12 +158,9 @@ export function SpeakPage() {
             </div>
           ) : models.isError ? (
             <RequestError error={models.error} />
-          ) : models.data.length === 0 ? (
+          ) : offered.length === 0 ? (
             <EmptyState title={<Trans>No voice is set up yet</Trans>}>
-              <Trans>
-                Add a text-to-speech service to the settings file of the gateway, then open this
-                page again.
-              </Trans>
+              <Trans>Add a service on Services, or download a model for this computer there.</Trans>
             </EmptyState>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
@@ -174,7 +172,7 @@ export function SpeakPage() {
                 >
                   <Select
                     label={compare ? t`Service or route ${index + 1}` : t`Route or service`}
-                    options={modelOptions(models.data, i18n)}
+                    options={modelOptions(offered, i18n)}
                     value={choice.model}
                     onChange={(model) => update(choice.id, { model, voice: '' })}
                   />
@@ -199,7 +197,7 @@ export function SpeakPage() {
               ))}
             </ul>
           )}
-          {compare && shown.length < MAX_CHOICES && models.data && models.data.length > 0 ? (
+          {compare && shown.length < MAX_CHOICES && offered.length > 0 ? (
             <div>
               <Button
                 variant="quiet"
