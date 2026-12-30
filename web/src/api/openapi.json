@@ -3241,6 +3241,7 @@
           "languages",
           "formats",
           "segments",
+          "words",
           "clips",
           "live"
         ],
@@ -3327,6 +3328,10 @@
               "$ref": "#/components/schemas/RouteStep"
             },
             "description": "The steps in the order they run."
+          },
+          "words": {
+            "$ref": "#/components/schemas/Share",
+            "description": "Which services of a speech-to-text route give the time of each word.\n`none` for text to speech."
           }
         }
       },
@@ -3542,6 +3547,7 @@
           "side",
           "formats",
           "segments",
+          "words",
           "clips",
           "live",
           "streams"
@@ -3577,6 +3583,10 @@
           "streams": {
             "type": "boolean",
             "description": "Whether it sends its speech while it makes it, by its service's\nmanifest. The speech of any other text-to-speech model can be\nstreamed too, in finished pieces."
+          },
+          "words": {
+            "type": "boolean",
+            "description": "Whether it gives the time of each word of a transcription: false for\na speech-to-text model whose service says it gives none, and for\ntext to speech."
           }
         }
       },
@@ -3615,6 +3625,15 @@
             "description": "The new admin password: 12 to 256 characters."
           }
         }
+      },
+      "Share": {
+        "type": "string",
+        "description": "How many services of a route can do something.",
+        "enum": [
+          "all",
+          "some",
+          "none"
+        ]
       },
       "SideName": {
         "type": "string",

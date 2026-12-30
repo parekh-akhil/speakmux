@@ -8,7 +8,7 @@ new second number may change settings or the API, and this file says how.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-29
+## [0.1.0] - 2026-12-30
 
 The first release: a self-hosted gateway that puts speech-to-text and text-to-speech providers, and models on
 your own computer, behind one API in the format of OpenAI's.

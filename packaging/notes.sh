@@ -26,5 +26,6 @@ docs=https://github.com/parekh-akhil/speakmux/blob/v$version/docs
 cat << TEXT
 **[How to install it]($docs/install.md)**, or [with Docker]($docs/docker.md). \`SHA256SUMS\` has the checksum of each file.
 The \`lite\` files leave out speech models on your own computer and are a third of the size.
+On a Mac, a file that a browser downloaded has to be [allowed first]($docs/install.md#macos); one from \`curl\` does not.
 $notes
 TEXT

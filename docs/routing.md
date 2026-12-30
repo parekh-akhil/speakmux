@@ -458,7 +458,8 @@ separately.
 | The calls failed with different codes, or all with `invalid_request` | `chain_exhausted` |
 
 The first row that fits holds. [api.md](api.md#errors) has the HTTP status of each code and what a
-client should do. The message of an answer is fixed text. It holds no key, no address and no text from
+client should do. The message of an answer is fixed text, and says why when the gateway refused what the
+request asks for. It holds no key, no address and no text from
 a provider; `X-Speakmux-Attempts` has the targets and their codes.
 
 An answer with status 429 or 503 has the header `Retry-After` when a key of the chain is set aside for

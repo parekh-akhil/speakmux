@@ -130,7 +130,7 @@ async fn an_unsupported_language_is_an_error_that_says_where_it_came_from() {
             HINDI,
             Some("xq"),
             "xq",
-            ["the language is not", "supported"],
+            ["the language of the request", "not one of"],
         ),
         (
             HINDI,
