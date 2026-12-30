@@ -38,7 +38,7 @@ draft with them, their checksums and the two scripts that install it. Nothing is
 2. Wait for the workflow `Release`. Open the draft on the
    [releases page](https://github.com/parekh-akhil/speakmux/releases), read it, and download and start one file.
 3. Choose **Publish release**. The workflow `Publish the image` then pushes the Docker image from the files of the
-   release.
+   release, and `Publish to PyPI` puts the same programs on PyPI.
 4. Follow [install.md](../install.md) and [docker.md](../docker.md) once, as a new user would.
 
 5. Publish the npm package, once the release is public. It downloads the program from that release, and
@@ -58,6 +58,16 @@ under **Package settings** change its visibility to public.
 A version with a `-`, such as `0.2.0-rc.1`, becomes a pre-release: `latest` and the links of `install.md` stay on the
 release before it.
 
+## PyPI
+
+The package `speakmux` on PyPI has the program of the release in it, one file for each system, made by
+`packaging/pypi/build.py`. The workflow `Publish to PyPI` runs when a release is published. For a release that is out
+already, start it by hand with the tag. A pre-release does not go to PyPI.
+
+There is no token to keep. PyPI trusts the workflow, which is set once, on
+[pypi.org](https://pypi.org/manage/account/publishing/): owner `parekh-akhil`, repository `speakmux`, workflow
+`publish-pypi.yml`, environment `pypi`.
+
 ## crates.io
 
 The crate `speakmux` on crates.io is a page that leads to the website, from `packaging/crate`. It is not the program:
@@ -69,5 +79,5 @@ folder.
 ## When something is wrong
 
 A draft can be deleted and its tag too; fix it, and tag again. A published version is never changed: fix it in the
-next one, and say so on the page of the broken one. The same holds for npm and crates.io, which take each version
-once.
+next one, and say so on the page of the broken one. The same holds for npm, PyPI and crates.io, which take each
+version once.
