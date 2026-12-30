@@ -20,7 +20,8 @@ in `docs/` that `docs-menu.mjs` does not know.
 | `site.css` | The look, with the colours and fonts of the web page in `web/` |
 | `site.js` | The board of the route, the tabs, the Copy buttons and what moves once when it comes into view. The page can be read without it |
 | `talk.js` | The conversation at the top, where sound turns into words. Its lines are a list at the start of the file |
-| `analytics.js`, `docs-page/privacy.html` | The question about Google Analytics and the page that explains it. They are on the site only when it is switched on |
+| `docs-page/privacy.html` | The privacy page, linked at the foot of the landing page and of every guide |
+| `analytics.js`, `docs-page/privacy-google.html` | The question about Google Analytics and its part of the privacy page. They are on the site only when it is switched on |
 | `llms.txt` | A short index for AI agents that land on the site. Its links go to the files of a release on GitHub |
 | `wrangler.jsonc`, `_headers` | How Cloudflare serves the site |
 | `docs-menu.mjs` | The guides in the menu of the docs, in order, and the folders that stay out of it |
@@ -81,13 +82,20 @@ last one stays.
 and `robots.txt`. It also adds `404.html` and leaves `.html` out of the links, as the host does with the addresses. To
 look at that build with the redirects and headers of the host: `npx wrangler dev`.
 
+### Cloudflare Web Analytics
+
+It is on, with the automatic setup in the Cloudflare dashboard under Analytics > Web analytics: Cloudflare adds its script
+to each page as it serves it, so the script is not in this repository. `_headers` lets it load. Its address ends in a
+version that changes, so the whole host is allowed there and not one file. It reports to `/cdn-cgi/rum` on the site
+itself. To switch it off, disable it in the dashboard, and take it out of `_headers` and the privacy page.
+
 ### Google Analytics
 
 It is off. To switch it on, add `GOOGLE_ANALYTICS_ID` with the measurement ID (`G-…`) in Cloudflare, under Settings >
 Build > Build variables and secrets of the project, and run the build again. To switch it off, remove it and build again.
 It is not in this repository, so that a copy of the site does not count for ours.
 
-With it, the build adds the question to every page, `privacy.html`, and to `_headers` what Google needs. Nothing is asked
+With it, the build adds the question to every page, a part to `privacy.html`, and to `_headers` what Google needs. Nothing is asked
 of Google before a visitor says yes, "No" is as easy as "Yes", and the answer can be changed on the privacy page. Keep
 that page true when a setting in Google Analytics changes: it says that the advertising features are off and that details
 are kept for 14 months at most.

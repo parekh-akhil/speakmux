@@ -6,9 +6,9 @@
  *
  * It stops at a link, an anchor or a picture that leads nowhere, and at a guide the menu does not know.
  * REPO_ROOT reads the Markdown from another checkout.
- * GOOGLE_ANALYTICS_ID, such as G-ABC123, adds Google Analytics to the online build: the question to the visitor, the
- * privacy page and what the browser may load. It is a setting of the host and not in the repository, so that a copy of
- * the site does not count for ours.
+ * GOOGLE_ANALYTICS_ID, such as G-ABC123, adds Google Analytics to the online build: the question to the visitor, its
+ * part of the privacy page and what the browser may load. It is a setting of the host and not in the repository, so
+ * that a copy of the site does not count for ours.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,12 +30,12 @@ const problems = [];
 if (ANALYTICS && !/^G-[A-Z0-9]+$/.test(ANALYTICS)) {
   problems.push('GOOGLE_ANALYTICS_ID is not a measurement ID: it starts with G- and has capital letters and digits');
 }
-// The script that asks, and the link to the privacy page. Both are empty without an ID.
+// The script that asks. It is empty without an ID.
 const analytics = (up) =>
   ANALYTICS
     ? `\n  <script src="${up}analytics.js" data-id="${escape(ANALYTICS)}" data-privacy="${up}privacy"></script>`
     : '';
-const privacy = (up) => (ANALYTICS ? `<a href="${up}privacy.html">Privacy</a>` : '');
+const privacy = (up) => `<a href="${up}privacy.html">Privacy</a>`;
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const plain = (html) =>
   html
@@ -198,7 +198,7 @@ filled('index.html', {
     .split('\n\n')
     .map((part) => `<p>${escape(part)}</p>`)
     .join(''),
-  privacy: ANALYTICS ? `\n        ${privacy('')}` : '',
+  privacy: `\n        ${privacy('')}`,
   analytics: analytics(''),
 });
 filled('llms.txt', { tag });
@@ -225,7 +225,7 @@ pages.forEach((page, i) => {
           .map(({ id, depth, html }) => `<li class="d${depth}"><a href="#${id}">${html}</a></li>`)
           .join('')}</ul></nav>`
       : '',
-    foot: `<p class="edit"><a href="${GITHUB}/edit/main/${page.file}">Improve this page on GitHub</a>${ANALYTICS ? ` ${privacy(up)}` : ''}</p>
+    foot: `<p class="edit"><a href="${GITHUB}/edit/main/${page.file}">Improve this page on GitHub</a> ${privacy(up)}</p>
 <nav class="steps" aria-label="Next pages">${step(pages[i - 1], 'Before')}${step(pages[i + 1], 'Next')}</nav>`,
   });
 });
@@ -248,14 +248,14 @@ write('docs/index.html', {
   ),
 });
 
-if (ANALYTICS) {
-  write('privacy.html', {
-    title: 'Privacy on this website: speakmux',
-    description: 'What speakmux.com counts with Google Analytics, only after your yes, and how to turn it off.',
-    menu: menu(null, ''),
-    body: readFileSync(path.join(HERE, 'docs-page/privacy.html'), 'utf8'),
-  });
-}
+write('privacy.html', {
+  title: 'Privacy on this website: speakmux',
+  description: 'What speakmux.com counts about visits, what it does not, and who handles it.',
+  menu: menu(null, ''),
+  body: readFileSync(path.join(HERE, 'docs-page/privacy.html'), 'utf8').replace('{{google}}\n', () =>
+    ANALYTICS ? readFileSync(path.join(HERE, 'docs-page/privacy-google.html'), 'utf8') : '',
+  ),
+});
 
 // What the search looks through: the text of every part of every page.
 const index = pages.flatMap((page) => {
@@ -298,7 +298,7 @@ if (SITE_URL) {
       .replace('content="img/share.png"', `content="${SITE_URL}img/share.png"`)
       .replace('</head>', `  <link rel="canonical" href="${SITE_URL}">\n  <meta property="og:url" content="${SITE_URL}">\n</head>`),
   );
-  const all = ['', 'docs/', ...pages.map((page) => clean(page.out))];
+  const all = ['', 'docs/', ...pages.map((page) => clean(page.out)), 'privacy'];
   writeFileSync(
     path.join(OUT, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all
@@ -332,17 +332,16 @@ if (SITE_URL) {
       if (!headers.includes(from)) problems.push(`_headers: no "${from}" to widen for Google Analytics`);
       headers = headers.replace(from, to);
     };
-    change('The site loads nothing from elsewhere, and this holds it to that.', 'From elsewhere: Google Analytics only.');
+    change('Cloudflare Web Analytics only.', 'Cloudflare Web Analytics and Google Analytics only.');
     change(
-      "default-src 'self';",
-      `default-src 'self'; script-src 'self' ${tags}; connect-src 'self' ${tags} https://*.google-analytics.com https://*.google.com;`,
+      "script-src 'self'",
+      `connect-src 'self' ${tags} https://*.google-analytics.com https://*.google.com; script-src 'self' ${tags}`,
     );
     change("img-src 'self' data:", `img-src 'self' data: ${tags} https://*.google-analytics.com`);
   }
   writeFileSync(path.join(OUT, '_headers'), headers);
 
-  const written = ['index.html', 'docs/index.html', '404.html', ...pages.map((page) => page.out)];
-  if (ANALYTICS) written.push('privacy.html');
+  const written = ['index.html', 'docs/index.html', '404.html', 'privacy.html', ...pages.map((page) => page.out)];
   for (const file of written) {
     const html = readFileSync(path.join(OUT, file), 'utf8');
     writeFileSync(
