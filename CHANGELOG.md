@@ -21,6 +21,8 @@ new second number may change settings or the API, and this file says how.
 ### Fixed
 
 - `check-config` prints the fields of `[billing.openai]`, which it left out.
+- **The Windows install script** no longer ends with an error when a virus scanner still reads the new program. The
+  program was installed, but the script did not get to your Path or say how to go on.
 
 ## [0.1.0] - 2026-12-30
 
