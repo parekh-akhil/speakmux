@@ -6,9 +6,10 @@ use std::time::Duration;
 use axum::http::{HeaderValue, header};
 use speakmux_store::{NextReport, SentReport, Store, StoreError, TelemetryNote};
 
+use super::Telemetry;
 use super::report::{Report, WEEK, monday};
 use crate::app::AppState;
-use crate::billing::Serving;
+use crate::billing::Current;
 use crate::models::unix_now;
 
 /// How often the gateway looks whether a report is due.
@@ -29,16 +30,22 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(20);
 const DUE_WITHIN: u64 = 5 * 86_400;
 
 /// Looks [`FIRST_AFTER`] the start and then every [`EVERY`] whether a report
-/// is due, with the state `serving` gives, for as long as the server runs.
-pub(crate) async fn run(serving: Serving) {
+/// is due, with the state `current` gives, for as long as it gives one, and at
+/// once when `telemetry` tells that they were turned off. It does so with the
+/// counts off or held too: then nothing may be kept of the time before.
+pub(crate) async fn run(current: Current, telemetry: Telemetry) {
     tokio::time::sleep(FIRST_AFTER).await;
     let mut every = tokio::time::interval(EVERY);
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        every.tick().await;
-        if let Some(state) = serving.state()
-            && let Err(error) = tick(&state, unix_now()).await
-        {
+        tokio::select! {
+            _ = every.tick() => {}
+            () = telemetry.told() => {}
+        }
+        let Some(state) = current() else {
+            return;
+        };
+        if let Err(error) = tick(&state, unix_now()).await {
             tracing::warn!("the usage counts could not be kept in the store: {error}");
         }
     }
@@ -59,16 +66,20 @@ pub async fn tick(state: &AppState, now: u64) -> Result<(), StoreError> {
     let store = admin.store();
     let before = store_call(&store, Store::telemetry).await?;
     let mut note = before.clone();
-    let due =
-        if state.config().telemetry.enabled && state.telemetry().held(state.config()).is_none() {
-            plan(&mut note, now)
-        } else {
-            // Nothing is kept of a time in which nothing may be sent.
-            (note.since, note.next) = (None, None);
-            false
-        };
-    if note != before {
-        keep(&store, &note).await?;
+    let sends = state.telemetry().sends(state.config());
+    let stopped = state.telemetry().was_stopped();
+    if stopped || !sends {
+        // Nothing is kept of a time in which nothing may be sent.
+        (note.since, note.next) = (None, None);
+    }
+    let due = sends && plan(&mut note, now);
+    if note != before
+        && let Err(error) = keep(&store, &note).await
+    {
+        if stopped {
+            state.telemetry().still_stopped();
+        }
+        return Err(error);
     }
     let Some(next) = note.next.clone().filter(|_| due) else {
         return Ok(());
@@ -108,7 +119,9 @@ pub async fn tick(state: &AppState, now: u64) -> Result<(), StoreError> {
 /// Brings `note` up to `now` for a gateway whose counts are on, and says
 /// whether its next report is due.
 fn plan(note: &mut TelemetryNote, now: u64) -> bool {
-    let since = *note.since.get_or_insert(now);
+    // A clock that was ahead has left a time that is still to come.
+    let since = note.since.map_or(now, |since| since.min(now));
+    note.since = Some(since);
     let this_week = monday(now);
     let week = this_week.saturating_sub(WEEK);
     let sent = note.sent.as_ref().is_some_and(|sent| sent.week >= week);

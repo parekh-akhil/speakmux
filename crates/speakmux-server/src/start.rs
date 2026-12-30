@@ -12,7 +12,7 @@ use speakmux_core::config::{
 };
 use speakmux_core::outbound::Clients;
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
-use speakmux_providers::check::{WRONG_SIDE, file_problems};
+use speakmux_providers::check::{WRONG_SIDE, file_problems, metrics_warnings};
 use speakmux_providers::registry::{self, direct_models, targets};
 use tokio::net::TcpListener;
 
@@ -21,7 +21,7 @@ use crate::app::{AppState, Counted, Passing, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
 use crate::live::{LeftOut, ProviderHook, Reload};
-use crate::metrics::otlp::Target;
+use crate::metrics::otlp::{Latest, Target};
 use crate::metrics::{Door, Metrics};
 use crate::realtime::Places;
 use crate::telemetry::Telemetry;
@@ -65,6 +65,8 @@ pub struct Checked {
     monitoring: Option<Monitoring>,
     /// The metrics of the state this one comes after, on a reload.
     metrics: Option<Metrics>,
+    /// The metrics of the state that serves, shared by all of a gateway.
+    latest: Latest,
     /// What the usage counts go by, that of the state before on a reload.
     telemetry: Telemetry,
 }
@@ -151,6 +153,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         passing,
         monitoring,
         metrics: None,
+        latest: Latest::default(),
         telemetry: Telemetry::of(env),
     })
 }
@@ -260,6 +263,7 @@ impl Checked {
             hook: reload.hook,
             usage: now.usage().cloned(),
             metrics: now.metrics().map(|(metrics, _)| metrics.clone()),
+            latest: now.latest_metrics().clone(),
             telemetry: now.telemetry().clone(),
             left_out: reload.left_out,
             sessions: now.sessions().clone(),
@@ -317,6 +321,7 @@ impl Checked {
             passing,
             monitoring,
             metrics,
+            latest,
             telemetry,
         } = self;
         if let (None, Some(no_keys)) = (&admin, no_keys) {
@@ -336,6 +341,11 @@ impl Checked {
             build_direct(&config, &providers, &direct).map_err(|errors| refused(&file, errors))?;
         for warning in voices::unlisted(&config, &chains, &direct) {
             tracing::warn!("{warning}");
+        }
+        if !left_out.usage {
+            for warning in metrics_warnings(&config) {
+                tracing::warn!("{warning}");
+            }
         }
         // `max_request_bytes` is at most 1 GiB (`MAX_REQUEST_BYTES`), which
         // fits the `usize` of every platform Rust supports with a network,
@@ -386,6 +396,7 @@ impl Checked {
             sessions,
             passing,
             metrics,
+            latest,
             telemetry,
         };
         Ok(AppState::new(chains, direct, keys, source, max_body))

@@ -27,7 +27,11 @@ mod send;
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use speakmux_core::config::{Config, SecretSource};
+use tokio::sync::Notify;
 use url::Url;
 
 pub use report::{FORMAT, Report, WEEK};
@@ -63,6 +67,18 @@ pub(crate) struct Telemetry {
     pub do_not_track: bool,
     /// Whether this is the Docker image.
     pub docker: bool,
+    /// Word to the task that makes the reports.
+    word: Arc<Word>,
+}
+
+/// What a change of the settings tells the task that makes the reports, which
+/// looks only now and then: off and on again between two looks would
+/// otherwise go unseen, and the next report be about a time before the last
+/// yes.
+#[derive(Debug, Default)]
+struct Word {
+    stopped: AtomicBool,
+    wake: Notify,
 }
 
 /// Why no report is sent although the counts are on, or could not be if they
@@ -100,7 +116,34 @@ impl Telemetry {
                 !["", "0", "false"].contains(&value.trim().to_ascii_lowercase().as_str())
             }),
             docker: env.is_set(IN_IMAGE),
+            word: Arc::default(),
         }
+    }
+
+    /// Whether a gateway with `config` sends reports.
+    pub(crate) fn sends(&self, config: &Config) -> bool {
+        config.telemetry.enabled && self.held(config).is_none()
+    }
+
+    /// Says that the settings that serve now send no reports.
+    pub(crate) fn stopped(&self) {
+        self.word.stopped.store(true, Ordering::Release);
+        self.word.wake.notify_one();
+    }
+
+    /// Says it again for the next look, when this one could not note it.
+    pub(crate) fn still_stopped(&self) {
+        self.word.stopped.store(true, Ordering::Release);
+    }
+
+    /// Whether that was said since the last time this was asked.
+    pub(crate) fn was_stopped(&self) -> bool {
+        self.word.stopped.swap(false, Ordering::AcqRel)
+    }
+
+    /// Waits until [`stopped`](Self::stopped) is said.
+    pub(crate) async fn told(&self) {
+        self.word.wake.notified().await;
     }
 
     /// Why a gateway with `config` sends no report whatever `[telemetry]`

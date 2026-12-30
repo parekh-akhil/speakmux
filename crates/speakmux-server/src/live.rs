@@ -145,7 +145,13 @@ impl Live {
         }
         state.send_metrics();
         let router = routes(state.clone());
-        self.current.store(Arc::new(Current { state, router }));
+        self.current.store(Arc::new(Current {
+            state: state.clone(),
+            router,
+        }));
+        if !state.telemetry().sends(state.config()) {
+            state.telemetry().stopped();
+        }
         waiting
     }
 }

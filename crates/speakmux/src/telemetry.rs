@@ -62,10 +62,18 @@ pub fn turn(config: &Path, on: bool) -> ExitCode {
 /// Asks once whether the counts may be sent, in a gateway that can send them
 /// and whose owner has not said either yet. Pressing Enter means no.
 ///
-/// # Errors
-///
-/// One sentence that says what could not be read or saved.
-pub async fn offer(config: &Path) -> Result<(), String> {
+/// What goes wrong is said and is no error: `setup` shows the key of the app
+/// after this, once, and has to get there. An older gateway that still runs
+/// does not know the question.
+pub async fn offer(config: &Path) {
+    if let Err(problem) = ask_once(config).await {
+        ask::show(&format!(
+            "\nThe question about usage counts was left out, and they stay as they are: {problem}\n"
+        ));
+    }
+}
+
+async fn ask_once(config: &Path) -> Result<(), String> {
     let gateway = Gateway::open(config).await?;
     let settings = gateway.get(TELEMETRY).await?;
     if settings["decided"] == true || held(&settings).is_some() {

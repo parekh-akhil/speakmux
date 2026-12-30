@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
+use speakmux_core::config::{ConfigFiles, SecretsFile};
 use speakmux_store::{Store, TelemetryNote};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -12,6 +13,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::report::{monday, step};
 use super::*;
 use crate::admin::Admin;
+use crate::live::{LeftOut, Live, Reload};
 use crate::metrics::tests::entry;
 use crate::{AppState, ConfigFile, check};
 
@@ -244,6 +246,51 @@ async fn turning_them_off_forgets_the_report_that_waits_and_starts_the_weeks_ane
     let reports = received(&project).await;
     assert_eq!(reports.len(), before + 1);
     assert_eq!(reports.last().unwrap()["week"], "2027-01-25");
+}
+
+#[tokio::test]
+async fn off_and_on_between_two_looks_starts_the_weeks_anew() {
+    let project = project(204).await;
+    let first = Gateway::new(ON, &project).await;
+    tick(&first.state, MONDAY).await.unwrap();
+    tick(&first.state, MONDAY + 7 * DAY).await.unwrap();
+    assert_eq!(first.note().since, Some(MONDAY));
+    let reload = Reload {
+        env: std::sync::Arc::new(BTreeMap::from([(
+            "ZQ_KEY".to_owned(),
+            "zq-secret".to_owned(),
+        )])),
+        hook: None,
+        left_out: LeftOut::default(),
+    };
+    let files = ConfigFiles::at(first.folder.path().join("config.toml"));
+    let live = Live::new(first.state.clone(), reload, files, "config.toml".to_owned());
+    let secrets = SecretsFile::default();
+
+    for extra in ["", ON] {
+        let text = format!("{SETTINGS}{extra}");
+        let next = live.build(&text, &secrets).await.unwrap();
+        live.switch(next);
+    }
+    tick(&live.state(), MONDAY + 8 * DAY).await.unwrap();
+
+    let note = first.note();
+    assert_eq!(note.since, Some(MONDAY + 8 * DAY));
+    assert_eq!(note.next, None);
+    // Once: the next look goes on from there.
+    tick(&live.state(), MONDAY + 9 * DAY).await.unwrap();
+    assert_eq!(first.note().since, Some(MONDAY + 8 * DAY));
+}
+
+#[tokio::test]
+async fn a_clock_that_was_ahead_does_not_stop_the_reports() {
+    let project = project(204).await;
+    let gateway = Gateway::new(ON, &project).await;
+    tick(&gateway.state, MONDAY + 3_650 * DAY).await.unwrap();
+
+    tick(&gateway.state, MONDAY).await.unwrap();
+
+    assert_eq!(gateway.note().since, Some(MONDAY));
 }
 
 #[test]

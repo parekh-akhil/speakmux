@@ -19,19 +19,20 @@ use speakmux_providers::pass_through::PassThrough;
 
 use crate::admin::{self, Admin};
 use crate::auth::{self, GatewayKeys, require_key};
+use crate::billing;
 use crate::body::{MAX_DRAIN_TIME, limit_length, read_whole, set_aside, unread};
 use crate::error::{ApiError, Code};
 use crate::headers;
 use crate::host::{Gate, same_machine};
 use crate::live::{Live, Reload, Switched};
 use crate::log::log_request;
-use crate::metrics::otlp::Target;
+use crate::metrics::otlp::{Latest, Target};
 use crate::metrics::{self, Door, METRICS, Metrics};
 use crate::models::{self, MODELS, ONE_MODEL, unix_now};
 use crate::pass_through::{PASS_THROUGH, pass_through};
 use crate::realtime::{Places, REALTIME, realtime};
 use crate::stt::{TRANSCRIPTIONS, transcriptions};
-use crate::telemetry::Telemetry;
+use crate::telemetry::{self, Telemetry};
 use crate::tts::{SPEECH, speech};
 use crate::usage::UsageLog;
 use crate::voices::{VOICES, voices};
@@ -76,6 +77,8 @@ struct Shared {
     passing: Passing,
     /// What `[metrics]` needs, while it is on.
     metrics: Option<Counted>,
+    /// The metrics of the state that serves now.
+    latest: Latest,
     /// What the usage counts go by besides the configuration.
     telemetry: Telemetry,
 }
@@ -106,6 +109,7 @@ pub(crate) struct Source {
     pub sessions: Places,
     pub passing: Passing,
     pub metrics: Option<Counted>,
+    pub latest: Latest,
     pub telemetry: Telemetry,
 }
 
@@ -134,6 +138,7 @@ impl AppState {
             sessions,
             passing,
             metrics,
+            latest,
             telemetry,
         } = source;
         Self(Arc::new(Shared {
@@ -154,6 +159,7 @@ impl AppState {
             sessions,
             passing,
             metrics,
+            latest,
             telemetry,
         }))
     }
@@ -185,8 +191,41 @@ impl AppState {
     /// Sends the metrics from now on where this state says, or nowhere: for
     /// the state that serves.
     pub(crate) fn send_metrics(&self) {
-        if let Some(counted) = &self.0.metrics {
+        let counted = self.0.metrics.as_ref();
+        self.0
+            .latest
+            .set(counted.map(|counted| counted.numbers.clone()));
+        if let Some(counted) = counted {
             counted.numbers.send_to(counted.target.clone());
+        }
+    }
+
+    /// Sends the metrics once more, where the settings that serve now say: for
+    /// whoever [`run`](crate::run)s the gateway, after its last request. It
+    /// takes a few seconds at most.
+    pub async fn send_last_metrics(&self) {
+        if let Some(metrics) = self.0.latest.get() {
+            metrics.send_last().await;
+        }
+    }
+
+    /// The metrics of the state that serves now, for the state after this one.
+    pub(crate) fn latest_metrics(&self) -> &Latest {
+        &self.0.latest
+    }
+
+    /// Whether this is the state of a gateway, and not of a command that
+    /// answers itself.
+    fn counts_usage(&self) -> bool {
+        let reload = self.0.reload.as_ref();
+        self.admin().is_some() && reload.is_none_or(|reload| !reload.left_out.usage)
+    }
+
+    /// Makes the reports of the usage counts from now on, with the state
+    /// `current` gives.
+    fn report_usage(&self, current: billing::Current) {
+        if self.counts_usage() {
+            tokio::spawn(telemetry::run(current, self.telemetry().clone()));
         }
     }
 
@@ -336,26 +375,32 @@ impl std::fmt::Debug for AppState {
 ///
 /// The usage log reads what providers billed with the providers of the
 /// state that serves now ([`billing`](crate::billing)), and the metrics are
-/// sent where that state says, which takes a running Tokio runtime.
+/// sent where that state says. The usage counts are looked at, with that state too, as
+/// long as the application is there. All of it takes a running Tokio runtime.
 pub fn app(state: AppState) -> Router {
     state.send_metrics();
     let file = state.admin().and_then(|admin| admin.config_path().cloned());
     match (state.0.reload.clone(), file) {
         (Some(reload), Some(file)) => {
             let shown = state.config_name().to_owned();
-            let usage = state.usage().cloned();
+            let first = state.clone();
             let live = Live::new(state, reload, ConfigFiles::at(file), shown);
-            if let Some(usage) = usage {
-                let weak = Arc::downgrade(&live);
-                usage.serve_from(Arc::new(move || weak.upgrade().map(|live| live.state())));
+            let weak = Arc::downgrade(&live);
+            let current: billing::Current =
+                Arc::new(move || weak.upgrade().map(|live| live.state()));
+            if let Some(usage) = first.usage() {
+                usage.serve_from(Arc::clone(&current));
             }
+            first.report_usage(current);
             Router::new().fallback_service(Switched(live))
         }
         _ => {
+            let weak = Arc::downgrade(&state.0);
+            let current: billing::Current = Arc::new(move || weak.upgrade().map(AppState));
             if let Some(usage) = state.usage() {
-                let weak = Arc::downgrade(&state.0);
-                usage.serve_from(Arc::new(move || weak.upgrade().map(AppState)));
+                usage.serve_from(Arc::clone(&current));
             }
+            state.report_usage(current);
             routes(state)
         }
     }

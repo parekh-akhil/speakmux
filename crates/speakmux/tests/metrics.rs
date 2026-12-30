@@ -4,6 +4,11 @@
 
 mod home_common;
 
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use home_common::{CONFIG, Home, Ran};
 
 /// The output of a command that did what it was asked.
@@ -36,6 +41,7 @@ fn they_are_turned_on_and_a_key_opens_them() {
     assert!(done(&off).contains("The metrics are off."), "{off:?}");
     let on = home.run(&["metrics", "on"]);
     assert!(done(&on).contains("programs on this computer"), "{on:?}");
+    assert!(done(&on).contains("nginx"), "{on:?}");
     assert!(config().contains("[metrics]\nenabled = true\n"));
 
     let _gateway = home.serve();
@@ -62,4 +68,59 @@ fn they_are_turned_on_and_a_key_opens_them() {
     assert_eq!(read(&url, None).0, 200);
     done(&home.run(&["metrics", "off"]));
     assert_ne!(read(&url, None).0, 200);
+}
+
+/// A collector that takes every sending, and how many it got.
+fn collector() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let got = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&got);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = BufReader::new(stream.unwrap());
+            let mut length = 0;
+            let mut line = String::new();
+            while stream.read_line(&mut line).unwrap_or(0) > 2 {
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse().unwrap();
+                }
+                line.clear();
+            }
+            let mut body = vec![0; length];
+            if length == 0 || stream.read_exact(&mut body).is_err() {
+                continue;
+            }
+            count.fetch_add(1, Ordering::SeqCst);
+            let answer = b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+            let _ = stream.get_mut().write_all(answer);
+        }
+    });
+    (url, got)
+}
+
+/// The program itself, and not only the library, sends the last numbers, with
+/// the settings it ends with.
+#[test]
+fn the_program_sends_the_last_numbers_when_it_stops() {
+    for turned_on_later in [false, true] {
+        let home = Home::new();
+        let (url, got) = collector();
+        let enabled = !turned_on_later;
+        let settings = format!(
+            "{CONFIG}[metrics]\nenabled = {enabled}\n[metrics.otlp]\nendpoint = \"{url}\"\n\
+             interval_seconds = 3600\n"
+        );
+        std::fs::write(home.path("config.toml"), settings).unwrap();
+        let mut gateway = home.serve();
+        if turned_on_later {
+            done(&home.run(&["metrics", "on"]));
+        }
+        assert_eq!(got.load(Ordering::SeqCst), 0);
+
+        done(&home.run(&["stop"]));
+
+        assert_eq!(gateway.code(), Some(0));
+        assert_eq!(got.load(Ordering::SeqCst), 1, "later: {turned_on_later}");
+    }
 }

@@ -225,8 +225,6 @@ pub async fn serve_checked(
     let listener = checked.bind().await?;
     let state = checked.ready().await?;
     run(listener, app(state.clone()), state.server(), shutdown).await;
-    if let Some((metrics, _)) = state.metrics() {
-        metrics.send_last().await;
-    }
+    state.send_last_metrics().await;
     Ok(())
 }

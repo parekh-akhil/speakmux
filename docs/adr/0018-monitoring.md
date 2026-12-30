@@ -28,6 +28,9 @@ The log layer already makes one row for every speech request, with the names tha
 metrics count from the same row, so they cannot disagree with Activity and Usage, and what is kept out of the
 one is kept out of the other. They count with the usage log off too.
 
+A model that the gateway passes over because it cannot take the request was not called. It is counted apart, in
+`speakmux_provider_refusals_total`, so that an alert about a failing provider is about the provider.
+
 ### 3. Only names of the owner's, and fixed words
 
 A label holds a route, a provider entry or a model of the configuration, or a word from a fixed list. A name
@@ -39,6 +42,9 @@ memory of the gateway and of the tool. The name of an app is left out because it
 The numbers say what the owner's routes are called and what they cost. Without a key of their own they are
 answered only on this computer, by the rule of the admin API. `key` in `[metrics]` opens them to who sends it,
 and it opens nothing else.
+
+A proxy on the same computer can hide that a request came from elsewhere. The admin API has a password behind this
+rule and the numbers have nothing, so the command that turns them on and the guides say to make a key then.
 
 ### 5. No package of OpenTelemetry's in the program
 
