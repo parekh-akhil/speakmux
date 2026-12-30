@@ -87,6 +87,9 @@ The site is at <https://speakmux.com>, served by Cloudflare as plain files. Clou
 `main` builds the site again, so a change to a guide is online a few minutes after it is merged. When a build fails, the
 last one stays.
 
+The build adds the DNS records of both addresses itself. It fails while an old `A`, `AAAA` or `CNAME` record of
+`speakmux.com` or `www` is in the way: delete that record in Cloudflare, and run the build again.
+
 | Setting of the build in Cloudflare | Value |
 | --- | --- |
 | Root directory | `site` |
