@@ -8,6 +8,11 @@ new second number may change settings or the API, and this file says how.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Windows install script** no longer ends with an error when a virus scanner still reads the new program. The
+  program was installed, but the script did not get to your Path or say how to go on.
+
 ## [0.1.0] - 2026-12-30
 
 The first release: a self-hosted gateway that puts speech-to-text and text-to-speech providers, and models on
