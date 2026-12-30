@@ -2,34 +2,56 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Words for search and for shared links. Change them here, and in the h1 and the first lines of the page. -->
-  <title>OpenAI-compatible speech-to-text and TTS gateway | speakmux</title>
-  <meta name="description" content="Open-source, self-hosted gateway for speech-to-text and text-to-speech. One OpenAI-compatible API for Deepgram, Gemini, Groq, Gnani and local Whisper.">
+  <!-- Words for search and for shared links. Change them here, and in the h1 and the first lines of the page.
+       The name comes first in the title, so that a search for it finds this page. -->
+  <title>speakmux: OpenAI-compatible speech-to-text and TTS gateway</title>
+  <meta name="description" content="speakmux is an open-source, self-hosted gateway for speech-to-text and text-to-speech. One OpenAI-compatible API for Deepgram, Gemini, Groq and Whisper.">
   <meta property="og:title" content="speakmux: one OpenAI-compatible API for every speech engine">
   <meta property="og:description" content="Open-source, self-hosted gateway for speech-to-text and text-to-speech, in the cloud and on your own computer.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="speakmux">
   <meta property="og:image" content="img/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="speakmux. Every speech engine, one API. Open-source gateway for speech to text and text to speech.">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "speakmux",
-    "url": "https://speakmux.com/",
-    "description": "A self-hosted, open-source gateway that puts speech-to-text and text-to-speech providers, cloud and local, behind one OpenAI-compatible API.",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Windows, macOS, Linux",
-    "license": "https://www.apache.org/licenses/LICENSE-2.0",
-    "softwareVersion": "{{version}}",
-    "downloadUrl": "https://github.com/parekh-akhil/speakmux/releases/latest",
-    "sameAs": "https://github.com/parekh-akhil/speakmux",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://speakmux.com/#site",
+        "name": "speakmux",
+        "alternateName": "speakmux.com",
+        "url": "https://speakmux.com/",
+        "about": { "@id": "https://speakmux.com/#program" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://speakmux.com/#program",
+        "name": "speakmux",
+        "url": "https://speakmux.com/",
+        "description": "A self-hosted, open-source gateway that puts speech-to-text and text-to-speech providers, cloud and local, behind one OpenAI-compatible API.",
+        "image": "https://speakmux.com/img/share.png",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Windows, macOS, Linux",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "softwareVersion": "{{version}}",
+        "downloadUrl": "https://github.com/parekh-akhil/speakmux/releases/latest",
+        "sameAs": "https://github.com/parekh-akhil/speakmux",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    ]
   }
   </script>
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#3459ea">
-  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="img/icon-96.png" type="image/png" sizes="96x96">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css">
   <noscript><style>[role=tabpanel][hidden]{display:block!important}.play,.switch,.copy,.copy-one,#line-copy,.talk{display:none}</style></noscript>
@@ -274,7 +296,7 @@ console.log(text.text);</code></pre>
       <div class="wrap">
         <div class="intro">
           <h2>Try it, compare it and run it from one page</h2>
-          <p>The web page is inside the program. It works on a phone, in light and dark, by keyboard and with a screen reader.</p>
+          <p>The web page is inside the program. It works on a phone, in light and dark and by keyboard, and it is built for screen readers.</p>
         </div>
         <div data-tabs class="shots">
           <div class="tabs" role="tablist" aria-label="Pages">
@@ -435,13 +457,13 @@ console.log(text.text);</code></pre>
         <a href="docs/api.html">API</a>
         <a href="docs/changelog.html">Changelog</a>
         <a href="docs/contributing.html">Contribute</a>
-        <a href="https://github.com/parekh-akhil/speakmux/blob/main/SECURITY.md">Report a security problem</a>
+        <a href="https://github.com/parekh-akhil/speakmux/blob/main/SECURITY.md">Report a security problem</a>{{privacy}}
       </nav>
       <p class="fine">Apache 2.0. The names of the services belong to their owners, who have no part in speakmux.</p>
     </div>
   </footer>
 
   <script src="site.js"></script>
-  <script src="talk.js"></script>
+  <script src="talk.js"></script>{{analytics}}
 </body>
 </html>

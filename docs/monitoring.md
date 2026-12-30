@@ -8,6 +8,8 @@ It is off until you turn it on. Nothing goes to anyone but the tool you choose. 
 [usage counts](telemetry.md) for the project are something else, with a switch of their own. The reasons for the
 rules here are in [decision record 0018](adr/0018-monitoring.md).
 
+> Version 0.1.0 does not have it yet. It comes with the next one.
+
 ## Turn it on
 
 ```sh

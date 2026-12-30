@@ -6,6 +6,9 @@
  *
  * It stops at a link, an anchor or a picture that leads nowhere, and at a guide the menu does not know.
  * REPO_ROOT reads the Markdown from another checkout.
+ * GOOGLE_ANALYTICS_ID, such as G-ABC123, adds Google Analytics to the online build: the question to the visitor, its
+ * part of the privacy page and what the browser may load. It is a setting of the host and not in the repository, so
+ * that a copy of the site does not count for ours.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +24,18 @@ const SITE_URL = process.argv[2]?.replace(/\/*$/, '/');
 // The host serves docs/install.html as docs/install, and docs/index.html as docs/.
 const clean = (to) => to.replace(/(^|\/)index\.html(?=#|$)/, '$1').replace(/\.html(?=#|$)/, '');
 
+const ANALYTICS = SITE_URL ? (process.env.GOOGLE_ANALYTICS_ID ?? '').trim() : '';
+
 const problems = [];
+if (ANALYTICS && !/^G-[A-Z0-9]+$/.test(ANALYTICS)) {
+  problems.push('GOOGLE_ANALYTICS_ID is not a measurement ID: it starts with G- and has capital letters and digits');
+}
+// The script that asks. It is empty without an ID.
+const analytics = (up) =>
+  ANALYTICS
+    ? `\n  <script src="${up}analytics.js" data-id="${escape(ANALYTICS)}" data-privacy="${up}privacy"></script>`
+    : '';
+const privacy = (up) => `<a href="${up}privacy.html">Privacy</a>`;
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const plain = (html) =>
   html
@@ -157,13 +171,15 @@ ${group.pages
 function write(out, values) {
   const up = '../'.repeat(out.split('/').length - 1);
   const head = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${clean(out)}">` : '';
-  const html = template.replace(/\{\{(\w+)\}\}/g, (_, name) => ({ up, head, ...values })[name] ?? '');
+  const html = template.replace(/\{\{(\w+)\}\}/g, (_, name) => ({ up, head, analytics: analytics(up), ...values })[name] ?? '');
   mkdirSync(path.dirname(path.join(OUT, out)), { recursive: true });
   writeFileSync(path.join(OUT, out), html);
 }
 
 rmSync(OUT, { recursive: true, force: true });
-for (const part of ['index.html', 'site.css', 'site.js', 'talk.js', 'llms.txt', 'audio', 'fonts', 'img']) {
+const files = ['index.html', 'site.css', 'site.js', 'talk.js', 'llms.txt', 'favicon.ico', 'audio', 'fonts', 'img'];
+if (ANALYTICS) files.push('analytics.js');
+for (const part of files) {
   cpSync(path.join(HERE, part), path.join(OUT, part), { recursive: true });
 }
 // The prompt for an AI agent, and the release it names, are written in docs/agents.md only.
@@ -182,6 +198,8 @@ filled('index.html', {
     .split('\n\n')
     .map((part) => `<p>${escape(part)}</p>`)
     .join(''),
+  privacy: `\n        ${privacy('')}`,
+  analytics: analytics(''),
 });
 filled('llms.txt', { tag });
 for (const part of ['docs.css', 'docs.js']) {
@@ -207,7 +225,7 @@ pages.forEach((page, i) => {
           .map(({ id, depth, html }) => `<li class="d${depth}"><a href="#${id}">${html}</a></li>`)
           .join('')}</ul></nav>`
       : '',
-    foot: `<p class="edit"><a href="${GITHUB}/edit/main/${page.file}">Improve this page on GitHub</a></p>
+    foot: `<p class="edit"><a href="${GITHUB}/edit/main/${page.file}">Improve this page on GitHub</a> ${privacy(up)}</p>
 <nav class="steps" aria-label="Next pages">${step(pages[i - 1], 'Before')}${step(pages[i + 1], 'Next')}</nav>`,
   });
 });
@@ -227,6 +245,15 @@ write('docs/index.html', {
           })
           .join('')}</ul></section>`,
     ).join('\n'),
+  ),
+});
+
+write('privacy.html', {
+  title: 'Privacy on this website: speakmux',
+  description: 'What speakmux.com counts about visits, what it does not, and who handles it.',
+  menu: menu(null, ''),
+  body: readFileSync(path.join(HERE, 'docs-page/privacy.html'), 'utf8').replace('{{google}}\n', () =>
+    ANALYTICS ? readFileSync(path.join(HERE, 'docs-page/privacy-google.html'), 'utf8') : '',
   ),
 });
 
@@ -269,9 +296,9 @@ if (SITE_URL) {
     landing,
     readFileSync(landing, 'utf8')
       .replace('content="img/share.png"', `content="${SITE_URL}img/share.png"`)
-      .replace('</head>', `  <link rel="canonical" href="${SITE_URL}">\n</head>`),
+      .replace('</head>', `  <link rel="canonical" href="${SITE_URL}">\n  <meta property="og:url" content="${SITE_URL}">\n</head>`),
   );
-  const all = ['', 'docs/', ...pages.map((page) => clean(page.out))];
+  const all = ['', 'docs/', ...pages.map((page) => clean(page.out)), 'privacy'];
   writeFileSync(
     path.join(OUT, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all
@@ -286,6 +313,7 @@ if (SITE_URL) {
   const notFound = template.replace(/\{\{(\w+)\}\}/g, (_, name) => {
     const values = {
       up: '/',
+      analytics: analytics('/'),
       head: '<meta name="robots" content="noindex">',
       title: 'Page not found: speakmux',
       description: 'This page does not exist.',
@@ -295,9 +323,26 @@ if (SITE_URL) {
     return values[name] ?? '';
   });
   writeFileSync(path.join(OUT, '404.html'), notFound);
-  cpSync(path.join(HERE, '_headers'), path.join(OUT, '_headers'));
+  let headers = readFileSync(path.join(HERE, '_headers'), 'utf8');
+  if (ANALYTICS) {
+    // What Google lists for Analytics without its advertising features:
+    // https://developers.google.com/tag-platform/security/guides/csp
+    const tags = 'https://www.googletagmanager.com';
+    const change = (from, to) => {
+      if (!headers.includes(from)) problems.push(`_headers: no "${from}" to widen for Google Analytics`);
+      headers = headers.replace(from, to);
+    };
+    change('Cloudflare Web Analytics only.', 'Cloudflare Web Analytics and Google Analytics only.');
+    change(
+      "script-src 'self'",
+      `connect-src 'self' ${tags} https://*.google-analytics.com https://*.google.com; script-src 'self' ${tags}`,
+    );
+    change("img-src 'self' data:", `img-src 'self' data: ${tags} https://*.google-analytics.com`);
+  }
+  writeFileSync(path.join(OUT, '_headers'), headers);
 
-  for (const file of ['index.html', 'docs/index.html', '404.html', ...pages.map((page) => page.out)]) {
+  const written = ['index.html', 'docs/index.html', '404.html', 'privacy.html', ...pages.map((page) => page.out)];
+  for (const file of written) {
     const html = readFileSync(path.join(OUT, file), 'utf8');
     writeFileSync(
       path.join(OUT, file),

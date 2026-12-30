@@ -269,6 +269,10 @@ pub struct ServiceModel {
     /// speech-to-text model whose service says it gives none, and for text
     /// to speech.
     pub segments: bool,
+    /// Whether it gives the time of each word of a transcription: false for
+    /// a speech-to-text model whose service says it gives none, and for
+    /// text to speech.
+    pub words: bool,
     /// Whether it transcribes a finished clip: false for a speech-to-text
     /// model that only transcribes live audio, and for text to speech.
     pub clips: bool,
@@ -331,6 +335,7 @@ pub(crate) async fn services(
                                 formats: formats(direct.get(kind)?),
                                 segments: kind == ChainKind::Stt
                                     && gives_segments(&entry.kind, model),
+                                words: kind == ChainKind::Stt && gives_words(&entry.kind, model),
                                 clips: kind == ChainKind::Stt && takes_clips(&entry.kind, model),
                                 live: direct.get(kind).is_some_and(Chain::hears_live),
                                 streams: kind == ChainKind::Tts
@@ -443,12 +448,43 @@ pub struct Route {
     /// Whether every service of a speech-to-text route gives a
     /// transcription's timed segments. False for text to speech.
     pub segments: bool,
+    /// Which services of a speech-to-text route give the time of each word.
+    /// `none` for text to speech.
+    pub words: Share,
     /// Whether a service of a speech-to-text route transcribes a finished
     /// clip. False for text to speech.
     pub clips: bool,
     /// Whether a service of a speech-to-text route transcribes speech while
     /// it is spoken. False for text to speech.
     pub live: bool,
+}
+
+/// How many services of a route can do something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Share {
+    /// Every one, so it can be asked for whichever answers.
+    All,
+    /// Some: a request for it passes over the others.
+    Some,
+    /// None, so a request for it is refused.
+    None,
+}
+
+impl Share {
+    /// The share of `answers` that are yes. `None` when there is no answer.
+    fn of(answers: impl IntoIterator<Item = bool>) -> Self {
+        let (mut yes, mut no) = (false, false);
+        for answer in answers {
+            yes |= answer;
+            no |= !answer;
+        }
+        match (yes, no) {
+            (true, false) => Self::All,
+            (true, true) => Self::Some,
+            (false, _) => Self::None,
+        }
+    }
 }
 
 /// One step of a route.
@@ -476,6 +512,20 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
         .iter()
         .filter_map(|(name, chain)| {
             let effective = config.effective(name)?;
+            // What each target of a speech-to-text route answers to `asked`.
+            let heard = |asked: fn(&str, &str) -> bool| {
+                chain
+                    .steps
+                    .iter()
+                    .filter(|_| chain.kind == ChainKind::Stt)
+                    .flat_map(|step| &step.targets)
+                    .map(move |target| {
+                        config
+                            .providers
+                            .get(&target.provider)
+                            .is_some_and(|entry| asked(&entry.kind, &target.model))
+                    })
+            };
             Some(Route {
                 name: name.clone(),
                 display_name: chain.display_name.clone(),
@@ -501,28 +551,9 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
                     .map(|(code, route)| (code.to_owned(), route.clone()))
                     .collect(),
                 formats: state.chain(name).map(formats).unwrap_or_default(),
-                segments: chain.kind == ChainKind::Stt
-                    && chain
-                        .steps
-                        .iter()
-                        .flat_map(|step| &step.targets)
-                        .all(|target| {
-                            config
-                                .providers
-                                .get(&target.provider)
-                                .is_some_and(|entry| gives_segments(&entry.kind, &target.model))
-                        }),
-                clips: chain.kind == ChainKind::Stt
-                    && chain
-                        .steps
-                        .iter()
-                        .flat_map(|step| &step.targets)
-                        .any(|target| {
-                            config
-                                .providers
-                                .get(&target.provider)
-                                .is_some_and(|entry| takes_clips(&entry.kind, &target.model))
-                        }),
+                segments: Share::of(heard(gives_segments)) == Share::All,
+                words: Share::of(heard(gives_words)),
+                clips: Share::of(heard(takes_clips)) != Share::None,
                 live: state.chain(name).is_some_and(Chain::hears_live),
             })
         })
@@ -535,6 +566,12 @@ pub(crate) async fn routes(State(state): State<AppState>) -> Json<Vec<Route>> {
 /// A kind or model the manifest does not list is taken to give them.
 fn gives_segments(kind: &str, model: &str) -> bool {
     may_have(kind, model, "verbose")
+}
+
+/// Whether `model` of `kind` gives the time of each word, read as
+/// [`gives_segments`] is: not when it marks `word_timestamps` unsupported.
+fn gives_words(kind: &str, model: &str) -> bool {
+    may_have(kind, model, "word_timestamps")
 }
 
 /// Whether `model` of `kind` transcribes a finished clip, read as

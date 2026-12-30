@@ -172,6 +172,43 @@ fn a_chain_error_gets_the_code_the_engine_gives_it() {
     assert_eq!(seen.len(), 6, "every way a chain ends: {seen:?}");
 }
 
+/// The gateway's own reason not to send a request reaches the client when it
+/// is about the request. One about the gateway's keys does not, and neither
+/// does what a provider said.
+#[test]
+fn a_reason_about_the_request_is_the_message() {
+    const REASON: &str = "zq-this target returns text only";
+    let answer = |error: ProviderError| {
+        ApiError::of_chain(&ChainError::Refused {
+            error,
+            attempts: Vec::new(),
+        })
+    };
+    let ours = |kind| answer(ProviderError::refused(kind, Refusal::Other(REASON))).message;
+    let of_the_request = [
+        ErrorKind::UnsupportedCapability,
+        ErrorKind::UnsupportedLanguage,
+        ErrorKind::UnsupportedFormat,
+        ErrorKind::InputTooLarge,
+        ErrorKind::InvalidRequest,
+    ];
+    for kind in KINDS {
+        let fixed = ApiError::of(Code::of_kind(kind)).message;
+        let expected = if of_the_request.contains(&kind) {
+            REASON
+        } else {
+            fixed
+        };
+        assert_eq!(ours(kind), expected, "{kind:?}");
+        let theirs = answer(ProviderError::new(kind, "zq-provider-text"));
+        assert_eq!(theirs.message, fixed, "{kind:?}");
+    }
+    let missing = ProviderError::refused(ErrorKind::Upstream, Refusal::ModelNotHere);
+    let missing = answer(missing);
+    assert_eq!(missing.message, Refusal::ModelNotHere.reason());
+    assert_eq!(missing.param, Some("model"));
+}
+
 /// The name of the way `ended` ended. The match has no wildcard, so a way
 /// that is added must be listed, and the test above then checks it.
 fn end(ended: &ChainError) -> &'static str {

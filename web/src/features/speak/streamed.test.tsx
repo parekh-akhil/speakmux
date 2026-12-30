@@ -64,7 +64,7 @@ function streaming() {
 /** Waits until Speak is there: a busy computer takes a while to load its first page. */
 async function opened() {
   await waitFor(
-    () => expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('Troy'),
+    () => expect(screen.getByRole('button', { name: /Voice/ })).toHaveTextContent('narrator'),
     { timeout: 5_000 },
   );
 }

@@ -104,8 +104,8 @@ async fn the_services_name_their_keys_by_variable_and_their_models_by_side() {
                 "proxy": null,
             }],
             "models": [
-                { "id": "voice-model", "side": "tts", "formats": [], "segments": false, "clips": false, "live": false, "streams": false },
-                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true, "clips": true, "live": false, "streams": false },
+                { "id": "voice-model", "side": "tts", "formats": [], "segments": false, "words": false, "clips": false, "live": false, "streams": false },
+                { "id": STT_MODEL, "side": "stt", "formats": [], "segments": true, "words": true, "clips": true, "live": false, "streams": false },
             ],
         }])
     );
@@ -139,6 +139,7 @@ async fn the_routes_give_their_steps_and_switches() {
             "languages": {},
             "formats": [],
             "segments": true,
+            "words": "all",
             "clips": true,
             "live": false,
         })
@@ -158,7 +159,13 @@ async fn routes_and_models_give_the_formats_and_timings_their_services_make() {
          [[chains.deepgram-voice.steps]]\ntargets = [\"deepgram/aura-2\"]\n\n\
          [providers.gemini]\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\n\
          [chains.gemini-listening]\nkind = \"stt\"\ndeadline_ms = 1000\n\n\
-         [[chains.gemini-listening.steps]]\ntargets = [\"gemini/gemini-3.5-transcribe\"]\n"
+         [[chains.gemini-listening.steps]]\ntargets = [\"gemini/gemini-3.5-transcribe\"]\n\n\
+         [providers.gnani]\ncredentials = [\"env:{PROVIDER_VARIABLE}\"]\n\n\
+         [chains.gnani-listening]\nkind = \"stt\"\ndeadline_ms = 1000\n\n\
+         [[chains.gnani-listening.steps]]\ntargets = [\"gnani/prisma-v2.5\"]\n\n\
+         [chains.mixed-listening]\nkind = \"stt\"\ndeadline_ms = 1000\n\n\
+         [[chains.mixed-listening.steps]]\n\
+         targets = [\"gnani/prisma-v2.5\", \"gemini/gemini-3.5-transcribe\"]\n"
     );
     let (admin, browser) = signed_in(&provider, &extra).await;
     let made = json!(["flac", "mp3", "opus", "pcm", "wav"]);
@@ -172,6 +179,7 @@ async fn routes_and_models_give_the_formats_and_timings_their_services_make() {
         .unwrap();
     assert_eq!(route["formats"], made);
     assert_eq!(route["segments"], false);
+    assert_eq!(route["words"], "none");
     // Gemini gives word timings and no segments.
     let named = |name: &str| {
         routes
@@ -183,7 +191,13 @@ async fn routes_and_models_give_the_formats_and_timings_their_services_make() {
             .clone()
     };
     assert_eq!(named("gemini-listening")["segments"], false);
+    assert_eq!(named("gemini-listening")["words"], "all");
     assert_eq!(named("listen")["segments"], true);
+    // Gnani gives neither, so a route with both gives words from Gemini alone.
+    assert_eq!(named("gnani-listening")["segments"], false);
+    assert_eq!(named("gnani-listening")["words"], "none");
+    assert_eq!(named("mixed-listening")["segments"], false);
+    assert_eq!(named("mixed-listening")["words"], "some");
     let services = read(&admin, &browser, "/services").await;
     let deepgram = services
         .as_array()
@@ -198,6 +212,14 @@ async fn routes_and_models_give_the_formats_and_timings_their_services_make() {
         .find(|model| model["id"] == "aura-2")
         .unwrap();
     assert_eq!(aura["formats"], made);
+    let gnani = services
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|service| service["name"] == "gnani")
+        .unwrap();
+    let mut heard = gnani["models"].as_array().unwrap().iter();
+    assert!(heard.all(|model| model["words"] == false && model["segments"] == false));
     admin.server.stop().await.unwrap();
 }
 

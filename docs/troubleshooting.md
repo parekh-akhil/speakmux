@@ -38,7 +38,7 @@ log_provider_messages = true
 | `the download is not the file of the release: its checksum is another one` | The file was damaged or changed on the way, and nothing was installed. Try again, from another network if it goes on |
 | `it needs glibc, which this system does not have` | Alpine Linux and a few others use another library. Use [the Docker image](docker.md) |
 | Windows says that it protected your PC | The program is not signed. [Check the file](install.md#check-the-download), then choose **More info** and **Run anyway** |
-| macOS holds the program back | It is not signed with an Apple certificate, and a browser downloaded it. [install.md](install.md#macos) has the command that allows it |
+| macOS holds the program back, or it ends at once with `killed` | It is not signed with an Apple certificate, and a browser downloaded it. [install.md](install.md#macos) has the command that allows it |
 | Linux names a missing `GLIBC_` version | Your system has a glibc older than 2.35. Use a newer system or [the Docker image](docker.md) |
 | `this system has no root certificates, ...: install the package ca-certificates` | Install that package. A very small system or a bare container often lacks it |
 
@@ -107,7 +107,8 @@ works for WAV and PCM only.
 
 **`unsupported_capability` when you ask for word times or segments.** Not every provider gives them. Groq and
 Deepgram give both, Gemini words only, and Gnani, OpenAI and the models on this computer neither. Put one that has
-them in the route. [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says why.
+them in the route, or ask for the text alone (`response_format` `json`). [KNOWN_ISSUES.md](../KNOWN_ISSUES.md)
+says why.
 
 **`input_too_large` for a recording.** The largest request is 25 MiB; `max_request_bytes` in
 [`[server]`](configuration.md#server) raises it. A provider may take less: Gemini about 15 MB, Groq and OpenAI 25 MB,

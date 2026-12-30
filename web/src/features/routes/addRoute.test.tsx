@@ -1,4 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { admin, gateway, resetAdmin } from '../../test/gateway';
@@ -120,6 +121,46 @@ describe('Add a route', () => {
     await act(() => user.type(name, 'everyday-listening'));
     expect(within(dialog).getByText('There is a route of this name already.')).toBeVisible();
     expect(admin.saved).toEqual([]);
+  });
+
+  it('opens on what this computer can do, once it knows which models are here', async () => {
+    admin.routes = [];
+    const [stt, tts] = admin.services[0]!.models;
+    admin.services = [
+      {
+        ...admin.services[0]!,
+        name: 'local',
+        kind: 'local',
+        display_name: 'This computer',
+        keys: [],
+        models: [
+          { ...stt!, id: 'whisper-turbo' },
+          { ...tts!, id: 'supertonic-3' },
+        ],
+      },
+    ];
+    for (const model of localModels.list.models) {
+      if (model.side === 'stt') model.state = 'absent';
+    }
+    // The list comes after the dialog is open.
+    let send = () => {};
+    const held = new Promise<void>((resolve) => (send = resolve));
+    gateway.use(
+      http.get('*/admin/api/local-models', async () => {
+        await held;
+        return HttpResponse.json(localModels.list);
+      }),
+    );
+    const user = userEvent.setup();
+    const dialog = await open(user);
+    expect(within(dialog).getByRole('button', { name: 'Add the route' })).toBeDisabled();
+    act(send);
+
+    expect(await within(dialog).findByDisplayValue('default-tts')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: /Try first/ })).toHaveTextContent(
+      'This computer, supertonic-3',
+    );
+    expect(within(dialog).queryByText(/No service can do this yet/)).toBeNull();
   });
 
   it('says what to do when no service can serve a route', async () => {

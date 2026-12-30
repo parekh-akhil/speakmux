@@ -1608,6 +1608,11 @@ export interface components {
             segments: boolean;
             /** @description The steps in the order they run. */
             steps: components["schemas"]["RouteStep"][];
+            /**
+             * @description Which services of a speech-to-text route give the time of each word.
+             *     `none` for text to speech.
+             */
+            words: components["schemas"]["Share"];
         };
         /** @description The health of the targets of one route. */
         RouteHealth: {
@@ -1737,6 +1742,12 @@ export interface components {
              *     streamed too, in finished pieces.
              */
             streams: boolean;
+            /**
+             * @description Whether it gives the time of each word of a transcription: false for
+             *     a speech-to-text model whose service says it gives none, and for
+             *     text to speech.
+             */
+            words: boolean;
         };
         /** @description Whether the admin password is set and whether the request is signed in. */
         SessionState: {
@@ -1755,6 +1766,11 @@ export interface components {
             /** @description The new admin password: 12 to 256 characters. */
             password: string;
         };
+        /**
+         * @description How many services of a route can do something.
+         * @enum {string}
+         */
+        Share: "all" | "some" | "none";
         /**
          * @description A side of a service.
          * @enum {string}

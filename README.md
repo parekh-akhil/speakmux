@@ -8,7 +8,7 @@
 
 speakmux is a self-hosted, OpenAI-compatible gateway for speech-to-text (STT, ASR) and text-to-speech (TTS).
 It puts cloud and local speech engines behind one API, so you switch provider by changing configuration,
-not code.
+not code. The website, with all the guides, is [speakmux.com](https://speakmux.com/).
 
 - **One API for speech-to-text (STT, ASR) and text-to-speech (TTS).** OpenAI's SDKs work after a change of the
   base URL and the key. Speech is streamed while it is made, and live transcription works over a WebSocket.

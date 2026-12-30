@@ -4,12 +4,11 @@
  * saved at once; everything else is changed on its card.
  */
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { type Change, type Route, type Service, localModelsQuery } from '../../api/admin';
+import { type Change, type Route, type Service } from '../../api/admin';
 import type { Voices } from '../../api/gateway';
 import { serviceName } from '../../api/names';
-import { useVoices } from '../../api/queries';
+import { useDownloaded, useVoices } from '../../api/queries';
 import { languageName } from '../../i18n/format';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -52,15 +51,7 @@ export function AddRoute({
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const local = useQuery({
-    ...localModelsQuery,
-    enabled: services.some((service) => service.kind === 'local'),
-  });
-  const absent = new Set(
-    (local.data?.models ?? [])
-      .filter((model) => model.state !== 'ready')
-      .map((model) => model.name),
-  );
+  const local = useDownloaded(services);
   // A model of this computer that is not downloaded answers nothing yet.
   const targets = (side: Side): SelectOption[] =>
     services.flatMap((service) =>
@@ -70,7 +61,7 @@ export function AddRoute({
         service.models
           .filter((model) => model.side === side)
           .map((model) => model.id)
-          .filter((model) => service.kind !== 'local' || !absent.has(model)),
+          .filter((model) => local.isHere(service.name, model)),
       ).map((model) => ({
         id: `${service.name}/${model}`,
         label: `${service.display_name ?? serviceName(service.name)}, ${model}`,
@@ -80,10 +71,12 @@ export function AddRoute({
     const usual = `default-${side}`;
     return routes.some((route) => route.name === usual) ? '' : usual;
   };
-  const [side, setSide] = useState<Side>(
-    targets('stt').length === 0 && targets('tts').length > 0 ? 'tts' : 'stt',
-  );
-  const [name, setName] = useState(free(side));
+  // Until one is chosen, the side that has a service: the list of models on
+  // this computer may still come in and change which that is.
+  const [chosen, setSide] = useState<Side | null>(null);
+  const side = chosen ?? (targets('stt').length === 0 && targets('tts').length > 0 ? 'tts' : 'stt');
+  const [typed, setName] = useState<string | null>(null);
+  const name = typed ?? free(side);
   const [first, setFirst] = useState<string | null>(null);
   const [second, setSecond] = useState(NONE);
   const [asked, setAsked] = useState(false);
@@ -145,7 +138,6 @@ export function AddRoute({
           value={side}
           onChange={(value) => {
             const next = value as Side;
-            if (name === free(side)) setName(free(next));
             setSide(next);
             setFirst(null);
             setSecond(NONE);
@@ -219,7 +211,9 @@ export function AddRoute({
           <Button
             variant="primary"
             type="submit"
-            isDisabled={options.length === 0 || Boolean(loading) || settings.busy}
+            isDisabled={
+              options.length === 0 || local.isLoading || Boolean(loading) || settings.busy
+            }
           >
             <Trans>Add the route</Trans>
           </Button>

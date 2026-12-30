@@ -16,7 +16,7 @@ draft with them, their checksums and the two scripts that install it. Nothing is
 
 1. Set `version` under `[workspace.package]` in `Cargo.toml` and run `cargo check`, which writes it to `Cargo.lock`.
    Set it in `web/package.json` too, with `npm version --no-git-tag-version 0.2.0` in `web/`, and run
-   `cargo xtask gen-api`.
+   `cargo xtask gen-api`. Do the same with `npm version` in `packaging/npm/`.
 2. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date, put an empty `[Unreleased]` above it, and
    renew the links at the end. The page of the release shows this section.
 3. When a command, a message or a line that installs speakmux changed, change the [skill](../../skills/speakmux/SKILL.md)
@@ -41,13 +41,33 @@ draft with them, their checksums and the two scripts that install it. Nothing is
    release.
 4. Follow [install.md](../install.md) and [docker.md](../docker.md) once, as a new user would.
 
+5. Publish the npm package, once the release is public. It downloads the program from that release, and
+   `npm publish` first takes the checksums of the release into it, or stops when there is none:
+
+   ```sh
+   cd packaging/npm
+   npm test
+   npm publish
+   ```
+
+   Then try it with `npx speakmux@0.2.0 --version`.
+
 The first time only: GitHub keeps a new image private. Open the package `speakmux` on the maintainer's profile, and
 under **Package settings** change its visibility to public.
 
 A version with a `-`, such as `0.2.0-rc.1`, becomes a pre-release: `latest` and the links of `install.md` stay on the
 release before it.
 
+## crates.io
+
+The crate `speakmux` on crates.io is a page that leads to the website, from `packaging/crate`. It is not the program:
+`cargo install` would build it without the web page, which is made outside of the crates, and without local speech,
+whose library is fetched first. All six crates of the workspace would also have to be published. A release changes
+nothing there. When the page itself changes, raise the version in its `Cargo.toml` and run `cargo publish` in that
+folder.
+
 ## When something is wrong
 
 A draft can be deleted and its tag too; fix it, and tag again. A published version is never changed: fix it in the
-next one, and say so on the page of the broken one.
+next one, and say so on the page of the broken one. The same holds for npm and crates.io, which take each version
+once.

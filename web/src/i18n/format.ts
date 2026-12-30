@@ -27,6 +27,11 @@ export function count(value: number): string {
   return new Intl.NumberFormat(i18n.locale).format(value);
 }
 
+/** Names as a list in the words of the language, such as "a, b and c". */
+export function listed(names: string[]): string {
+  return new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(names);
+}
+
 /** A share from 0 to 1 as a percentage, such as "12%". */
 export function percent(value: number): string {
   return new Intl.NumberFormat(i18n.locale, { style: 'percent', maximumFractionDigits: 0 }).format(

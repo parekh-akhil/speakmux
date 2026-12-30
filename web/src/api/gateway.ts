@@ -249,31 +249,61 @@ export interface TranscriptionRequest {
   fileName: string;
   language?: string;
   prompt?: string;
+  /** Whether the time of each word is wanted. */
   words?: boolean;
   /**
-   * Whether the model gives timed segments, which a detailed answer asks for
-   * unless it asks for words. False for a model that gives none: then the
-   * request asks for words, or, with a prompt, for the text alone.
+   * What the model can tell beside the text; everything, when it is not
+   * known. Without a wish for words the request asks for as much of it as
+   * brings the language and the length of the clip along.
    */
-  segments?: boolean;
+  gives?: { segments: boolean; words: boolean };
 }
 
-/** Transcribes a clip through the gateway, asking for the language and timings. */
+/** How much a request asks for: the text alone, or with details and a kind of timing. */
+type Detail = 'text' | 'segments' | 'words';
+
+/** What a request asks for: words when they are wanted, else what the model gives. */
+function detailOf({ words, gives, prompt }: TranscriptionRequest): Detail {
+  if (words || (gives && !gives.segments && gives.words && !prompt)) return 'words';
+  return gives && !gives.segments ? 'text' : 'segments';
+}
+
+/** The codes of a service that does not take the request as it was asked. */
+const NOT_LIKE_THIS = ['unsupported_capability', 'invalid_request'];
+
+/**
+ * Transcribes a clip through the gateway, with the language and timings when
+ * the model gives them. Not every service says what it gives, such as a
+ * server of one's own: one that refuses details nobody wished for is asked
+ * again for the text alone.
+ */
 export async function transcribe(
+  request: TranscriptionRequest,
+  signal?: AbortSignal,
+): Promise<TranscriptResult> {
+  const detail = detailOf(request);
+  try {
+    return await askFor(detail, request, signal);
+  } catch (error) {
+    const refused = error instanceof GatewayError && NOT_LIKE_THIS.includes(error.code);
+    if (!refused || detail === 'text' || request.words) throw error;
+    return askFor('text', request, signal);
+  }
+}
+
+/** Sends one transcription request for `detail`. */
+async function askFor(
+  detail: Detail,
   request: TranscriptionRequest,
   signal?: AbortSignal,
 ): Promise<TranscriptResult> {
   const form = new FormData();
   form.append('file', request.file, request.fileName);
   form.append('model', request.model);
-  const textOnly = request.segments === false && !request.words && !!request.prompt;
-  const words = request.words || (request.segments === false && !textOnly);
-  form.append('response_format', textOnly ? 'json' : 'verbose_json');
+  form.append('response_format', detail === 'text' ? 'json' : 'verbose_json');
   if (request.language) form.append('language', request.language);
   if (request.prompt) form.append('prompt', request.prompt);
-  if (words) {
-    form.append('timestamp_granularities[]', 'word');
-  }
+  if (detail === 'words') form.append('timestamp_granularities[]', 'word');
   const response = await send(`${PLAYGROUND}/transcriptions`, {
     method: 'POST',
     body: form,

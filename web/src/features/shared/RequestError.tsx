@@ -3,18 +3,30 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { GatewayError } from '../../api/gateway';
 import { Disclosure } from '../../ui/Disclosure';
 import { Notice } from '../../ui/Notice';
-import { reason } from './explain';
+import { ownReason, reasonOf } from './explain';
 import { WhatHappened } from './WhatHappened';
 
 export function RequestError({ error }: { error: unknown }) {
   const { i18n } = useLingui();
   const gateway = error instanceof GatewayError ? error : null;
-  const why = gateway ? i18n._(reason(gateway.code)) : null;
+  const why = gateway ? i18n._(reasonOf(gateway)) : null;
+  const own = gateway ? ownReason(gateway) : null;
   return (
     <div className="flex flex-col gap-3">
       <Notice tone="bad" title={<Trans>This did not work</Trans>}>
         {why ? (
-          <Trans>The gateway says {why}.</Trans>
+          <>
+            <p className="m-0">
+              <Trans>The gateway says {why}.</Trans>
+            </p>
+            {own ? (
+              <p className="m-0">
+                <Trans>
+                  Its reason: <span lang="en">{own}</span>.
+                </Trans>
+              </p>
+            ) : null}
+          </>
         ) : (
           <Trans>Something went wrong in the page.</Trans>
         )}

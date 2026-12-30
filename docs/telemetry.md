@@ -6,8 +6,8 @@ made, kept or sent.
 
 This is not [monitoring](monitoring.md), which gives numbers about your gateway to a tool of your own.
 
-> This version of speakmux has no address to send to, so it sends nothing and does not ask you. The page
-> describes what a version with one does.
+> Version 0.1.0 does not have this. The next one does, but it has no address to send to, so it sends nothing
+> and does not ask you. The page describes what a version with an address does.
 
 ## Everything that is sent
 

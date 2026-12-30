@@ -22,7 +22,7 @@ new second number may change settings or the API, and this file says how.
 
 - `check-config` prints the fields of `[billing.openai]`, which it left out.
 
-## [0.1.0] - 2026-12-29
+## [0.1.0] - 2026-12-30
 
 The first release: a self-hosted gateway that puts speech-to-text and text-to-speech providers, and models on
 your own computer, behind one API in the format of OpenAI's.
@@ -45,7 +45,8 @@ your own computer, behind one API in the format of OpenAI's.
   language of a text found from the letters it is written in, for 22 scripts from Amharic to Thai.
 - **A web page**, built into the program: try speech in both directions and compare up to three services side by
   side, add providers and keys, change routes without a restart and undo it, make a key for each app, and see
-  every request and what it cost. It works by keyboard and screen reader, on a phone, in light and dark.
+  every request and what it cost. It works by keyboard, on a phone, in light and dark, and is
+  built for screen readers.
 - **Commands.** `speakmux setup` leads from nothing to a running gateway. Others start it in the background and
   at sign-in, add providers and keys, download models, speak a text or write down a recording, and show use and
   cost.
