@@ -24,6 +24,7 @@ export const MENU = [
       { file: 'docs/providers/gnani.md', title: 'Gnani', about: 'Both directions, and live' },
       { file: 'docs/providers/groq.md', title: 'Groq', about: 'Whisper and Orpheus' },
       { file: 'docs/providers/openai.md', title: 'OpenAI', about: 'Speech to text' },
+      { file: 'docs/providers/sarvam.md', title: 'Sarvam', about: 'Saaras and Bulbul, not tried yet' },
       {
         file: 'docs/providers/openai_compatible.md',
         title: 'Your own server',

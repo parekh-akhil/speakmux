@@ -95,13 +95,14 @@ From then on:
 | [Gnani](docs/providers/gnani.md) | Yes | Yes | Yes |
 | [Groq](docs/providers/groq.md) | Yes | Yes | |
 | [OpenAI](docs/providers/openai.md) | Yes | No: OpenAI ends its speech endpoint on 2027-01-06 | Not tried with OpenAI yet |
+| [Sarvam](docs/providers/sarvam.md) | Built, not tried with Sarvam yet | The same | |
 | [Any server with OpenAI's audio format](docs/providers/openai_compatible.md) | Built, not tried with a self-hosted server yet | The same | |
 
 Which languages work depends on the provider and the model; the page of each says what it lists and what was
 tried. [PROVIDERS.md](PROVIDERS.md) has the status of every capability. It is generated from files that the tests
 hold to the code, and nothing is marked done there without a run against the provider itself.
 
-Next are Cloudflare Workers AI, AssemblyAI, ElevenLabs, MiniMax, Sarvam, Soniox, xAI and YourVoic. A provider you
+Next are Cloudflare Workers AI, AssemblyAI, ElevenLabs, MiniMax, Soniox, xAI and YourVoic. A provider you
 miss can be [asked for](https://github.com/parekh-akhil/speakmux/issues/new/choose) or
 [added](docs/contributing/add-a-provider.md).
 

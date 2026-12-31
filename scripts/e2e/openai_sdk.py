@@ -5,11 +5,12 @@ key differ. Each check prints one line. The script stops at the first
 rate-limit answer and exits with 1 if any check failed. No key is printed.
 
 The checks of the gateway in front of Groq are in this file; those of the
-gateway in front of Deepgram, of the Gemini API, of Gnani and of OpenAI are
-in checks_deepgram.py, checks_gemini.py, checks_gnani.py and
-checks_openai.py, which use the helpers of this file. `--provider` says which
-set to run, and must match the configuration the gateway was started with
-(gateway.toml, deepgram.toml, gemini.toml, gnani.toml or openai.toml).
+gateway in front of Deepgram, of the Gemini API, of Gnani, of OpenAI and of
+Sarvam are in checks_deepgram.py, checks_gemini.py, checks_gnani.py,
+checks_openai.py and checks_sarvam.py, which use the helpers of this file.
+`--provider` says which set to run, and must match the configuration the
+gateway was started with (gateway.toml, deepgram.toml, gemini.toml,
+gnani.toml, openai.toml or sarvam.toml).
 `--stream` runs the checks of streamed speech in checks_stream.py instead, or
 for OpenAI, which has no speech here, those of a clip's text as events.
 
@@ -334,7 +335,7 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "--provider",
-        choices=["groq", "deepgram", "gemini", "gnani", "openai"],
+        choices=["groq", "deepgram", "gemini", "gnani", "openai", "sarvam"],
         default="groq",
         help="the provider the gateway was started for (default: groq)",
     )

@@ -109,6 +109,26 @@ on how long a request may wait, set per provider kind. Until then, give a
 gateway that serves several clients more than one Gnani key
 (`credentials = [...]` of the entry), or put another target after Gnani.
 
+## Sarvam takes clips of at most 30 seconds
+
+**What you see.** A transcription of a WAV clip longer than 30 seconds is
+refused for the `sarvam` targets with `413` and the code `input_too_large`,
+before Sarvam is called, and a chain moves on to its next target. A clip in
+another format reaches Sarvam, which refuses it: the client gets `400` and
+`invalid_request`, and the chain stops there.
+
+**Why.** Sarvam's REST endpoint, `POST /speech-to-text`, takes at most 30
+seconds of audio a request. The gateway knows the length of a WAV clip only.
+Sarvam's documentation gives one error code for every bad request, so the
+adapter cannot tell a clip that is too long from a wrong field.
+
+**What a fix would need.** For the chain, Sarvam's real answer to a long clip,
+which nobody has recorded yet: if its message says what is wrong, the adapter
+(`crates/speakmux-providers/src/sarvam/error.rs`) can report
+`input_too_large`. Until then, send WAV, or put Sarvam after a provider that
+takes longer clips. For longer clips, the split at pauses described under
+Gnani above, or Sarvam's batch API, which needs polling.
+
 ## Deepgram's bill has not been read from Deepgram itself yet
 
 **What you see.** A Deepgram request shows "not read yet" for a few minutes,

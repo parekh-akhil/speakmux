@@ -15,6 +15,7 @@
 | [This computer](https://github.com/k2-fsa/sherpa-onnx) | Free (On your computer) | ✅ | ✅ | 🟡 | ➖ | ➖ | ➖ | ➖ | 🟡 | ➖ | ➖ |
 | [OpenAI](https://openai.com/api) | Paid | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ⏳ | ⏳ | 🟡 | 🟡 |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ➖ | ➖ |
+| [Sarvam](https://www.sarvam.ai) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Text-to-speech
 
@@ -27,6 +28,7 @@
 | [This computer](https://github.com/k2-fsa/sherpa-onnx) | Free (On your computer) | ✅ | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ✅ | ✅ |
 | [OpenAI](https://openai.com/api) | Not supported | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | Free | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| [Sarvam](https://www.sarvam.ai) | Free (Signup credit) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Common
 
@@ -39,6 +41,7 @@
 | [This computer](https://github.com/k2-fsa/sherpa-onnx) | ✅ | ➖ | ➖ | ➖ | ➖ | ✅ | ➖ | ✅ | ✅ |
 | [OpenAI](https://openai.com/api) | ✅ | 🟡 | ⏳ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [OpenAI-compatible server](https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/openai_compatible.md) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ |
+| [Sarvam](https://www.sarvam.ai) | ⏳ | ⏳ | ⏳ | ⏳ | 🟡 | 🟡 | ⏳ | ⏳ | ✅ |
 
 ## Models
 
@@ -65,6 +68,10 @@
 - openai · stt · gpt-live-transcribe (untested)
 - openai_compatible · stt · configured-by-user (untested)
 - openai_compatible · tts · configured-by-user (untested)
+- sarvam · stt · saaras:v4 (untested)
+- sarvam · stt · saaras:v3 (untested)
+- sarvam · tts · bulbul:v4-flash (untested)
+- sarvam · tts · bulbul:v3 (untested)
 
 ## Notes
 
@@ -179,3 +186,30 @@
 - openai_compatible · tts.stream: The adapter waits for the whole answer. Whether a server sends its audio while it makes it depends on the server.
 - openai_compatible · tts.synthesis: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
 - openai_compatible · tts.voices: No self-hosted server has been tested. A vendor that uses this adapter is checked on its own; its status is on that vendor's page.
+- sarvam · common.cost_estimate: The gateway estimates the cost of each answered request from the rupee prices below, those of the pay-as-you-go plan, converted to dollars at inr_per_usd of [usage], and the web page shows it. Sarvam's page does not say whether tax is in them, and no estimate has been compared with an invoice.
+- sarvam · common.error_mapping: Built from Sarvam's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400, 404 and 422 an invalid request, and the rest upstream errors. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · common.live_test: The live tests are written and have not run.
+- sarvam · common.multi_credential: Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Sarvam with two keys is recorded.
+- sarvam · common.outbound_proxy: Every call goes through the proxy the configuration names, as with every provider. Its test replays recorded answers, so it waits for the live run too.
+- sarvam · common.passthrough: An app reaches the speech endpoints with a gateway key once passthrough is on for the entry, checked at a local server. WebSockets are not passed through. Partial until a live run is reported.
+- sarvam · common.quota_detection: 402 and 429 are quota errors, with the wait of a retry-after header when one is sent. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · common.recorded_tests: None yet: a recording is a real answer, and the live tests that save them have not run.
+- sarvam · stt.confidence: Sarvam gives a probability of the language it found and none of the words, so none is returned.
+- sarvam · stt.language_detect: A request with no language sends unknown, and the transcript carries the language_code Sarvam found. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · stt.language_hint: The request's language is sent as language_code with the region IN (hi gives hi-IN), and Odia, or, as od-IN, Sarvam's own code. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · stt.live: Sarvam has live transcription over a WebSocket. The adapter does not use it yet.
+- sarvam · stt.live_partials: See live.
+- sarvam · stt.max_clip: Sarvam takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent. Of another format the length is not known, and Sarvam's documentation names no error code for a clip that is too long, so its 400 is read as an invalid request and a chain does not move on.
+- sarvam · stt.prompt: On saaras:v4 the prompt is split at commas and line ends, and the terms go as keyterms, a JSON array. Sarvam takes up to 50, of up to 64 characters each. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · stt.sync: One clip of at most 30 seconds in one multipart request to POST /speech-to-text, with mode=transcribe. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · stt.verbose: With timestamp_granularity=segment. Sarvam says a request usually gives one segment for the whole clip. It gives no length of the clip, so that of a WAV clip is measured by the adapter. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · stt.word_timestamps: On saaras:v4 with timestamp_granularity=word. A word Sarvam could not time is left out of the words and stays in the text. Words and segments together are refused before anything is sent, because Sarvam gives one of them in a request. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.chunking: The gateway splits text over max_chars, 2500 characters, and sends the pieces one after another; it has no conformance test or recording for Sarvam.
+- sarvam · tts.format_mp3: output_audio_codec=mp3 at 24000 Hz. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.format_opus: output_audio_codec=opus at 24000 Hz. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.format_pcm: output_audio_codec=linear16 at 8000, 16000, 22050, 24000, 32000, 44100 or 48000 Hz; any other rate is refused before anything is sent. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.format_wav: output_audio_codec=wav at 24000 Hz. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.speed: A speed from 0.5 to 2.0 is sent as pace, 1.0 is not sent, and any other speed is refused before anything is sent. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.stream: The same body to POST /text-to-speech/stream, whose answer is the audio, passed on as it arrives. PCM over 24000 Hz is a whole answer, because Sarvam does not stream it. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.synthesis: POST /text-to-speech with the text, model, speaker and language_code; the audio comes as base64 in JSON. Sarvam needs a language, so text with none is sent with that of its script, and with en-IN for Latin letters. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones.
+- sarvam · tts.voices: The 222 voices of bulbul:v4-flash and the 37 of bulbul:v3 that Sarvam's Python library names, fixed in code; a voice not in its model's list is refused before anything is sent. Planned until a live run has spoken with some of them.

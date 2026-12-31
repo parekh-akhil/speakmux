@@ -17,6 +17,8 @@ new second number may change settings or the API, and this file says how.
   report would say, and `docs/telemetry.md` explains each field. This version has no address to send to, so it
   sends nothing and does not ask.
 - `speakmux.db` gets a table for them at the first start, after which an older version refuses the file.
+- **Sarvam**, with your own key: speech to text with Saaras in 23 Indian languages, and speech with Bulbul in eleven,
+  streamed too. It is built from Sarvam's documentation and has not been tried with Sarvam itself yet.
 
 ### Fixed
 

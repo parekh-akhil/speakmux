@@ -19,6 +19,7 @@ SPEAKERS = {
     "deepgram": ("deepgram/aura-2", "thalia-en", ["pcm", "mp3", "opus", "flac"], True, 2100),
     "gemini": ("gemini/gemini-3.8-flash-tts", "Kore", ["pcm"], True, None),
     "gnani": ("gnani/timbre-v3.0", "Avinash", ["pcm", "mp3"], True, 2100),
+    "sarvam": ("sarvam/bulbul:v4-flash", "shubh_enhi_ads", ["pcm", "mp3", "opus", "flac"], True, 2600),
 }
 STARTS = {"wav": b"RIFF", "opus": b"OggS", "flac": b"fLaC"}
 

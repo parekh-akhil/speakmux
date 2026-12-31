@@ -419,6 +419,7 @@ async fn a_gateway_that_cannot_reload_says_so() {
             (json!("groq"), json!(false)),
             (json!("openai"), json!(false)),
             (json!("openai_compatible"), json!(true)),
+            (json!("sarvam"), json!(false)),
         ]
     );
     assert_eq!(kinds[2]["name"], "Gnani Vachana");

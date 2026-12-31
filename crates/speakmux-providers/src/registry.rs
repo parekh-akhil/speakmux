@@ -37,7 +37,7 @@ use url::Url;
 
 use crate::openai_compatible::{OpenAiCompatible, VendorOptions};
 use crate::pass_through::Native;
-use crate::{deepgram, gemini, gnani, groq, local, openai, openai_compatible};
+use crate::{deepgram, gemini, gnani, groq, local, openai, openai_compatible, sarvam};
 
 pub use error::{RegistryError, RegistryErrorKind, RegistryErrors};
 pub use models::{
@@ -188,6 +188,16 @@ const TABLE: &[Kind] = &[
             )))
         }),
         native: Some(openai_compatible::NATIVE),
+    },
+    Kind {
+        name: "sarvam",
+        sides: Sides::BOTH,
+        manifest: include_str!("sarvam/provider.toml"),
+        builder: Builder::Fixed(
+            |context| Ok(Built::both(sarvam::provider(context)?)),
+            Some(|base_url, context| Ok(Built::both(sarvam::provider_at(base_url, context)))),
+        ),
+        native: Some(sarvam::NATIVE),
     },
 ];
 
