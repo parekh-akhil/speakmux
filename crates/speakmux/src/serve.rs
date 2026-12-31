@@ -166,6 +166,7 @@ async fn serve(
     let note = held.map(Held::note);
     let stop = asked_to_stop(signals, admin.clone(), note);
     run_server(listener, app(state.clone()), state.server(), stop).await;
+    state.send_last_metrics().await;
     Ok(())
 }
 

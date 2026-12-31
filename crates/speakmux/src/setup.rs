@@ -72,7 +72,7 @@ pub fn run(config: &Path, given: Given) -> ExitCode {
             at_sign_in(config, given.autostart, given.yes)?;
         }
         if !given.yes {
-            telemetry::offer(config).await?;
+            telemetry::offer(config).await;
         }
         say(&last_words(config, secret.as_deref()).await?);
         Ok(ExitCode::SUCCESS)

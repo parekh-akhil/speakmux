@@ -13,7 +13,7 @@ use opentelemetry_proto::tonic::metrics::v1::{metric, number_data_point};
 use prost::Message as _;
 use speakmux_core::config::Temporality;
 use speakmux_core::speech::http_client;
-use speakmux_store::usage::{Attempt, Request};
+use speakmux_store::usage::{Attempt, OK, Request};
 use url::Url;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -94,7 +94,7 @@ fn a_request_adds_to_each_number_once() {
         "speakmux_request_duration_seconds_count{side=\"tts\",route=\"speak\"} 1".to_owned(),
         format!("speakmux_first_output_seconds_sum{{side=\"tts\",{groq}}} 0.3"),
         format!("speakmux_first_output_seconds_count{{side=\"tts\",{groq}}} 1"),
-        "speakmux_provider_attempts_total{provider=\"local\",model=\"model\",outcome=\"unsupported_voice\"} 1".to_owned(),
+        "speakmux_provider_refusals_total{provider=\"local\",model=\"model\",outcome=\"unsupported_voice\"} 1".to_owned(),
         "speakmux_provider_attempts_total{provider=\"deepgram\",model=\"aura-2\",outcome=\"provider_quota\"} 1".to_owned(),
         format!("speakmux_provider_attempts_total{{{groq},outcome=\"ok\"}} 1"),
         "speakmux_provider_attempt_duration_seconds_sum{provider=\"deepgram\",model=\"aura-2\"} 0.2".to_owned(),
@@ -416,4 +416,117 @@ async fn the_task_ends_when_the_numbers_are_sent_nowhere() {
     tokio::time::sleep(Duration::from_secs(20)).await;
 
     assert!(weak.upgrade().is_none());
+}
+
+#[test]
+fn only_what_the_gateway_refused_itself_is_no_try() {
+    let metrics = Metrics::default();
+    let mut entry = entry();
+    let attempt = |outcome: &str, latency_ms, provider_status| Attempt {
+        target: "zq/model".to_owned(),
+        outcome: outcome.to_owned(),
+        latency_ms,
+        provider_status,
+    };
+    entry.attempts = vec![
+        attempt("input_too_large", 0, None),
+        // A server on this computer that is down answers in no time.
+        attempt("provider_error", 0, None),
+        attempt("input_too_large", 12, None),
+        attempt("input_too_large", 0, Some(413)),
+    ];
+
+    metrics.speech(&entry, Some("speak"));
+
+    let text = text_of(&metrics);
+    let count = |family: &str, outcome: &str| {
+        let start = format!(
+            "speakmux_provider_{family}_total{{provider=\"zq\",model=\"model\",outcome=\"{outcome}\"}} "
+        );
+        text.lines()
+            .find_map(|line| line.strip_prefix(&start).map(str::to_owned))
+    };
+    assert_eq!(count("refusals", "input_too_large").as_deref(), Some("1"));
+    assert_eq!(count("attempts", "input_too_large").as_deref(), Some("2"));
+    assert_eq!(count("attempts", "provider_error").as_deref(), Some("1"));
+    assert_eq!(count("refusals", "provider_error"), None);
+}
+
+#[tokio::test]
+async fn delta_sends_nothing_twice_to_a_target_that_is_set_again() {
+    let collector = Collector::start(200).await;
+    let metrics = Metrics::default();
+    metrics.send_to(Some(collector.target(Temporality::Delta)));
+    metrics.response("/health", 200);
+    metrics.send_last().await;
+
+    metrics.send_to(None);
+    metrics.response("/health", 200);
+    metrics.send_to(Some(collector.target(Temporality::Delta)));
+    metrics.send_last().await;
+
+    let sent = counts(&collector.last().await);
+    assert_eq!(sent["speakmux.http.responses /health 200"], 1.0);
+}
+
+#[tokio::test]
+async fn two_sendings_at_once_count_nothing_twice() {
+    let collector = Collector::start(200).await;
+    let metrics = Metrics::default();
+    metrics.send_to(Some(collector.target(Temporality::Delta)));
+    metrics.response("/health", 200);
+
+    tokio::join!(metrics.send_last(), metrics.send_last());
+
+    let requests = collector.0.received_requests().await.unwrap();
+    let total: f64 = requests
+        .iter()
+        .map(|request| ExportMetricsServiceRequest::decode(request.body.as_slice()).unwrap())
+        .filter_map(|sent| {
+            counts(&sent)
+                .get("speakmux.http.responses /health 200")
+                .copied()
+        })
+        .sum();
+    assert_eq!((requests.len(), total), (2, 1.0));
+}
+
+#[tokio::test]
+async fn a_collector_that_does_not_answer_does_not_hold_up_the_end() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(60)))
+        .mount(&server)
+        .await;
+    let metrics = Metrics::default();
+    metrics.send_to(Some(Collector(server).target(Temporality::Cumulative)));
+    let began = std::time::Instant::now();
+
+    metrics.send_last().await;
+
+    let took = began.elapsed();
+    assert!(
+        took < otlp::LAST_TIMEOUT + Duration::from_secs(1),
+        "{took:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_shorter_interval_does_not_wait_for_the_end_of_the_longer_one() {
+    let collector = Collector::start(200).await;
+    let metrics = Metrics::default();
+    metrics.send_to(Some(collector.target(Temporality::Cumulative)));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let mut target = collector.target(Temporality::Cumulative);
+    target.interval = Duration::from_millis(100);
+    metrics.send_to(Some(target));
+
+    let arrived = async {
+        while metrics.push().outcome().arrived_at.is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), arrived)
+        .await
+        .unwrap();
 }

@@ -24,6 +24,10 @@ speakmux metrics on
 enabled = true
 ```
 
+> **Behind a proxy on the same computer, make a key.** To speakmux, a request that nginx or another proxy passes on
+> can look like one from this computer. If the proxy passes every path on, anyone who reaches it reads the numbers. Run
+> `speakmux metrics key`, or let the proxy pass on only `/v1` and `/health`.
+
 Now `http://127.0.0.1:8080/metrics` answers programs on the same computer. An app's key does not open it,
 because the numbers name your routes and say what they cost.
 
@@ -85,8 +89,8 @@ enabled = true
 endpoint = "http://127.0.0.1:4318"
 ```
 
-It sends them every 60 seconds and once more when it stops, over HTTP in OTLP's binary form, to `/v1/metrics`
-below the address. A hosted service also wants a key in a header, kept outside the file:
+It sends them every 60 seconds, over HTTP in OTLP's binary form, to `/v1/metrics` below the address, and once more
+when it stops, for which it waits three seconds at most. A hosted service also wants a key in a header, kept outside the file:
 
 ```toml
 [metrics.otlp]
@@ -107,11 +111,12 @@ its numbers too. The log says when sendings begin to fail and when they arrive a
 
 | Name | Labels | What it is |
 | --- | --- | --- |
-| `speakmux_requests_total` | `side`, `route`, `provider`, `model`, `outcome`, `source` | Speech requests that ended |
+| `speakmux_requests_total` | `side`, `route`, `provider`, `model`, `outcome`, `source` | Speech requests that ended. A live transcription that went on with another provider counts once for each |
 | `speakmux_request_duration_seconds` | `side`, `route` | Time from a request to the end of its answer, without live transcriptions |
 | `speakmux_first_output_seconds` | `side`, `provider`, `model` | Time to the first sound of streamed speech, or to the first words of streamed text |
-| `speakmux_provider_attempts_total` | `provider`, `model`, `outcome` | Tries of one model of a provider. One request can have several |
-| `speakmux_provider_attempt_duration_seconds` | `provider`, `model` | Time a try took. One that the gateway refused itself, such as a text over a model's limit, is not in it |
+| `speakmux_provider_attempts_total` | `provider`, `model`, `outcome` | Calls of one model of a provider. One request can have several |
+| `speakmux_provider_refusals_total` | `provider`, `model`, `outcome` | Requests that speakmux did not send to a model because it cannot take them, such as a text over its limit or a voice it does not have. The provider was not called, so it says nothing about how it does |
+| `speakmux_provider_attempt_duration_seconds` | `provider`, `model` | Time a call took |
 | `speakmux_audio_seconds_total` | `provider`, `model` | Seconds of audio that were transcribed |
 | `speakmux_characters_total` | `provider`, `model` | Characters of text that were spoken |
 | `speakmux_estimated_cost_usd_total` | `side`, `provider`, `model` | Estimated cost in US dollars, as **Usage** shows it. It is not what a provider billed, and a model without a price has none |
@@ -127,7 +132,7 @@ Times are histograms: each has `_bucket`, `_sum` and `_count`.
 | `side` | `stt` for speech to text, `tts` for text to speech |
 | `route` | The route or `provider/model` the request named, or `(unknown)` for a name your settings do not have |
 | `provider`, `model` | Those that answered, by the name in your settings. Not there when none did |
-| `outcome` | `ok`, or the [error code](api.md#errors) |
+| `outcome` | `ok`, or the [error code](api.md#errors). `client_closed` is an app that hung up before the end, such as one whose user interrupts the speech: it is no failure, and neither **Usage** nor the dashboard counts it as one |
 | `source` | `app`, or `playground` for **Speak** and **Listen** on the web page |
 | `path` | The path of the route, or `(other)` |
 

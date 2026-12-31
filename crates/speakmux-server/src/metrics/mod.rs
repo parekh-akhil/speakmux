@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use speakmux_store::usage::{Entry, OK};
+use speakmux_store::usage::{Attempt, Entry};
 
 pub(crate) use endpoint::Door;
 use otlp::Push;
@@ -70,12 +70,17 @@ const FIRST_OUTPUT: Family = Family::times(
 const ATTEMPTS: Family = Family::count(
     "speakmux.provider.attempts",
     "",
-    "Tries of one model of a provider, by how they ended.",
+    "Calls of one model of a provider, by how they ended.",
+);
+const REFUSALS: Family = Family::count(
+    "speakmux.provider.refusals",
+    "",
+    "Requests the gateway did not send to a model of a provider that cannot take them, by why.",
 );
 const ATTEMPT_TIME: Family = Family::times(
     "speakmux.provider.attempt.duration",
     REQUEST_BOUNDS,
-    "Time a try of one model of a provider took. A try the gateway refused itself is not in it.",
+    "Time a call of one model of a provider took.",
 );
 const AUDIO: Family = Family::count(
     "speakmux.audio",
@@ -250,11 +255,13 @@ impl Metrics {
             let tried = [("provider", provider), ("model", model)];
             let [name, of] = tried;
             let labels = Labels::of([name, of, ("outcome", attempt.outcome.as_str())]);
-            counts.push((ATTEMPTS, labels, 1.0));
-            // A target the gateway refused was not called, and has no time.
-            if attempt.latency_ms > 0 || attempt.outcome == OK {
-                times.push((ATTEMPT_TIME, Labels::of(tried), attempt.latency_ms));
+            // A model that was not called says nothing about its provider.
+            if refused(attempt) {
+                counts.push((REFUSALS, labels, 1.0));
+                continue;
             }
+            counts.push((ATTEMPTS, labels, 1.0));
+            times.push((ATTEMPT_TIME, Labels::of(tried), attempt.latency_ms));
         }
         self.add(&counts);
         self.time(times);
@@ -314,6 +321,17 @@ impl Metrics {
                 .observe(took);
         }
     }
+}
+
+/// Whether the gateway refused the target of `attempt` itself, for what the
+/// model cannot take, and called nobody. A provider that answers the same took
+/// time or gave a status.
+fn refused(attempt: &Attempt) -> bool {
+    let code = attempt.outcome.as_str();
+    attempt.latency_ms == 0
+        && attempt.provider_status.is_none()
+        && (code.starts_with("unsupported_")
+            || matches!(code, "input_too_large" | "invalid_request"))
 }
 
 /// 16 random bytes as hexadecimal digits; `None` when the system gives none.

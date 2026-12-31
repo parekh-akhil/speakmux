@@ -2,7 +2,7 @@
 
 speakmux can tell its developers, once a week, that a gateway is in use, on which kind of system and about how
 much. It helps them decide what to work on. **It is off unless you turn it on.** While it is off nothing is
-made, kept or sent.
+made or sent, and the last report that was sent is all that is kept, to show it to you.
 
 This is not [monitoring](monitoring.md), which gives numbers about your gateway to a tool of your own.
 
@@ -41,7 +41,7 @@ One report a week. This is all of it:
 | `docker` | Whether it runs from the Docker image of speakmux | `true`, `false` |
 | `local_speech` | Whether this build can run speech models on the computer | `true`, `false` |
 | `providers` | The kinds of provider that answered in that week, never the name you gave one or its address | The [kinds](configuration.md#provider-entries-providersname) speakmux has |
-| `stt`, `tts`, `live` | How many requests there were for speech to text, for text to speech and for live transcription, those that failed too, as a step | `0`, `1-9`, `10-99`, `100-999`, `1000-9999`, `10000+` |
+| `stt`, `tts`, `live` | How many requests there were for speech to text, for text to speech and for live transcription, those that failed too, as a step. A live transcription that went on with another provider counts once for each | `0`, `1-9`, `10-99`, `100-999`, `1000-9999`, `10000+` |
 
 **Never sent:** audio, text, prompts, languages, voices, keys, the names of apps, routes and models, addresses,
 file names, costs, error messages, the name of the computer, its time zone, or anything about the people who
@@ -75,6 +75,8 @@ enabled = true
 ```
 
 `DO_NOT_TRACK=1` in the environment of the gateway keeps it off whatever the settings say.
+
+**Undo** on the web page never turns it on: a no stays when you go back to earlier settings.
 
 After you turn it off nothing more is sent. Reports that were counted before cannot be taken out, because
 nothing says which they were.

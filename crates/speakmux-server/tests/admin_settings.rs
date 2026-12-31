@@ -428,3 +428,36 @@ async fn a_gateway_that_cannot_reload_says_so() {
     assert_eq!(kinds[4]["stt"], true);
     assert_eq!(kinds[4]["tts"], false);
 }
+
+/// Undo goes back with every setting but one: a no to the usage counts stays.
+#[tokio::test]
+async fn undo_does_not_turn_the_usage_counts_on() {
+    let gateway = Gateway::start().await;
+    let telemetry = async |on: bool| {
+        let saved = gateway.save(json!([{ "op": "telemetry", "on": on }])).await;
+        assert_eq!(saved.status(), 200);
+    };
+    let undo = async || {
+        let version = gateway.version().await;
+        let undone = gateway
+            .post("/config/undo", &json!({ "version": version }))
+            .await;
+        assert_eq!(undone.status(), 200, "{}", undone.text().await.unwrap());
+    };
+    let on = async || gateway.get("/telemetry").await["enabled"].clone();
+
+    // A yes that is taken back is one.
+    telemetry(true).await;
+    undo().await;
+    assert_eq!(on().await, false);
+    assert!(!gateway.file().contains("[telemetry]"));
+
+    telemetry(true).await;
+    telemetry(false).await;
+    undo().await;
+    assert_eq!(on().await, false);
+    // Nor does going back to before the question ask it again.
+    undo().await;
+    assert_eq!(gateway.get("/telemetry").await["decided"], true);
+    assert!(gateway.file().contains("[telemetry]\nenabled = false\n"));
+}

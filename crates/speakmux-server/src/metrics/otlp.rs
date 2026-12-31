@@ -15,6 +15,8 @@ use std::time::Duration;
 
 use axum::http::{HeaderMap, HeaderValue, header};
 use speakmux_core::config::Temporality;
+use tokio::sync::Notify;
+use tokio::time::Instant;
 use url::Url;
 
 use super::series::{Kind, Labels, Series, Value};
@@ -25,6 +27,11 @@ use crate::usage::UsageLog;
 
 /// The longest one sending may take.
 pub const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The longest the last sending may hold up the end of the gateway, a wait
+/// for one in progress included: less than what `speakmux stop`, systemd and
+/// launchd allow after `shutdown_grace_ms`.
+pub const LAST_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Where the numbers go, and what goes with them.
 #[derive(Clone)]
@@ -41,9 +48,34 @@ pub(crate) struct Target {
     pub(crate) usage: Option<UsageLog>,
 }
 
+/// The numbers of the state that serves now, while they are on. Every state of
+/// a gateway shares it, so that the last sending is that of the settings the
+/// gateway ends with and not of those it started with.
+#[derive(Clone, Default)]
+pub(crate) struct Latest(Arc<Mutex<Option<Metrics>>>);
+
+impl Latest {
+    pub(crate) fn set(&self, metrics: Option<Metrics>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = metrics;
+    }
+
+    pub(crate) fn get(&self) -> Option<Metrics> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
 /// How the sending goes.
 #[derive(Default)]
-pub(crate) struct Push(Mutex<State>);
+pub(crate) struct Push {
+    state: Mutex<State>,
+    /// One sending at a time: with `delta`, two would count the same numbers.
+    turn: tokio::sync::Mutex<()>,
+    /// Tells the task that sends of another target.
+    moved: Arc<Notify>,
+}
 
 #[derive(Default)]
 struct State {
@@ -80,7 +112,7 @@ pub(super) struct Moved {
 
 impl Push {
     fn state(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// How the last sendings went.
@@ -97,23 +129,33 @@ impl Metrics {
         let start = target.is_some() && !state.runs;
         state.runs |= start;
         if target.is_none() {
-            state.arrived = None;
+            // What arrived is kept: the counting goes on, and with `delta` a
+            // target that is set again must not get those numbers twice.
             state.outcome = Outcome::default();
         }
         state.target = target;
         drop(state);
+        self.push().moved.notify_one();
         if start {
-            tokio::spawn(run(Arc::downgrade(&self.0)));
+            tokio::spawn(run(Arc::downgrade(&self.0), Arc::clone(&self.push().moved)));
         }
     }
 
     /// Sends the numbers once, when they are sent anywhere: what the end of
-    /// the gateway does.
+    /// the gateway does. It takes at most [`LAST_TIMEOUT`].
     pub(crate) async fn send_last(&self) {
-        self.send().await;
+        if tokio::time::timeout(LAST_TIMEOUT, self.send())
+            .await
+            .is_err()
+        {
+            tracing::warn!(
+                "the last metrics did not arrive at the endpoint of `[metrics.otlp]` in time"
+            );
+        }
     }
 
     async fn send(&self) {
+        let _turn = self.push().turn.lock().await;
         let Some(target) = self.push().state().target.clone() else {
             return;
         };
@@ -179,8 +221,9 @@ impl Metrics {
 }
 
 /// Sends the numbers at every interval, until they are sent nowhere or are
-/// gone.
-async fn run(shared: Weak<Shared>) {
+/// gone. An interval that changes counts from the last sending.
+async fn run(shared: Weak<Shared>, moved: Arc<Notify>) {
+    let mut last = Instant::now();
     loop {
         let interval = {
             let Some(shared) = shared.upgrade() else {
@@ -193,11 +236,15 @@ async fn run(shared: Weak<Shared>) {
             };
             target.interval
         };
-        tokio::time::sleep(interval).await;
+        tokio::select! {
+            () = tokio::time::sleep_until(last + interval) => {}
+            () = moved.notified() => continue,
+        }
         let Some(shared) = shared.upgrade() else {
             return;
         };
         Metrics(shared).send().await;
+        last = Instant::now();
     }
 }
 

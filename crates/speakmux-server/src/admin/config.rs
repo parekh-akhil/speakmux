@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use speakmux_core::config::ChainKind;
 use speakmux_core::config::edit::{self, Change, LanguageSwitch, RouteSwitch};
 use speakmux_core::config::{
-    ConfigFiles, Current, FilesError, LOCAL_KIND, MAX_INR_PER_USD, ProxyChoice, SecretRef,
-    SecretsFile, WithSecrets, is_variable_name,
+    Backup, Config, ConfigFiles, Current, FilesError, LOCAL_KIND, MAX_INR_PER_USD, ProxyChoice,
+    SecretRef, SecretsFile, WithSecrets, is_variable_name, load,
 };
 use speakmux_core::speech::{Credential, ProviderContext};
 use speakmux_providers::registry::{self, KeyTest};
@@ -706,6 +706,10 @@ pub(crate) async fn undo(
     let backup = on_disk(move || finding.newest_backup())
         .await?
         .ok_or(AdminError::NoBackup)?;
+    let backup = Backup {
+        text: keeping_a_no(backup.text, live.state().config()),
+        ..backup
+    };
     let next = live
         .build(&backup.text, &secrets)
         .await
@@ -722,6 +726,21 @@ pub(crate) async fn undo(
         restart_needed,
         backups,
     }))
+}
+
+/// `text`, an earlier version of the file, with the usage counts for the project
+/// off while `now` has them off: only an answer to the question turns them on,
+/// and a no stays one. A text that cannot be read is left as it is, for the
+/// check that comes next to say why.
+fn keeping_a_no(text: String, now: &Config) -> String {
+    let Ok(then) = load(&text, "config.toml") else {
+        return text;
+    };
+    let (now, then) = (&now.telemetry, &then.telemetry);
+    if now.enabled || !(then.enabled || now.decided && !then.decided) {
+        return text;
+    }
+    edit::apply(&text, &[Change::Telemetry { on: false }]).unwrap_or(text)
 }
 
 /// Tests a key with a call that costs nothing, such as the list of models.

@@ -18,6 +18,11 @@ const METRICS: &str = "/metrics";
 /// app.
 const KEY_PREFIX: &str = "smxmetrics_";
 
+/// What an owner has to know who has no key for the metrics.
+const BEHIND_A_PROXY: &str = "a web server on this computer that passes every path on, such as \
+                              nginx, can open them to everyone: make a key, or let it pass on \
+                              only `/v1` and `/health`";
+
 /// Prints whether the metrics are on, who may read them and where they are
 /// sent, as JSON with `as_json`.
 pub fn status(config: &Path, as_json: bool) -> ExitCode {
@@ -108,6 +113,9 @@ fn described(settings: &Value, url: &str) -> String {
                 .to_owned(),
         },
     ];
+    if settings["key"].is_null() {
+        lines.push(format!("  Note       {BEHIND_A_PROXY}"));
+    }
     let otlp = &settings["otlp"];
     if let Some(endpoint) = otlp["endpoint"].as_str() {
         lines.push(format!(

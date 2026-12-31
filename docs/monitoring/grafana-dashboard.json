@@ -123,7 +123,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(increase(speakmux_requests_total{instance=~\"$instance\", outcome!=\"ok\"}[$__range])) or vector(0)) / sum(increase(speakmux_requests_total{instance=~\"$instance\"}[$__range]))",
+          "expr": "(sum(increase(speakmux_requests_total{instance=~\"$instance\", outcome!~\"ok|client_closed\"}[$__range])) or vector(0)) / sum(increase(speakmux_requests_total{instance=~\"$instance\"}[$__range]))",
           "legendFormat": "",
           "editorMode": "code",
           "range": false,
@@ -317,7 +317,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (outcome) (rate(speakmux_requests_total{instance=~\"$instance\", outcome!=\"ok\"}[$__rate_interval]))",
+          "expr": "sum by (outcome) (rate(speakmux_requests_total{instance=~\"$instance\", outcome!~\"ok|client_closed\"}[$__rate_interval]))",
           "legendFormat": "{{outcome}}",
           "editorMode": "code",
           "range": true,

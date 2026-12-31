@@ -138,7 +138,8 @@ not have is reported as an unset variable is.
 The web page changes `config.toml` in place and keeps its comments and layout. Each change is
 checked as `serve` checks the file and applied without a restart, or not written at all. Before it
 writes, the gateway keeps the file as it was in the folder `backups`, next to it, as
-`config-NUMBER.toml`; the last 10 are kept, and Undo on the page goes back one at a time. A change
+`config-NUMBER.toml`; the last 10 are kept, and Undo on the page goes back one at a time, but never
+turns the [usage counts](telemetry.md) on. A change
 starts from the version of the file the gateway runs: when the file was changed by hand and not
 reloaded yet, the change is refused, and the page offers to reload the file first. These settings
 take effect only at the next start: `listen`, `max_connections`, `header_read_timeout_ms`,
@@ -654,7 +655,7 @@ connect one, what the numbers are and what they never hold.
 
 | Field | Required | Allowed | What it does |
 | --- | --- | --- | --- |
-| `key` | No | `env:NAME` or `secret:NAME` | The key that `GET /metrics` takes, sent as `Authorization: Bearer`. Without it, only programs on this computer are answered, by the rule of [`[admin]`](#admin) with `allow_remote = false`. It opens nothing else, and an app's key does not open `/metrics` |
+| `key` | No | `env:NAME` or `secret:NAME` | The key that `GET /metrics` takes, sent as `Authorization: Bearer`. Without it, only programs on this computer are answered, by the rule of [`[admin]`](#admin) with `allow_remote = false`. It opens nothing else, and an app's key does not open `/metrics`. Set it when a proxy on this computer passes this path on: its requests can look like those of this computer |
 
 #### `[metrics.otlp]`
 
@@ -898,6 +899,8 @@ you set `listen` to another address:
      wait after failed sign-ins (see [The admin API](api.md#the-admin-api)), and someone who fails on
      purpose can slow down your own sign-in. Limit the requests of each address to `/admin/api` in the
      proxy, or let only the addresses you use reach it.
+   **With `[metrics]` on,** the same goes for `/metrics`, and nothing asks for a password there: set its
+   [`key`](#the-key-of-metrics), or do not forward it.
 3. **Use long, random gateway keys**, one for each client, so that you can take one away without
    changing the others. Removing a key takes a restart. Every key may use every model: there are no
    rights and no quota for a key.
