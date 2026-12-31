@@ -34,7 +34,7 @@ The program is kept in `~/.local/share/speakmux-npm`, or `%LOCALAPPDATA%\speakmu
 **After an update**, run `speakmux restart`, and `speakmux autostart on` if it starts at sign-in, so that both use the
 new version.
 
-**To remove it:** `speakmux autostart off`, `speakmux stop`, `npm uninstall --global speakmux`, and delete that folder.
+**To remove it:** `speakmux stop`, `speakmux autostart off`, `npm uninstall --global speakmux`, and delete that folder.
 Your settings are in `~/.speakmux`.
 
 Apache 2.0.
