@@ -14,7 +14,7 @@ The gateway passes the calls on to one provider, so a run needs that
 provider's key and uses some of its quota or credit. It is started by hand and
 never in CI.
 
-There is one run for each of five providers. Each has its gateway
+There is one run for each of six providers. Each has its gateway
 configuration in this folder and its checks:
 
 | `--provider` | Configuration | Checks | Key |
@@ -24,6 +24,7 @@ configuration in this folder and its checks:
 | `gemini` | `gemini.toml` | `checks_gemini.py` | `GEMINI_API_KEY` |
 | `gnani` | `gnani.toml` | `checks_gnani.py` | `GNANI_API_KEY` |
 | `openai` | `openai.toml` | `checks_openai.py` | `OPENAI_API_KEY` |
+| `sarvam` | `sarvam.toml` | `checks_sarvam.py` | `SARVAM_API_KEY` |
 
 The script prints one line per check, `PASS` or `FAIL`, and no key. It exits
 with 0 when every check passed and with 1 otherwise. It stops at the first
@@ -146,6 +147,32 @@ rejected key. `gpt-transcribe` has no free tier, so the key's account needs a
 paid balance; the 5 with your key cost under one cent at the price of
 [the page about OpenAI](../../docs/providers/openai.md).
 
+### Sarvam
+
+This run has not been made against Sarvam yet.
+
+- the lists of models, of the 222 voices of `bulbul:v4-flash` and of the 37 of
+  `bulbul:v3`;
+- `saaras:v4` transcription of the English, Hindi and Gujarati weather clips,
+  each with its language, and of the Hindi clip with `saaras:v3`;
+- the Hindi clip sent without a language, which Sarvam finds;
+- the prompt `Priya Deshmukh, Ahmedabad`, sent as two key terms;
+- word timings and segment timings of the English clip, one request for each;
+- the fallback of the chain `listen`, whose first target has a key Sarvam
+  rejects;
+- `bulbul:v4-flash` speech with the voice `shubh_enhi_ads` in WAV, PCM, MP3,
+  Opus and FLAC, in WAV at a speed of 1.5, and of Hindi text;
+- the alias `narrator` through the chain `speak`, which speaks with
+  `bulbul:v3`;
+- words and segments in one request, words from `saaras:v3`, a voice that is
+  not in the list (`troy`) and a speed of 2.5, each refused by the gateway
+  without a request to Sarvam.
+
+One run makes 18 requests to Sarvam: 10 transcriptions, one of them with the
+rejected key, and 8 speech requests. The 17 with your key cost about one rupee
+of the signup credit at the prices of
+[the page about Sarvam](../../docs/providers/sarvam.md).
+
 ## Streamed speech
 
 With `--stream` the script checks [streamed speech](../../docs/api.md#streamed-speech)
@@ -158,11 +185,11 @@ that speaks. The checks are in `checks_stream.py`:
 - a client that leaves after the first sound, which **Activity** shows as left
   by the client;
 - a short text in every other format that streams;
-- for Deepgram and Gnani, a text over the limit of one request, spoken in two
+- for Deepgram, Gnani and Sarvam, a text over the limit of one request, spoken in two
   calls as one WAV file.
 
 Each answer must say how it comes in `X-Speakmux-Streamed`: `provider` for
-Deepgram, Gemini and Gnani, `pieces` for Groq. The script prints when the first
+Deepgram, Gemini, Gnani and Sarvam, `pieces` for Groq. The script prints when the first
 and the last sound came.
 
 | `--provider` | Checks | Characters spoken | About |
@@ -171,6 +198,7 @@ and the last sound came.
 | `deepgram` | 9 | 3,798 | $0.11 |
 | `gemini` | 5 | 1,418, 95 seconds of audio | $0.02, or the free tier |
 | `gnani` | 7 | 3,642 | ₹7 |
+| `sarvam` | 9 | 4,314 | ₹9 |
 
 For `openai` it checks [the text of a clip as events](../../docs/api.md#the-text-as-it-is-found) in place
 of speech: three clips, whose pieces must make up the whole text. They cost well under one cent.
@@ -223,11 +251,12 @@ body, and `voice=None` sends `null`, which the gateway takes as not sent.
 
 For Groq, accept the terms of both Orpheus models in the Groq console, as
 [the page about Groq](../../docs/providers/groq.md#accept-the-model-terms-first)
-says. For Deepgram, Gemini, Gnani and OpenAI, get a key as
+says. For Deepgram, Gemini, Gnani, OpenAI and Sarvam, get a key as
 [the page about Deepgram](../../docs/providers/deepgram.md#get-a-key),
 [the page about Gemini](../../docs/providers/gemini.md#get-a-key),
-[the page about Gnani](../../docs/providers/gnani.md#get-a-key) and
-[the page about OpenAI](../../docs/providers/openai.md#get-a-key) say.
+[the page about Gnani](../../docs/providers/gnani.md#get-a-key),
+[the page about OpenAI](../../docs/providers/openai.md#get-a-key) and
+[the page about Sarvam](../../docs/providers/sarvam.md#get-a-key) say.
 
 Create a virtual environment outside the repository and install the SDK in it.
 Run every command on this page in the root of the repository:
@@ -245,7 +274,7 @@ On Windows, in PowerShell, the second line is
 
 | Variable | Needed by | Value |
 | --- | --- | --- |
-| `GROQ_API_KEY`, `DEEPGRAM_API_KEY`, `GEMINI_API_KEY`, `GNANI_API_KEY` or `OPENAI_API_KEY` | The gateway | Your key of the provider of the run |
+| `GROQ_API_KEY`, `DEEPGRAM_API_KEY`, `GEMINI_API_KEY`, `GNANI_API_KEY`, `OPENAI_API_KEY` or `SARVAM_API_KEY` | The gateway | Your key of the provider of the run |
 | `SPEAKMUX_E2E_REJECTED_KEY` | The gateway | Any text that is not a key of that provider, such as `not-a-real-key`. The provider must reject it |
 | `SPEAKMUX_E2E_GATEWAY_KEY` | The gateway and the script | A key you make up for this run. Both need the same value |
 | `SPEAKMUX_E2E_BASE_URL` | The script | Only when the gateway is not at `http://127.0.0.1:8471/v1`, the address every configuration of this folder sets |
@@ -263,6 +292,7 @@ cargo run -p speakmux -- serve --config scripts/e2e/deepgram.toml
 cargo run -p speakmux -- serve --config scripts/e2e/gemini.toml
 cargo run -p speakmux -- serve --config scripts/e2e/gnani.toml
 cargo run -p speakmux -- serve --config scripts/e2e/openai.toml
+cargo run -p speakmux -- serve --config scripts/e2e/sarvam.toml
 ```
 
 It logs `speakmux is listening` with its address. If the port is taken, the
@@ -278,6 +308,7 @@ python scripts/e2e/openai_sdk.py --provider deepgram
 python scripts/e2e/openai_sdk.py --provider gemini
 python scripts/e2e/openai_sdk.py --provider gnani --pause 1.2
 python scripts/e2e/openai_sdk.py --provider openai
+python scripts/e2e/openai_sdk.py --provider sarvam
 ```
 
 Add `--stream` for the checks of streamed speech, for example

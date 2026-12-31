@@ -35,6 +35,9 @@ Whisper large-v3-turbo and base; Omnilingual 1B and 300M, for Hindi and Gujarati
 English and Hindi. No Kokoro, and no Gujarati speech: the voices there are may not be used commercially or need
 GPL code.
 
+Added on 2026-12-31: Parakeet v3 by NVIDIA, for quick speech to text in 25 languages of Europe. The same library
+runs it.
+
 ### 4. A model is downloaded only when its owner asks
 
 They see its size and licence first and say yes to it. A request for a model that is not there is refused, so a

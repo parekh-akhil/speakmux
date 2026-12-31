@@ -520,8 +520,8 @@ enum ProviderCommand {
         speakmux provider add openai_compatible --name local \\\n      \
         --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small")]
     Add {
-        /// Which provider: deepgram, gemini, gnani, groq, openai or
-        /// openai_compatible
+        /// Which provider: deepgram, gemini, gnani, groq, openai,
+        /// openai_compatible or sarvam
         #[arg(value_name = "PROVIDER")]
         kind: Option<String>,
         /// The name your apps use for it [default: the provider's]
@@ -1048,7 +1048,9 @@ enum AutostartCommand {
     },
     /// Do not start the gateway when you sign in
     ///
-    /// A gateway that runs goes on.
+    /// A gateway that runs goes on. On Linux with systemd, this also deletes
+    /// the service file that `start` wrote, unless the gateway runs: to leave
+    /// nothing behind, run `speakmux stop` first.
     #[command(after_help = "Example:\n  \
         speakmux autostart off")]
     Off {

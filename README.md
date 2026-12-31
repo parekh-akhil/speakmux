@@ -14,8 +14,8 @@ not code. The website, with all the guides, is [speakmux.com](https://speakmux.c
   base URL and the key. Speech is streamed while it is made, and live transcription works over a WebSocket.
 - **Routes with fallback** between Deepgram, Gemini, Groq, OpenAI and local Whisper. When one is down, out of
   quota or does not know the language, the next one answers.
-- **Speech on your own computer.** Whisper, Omnilingual and Supertonic run inside speakmux, with no account, no
-  network and no cost.
+- **Speech on your own computer.** Whisper, Parakeet, Omnilingual and Supertonic run inside speakmux, with no
+  account, no network and no cost.
 - **A web page to try, compare and manage it**, with every request and what it cost.
 - **Your own keys.** speakmux never shares or resells provider access.
 - **One program.** Written in Rust, with the web page inside. No database server, no runtime, nothing else to install.
@@ -90,19 +90,20 @@ From then on:
 
 | Provider | Speech to text | Text to speech | Live transcription |
 | --- | --- | --- | --- |
-| [This computer](docs/providers/local.md): Whisper, Omnilingual, Supertonic | Yes | Yes | |
+| [This computer](docs/providers/local.md): Whisper, Parakeet, Omnilingual, Supertonic | Yes | Yes | |
 | [Deepgram](docs/providers/deepgram.md) | Yes | Yes | Yes |
 | [Gemini](docs/providers/gemini.md) | Yes | Yes | Yes |
 | [Gnani](docs/providers/gnani.md) | Yes | Yes | Yes |
 | [Groq](docs/providers/groq.md) | Yes | Yes | |
 | [OpenAI](docs/providers/openai.md) | Yes | No: OpenAI ends its speech endpoint on 2027-01-06 | Not tried with OpenAI yet |
+| [Sarvam](docs/providers/sarvam.md) | Built, not tried with Sarvam yet | The same | |
 | [Any server with OpenAI's audio format](docs/providers/openai_compatible.md) | Built, not tried with a self-hosted server yet | The same | |
 
 Which languages work depends on the provider and the model; the page of each says what it lists and what was
 tried. [PROVIDERS.md](PROVIDERS.md) has the status of every capability. It is generated from files that the tests
 hold to the code, and nothing is marked done there without a run against the provider itself.
 
-Next are Cloudflare Workers AI, AssemblyAI, ElevenLabs, MiniMax, Sarvam, Soniox, xAI and YourVoic. A provider you
+Next are Cloudflare Workers AI, AssemblyAI, ElevenLabs, MiniMax, Soniox, xAI and YourVoic. A provider you
 miss can be [asked for](https://github.com/parekh-akhil/speakmux/issues/new/choose) or
 [added](docs/contributing/add-a-provider.md).
 

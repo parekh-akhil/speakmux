@@ -23,6 +23,8 @@ wire format and code of its own.
 - Groq, built on that adapter, for both directions, and OpenAI for speech to text.
 - Deepgram, Gemini and Gnani, with adapters of their own, for both directions.
   They also stream speech while it is made and transcribe live, over a WebSocket.
+- Sarvam, with an adapter of its own for both directions, which streams speech.
+  It has not been tried with Sarvam itself yet.
 - `speakmux-local`, the models that run on this computer. It is no provider in
   the cloud, so this guide does not cover it: see
   [docs/providers/local.md](../providers/local.md).

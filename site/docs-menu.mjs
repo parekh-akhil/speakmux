@@ -17,13 +17,14 @@ export const MENU = [
       {
         file: 'docs/providers/local.md',
         title: 'This computer',
-        about: 'Whisper, Omnilingual and Supertonic, offline',
+        about: 'Whisper, Parakeet, Omnilingual and Supertonic, offline',
       },
       { file: 'docs/providers/deepgram.md', title: 'Deepgram', about: 'Both directions, and live' },
       { file: 'docs/providers/gemini.md', title: 'Gemini', about: 'Both directions, and live' },
       { file: 'docs/providers/gnani.md', title: 'Gnani', about: 'Both directions, and live' },
       { file: 'docs/providers/groq.md', title: 'Groq', about: 'Whisper and Orpheus' },
       { file: 'docs/providers/openai.md', title: 'OpenAI', about: 'Speech to text' },
+      { file: 'docs/providers/sarvam.md', title: 'Sarvam', about: 'Saaras and Bulbul, not tried yet' },
       {
         file: 'docs/providers/openai_compatible.md',
         title: 'Your own server',
