@@ -63,11 +63,11 @@ pub enum Code {
     /// While authentication is off, the request names a host that is not
     /// this computer, or is a browser's request from another site.
     ForbiddenHost,
-    /// A page of another site tried to open a live transcription.
+    /// A page of another site tried to open a live session.
     ForbiddenOrigin,
-    /// As many live transcriptions are open as `max_sessions` allows.
+    /// As many live sessions are open as `max_sessions` allows.
     TooManySessions,
-    /// A live transcription reached one of its time limits.
+    /// A live session reached one of its time limits.
     SessionExpired,
     /// The gateway key may not call a provider's own API.
     PassthroughNotAllowed,
@@ -210,19 +210,19 @@ fn table(code: Code) -> Row {
             S::FORBIDDEN,
             PERMISSION,
             "forbidden_origin",
-            "a page of another site may not open a live transcription",
+            "a page of another site may not open a live session",
         ),
         Code::TooManySessions => row(
             S::TOO_MANY_REQUESTS,
             "rate_limit_error",
             "too_many_sessions",
-            "the gateway has as many live transcriptions open as it allows",
+            "the gateway has as many live sessions open as it allows",
         ),
         Code::SessionExpired => row(
             S::REQUEST_TIMEOUT,
             INVALID,
             "session_expired",
-            "the live transcription reached a time limit of the gateway",
+            "the live session reached a time limit of the gateway",
         ),
         Code::PassthroughNotAllowed => row(
             S::FORBIDDEN,

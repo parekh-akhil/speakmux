@@ -61,6 +61,9 @@
   --sm-listen: #12a3a3;
   --sm-listen-soft: #e0f5f4;
   --sm-listen-ink: #0b6b6b;
+  --sm-talk: #c2479e;
+  --sm-talk-soft: #fdeaf6;
+  --sm-talk-ink: #8f2a70;
   --sm-activity: #6a5ae0;
   --sm-activity-soft: #efedff;
   --sm-activity-ink: #4b3cc0;
@@ -174,6 +177,9 @@
   --sm-listen: #12a3a3;
   --sm-listen-soft: #1c4543;
   --sm-listen-ink: #8fe3e0;
+  --sm-talk: #c2479e;
+  --sm-talk-soft: #3f2138;
+  --sm-talk-ink: #f2a6da;
   --sm-activity: #6a5ae0;
   --sm-activity-soft: #232136;
   --sm-activity-ink: #aea6f2;
@@ -261,6 +267,9 @@
     --sm-listen: #12a3a3;
     --sm-listen-soft: #1c4543;
     --sm-listen-ink: #8fe3e0;
+    --sm-talk: #c2479e;
+    --sm-talk-soft: #3f2138;
+    --sm-talk-ink: #f2a6da;
     --sm-activity: #6a5ae0;
     --sm-activity-soft: #232136;
     --sm-activity-ink: #aea6f2;

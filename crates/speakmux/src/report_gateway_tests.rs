@@ -217,3 +217,32 @@ fn billing_off_is_marked_and_each_price_is_listed_under_its_target() {
         ]
     );
 }
+
+/// An agent is shown with who listens, answers and speaks, and nothing the
+/// owner tells the language model.
+#[test]
+fn a_voice_agent_is_shown_without_its_instructions_or_its_key() {
+    let text = small(&format!(
+        "[agents.helper]\nlisten = \"groq/whisper-large-v3\"\nspeak = \"groq/{SECRET}\"\n\
+         voice = \"troy\"\ninstructions = \"zq-owner\"\n\
+         llm = {{ base_url = \"https://llm.example/v1\", model = \"m-1\", key = \"env:LLM\" }}\n"
+    ));
+    let report = report_of(&text, &set(&["LLM"]));
+
+    assert!(report.contains("\nVoice agents (1)\n"), "{report}");
+    assert_eq!(
+        block(&report, "helper"),
+        [
+            "helper",
+            "listen = \"groq/whisper-large-v3\"",
+            "speak = \"groq/(a model not shown because it may be a secret)\"",
+            "voice = \"troy\"",
+            "instructions (8 characters, not shown)",
+            "llm.base_url = \"https://llm.example/v1\"",
+            "llm.model = \"m-1\"",
+            "llm.key env:LLM is set",
+        ]
+    );
+    assert!(!report.contains("zq-owner") && !report.contains(SECRET));
+    assert!(!report_of(&small(""), &set(&[])).contains("Voice agents"));
+}

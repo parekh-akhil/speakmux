@@ -230,6 +230,12 @@ impl AppSlot {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(app);
     }
 
+    /// Another place with the same app.
+    pub(crate) fn copy(&self) -> Self {
+        let app = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        Self(Arc::new(Mutex::new(app.clone())))
+    }
+
     /// The app, once [`require_key`] has put one.
     pub(crate) fn take(&self) -> Option<App> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).take()

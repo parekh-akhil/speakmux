@@ -11,9 +11,9 @@
 use std::collections::BTreeSet;
 
 use speakmux_core::config::{
-    ChainKind, Config, ConfigError, ConfigErrorKind, Passthrough, Position, ProviderEntry,
-    ProxyRoute, SecretSource, TargetRef, is_shown_model, is_this_computer, load,
-    provider_positions, target_positions,
+    AgentConfig, ChainKind, Config, ConfigError, ConfigErrorKind, Passthrough, Position,
+    ProviderEntry, ProxyRoute, SecretSource, TargetRef, Voicing, is_shown_model, is_this_computer,
+    load, provider_positions, target_positions,
 };
 
 use crate::registry::{self, RegistryErrorKind, Sides};
@@ -134,7 +134,8 @@ pub fn check_with(
 
 /// What the provider registry refuses of `config`, loaded from `text`: its
 /// provider entries and their models, then the targets its chains cannot
-/// use, given the sides of each kind by `sides`. In the order found.
+/// use, given the sides of each kind by `sides`, then the models its agents
+/// cannot. In the order found.
 #[must_use]
 pub fn file_problems(
     config: &Config,
@@ -144,7 +145,51 @@ pub fn file_problems(
     let mut problems = provider_problems(config, text);
     problems.extend(model_problems(config, text));
     problems.extend(side_problems(config, text, sides));
+    problems.extend(agent_problems(config));
     problems
+}
+
+/// The models that an agent names directly, as `provider/model`, and that its
+/// provider entry does not serve for that side. An app could not name them
+/// either.
+fn agent_problems(config: &Config) -> Vec<Problem> {
+    let Ok(direct) = registry::direct_models(config) else {
+        // A problem of an entry, reported for the entry.
+        return Vec::new();
+    };
+    let problem = |(name, agent): (&String, &AgentConfig), key: &str, side| {
+        let named = if side == ChainKind::Stt {
+            &agent.listen
+        } else {
+            &agent.speak
+        };
+        let Voicing::Model(TargetRef { provider, model }) = named else {
+            return None;
+        };
+        let served = direct
+            .get(provider)?
+            .iter()
+            .any(|known| known.id == *model && known.kind == side);
+        (!served).then(|| Problem {
+            position: None,
+            code: WRONG_SIDE,
+            message: format!(
+                "agent `{name}`: `{key}` names the model `{provider}/{}`, which the gateway does \
+                 not serve for `{side}`: add it to `{side}_models` of the provider, or name a chain",
+                shown(model)
+            ),
+        })
+    };
+    let agents = config.agents.iter();
+    agents
+        .flat_map(|agent| {
+            [
+                problem(agent, "listen", ChainKind::Stt),
+                problem(agent, "speak", ChainKind::Tts),
+            ]
+        })
+        .flatten()
+        .collect()
 }
 
 /// What the provider registry refuses of the provider entries, which

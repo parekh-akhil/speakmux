@@ -32,14 +32,18 @@ impl Config {
     /// - so is each user name and password of a proxy whose variable is not
     ///   set, naming the proxy;
     ///
-    /// - and so is the key of `[metrics]` and each header of
-    ///   `[metrics.otlp]` while the section is on.
+    /// - so is the key of `[metrics]` and each header of
+    ///   `[metrics.otlp]` while the section is on;
+    ///
+    /// - and so is the key of the language model of a voice agent, naming the
+    ///   agent.
     ///
     /// A message names the variable, never a value. With authentication off
     /// no gateway key is required, whether keys are listed or not. The
     /// errors come in this order: the gateway's, then those of each entry by
     /// its name, each in the order of its list, then the admin key's, then those
-    /// of each proxy by its name, then those of `[metrics]`.
+    /// of each proxy by its name, then those of `[metrics]` and of each agent by
+    /// its name.
     ///
     /// `text` and `file_name` are the text this configuration was loaded
     /// from and the name given to `load`; they serve only to say where each
@@ -93,12 +97,19 @@ impl Config {
                 problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
             }
         }
+        for (name, agent) in &self.agents {
+            if let Some(key) = agent.llm.key.as_ref().filter(|key| !key.is_set(env)) {
+                let message = format!("agent `{name}`: `key` of `llm`: {}", key.missing());
+                problems.push(error(None, ConfigErrorKind::SecretNotSet, message));
+            }
+        }
         problems
     }
 
     /// The names of the environment variables that serving reads, for the
     /// gateway keys, the credentials, the admin key of `[billing.openai]`,
-    /// the proxies and `[metrics]` while it is on, in the order of the names.
+    /// the proxies, `[metrics]` while it is on and the language models of the
+    /// agents, in the order of the names.
     #[must_use]
     pub fn environment_variables(&self) -> BTreeSet<&str> {
         let auth = &self.server.auth;
@@ -109,6 +120,11 @@ impl Config {
             .chain(billing)
             .chain(self.proxies.values().flat_map(ProxyConfig::secrets))
             .chain(self.metrics.secrets().map(|(_, secret)| secret))
+            .chain(
+                self.agents
+                    .values()
+                    .filter_map(|agent| agent.llm.key.as_ref()),
+            )
             .filter(|secret| secret.origin() == Origin::Env)
             .map(SecretRef::name)
             .collect()

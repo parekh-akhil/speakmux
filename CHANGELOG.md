@@ -10,6 +10,9 @@ new second number may change settings or the API, and this file says how.
 
 ### Added
 
+- **Voice agents.** An `[agents.<name>]` in the settings file joins a route that listens, a language model you choose and a
+  route that speaks. Talk with it on the new page **Talk**, or from an app at `/v1/realtime?model=<name>`, with the
+  messages of OpenAI's Realtime API. You can speak over it. It is not tried with a real language model yet.
 - **Monitoring**, off until you turn it on with `speakmux metrics on`, on Health check or in `[metrics]`: requests,
   errors, delays and estimated cost for your own tool. Prometheus reads them at `/metrics`, and the gateway can send
   them to an OpenTelemetry collector. `docs/monitoring.md` comes with a Grafana dashboard and alerts.

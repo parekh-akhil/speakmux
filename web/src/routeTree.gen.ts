@@ -19,6 +19,7 @@ import { Route as ServicesRouteImport } from './pages/services'
 import { Route as SetupRouteImport } from './pages/setup'
 import { Route as SignInRouteImport } from './pages/sign-in'
 import { Route as SpeakRouteImport } from './pages/speak'
+import { Route as TalkRouteImport } from './pages/talk'
 import { Route as UsageRouteImport } from './pages/usage'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,11 @@ const SpeakRoute = SpeakRouteImport.update({
   path: '/speak',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TalkRoute = TalkRouteImport.update({
+  id: '/talk',
+  path: '/talk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsageRoute = UsageRouteImport.update({
   id: '/usage',
   path: '/usage',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/talk': typeof TalkRoute
   '/usage': typeof UsageRoute
 }
 export interface FileRoutesByTo {
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/talk': typeof TalkRoute
   '/usage': typeof UsageRoute
 }
 export interface FileRoutesById {
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/talk': typeof TalkRoute
   '/usage': typeof UsageRoute
 }
 export interface FileRouteTypes {
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/talk'
     | '/usage'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/talk'
     | '/usage'
   id:
     | '__root__'
@@ -156,6 +167,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/talk'
     | '/usage'
   fileRoutesById: FileRoutesById
 }
@@ -170,6 +182,7 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   SpeakRoute: typeof SpeakRoute
+  TalkRoute: typeof TalkRoute
   UsageRoute: typeof UsageRoute
 }
 
@@ -245,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpeakRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/talk': {
+      id: '/talk'
+      path: '/talk'
+      fullPath: '/talk'
+      preLoaderRoute: typeof TalkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/usage': {
       id: '/usage'
       path: '/usage'
@@ -266,6 +286,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   SpeakRoute: SpeakRoute,
+  TalkRoute: TalkRoute,
   UsageRoute: UsageRoute,
 }
 export const routeTree = rootRouteImport

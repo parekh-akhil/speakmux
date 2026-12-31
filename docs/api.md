@@ -376,7 +376,8 @@ with client.audio.speech.with_streaming_response.create(
 
 ## `GET /v1/realtime`
 
-Live transcription. `GET /v1/realtime?intent=transcription` is a WebSocket: an app sends audio while someone speaks and gets
+Live transcription, and [conversations with a voice agent](#a-conversation-with-a-voice-agent) with `?model=`
+in place of `intent`. `GET /v1/realtime?intent=transcription` is a WebSocket: an app sends audio while someone speaks and gets
 the words back as they are said. The messages are those of a transcription session of OpenAI's Realtime
 API. `[streaming]` in
 [configuration.md](configuration.md#streaming) has the switch and the limits.
@@ -498,9 +499,70 @@ with (
             raise SystemExit(event["error"]["message"])
 ```
 
+### A conversation with a voice agent
+
+`GET /v1/realtime?model=<agent>` is a WebSocket for a spoken conversation: an app sends what the person says and
+gets the agent's voice back, with the words of both. `<agent>` is the name of an
+[`[agents.<name>]`](configuration.md#voice-agents-agentsname) of the settings file. Another name gets 404 `model_not_found`. The
+messages are those of a conversation of OpenAI's Realtime API, so its clients work when they can be given another
+address. The key, the limits of `[streaming]` and the end of a session are as for a live transcription.
+
+A session can start without settings. `session.update` changes them:
+
+| Field of `session` | Default | What it takes |
+| --- | --- | --- |
+| `instructions` | Those of the agent | What the language model is told, up to 16000 characters, in place of what the settings file says. The file's own are never sent to an app |
+| `audio.input.format.rate` | `24000` | `8000`, `16000`, `24000` or `48000`, as `audio/pcm`: mono, signed 16 bits, little-endian |
+| `audio.input.transcription.language` | The agent's `language` | A language code, or `null` |
+| `audio.input.turn_detection` | `server_vad` with 500 ms | `silence_duration_ms` ends a phrase. With `create_response` `false`, the end of a phrase starts no answer. With `interrupt_response` `false`, speaking does not stop one. `null` leaves both to the app (push to talk) |
+| `audio.output.voice` | The agent's `voice` | A voice of the model that speaks, or a name of `[voices.aliases]` |
+
+The settings under `audio.input` are fixed once audio was sent; the others can change at any time. Tools, text without
+speech and another output format are refused. The answer is always `audio/pcm` at 24000.
+
+What an app sends:
+
+| `type` | What it does |
+| --- | --- |
+| `input_audio_buffer.append` | Sends `audio`, base64 of whole samples. Send silence too, or a pause cannot be found |
+| `input_audio_buffer.commit` | Ends the phrase now |
+| `response.create` | Asks for an answer now, with `response.instructions` for this one alone if it has them |
+| `response.cancel` | Stops the answer |
+| `conversation.item.create` | Adds a `message` of `user` or `assistant` as text, without an answer |
+| `conversation.item.truncate` | Says that the person heard the answer `item_id` only up to `audio_end_ms` |
+
+What the gateway sends, besides `session.created`, `session.updated` and `error`:
+
+| `type` | When, and what it holds |
+| --- | --- |
+| `input_audio_buffer.speech_started`, `speech_stopped` | The person began to speak, or paused |
+| `input_audio_buffer.committed` | A phrase is over and is part of the conversation |
+| `conversation.item.input_audio_transcription.completed` | `transcript`: what the person said. A model that transcribes live also gives `delta` and `speakmux.transcript.partial` before it |
+| `conversation.item.input_audio_transcription.failed` | The phrase could not be transcribed; the session goes on |
+| `response.created` | The agent begins to answer |
+| `response.output_audio_transcript.delta` | `delta`: a sentence that is spoken next |
+| `response.output_audio.delta` | `delta`: the next audio, in base64. It comes faster than it plays |
+| `response.done` | `status` is `completed`, `cancelled` or `failed`, with the reason in `status_details`. `speakmux` has `first_audio_ms`, the time from the start of the answer to its first sound, and `audio_ms`, the length of all of it |
+
+`conversation.item.added`, `conversation.item.done` and the events about the parts of an answer come as in
+OpenAI's API.
+
+- **When the person speaks over the agent**, the gateway stops the answer. The app has audio that it has not played yet:
+  on `speech_started`, stop playing it and send `conversation.item.truncate` with what was heard, so that the
+  language model knows it too.
+- **Echo.** A microphone that hears the agent makes it interrupt itself. Use headphones, a microphone with echo
+  cancellation, or `interrupt_response` `false`.
+- **A service without live transcription** works as well. The gateway then finds the pauses itself, by loudness, and
+  sends each phrase as a clip. A loud noise can count as speech. A service that bills a least length for each request bills
+  it for each phrase.
+- **The answer is spoken sentence by sentence**, so it starts before the language model is done.
+- **When the language model fails**, or no service can speak, that answer ends as `failed` and the session goes on.
+- **What it costs.** The [usage log](#the-usage-log) has a row for each stretch that was transcribed and each piece that was
+  spoken. The tokens of the language model are not counted.
+
 ## `GET /v1/models`
 
-Lists every chain, then every `provider/model`, each group in the order of its names:
+Lists every chain, then every voice agent, then every `provider/model`, each group in the order of its names:
 
 ```json
 {
@@ -524,10 +586,10 @@ Lists every chain, then every `provider/model`, each group in the order of its n
 }
 ```
 
-- `owned_by` is `speakmux` for a chain, and otherwise the provider entry.
+- `owned_by` is `speakmux` for a chain or an agent, and otherwise the provider entry.
 - `created` is the time the gateway started, in seconds since 1970. Providers do not say when a model
   was made.
-- `speakmux` is a field of the gateway. `kinds` holds `stt`, `tts` or both.
+- `speakmux` is a field of the gateway. `kinds` holds `stt`, `tts` or both, or `agent` for a voice agent.
 - A name that could be a key written in the wrong place is left out. A request can still use it.
 
 `GET /v1/models/{model}` gives one entry, for example `GET /v1/models/groq/whisper-large-v3`. A model
@@ -900,7 +962,8 @@ same. Each save, reload and undo logs one line with the kinds of change and the 
 
 With `[usage] enabled` (the default; see [`[usage]`](configuration.md#usage)), the gateway keeps a row
 for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and `/v1/realtime`, and their
-three playground paths, once the request names a model. A live transcription has one row, written when it is
+three playground paths, once the request names a model. A conversation with a voice agent has a row for
+each stretch that was transcribed and each piece that was spoken. A live transcription has one row, written when it is
 over, with `live`, all its audio seconds, and as `first_ms` the time from its first audio to its first
 words. A request refused before that, such as one without a valid gateway
 key, is not kept. A row holds the time, whether an app or the playground sent it, the model as named
@@ -992,9 +1055,9 @@ ran when the language chose another. A `language` without the form of a code is 
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
 | `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
 | `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site. Or it is for `/metrics` from another computer while `[metrics]` has no `key` | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
-| `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live transcription](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
-| `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live transcriptions are open | Try again when one has ended, or raise `max_sessions` |
-| `session_expired` | 408 | `invalid_request_error` | A live transcription reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
+| `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live session](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
+| `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live sessions are open | Try again when one has ended, or raise `max_sessions` |
+| `session_expired` | 408 | `invalid_request_error` | A live session reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
 | `passthrough_not_allowed` | 403 | `permission_error` | The gateway key may not call a [provider's own API](#passthroughprovider) | Use a key of `[server.auth]`, or one that may |
 
 The admin API of the web page has codes of its own, listed under [The admin API](#the-admin-api).
@@ -1028,7 +1091,8 @@ This was checked with version 3.69.1 of the SDK.
 
 ## What is not supported
 
-- **Realtime conversations.** `/v1/realtime` transcribes and does nothing else.
+- **For voice agents**: tools, telephone calls, a greeting before the person speaks, and models that take speech and
+  answer with speech by themselves.
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.

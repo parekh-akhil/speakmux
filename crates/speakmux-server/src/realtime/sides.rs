@@ -30,11 +30,11 @@ use crate::usage;
 const HELD_SECONDS: usize = 5;
 
 /// How long the last words may take once no more audio comes.
-const LAST_WORDS: Duration = Duration::from_secs(5);
+pub(super) const LAST_WORDS: Duration = Duration::from_secs(5);
 
 /// How long a session goes without audio before its provider is asked to
 /// keep it open.
-const KEEP_OPEN: Duration = Duration::from_secs(4);
+pub(super) const KEEP_OPEN: Duration = Duration::from_secs(4);
 
 const OPEN_ALREADY: &str = "the settings of an open session cannot be changed; open another one";
 const NO_AUDIO: &str = "there is no audio to end: none came since the last \
@@ -120,6 +120,11 @@ impl First {
         if matches!(step, Step::Audio(_)) {
             self.audio.get_or_init(Instant::now);
         }
+    }
+
+    /// The first words are here.
+    pub(super) fn word(&self) {
+        self.words.get_or_init(Instant::now);
     }
 
     /// The time from the first audio to the first words.
@@ -289,7 +294,7 @@ pub(super) async fn tell(
             LiveEvent::Phrase(phrase) => !phrase.text.is_empty(),
         };
         if has_words {
-            first.words.get_or_init(Instant::now);
+            first.word();
         }
         match event {
             LiveEvent::SpeechStarted { at } => {

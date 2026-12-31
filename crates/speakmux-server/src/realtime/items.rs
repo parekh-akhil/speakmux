@@ -47,12 +47,33 @@ impl Items {
         if let Some(id) = self.committed.front() {
             return id.clone();
         }
+        self.begun()
+    }
+
+    /// The phrase that is being said, even while the words of an earlier one
+    /// are still to come.
+    pub(super) fn begun(&mut self) -> String {
         if let Some(id) = &self.current {
             return id.clone();
         }
         let id = self.new_id();
         self.current = Some(id.clone());
         id
+    }
+
+    /// Whether words of a phrase that was ended are still to come.
+    pub(super) fn waits(&self) -> bool {
+        !self.committed.is_empty()
+    }
+
+    /// An id for an item that is no phrase, which follows the last one:
+    /// `previous` of what is given. One the client `chose` is taken as it is.
+    pub(super) fn other(&mut self, chose: Option<String>) -> Ended {
+        let id = chose.unwrap_or_else(|| self.new_id());
+        Ended {
+            previous: self.last.replace(id.clone()),
+            id,
+        }
     }
 
     fn end(&mut self) -> Ended {

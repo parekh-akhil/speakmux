@@ -41,7 +41,8 @@ Goals for v1:
 
 Non-goals for v1 (planned later):
 
-- Realtime voice (speech in, speech out) and text sent in pieces to be spoken.
+- Models that take speech and answer with speech, and text sent in pieces to be spoken. Voice agents made of the
+  three steps came after v0.1 ([decision record 0020](adr/0020-voice-agents.md)).
 - OAuth or subscription logins (Codex, Grok Build).
 - Azure, Google Cloud and AWS adapters (service-account OAuth and SigV4), Smallest, Krutrim,
   Speechmatics, Gladia, Cartesia, Edge TTS and other unofficial routes.
@@ -144,6 +145,8 @@ built. [api.md](api.md) describes them as they are, and
   `language`, `stream_format` (`audio` or `sse`) for speech that is sent on while it is made.
 - `GET /v1/realtime?intent=transcription`: a WebSocket for live transcription, with the messages of
   OpenAI's Realtime API ([decision record 0014](adr/0014-live-transcription.md)).
+- `GET /v1/realtime?model=<agent>`: a WebSocket for a conversation with a voice agent
+  ([decision record 0020](adr/0020-voice-agents.md)).
 - `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
   them.
 - `GET /v1/audio/voices?model=...`: voices for a TTS model.

@@ -11,6 +11,7 @@ import {
   History,
   House,
   KeyRound,
+  MessagesSquare,
   Mic,
   Route,
   Volume2,
@@ -23,6 +24,7 @@ export interface NavItem {
     | '/'
     | '/speak'
     | '/listen'
+    | '/talk'
     | '/activity'
     | '/usage'
     | '/services'
@@ -40,6 +42,14 @@ export const NAV: NavItem[] = [
   { to: '/', label: msg`Home`, icon: House, area: 'home', group: null, tab: true },
   { to: '/speak', label: msg`Speak`, icon: Volume2, area: 'speak', group: msg`Try it`, tab: true },
   { to: '/listen', label: msg`Listen`, icon: Mic, area: 'listen', group: msg`Try it`, tab: true },
+  {
+    to: '/talk',
+    label: msg`Talk`,
+    icon: MessagesSquare,
+    area: 'talk',
+    group: msg`Try it`,
+    tab: false,
+  },
   {
     to: '/activity',
     label: msg`Activity`,

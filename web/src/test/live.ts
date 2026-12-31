@@ -1,6 +1,12 @@
-/** A WebSocket and a microphone for the tests of live transcription. */
+/** A WebSocket for the tests of live transcription and of conversations. */
 
-type Sent = { type: string; audio?: string; session?: { audio: { input: unknown } } };
+type Sent = {
+  type: string;
+  audio?: string;
+  session?: { type?: string; audio: { input: unknown } };
+  item_id?: string;
+  audio_end_ms?: number;
+};
 
 /** A WebSocket whose other side is the test. */
 export class FakeSocket {

@@ -3,6 +3,7 @@ export const PAGES = [
   '/',
   '/speak',
   '/listen',
+  '/talk',
   '/activity',
   '/usage',
   '/services',

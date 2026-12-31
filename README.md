@@ -14,6 +14,8 @@ not code. The website, with all the guides, is [speakmux.com](https://speakmux.c
   base URL and the key. Speech is streamed while it is made, and live transcription works over a WebSocket.
 - **Routes with fallback** between Deepgram, Gemini, Groq, OpenAI and local Whisper. When one is down, out of
   quota or does not know the language, the next one answers.
+- **Voice agents.** Give a route that listens, a route that speaks and a language model of your choice, and talk with
+  it on the web page or over a WebSocket.
 - **Speech on your own computer.** Whisper, Omnilingual and Supertonic run inside speakmux, with no account, no
   network and no cost.
 - **A web page to try, compare and manage it**, with every request and what it cost.
@@ -115,7 +117,7 @@ By default only programs on your own computer reach the gateway. Read
 [Before you expose the gateway to a network](docs/configuration.md#before-you-expose-the-gateway-to-a-network)
 before you let others in.
 
-After this release come voice cloning, voice agents and more providers.
+After this release come voice cloning and more providers.
 
 ## Without the setup
 

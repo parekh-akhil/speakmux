@@ -8,14 +8,14 @@ use speakmux_core::speech::{LengthOnly, Turns};
 use crate::error::{ApiError, Code};
 
 /// The rate of the audio when the client names none, in Hz: OpenAI's.
-const DEFAULT_RATE: u32 = 24_000;
+pub(super) const DEFAULT_RATE: u32 = 24_000;
 
 /// The rates a client may send.
 const RATES: [u32; 4] = [8_000, 16_000, 24_000, 48_000];
 
 /// The silence that ends a phrase when the client names none, in
 /// milliseconds: OpenAI's.
-const DEFAULT_SILENCE: u32 = 500;
+pub(super) const DEFAULT_SILENCE: u32 = 500;
 
 /// The longest silence a client may name, in milliseconds.
 const MAX_SILENCE: u64 = 10_000;
@@ -105,12 +105,12 @@ impl Settings {
     }
 }
 
-fn invalid(message: &'static str, param: &'static str) -> ApiError {
+pub(super) fn invalid(message: &'static str, param: &'static str) -> ApiError {
     ApiError::new(Code::InvalidRequest, message).with_param(param)
 }
 
 /// The text of `value`; `None` when it is absent, `null` or only space.
-fn text(value: &Value, param: &'static str) -> Result<Option<String>, ApiError> {
+pub(super) fn text(value: &Value, param: &'static str) -> Result<Option<String>, ApiError> {
     match value {
         Value::Null => Ok(None),
         Value::String(text) if text.trim().is_empty() => Ok(None),
@@ -158,7 +158,7 @@ fn prompt(asked: &Value) -> Result<Option<String>, ApiError> {
 }
 
 /// The rate of `format`, which must be PCM.
-fn rate(format: &Value) -> Result<u32, ApiError> {
+pub(super) fn rate(format: &Value) -> Result<u32, ApiError> {
     if format.is_null() {
         return Ok(DEFAULT_RATE);
     }
@@ -189,7 +189,7 @@ fn rate(format: &Value) -> Result<u32, ApiError> {
 /// provider after a silence. When the client says nothing of it, a provider
 /// that finds no pauses may leave the ends to the client: OpenAI's own
 /// models without them do the same.
-fn turns(detection: Option<&Value>) -> Result<Turns, ApiError> {
+pub(super) fn turns(detection: Option<&Value>) -> Result<Turns, ApiError> {
     let detected = |silence| Turns::Detected {
         silence_ms: Some(silence),
         optional: false,

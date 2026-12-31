@@ -30,7 +30,7 @@ use crate::routed::Route;
 use crate::usage::Facts;
 
 /// How long a client may take to answer the end of a session.
-const CLOSING: Duration = Duration::from_secs(2);
+pub(super) const CLOSING: Duration = Duration::from_secs(2);
 
 const NO_SETTINGS: &str = "the session has no settings yet: send `session.update` first";
 pub(super) const IDLE: &str =
@@ -39,7 +39,7 @@ pub(super) const IDLE: &str =
 /// What the log keeps of a session.
 #[derive(Default)]
 pub(super) struct Report {
-    routing: Option<Routing>,
+    pub(super) routing: Option<Routing>,
     facts: Option<Facts>,
     earlier: Vec<Earlier>,
     code: Option<Code>,
@@ -88,7 +88,7 @@ pub(super) async fn run(
     let stopper = writer.abort_handle();
     let whole = async {
         let end = session.until_the_end(&mut reader).await;
-        session.close(end).await;
+        close(session.report, session.voice, end).await;
         let _ = writer.await;
         // The client's answer to the close, without which the connection
         // would be reset under the last words.
@@ -103,7 +103,7 @@ pub(super) async fn run(
 }
 
 /// A new part for the ids of a session.
-fn id() -> String {
+pub(super) fn id() -> String {
     let mut bytes = [0_u8; 8];
     // Ids tell the events of one client apart and protect nothing, so one
     // without chance is still an id.
@@ -267,30 +267,18 @@ impl Session<'_> {
         ended
     }
 
-    /// Notes who heard the session: the last of `stays` as the request's
-    /// own, and those before it as earlier ones.
+    /// Notes who heard the session.
     fn stayed(&mut self, stays: Vec<Stay>) {
-        let Some(facts) = &mut self.report.facts else {
+        let facts = self.report.facts.as_ref();
+        let Some((attempts, earlier, facts)) = facts.and_then(|facts| of_stays(stays, facts))
+        else {
             return;
         };
-        let attempts = stays.iter().flat_map(|stay| &stay.attempts).cloned();
         if let Some(routing) = &mut self.report.routing {
-            routing.attempts = attempts.collect();
+            routing.attempts = attempts;
         }
-        let mut heard = stays.into_iter().map(|stay| Earlier {
-            attempts: stay.attempts.len(),
-            facts: Facts {
-                audio_seconds: Some(stay.heard.as_secs_f64()),
-                provider_requests: stay.provider_requests,
-                ..facts.clone()
-            },
-            lasted: stay.lasted,
-            cut_short: stay.broke.then_some(STREAM_BROKEN),
-        });
-        if let Some(last) = heard.next_back() {
-            self.report.earlier = heard.collect();
-            *facts = last.facts;
-        }
+        self.report.earlier = earlier;
+        self.report.facts = Some(facts);
     }
 
     fn attempted(&mut self, attempts: &[Attempt]) {
@@ -298,34 +286,56 @@ impl Session<'_> {
             routing.attempts = attempts.to_vec();
         }
     }
+}
 
-    /// Says why the session ended, notes it for the log and closes it.
-    async fn close(self, end: End) {
-        let code = match end {
-            End::Closed => return,
-            End::Lost => {
-                self.report.cut_short = Some(CLIENT_CLOSED);
-                return;
-            }
-            End::Expired(message) => {
-                let error = ApiError::new(Code::SessionExpired, message);
-                self.voice.error(&error, None).await;
-                close_code::NORMAL
-            }
-            End::Stopped => close_code::AWAY,
-            End::Refused(error) => {
-                self.report.code = Some(error.code());
-                self.voice.error(&error, None).await;
-                close_code::ERROR
-            }
-            End::Broke(error) => {
-                self.report.cut_short = Some(STREAM_BROKEN);
-                self.voice.error(&error, None).await;
-                close_code::ERROR
-            }
-        };
-        self.voice.close(code).await;
-    }
+/// Says why a session ended, notes it for the log and closes it.
+pub(super) async fn close(report: &mut Report, voice: Voice, end: End) {
+    let code = match end {
+        End::Closed => return,
+        End::Lost => {
+            report.cut_short = Some(CLIENT_CLOSED);
+            return;
+        }
+        End::Expired(message) => {
+            let error = ApiError::new(Code::SessionExpired, message);
+            voice.error(&error, None).await;
+            close_code::NORMAL
+        }
+        End::Stopped => close_code::AWAY,
+        End::Refused(error) => {
+            report.code = Some(error.code());
+            voice.error(&error, None).await;
+            close_code::ERROR
+        }
+        End::Broke(error) => {
+            report.cut_short = Some(STREAM_BROKEN);
+            voice.error(&error, None).await;
+            close_code::ERROR
+        }
+    };
+    voice.close(code).await;
+}
+
+/// Who heard a session: the attempts of all of `stays`, those before the last
+/// as earlier ones, and the `facts` of the last. `None` without any.
+pub(super) fn of_stays(
+    stays: Vec<Stay>,
+    facts: &Facts,
+) -> Option<(Vec<Attempt>, Vec<Earlier>, Facts)> {
+    let attempts = stays.iter().flat_map(|stay| &stay.attempts).cloned();
+    let attempts = attempts.collect();
+    let mut heard = stays.into_iter().map(|stay| Earlier {
+        attempts: stay.attempts.len(),
+        facts: Facts {
+            audio_seconds: Some(stay.heard.as_secs_f64()),
+            provider_requests: stay.provider_requests,
+            ..facts.clone()
+        },
+        lasted: stay.lasted,
+        cut_short: stay.broke.then_some(STREAM_BROKEN),
+    });
+    let last = heard.next_back()?.facts;
+    Some((attempts, heard.collect(), last))
 }
 
 /// A model that cannot serve a session.

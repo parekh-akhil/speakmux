@@ -31,8 +31,10 @@ async fn a_session_is_refused_before_it_opens() {
     assert_eq!(no_key, (401, json!("invalid_api_key")));
     let elsewhere = refused(&gateway, QUERY, &[("origin", "https://attacker.example")]).await;
     assert_eq!(elsewhere, (403, json!("forbidden_origin")));
-    let other = refused(&gateway, "?model=gpt-realtime", &[]).await;
-    assert_eq!(other, (400, json!("invalid_request")));
+    let no_agent = refused(&gateway, "?model=gpt-realtime", &[]).await;
+    assert_eq!(no_agent, (404, json!("model_not_found")));
+    let nothing = refused(&gateway, "", &[]).await;
+    assert_eq!(nothing, (400, json!("invalid_request")));
     let plain = client()
         .get(gateway.server.url("/v1/realtime?intent=transcription"))
         .bearer_auth(KEY)

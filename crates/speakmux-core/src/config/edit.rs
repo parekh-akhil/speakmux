@@ -175,8 +175,8 @@ pub enum Change {
         /// The alias.
         name: String,
     },
-    /// Renames a voice alias, with its display name and the routes whose
-    /// default voice it is.
+    /// Renames a voice alias, with its display name and the routes and
+    /// agents whose voice it is.
     RenameAlias {
         /// The alias.
         from: String,
@@ -742,6 +742,14 @@ fn import_key(document: &mut DocumentMut, name: &str) -> Result<(), EditError> {
                 if let Some(value) = header.as_value_mut() {
                     replace(value);
                 }
+            }
+        }
+    }
+    if let Some(agents) = below(document.as_item_mut(), "agents") {
+        for (_, agent) in agents.iter_mut() {
+            let key = below(agent, "llm").and_then(|llm| llm.get_mut("key"));
+            if let Some(value) = key.and_then(Item::as_value_mut) {
+                replace(value);
             }
         }
     }

@@ -14,7 +14,7 @@ import { clock } from '../../i18n/format';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
-import { MicButton } from './MicButton';
+import { MicButton } from '../shared/MicButton';
 import { SAMPLE_CLIPS, type SampleClip } from './samples';
 
 /** A clip ready to send. */

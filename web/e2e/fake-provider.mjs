@@ -6,6 +6,8 @@
 // - POST /v1/audio/transcriptions answers a fixed English sentence.
 // - GET /v1/models lists whisper-small, whisper-large-v3 and piper-en, so a
 //   key test passes and shows the models the key can use.
+// - POST /v1/chat/completions streams a fixed answer of two sentences, as a
+//   language model for a voice agent.
 // - Any request under /busy/ answers 429, so a route can fall back.
 // - Under /deepgram/v1/, Deepgram's API: POST listen answers the same
 //   sentence, POST speak the tone, GET projects one project, whose models
@@ -158,6 +160,16 @@ const server = createServer((request, response) => {
     if (request.method === 'POST' && url.endsWith('/audio/speech')) {
       response.writeHead(200, { 'content-type': 'audio/wav' });
       response.end(SPEECH);
+      return;
+    }
+    if (request.method === 'POST' && url.endsWith('/chat/completions')) {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      for (const content of ['It is warm ', 'in Mumbai today. ', 'Take some water with you.']) {
+        response.write(
+          `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`,
+        );
+      }
+      response.end('data: [DONE]\n\n');
       return;
     }
     if (request.method === 'POST' && url.endsWith('/audio/transcriptions')) {

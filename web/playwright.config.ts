@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 import { ADMIN_PASSWORD, SIGNED_IN } from './e2e/admin';
 
@@ -20,8 +21,13 @@ import { ADMIN_PASSWORD, SIGNED_IN } from './e2e/admin';
  */
 const bin = process.env.SPEAKMUX_BIN ?? '../target/release/speakmux';
 
-/** Chromium plays a tone as the microphone and grants it without asking. */
-const FAKE_MICROPHONE = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
+/** Chromium plays a sentence once as the microphone and grants it without asking. */
+const SENTENCE = fileURLToPath(new URL('../testdata/audio/en-weather.wav', import.meta.url));
+const FAKE_MICROPHONE = [
+  '--use-fake-ui-for-media-stream',
+  '--use-fake-device-for-media-stream',
+  `--use-file-for-fake-audio-capture=${SENTENCE}%noloop`,
+];
 
 export default defineConfig({
   testDir: './e2e',

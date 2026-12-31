@@ -9,16 +9,17 @@
 //! ```
 //!
 //! The list holds every chain of the configuration, in the order of their
-//! names, then every `provider/model` the gateway serves directly, in the
+//! names, then every voice agent and then every `provider/model` the gateway serves directly, in the
 //! order of those names. Nothing is asked of a provider.
 //!
-//! - `owned_by` is `speakmux` for a chain, and the name of the provider
+//! - `owned_by` is `speakmux` for a chain or an agent, and the name of the provider
 //!   entry for a `provider/model`.
 //! - `created` is when the server started, in seconds since 1970: the set
 //!   of models is fixed then, and no provider says when a model was made.
 //! - `speakmux` is a field of the gateway, not of OpenAI: `kinds` lists what
-//!   the model serves, `stt` (speech to text), `tts` (text to speech) or
-//!   both. OpenAI's clients pass over fields they do not know.
+//!   the model serves: `stt` (speech to text), `tts` (text to speech) or both,
+//!   and `agent` for a voice agent. OpenAI's clients pass over fields they do
+//!   not know.
 //!
 //! A name that may not be shown, because it could be a
 //! key written where a model belongs, is left out of the list and not found
@@ -52,22 +53,24 @@ pub(crate) const ONE_MODEL: &str = "/v1/models/{*model}";
 /// The owner of a chain.
 const GATEWAY: &str = "speakmux";
 
+/// The kind of a voice agent, which is no side of speech but both.
+const AGENT: &str = "agent";
+
 /// One entry of the list.
 struct Entry<'s> {
     id: &'s str,
     owner: &'s str,
-    kinds: Vec<ChainKind>,
+    kinds: Vec<&'static str>,
 }
 
 impl Entry<'_> {
     fn json(&self, created: u64) -> Value {
-        let kinds: Vec<String> = self.kinds.iter().map(ToString::to_string).collect();
         json!({
             "id": self.id,
             "object": "model",
             "created": created,
             "owned_by": self.owner,
-            "speakmux": { "kinds": kinds },
+            "speakmux": { "kinds": self.kinds },
         })
     }
 }
@@ -77,7 +80,7 @@ fn entries(state: &AppState) -> impl Iterator<Item = Entry<'_>> {
     let chains = state.chains().map(|(id, chain)| Entry {
         id,
         owner: GATEWAY,
-        kinds: vec![chain.kind()],
+        kinds: vec![chain.kind().name()],
     });
     let direct = state.directs().map(|(id, direct)| Entry {
         id,
@@ -85,9 +88,18 @@ fn entries(state: &AppState) -> impl Iterator<Item = Entry<'_>> {
         kinds: [ChainKind::Stt, ChainKind::Tts]
             .into_iter()
             .filter(|kind| direct.get(*kind).is_some())
+            .map(ChainKind::name)
             .collect(),
     });
-    chains.chain(direct).filter(|entry| state.shows(entry.id))
+    let agents = state.agents().map(|id| Entry {
+        id,
+        owner: GATEWAY,
+        kinds: vec![AGENT],
+    });
+    chains
+        .chain(agents)
+        .chain(direct)
+        .filter(|entry| state.shows(entry.id))
 }
 
 /// Answers `GET /v1/models`.
