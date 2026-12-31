@@ -36,7 +36,7 @@ a cache, and may be emptied.
 **To update it**, stop it first, because Windows does not replace a program that runs: `speakmux stop`, then
 `uv tool upgrade speakmux` or `pipx upgrade speakmux`, then `speakmux start`.
 
-**To remove it:** `speakmux autostart off`, `speakmux stop`, and `uv tool uninstall speakmux` or
+**To remove it:** `speakmux stop`, `speakmux autostart off`, and `uv tool uninstall speakmux` or
 `pipx uninstall speakmux`. Your settings are in `~/.speakmux`.
 
 Apache 2.0.

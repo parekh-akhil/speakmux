@@ -134,9 +134,12 @@ offer to copy the folder `~/.speakmux` first, and ask. Then:
 Ask first, and ask separately about `~/.speakmux`: it holds the settings, the keys, the usage log and the models.
 
 ```sh
-speakmux autostart off
 speakmux stop
+speakmux autostart off
 rm ~/.local/bin/speakmux
 ```
 
 On Windows, delete the folder `%LOCALAPPDATA%\Programs\speakmux` in place of the last line.
+
+Keep the order: on Linux, `autostart off` also deletes the systemd service file, but not while the gateway runs.
+Version 0.1.0 leaves that file: `rm ~/.config/systemd/user/speakmux*.service`.
