@@ -13,7 +13,7 @@ workspace = true
 [features]
 # Links the speech library, sherpa-onnx. `cargo xtask local-engine` fetches it
 # first. Without the feature the crate says that it has no engine.
-engine = ["dep:sherpa-onnx"]
+engine = ["dep:flate2", "dep:misaki-rs", "dep:ort", "dep:regex", "dep:sherpa-onnx"]
 # What stands in for a model in the tests of other crates.
 testkit = []
 
@@ -23,7 +23,11 @@ speakmux-core = { path = "../speakmux-core" }
 symphonia.workspace = true
 bytes.workspace = true
 bzip2.workspace = true
+flate2 = { workspace = true, optional = true }
 fs4.workspace = true
+misaki-rs = { workspace = true, optional = true }
+ort = { workspace = true, optional = true }
+regex = { workspace = true, optional = true }
 reqwest.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

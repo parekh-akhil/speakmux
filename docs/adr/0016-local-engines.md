@@ -38,6 +38,16 @@ GPL code.
 Added on 2026-12-31: Parakeet v3 by NVIDIA, for quick speech to text in 25 languages of Europe. The same library
 runs it.
 
+Added on 2026-12-31: Paradee 1.3, a tiny model for speech in English, Hindi, French and Spanish.
+
+- sherpa-onnx has no way to run it. speakmux runs it with the crate `ort` and the ONNX Runtime that is inside
+  sherpa-onnx, because one program should not hold two. `.cargo/config.toml` stands in for the build script that
+  would look for another one.
+- It reads the signs of sounds and not letters. Its makers' own small model gives them, under Apache 2.0, and for
+  English the dictionaries of misaki. Neither needs eSpeak NG, which is under the GPL.
+- It is not on the release pages of sherpa-onnx. Its files come one by one from its makers' pages on Hugging Face
+  and GitHub, each from a fixed version and with our checksum.
+
 ### 4. A model is downloaded only when its owner asks
 
 They see its size and licence first and say yes to it. A request for a model that is not there is refused, so a
@@ -50,7 +60,7 @@ program a second time to run the models. When that process ends, one request fai
 
 ## Consequences
 
-- The program grows by about 32 MB, and on Linux needs glibc 2.34 and the C++ library of GCC 12 or later.
+- The program grows by about 32 MB, and by 24 MB more with Paradee, most of it dictionaries of English, and on Linux needs glibc 2.34 and the C++ library of GCC 12 or later.
 - `deny.toml` allows three more permissive licences, `CDLA-Permissive-2.0`, `bzip2-1.0.6` and `MIT-0`, each
   for the one package that has it. Only the one with `bzip2-1.0.6`, which unpacks the models, is in the
   program.

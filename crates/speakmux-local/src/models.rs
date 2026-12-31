@@ -1,11 +1,11 @@
 //! The models speakmux offers for this computer: what each is good for, its
-//! licence, and the one archive it comes from.
+//! licence, and where it comes from.
 //!
-//! The archives are those of the release pages of sherpa-onnx. Each is
-//! written here with its size and SHA-256, so another file under the same
-//! name is refused.
+//! Most come as one archive of the release pages of sherpa-onnx, Paradee as
+//! single files of its makers. Each download is written here with its size and
+//! SHA-256, so another file under the same name is refused.
 
-/// Where the archives are, before the `archive` of a model.
+/// Where the archives are, before the `from` of each.
 pub const RELEASES: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
 
 /// What a model does.
@@ -28,10 +28,43 @@ pub struct License {
     pub about: &'static str,
 }
 
+/// A file that is downloaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Download {
+    /// The path of an archive under [`RELEASES`], or the whole address of a
+    /// single file.
+    pub from: &'static str,
+    /// Its size in bytes.
+    pub bytes: u64,
+    /// Its SHA-256, in hexadecimal.
+    pub sha256: &'static str,
+}
+
+/// What a model comes as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// A `.tar.bz2` with the files in it. It may have more, which are not
+    /// kept.
+    Archive(Download),
+    /// Single files: one for each of the `files` of the model, in their order.
+    Files(&'static [Download]),
+}
+
+impl Source {
+    /// What is downloaded.
+    #[must_use]
+    pub fn downloads(&self) -> &[Download] {
+        match self {
+            Self::Archive(archive) => std::slice::from_ref(archive),
+            Self::Files(files) => files,
+        }
+    }
+}
+
 /// A file of a model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelFile {
-    /// Its path in the archive.
+    /// Its path in the archive; empty when it comes by itself.
     pub packed: &'static str,
     /// Its name in the folder of the model.
     pub name: &'static str,
@@ -55,17 +88,20 @@ pub struct Model {
     pub memory_bytes: Option<u64>,
     /// Its licence.
     pub license: License,
-    /// The path of its archive under [`RELEASES`], a `.tar.bz2`.
-    pub archive: &'static str,
-    /// The size of the archive in bytes.
-    pub archive_bytes: u64,
-    /// The SHA-256 of the archive, in hexadecimal.
-    pub sha256: &'static str,
-    /// The files that are used. The archive has more, which are not kept.
+    /// Where it comes from.
+    pub source: Source,
+    /// The files that are used.
     pub files: &'static [ModelFile],
 }
 
 impl Model {
+    /// The size of its download in bytes.
+    #[must_use]
+    pub fn download_bytes(&self) -> u64 {
+        let downloads = self.source.downloads().iter();
+        downloads.map(|download| download.bytes).sum()
+    }
+
     /// The room its files take, in bytes.
     #[must_use]
     pub fn disk_bytes(&self) -> u64 {
@@ -82,6 +118,12 @@ const MIT_WHISPER: License = License {
 const APACHE_OMNILINGUAL: License = License {
     name: "Apache-2.0",
     url: "https://github.com/facebookresearch/omnilingual-asr/blob/main/LICENSE",
+    about: "You may use it for anything, also to earn money.",
+};
+
+const APACHE_PARADEE: License = License {
+    name: "Apache-2.0",
+    url: "https://github.com/sahilmahendrakar/paradee/blob/main/LICENSE",
     about: "You may use it for anything, also to earn money.",
 };
 
@@ -111,9 +153,11 @@ pub const MODELS: &[Model] = &[
                 good; Gujarati is not usable.",
         memory_bytes: Some(1_800_000_000),
         license: MIT_WHISPER,
-        archive: "asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
-        archive_bytes: 563_790_207,
-        sha256: "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22",
+        source: Source::Archive(Download {
+            from: "asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
+            bytes: 563_790_207,
+            sha256: "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22",
+        }),
         files: &[
             ModelFile {
                 packed: "sherpa-onnx-whisper-turbo/turbo-encoder.int8.onnx",
@@ -141,9 +185,11 @@ pub const MODELS: &[Model] = &[
                 capitals, and English names are misspelt.",
         memory_bytes: Some(1_400_000_000),
         license: APACHE_OMNILINGUAL,
-        archive: "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05.tar.bz2",
-        archive_bytes: 787_296_506,
-        sha256: "f4deae6e6cbf4ca785b89eaa3836156581208bf977ea2e6d7ae84d7efcfc3a40",
+        source: Source::Archive(Download {
+            from: "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05.tar.bz2",
+            bytes: 787_296_506,
+            sha256: "f4deae6e6cbf4ca785b89eaa3836156581208bf977ea2e6d7ae84d7efcfc3a40",
+        }),
         files: &[
             ModelFile {
                 packed: "sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05/model.int8.onnx",
@@ -170,9 +216,11 @@ pub const MODELS: &[Model] = &[
                 good. No Hindi, Gujarati or other language of India: it writes nonsense for them.",
         memory_bytes: Some(900_000_000),
         license: CC_BY_PARAKEET,
-        archive: "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
-        archive_bytes: 488_140_948,
-        sha256: "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d",
+        source: Source::Archive(Download {
+            from: "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+            bytes: 488_140_948,
+            sha256: "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d",
+        }),
         files: &[
             ModelFile {
                 packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/encoder.int8.onnx",
@@ -215,9 +263,11 @@ pub const MODELS: &[Model] = &[
         about: "For a slow computer and English only: quick, with some slips.",
         memory_bytes: None,
         license: MIT_WHISPER,
-        archive: "asr-models/sherpa-onnx-whisper-base.tar.bz2",
-        archive_bytes: 207_557_382,
-        sha256: "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de",
+        source: Source::Archive(Download {
+            from: "asr-models/sherpa-onnx-whisper-base.tar.bz2",
+            bytes: 207_557_382,
+            sha256: "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de",
+        }),
         files: &[
             ModelFile {
                 packed: "sherpa-onnx-whisper-base/base-encoder.int8.onnx",
@@ -244,9 +294,11 @@ pub const MODELS: &[Model] = &[
                 with many misspellings.",
         memory_bytes: Some(800_000_000),
         license: APACHE_OMNILINGUAL,
-        archive: "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05.tar.bz2",
-        archive_bytes: 292_313_120,
-        sha256: "951b32409aade32bd525310bb39e9666773ba3fc611a39e817f620936d76c631",
+        source: Source::Archive(Download {
+            from: "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05.tar.bz2",
+            bytes: 292_313_120,
+            sha256: "951b32409aade32bd525310bb39e9666773ba3fc611a39e817f620936d76c631",
+        }),
         files: &[
             ModelFile {
                 packed: "sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05/model.int8.onnx",
@@ -273,9 +325,11 @@ pub const MODELS: &[Model] = &[
                 were tried here.",
         memory_bytes: Some(300_000_000),
         license: OPEN_RAIL_SUPERTONIC,
-        archive: "tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
-        archive_bytes: 128_774_318,
-        sha256: "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+        source: Source::Archive(Download {
+            from: "tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+            bytes: 128_774_318,
+            sha256: "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+        }),
         files: &[
             ModelFile {
                 packed: "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/duration_predictor.int8.onnx",
@@ -314,6 +368,50 @@ pub const MODELS: &[Model] = &[
             },
         ],
     },
+    Model {
+        name: "paradee-1.3",
+        title: "Paradee 8M v1.3 by Sahil Mahendrakar",
+        side: Side::Tts,
+        about: "Tiny and quick speech in English, Hindi, French and Spanish, in eight voices of one \
+                language each. English was tried here and is good; Hindi can be understood, with \
+                some sounds blurred.",
+        memory_bytes: Some(250_000_000),
+        license: APACHE_PARADEE,
+        source: Source::Files(&[
+            Download {
+                from: "https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3/resolve/b569f5efb789af5ba643a44af348427242ceb784/onnx/paradee_int8.onnx",
+                bytes: 8_462_503,
+                sha256: "f68ed87562d040693dd0dd34e99c11b35ca24294e2149b840503bd1f25a2199f",
+            },
+            Download {
+                from: "https://raw.githubusercontent.com/sahilmahendrakar/paradee/2de547e45da92840a636c499eb0782e988be1e47/paradee/data/g2p.onnx",
+                bytes: 919_774,
+                sha256: "121609f7860de960e329b882695b46b208232af0b05f8a00918dbd91bc3c5be8",
+            },
+            Download {
+                from: "https://raw.githubusercontent.com/sahilmahendrakar/paradee/2de547e45da92840a636c499eb0782e988be1e47/paradee/data/g2p.json.gz",
+                bytes: 1_176_866,
+                sha256: "021865a4b25641c47f110eec78d8f2bcab30dd8e5ebe6ca363e96624327234a5",
+            },
+        ]),
+        files: &[
+            ModelFile {
+                packed: "",
+                name: "model.onnx",
+                bytes: 8_462_503,
+            },
+            ModelFile {
+                packed: "",
+                name: "g2p.onnx",
+                bytes: 919_774,
+            },
+            ModelFile {
+                packed: "",
+                name: "g2p.json.gz",
+                bytes: 1_176_866,
+            },
+        ],
+    },
 ];
 
 #[cfg(test)]
@@ -333,11 +431,23 @@ mod tests {
                     && !name.starts_with('.')
             };
             assert!(plain(model.name), "{}", model.name);
-            assert_eq!(model.sha256.len(), 64, "{}", model.name);
-            assert!(model.sha256.bytes().all(|byte| byte.is_ascii_hexdigit()));
-            assert!(model.archive.ends_with(".tar.bz2"));
+            for download in model.source.downloads() {
+                assert_eq!(download.sha256.len(), 64, "{}", model.name);
+                assert!(download.sha256.bytes().all(|byte| byte.is_ascii_hexdigit()));
+                assert!(download.bytes > 0, "{}", model.name);
+            }
+            match model.source {
+                Source::Archive(archive) => assert!(archive.from.ends_with(".tar.bz2")),
+                Source::Files(files) => {
+                    assert_eq!(files.len(), model.files.len(), "{}", model.name);
+                    for (download, file) in files.iter().zip(model.files) {
+                        assert!(download.from.starts_with("https://"), "{}", model.name);
+                        assert_eq!(download.bytes, file.bytes, "{}", model.name);
+                    }
+                }
+            }
             assert!(model.license.url.starts_with("https://"));
-            assert!(model.archive_bytes > 0 && !model.files.is_empty());
+            assert!(!model.files.is_empty());
             let kept: BTreeSet<&str> = model.files.iter().map(|file| file.name).collect();
             assert_eq!(kept.len(), model.files.len(), "{}", model.name);
             assert!(kept.iter().all(|name| plain(name)));

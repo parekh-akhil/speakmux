@@ -162,3 +162,59 @@ async fn live_every_voice_speaks_english_and_hindi_that_whisper_hears() {
     }
     assert!(whole >= 17, "{whole} of 20 sentences were whole");
 }
+
+/// Paradee speaks English that Whisper hears whole. Its Hindi has blurred
+/// sounds, so only words without them are looked for.
+#[tokio::test]
+#[ignore = "needs the models and the program"]
+async fn live_paradee_speaks_its_four_languages() {
+    let local = local();
+    for (voice, language, said, part) in [
+        (
+            "af_heart",
+            "en",
+            "The meeting starts at ten tomorrow morning.",
+            "tomorrow morning",
+        ),
+        (
+            "bm_fable",
+            "en",
+            "The meeting starts at ten tomorrow morning.",
+            "tomorrow morning",
+        ),
+        (
+            "hf_alpha",
+            "hi",
+            "बच्चों को खेलना और पढ़ना दोनों पसंद है।",
+            "दोनों पसंद है",
+        ),
+        (
+            "ff_siwis",
+            "fr",
+            "Les enfants ont acheté des œufs au marché.",
+            "au marché",
+        ),
+        (
+            "em_alex",
+            "es",
+            "La biblioteca abre a las nueve de la mañana.",
+            "de la mañana",
+        ),
+    ] {
+        let speech = TtsRequest {
+            model: "paradee-1.3".to_owned(),
+            input: said.to_owned(),
+            voice: voice.to_owned(),
+            language: Some(language.to_owned()),
+            format: AudioFormat::Wav,
+            speed: None,
+            instructions: None,
+        };
+        let speech = local.synthesize(speech).await.unwrap();
+        let mut heard = request("whisper-turbo", Some(language), "en-weather.wav");
+        heard.audio.bytes = speech.audio;
+        let heard = local.transcribe(heard).await.unwrap().text;
+        println!("{voice}: {heard}");
+        assert!(heard.contains(part), "{voice}: {heard}");
+    }
+}

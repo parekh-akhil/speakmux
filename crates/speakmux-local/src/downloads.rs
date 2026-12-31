@@ -19,7 +19,7 @@ use tokio::task::{JoinHandle, spawn_blocking};
 
 pub use crate::fetch::Patience;
 use crate::fetch::{Wanted, fetch};
-use crate::models::{MODELS, Model, RELEASES};
+use crate::models::{Download, MODELS, Model, RELEASES, Source};
 use crate::shelf::{Found, Shelf};
 use crate::unpack::unpack;
 
@@ -35,7 +35,7 @@ const LOCK: &str = "lock";
 pub struct Catalogue {
     /// The models.
     pub models: &'static [Model],
-    /// The address before the `archive` of each.
+    /// The address before the path of each archive.
     pub releases: Cow<'static, str>,
     /// How patient a download is with the network.
     pub patience: Patience,
@@ -51,11 +51,21 @@ impl Default for Catalogue {
     }
 }
 
+impl Catalogue {
+    /// The whole address of `download`, one of `model`.
+    fn address(&self, model: &Model, download: &Download) -> Cow<'static, str> {
+        match model.source {
+            Source::Archive(_) => format!("{}/{}", self.releases, download.from).into(),
+            Source::Files(_) => download.from.into(),
+        }
+    }
+}
+
 /// Where a model stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Standing {
     /// It is not on this computer. An unfinished download may have left the
-    /// first `begun` bytes of its archive.
+    /// first `begun` bytes of it.
     Absent {
         /// Those bytes.
         begun: u64,
@@ -64,10 +74,10 @@ pub enum Standing {
     Waiting,
     /// It is being downloaded.
     Downloading {
-        /// The bytes of its archive that are there.
+        /// The bytes of it that are there.
         received: u64,
     },
-    /// Its archive is there and is being unpacked.
+    /// It has arrived and is being unpacked.
     Unpacking,
     /// It can be used.
     Ready,
@@ -78,8 +88,7 @@ pub enum Standing {
     Failed {
         /// Why, in a sentence without a full stop.
         reason: String,
-        /// The bytes of its archive that are there, from which the next try
-        /// goes on.
+        /// The bytes of it that are there, from which the next try goes on.
         begun: u64,
     },
 }
@@ -360,16 +369,20 @@ impl Shared {
         self.set(model, At::Downloading(shelf.begun(model)));
         let prepared = shelf.clone();
         let _lock = blocking(move || prepare(&prepared, model)).await?;
-        let url = format!("{}/{}", self.catalogue.releases, model.archive);
-        let wanted = Wanted {
-            url: &url,
-            bytes: model.archive_bytes,
-            sha256: model.sha256,
-        };
-        let archive = shelf.archive(model);
         let patience = self.catalogue.patience;
-        let progress = |received| self.set(model, At::Downloading(received));
-        fetch(client, &wanted, &archive, patience, &mut stop, progress).await?;
+        let mut before = 0;
+        for download in model.source.downloads() {
+            let url = self.catalogue.address(model, download);
+            let wanted = Wanted {
+                url: &url,
+                bytes: download.bytes,
+                sha256: download.sha256,
+            };
+            let to = shelf.arriving(model, download);
+            let progress = |received| self.set(model, At::Downloading(before + received));
+            fetch(client, &wanted, &to, patience, &mut stop, progress).await?;
+            before += download.bytes;
+        }
         self.set(model, At::Unpacking);
         let shelf = shelf.clone();
         blocking(move || settle(&shelf, model, &stop)).await
@@ -401,30 +414,59 @@ fn prepare(shelf: &Shelf, model: &Model) -> Result<File, DownloadError> {
         // A disk that knows no locks, as some of a network, has to do without.
         Err(TryLockError::Error(_)) => {}
     }
-    let begun = shelf.begun(model).min(model.archive_bytes);
-    let needed = model.archive_bytes - begun + model.disk_bytes() + SPARE;
+    let whole = model.download_bytes();
+    let begun = shelf.begun(model).min(whole);
+    let unpacked = match model.source {
+        Source::Archive(_) => model.disk_bytes(),
+        // They are only renamed.
+        Source::Files(_) => 0,
+    };
+    let needed = whole - begun + unpacked + SPARE;
     match shelf.free_bytes() {
         Some(free) if free < needed => Err(DownloadError::NoRoom { needed, free }),
         _ => Ok(lock),
     }
 }
 
-/// Unpacks the archive of `model` and puts the folder in its place.
+/// Puts the folder of `model` together from what came, and in its place.
 fn settle(shelf: &Shelf, model: &Model, stop: &Stop) -> Result<(), DownloadError> {
-    let (archive, unpacked, place) = (
-        shelf.archive(model),
-        shelf.unpacked(model),
-        shelf.place(model),
-    );
-    if let Err(error) = unpack(model, &archive, &unpacked, stop) {
-        // The archive has the right checksum, so another try could only fail
-        // for another reason: it stays, and what was unpacked goes.
-        let _ = std::fs::remove_dir_all(&unpacked);
-        return Err(error);
+    let (unpacked, place) = (shelf.unpacked(model), shelf.place(model));
+    empty(&unpacked)?;
+    match model.source {
+        Source::Archive(archive) => {
+            let archive = shelf.arriving(model, &archive);
+            if let Err(error) = unpack(model, &archive, &unpacked, stop) {
+                // The archive has the right checksum, so another try could only
+                // fail for another reason: it stays, and what was unpacked goes.
+                let _ = std::fs::remove_dir_all(&unpacked);
+                return Err(error);
+            }
+            put(&unpacked, &place)?;
+            std::fs::remove_file(&archive).map_err(|source| DownloadError::io(&archive, source))
+        }
+        Source::Files(downloads) => {
+            for (download, file) in downloads.iter().zip(model.files) {
+                let came = shelf.arriving(model, download);
+                std::fs::rename(&came, unpacked.join(file.name))
+                    .map_err(|source| DownloadError::io(&came, source))?;
+            }
+            put(&unpacked, &place)
+        }
     }
-    if place.exists() {
-        std::fs::remove_dir_all(&place).map_err(|source| DownloadError::io(&place, source))?;
+}
+
+/// Makes the folder at `path` anew.
+fn empty(path: &Path) -> Result<(), DownloadError> {
+    if path.exists() {
+        std::fs::remove_dir_all(path).map_err(|source| DownloadError::io(path, source))?;
     }
-    std::fs::rename(&unpacked, &place).map_err(|source| DownloadError::io(&place, source))?;
-    std::fs::remove_file(&archive).map_err(|source| DownloadError::io(&archive, source))
+    std::fs::create_dir_all(path).map_err(|source| DownloadError::io(path, source))
+}
+
+/// Puts the whole folder `from` in the place of what is at `to`.
+fn put(from: &Path, to: &Path) -> Result<(), DownloadError> {
+    if to.exists() {
+        std::fs::remove_dir_all(to).map_err(|source| DownloadError::io(to, source))?;
+    }
+    std::fs::rename(from, to).map_err(|source| DownloadError::io(to, source))
 }

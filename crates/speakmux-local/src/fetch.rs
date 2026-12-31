@@ -1,4 +1,4 @@
-//! Fetching an archive: over the network, going on where an earlier try
+//! Fetching a file: over the network, going on where an earlier try
 //! stopped, with the checksum taken as the bytes arrive.
 
 use std::fs::{File, OpenOptions};
@@ -36,15 +36,15 @@ impl Default for Patience {
     }
 }
 
-/// The archive to fetch.
+/// The file to fetch.
 pub(crate) struct Wanted<'a> {
     pub url: &'a str,
     pub bytes: u64,
     pub sha256: &'a str,
 }
 
-/// The most redirects a download follows. GitHub sends one, to the server that
-/// has the file.
+/// The most redirects a download follows. GitHub and Hugging Face send
+/// one or two, to the server that has the file.
 const REDIRECTS: usize = 5;
 
 /// How many pieces may wait for the disk.
@@ -103,7 +103,7 @@ pub(crate) async fn fetch(
     })
 }
 
-/// How a try ended before the archive was whole.
+/// How a try ended before the file was whole.
 enum Broken {
     /// The network failed: worth another try.
     Off(DownloadError),

@@ -16,7 +16,7 @@ not code. The website, with all the guides, is [speakmux.com](https://speakmux.c
   quota or does not know the language, the next one answers.
 - **Voice agents.** Give a route that listens, a route that speaks and a language model of your choice, and talk with
   it on the web page or over a WebSocket.
-- **Speech on your own computer.** Whisper, Parakeet, Omnilingual and Supertonic run inside speakmux, with no
+- **Speech on your own computer.** Whisper, Parakeet, Omnilingual, Supertonic and Paradee run inside speakmux, with no
   account, no network and no cost.
 - **A web page to try, compare and manage it**, with every request and what it cost.
 - **Your own keys.** speakmux never shares or resells provider access.
@@ -92,7 +92,7 @@ From then on:
 
 | Provider | Speech to text | Text to speech | Live transcription |
 | --- | --- | --- | --- |
-| [This computer](docs/providers/local.md): Whisper, Parakeet, Omnilingual, Supertonic | Yes | Yes | |
+| [This computer](docs/providers/local.md): Whisper, Parakeet, Omnilingual, Supertonic, Paradee | Yes | Yes | |
 | [Deepgram](docs/providers/deepgram.md) | Yes | Yes | Yes |
 | [Gemini](docs/providers/gemini.md) | Yes | Yes | Yes |
 | [Gnani](docs/providers/gnani.md) | Yes | Yes | Yes |

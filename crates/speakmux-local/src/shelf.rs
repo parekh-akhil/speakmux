@@ -1,13 +1,13 @@
 //! The folder the models of this computer are in.
 //!
 //! Each model has a folder of its own, named after it, which appears whole or
-//! not at all: a download is unpacked in [`PARTIAL`] and then renamed. The
-//! archive of a download that broke off waits there too.
+//! not at all: it is put together in [`PARTIAL`] and then renamed. What came of
+//! a download that broke off waits there too.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::models::Model;
+use crate::models::{Download, Model, Source};
 
 /// The folder, inside the one of the models, of downloads that are not done.
 pub const PARTIAL: &str = ".partial";
@@ -65,10 +65,14 @@ impl Shelf {
         if whole { Found::Whole } else { Found::Broken }
     }
 
-    /// The bytes of the archive of `model` that an unfinished download left.
+    /// The bytes that an unfinished download of `model` left.
     #[must_use]
     pub fn begun(&self, model: &Model) -> u64 {
-        std::fs::metadata(self.archive(model)).map_or(0, |found| found.len())
+        let downloads = model.source.downloads().iter();
+        let left = |download| std::fs::metadata(self.arriving(model, download));
+        downloads
+            .map(|download| left(download).map_or(0, |found| found.len()))
+            .sum()
     }
 
     /// The bytes that may still be written to the disk the folder is on, or
@@ -88,12 +92,15 @@ impl Shelf {
     /// What the system says, for example that a program has a file open.
     pub fn remove(&self, model: &Model) -> io::Result<bool> {
         let place = remove_folder(&self.place(model))?;
-        let archive = match std::fs::remove_file(self.archive(model)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            gone => gone.is_ok(),
-        };
+        let mut begun = false;
+        for download in model.source.downloads() {
+            match std::fs::remove_file(self.arriving(model, download)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                gone => begun |= gone.is_ok(),
+            }
+        }
         let unpacked = remove_folder(&self.unpacked(model))?;
-        Ok(place || archive || unpacked)
+        Ok(place || begun || unpacked)
     }
 
     /// The folder of downloads that are not done.
@@ -101,16 +108,20 @@ impl Shelf {
         self.folder.join(PARTIAL)
     }
 
-    /// The archive of `model` while it is downloaded. Its checksum is in the
-    /// name, so that a download never goes on from the start of another
-    /// version.
-    pub(crate) fn archive(&self, model: &Model) -> PathBuf {
-        let start = model.sha256.get(..16).unwrap_or(model.sha256);
+    /// The file of `download`, one of `model`, while it arrives. Its checksum
+    /// is in the name, so that a download never goes on from the start of
+    /// another version.
+    pub(crate) fn arriving(&self, model: &Model, download: &Download) -> PathBuf {
+        let start = download.sha256.get(..16).unwrap_or(download.sha256);
+        let kind = match model.source {
+            Source::Archive(_) => "tar.bz2",
+            Source::Files(_) => "part",
+        };
         self.partial()
-            .join(format!("{}-{start}.tar.bz2", model.name))
+            .join(format!("{}-{start}.{kind}", model.name))
     }
 
-    /// The folder `model` is unpacked in, before it is renamed.
+    /// The folder `model` is put together in, before it is renamed.
     pub(crate) fn unpacked(&self, model: &Model) -> PathBuf {
         self.partial().join(model.name)
     }

@@ -18,7 +18,7 @@ use speakmux_core::config::ProcessEnv;
 use speakmux_core::testkit::{PROXIED_HOST, ProxyScheme, ProxyServer};
 use speakmux_local::Library;
 use speakmux_local::downloads::{Catalogue, Patience};
-use speakmux_local::models::{License, MODELS, Model, ModelFile, Side};
+use speakmux_local::models::{Download, License, MODELS, Model, ModelFile, Side, Source};
 use speakmux_local::shelf::Shelf;
 use speakmux_local::testkit::{SMALL_MODELS, StandIn, put};
 use speakmux_local::wire::{Answer, Ask};
@@ -100,9 +100,11 @@ fn small() -> (Vec<u8>, &'static [Model]) {
             url: "https://example.com/",
             about: "Anything goes.",
         },
-        archive: "models/small.tar.bz2",
-        archive_bytes: archive.len() as u64,
-        sha256: Box::leak(sum.into_boxed_str()),
+        source: Source::Archive(Download {
+            from: "models/small.tar.bz2",
+            bytes: archive.len() as u64,
+            sha256: Box::leak(sum.into_boxed_str()),
+        }),
         files: &[ModelFile {
             packed: "packed/tokens.txt",
             name: "tokens.txt",

@@ -88,6 +88,16 @@ in it, and a piece without any sound is left out.
 
 ## Text to speech
 
+| Model | Languages | Voices | Memory while loaded | A sentence of 4 seconds took |
+| --- | --- | --- | --- | --- |
+| `supertonic-3` | 31 languages. Tried: English and Hindi | Ten, each for every language | 0.3 GB | 1 s |
+| `paradee-1.3` | English, Hindi, French and Spanish, all tried. English is good, Hindi has some sounds blurred | Eight, each for one language | 0.25 GB | 0.1 to 0.2 s |
+
+Take Supertonic for the clearest Hindi and for the other languages, and Paradee for a small or slow computer and for
+quick answers.
+
+### Supertonic
+
 `supertonic-3` speaks **31 languages** by its makers' account, in ten voices: `female-1` to `female-5` and
 `male-1` to `male-5`. They are Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French,
 German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese,
@@ -113,6 +123,41 @@ takes 0.3 GB of memory. All this was measured on the computer named above, on tw
 Two things to know: rupee amounts and dates in digits come out odd in English, so write them out in words; and
 `female-4` swallowed the last word of a short Hindi sentence once in ten tries. The other voices did not.
 
+### Paradee
+
+`paradee-1.3` is [Paradee-8M v1.3](https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3), a model of about 8 million
+weights that was taught by Kokoro. The voice chooses the language:
+
+| Voice | Speaks | Sounds like |
+| --- | --- | --- |
+| `af_heart` | English, American | a woman |
+| `am_puck` | English, American | a man |
+| `bf_isabella` | English, British | a woman |
+| `bm_fable` | English, British | a man |
+| `hf_alpha` | Hindi | a woman |
+| `hm_omega` | Hindi | a man |
+| `ff_siwis` | French | a woman |
+| `em_alex` | Spanish | a man |
+
+```bash
+speakmux model get paradee-1.3
+speakmux say "आज मौसम कैसा है?" --out hindi.wav --model local/paradee-1.3 --voice hf_alpha
+```
+
+- **How good it is.** Each of two voices spoke ten sentences, and Whisper turbo wrote them down. It got every word of
+  the English right. Of the Hindi it wrote 13 to 15 words in 100 differently, and 8 in 100 of Supertonic's; many of these are
+  other spellings. ड़, ट and ण are the weak sounds of the Hindi voices: "सड़क" came out as "सरक". Omnilingual, which
+  wrote down the same clips, found one Hindi voice of Paradee better than Supertonic's and the other about the same.
+- **English words in a Hindi sentence** are spoken with Hindi sounds, also when they are in Latin letters. Hindi
+  letters are nothing an English, French or Spanish voice can read.
+- **`language`** is not needed. A language that is not that of the voice, or a text mostly in letters the voice
+  cannot read, is refused with `unsupported_language`, and a route goes on.
+- **`speed`**, **`instructions`**, **signs alone** and **long texts** are treated as for Supertonic. **Formats** are
+  the same, with `wav` at 24000 samples a second.
+- **Numbers and amounts** are read in words: "$4.50" was heard right.
+
+A text of 51 seconds took 1.8 s, on two threads. No Gujarati voice exists.
+
 ## Time and memory
 
 - The first request loads the model, which takes 3 to 4 seconds for a large one for speech to text, and it stays loaded for ten
@@ -137,29 +182,33 @@ A model that is not on this computer, or whose files were changed, gets the same
 
 The recording or the text goes from the gateway to its own process on the same computer, and nowhere else.
 speakmux writes neither to its log. The download of a model, which you start yourself, is the only
-connection it makes, to GitHub.
+connection it makes: to GitHub, and for Paradee also to Hugging Face.
 
 ## Status
 
 The tests use a stand-in for the process that runs a model. On 2026-12-25, on Linux, `speakmux model get`
 downloaded the five models there were. A running gateway wrote down clips of `testdata/audio` with four of them, and
 spoke English and Hindi with Supertonic, which Whisper turbo read back word for word. `parakeet-v3` was
-downloaded and tried the same way on 2026-12-31, also with a recording of 76 seconds. The live tests repeat that
-for Whisper turbo, Omnilingual 1B, Parakeet and Supertonic:
+downloaded and tried the same way on 2026-12-31, also with a recording of 76 seconds, and so was
+`paradee-1.3`. The live tests repeat that
+for Whisper turbo, Omnilingual 1B, Parakeet, Supertonic and Paradee:
 
 ```bash
 SPEAKMUX_PROGRAM="$PWD/target/release/speakmux" SPEAKMUX_LOCAL_MODELS=~/.speakmux/models \
 cargo test -p speakmux-providers --lib local::live -- --ignored --test-threads=1
 ```
 
-The two smallest models have spoken and transcribed on Linux, macOS and Windows, in the workflow `Local models`,
+`whisper-base` and `supertonic-3` have spoken and transcribed on Linux, macOS and Windows, in the workflow `Local models`,
 which runs every week. The larger ones have run on Linux only. [PROVIDERS.md](../../PROVIDERS.md) has the status
 of each capability.
 
 ## Licences
 
-Whisper is under the MIT licence and Omnilingual under Apache 2.0: both may be used for anything, also to earn
+Whisper is under the MIT licence, Omnilingual and Paradee under Apache 2.0: all may be used for anything, also to earn
 money. So may Parakeet, which is under CC BY 4.0: whoever passes the model on must name NVIDIA as its maker, and the
 `README.md` in its folder does. Supertonic is under OpenRAIL-M: it may be used, also to earn money, but not for a list of purposes, such
 as medical advice or passing as a real person, and **whoever hears its speech must be told that a machine made
 it**. `speakmux model get` shows the licence before it downloads. sherpa-onnx is under Apache 2.0.
+
+The English dictionaries for Paradee are those of [misaki](https://github.com/hexgrad/misaki), under Apache 2.0, in
+the Rust crate `misaki-rs`, under the MIT licence.

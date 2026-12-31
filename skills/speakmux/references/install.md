@@ -25,6 +25,7 @@ For this computer, take one model for each side:
 | `whisper-base` | Speech to text, **English only**, for a slow or small computer | 208 MB | less | [MIT](https://github.com/openai/whisper/blob/main/LICENSE) |
 | `omnilingual-1b` | Speech to text for languages Whisper is weak in. No punctuation | 788 MB | 1.4 GB | [Apache-2.0](https://github.com/facebookresearch/omnilingual-asr/blob/main/LICENSE) |
 | `supertonic-3` | Text to speech, 31 languages, ten voices | 129 MB | 0.3 GB | [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE): some uses are banned, such as medical advice or passing as a real person, and listeners must be told that a machine speaks |
+| `paradee-1.3` | Text to speech for a small or slow computer: English, and Hindi, French or Spanish. Each voice has one language; `speakmux voices` lists them | 11 MB | 0.25 GB | [Apache-2.0](https://github.com/sahilmahendrakar/paradee/blob/main/LICENSE) |
 
 Then show the plan and wait for a yes:
 

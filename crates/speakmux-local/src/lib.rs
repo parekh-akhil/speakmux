@@ -5,7 +5,8 @@
 //! a C++ library that is linked into the program with the feature `engine`.
 //! [`library`] says whether this build has it. With it, the module `engine`
 //! opens a model from its files and runs it: `Recognizer` writes speech down
-//! and `Synthesizer` speaks a text.
+//! and `Synthesizer` speaks a text. The module `paradee` runs the one model that
+//! sherpa-onnx has no way to run, with the ONNX Runtime inside it.
 //!
 //! [`models`] lists the models speakmux offers, [`shelf`] says which of them
 //! are on this computer, and [`downloads`] fetches one when its owner asks.
@@ -23,6 +24,8 @@ pub mod host;
 pub mod models;
 #[cfg(any(test, feature = "engine"))]
 mod pace;
+#[cfg(feature = "engine")]
+pub mod paradee;
 pub mod shelf;
 #[cfg(feature = "testkit")]
 pub mod testkit;

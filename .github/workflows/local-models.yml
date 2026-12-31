@@ -1,6 +1,6 @@
 name: Local models
 
-# Speech with real models, downloaded from the release pages of sherpa-onnx,
+# Speech with real models, downloaded from the pages of their makers,
 # on every system: CI builds the speech library in and runs no model.
 on:
   workflow_dispatch:
