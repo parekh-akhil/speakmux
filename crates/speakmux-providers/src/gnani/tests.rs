@@ -3,6 +3,7 @@
 //! pages, and the conformance tests against the answers its live tests saved.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod clone;
 mod errors;
 mod session;
 mod stream;
@@ -357,7 +358,7 @@ fn cap_common_cost_estimate() {
     use speakmux_core::manifest::Kind;
 
     let manifest = crate::registry::manifest("gnani").unwrap();
-    assert_eq!(manifest.models.len(), 4);
+    assert_eq!(manifest.models.len(), 5);
     for model in &manifest.models {
         let side = match model.kind {
             Kind::Stt => ChainKind::Stt,

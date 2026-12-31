@@ -33,7 +33,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use speakmux_core::speech::{
-    AudioFormat, Credential, ErrorKind, ProviderContext, SttProvider, TtsProvider, http_client,
+    AudioFormat, AudioInput, Credential, ErrorKind, ProviderContext, SttProvider, TtsProvider,
+    http_client,
 };
 use speakmux_core::testkit::{
     CaptureServer, Recording, SttCase, TtsCase, capture, checks, load, save, test_context,
@@ -45,6 +46,7 @@ use super::tests::{
     OLDER_MODEL, OLDER_SPEECH_MODEL, OLDER_SPEECH_VOICE, SPOKEN_IN_GUJARATI, SPOKEN_IN_HINDI,
     documented_quota, gujarati_case, hindi_case, names_case, recordings, short_case, speech_case,
 };
+use super::voices::CLONED;
 use super::{BASE_URL, Gnani, provider_at};
 use crate::live_stream::speech_comes_in_pieces;
 
@@ -507,4 +509,34 @@ async fn live_key_check() {
     let live = Live::with_key(key).await;
     let check = live.provider().await.check_key().await.unwrap();
     assert!(check.models.is_none(), "Gnani lists no models");
+}
+
+/// A voice made from the WAV or MP3 file that `SPEAKMUX_CLONE_SAMPLE` names, a
+/// recording of whoever runs the test, says a sentence in English, Hindi and
+/// Gujarati. Nothing is saved, with recording on either: the answer is that
+/// person's voice. Without the variable there is nothing to test.
+#[tokio::test]
+#[ignore = "calls Gnani, and needs a recording of your own voice"]
+async fn live_tts_cloned_voice() {
+    let Some(path) = env::var_os("SPEAKMUX_CLONE_SAMPLE").map(PathBuf::from) else {
+        println!("SPEAKMUX_CLONE_SAMPLE names no recording, so no voice was made");
+        return;
+    };
+    let extension = path.extension().and_then(OsStr::to_str).unwrap_or_default();
+    let sample = AudioInput {
+        bytes: fs::read(&path).unwrap().into(),
+        format: AudioFormat::from_name(extension).expect("the file is a .wav or a .mp3"),
+    };
+    let live = Live::start().await;
+    let voice = live.provider().await.clone_voice(sample).await.unwrap();
+    for text in [&speech_case().input, SPOKEN_IN_HINDI, SPOKEN_IN_GUJARATI] {
+        let case = TtsCase {
+            model: CLONED.to_owned(),
+            voice: voice.clone(),
+            input: text.to_owned(),
+            ..speech_case()
+        };
+        checks::tts_synthesis(&live.provider().await, &case).await;
+        checks::tts_stream(&live.provider().await, &case).await;
+    }
 }

@@ -65,6 +65,11 @@ msgstr "{0} has no voice for {1}, which {2} uses. A request for {3} skips it the
 msgid "{0} is off. Apps that use it are refused."
 msgstr "{0} is off. Apps that use it are refused."
 
+#. placeholder {0}: made.name
+#: src/features/voices/VoicesPage.tsx:76
+msgid "{0} is ready"
+msgstr "{0} is ready"
+
 #. placeholder {0}: size(model.received_bytes)
 #: src/features/services/LocalModels.tsx:194
 msgid "{0} of {download} are here"
@@ -289,13 +294,13 @@ msgstr "A Spanish greeting"
 msgid "About {amount}, at the service's published price as of {asOf}."
 msgstr "About {amount}, at the service's published price as of {asOf}."
 
-#: src/app/nav.ts:77
+#: src/app/nav.ts:87
 #: src/features/access-keys/AccessKeysPage.tsx:52
 #: src/features/access-keys/AccessKeysPage.tsx:65
 msgid "Access keys"
 msgstr "Access keys"
 
-#: src/app/nav.ts:45
+#: src/app/nav.ts:47
 #: src/features/activity/ActivityPage.tsx:52
 #: src/features/activity/ActivityPage.tsx:78
 msgid "Activity"
@@ -439,7 +444,7 @@ msgstr "All"
 msgid "All languages"
 msgstr "All languages"
 
-#: src/features/listen/ClipPicker.tsx:202
+#: src/features/listen/ClipPicker.tsx:216
 msgid "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 msgstr "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 
@@ -481,6 +486,10 @@ msgstr "And {0} more tries."
 #: src/features/settings/KeyFields.tsx:237
 msgid "and {more} more"
 msgstr "and {more} more"
+
+#: src/features/voices/VoicesPage.tsx:346
+msgid "Another cloned voice has this name."
+msgstr "Another cloned voice has this name."
 
 #: src/features/access-keys/AccessKeysPage.tsx:349
 msgid "Another key has this name."
@@ -534,10 +543,18 @@ msgstr "Apps can still name a service and model directly, such as groq/whisper-l
 msgid "Apps send <0>{0}</0> as the model."
 msgstr "Apps send <0>{0}</0> as the model."
 
+#: src/features/voices/VoicesPage.tsx:345
+msgid "Apps send this name as the voice."
+msgstr "Apps send this name as the voice."
+
 #. placeholder {0}: route.name
 #: src/features/routes/RoutesPage.tsx:528
 msgid "Apps still send {0}. Leave it empty to show that."
 msgstr "Apps still send {0}. Leave it empty to show that."
+
+#: src/features/voices/VoicesPage.tsx:214
+msgid "Apps that name it are refused from their next request on, and this cannot be undone. To have it again, you need a recording again."
+msgstr "Apps that name it are refused from their next request on, and this cannot be undone. To have it again, you need a recording again."
 
 #: src/features/services/AddService.tsx:130
 #: src/features/services/Proxies.tsx:457
@@ -679,6 +696,8 @@ msgstr "Calls that apps made to a service's own API. They are not in the sums ab
 #: src/features/services/ServicesPage.tsx:470
 #: src/features/services/ServicesPage.tsx:501
 #: src/features/services/ServicesPage.tsx:620
+#: src/features/voices/VoicesPage.tsx:223
+#: src/features/voices/VoicesPage.tsx:369
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -739,15 +758,15 @@ msgstr "Checking"
 msgid "Choice {0}"
 msgstr "Choice {0}"
 
-#: src/features/listen/ClipPicker.tsx:173
+#: src/features/listen/ClipPicker.tsx:183
 msgid "Choose a file"
 msgstr "Choose a file"
 
-#: src/features/listen/ClipPicker.tsx:217
+#: src/features/listen/ClipPicker.tsx:231
 msgid "Choose a file instead, or open the page on the computer that runs the gateway."
 msgstr "Choose a file instead, or open the page on the computer that runs the gateway."
 
-#: src/features/listen/ClipPicker.tsx:225
+#: src/features/listen/ClipPicker.tsx:239
 msgid "Choose a file of 25 MB or less."
 msgstr "Choose a file of 25 MB or less."
 
@@ -767,6 +786,21 @@ msgstr "Choose one"
 msgid "Choose the admin password"
 msgstr "Choose the admin password"
 
+#: src/features/voices/VoicesPage.tsx:68
+#: src/features/voices/VoicesPage.tsx:285
+msgid "Clone a voice"
+msgstr "Clone a voice"
+
+#: src/features/voices/VoicesPage.tsx:113
+msgid "Clone one from a recording of someone who agreed to it."
+msgstr "Clone one from a recording of someone who agreed to it."
+
+#: src/app/nav.ts:79
+#: src/features/voices/VoicesPage.tsx:46
+#: src/features/voices/VoicesPage.tsx:57
+msgid "Cloned voices"
+msgstr "Cloned voices"
+
 #: src/features/activity/ActivityPage.tsx:210
 #: src/ui/Toast.tsx:114
 msgid "Close"
@@ -785,7 +819,7 @@ msgstr "Compare services side by side"
 msgid "Connect an app"
 msgstr "Connect an app"
 
-#: src/features/listen/ClipPicker.tsx:211
+#: src/features/listen/ClipPicker.tsx:225
 msgid "Connect one and press record again, or choose a file instead."
 msgstr "Connect one and press record again, or choose a file instead."
 
@@ -826,6 +860,10 @@ msgstr "Copy text"
 #: src/features/access-keys/AccessKeysPage.tsx:323
 msgid "Copy the key"
 msgstr "Copy the key"
+
+#: src/features/voices/VoicesPage.tsx:172
+msgid "Copy the model"
+msgstr "Copy the model"
 
 #: src/features/home/HomePage.tsx:184
 #: src/features/usage/ByApp.tsx:36
@@ -871,6 +909,8 @@ msgstr "Defaults of {0}"
 
 #: src/features/access-keys/AccessKeysPage.tsx:224
 #: src/features/access-keys/AccessKeysPage.tsx:446
+#: src/features/voices/VoicesPage.tsx:175
+#: src/features/voices/VoicesPage.tsx:226
 msgid "Delete"
 msgstr "Delete"
 
@@ -878,6 +918,11 @@ msgstr "Delete"
 #: src/features/access-keys/AccessKeysPage.tsx:417
 msgid "Delete the key for {0}?"
 msgstr "Delete the key for {0}?"
+
+#. placeholder {0}: voice.name
+#: src/features/voices/VoicesPage.tsx:210
+msgid "Delete the voice {0}?"
+msgstr "Delete the voice {0}?"
 
 #: src/features/activity/ActivityPage.tsx:298
 msgid "Details"
@@ -952,8 +997,8 @@ msgstr "Download text"
 msgid "Downloading"
 msgstr "Downloading"
 
-#: src/features/listen/ClipPicker.tsx:150
-#: src/features/listen/ClipPicker.tsx:162
+#: src/features/listen/ClipPicker.tsx:160
+#: src/features/listen/ClipPicker.tsx:172
 msgid "Drop a recording here"
 msgstr "Drop a recording here"
 
@@ -1136,6 +1181,10 @@ msgstr "Give it to the app as its API key, with the address on Home under Connec
 msgid "Gives up after {0} in all."
 msgstr "Gives up after {0} in all."
 
+#: src/features/voices/VoicesPage.tsx:122
+msgid "Gnani can. Add it on <0>Services</0>, then come back."
+msgstr "Gnani can. Add it on <0>Services</0>, then come back."
+
 #: src/features/services/LocalModels.tsx:163
 msgid "Go on"
 msgstr "Go on"
@@ -1153,11 +1202,16 @@ msgstr "goes to"
 msgid "Gujarati: the weather in Surat"
 msgstr "Gujarati: the weather in Surat"
 
-#: src/app/nav.ts:85
+#: src/app/nav.ts:95
 #: src/features/health/HealthPage.tsx:35
 #: src/features/health/HealthPage.tsx:47
 msgid "Health check"
 msgstr "Health check"
+
+#. placeholder {0}: made.model
+#: src/features/voices/VoicesPage.tsx:77
+msgid "Hear it on <0>Speak</0>: choose the model {0} there, then the voice."
+msgstr "Hear it on <0>Speak</0>: choose the model {0} there, then the voice."
 
 #: src/features/services/ServicesPage.tsx:667
 msgid "Hears live speech"
@@ -1183,7 +1237,7 @@ msgstr "Hide the password"
 msgid "Hindi: the weather in Mumbai"
 msgstr "Hindi: the weather in Mumbai"
 
-#: src/app/nav.ts:40
+#: src/app/nav.ts:42
 #: src/features/home/HomePage.tsx:30
 msgid "Home"
 msgstr "Home"
@@ -1225,6 +1279,11 @@ msgstr "In <0>{0}</0>"
 #: src/features/auth/SetupPage.tsx:83
 msgid "In a terminal"
 msgstr "In a terminal"
+
+#. placeholder {0}: voice.model
+#: src/features/voices/VoicesPage.tsx:163
+msgid "In an app, use the model <0>{0}</0> and this name as the voice."
+msgstr "In an app, use the model <0>{0}</0> and this name as the voice."
 
 #: src/features/activity/ActivityPage.tsx:139
 #: src/features/health/Monitoring.tsx:39
@@ -1286,6 +1345,11 @@ msgstr "it gave the error {code}"
 #: src/features/shared/explain.ts:20
 msgid "it had a problem of its own"
 msgstr "it had a problem of its own"
+
+#. placeholder {0}: Math.round(length * 10) / 10
+#: src/features/voices/VoicesPage.tsx:331
+msgid "It is {0} seconds long, and {maker} takes {least} to {most} seconds."
+msgstr "It is {0} seconds long, and {maker} takes {least} to {most} seconds."
 
 #: src/features/shared/explain.ts:18
 msgid "it is out of quota for now"
@@ -1383,8 +1447,8 @@ msgstr "Its service lists"
 msgid "Its voice on each service"
 msgstr "Its voice on each service"
 
-#: src/app/nav.ts:48
-#: src/app/nav.ts:56
+#: src/app/nav.ts:50
+#: src/app/nav.ts:58
 msgid "Keep track"
 msgstr "Keep track"
 
@@ -1507,7 +1571,7 @@ msgstr "Light"
 msgid "Line {0}, column {1}"
 msgstr "Line {0}, column {1}"
 
-#: src/app/nav.ts:42
+#: src/app/nav.ts:44
 #: src/features/activity/ActivityPage.tsx:105
 #: src/features/listen/ListenPage.tsx:44
 #: src/features/listen/ListenPage.tsx:429
@@ -1552,7 +1616,7 @@ msgstr "Loading more…"
 msgid "Loading routes and services"
 msgstr "Loading routes and services"
 
-#: src/features/speak/VoicePicker.tsx:96
+#: src/features/speak/VoicePicker.tsx:99
 msgid "Loading voices"
 msgstr "Loading voices"
 
@@ -1563,6 +1627,12 @@ msgstr "Lost the password? On the computer that runs the gateway, run <0>speakmu
 #: src/features/routes/VoicesSection.tsx:323
 msgid "Lowercase letters, digits, - and _, such as narrator."
 msgstr "Lowercase letters, digits, - and _, such as narrator."
+
+#. placeholder {0}: shortDay(voice.created_at)
+#. placeholder {1}: serviceName(voice.service)
+#: src/features/voices/VoicesPage.tsx:150
+msgid "Made {0} with {1}"
+msgstr "Made {0} with {1}"
 
 #. placeholder {0}: shortDay(key.created_at)
 #. placeholder {1}: moment(key.last_used_at)
@@ -1605,6 +1675,14 @@ msgstr "Make one for each app that calls the gateway, such as a website or a scr
 msgid "Make the key"
 msgstr "Make the key"
 
+#: src/features/voices/VoicesPage.tsx:366
+msgid "Make the voice"
+msgstr "Make the voice"
+
+#: src/features/voices/VoicesPage.tsx:366
+msgid "Making the voice"
+msgstr "Making the voice"
+
 #: src/features/access-keys/AccessKeysPage.tsx:233
 msgid "May use pass-through"
 msgstr "May use pass-through"
@@ -1613,6 +1691,10 @@ msgstr "May use pass-through"
 #: src/features/usage/UsagePage.tsx:286
 msgid "Model"
 msgstr "Model"
+
+#: src/features/voices/VoicesPage.tsx:172
+msgid "Model copied"
+msgstr "Model copied"
 
 #: src/features/services/ServicesPage.tsx:569
 msgid "Models of {shown}"
@@ -1681,6 +1763,10 @@ msgstr "Name in the settings file"
 msgid "Name it"
 msgstr "Name it"
 
+#: src/features/voices/VoicesPage.tsx:340
+msgid "Name of the voice"
+msgstr "Name of the voice"
+
 #: src/features/routes/RoutesPage.tsx:525
 #: src/features/routes/VoicesSection.tsx:326
 #: src/features/services/AddService.tsx:140
@@ -1704,11 +1790,15 @@ msgstr "No admin password is set yet. This command prints a setup link. Open tha
 msgid "No app can use the gateway yet"
 msgstr "No app can use the gateway yet"
 
+#: src/features/voices/VoicesPage.tsx:110
+msgid "No cloned voices yet"
+msgstr "No cloned voices yet"
+
 #: src/features/access-keys/AccessKeysPage.tsx:84
 msgid "No keys yet"
 msgstr "No keys yet"
 
-#: src/features/listen/ClipPicker.tsx:210
+#: src/features/listen/ClipPicker.tsx:224
 #: src/features/listen/LiveMicrophone.tsx:94
 msgid "No microphone was found"
 msgstr "No microphone was found"
@@ -1777,6 +1867,10 @@ msgstr "No voice is set up yet"
 msgid "No voice names yet. Apps send each service's own voice."
 msgstr "No voice names yet. Apps send each service's own voice."
 
+#: src/features/voices/VoicesPage.tsx:359
+msgid "No voice was made"
+msgstr "No voice was made"
+
 #: src/features/routes/VoicesSection.tsx:176
 msgid "None"
 msgstr "None"
@@ -1784,6 +1878,10 @@ msgstr "None"
 #: src/features/usage/UsagePage.tsx:129
 msgid "None failed"
 msgstr "None failed"
+
+#: src/features/voices/VoicesPage.tsx:119
+msgid "None of your services can clone a voice"
+msgstr "None of your services can clone a voice"
 
 #: src/features/routes/RoutesPage.tsx:545
 msgid "none, so the app must name one"
@@ -1903,6 +2001,10 @@ msgstr "On"
 msgid "Once apps or this page send requests, their sums show up here."
 msgstr "Once apps or this page send requests, their sums show up here."
 
+#: src/features/voices/VoicesPage.tsx:303
+msgid "One person, speaking naturally, for {least} to {most} seconds, with no music or other voices behind them. {maker} takes these files: {formats}."
+msgstr "One person, speaking naturally, for {least} to {most} seconds, with no music or other voices behind them. {maker} takes these files: {formats}."
+
 #: src/features/activity/ActivityPage.tsx:199
 msgid "One request"
 msgstr "One request"
@@ -1970,7 +2072,7 @@ msgstr "OpenAI's own costs, by day in UTC, for all speech to text of your OpenAI
 msgid "OpenAI's own costs, by day in UTC, for the one API key the settings file names. OpenAI counts a day for some hours after it ends, so the last day may still grow."
 msgstr "OpenAI's own costs, by day in UTC, for the one API key the settings file names. OpenAI counts a day for some hours after it ends, so the last day may still grow."
 
-#: src/features/listen/ClipPicker.tsx:181
+#: src/features/listen/ClipPicker.tsx:194
 msgid "Or use a sample clip"
 msgstr "Or use a sample clip"
 
@@ -2003,7 +2105,7 @@ msgstr "Paste it here"
 msgid "Pause {name}"
 msgstr "Pause {name}"
 
-#: src/features/listen/ClipPicker.tsx:182
+#: src/features/listen/ClipPicker.tsx:195
 msgid "Pick a sample"
 msgstr "Pick a sample"
 
@@ -2023,7 +2125,7 @@ msgstr "Playing as it arrives…"
 msgid "Press and speak"
 msgstr "Press and speak"
 
-#: src/features/listen/ClipPicker.tsx:120
+#: src/features/listen/ClipPicker.tsx:130
 msgid "Press the button again when you're done."
 msgstr "Press the button again when you're done."
 
@@ -2031,7 +2133,7 @@ msgstr "Press the button again when you're done."
 msgid "Press the button to try again."
 msgstr "Press the button to try again."
 
-#: src/features/listen/ClipPicker.tsx:138
+#: src/features/listen/ClipPicker.tsx:148
 msgid "Press to record"
 msgstr "Press to record"
 
@@ -2055,12 +2157,12 @@ msgstr "Protect the gateway with a key"
 msgid "Proxies"
 msgstr "Proxies"
 
-#: src/features/speak/VoicePicker.tsx:45
+#: src/features/speak/VoicePicker.tsx:48
 msgid "rated {stars} of 5 once"
 msgstr "rated {stars} of 5 once"
 
 #. placeholder {0}: found.count
-#: src/features/speak/VoicePicker.tsx:46
+#: src/features/speak/VoicePicker.tsx:49
 msgid "rated {stars} of 5, {0} times"
 msgstr "rated {stars} of 5, {0} times"
 
@@ -2085,19 +2187,23 @@ msgstr "Ready"
 msgid "Ready. {answered} answered in {0}."
 msgstr "Ready. {answered} answered in {0}."
 
+#: src/features/voices/VoicesPage.tsx:73
+msgid "Record someone for a few seconds, and let your apps speak in their voice."
+msgstr "Record someone for a few seconds, and let your apps speak in their voice."
+
 #: src/features/home/HomePage.tsx:77
 msgid "Record yourself or drop in a recording, and get the words back."
 msgstr "Record yourself or drop in a recording, and get the words back."
 
-#: src/features/listen/ClipPicker.tsx:117
+#: src/features/listen/ClipPicker.tsx:127
 msgid "Recording"
 msgstr "Recording"
 
-#: src/features/listen/ClipPicker.tsx:236
+#: src/features/listen/ClipPicker.tsx:250
 msgid "Recording did not start"
 msgstr "Recording did not start"
 
-#: src/features/listen/ClipPicker.tsx:144
+#: src/features/listen/ClipPicker.tsx:154
 msgid "Recording needs the page to be opened on this computer, or over HTTPS."
 msgstr "Recording needs the page to be opened on this computer, or over HTTPS."
 
@@ -2236,7 +2342,7 @@ msgstr "Route {route}."
 msgid "Route or service"
 msgstr "Route or service"
 
-#: src/app/nav.ts:69
+#: src/app/nav.ts:71
 #: src/features/routes/RoutesPage.tsx:60
 #: src/features/routes/RoutesPage.tsx:80
 #: src/features/shared/modelOptions.ts:19
@@ -2301,6 +2407,7 @@ msgstr "Sent"
 
 #: src/features/routes/RoutesPage.tsx:735
 #: src/features/usage/PassedCalls.tsx:32
+#: src/features/voices/VoicesPage.tsx:296
 msgid "Service"
 msgstr "Service"
 
@@ -2310,7 +2417,7 @@ msgstr "Service"
 msgid "Service or route {0}"
 msgstr "Service or route {0}"
 
-#: src/app/nav.ts:61
+#: src/app/nav.ts:63
 #: src/features/health/HealthPage.tsx:202
 #: src/features/services/ServicesPage.tsx:59
 #: src/features/services/ServicesPage.tsx:72
@@ -2325,10 +2432,11 @@ msgstr "Services that can't follow this speak without it, and the result says so
 msgid "Services tried, in order"
 msgstr "Services tried, in order"
 
-#: src/app/nav.ts:64
-#: src/app/nav.ts:72
-#: src/app/nav.ts:80
-#: src/app/nav.ts:88
+#: src/app/nav.ts:66
+#: src/app/nav.ts:74
+#: src/app/nav.ts:82
+#: src/app/nav.ts:90
+#: src/app/nav.ts:98
 #: src/features/auth/SetupPage.tsx:35
 msgid "Set up"
 msgstr "Set up"
@@ -2404,7 +2512,7 @@ msgstr "Something needs a look"
 msgid "Something went wrong in the page."
 msgstr "Something went wrong in the page."
 
-#: src/app/nav.ts:41
+#: src/app/nav.ts:43
 #: src/features/activity/ActivityPage.tsx:106
 #: src/features/speak/SpeakPage.tsx:47
 #: src/features/speak/SpeakPage.tsx:288
@@ -2482,7 +2590,7 @@ msgstr "Start it again with speakmux start, then reload this page."
 msgid "Start listening"
 msgstr "Start listening"
 
-#: src/features/listen/ClipPicker.tsx:132
+#: src/features/listen/ClipPicker.tsx:142
 msgid "Start recording"
 msgstr "Start recording"
 
@@ -2516,7 +2624,7 @@ msgstr "Stop"
 msgid "Stop listening"
 msgstr "Stop listening"
 
-#: src/features/listen/ClipPicker.tsx:114
+#: src/features/listen/ClipPicker.tsx:124
 msgid "Stop recording"
 msgstr "Stop recording"
 
@@ -2596,7 +2704,7 @@ msgstr "Text to speak"
 msgid "Text to speech"
 msgstr "Text to speech"
 
-#: src/features/listen/ClipPicker.tsx:224
+#: src/features/listen/ClipPicker.tsx:238
 msgid "That file is too big"
 msgstr "That file is too big"
 
@@ -2628,7 +2736,7 @@ msgstr "The app stopped listening before the end."
 msgid "The browser did not allow copying. Select the text and copy it instead."
 msgstr "The browser did not allow copying. Select the text and copy it instead."
 
-#: src/features/listen/ClipPicker.tsx:201
+#: src/features/listen/ClipPicker.tsx:215
 #: src/features/listen/LiveMicrophone.tsx:88
 msgid "The browser did not allow the microphone"
 msgstr "The browser did not allow the microphone"
@@ -2763,17 +2871,30 @@ msgstr "The next request uses it."
 msgid "The part before /audio, such as https://api.example.com/v1."
 msgstr "The part before /audio, such as https://api.example.com/v1."
 
+#: src/features/voices/VoicesPage.tsx:350
+msgid "The person in the recording agreed to have their voice cloned"
+msgstr "The person in the recording agreed to have their voice cloned"
+
 #: src/features/listen/ListenPage.tsx:132
 msgid "The recording"
 msgstr "The recording"
+
+#: src/features/voices/VoicesPage.tsx:353
+msgid "The recording is sent to {maker}, which may charge for it. This gateway does not keep the recording, only what {maker} makes of it."
+msgstr "The recording is sent to {maker}, which may charge for it. This gateway does not keep the recording, only what {maker} makes of it."
 
 #: src/features/health/UsageCounts.tsx:70
 msgid "The report is made from the usage log, which is off or keeps fewer than 14 days."
 msgstr "The report is made from the usage log, which is off or keeps fewer than 14 days."
 
-#: src/features/listen/ClipPicker.tsx:230
+#: src/features/listen/ClipPicker.tsx:244
 msgid "The sample clip could not be loaded"
 msgstr "The sample clip could not be loaded"
+
+#. placeholder {0}: voice.service
+#: src/features/voices/VoicesPage.tsx:156
+msgid "The service {0} is not in the settings any more, so nothing can speak with this voice."
+msgstr "The service {0} is not in the settings any more, so nothing can speak with this voice."
 
 #: src/features/shared/WhatHappened.tsx:47
 msgid "The service could not use \"{name}\", so it went without it."
@@ -2865,7 +2986,7 @@ msgstr "The value is outside what is allowed. Pick one within the limits shown."
 msgid "The value is the wrong kind, such as text where a number belongs."
 msgstr "The value is the wrong kind, such as text where a number belongs."
 
-#: src/features/speak/VoicePicker.tsx:81
+#: src/features/speak/VoicePicker.tsx:84
 msgid "The voice of this route"
 msgstr "The voice of this route"
 
@@ -2910,7 +3031,7 @@ msgstr "They cost nothing and send nothing anywhere. A model works as soon as it
 msgid "They last arrived at {0}."
 msgstr "They last arrived at {0}."
 
-#: src/features/listen/ClipPicker.tsx:216
+#: src/features/listen/ClipPicker.tsx:230
 msgid "This browser cannot record here"
 msgstr "This browser cannot record here"
 
@@ -2934,6 +3055,10 @@ msgstr "This key may not read what the service billed, so its requests keep thei
 msgid "this model is not on this computer yet; it can be downloaded on Services"
 msgstr "this model is not on this computer yet; it can be downloaded on Services"
 
+#: src/features/speak/VoicePicker.tsx:112
+msgid "This model speaks only with cloned voices, and there is none yet. <0>Clone one</0> first."
+msgstr "This model speaks only with cloned voices, and there is none yet. <0>Clone one</0> first."
+
 #: src/features/health/fixes.tsx:71
 msgid "This model works the other way round, such as speaking in a route that listens."
 msgstr "This model works the other way round, such as speaking in a route that listens."
@@ -2951,6 +3076,10 @@ msgstr "This page"
 msgid "This page stopped working"
 msgstr "This page stopped working"
 
+#: src/features/voices/VoicesPage.tsx:330
+msgid "This recording has the wrong length"
+msgstr "This recording has the wrong length"
+
 #: src/features/activity/ActivityPage.tsx:311
 msgid "This request is no longer kept."
 msgstr "This request is no longer kept."
@@ -2963,7 +3092,7 @@ msgstr "this route is for the other direction"
 msgid "This service has no free test"
 msgstr "This service has no free test"
 
-#: src/features/speak/VoicePicker.tsx:109
+#: src/features/speak/VoicePicker.tsx:130
 msgid "This service lists no voices. Type the name of a voice it has."
 msgstr "This service lists no voices. Type the name of a voice it has."
 
@@ -3056,8 +3185,8 @@ msgstr "Try again"
 msgid "Try again in a moment."
 msgstr "Try again in a moment."
 
-#: src/features/listen/ClipPicker.tsx:231
-#: src/features/listen/ClipPicker.tsx:237
+#: src/features/listen/ClipPicker.tsx:245
+#: src/features/listen/ClipPicker.tsx:251
 msgid "Try again, or choose a file instead."
 msgstr "Try again, or choose a file instead."
 
@@ -3069,8 +3198,8 @@ msgstr "Try an example:"
 msgid "Try first"
 msgstr "Try first"
 
-#: src/app/nav.ts:41
-#: src/app/nav.ts:42
+#: src/app/nav.ts:43
+#: src/app/nav.ts:44
 msgid "Try it"
 msgstr "Try it"
 
@@ -3102,7 +3231,7 @@ msgstr "Type a number above 0 and at most 10,000."
 msgid "Type a sentence, pick a voice and hear it in a few seconds."
 msgstr "Type a sentence, pick a voice and hear it in a few seconds."
 
-#: src/features/speak/VoicePicker.tsx:110
+#: src/features/speak/VoicePicker.tsx:131
 msgid "Type a voice name."
 msgstr "Type a voice name."
 
@@ -3127,13 +3256,14 @@ msgstr "Undo"
 msgid "Unpacking"
 msgstr "Unpacking"
 
-#: src/app/nav.ts:53
+#: src/app/nav.ts:55
 #: src/features/usage/UsagePage.tsx:39
 #: src/features/usage/UsagePage.tsx:48
 msgid "Usage"
 msgstr "Usage"
 
 #: src/features/listen/ListenPage.tsx:175
+#: src/features/voices/VoicesPage.tsx:318
 msgid "Use a different recording"
 msgstr "Use a different recording"
 
@@ -3192,8 +3322,9 @@ msgid "Variable"
 msgstr "Variable"
 
 #: src/features/routes/RoutesPage.tsx:617
-#: src/features/speak/VoicePicker.tsx:105
-#: src/features/speak/VoicePicker.tsx:114
+#: src/features/speak/VoicePicker.tsx:109
+#: src/features/speak/VoicePicker.tsx:126
+#: src/features/speak/VoicePicker.tsx:135
 msgid "Voice"
 msgstr "Voice"
 
@@ -3206,12 +3337,12 @@ msgstr "Voice {0}"
 msgid "Voice name"
 msgstr "Voice name"
 
-#: src/features/speak/VoicePicker.tsx:57
+#: src/features/speak/VoicePicker.tsx:60
 msgid "Voice name, a voice on each service"
 msgstr "Voice name, a voice on each service"
 
 #: src/features/routes/RoutesPage.tsx:579
-#: src/features/speak/VoicePicker.tsx:58
+#: src/features/speak/VoicePicker.tsx:61
 msgid "Voice names"
 msgstr "Voice names"
 
@@ -3265,7 +3396,7 @@ msgstr "WAV (works with every service)"
 msgid "WAV works with every service. Others only where the service makes them."
 msgstr "WAV works with every service. Others only where the service makes them."
 
-#: src/features/listen/ClipPicker.tsx:177
+#: src/features/listen/ClipPicker.tsx:188
 msgid "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
 msgstr "WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB."
 
@@ -3439,7 +3570,7 @@ msgstr "you are signed out; sign in again"
 msgid "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
 msgstr "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
 
-#: src/features/listen/ClipPicker.tsx:142
+#: src/features/listen/ClipPicker.tsx:152
 msgid "Your browser will ask to use the microphone the first time."
 msgstr "Your browser will ask to use the microphone the first time."
 
@@ -3447,7 +3578,7 @@ msgstr "Your browser will ask to use the microphone the first time."
 msgid "Your own, from [prices]"
 msgstr "Your own, from [prices]"
 
-#: src/features/listen/ClipPicker.tsx:75
+#: src/features/listen/ClipPicker.tsx:85
 msgid "Your recording"
 msgstr "Your recording"
 

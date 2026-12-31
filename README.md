@@ -81,6 +81,7 @@ From then on:
 | `speakmux usage` | Shows what you used and what it cost |
 | `speakmux provider add` | Adds another provider. In a route it answers when the first one cannot |
 | `speakmux model get` | Downloads a speech model that runs on your computer |
+| `speakmux voice clone Asha --file asha.wav` | Makes a voice from a recording of someone who agreed, with [Gnani](docs/providers/gnani.md#cloned-voices) |
 | `speakmux key create my-other-app` | Makes a key for another app |
 | `speakmux autostart on` | Starts it each time you sign in |
 | `speakmux help` | Lists every command; `help` works after each of them too |
@@ -115,7 +116,7 @@ By default only programs on your own computer reach the gateway. Read
 [Before you expose the gateway to a network](docs/configuration.md#before-you-expose-the-gateway-to-a-network)
 before you let others in.
 
-After this release come voice cloning, voice agents and more providers.
+After this release come voice agents and more providers.
 
 ## Without the setup
 

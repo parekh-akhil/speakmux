@@ -9,13 +9,14 @@ use std::ops::RangeInclusive;
 use async_trait::async_trait;
 use serde::Serialize;
 use speakmux_core::speech::{
-    AudioFormat, ErrorKind, ProviderError, Refusal, Speech, SpeechStream, TtsField, TtsProvider,
-    TtsRequest, Voice,
+    AudioFormat, AudioInput, Cloning, ErrorKind, ProviderError, Refusal, Speech, SpeechStream,
+    TtsField, TtsProvider, TtsRequest, Voice,
 };
 
+use super::clone::{CLONING, Print};
 use super::error::invalid_response;
 use super::spoken::Chunks;
-use super::voices::{self, TIMBRE_2_5};
+use super::voices::{self, CLONED, TIMBRE_2_5};
 use super::{Answer, Gnani, language_code};
 use crate::spoken::{EventAudio, WAV_RATE, invalid};
 use crate::upstream;
@@ -41,10 +42,15 @@ const FIND_THE_LANGUAGE: &str = "auto";
 struct SpeakBody<'a> {
     text: &'a str,
     model: &'a str,
-    voice: &'a str,
-    language: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    voice: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     speed: Option<f32>,
+    /// The voice of the model for cloned voices, in place of `voice`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    speaker_embedding: Option<Print>,
     audio_config: AudioConfig,
 }
 
@@ -74,13 +80,20 @@ impl TtsProvider for Gnani {
     /// `oggopus` in `ogg` at 48000 Hz. Gnani has no field for instructions,
     /// so they are not sent and the speech lists them as ignored.
     ///
+    /// For `vachana-vc-v1` the voice is what
+    /// [`clone_voice`](Self::clone_voice) gave, and goes as
+    /// `speaker_embedding`. That model has no field for a language either,
+    /// which is then ignored too.
+    ///
     /// # Errors
     ///
     /// Each of these is returned before anything is sent: an
     /// `UnsupportedCapability` refusal for a voice that is not one of the
-    /// model's, when the model is one of Gnani's two, for FLAC, Ogg, WebM and
-    /// MPEG-4 audio output, and for a speed outside 0.8 to 1.2 on
-    /// `timbre-v3.0` or 0.85 to 1.15 on `timbre-v2.5`; and an
+    /// model's, when the model is one of Gnani's two, and on
+    /// `vachana-vc-v1` for one that was not made from a recording, for FLAC,
+    /// Ogg, WebM and MPEG-4 audio output, and for a speed outside 0.8 to 1.2
+    /// on `timbre-v3.0` or 0.85 to 1.15 on `timbre-v2.5`, and for any but 1.0
+    /// on `vachana-vc-v1`; and an
     /// `UnsupportedFormat` refusal for PCM at a rate other than 8000, 16000,
     /// 22050, 24000, 44100 or 48000 Hz. Returns `Auth` when the key is empty
     /// or cannot be sent as a header, `Timeout` or `Transport` when no
@@ -158,6 +171,15 @@ impl TtsProvider for Gnani {
     async fn voices(&self, model: &str) -> Result<Vec<Voice>, ProviderError> {
         Ok(voices::of(model))
     }
+
+    fn cloning(&self) -> Option<Cloning> {
+        Some(CLONING)
+    }
+
+    /// Makes a voice from a WAV or MP3 recording (`clone.rs`).
+    async fn clone_voice(&self, sample: AudioInput) -> Result<String, ProviderError> {
+        self.make_voice(sample).await
+    }
 }
 
 /// The JSON body that asks for `request` spoken in `format`.
@@ -166,28 +188,38 @@ impl TtsProvider for Gnani {
 ///
 /// The refusals of [`synthesize`](TtsProvider::synthesize).
 fn body_of(request: &TtsRequest, format: AudioFormat) -> Result<SpeakBody<'_>, ProviderError> {
-    voices::check(&request.model, &request.voice)?;
-    Ok(SpeakBody {
+    let body = SpeakBody {
         audio_config: audio_config(format)?,
         speed: speed(&request.model, request.speed)?,
         text: &request.input,
         model: &request.model,
-        voice: &request.voice,
-        language: request
-            .language
-            .as_deref()
-            .and_then(language_code)
-            .unwrap_or_else(|| FIND_THE_LANGUAGE.to_owned()),
+        voice: None,
+        language: None,
+        speaker_embedding: None,
+    };
+    if request.model == CLONED {
+        return Ok(SpeakBody {
+            speaker_embedding: Some(Print::read(&request.voice)?),
+            ..body
+        });
+    }
+    voices::check(&request.model, &request.voice)?;
+    let language = request.language.as_deref().and_then(language_code);
+    Ok(SpeakBody {
+        voice: Some(&request.voice),
+        language: Some(language.unwrap_or_else(|| FIND_THE_LANGUAGE.to_owned())),
+        ..body
     })
 }
 
-/// The fields `request` sets that Gnani has no field for.
+/// The fields `request` sets that Gnani has no field for: instructions, and
+/// on the model for cloned voices the language.
 fn ignored(request: &TtsRequest) -> Vec<TtsField> {
     let instructions = request.instructions.is_some();
-    instructions
-        .then_some(TtsField::Instructions)
-        .into_iter()
-        .collect()
+    let language = request.model == CLONED && request.language.is_some();
+    let instructions = instructions.then_some(TtsField::Instructions);
+    let language = language.then_some(TtsField::Language);
+    instructions.into_iter().chain(language).collect()
 }
 
 /// What to ask Gnani for to get audio in `format`.
@@ -240,16 +272,19 @@ fn audio_config(format: AudioFormat) -> Result<AudioConfig, ProviderError> {
 /// Returns an `UnsupportedCapability` refusal for a speed outside the
 /// model's range, and for one that is not a number.
 fn speed(model: &str, requested: Option<f32>) -> Result<Option<f32>, ProviderError> {
-    let (speeds, reason) = if model == TIMBRE_2_5 {
-        (
+    let (speeds, reason) = match model {
+        CLONED => (
+            NORMAL_SPEED..=NORMAL_SPEED,
+            "this model takes no speaking speed",
+        ),
+        TIMBRE_2_5 => (
             SPEEDS_2_5,
             "this model takes a speaking speed from 0.85 to 1.15 only",
-        )
-    } else {
-        (
+        ),
+        _ => (
             SPEEDS_3,
             "this model takes a speaking speed from 0.8 to 1.2 only",
-        )
+        ),
     };
     match requested {
         Some(speed) if speed == NORMAL_SPEED => Ok(None),

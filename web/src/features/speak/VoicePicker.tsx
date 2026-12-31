@@ -7,7 +7,8 @@
 import { useEffect } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { routesQuery, useSignedIn, voicesQuery } from '../../api/admin';
+import { Link } from '@tanstack/react-router';
+import { clonedVoicesQuery, routesQuery, useSignedIn, voicesQuery } from '../../api/admin';
 import { useVoices } from '../../api/queries';
 import { languageName } from '../../i18n/format';
 import { serviceName, splitTarget } from '../../api/names';
@@ -30,6 +31,8 @@ export function VoicePicker({
   const signedIn = useSignedIn();
   const settings = useQuery({ ...voicesQuery, enabled: signedIn });
   const routes = useQuery({ ...routesQuery, enabled: signedIn });
+  const cloned = useQuery({ ...clonedVoicesQuery, enabled: signedIn });
+  const clones = cloned.data?.services.some((service) => service.model === model) ?? false;
   const route = routes.data?.find((found) => found.name === model);
   /** Whether the model may still turn out to be a route with a voice of its own. */
   const waits = !route && routes.isFetching;
@@ -96,6 +99,24 @@ export function VoicePicker({
       <div aria-busy="true" aria-label={t`Loading voices`} className="flex flex-col gap-1.5">
         <Skeleton className="h-5 w-16" />
         <Skeleton className="h-11.5 w-full" />
+      </div>
+    );
+  }
+  if (options.length === 0 && clones) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="font-semibold">
+          <Trans>Voice</Trans>
+        </span>
+        <p className="text-text-2">
+          <Trans>
+            This model speaks only with cloned voices, and there is none yet.{' '}
+            <Link to="/voices" className="font-semibold underline underline-offset-3">
+              Clone one
+            </Link>{' '}
+            first.
+          </Trans>
+        </p>
       </div>
     );
   }

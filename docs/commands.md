@@ -15,6 +15,7 @@ all work. After a command that is wrong or unfinished, the help of that command 
 | `speakmux metrics on`, `off`, `status`, `key` | Numbers for your own monitoring tool |
 | `speakmux telemetry show`, `on`, `off` | Usage counts for the project, off unless you turn them on |
 | `speakmux model list`, `get`, `remove` | The speech models on this computer |
+| `speakmux voice clone`, `list`, `delete` | Voices made from a recording of someone. `clone` **may be a paid call** |
 | `speakmux key create`, `list`, `remove` | The keys your apps use |
 | `speakmux models`, `voices` | What an app can name as its model and its voice |
 | `speakmux say`, `transcribe` | Speaks a text into a file, and writes down what is said in one. **Paid calls** |
@@ -233,6 +234,20 @@ A megabyte is a million bytes here. **Services** on the web page has the same li
   library that runs them. speakmux knows the size and the SHA-256 of each file and keeps no other.
 - The `lite` downloads have no local speech, and neither has a program built from source without
   `--features local-speech` ([install.md](install.md#build-it-from-source)). In them `list` works and `get` says so.
+
+## `speakmux voice`: cloned voices
+
+```bash
+speakmux voice clone Asha --file asha.wav
+speakmux say "Good morning" --out morning.wav --model gnani/vachana-vc-v1 --voice Asha
+```
+
+- `clone` makes a voice from a recording of one person. It asks whether that person agreed, and sends nothing
+  without a yes; `--speaker-agreed` says so in a script. It needs the gateway to run and a provider that makes
+  voices, which today is [Gnani](providers/gnani.md#cloned-voices): WAV or MP3, 5 to 30 seconds. With more than
+  one such provider, `--service` names it.
+- `list` shows the voices and the model that speaks with each, and takes `--json`.
+- `delete` takes one away: a request that names it is refused from the next one on.
 
 ## `speakmux key`
 

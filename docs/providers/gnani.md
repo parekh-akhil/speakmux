@@ -8,6 +8,7 @@ languages.
 | Speech to text | `prisma-v3.0` and `prisma-v2.5`, for clips of at most 30 seconds |
 | Live transcription | Both Prisma models, up to 15 minutes a session |
 | Text to speech | `timbre-v3.0` with 34 voices and `timbre-v2.5` with 42, as WAV, PCM, MP3 or Opus |
+| Cloned voices | `vachana-vc-v1` speaks with a voice made from a recording of 5 to 30 seconds. Not tried with Gnani itself yet. See [Cloned voices](#cloned-voices) |
 | Languages | Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Punjabi, Tamil and Telugu |
 | Cost | ₹20 an hour of audio and ₹18 for 10,000 characters of speech, before GST; a new account gets 5,000 credits, worth ₹5,000. See [Models](#models) |
 | Good to know | Gnani takes [one request at a time](../../KNOWN_ISSUES.md#gnani-allows-one-request-at-a-time) on a key, and gives no word times or segments. Put another provider after it in your route |
@@ -50,6 +51,7 @@ on 2026-12-21. They are before GST and were not measured.
 | `prisma-v2.5` | Speech to text | ₹20 an hour | 30 seconds a clip; 15 minutes a live session; Gnani's default |
 | `timbre-v3.0` | Text to speech | ₹18 per 10,000 characters | 2,048 characters a request |
 | `timbre-v2.5` | Text to speech | ₹18 per 10,000 characters | 2,048 characters a request |
+| `vachana-vc-v1` | Text to speech with a [cloned voice](#cloned-voices) | ₹18 per 10,000 characters, read on 2026-12-31 | 2,048 characters a request; 5 to 30 seconds for a recording |
 
 The prices are in rupees. The usage log turns them into dollars at
 `inr_per_usd` of [`[usage]`](../configuration.md#usage), 92.37 unless you set
@@ -248,6 +250,47 @@ test shows none.
 - Raw PCM and WebM clips, and FLAC, Ogg Vorbis, WebM and MPEG-4 audio for
   speech.
 
+## Cloned voices
+
+A cloned voice is made from a recording of one person, and `vachana-vc-v1` speaks any text with it. It is built from
+[Gnani's pages](https://docs.gnani.ai/api/VC/quickstart), read on 2026-12-31, and tested with answers written by
+hand from them. **No call to Gnani itself is recorded yet**, so nobody has checked how it sounds.
+
+**Clone only the voice of someone who agreed to it.** Gnani asks for that, and speakmux makes no voice until you say
+so. A cloned voice can say anything, so agree with the person what it will be used for.
+
+1. Make one on the web page under **Cloned voices**, or with `speakmux voice clone Asha --file asha.wav`. The
+   recording is WAV or MP3, 5 to 30 seconds of one person with no music or other voices behind them.
+2. Name the model and the voice in a request:
+
+   ```sh
+   speakmux say "Good morning" --out morning.wav --model gnani/vachana-vc-v1 --voice Asha
+   ```
+
+An app does the same with `model` and `voice` in [`POST /v1/audio/speech`](../api.md). In a route, give
+`gnani/vachana-vc-v1` its voice in a [voice alias](../configuration.md#voices); a voice that was deleted is
+refused there, and the route goes on to its next target.
+
+| | |
+| --- | --- |
+| Languages | Gnani does not say which ones a cloned voice speaks. Its example is Hindi. Try yours before you rely on it |
+| Speed and instructions | Gnani takes neither with a cloned voice. A speed other than 1.0 is refused; instructions and a language are left out, and the answer says so in `X-Speakmux-Ignored` |
+| Formats and streaming | As for Timbre |
+| Cost | Speech costs what Timbre's does. Gnani says the price of making a voice is still to be decided |
+| "Lacks access" (403) | Gnani turns voice cloning on for each key. Ask them when yours is refused |
+
+What is kept, and where:
+
+- The recording goes to Gnani in one request. speakmux does not keep it. Gnani's pages do not say whether Gnani does.
+- Gnani answers with an embedding, about 2 KB that describe the voice, and keeps no voice under a name. speakmux
+  keeps the embedding in `speakmux.db`, which only your user can read, and sends it with each request for speech.
+  Whoever has it and a key of Gnani can speak with the voice, so treat the file and its backups as you would the
+  recording.
+- No answer of the gateway and no line of its log holds the embedding. Deleting the voice overwrites it in the file.
+  A copy of the file that you made before still has it.
+- Voice cloning is not among the requests an app may [pass through](../api.md#passthroughprovider), because that
+  would go around the question whether the speaker agreed.
+
 ## How it was tested
 
 Gnani's API, Vachana, is not in the OpenAI audio format, so speakmux reaches it through an adapter of its own,
@@ -306,6 +349,13 @@ speak with each voice of `timbre-v3.0`, and five are of streamed speech). At
 Gnani's prices it costs about four rupees of the signup credit. With
 `--nocapture`, `live_tts_stream` prints when the first and the last sound
 came.
+
+`live_tts_cloned_voice` makes a voice only when `SPEAKMUX_CLONE_SAMPLE` names a WAV or MP3 file of 5 to 30
+seconds, and does nothing otherwise. Use a recording of yourself. It makes seven more requests, and saves nothing:
+
+```sh
+SPEAKMUX_CLONE_SAMPLE=me.wav cargo test -p speakmux-providers --lib live_tts_cloned_voice -- --ignored --nocapture
+```
 
 Set `SPEAKMUX_RECORD=1` to save the answers under
 `crates/speakmux-providers/src/gnani/recordings/`, with those of the Hindi
