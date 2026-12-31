@@ -7,16 +7,19 @@
  */
 import { parseRouting, type Routing } from './routing';
 
-/** A model a request may name: a route (chain) or a `provider/model`. */
+/** What a model does; an agent holds a conversation. */
+export type ModelKind = 'stt' | 'tts' | 'agent';
+
+/** A model a request may name: a route (chain), a voice agent or a `provider/model`. */
 export interface Model {
   /** What a request sends as `model`. */
   id: string;
   /** `speakmux` for a route, otherwise the provider entry. */
   ownedBy: string;
-  /** Whether it is a route of the configuration. */
+  /** Whether it is a route or an agent of the configuration. */
   isRoute: boolean;
-  /** Whether it turns speech into text, text into speech, or both. */
-  kinds: ('stt' | 'tts')[];
+  /** Whether it turns speech into text, text into speech, or both, or is a voice agent. */
+  kinds: ModelKind[];
 }
 
 /** A voice of a text-to-speech model. */
@@ -142,7 +145,7 @@ export async function listModels(signal?: AbortSignal): Promise<Model[]> {
     ownedBy: entry.owned_by,
     isRoute: entry.owned_by === 'speakmux' && !entry.id.includes('/'),
     kinds: (entry.speakmux?.kinds ?? []).filter(
-      (kind): kind is 'stt' | 'tts' => kind === 'stt' || kind === 'tts',
+      (kind): kind is ModelKind => kind === 'stt' || kind === 'tts' || kind === 'agent',
     ),
   }));
 }

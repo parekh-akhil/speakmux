@@ -3,8 +3,12 @@
 class FakeSource {
   buffer: { data: Float32Array } | null = null;
   startedAt: number | null = null;
+  isStopped = false;
   onended: (() => void) | null = null;
   connect() {}
+  stop() {
+    this.isStopped = true;
+  }
   start(at: number) {
     this.startedAt = at;
   }

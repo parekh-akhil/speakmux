@@ -3,7 +3,7 @@
  */
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { localModelsQuery, servicesQuery, useSignedIn, type Service } from './admin';
-import { health, listModels, listVoices } from './gateway';
+import { health, listModels, listVoices, type ModelKind } from './gateway';
 import { splitTarget } from './names';
 
 /** How often the page checks that the gateway still answers. */
@@ -50,7 +50,7 @@ export function useDownloaded(services: Service[] | undefined) {
  * The models of one kind that can be used, routes first. A route is always
  * there: another of its services may answer.
  */
-export function useModels(kind: 'stt' | 'tts') {
+export function useModels(kind: ModelKind) {
   const signedIn = useSignedIn();
   const services = useQuery({ ...servicesQuery, enabled: signedIn });
   const { isLoading, isHere } = useDownloaded(services.data);

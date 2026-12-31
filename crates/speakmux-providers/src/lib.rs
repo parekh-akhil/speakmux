@@ -9,10 +9,12 @@
 //! computer. What every HTTP adapter shares lives in file modules
 //! beside them. What an app may call of a provider's own API is in
 //! [`pass_through`]. Voices made from a recording are spoken with by name
-//! through [`cloned`]. The [`registry`] builds a provider from the `kind` of a
+//! through [`cloned`]. The language model of a voice agent is in [`chat`].
+//! The [`registry`] builds a provider from the `kind` of a
 //! configuration entry, and [`check`] says what is wrong with a configuration
 //! file.
 
+pub mod chat;
 pub mod check;
 pub mod cloned;
 pub mod deepgram;

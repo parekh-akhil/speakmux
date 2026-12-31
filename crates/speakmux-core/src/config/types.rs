@@ -14,8 +14,8 @@ use super::{
     VoicesConfig,
 };
 use super::{
-    BillingConfig, MetricsConfig, NetworkConfig, PricesConfig, ProxyChoice, ProxyConfig,
-    TelemetryConfig,
+    AgentConfig, BillingConfig, MetricsConfig, NetworkConfig, PricesConfig, ProxyChoice,
+    ProxyConfig, TelemetryConfig,
 };
 
 /// A loaded configuration file. Build one with [`load`](super::load), which
@@ -64,6 +64,8 @@ pub struct Config {
     pub metrics: MetricsConfig,
     /// `[telemetry]`.
     pub telemetry: TelemetryConfig,
+    /// The voice agents, by name.
+    pub agents: BTreeMap<String, AgentConfig>,
 }
 
 impl Config {

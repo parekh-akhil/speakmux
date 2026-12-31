@@ -77,17 +77,20 @@ pub(super) fn rename_alias(
     if let Some(shown) = shown {
         set_display_name(document, to, Some(&shown))?;
     }
-    if let Some(chains) = existing(document, &["chains"]) {
-        for (_, chain) in chains.iter_mut() {
-            let Some(chain) = chain.as_table_like_mut() else {
+    for (section, key) in [("chains", "default_voice"), ("agents", "voice")] {
+        let Some(entries) = existing(document, &[section]) else {
+            continue;
+        };
+        for (_, entry) in entries.iter_mut() {
+            let Some(entry) = entry.as_table_like_mut() else {
                 continue;
             };
-            let named = chain
-                .get("default_voice")
+            let named = entry
+                .get(key)
                 .and_then(Item::as_str)
                 .is_some_and(|voice| voice == from);
             if named {
-                keep_decor(chain, "default_voice", Value::from(to));
+                keep_decor(entry, key, Value::from(to));
             }
         }
     }

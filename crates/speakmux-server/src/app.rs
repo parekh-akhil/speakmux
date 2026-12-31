@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use speakmux_core::config::{Config, ConfigFiles, ServerConfig, is_shown_model, is_shown_name};
 use speakmux_core::outbound::Clients;
 use speakmux_core::routing::chain::{Chain, Direct, Providers};
+use speakmux_providers::chat::ChatModel;
 use speakmux_providers::pass_through::PassThrough;
 
 use crate::admin::{self, Admin};
@@ -74,6 +75,8 @@ struct Shared {
     sessions: Places,
     /// The provider's own API of each entry that has pass-through on.
     passing: Passing,
+    /// The language model of each voice agent.
+    agents: Agents,
     /// What `[metrics]` needs, while it is on.
     metrics: Option<Counted>,
     /// What the usage counts go by besides the configuration.
@@ -91,6 +94,9 @@ pub(crate) struct Counted {
 /// The provider's own API of each entry that has pass-through on, by name.
 pub(crate) type Passing = BTreeMap<String, Arc<PassThrough>>;
 
+/// The language model of each voice agent, by the name of the agent.
+pub(crate) type Agents = BTreeMap<String, ChatModel>;
+
 /// What a state is built from besides its chains: the configuration, its
 /// text and the name of its file, and the admin API.
 pub(crate) struct Source {
@@ -105,6 +111,7 @@ pub(crate) struct Source {
     pub openai_reader: Option<OpenAiReader>,
     pub sessions: Places,
     pub passing: Passing,
+    pub agents: Agents,
     pub metrics: Option<Counted>,
     pub telemetry: Telemetry,
 }
@@ -133,6 +140,7 @@ impl AppState {
             openai_reader,
             sessions,
             passing,
+            agents,
             metrics,
             telemetry,
         } = source;
@@ -153,6 +161,7 @@ impl AppState {
             openai_reader,
             sessions,
             passing,
+            agents,
             metrics,
             telemetry,
         }))
@@ -260,6 +269,16 @@ impl AppState {
         self.0.direct.get(name)
     }
 
+    /// The language model of the voice agent `name`.
+    pub(crate) fn agent(&self, name: &str) -> Option<&ChatModel> {
+        self.0.agents.get(name)
+    }
+
+    /// The names of the voice agents, in their order.
+    pub(crate) fn agents(&self) -> impl Iterator<Item = &str> {
+        self.0.agents.keys().map(String::as_str)
+    }
+
     /// Every configured chain with its name, in the order of the names.
     pub(crate) fn chains(&self) -> impl Iterator<Item = (&str, &Chain)> {
         let chains = self.0.chains.iter();
@@ -291,13 +310,13 @@ impl AppState {
     }
 
     /// Whether `model`, what a request named as its model or what it may
-    /// name, may be written in a list or a log line. A chain and the provider
+    /// name, may be written in a list or a log line. A chain, an agent and the provider
     /// of a direct `provider/model` follow the rule for names
     /// ([`is_shown_name`]), and a model the rule for models
     /// ([`is_shown_model`]), as does anything the configuration does not
     /// have, which may be a key sent where a model belongs.
     pub(crate) fn shows(&self, model: &str) -> bool {
-        if self.chain(model).is_some() {
+        if self.chain(model).is_some() || self.agent(model).is_some() {
             return is_shown_name(model);
         }
         match model.split_once('/') {

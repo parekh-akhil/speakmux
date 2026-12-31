@@ -40,6 +40,11 @@
 //! INFO speakmux::request: request method=GET path=/v1/realtime status=101 latency_ms=61200 live=true first_ms=410 model="listen" attempts=1
 //! ```
 //!
+//! A conversation with a voice agent has such a line too, with the agent as
+//! its `model` and no attempts. Each phrase it heard, each live transcription
+//! and each piece it spoke has a line of its own before it, with the same
+//! path, and is a row of the usage log.
+//!
 //! The line of a call to a provider's own API holds the `provider` entry it
 //! went to and the `endpoint`, with the parts an app chooses unfilled, or
 //! `(other)` for one that is no speech endpoint. When the call had no answer
@@ -162,6 +167,8 @@ pub(crate) struct Arrival {
     playground: bool,
     slot: AppSlot,
     began: Instant,
+    /// Whether it is part of another request, which is the one that is counted.
+    is_part: bool,
 }
 
 /// How a request ended, for its line and its row.
@@ -266,7 +273,24 @@ impl Arrival {
             playground: path.starts_with(PLAYGROUND),
             slot: AppSlot::default(),
             began: Instant::now(),
+            is_part: false,
         }
+    }
+
+    /// A request that begins now inside this one, which is open for long: a
+    /// clip of a conversation or a piece of its speech. Its app is the same.
+    pub(crate) fn part(&self) -> Self {
+        Self {
+            slot: self.slot.copy(),
+            began: Instant::now(),
+            is_part: true,
+            ..self.clone()
+        }
+    }
+
+    /// How long ago the request came, in milliseconds.
+    pub(crate) fn lasted(&self) -> u64 {
+        millis(self.began.elapsed())
     }
 
     /// Writes the lines of the request, which ended now as `line` says, and
@@ -280,7 +304,9 @@ impl Arrival {
         let latency_ms = millis(self.began.elapsed());
         let rows = self.rows(state, line, latency_ms);
         if let Some((metrics, _)) = state.metrics() {
-            metrics.response(&self.path, line.status.as_u16());
+            if !self.is_part {
+                metrics.response(&self.path, line.status.as_u16());
+            }
             let named = line.routing.as_ref().map(|routing| routing.model.as_str());
             let route = named.filter(|model| state.serves(model) && state.shows(model));
             for row in &rows {

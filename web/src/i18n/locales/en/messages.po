@@ -294,13 +294,13 @@ msgstr "A Spanish greeting"
 msgid "About {amount}, at the service's published price as of {asOf}."
 msgstr "About {amount}, at the service's published price as of {asOf}."
 
-#: src/app/nav.ts:87
+#: src/app/nav.ts:97
 #: src/features/access-keys/AccessKeysPage.tsx:52
 #: src/features/access-keys/AccessKeysPage.tsx:65
 msgid "Access keys"
 msgstr "Access keys"
 
-#: src/app/nav.ts:47
+#: src/app/nav.ts:57
 #: src/features/activity/ActivityPage.tsx:52
 #: src/features/activity/ActivityPage.tsx:78
 msgid "Activity"
@@ -431,6 +431,10 @@ msgstr "Address:"
 msgid "Admin password"
 msgstr "Admin password"
 
+#: src/features/talk/TalkWords.tsx:66
+msgid "Agent"
+msgstr "Agent"
+
 #: src/features/services/LocalModels.tsx:300
 msgid "Agree and download"
 msgstr "Agree and download"
@@ -448,7 +452,7 @@ msgstr "All languages"
 msgid "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 msgstr "Allow it from the icon next to the address, then press record again. You can also choose a file instead."
 
-#: src/features/listen/LiveMicrophone.tsx:89
+#: src/features/shared/MicProblem.tsx:11
 msgid "Allow it from the icon next to the address, then press the button again."
 msgstr "Allow it from the icon next to the address, then press the button again."
 
@@ -457,6 +461,10 @@ msgstr "Allow it from the icon next to the address, then press the button again.
 #: src/features/health/Monitoring.tsx:69
 msgid "Also sent to <0>{0}</0> every {1} seconds."
 msgstr "Also sent to <0>{0}</0> every {1} seconds."
+
+#: src/features/talk/TalkPage.tsx:142
+msgid "An agent is one route to listen, one to speak and a language model between them. Add one to the settings file, as below, then load this page again."
+msgstr "An agent is one route to listen, one to speak and a language model between them. Add one to the settings file, as below, then load this page again."
 
 #: src/features/services/PassThrough.tsx:87
 msgid "An app can call every address of the service with your key, also those that change or delete what your account holds."
@@ -795,7 +803,7 @@ msgstr "Clone a voice"
 msgid "Clone one from a recording of someone who agreed to it."
 msgstr "Clone one from a recording of someone who agreed to it."
 
-#: src/app/nav.ts:79
+#: src/app/nav.ts:89
 #: src/features/voices/VoicesPage.tsx:46
 #: src/features/voices/VoicesPage.tsx:57
 msgid "Cloned voices"
@@ -823,13 +831,21 @@ msgstr "Connect an app"
 msgid "Connect one and press record again, or choose a file instead."
 msgstr "Connect one and press record again, or choose a file instead."
 
-#: src/features/listen/LiveMicrophone.tsx:95
+#: src/features/shared/MicProblem.tsx:17
 msgid "Connect one and press the button again."
 msgstr "Connect one and press the button again."
 
 #: src/features/listen/LiveResult.tsx:102
 msgid "Connecting to the service…"
 msgstr "Connecting to the service…"
+
+#: src/features/talk/TalkPage.tsx:100
+msgid "Connecting…"
+msgstr "Connecting…"
+
+#: src/features/talk/TalkPage.tsx:65
+msgid "Conversation"
+msgstr "Conversation"
 
 #: src/features/activity/ActivityPage.tsx:357
 msgid "Converted"
@@ -1014,6 +1030,10 @@ msgstr "Each request apps and this page sent, which service answered and what it
 msgid "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
 msgstr "Each result then shows its word error rate: the share of words that differ, after case and punctuation are set aside. Lower is better."
 
+#: src/features/talk/TalkPage.tsx:77
+msgid "End the conversation"
+msgstr "End the conversation"
+
 #. placeholder {0}: key.last_four
 #: src/features/access-keys/AccessKeysPage.tsx:202
 #: src/features/services/ServicesPage.tsx:319
@@ -1069,6 +1089,10 @@ msgstr "Everything"
 #: src/features/health/UsageCounts.tsx:32
 msgid "Everything it says, with your last seven days"
 msgstr "Everything it says, with your last seven days"
+
+#: src/features/talk/TalkPage.tsx:147
+msgid "Example of a voice agent"
+msgstr "Example of a voice agent"
 
 #: src/features/activity/ActivityPage.tsx:117
 #: src/features/activity/ActivityPage.tsx:277
@@ -1202,7 +1226,7 @@ msgstr "goes to"
 msgid "Gujarati: the weather in Surat"
 msgstr "Gujarati: the weather in Surat"
 
-#: src/app/nav.ts:95
+#: src/app/nav.ts:105
 #: src/features/health/HealthPage.tsx:35
 #: src/features/health/HealthPage.tsx:47
 msgid "Health check"
@@ -1237,7 +1261,7 @@ msgstr "Hide the password"
 msgid "Hindi: the weather in Mumbai"
 msgstr "Hindi: the weather in Mumbai"
 
-#: src/app/nav.ts:42
+#: src/app/nav.ts:44
 #: src/features/home/HomePage.tsx:30
 msgid "Home"
 msgstr "Home"
@@ -1346,6 +1370,10 @@ msgstr "it gave the error {code}"
 msgid "it had a problem of its own"
 msgstr "it had a problem of its own"
 
+#: src/features/talk/TalkPage.tsx:103
+msgid "It hears you"
+msgstr "It hears you"
+
 #. placeholder {0}: Math.round(length * 10) / 10
 #: src/features/voices/VoicesPage.tsx:331
 msgid "It is {0} seconds long, and {maker} takes {least} to {most} seconds."
@@ -1359,10 +1387,18 @@ msgstr "it is out of quota for now"
 msgid "It is shown only this once. If it is lost, make a new key and delete this one."
 msgstr "It is shown only this once. If it is lost, make a new key and delete this one."
 
+#: src/features/talk/TalkPage.tsx:107
+msgid "It is speaking. Talk over it to stop it."
+msgstr "It is speaking. Talk over it to stop it."
+
 #. placeholder {0}: usedBy.map((route) => route.display_name ?? route.name).join(', ')
 #: src/features/routes/VoicesSection.tsx:375
 msgid "It is the default of {0}. Change that first."
 msgstr "It is the default of {0}. Change that first."
+
+#: src/features/talk/TalkPage.tsx:105
+msgid "It is thinking"
+msgstr "It is thinking"
 
 #: src/features/services/ServicesPage.tsx:465
 msgid "It is tried after the keys the service has."
@@ -1447,8 +1483,8 @@ msgstr "Its service lists"
 msgid "Its voice on each service"
 msgstr "Its voice on each service"
 
-#: src/app/nav.ts:50
-#: src/app/nav.ts:58
+#: src/app/nav.ts:60
+#: src/app/nav.ts:68
 msgid "Keep track"
 msgstr "Keep track"
 
@@ -1571,7 +1607,7 @@ msgstr "Light"
 msgid "Line {0}, column {1}"
 msgstr "Line {0}, column {1}"
 
-#: src/app/nav.ts:44
+#: src/app/nav.ts:46
 #: src/features/activity/ActivityPage.tsx:105
 #: src/features/listen/ListenPage.tsx:44
 #: src/features/listen/ListenPage.tsx:429
@@ -1615,6 +1651,10 @@ msgstr "Loading more…"
 #: src/features/speak/SpeakPage.tsx:153
 msgid "Loading routes and services"
 msgstr "Loading routes and services"
+
+#: src/features/talk/TalkPage.tsx:57
+msgid "Loading voice agents"
+msgstr "Loading voice agents"
 
 #: src/features/speak/VoicePicker.tsx:99
 msgid "Loading voices"
@@ -1799,7 +1839,7 @@ msgid "No keys yet"
 msgstr "No keys yet"
 
 #: src/features/listen/ClipPicker.tsx:224
-#: src/features/listen/LiveMicrophone.tsx:94
+#: src/features/shared/MicProblem.tsx:16
 msgid "No microphone was found"
 msgstr "No microphone was found"
 
@@ -1858,6 +1898,10 @@ msgstr "No services yet"
 #: src/features/listen/ListenPage.tsx:407
 msgid "No speech-to-text service is set up yet"
 msgstr "No speech-to-text service is set up yet"
+
+#: src/features/talk/TalkPage.tsx:140
+msgid "No voice agent is set up yet"
+msgstr "No voice agent is set up yet"
 
 #: src/features/speak/SpeakPage.tsx:162
 msgid "No voice is set up yet"
@@ -2122,6 +2166,7 @@ msgid "Playing as it arrives…"
 msgstr "Playing as it arrives…"
 
 #: src/features/listen/LiveMicrophone.tsx:48
+#: src/features/talk/TalkPage.tsx:118
 msgid "Press and speak"
 msgstr "Press and speak"
 
@@ -2129,7 +2174,11 @@ msgstr "Press and speak"
 msgid "Press the button again when you're done."
 msgstr "Press the button again when you're done."
 
-#: src/features/listen/LiveMicrophone.tsx:101
+#: src/features/talk/TalkWords.tsx:43
+msgid "Press the button to start another."
+msgstr "Press the button to start another."
+
+#: src/features/shared/MicProblem.tsx:23
 msgid "Press the button to try again."
 msgstr "Press the button to try again."
 
@@ -2342,7 +2391,7 @@ msgstr "Route {route}."
 msgid "Route or service"
 msgstr "Route or service"
 
-#: src/app/nav.ts:71
+#: src/app/nav.ts:81
 #: src/features/routes/RoutesPage.tsx:60
 #: src/features/routes/RoutesPage.tsx:80
 #: src/features/shared/modelOptions.ts:19
@@ -2417,7 +2466,7 @@ msgstr "Service"
 msgid "Service or route {0}"
 msgstr "Service or route {0}"
 
-#: src/app/nav.ts:63
+#: src/app/nav.ts:73
 #: src/features/health/HealthPage.tsx:202
 #: src/features/services/ServicesPage.tsx:59
 #: src/features/services/ServicesPage.tsx:72
@@ -2432,11 +2481,11 @@ msgstr "Services that can't follow this speak without it, and the result says so
 msgid "Services tried, in order"
 msgstr "Services tried, in order"
 
-#: src/app/nav.ts:66
-#: src/app/nav.ts:74
-#: src/app/nav.ts:82
-#: src/app/nav.ts:90
-#: src/app/nav.ts:98
+#: src/app/nav.ts:76
+#: src/app/nav.ts:84
+#: src/app/nav.ts:92
+#: src/app/nav.ts:100
+#: src/app/nav.ts:108
 #: src/features/auth/SetupPage.tsx:35
 msgid "Set up"
 msgstr "Set up"
@@ -2512,7 +2561,7 @@ msgstr "Something needs a look"
 msgid "Something went wrong in the page."
 msgstr "Something went wrong in the page."
 
-#: src/app/nav.ts:43
+#: src/app/nav.ts:45
 #: src/features/activity/ActivityPage.tsx:106
 #: src/features/speak/SpeakPage.tsx:47
 #: src/features/speak/SpeakPage.tsx:288
@@ -2526,6 +2575,10 @@ msgstr "Speak it"
 #: src/features/listen/ListenPage.tsx:430
 msgid "Speak or add a recording, and get the words back as text."
 msgstr "Speak or add a recording, and get the words back as text."
+
+#: src/features/talk/TalkPage.tsx:51
+msgid "Speak with a voice agent. It hears you, thinks with the language model you chose and answers aloud."
+msgstr "Speak with a voice agent. It hears you, thinks with the language model you chose and answers aloud."
 
 #: src/features/listen/LiveMicrophone.tsx:33
 msgid "Speak, and the words appear below. Press the button when you're done."
@@ -2593,6 +2646,10 @@ msgstr "Start listening"
 #: src/features/listen/ClipPicker.tsx:142
 msgid "Start recording"
 msgstr "Start recording"
+
+#: src/features/talk/TalkPage.tsx:77
+msgid "Start talking"
+msgstr "Start talking"
 
 #: src/features/services/AddService.tsx:115
 msgid "Start with http:// or https://, then the host."
@@ -2669,6 +2726,12 @@ msgstr "Table of what OpenAI billed by day"
 msgid "Takes turns: each request starts one further along."
 msgstr "Takes turns: each request starts one further along."
 
+#: src/app/nav.ts:49
+#: src/features/talk/TalkPage.tsx:37
+#: src/features/talk/TalkPage.tsx:49
+msgid "Talk"
+msgstr "Talk"
+
 #: src/features/health/UsageCounts.tsx:23
 msgid "Tell the project that you use speakmux"
 msgstr "Tell the project that you use speakmux"
@@ -2716,6 +2779,10 @@ msgstr "That is not the admin password."
 msgid "The address may be mistyped, or the page may have moved. The menu has every page."
 msgstr "The address may be mistyped, or the page may have moved. The menu has every page."
 
+#: src/features/talk/TalkWords.tsx:37
+msgid "The agent could not answer that"
+msgstr "The agent could not answer that"
+
 #: src/features/routes/LanguageSection.tsx:99
 msgid "The alphabets and the routes for each language are changed in the settings file."
 msgstr "The alphabets and the routes for each language are changed in the settings file."
@@ -2737,9 +2804,13 @@ msgid "The browser did not allow copying. Select the text and copy it instead."
 msgstr "The browser did not allow copying. Select the text and copy it instead."
 
 #: src/features/listen/ClipPicker.tsx:215
-#: src/features/listen/LiveMicrophone.tsx:88
+#: src/features/shared/MicProblem.tsx:10
 msgid "The browser did not allow the microphone"
 msgstr "The browser did not allow the microphone"
+
+#: src/features/talk/TalkWords.tsx:42
+msgid "The conversation reached its time limit"
+msgstr "The conversation reached its time limit"
 
 #: src/features/services/LocalModels.tsx:137
 msgid "The download failed"
@@ -2804,6 +2875,11 @@ msgstr "The gateway reads it from its environment. Set it where the gateway star
 msgid "the gateway refused this page's address"
 msgstr "the gateway refused this page's address"
 
+#. placeholder {0}: i18n._(reasonOf(missed))
+#: src/features/talk/TalkWords.tsx:38
+msgid "The gateway says {0}. You can go on talking."
+msgstr "The gateway says {0}. You can go on talking."
+
 #: src/features/shared/RequestError.tsx:20
 msgid "The gateway says {why}."
 msgstr "The gateway says {why}."
@@ -2829,6 +2905,15 @@ msgstr "The key for {0}"
 msgid "The key's last test did not list this model, so requests may fail. Test the key again on Services, or pick a model it can use."
 msgstr "The key's last test did not list this model, so requests may fail. Test the key again on Services, or pick a model it can use."
 
+#: src/features/talk/TalkPage.tsx:149
+msgid "The language model can be on this computer or a service with an address like OpenAI's. Its key goes in an environment variable, named with key = \"env:NAME\"."
+msgstr "The language model can be on this computer or a service with an address like OpenAI's. Its key goes in an environment variable, named with key = \"env:NAME\"."
+
+#. placeholder {0}: took(firstMs)
+#: src/features/talk/TalkWords.tsx:49
+msgid "The last answer began after {0}."
+msgstr "The last answer began after {0}."
+
 #. placeholder {0}: moment(sent.at)
 #: src/features/health/UsageCounts.tsx:54
 msgid "The last one, sent {0}"
@@ -2846,11 +2931,12 @@ msgstr "The length of the audio or text"
 msgid "The mean time an answer took"
 msgstr "The mean time an answer took"
 
-#: src/features/listen/LiveMicrophone.tsx:100
+#: src/features/shared/MicProblem.tsx:22
 msgid "The microphone did not start"
 msgstr "The microphone did not start"
 
 #: src/features/listen/LiveMicrophone.tsx:56
+#: src/features/talk/TalkPage.tsx:127
 msgid "The microphone needs the page to be opened on this computer, or over HTTPS."
 msgstr "The microphone needs the page to be opened on this computer, or over HTTPS."
 
@@ -3141,8 +3227,8 @@ msgid "Tokens worked out from the length"
 msgstr "Tokens worked out from the length"
 
 #: src/features/shared/explain.ts:28
-msgid "too many live transcriptions are open already"
-msgstr "too many live transcriptions are open already"
+msgid "too many live sessions are open already"
+msgstr "too many live sessions are open already"
 
 #: src/features/auth/SetupPage.tsx:127
 #: src/features/auth/SignInPage.tsx:70
@@ -3198,8 +3284,9 @@ msgstr "Try an example:"
 msgid "Try first"
 msgstr "Try first"
 
-#: src/app/nav.ts:43
-#: src/app/nav.ts:44
+#: src/app/nav.ts:45
+#: src/app/nav.ts:46
+#: src/app/nav.ts:52
 msgid "Try it"
 msgstr "Try it"
 
@@ -3256,7 +3343,7 @@ msgstr "Undo"
 msgid "Unpacking"
 msgstr "Unpacking"
 
-#: src/app/nav.ts:55
+#: src/app/nav.ts:65
 #: src/features/usage/UsagePage.tsx:39
 #: src/features/usage/UsagePage.tsx:48
 msgid "Usage"
@@ -3332,6 +3419,10 @@ msgstr "Voice"
 #: src/features/speak/SpeakResult.tsx:46
 msgid "Voice {0}"
 msgstr "Voice {0}"
+
+#: src/features/talk/TalkPage.tsx:68
+msgid "Voice agent"
+msgstr "Voice agent"
 
 #: src/features/routes/VoicesSection.tsx:127
 msgid "Voice name"
@@ -3433,6 +3524,10 @@ msgstr "What should it say?"
 msgid "What the microphone hears goes to the service while you speak, until you stop."
 msgstr "What the microphone hears goes to the service while you speak, until you stop."
 
+#: src/features/talk/TalkPage.tsx:122
+msgid "What the microphone hears goes to the services of the agent until you end the conversation. With headphones the agent does not hear itself."
+msgstr "What the microphone hears goes to the services of the agent until you end the conversation. With headphones the agent does not hear itself."
+
 #: src/features/listen/ListenPage.tsx:135
 msgid "What to listen to"
 msgstr "What to listen to"
@@ -3440,6 +3535,10 @@ msgstr "What to listen to"
 #: src/features/listen/ListenPage.tsx:383
 msgid "What was really said"
 msgstr "What was really said"
+
+#: src/features/talk/TalkWords.tsx:24
+msgid "What was said"
+msgstr "What was said"
 
 #: src/features/health/UsageCounts.tsx:55
 msgid "What was sent"
@@ -3562,6 +3661,10 @@ msgstr "Works"
 msgid "Worth a look"
 msgstr "Worth a look"
 
+#: src/features/talk/TalkWords.tsx:66
+msgid "You"
+msgstr "You"
+
 #: src/features/shared/explain.ts:29
 msgid "you are signed out; sign in again"
 msgstr "you are signed out; sign in again"
@@ -3569,6 +3672,10 @@ msgstr "you are signed out; sign in again"
 #: src/features/health/UsageCounts.tsx:47
 msgid "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
 msgstr "You can turn it off at any time. A report that was counted cannot be taken out, because nothing says that it was yours."
+
+#: src/features/talk/TalkWords.tsx:73
+msgid "You spoke before it was done."
+msgstr "You spoke before it was done."
 
 #: src/features/listen/ClipPicker.tsx:152
 msgid "Your browser will ask to use the microphone the first time."
@@ -3589,3 +3696,7 @@ msgstr "Your speech gateway is not answering"
 #: src/features/home/HomePage.tsx:40
 msgid "Your speech gateway is running"
 msgstr "Your speech gateway is running"
+
+#: src/features/talk/TalkPage.tsx:109
+msgid "Your turn: say something"
+msgstr "Your turn: say something"

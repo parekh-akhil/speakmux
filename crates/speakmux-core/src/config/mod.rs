@@ -2,8 +2,8 @@
 //! chains, the routing sections, `[voices]` and `[language]`, and the
 //! gateway's own settings (`[server]`, `[server.auth]`, `[chunking]`, `[streaming]`,
 //! `[admin]`, `[store]`, `[usage]`, `[local]`, `[prices]` and `[billing]`), and the
-//! outbound proxies (`[proxies.<name>]` and `[network]`) `[metrics]` and
-//! `[telemetry]`.
+//! outbound proxies (`[proxies.<name>]` and `[network]`), `[metrics]`,
+//! `[telemetry]` and the voice agents (`[agents.<name>]`).
 //!
 //! [`load`] reads the text of a file into a [`Config`] and refuses anything it
 //! does not understand. [`Config::effective`] gives the routing sections that
@@ -20,6 +20,7 @@
 mod section;
 
 mod admin;
+mod agents;
 mod chain_languages;
 mod chains;
 mod code;
@@ -53,6 +54,7 @@ pub use admin::{
     AdminConfig, DEFAULT_INR_PER_USD, MAX_INR_PER_USD, MAX_PATH_LENGTH, MAX_RETENTION_DAYS,
     StoreConfig, UsageConfig,
 };
+pub use agents::{AgentConfig, LlmConfig, MAX_INSTRUCTIONS_LENGTH, Voicing};
 pub use code::{ByLanguage, MAX_LANGUAGE_CODE_LENGTH, is_language_code, same_language};
 pub use error::{ConfigError, ConfigErrorKind, ConfigErrors, Position};
 pub use files::{BACKUPS, Backup, ConfigFiles, Current, FilesError, KEPT_BACKUPS, version};

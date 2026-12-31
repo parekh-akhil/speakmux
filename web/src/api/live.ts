@@ -3,6 +3,7 @@
  * of `GET /v1/realtime` (docs/api.md). Audio goes in while someone speaks,
  * and the words come back.
  */
+import { socketAddress, toBase64 } from './bytes';
 import { GatewayError, send } from './gateway';
 import { parseAttempts, type Routing } from './routing';
 import { PIECE_RATE } from '../audio/pieces';
@@ -89,9 +90,7 @@ export function isOver(words: LiveWords): boolean {
 
 /** Opens a live transcription; `onChange` hears of it whenever more is known. */
 export function openLive(request: LiveRequest, onChange: (words: LiveWords) => void): LiveLine {
-  const address = new URL(PATH, window.location.href);
-  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socket = new WebSocket(address);
+  const socket = new WebSocket(socketAddress(PATH));
   let words = NOTHING;
   /** Pieces that came before the socket was open. */
   const waiting: string[] = [];
@@ -201,7 +200,7 @@ export function openLive(request: LiveRequest, onChange: (words: LiveWords) => v
     send: (piece) => {
       if (committed || isOver(words)) return;
       firstSent ??= performance.now();
-      say({ type: 'input_audio_buffer.append', audio: base64(piece) });
+      say({ type: 'input_audio_buffer.append', audio: toBase64(piece) });
       change({ seconds: words.seconds + piece.length / PIECE_RATE });
     },
     finish: () => {
@@ -283,12 +282,4 @@ function early(
   return text.startsWith(settled)
     ? { phrases, partial: text.slice(settled.length) }
     : { phrases: phrases.filter((phrase) => phrase.id !== id), partial: text };
-}
-
-/** The bytes of `piece`, little-endian, in base64. */
-function base64(piece: Int16Array): string {
-  const bytes = new Uint8Array(piece.length * 2);
-  const view = new DataView(bytes.buffer);
-  piece.forEach((sample, index) => view.setInt16(index * 2, sample, true));
-  return btoa(String.fromCharCode(...bytes));
 }

@@ -74,6 +74,29 @@ pub(super) struct RawConfig {
     pub network: RawNetwork,
     pub metrics: RawMetrics,
     pub telemetry: RawTelemetry,
+    pub agents: BTreeMap<Spanned<String>, Spanned<RawAgent>>,
+}
+
+/// `[agents.<name>]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawAgent {
+    pub listen: Option<Spanned<String>>,
+    pub speak: Option<Spanned<String>>,
+    pub voice: Option<Spanned<String>>,
+    pub language: Option<Spanned<String>>,
+    pub instructions: Option<Spanned<String>>,
+    pub llm: Option<Spanned<RawLlm>>,
+}
+
+/// `[agents.<name>.llm]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RawLlm {
+    pub base_url: Option<Spanned<String>>,
+    pub model: Option<Spanned<String>>,
+    pub key: Option<Spanned<String>>,
+    pub proxy: Option<Spanned<String>>,
 }
 
 /// `[providers.<name>]`.

@@ -23,7 +23,7 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   is allowed.
 - A secret is never written in the file. A credential is a reference to an environment variable
   (see [Secrets](#secrets)).
-- A name of a provider entry, of a chain or of a proxy is 1 to 64 characters: lowercase letters, digits, `-`
+- A name of a provider entry, of a chain, of a voice agent or of a proxy is 1 to 64 characters: lowercase letters, digits, `-`
   and `_`.
 - An empty file is valid: it defines no provider and no chain, and every section has its
   defaults.
@@ -31,7 +31,7 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   served, but only with access keys made on the web page: until one is made, every app is refused.
   `speakmux check-config` notes such a file. To let apps in without a key, set `enabled = false`
   while the gateway listens on a loopback address (see [`[server.auth]`](#serverauth)).
-- The gateway starts only when the variable of every credential, of every proxy's user name and
+- The gateway starts only when the variable of every credential, of every voice agent's language model, of every proxy's user name and
   password and, while authentication is on, of every gateway key is set.
 
 ## Provider entries: `[providers.<name>]`
@@ -466,11 +466,11 @@ Speech that is sent on while it is made, and live transcription: see
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `enabled` | `true` | `true`, `false` | Whether an app may ask for speech with `stream_format` and for the text of a clip with `stream`, and open a live transcription. With `false`, `audio` gets the whole audio as one answer, and `sse`, `stream` and `/v1/realtime` are refused with 400 |
+| `enabled` | `true` | `true`, `false` | Whether an app may ask for speech with `stream_format` and for the text of a clip with `stream`, and open a live transcription or a conversation with a voice agent. With `false`, `audio` gets the whole audio as one answer, and `sse`, `stream` and `/v1/realtime` are refused with 400 |
 | `idle_timeout_ms` | `15000` | 1 to 86400000 | The longest wait for the next audio from a provider, after the first. Speech that waits longer is broken off, and so is the text of a clip. In a live transcription, the longest a provider may say nothing while someone speaks; its session then counts as broken, and the chain is asked for another |
-| `max_sessions` | `20` | 1 to 1000 | The most live transcriptions at once. One more is refused with 429. They do not count toward `max_connections` |
-| `max_session_seconds` | `3600` | 1 to 86400 | How long a live transcription may last. At the end of this time its last words are sent and it is closed |
-| `client_idle_seconds` | `60` | 1 to 86400 | How long a live transcription may go without audio from its app. It is then ended in the same way |
+| `max_sessions` | `20` | 1 to 1000 | The most live transcriptions and conversations at once. One more is refused with 429. They do not count toward `max_connections` |
+| `max_session_seconds` | `3600` | 1 to 86400 | How long a live transcription or a conversation may last. At the end of this time its last words are sent and it is closed |
+| `client_idle_seconds` | `60` | 1 to 86400 | How long one may go without audio from its app. It is then ended in the same way |
 
 The deadline of a step covers the time to the first sound. After it only `idle_timeout_ms` applies:
 there is no limit on the whole. The time an app takes to read is not counted.
@@ -822,6 +822,55 @@ A language code is parts joined by a single `-`, at most 35 characters in all. T
 to 8 letters. Each later part is 1 to 8 letters or digits. `hi`, `hi-IN` and `zh-Hans-CN` are codes;
 `h`, `hi_IN`, `hi-` and `-hi` are not. A file with another code does not load. A code keeps the case
 it is written in, and codes are compared without regard to case.
+
+## Voice agents: `[agents.<name>]`
+
+A voice agent holds a spoken conversation. It turns what a person says into text, gives it to a language model
+you choose, and speaks the answer. Apps reach it at
+[`/v1/realtime?model=<name>`](api.md#a-conversation-with-a-voice-agent), and **Talk** on the web page tries it.
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_API_KEY"]
+
+[agents.assistant]
+listen = "groq/whisper-large-v3"
+speak = "groq/canopylabs/orpheus-v1-english"
+voice = "troy"
+instructions = "You help the visitors of a museum."
+
+[agents.assistant.llm]
+base_url = "http://localhost:11434/v1"
+model = "llama3.2"
+```
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `listen` | Required | A chain of speech to text, or a `provider/model` | What hears the person. The first words of the answer come sooner with one that transcribes live |
+| `speak` | Required | A chain of text to speech, or a `provider/model` | What speaks the answer |
+| `voice` | The `default_voice` of the chain | A voice, or a name of `[voices.aliases]` | The agent's voice. Needed unless `speak` is a chain with a `default_voice` |
+| `language` | None | A language code | The language of the conversation, for both sides |
+| `instructions` | None | Up to 16000 characters | What the language model is told about its task. The gateway adds that its answer is spoken |
+
+`[agents.<name>.llm]` is the language model. It can be any program or service with the chat completions API of
+OpenAI, such as Ollama or LM Studio on your computer, OpenAI, Groq or OpenRouter:
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `base_url` | Required | An `http` or `https` address | Where it is. The gateway adds `/chat/completions` |
+| `model` | Required | A model of it | The model that answers |
+| `key` | None | `"env:NAME"` | The variable that holds its key. A program on your computer needs none |
+| `proxy` | As `[network]` says | A name of `[proxies]`, or `"none"` | The proxy it is reached through |
+
+- An agent has a name of its own: no chain may have the same.
+- What people say to an agent goes to its language model as text, with the conversation so far. Choose one that
+  you trust with it.
+- Choose a small, fast model. A person waits for its first sentence. One that writes its thinking into the
+  answer would say that aloud.
+- The gateway keeps no conversation after its session, and counts no tokens or cost of the language model.
+- The web page does not change agents yet. Write them in the file.
+
+The reasons are in [decision record 0021](adr/0021-voice-agents.md).
 
 ## Before you expose the gateway to a network
 

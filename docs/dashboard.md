@@ -54,11 +54,18 @@ the settings file, the page asks for the whole answer instead.
 and the words come back, with when each word was said if you ask for it and the service gives it. If
 the browser did not allow the microphone, the page says how to allow it.
 
-Requests from these two pages count in Activity and Usage as **This page**.
+**Talk** holds a spoken conversation with a voice agent of the settings file
+([configuration.md](configuration.md#voice-agents-agentsname) says how to add one). Press the button and speak; the agent answers
+aloud, and the page shows what both said and how soon the last answer began. Speak over the agent to stop it. With
+headphones it does not hear itself.
+
+Requests from these three pages count in Activity and Usage as **This page**.
 
 ![Speak](../web/e2e/__screenshots__/visual.spec.ts/speak-desktop-light.png)
 
 ![Listen](../web/e2e/__screenshots__/visual.spec.ts/listen-desktop-light.png)
+
+![Talk](../web/e2e/__screenshots__/visual.spec.ts/talk-desktop-light.png)
 
 ## Activity and Usage
 
@@ -79,7 +86,8 @@ results are `client_closed` and `stream_broken`. The CSV file has the columns `s
 time to the first sound.
 
 A live transcription has one line too. When another service went on with it after the first one failed,
-it has a line for each, with what each heard and may have cost.
+it has a line for each, with what each heard and may have cost. A conversation with a voice agent has a line for each
+stretch that was heard and each piece that was spoken; its language model is not counted.
 
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
 can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published

@@ -53,7 +53,7 @@ impl Voice {
 
     /// Says `event`. When the client is gone nobody hears it, which the
     /// reading side finds out.
-    async fn say(&self, event: Value) {
+    pub(super) async fn say(&self, event: Value) {
         let _ = self.sender.send(self.message(event)).await;
     }
 
@@ -173,7 +173,7 @@ fn word(word: &Word) -> Value {
 
 /// `seconds` in whole milliseconds.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn millis(seconds: f64) -> u64 {
+pub(super) fn millis(seconds: f64) -> u64 {
     // A float that is no time becomes 0, and one too large the largest.
     (seconds * 1_000.0).round() as u64
 }
