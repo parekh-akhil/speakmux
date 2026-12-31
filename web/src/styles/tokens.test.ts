@@ -49,7 +49,7 @@ const AREAS = [
   'routes',
   'health',
 ];
-const SERVICES = ['groq', 'gemini', 'deepgram', 'gnani', 'openai', 'other'];
+const SERVICES = ['groq', 'gemini', 'deepgram', 'gnani', 'openai', 'sarvam', 'other'];
 
 /** Text pairs: [foreground, background], 4.5:1. */
 const TEXT: [string, string][] = [

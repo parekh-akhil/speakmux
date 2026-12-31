@@ -12,6 +12,10 @@ pub(super) const TIMBRE_3: &str = "timbre-v3.0";
 /// The older speech model: each voice has a language it speaks best.
 pub(super) const TIMBRE_2_5: &str = "timbre-v2.5";
 
+/// The model that speaks with a voice made from a recording, and only with
+/// one (`clone.rs`).
+pub(super) const CLONED: &str = "vachana-vc-v1";
+
 /// The ten languages of both speech models, as Gnani names them.
 pub(super) const LANGUAGES: [&str; 10] = [
     "bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN",

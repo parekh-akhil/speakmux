@@ -42,6 +42,15 @@ fn omnilingual(folder: &Path) -> RecognizerFiles {
     }
 }
 
+fn parakeet(folder: &Path) -> RecognizerFiles {
+    RecognizerFiles::Parakeet {
+        encoder: damaged(folder, "encoder.onnx"),
+        decoder: damaged(folder, "decoder.onnx"),
+        joiner: damaged(folder, "joiner.onnx"),
+        tokens: tokens(folder),
+    }
+}
+
 fn supertonic(folder: &Path) -> SynthesizerFiles {
     SynthesizerFiles {
         duration_predictor: damaged(folder, "duration.onnx"),
@@ -71,7 +80,11 @@ fn the_library_in_the_build_is_the_version_the_workspace_names() {
 fn a_damaged_speech_to_text_model_is_an_error() {
     let folder = TempDir::new().unwrap();
 
-    for files in [whisper(folder.path()), omnilingual(folder.path())] {
+    for files in [
+        whisper(folder.path()),
+        omnilingual(folder.path()),
+        parakeet(folder.path()),
+    ] {
         assert_eq!(
             Recognizer::open(&files, 1).err(),
             Some(EngineError::NotOpened)

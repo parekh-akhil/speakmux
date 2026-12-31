@@ -292,7 +292,8 @@ impl Checked {
     }
 
     /// The state of the server: the models on this computer are given what the
-    /// admin state runs them with; the voices of every text-to-speech model
+    /// admin state runs them with, and the voices made from a recording are put
+    /// behind their names; the voices of every text-to-speech model
     /// are asked for once, over the network, then every chain of the
     /// configuration and every direct chain is built. A voice that an alias
     /// names for a target and the provider's list lacks is a warning in the
@@ -329,7 +330,10 @@ impl Checked {
             return Err(refused_config(vec![no_keys]));
         }
         let providers = match &admin {
-            Some(admin) => admin::run_local_models(providers, &config, admin),
+            Some(admin) => {
+                let providers = admin::run_local_models(providers, &config, admin);
+                admin::run_cloned_voices(providers, &config, admin)
+            }
             None => providers,
         };
         let providers = if left_out.voices {

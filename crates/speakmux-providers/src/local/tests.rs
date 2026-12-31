@@ -162,9 +162,10 @@ async fn a_language_whisper_has_no_sign_for_is_refused() {
     assert!(computer().hear(klingon).await.is_ok());
 }
 
-/// A route goes on to a model that knows Gujarati, which Whisper does not.
+/// A route goes on to a model that knows Gujarati, which Whisper and Parakeet
+/// do not. Parakeet does not know Hindi either.
 #[test]
-fn gujarati_is_refused_for_whisper_and_not_for_omnilingual() {
+fn gujarati_is_refused_for_whisper_and_parakeet_and_not_for_omnilingual() {
     let mut gujarati = request("", "");
     gujarati.language = Some("gu-IN".to_owned());
     gujarati.audio.format = AudioFormat::Mp3;
@@ -174,7 +175,12 @@ fn gujarati_is_refused_for_whisper_and_not_for_omnilingual() {
     };
     assert_eq!(check("whisper-turbo"), Err(ErrorKind::UnsupportedLanguage));
     assert_eq!(check("whisper-base"), Err(ErrorKind::UnsupportedLanguage));
+    assert_eq!(check("parakeet-v3"), Err(ErrorKind::UnsupportedLanguage));
     assert_eq!(check("omnilingual-1b"), Ok(()));
+
+    let parakeet = &listed("parakeet-v3").languages;
+    assert_eq!(parakeet.len(), 25);
+    assert!(!parakeet.iter().any(|language| language == "hi"));
 
     let written = &listed("whisper-turbo").languages;
     assert!(

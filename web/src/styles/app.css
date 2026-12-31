@@ -226,6 +226,10 @@
     --service: var(--sm-openai);
     --service-soft: var(--sm-openai-soft);
   }
+  .service-sarvam {
+    --service: var(--sm-sarvam);
+    --service-soft: var(--sm-sarvam-soft);
+  }
   .service-other {
     --service: var(--sm-other);
     --service-soft: var(--sm-other-soft);

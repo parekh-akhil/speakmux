@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use super::*;
-use crate::{deepgram, gemini, gnani, groq, openai, openai_compatible};
+use crate::{deepgram, gemini, gnani, groq, openai, openai_compatible, sarvam};
 use speakmux_core::speech::pass_through_client;
 use wiremock::matchers::any;
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -47,6 +47,11 @@ fn each_kind_reaches_its_speech_endpoints_at_its_own_address() {
             openai::NATIVE,
             "https://api.openai.com",
             "/v1/audio/transcriptions",
+        ),
+        (
+            sarvam::NATIVE,
+            "https://api.sarvam.ai",
+            "/text-to-speech/stream",
         ),
     ];
     for (native, host, path) in reached {

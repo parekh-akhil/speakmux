@@ -170,6 +170,18 @@ const MIGRATIONS: &[&str] = &[
          sent_at INTEGER,
          sent TEXT
      ) STRICT;",
+    // 13: the voices made from a recording of someone: the provider entry
+    // that made each, its name, and what that provider needs to speak with
+    // it. The recording is not kept.
+    "CREATE TABLE cloned_voices (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         service TEXT NOT NULL,
+         name TEXT NOT NULL,
+         folded_name TEXT NOT NULL,
+         print TEXT NOT NULL,
+         created_at INTEGER NOT NULL,
+         UNIQUE (service, folded_name)
+     ) STRICT;",
 ];
 
 /// The newest version of the tables this speakmux knows.

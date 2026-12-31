@@ -8,14 +8,16 @@
 //! audio itself; speech that is passed on while it is made is the same body
 //! sent to `/api/v1/tts/sse`, whose answer is events. The key goes in the
 //! `X-API-Key-ID` header. A live transcription is a WebSocket at
-//! `<base URL>/stt/v3/stream` (`session.rs`). The WebSocket of speech, the
-//! batch API, voice cloning and Gnani's LLM are not used.
+//! `<base URL>/stt/v3/stream` (`session.rs`). A voice is made from a recording
+//! with `POST <base URL>/api/v1/tts/voice-clone/embeddings` (`clone.rs`). The
+//! WebSocket of speech, the batch API and Gnani's LLM are not used.
 //!
 //! The fields, limits and errors are those of Gnani's pages at
 //! <https://docs.gnani.ai>, read on 2026-12-21: a clip is at most 30 seconds,
 //! a text at most 2,048 characters, and a key may make one request a second,
 //! one at a time.
 
+mod clone;
 mod error;
 #[cfg(test)]
 mod live;
@@ -41,7 +43,9 @@ use crate::upstream;
 /// The base URL of Gnani's Vachana API.
 pub const BASE_URL: &str = "https://api.vachana.ai";
 
-/// What an app reaches of it at `/passthrough/`. It lists no models.
+/// What an app reaches of it at `/passthrough/`. It lists no models. Voice
+/// cloning is left out: the gateway asks whether the speaker agreed, which a
+/// request passed through would go around.
 pub(crate) const NATIVE: Native = Native {
     base_url: Some(BASE_URL),
     below: "",
@@ -66,6 +70,7 @@ pub struct Gnani {
     stream: Url,
     speak: Url,
     speak_events: Url,
+    make_voice: Url,
     context: ProviderContext,
 }
 
@@ -101,6 +106,7 @@ pub fn provider_at(base_url: Url, context: ProviderContext) -> Gnani {
         stream: endpoint(&base_url, "stt/v3/stream"),
         speak: endpoint(&base_url, "api/v1/tts/inference"),
         speak_events: endpoint(&base_url, "api/v1/tts/sse"),
+        make_voice: endpoint(&base_url, "api/v1/tts/voice-clone/embeddings"),
         context,
     }
 }

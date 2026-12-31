@@ -73,6 +73,13 @@ fn open(name: &str, folder: &Path, threads: u16) -> Result<Model, EngineError> {
             decoder: file("decoder.onnx"),
             tokens: file("tokens.txt"),
         }
+    } else if name.starts_with("parakeet-") {
+        RecognizerFiles::Parakeet {
+            encoder: file("encoder.onnx"),
+            decoder: file("decoder.onnx"),
+            joiner: file("joiner.onnx"),
+            tokens: file("tokens.txt"),
+        }
     } else {
         RecognizerFiles::Omnilingual {
             model: file("model.onnx"),

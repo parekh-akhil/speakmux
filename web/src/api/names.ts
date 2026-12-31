@@ -7,7 +7,7 @@
 import { codeOf } from '../i18n/languages';
 
 /** The services the page has a colour and a name for. */
-export type KnownService = 'groq' | 'gemini' | 'deepgram' | 'gnani' | 'openai';
+export type KnownService = 'groq' | 'gemini' | 'deepgram' | 'gnani' | 'openai' | 'sarvam';
 
 const KNOWN: Record<KnownService, string> = {
   groq: 'Groq',
@@ -15,6 +15,7 @@ const KNOWN: Record<KnownService, string> = {
   deepgram: 'Deepgram',
   gnani: 'Gnani',
   openai: 'OpenAI',
+  sarvam: 'Sarvam',
 };
 
 /**

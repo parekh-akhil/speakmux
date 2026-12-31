@@ -1,6 +1,6 @@
 //! `GET /v1/realtime?model=<agent>`: a spoken conversation with a voice agent
 //! of the file, over a WebSocket, as OpenAI's Realtime API holds one
-//! (decision record 0020).
+//! (decision record 0021).
 //!
 //! The person's speech goes through the agent's chain of speech to text
 //! (`ears.rs`), what they said to its language model, and the answer,

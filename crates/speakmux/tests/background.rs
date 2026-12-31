@@ -209,6 +209,88 @@ fn the_system_runs_it_and_starts_it_at_sign_in() {
     // A manager that took this for a crash would have started it by now.
     std::thread::sleep(std::time::Duration::from_secs(4));
     assert_eq!(home.status()["state"], "stopped");
+    // Straight after a stop, when the process may not be gone yet.
+    run(&["start"]);
+    run(&["stop"]);
+    run(&["autostart", "off"]);
+    #[cfg(target_os = "linux")]
+    assert_eq!(units(&user_config(), &home), Vec::<String>::new());
+}
+
+/// The folder of the user's own settings, where systemd looks.
+#[cfg(target_os = "linux")]
+fn user_config() -> std::path::PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME").map_or_else(
+        || std::env::home_dir().unwrap().join(".config"),
+        std::path::PathBuf::from,
+    )
+}
+
+/// The systemd units in `config` that run the gateway of `home`.
+#[cfg(target_os = "linux")]
+fn units(config: &std::path::Path, home: &Home) -> Vec<String> {
+    let settings = home.path("config.toml").display().to_string();
+    let Ok(files) = std::fs::read_dir(config.join("systemd/user")) else {
+        return Vec::new();
+    };
+    files
+        .map(|file| file.unwrap().path())
+        .filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains(&settings)))
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect()
+}
+
+/// With a stand-in for `systemctl` that says the state in a file.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_service_file_goes_with_autostart_off_unless_the_gateway_runs() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let home = Home::new();
+    let bin = home.path("bin");
+    std::fs::create_dir(&bin).unwrap();
+    let systemctl = bin.join("systemctl");
+    std::fs::write(
+        &systemctl,
+        "#!/bin/sh\ncase \"$2\" in\nshow) echo \"ActiveState=$(cat \"$ZQ_STATE\")\" ;;\n\
+         is-enabled) exit 1 ;;\nesac\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&systemctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let search = std::env::join_paths(
+        std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let autostart = |word: &str, state: &str| {
+        std::fs::write(home.path("state"), state).unwrap();
+        let ran = home
+            .command(&["autostart", word])
+            .env_remove("SPEAKMUX_SERVICE")
+            .env("PATH", &search)
+            .env("ZQ_STATE", home.path("state"))
+            .env("XDG_CONFIG_HOME", home.path("xdg"))
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "{}", text(&ran));
+        text(&ran)
+    };
+    let left = || units(&home.path("xdg"), &home).len();
+
+    for ended in ["inactive", "failed"] {
+        autostart("on", "inactive");
+        assert_eq!(left(), 1);
+        // `activating` is also the wait before a start after a crash.
+        for runs in ["active", "activating"] {
+            let said = autostart("off", runs);
+            assert!(said.contains("its service file stays"), "{said}");
+            assert_eq!(left(), 1, "{runs}");
+        }
+        let said = autostart("off", ended);
+        assert!(!said.contains("service file"), "{said}");
+        assert_eq!(left(), 0, "{ended}");
+    }
+    // With nothing to remove it is no problem either.
+    autostart("off", "inactive");
 }
 
 /// Closing the terminal sends `SIGHUP` to what it started.

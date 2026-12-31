@@ -5,6 +5,7 @@
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import {
+  AudioLines,
   Boxes,
   ChartColumn,
   HeartPulse,
@@ -29,6 +30,7 @@ export interface NavItem {
     | '/usage'
     | '/services'
     | '/routes'
+    | '/voices'
     | '/access-keys'
     | '/health-check';
   label: MessageDescriptor;
@@ -79,6 +81,14 @@ export const NAV: NavItem[] = [
     label: msg`Routes`,
     icon: Route,
     area: 'routes',
+    group: msg`Set up`,
+    tab: false,
+  },
+  {
+    to: '/voices',
+    label: msg`Cloned voices`,
+    icon: AudioLines,
+    area: 'speak',
     group: msg`Set up`,
     tab: false,
   },

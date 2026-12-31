@@ -58,7 +58,7 @@
 //! shape, with a fixed message ([`error`](crate::error)). A request whose
 //! form or model is wrong gets its error before any provider is called.
 
-mod form;
+pub(crate) mod form;
 mod verbose;
 
 use axum::extract::multipart::MultipartRejection;

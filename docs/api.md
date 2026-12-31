@@ -75,19 +75,19 @@ Turns a clip into text. The body is `multipart/form-data`.
   these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
   not help either, the answer is 400 `unsupported_format`.
 - A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
-  target that does not take its format refuses it. Deepgram, Gemini and Gnani refuse raw `pcm`, which
+  target that does not take its format refuses it. Deepgram, Gemini, Gnani and Sarvam refuse raw `pcm`, which
   has no header to give its rate.
-- Providers differ in what they do with the fields. Deepgram and Gnani's `prisma-v3.0` find the
-  language themselves when none is sent. Deepgram, Gemini and Gnani take no free-text `prompt`: each splits it at commas and line ends into
+- Providers differ in what they do with the fields. Deepgram, Sarvam and Gnani's `prisma-v3.0` find the
+  language themselves when none is sent. Deepgram, Gemini, Gnani and Sarvam's `saaras:v4` take no free-text `prompt`: each splits it at commas and line ends into
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
   for segments, alone or together with words, Gnani refuses `verbose_json` and clips over 30
-  seconds, and OpenAI's `gpt-transcribe` refuses `verbose_json`. A model on this computer refuses `verbose_json` and a `prompt`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  seconds, Sarvam refuses words together with segments, and OpenAI's `gpt-transcribe` refuses `verbose_json`. A model on this computer refuses `verbose_json` and a `prompt`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
   [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text),
   [Gnani](providers/gnani.md#speech-to-text), [Groq](providers/groq.md#speech-to-text),
-  [OpenAI](providers/openai.md#speech-to-text) and
+  [OpenAI](providers/openai.md#speech-to-text), [Sarvam](providers/sarvam.md#speech-to-text) and
   [this computer](providers/local.md#what-a-request-may-ask) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
@@ -239,13 +239,14 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
-  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram also `flac`. A target that does not have the format
+  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram and Sarvam also `flac`. A target that does not have the format
   refuses the request with `unsupported_format` or `unsupported_capability`.
-- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2, a model on this computer 0.7 to 2.0
-  (0.85 to 1.15 on `timbre-v2.5`), Groq and Gemini none.
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2
+  (0.85 to 1.15 on `timbre-v2.5`), Sarvam 0.5 to 2.0, a model on this computer 0.7 to 2.0, Groq and Gemini none.
   A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
   nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format),
-  [Gemini](providers/gemini.md#output-format) and [Gnani](providers/gnani.md#output-format) say
+  [Gemini](providers/gemini.md#output-format), [Gnani](providers/gnani.md#output-format) and
+  [Sarvam](providers/sarvam.md#output-format) say
   which `pcm` rates each one gives.
 - OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
   the format when your code depends on it.
@@ -344,7 +345,7 @@ data: {"type":"speech.audio.done","usage":{"input_tokens":7,"output_tokens":50,"
 - **What streams.** `X-Speakmux-Streamed` says how the audio comes. `provider`: the provider sends it
   while it makes it. `pieces`: the provider gives finished audio, so a short text comes at once when it
   is ready, and a text over the target's limit comes one piece after the other. Deepgram gives `provider`
-  in every format, Gemini in both of its formats, and Gnani in all but Opus. The rest give `pieces`.
+  in every format, Gemini in both of its formats, Gnani in all but Opus, and Sarvam in all but `pcm` over 24000 Hz. The rest give `pieces`.
   [PROVIDERS.md](../PROVIDERS.md) has the state of `stream` for each.
 - **Fallback** works until the first sound. After it the answer stays with its provider, since another
   would start the text again in another voice.
@@ -639,7 +640,8 @@ For a chain it holds the voices of each target:
   empty when there is none, and while `[voices]` has `enabled = false`. Every client with a gateway
   key can read these names, so an alias name is not a place for a secret; `speakmux check-config`
   hides a name that looks like one only because its report may be shared.
-- The lists are read once, when the gateway starts. An empty list means that the provider names no
+- The lists are read once, when the gateway starts; [cloned voices](providers/gnani.md#cloned-voices) are listed
+  as they are now. An empty list means that the provider names no
   voices, or could not be asked. The gateway then does not check the voice of a request, and the
   provider decides. An alias that has no voice for such a target is still refused there, because the
   gateway never sends the name of an alias to a provider.
@@ -688,9 +690,10 @@ It is off until it is turned on twice:
 | `groq` | Under `/openai/v1`: `POST /audio/transcriptions`, `POST /audio/translations`, `POST /audio/speech`, `GET /models`, `GET /models/{id}` |
 | `openai` | The same under `/v1` |
 | `openai_compatible` | The same after the entry's `base_url`: `/passthrough/{provider}/audio/speech` |
+| `sarvam` | `POST /speech-to-text`, `POST /text-to-speech`, `POST /text-to-speech/stream` |
 
 **The request.** Send the gateway key in `Authorization`, after `Bearer` or `Token`, or where the
-provider's own library puts its key: `x-goog-api-key` or `X-API-Key-ID`. With `Authorization` there, it
+provider's own library puts its key: `x-goog-api-key`, `X-API-Key-ID` or `api-subscription-key`. With `Authorization` there, it
 alone counts. The methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD`. The body is read whole
 first, up to `max_request_bytes`. The path, the query and the body go on as you wrote them. These stay
 behind: the gateway key, wherever a header repeats it, cookies, and headers that say where the request
@@ -867,6 +870,9 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/access-keys` | Makes a key for an app, on and without pass-through: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
 | `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or says whether it may call a [provider's own API](#passthroughprovider): any of `{"name", "on", "pass_through"}`. It counts from the next request on. 404 `not_found`. |
 | `DELETE /admin/api/access-keys/{id}` | Deletes a key: 204. Its requests keep the name it had. |
+| `GET /admin/api/cloned-voices` | The [cloned voices](providers/gnani.md#cloned-voices) (`voices`), each with its `id`, `name`, `service`, the `model` that speaks with it (`null` once the service is gone from the settings) and `created_at`; and the services that can make one (`services`), each with its `name`, `model`, `min_seconds`, `max_seconds` and `formats` of a recording. Never what the service speaks with. |
+| `POST /admin/api/cloned-voices` | Makes a voice from a recording: a multipart form with `name` (1 to 60 characters, unique for the service without regard to case), `file`, `speaker_agreed`, which must be `true`, and `service`, which may be left out when only one can. 201 with the voice. Before anything is sent: 409 `speaker_not_agreed`, `name_taken`, or `too_many_voices` past 100; 400 `invalid_name`, `unsupported_format` or `clip_length`; 422 `no_cloning`. 502 `cloning_failed` says why the service made none. The usage log does not count it. |
+| `DELETE /admin/api/cloned-voices/{id}` | Deletes a voice: 204. A request that names it is refused from the next one on. 404 `not_found`. |
 | `GET /admin/api/local-models` | The speech models for this computer: the `folder`, the room left on its disk (`free_bytes`), whether this speakmux has the speech library (`built_in`), and each model with its `side`, `license` (`name`, `url`, `about`), `download_bytes`, `disk_bytes`, `memory_bytes` and `state`: `absent`, `waiting`, `downloading`, `unpacking`, `ready`, `broken` (a file is missing or was changed) or `failed`, with the reason as `problem`. `received_bytes` is how much of its download is here, also after one that broke off. |
 | `POST /admin/api/local-models/{name}/download` | Starts a download, which goes on by itself, or from where an earlier one stopped: `{"license"}`, the name of the model's licence, which its owner was shown and agreed to. 202; it does nothing when the model is there. 409 `license_not_agreed`, or `no_local_speech` in a build without the library; 404 `not_found`. |
 | `DELETE /admin/api/local-models/{name}` | Removes a model, or stops its download and deletes what came of it: 204, also when there was nothing. 500 `model_files_failed` names a file that could not be deleted. |

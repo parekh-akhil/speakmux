@@ -9,7 +9,8 @@
 //! ([`Store::create_session`], [`Store::session`]), and the usage log of
 //! speech requests ([`usage`]), what the web page knows of each key,
 //! never the key itself ([`Store::keys`]), and the access keys of apps,
-//! each by its hash ([`Store::access_keys`]). The usage counts for the
+//! each by its hash ([`Store::access_keys`]), and the voices made from a
+//! recording, without the recording ([`Store::cloned_voices`]). The usage counts for the
 //! project keep there where they stand ([`Store::telemetry`]).
 //!
 //! Every call is synchronous and may wait for the disk; an async caller
@@ -21,6 +22,7 @@
 
 mod access_keys;
 pub mod bills;
+mod cloned_voices;
 mod keys;
 mod migrations;
 mod open;
@@ -37,6 +39,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 pub use access_keys::{
     ACCESS_KEY_HASH_BYTES, AccessKey, KeyChange, KeyHash, MAX_ACCESS_KEYS, NewAccessKey,
 };
+pub use cloned_voices::{ClonedVoice, MAX_CLONED_VOICES, NewClonedVoice, VoiceChange};
 pub use keys::{KeyModels, KeyNote, ModelNote, Test};
 pub use sessions::{SESSION_HASH_BYTES, Session, SessionLimits};
 pub use telemetry::{Counts, NextReport, SentReport, TelemetryNote};

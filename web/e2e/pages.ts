@@ -8,6 +8,7 @@ export const PAGES = [
   '/usage',
   '/services',
   '/routes',
+  '/voices',
   '/access-keys',
   '/health-check',
 ];

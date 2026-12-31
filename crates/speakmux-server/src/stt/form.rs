@@ -11,7 +11,8 @@ use speakmux_core::speech::{AudioFormat, AudioInput, LengthOnly, SttDetail};
 use crate::error::{ApiError, Code};
 use crate::model::MODEL;
 
-const FILE: &str = "file";
+/// The part that holds a recording.
+pub(crate) const FILE: &str = "file";
 const LANGUAGE: &str = "language";
 const PROMPT: &str = "prompt";
 const RESPONSE_FORMAT: &str = "response_format";
@@ -113,7 +114,7 @@ struct Parts {
 }
 
 /// The `file` part.
-struct File {
+pub(crate) struct File {
     name: Option<String>,
     content_type: Option<String>,
     bytes: Bytes,
@@ -135,9 +136,19 @@ pub(super) async fn read(
     multipart: Result<Multipart, MultipartRejection>,
     streaming: bool,
 ) -> Result<Upload, ApiError> {
-    let multipart = multipart.map_err(|_| ApiError::new(Code::InvalidRequest, NOT_MULTIPART))?;
-    let parts = parts(multipart).await?;
+    let parts = parts(self::multipart(multipart)?).await?;
     checked(parts, streaming)
+}
+
+/// The form of a request.
+///
+/// # Errors
+///
+/// Returns `invalid_request` for a body that is not a multipart form.
+pub(crate) fn multipart(
+    multipart: Result<Multipart, MultipartRejection>,
+) -> Result<Multipart, ApiError> {
+    multipart.map_err(|_| ApiError::new(Code::InvalidRequest, NOT_MULTIPART))
 }
 
 /// Every part of the form the endpoint reads. Any other part is skipped.
@@ -168,7 +179,7 @@ async fn parts(mut multipart: Multipart) -> Result<Parts, ApiError> {
 
 /// The `file` part; `seen` says whether the form had one already, which
 /// makes this one refused.
-async fn file(field: Field<'_>, seen: bool) -> Result<File, ApiError> {
+pub(crate) async fn file(field: Field<'_>, seen: bool) -> Result<File, ApiError> {
     if seen {
         return Err(ApiError::new(Code::InvalidRequest, TWO_FILES).with_param(FILE));
     }
@@ -183,7 +194,7 @@ async fn file(field: Field<'_>, seen: bool) -> Result<File, ApiError> {
 }
 
 /// A text field that may be written once, into `slot`.
-async fn once(
+pub(crate) async fn once(
     slot: &mut Option<String>,
     field: Field<'_>,
     name: &'static str,
@@ -204,7 +215,7 @@ async fn text(field: Field<'_>, name: &'static str) -> Result<String, ApiError> 
 
 /// The error of a form that could not be read: `input_too_large` when the
 /// body went over `max_request_bytes`, `invalid_request` otherwise.
-fn unreadable(error: MultipartError) -> ApiError {
+pub(crate) fn unreadable(error: MultipartError) -> ApiError {
     if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
         ApiError::new(Code::InputTooLarge, TOO_LARGE)
     } else {
@@ -215,10 +226,7 @@ fn unreadable(error: MultipartError) -> ApiError {
 /// The upload of `parts`, checked in the order of the fields.
 fn checked(parts: Parts, streaming: bool) -> Result<Upload, ApiError> {
     let invalid = |message, param| ApiError::new(Code::InvalidRequest, message).with_param(param);
-    let file = parts.file.ok_or_else(|| invalid(NO_FILE, FILE))?;
-    if file.bytes.is_empty() {
-        return Err(invalid(EMPTY_FILE, FILE));
-    }
+    let file = present(parts.file)?;
     let model = parts.model.ok_or_else(|| invalid(NO_MODEL, MODEL))?;
     let format = match parts.response_format.as_deref() {
         None | Some("json") => ResponseFormat::Json,
@@ -250,21 +258,41 @@ fn checked(parts: Parts, streaming: bool) -> Result<Upload, ApiError> {
     if stream && format == ResponseFormat::VerboseJson {
         return Err(invalid(STREAM_FORMAT, STREAM));
     }
-    let audio = AudioInput {
-        format: audio_format(&file).ok_or_else(|| {
-            ApiError::new(Code::UnsupportedFormat, UNKNOWN_FORMAT).with_param(FILE)
-        })?,
-        bytes: file.bytes,
-    };
     Ok(Upload {
         model,
-        audio,
+        audio: audio(Some(file))?,
         language: parts.language.filter(|language| !language.is_empty()),
         prompt: parts.prompt.filter(|prompt| !prompt.is_empty()),
         format,
         segments,
         words,
         stream,
+    })
+}
+
+/// The `file` part, which must be there and not empty.
+fn present(file: Option<File>) -> Result<File, ApiError> {
+    let invalid = |message| ApiError::new(Code::InvalidRequest, message).with_param(FILE);
+    let file = file.ok_or_else(|| invalid(NO_FILE))?;
+    if file.bytes.is_empty() {
+        return Err(invalid(EMPTY_FILE));
+    }
+    Ok(file)
+}
+
+/// The recording of the `file` part.
+///
+/// # Errors
+///
+/// Returns `invalid_request` without the part or with an empty one, and
+/// `unsupported_format` when the audio format cannot be told.
+pub(crate) fn audio(file: Option<File>) -> Result<AudioInput, ApiError> {
+    let file = present(file)?;
+    let format = audio_format(&file)
+        .ok_or_else(|| ApiError::new(Code::UnsupportedFormat, UNKNOWN_FORMAT).with_param(FILE))?;
+    Ok(AudioInput {
+        bytes: file.bytes,
+        format,
     })
 }
 

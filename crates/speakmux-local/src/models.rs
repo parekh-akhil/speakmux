@@ -85,6 +85,13 @@ const APACHE_OMNILINGUAL: License = License {
     about: "You may use it for anything, also to earn money.",
 };
 
+const CC_BY_PARAKEET: License = License {
+    name: "CC-BY-4.0",
+    url: "https://creativecommons.org/licenses/by/4.0/legalcode",
+    about: "You may use it for anything, also to earn money. Whoever passes the model on must name \
+            NVIDIA as its maker.",
+};
+
 const OPEN_RAIL_SUPERTONIC: License = License {
     name: "OpenRAIL-M",
     url: "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE",
@@ -152,6 +159,52 @@ pub const MODELS: &[Model] = &[
                 packed: "sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05/LICENSE",
                 name: "LICENSE",
                 bytes: 581,
+            },
+        ],
+    },
+    Model {
+        name: "parakeet-v3",
+        title: "Parakeet TDT 0.6B v3 by NVIDIA",
+        side: Side::Stt,
+        about: "Quick, with punctuation, in 25 languages of Europe. English was tried here and is \
+                good. No Hindi, Gujarati or other language of India: it writes nonsense for them.",
+        memory_bytes: Some(900_000_000),
+        license: CC_BY_PARAKEET,
+        archive: "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+        archive_bytes: 488_140_948,
+        sha256: "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d",
+        files: &[
+            ModelFile {
+                packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/encoder.int8.onnx",
+                name: "encoder.onnx",
+                bytes: 42_455_691,
+            },
+            // The encoder names this file itself, so it keeps its name.
+            ModelFile {
+                packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/encoder.int8.weights",
+                name: "encoder.int8.weights",
+                bytes: 610_897_920,
+            },
+            ModelFile {
+                packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/decoder.int8.onnx",
+                name: "decoder.onnx",
+                bytes: 11_845_274,
+            },
+            ModelFile {
+                packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/joiner.int8.onnx",
+                name: "joiner.onnx",
+                bytes: 6_355_277,
+            },
+            ModelFile {
+                packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tokens.txt",
+                name: "tokens.txt",
+                bytes: 93_939,
+            },
+            // Names the makers, which the licence asks of whoever passes it on.
+            ModelFile {
+                packed: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/README.md",
+                name: "README.md",
+                bytes: 7_693,
             },
         ],
     },

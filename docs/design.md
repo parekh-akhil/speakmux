@@ -41,14 +41,15 @@ Goals for v1:
 
 Non-goals for v1 (planned later):
 
+- Voice cloning, which came after v1: [decision record 0020](adr/0020-cloned-voices.md).
 - Models that take speech and answer with speech, and text sent in pieces to be spoken. Voice agents made of the
-  three steps came after v0.1 ([decision record 0020](adr/0020-voice-agents.md)).
+  three steps came after v0.1 ([decision record 0021](adr/0021-voice-agents.md)).
 - OAuth or subscription logins (Codex, Grok Build).
 - Azure, Google Cloud and AWS adapters (service-account OAuth and SigV4), Smallest, Krutrim,
   Speechmatics, Gladia, Cartesia, Edge TTS and other unofficial routes.
 - A TTS reply cache and background re-voicing (present in the owner's earlier private speech
   service; port after v1).
-- Voice cloning, diarization, translation, batch jobs for long files.
+- Diarization, translation, batch jobs for long files.
 - Multi-user accounts, teams, billing.
 - Being a drop-in replacement for the owner's earlier private speech service; the owner's own
   applications move over after v1.
@@ -146,7 +147,7 @@ built. [api.md](api.md) describes them as they are, and
 - `GET /v1/realtime?intent=transcription`: a WebSocket for live transcription, with the messages of
   OpenAI's Realtime API ([decision record 0014](adr/0014-live-transcription.md)).
 - `GET /v1/realtime?model=<agent>`: a WebSocket for a conversation with a voice agent
-  ([decision record 0020](adr/0020-voice-agents.md)).
+  ([decision record 0021](adr/0021-voice-agents.md)).
 - `GET /v1/models`: every usable `provider/model` and every chain; `GET /v1/models/{model}`: one of
   them.
 - `GET /v1/audio/voices?model=...`: voices for a TTS model.
@@ -296,9 +297,9 @@ Confidence is therefore an optional field of the STT result, never compared acro
 
 ### 5.6 Local engines
 
-sherpa-onnx, statically linked, exact version pinned. Models: Whisper (base and large-v3-turbo) and
+sherpa-onnx, statically linked, exact version pinned. Models: Whisper (base and large-v3-turbo),
 Meta's Omnilingual (300M and 1B, for the many languages Whisper writes badly or not at all, Gujarati among them)
-for STT; Supertonic 3 (English, Hindi and 29 other languages) for TTS. Kokoro was planned and
+and NVIDIA's Parakeet v3 (quick, 25 languages of Europe) for STT; Supertonic 3 (English, Hindi and 29 other languages) for TTS. Kokoro was planned and
 left out: it skips words it does not know, such as Indian names. A download manager fetches a model
 when its owner asks, never during a request, into a models directory, verifies its checksum, and
 shows its licence first. Local Gujarati TTS is `unsupported` in v1 (the available weights are
@@ -565,6 +566,7 @@ The implementation plan should be written per milestone; each ends with CI green
    Stage 6c: OpenAI, speech to text with `gpt-transcribe` (built; its live tests passed on
    2026-12-24, and the suite replays their answers), and what OpenAI billed by day (built).
    [Plan](plans/2026-12-21-m6c-openai.md).
+   Sarvam, speech to text and text to speech (built; its live tests have not run).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
    Deepgram, Gemini and Gnani, are built. Part 3, streamed speech on the page, part 4, live transcription with Deepgram,
@@ -585,7 +587,7 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-24-m8-proxies-and-pass-through.md),
    [decision record 0017](adr/0017-proxies-and-pass-through.md).
 9. Release packaging, user documentation, first public release: 0.1.0, with the adapters built so far
-   and the local engines. [release.md](contributing/release.md) says how a release is made. The eight cloud
+   and the local engines. [release.md](contributing/release.md) says how a release is made. The cloud
    adapters left of milestone 6 follow in later releases, as section 7 allows.
 10. Monitoring for the owner, and usage counts for the project that are sent only by who turns them on, in six
    parts. Parts 1 to 3, the monitoring, part 4, the counts in the gateway, and part 5, the receiver in
