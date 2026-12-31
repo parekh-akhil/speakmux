@@ -41,13 +41,14 @@ Goals for v1:
 
 Non-goals for v1 (planned later):
 
+- Voice cloning, which came after v1: [decision record 0020](adr/0020-cloned-voices.md).
 - Realtime voice (speech in, speech out) and text sent in pieces to be spoken.
 - OAuth or subscription logins (Codex, Grok Build).
 - Azure, Google Cloud and AWS adapters (service-account OAuth and SigV4), Smallest, Krutrim,
   Speechmatics, Gladia, Cartesia, Edge TTS and other unofficial routes.
 - A TTS reply cache and background re-voicing (present in the owner's earlier private speech
   service; port after v1).
-- Voice cloning, diarization, translation, batch jobs for long files.
+- Diarization, translation, batch jobs for long files.
 - Multi-user accounts, teams, billing.
 - Being a drop-in replacement for the owner's earlier private speech service; the owner's own
   applications move over after v1.

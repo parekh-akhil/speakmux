@@ -370,6 +370,47 @@ export function testKey(key: KeyToTest): Promise<KeyTested> {
   return unwrap(client.POST('/admin/api/keys/test', { body: key }));
 }
 
+export type ClonedVoice = Schemas['ClonedVoiceItem'];
+export type CloningService = Schemas['CloningService'];
+
+/** The voices made from a recording, and the services that can make one. */
+export const clonedVoicesQuery = queryOptions({
+  queryKey: ['admin', 'cloned-voices'],
+  queryFn: ({ signal }) => unwrap(client.GET('/admin/api/cloned-voices', { signal })),
+  staleTime: 10_000,
+});
+
+/**
+ * Makes a voice from the recording `file`, of someone who agreed to it: call
+ * it only after the page asked. The gateway sends the recording to `service`
+ * and does not keep it.
+ */
+export function cloneVoice(voice: {
+  name: string;
+  service: string;
+  file: Blob;
+  fileName: string;
+}): Promise<ClonedVoice> {
+  const { name, service, file, fileName } = voice;
+  const form = new FormData();
+  form.append('name', name);
+  form.append('service', service);
+  form.append('speaker_agreed', 'true');
+  form.append('file', file, fileName);
+  return unwrap(
+    client.POST('/admin/api/cloned-voices', {
+      // The types know a file as text only, so the form is written here.
+      body: { name, service, speaker_agreed: true, file: '' },
+      bodySerializer: () => form,
+    }),
+  );
+}
+
+/** Deletes a voice made from a recording. */
+export async function deleteClonedVoice(id: number): Promise<void> {
+  await unwrapEmpty(client.DELETE('/admin/api/cloned-voices/{id}', { params: { path: { id } } }));
+}
+
 export type AccessKeyItem = Schemas['AccessKeyItem'];
 export type AccessKeyList = Schemas['AccessKeyList'];
 export type MadeKey = Schemas['MadeKey'];

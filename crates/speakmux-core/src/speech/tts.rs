@@ -1,12 +1,21 @@
 use std::fmt;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
 
-use super::{AudioFormat, BilledCost, KeyCheck, LengthOnly, ProviderError, SpeechStream, Tokens};
+use super::{
+    AudioFormat, AudioInput, BilledCost, ErrorKind, KeyCheck, LengthOnly, ProviderError, Refusal,
+    SpeechStream, Tokens,
+};
+
+/// The longest voice, in bytes, that `Debug` output repeats. A name is
+/// shorter; what is longer is a cloned voice itself, which is personal data.
+const LONGEST_NAME: usize = 256;
 
 /// A request to synthesize speech. Its `Debug` output gives the lengths of
-/// the text and of the instructions, not what they say.
+/// the text and of the instructions, not what they say, and only the length
+/// of a voice too long to be a name.
 #[derive(Clone, PartialEq)]
 pub struct TtsRequest {
     /// The provider's own model identifier.
@@ -33,10 +42,16 @@ pub struct TtsRequest {
 impl fmt::Debug for TtsRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let instructions = self.instructions.as_deref().map(LengthOnly);
+        let length = LengthOnly(&self.voice);
+        let voice: &dyn fmt::Debug = if self.voice.len() > LONGEST_NAME {
+            &length
+        } else {
+            &self.voice
+        };
         f.debug_struct("TtsRequest")
             .field("model", &self.model)
             .field("input", &LengthOnly(&self.input))
-            .field("voice", &self.voice)
+            .field("voice", voice)
             .field("language", &self.language)
             .field("format", &self.format)
             .field("speed", &self.speed)
@@ -113,6 +128,19 @@ pub struct Voice {
     pub languages: Vec<String>,
 }
 
+/// How a provider makes a voice from a recording of someone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cloning {
+    /// The model that speaks with the voices it makes, and with no other.
+    pub model: &'static str,
+    /// The shortest recording it takes.
+    pub shortest: Duration,
+    /// The longest recording it takes.
+    pub longest: Duration,
+    /// The formats of a recording it takes.
+    pub formats: &'static [AudioFormat],
+}
+
 /// A text-to-speech adapter.
 #[async_trait]
 pub trait TtsProvider: Send + Sync {
@@ -175,5 +203,30 @@ pub trait TtsProvider: Send + Sync {
     async fn billed_cost(&self, request: &str) -> Option<Result<BilledCost, ProviderError>> {
         let _ = request;
         None
+    }
+
+    /// How the provider makes a voice from a recording; `None` when it
+    /// cannot, or its adapter does not.
+    fn cloning(&self) -> Option<Cloning> {
+        None
+    }
+
+    /// Makes a voice from `sample`, a recording of one person speaking, and
+    /// gives what [`TtsRequest::voice`] must hold for the model of
+    /// [`cloning`](Self::cloning) to speak with it. That is personal data:
+    /// whoever has it can speak with the person's voice.
+    ///
+    /// The caller makes sure that the person agreed.
+    ///
+    /// # Errors
+    ///
+    /// The [`ProviderError`] of the call, and a refusal of kind
+    /// `UnsupportedCapability` from a provider that makes no voices.
+    async fn clone_voice(&self, sample: AudioInput) -> Result<String, ProviderError> {
+        let _ = sample;
+        Err(ProviderError::refused(
+            ErrorKind::UnsupportedCapability,
+            Refusal::Other("this provider makes no voice from a recording"),
+        ))
     }
 }

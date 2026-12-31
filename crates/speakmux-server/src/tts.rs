@@ -235,11 +235,12 @@ fn sent_and_ignored(ignored: &[TtsField], source: Option<Source>) -> Vec<TtsFiel
 /// Whether the request ended because the gateway refused its voice.
 fn unknown_voice(error: &ChainError) -> bool {
     match error {
-        ChainError::Stopped { error, .. } | ChainError::Refused { error, .. } => {
-            error.refusal() == Some(Refusal::UnknownVoice)
-        }
-        ChainError::AllFailed { .. }
-        | ChainError::Exhausted { .. }
+        // The adapter itself refuses the name of a cloned voice that is not
+        // there, which ends the chain as a failed call does.
+        ChainError::Stopped { error, .. }
+        | ChainError::Refused { error, .. }
+        | ChainError::AllFailed { error, .. } => error.refusal() == Some(Refusal::UnknownVoice),
+        ChainError::Exhausted { .. }
         | ChainError::Deadline { .. }
         | ChainError::WrongKind { .. } => false,
     }

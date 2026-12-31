@@ -55,6 +55,7 @@
 - gnani · stt · prisma-v2.5
 - gnani · tts · timbre-v3.0
 - gnani · tts · timbre-v2.5
+- gnani · tts · vachana-vc-v1 (untested)
 - groq · stt · whisper-large-v3
 - groq · stt · whisper-large-v3-turbo
 - groq · tts · canopylabs/orpheus-v1-english

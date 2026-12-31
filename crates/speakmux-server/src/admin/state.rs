@@ -7,10 +7,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use speakmux_core::config::Listen;
+use speakmux_providers::cloned::ClonedVoices;
 use speakmux_store::{SESSION_HASH_BYTES, SessionLimits, Store, StoreError};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
+use super::cloned_voices;
 use super::command::Commands;
 use super::hashing::Hashing;
 use super::local_models::LocalModels;
@@ -38,6 +40,7 @@ pub struct Admin(Arc<Shared>);
 struct Shared {
     store: Arc<Store>,
     access_keys: AccessKeys,
+    cloned_voices: ClonedVoices,
     local_models: LocalModels,
     allow_remote: bool,
     config_path: Option<PathBuf>,
@@ -85,7 +88,7 @@ impl Admin {
     /// # Errors
     ///
     /// Returns [`StoreError::Sqlite`] when the store cannot say whether a
-    /// password is set or which access keys are on, and [`StoreError::Open`] when the system gives no
+    /// password is set, which access keys are on or which cloned voices there are, and [`StoreError::Open`] when the system gives no
     /// random bytes for a setup code.
     pub fn open(
         store: Store,
@@ -119,9 +122,11 @@ impl Admin {
         let setup = setup_code.as_deref().map(Setup::of);
         let store = Arc::new(store);
         let access_keys = AccessKeys::load(Arc::clone(&store))?;
+        let cloned_voices = cloned_voices::load(&store)?;
         let admin = Self(Arc::new(Shared {
             store,
             access_keys,
+            cloned_voices,
             local_models,
             allow_remote,
             config_path,
@@ -184,6 +189,11 @@ impl Admin {
     /// The access keys of apps.
     pub(crate) fn access_keys(&self) -> &AccessKeys {
         &self.0.access_keys
+    }
+
+    /// The voices made from a recording.
+    pub(crate) fn cloned_voices(&self) -> &ClonedVoices {
+        &self.0.cloned_voices
     }
 
     /// The speech models of this computer.

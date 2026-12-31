@@ -64,7 +64,7 @@ pub enum AdminError {
     NoBackup,
     /// The configuration files could not be read or written.
     Files,
-    /// The name of an access key is empty, too long or has a control
+    /// The name of an access key or a cloned voice is empty, too long or has a control
     /// character.
     KeyName,
     /// Another access key has the name, without regard to case.
@@ -73,6 +73,26 @@ pub enum AdminError {
     TooManyKeys,
     /// No access key has the number.
     NoSuchKey,
+    /// Another cloned voice of the service has the name, without regard to
+    /// case.
+    VoiceNameTaken,
+    /// The store keeps as many cloned voices as it may.
+    TooManyVoices,
+    /// No cloned voice has the number.
+    NoSuchVoice,
+    /// The request does not say that the speaker agreed to the voice.
+    SpeakerNotAgreed,
+    /// No service that the request could mean makes a voice from a
+    /// recording; the message says more.
+    NoCloning(&'static str),
+    /// The service does not take a recording in this format; the message
+    /// says which it takes.
+    ClipFormat(String),
+    /// The recording is too short or too long for the service; the message
+    /// says what it takes.
+    ClipLength(String),
+    /// The service made no voice; the message says why.
+    CloningFailed(String),
     /// speakmux offers no speech model with the name.
     NoSuchModel,
     /// The licence that was agreed to is not the one of the model.
@@ -238,6 +258,50 @@ impl AdminError {
                 "not_found",
                 "no access key has this number",
             ),
+            Self::VoiceNameTaken => (
+                S::CONFLICT,
+                INVALID,
+                "name_taken",
+                "another cloned voice of this service has this name; choose another",
+            ),
+            Self::TooManyVoices => (
+                S::CONFLICT,
+                INVALID,
+                "too_many_voices",
+                "there are 100 cloned voices already; delete one that is not used first",
+            ),
+            Self::NoSuchVoice => (
+                S::NOT_FOUND,
+                INVALID,
+                "not_found",
+                "no cloned voice has this number",
+            ),
+            Self::SpeakerNotAgreed => (
+                S::CONFLICT,
+                INVALID,
+                "speaker_not_agreed",
+                "a voice is made only when the person in the recording agreed to it: send \
+                 `speaker_agreed` as `true`",
+            ),
+            Self::NoCloning(message) => (S::UNPROCESSABLE_ENTITY, INVALID, "no_cloning", message),
+            Self::ClipFormat(_) => (
+                S::BAD_REQUEST,
+                INVALID,
+                "unsupported_format",
+                "the service does not take a recording in this format",
+            ),
+            Self::ClipLength(_) => (
+                S::BAD_REQUEST,
+                INVALID,
+                "clip_length",
+                "the recording is too short or too long for the service",
+            ),
+            Self::CloningFailed(_) => (
+                S::BAD_GATEWAY,
+                "api_error",
+                "cloning_failed",
+                "the service made no voice from the recording",
+            ),
             Self::NoSuchModel => (
                 S::NOT_FOUND,
                 INVALID,
@@ -294,12 +358,19 @@ impl IntoResponse for AdminError {
             Self::WeakPassword(_) | Self::WrongPassword => Some("password"),
             Self::SetupCodeInvalid => Some("code"),
             Self::InvalidQuery(param) => Some(param),
-            Self::KeyName | Self::KeyNameTaken => Some("name"),
+            Self::KeyName | Self::KeyNameTaken | Self::VoiceNameTaken => Some("name"),
+            Self::SpeakerNotAgreed => Some("speaker_agreed"),
+            Self::NoCloning(_) => Some("service"),
+            Self::ClipFormat(_) | Self::ClipLength(_) => Some("file"),
             Self::LicenseNotAgreed => Some("license"),
             _ => None,
         };
         let message = match &self {
-            Self::InvalidChange(message) | Self::ModelFiles(message) => message.as_str(),
+            Self::InvalidChange(message)
+            | Self::ModelFiles(message)
+            | Self::ClipFormat(message)
+            | Self::ClipLength(message)
+            | Self::CloningFailed(message) => message.as_str(),
             Self::ConfigProblems(problems) => problems.first().map_or(message, String::as_str),
             _ => message,
         };

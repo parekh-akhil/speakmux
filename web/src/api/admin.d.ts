@@ -78,6 +78,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/cloned-voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The voices made from a recording, and the services that can make one. */
+        get: operations["cloned_voices"];
+        put?: never;
+        /**
+         * Makes a voice from a recording. The recording goes to the service, which
+         *     may charge for it, and is not kept.
+         */
+        post: operations["clone_voice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/cloned-voices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deletes a voice: a request that names it is refused from the next one on,
+         *     and what the service gave for it is gone from this computer.
+         */
+        delete: operations["delete_cloned_voice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/config": {
         parameters: {
             query?: never;
@@ -1056,6 +1097,57 @@ export interface components {
             done: boolean;
             /** @description Which step: `add_service`, `add_route` or `protect_gateway`. */
             id: string;
+        };
+        /** @description A voice made from a recording. What the provider speaks with is not shown. */
+        ClonedVoiceItem: {
+            /**
+             * Format: int64
+             * @description When it was made, in seconds since 1970.
+             */
+            created_at: number;
+            /**
+             * Format: int64
+             * @description Its number.
+             */
+            id: number;
+            /**
+             * @description The model that speaks with it, as a request names it. `null` when the
+             *     service is not in the settings any more.
+             */
+            model?: string | null;
+            /** @description Its name: what a request names as its `voice`. */
+            name: string;
+            /** @description The service that made it, and the only one that speaks with it. */
+            service: string;
+        };
+        /** @description The voices made from a recording, and who can make one. */
+        ClonedVoiceList: {
+            /**
+             * @description The services of the settings that make a voice from a recording. Empty
+             *     when none of them does.
+             */
+            services: components["schemas"]["CloningService"][];
+            /** @description The voices, the earliest made first. */
+            voices: components["schemas"]["ClonedVoiceItem"][];
+        };
+        /** @description A service that makes a voice from a recording. */
+        CloningService: {
+            /** @description The formats of a recording it takes, by their file extension. */
+            formats: string[];
+            /**
+             * Format: int64
+             * @description The longest recording it takes, in seconds.
+             */
+            max_seconds: number;
+            /**
+             * Format: int64
+             * @description The shortest recording it takes, in seconds.
+             */
+            min_seconds: number;
+            /** @description The model that speaks with its voices, as a request names it. */
+            model: string;
+            /** @description Its name in the settings. */
+            name: string;
         };
         /** @description The configuration file as the page may change it. */
         ConfigState: {
@@ -2052,6 +2144,26 @@ export interface components {
             /** @description `[language]`. */
             language: components["schemas"]["LanguageSettings"];
         };
+        /** @description The form that makes a voice. */
+        VoiceToMake: {
+            /**
+             * Format: binary
+             * @description The recording: one person speaking.
+             */
+            file: string;
+            /**
+             * @description The name of the voice: 1 to 60 characters, unique for the service
+             *     without regard to case.
+             */
+            name: string;
+            /** @description The service that makes it. May be left out when only one can. */
+            service?: string | null;
+            /**
+             * @description `true`: the person in the recording agreed to this. Without it nothing
+             *     is sent to the service.
+             */
+            speaker_agreed: boolean;
+        };
         /** @description A report that waits to be sent. */
         WaitingReport: {
             /**
@@ -2288,6 +2400,106 @@ export interface operations {
                 };
             };
             /** @description The usage log keeps no request with this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cloned_voices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The voices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClonedVoiceList"];
+                };
+            };
+        };
+    };
+    clone_voice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["VoiceToMake"];
+            };
+        };
+        responses: {
+            /** @description The voice, which requests may name from now on */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClonedVoiceItem"];
+                };
+            };
+            /** @description The form cannot be read (`invalid_request`), the name is empty, too long or has a control character (`invalid_name`), or the service does not take the recording: its format (`unsupported_format`) or its length (`clip_length`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `speaker_agreed` is not `true` (`speaker_not_agreed`), another voice of the service has the name (`name_taken`), or there are 100 voices (`too_many_voices`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The service makes no voice from a recording, or none does (`no_cloning`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The service made no voice; the message says why (`cloning_failed`) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_cloned_voice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The number of the voice */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No voice has this number (`not_found`) */
             404: {
                 headers: {
                     [name: string]: unknown;

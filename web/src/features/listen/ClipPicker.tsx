@@ -29,7 +29,17 @@ export interface Clip {
 const MAX_BYTES = 25 * 1024 * 1024;
 const ACCEPTED = ['audio/*', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.opus', '.webm', '.mp4'];
 
-export function ClipPicker({ onClip }: { onClip: (clip: Clip) => void }) {
+export function ClipPicker({
+  onClip,
+  forVoice = false,
+}: {
+  onClip: (clip: Clip) => void;
+  /**
+   * Whether a voice is made from the clip: then there are no samples, whose
+   * speakers agreed to nothing of the kind, and the page says which files fit.
+   */
+  forVoice?: boolean;
+}) {
   const { t, i18n } = useLingui();
   const [recording, setRecording] = useState<Recording | null>(null);
   const [asking, setAsking] = useState(false);
@@ -173,17 +183,21 @@ export function ClipPicker({ onClip }: { onClip: (clip: Clip) => void }) {
               <Trans>Choose a file</Trans>
             </Button>
           </FileTrigger>
-          <span className="text-sm text-text-2">
-            <Trans>WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB.</Trans>
-          </span>
+          {forVoice ? null : (
+            <span className="text-sm text-text-2">
+              <Trans>WAV, MP3, M4A, FLAC, OGG or WEBM, up to 25 MB.</Trans>
+            </span>
+          )}
         </DropZone>
-        <Select
-          label={t`Or use a sample clip`}
-          placeholder={t`Pick a sample`}
-          value={null}
-          onChange={(id) => void takeSample(id)}
-          options={SAMPLE_CLIPS.map((clip) => ({ id: clip.id, label: i18n._(clip.label) }))}
-        />
+        {forVoice ? null : (
+          <Select
+            label={t`Or use a sample clip`}
+            placeholder={t`Pick a sample`}
+            value={null}
+            onChange={(id) => void takeSample(id)}
+            options={SAMPLE_CLIPS.map((clip) => ({ id: clip.id, label: i18n._(clip.label) }))}
+          />
+        )}
       </div>
       {problem !== null ? (
         <div className="desktop:col-span-2">

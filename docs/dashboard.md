@@ -154,6 +154,18 @@ the page read it, the page says so and changes nothing; **Reload from file** rea
 
 ![Routes](../web/e2e/__screenshots__/visual.spec.ts/routes-desktop-light.png)
 
+## Cloned voices
+
+A cloned voice is made from a recording of someone, and speaks any text in their voice. The page needs a service
+that makes them, which today is [Gnani](providers/gnani.md#cloned-voices). Press **Clone a voice**, record with the
+microphone or add a file, give the voice a name, and say that the person in the recording agreed: without that
+nothing is sent. The page says when a recording has the wrong length before it is sent.
+
+The voice is then in the list of its model on Speak, and apps name it as their `voice`. The gateway does not keep
+the recording. It keeps what the service made of it, in `speakmux.db`, and **Delete** removes that.
+
+![Cloned voices](../web/e2e/__screenshots__/visual.spec.ts/voices-desktop-light.png)
+
 ## Access keys
 
 An access key lets one app use the gateway. Make one for each app and give it the app's name, so

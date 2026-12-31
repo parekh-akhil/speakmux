@@ -578,7 +578,8 @@ For a chain it holds the voices of each target:
   empty when there is none, and while `[voices]` has `enabled = false`. Every client with a gateway
   key can read these names, so an alias name is not a place for a secret; `speakmux check-config`
   hides a name that looks like one only because its report may be shared.
-- The lists are read once, when the gateway starts. An empty list means that the provider names no
+- The lists are read once, when the gateway starts; [cloned voices](providers/gnani.md#cloned-voices) are listed
+  as they are now. An empty list means that the provider names no
   voices, or could not be asked. The gateway then does not check the voice of a request, and the
   provider decides. An alias that has no voice for such a target is still refused there, because the
   gateway never sends the name of an alias to a provider.
@@ -807,6 +808,9 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/access-keys` | Makes a key for an app, on and without pass-through: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
 | `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or says whether it may call a [provider's own API](#passthroughprovider): any of `{"name", "on", "pass_through"}`. It counts from the next request on. 404 `not_found`. |
 | `DELETE /admin/api/access-keys/{id}` | Deletes a key: 204. Its requests keep the name it had. |
+| `GET /admin/api/cloned-voices` | The [cloned voices](providers/gnani.md#cloned-voices) (`voices`), each with its `id`, `name`, `service`, the `model` that speaks with it (`null` once the service is gone from the settings) and `created_at`; and the services that can make one (`services`), each with its `name`, `model`, `min_seconds`, `max_seconds` and `formats` of a recording. Never what the service speaks with. |
+| `POST /admin/api/cloned-voices` | Makes a voice from a recording: a multipart form with `name` (1 to 60 characters, unique for the service without regard to case), `file`, `speaker_agreed`, which must be `true`, and `service`, which may be left out when only one can. 201 with the voice. Before anything is sent: 409 `speaker_not_agreed`, `name_taken`, or `too_many_voices` past 100; 400 `invalid_name`, `unsupported_format` or `clip_length`; 422 `no_cloning`. 502 `cloning_failed` says why the service made none. The usage log does not count it. |
+| `DELETE /admin/api/cloned-voices/{id}` | Deletes a voice: 204. A request that names it is refused from the next one on. 404 `not_found`. |
 | `GET /admin/api/local-models` | The speech models for this computer: the `folder`, the room left on its disk (`free_bytes`), whether this speakmux has the speech library (`built_in`), and each model with its `side`, `license` (`name`, `url`, `about`), `download_bytes`, `disk_bytes`, `memory_bytes` and `state`: `absent`, `waiting`, `downloading`, `unpacking`, `ready`, `broken` (a file is missing or was changed) or `failed`, with the reason as `problem`. `received_bytes` is how much of its download is here, also after one that broke off. |
 | `POST /admin/api/local-models/{name}/download` | Starts a download, which goes on by itself, or from where an earlier one stopped: `{"license"}`, the name of the model's licence, which its owner was shown and agreed to. 202; it does nothing when the model is there. 409 `license_not_agreed`, or `no_local_speech` in a build without the library; 404 `not_found`. |
 | `DELETE /admin/api/local-models/{name}` | Removes a model, or stops its download and deletes what came of it: 204, also when there was nothing. 500 `model_files_failed` names a file that could not be deleted. |

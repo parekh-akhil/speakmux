@@ -18,9 +18,13 @@ new second number may change settings or the API, and this file says how.
 - **Usage counts for the project**, off unless you turn them on. `speakmux telemetry show` prints everything a weekly
   report would say, and `docs/telemetry.md` explains each field. This version has no address to send to, so it
   sends nothing and does not ask.
-- `speakmux.db` gets a table for them at the first start, after which an older version refuses the file.
 - **Sarvam**, with your own key: speech to text with Saaras in 23 Indian languages, and speech with Bulbul in eleven,
   streamed too. It is built from Sarvam's documentation and has not been tried with Sarvam itself yet.
+- **Cloned voices.** Record someone who agreed to it for 5 to 30 seconds, and speak in their voice: on the new page
+  Cloned voices, with `speakmux voice clone`, and in any app by the name you give the voice. Gnani makes the voices
+  with its model `vachana-vc-v1`. The recording is not kept, and a voice can be deleted. It was tested with
+  answers written from Gnani's documentation, not yet with Gnani itself.
+- `speakmux.db` gets tables for the usage counts and the cloned voices at the first start, after which an older version refuses the file.
 
 ### Fixed
 

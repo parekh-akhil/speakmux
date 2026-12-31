@@ -8,11 +8,13 @@
 //! has code of its own. [`local`] has no vendor: it is the models on this
 //! computer. What every HTTP adapter shares lives in file modules
 //! beside them. What an app may call of a provider's own API is in
-//! [`pass_through`]. The [`registry`] builds a provider from the `kind` of a
+//! [`pass_through`]. Voices made from a recording are spoken with by name
+//! through [`cloned`]. The [`registry`] builds a provider from the `kind` of a
 //! configuration entry, and [`check`] says what is wrong with a configuration
 //! file.
 
 pub mod check;
+pub mod cloned;
 pub mod deepgram;
 pub mod gemini;
 pub mod gnani;
