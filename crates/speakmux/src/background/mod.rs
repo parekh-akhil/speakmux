@@ -13,6 +13,7 @@ mod windows;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::time::Duration;
 
 use speakmux_core::config::{folder_of, version};
 
@@ -187,6 +188,23 @@ impl Manager {
                  login does not have. Have your own startup files run `speakmux start` instead."
                     .to_owned(),
             ),
+        }
+    }
+
+    /// Removes the file that [`start`](Self::start) left outside the folder
+    /// of the settings, and says whether none is left. Only systemd has one:
+    /// that of launchd is there only while starting at sign-in is on.
+    ///
+    /// The file of a gateway that runs is kept. One that is just ending is
+    /// given `patience`.
+    ///
+    /// # Errors
+    ///
+    /// The one problem that kept it from being removed.
+    pub fn clear(self, service: &Service, patience: Duration) -> Result<bool, String> {
+        match self {
+            Self::Systemd => systemd::clear(service, patience),
+            Self::Launchd | Self::Plain => Ok(true),
         }
     }
 }

@@ -15,7 +15,7 @@
 #   SPEAKMUX_DOWNLOAD   the address of a folder with the files of a release
 #   SPEAKMUX_ADD_TO_PATH   1 to add the folder to your Path without a question, 0 not to
 #
-# To remove it: speakmux autostart off; speakmux stop; then delete the folder.
+# To remove it: speakmux stop; speakmux autostart off; then delete the folder.
 
 function Install-Speakmux {
     $ErrorActionPreference = "Stop"

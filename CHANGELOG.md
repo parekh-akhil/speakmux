@@ -20,6 +20,8 @@ new second number may change settings or the API, and this file says how.
 
 ### Fixed
 
+- **`speakmux autostart off` deletes the systemd service file** that `start` wrote on Linux, unless the gateway runs.
+  Nothing deleted it before. To remove speakmux, run `speakmux stop` first and then `speakmux autostart off`.
 - `check-config` prints the fields of `[billing.openai]`, which it left out.
 - **The Windows install script** no longer ends with an error when a virus scanner still reads the new program. The
   program was installed, but the script did not get to your Path or say how to go on.

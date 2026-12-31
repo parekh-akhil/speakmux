@@ -303,6 +303,10 @@ runs, it is started.
 says which it is. Each `start` writes the path of the program again, so after you have moved speakmux, run
 `start` once.
 
+On Linux with systemd, `start` and `on` write a service file in `~/.config/systemd/user`, which `stop` leaves
+there for the next start. `off` deletes it, unless the gateway runs: systemd needs the file to start it again
+after a crash. So `speakmux stop` and then `speakmux autostart off` leave nothing behind.
+
 On Windows it is an entry in your own list of startup apps, which Task Manager shows too. A second program
 next to `speakmux.exe`, `speakmuxw.exe`, starts the gateway there without a window. `cargo install` puts
 both in place.
