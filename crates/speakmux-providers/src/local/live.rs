@@ -82,6 +82,37 @@ async fn live_omnilingual_hears_gujarati() {
     assert!(heard.text.contains("હવામાન"));
 }
 
+/// `en-long.wav` three times over is longer than one piece for the model.
+#[tokio::test]
+#[ignore = "needs the models and the program"]
+async fn live_parakeet_hears_english_and_a_long_recording_to_its_end() {
+    let local = local();
+    let named = request("parakeet-v3", Some("en"), "en-names.wav");
+    let heard = local.transcribe(named).await.unwrap();
+    println!("{heard:?}");
+    assert!(heard.text.contains("Priya Deshmukh"));
+
+    let mut long = request("parakeet-v3", None, "en-long.wav");
+    long.audio.bytes = three_times(&long.audio.bytes);
+    let heard = local.transcribe(long).await.unwrap();
+    println!("{heard:?}");
+    assert_eq!(heard.text.matches("Speech recognition").count(), 3);
+    assert!(heard.text.ends_with("of the sentence."));
+}
+
+/// The WAV file `once` with its samples, which end the file, three times.
+fn three_times(once: &[u8]) -> Bytes {
+    let start = once.windows(4).position(|name| name == b"data").unwrap() + 8;
+    let (header, samples) = once.split_at(start);
+    let size = u32::try_from(samples.len() * 3).unwrap();
+    let mut whole = header.to_vec();
+    whole.extend(samples.repeat(3));
+    let all = u32::try_from(whole.len() - 8).unwrap();
+    whole[4..8].copy_from_slice(&all.to_le_bytes());
+    whole[start - 4..start].copy_from_slice(&size.to_le_bytes());
+    whole.into()
+}
+
 #[tokio::test]
 #[ignore = "needs the models and the program"]
 async fn live_what_is_no_recording_is_an_unsupported_format() {

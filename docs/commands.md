@@ -209,6 +209,7 @@ speakmux model remove omnilingual-1b
 | --- | --- | --- | --- | --- |
 | `whisper-turbo` | Speech to text in about 100 languages, with punctuation. English and Hindi were tried and are good; Gujarati is not usable | 564 MB | 1,037 MB | MIT |
 | `omnilingual-1b` | Speech to text in more than 1,600 languages by its makers' account. Hindi and Gujarati were tried and are the best here. No punctuation, and English names are misspelt | 788 MB | 1,033 MB | Apache-2.0 |
+| `parakeet-v3` | Quick speech to text in 25 languages of Europe, with punctuation. English was tried and is good. No Hindi or Gujarati | 488 MB | 672 MB | CC-BY-4.0 |
 | `whisper-base` | Speech to text on a slow computer, English only | 208 MB | 161 MB | MIT |
 | `omnilingual-300m` | As `omnilingual-1b`, on a slow computer, with more slips | 293 MB | 366 MB | Apache-2.0 |
 | `supertonic-3` | Text to speech in 31 languages, ten voices. English and Hindi were tried | 129 MB | 146 MB | OpenRAIL-M |

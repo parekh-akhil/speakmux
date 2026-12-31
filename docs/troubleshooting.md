@@ -116,7 +116,8 @@ and [Gnani 30 seconds](../KNOWN_ISSUES.md#gnani-takes-clips-of-at-most-30-second
 
 **The text comes back in the wrong language, or makes no sense.** Send `language`, such as `gu`. Deepgram does not
 detect every language by itself: Gujarati is [one it does not](providers/deepgram.md#without-a-language). On this
-computer, Whisper cannot write Gujarati, and [Omnilingual](providers/local.md#speech-to-text) can.
+computer, Whisper cannot write Gujarati and Parakeet can write neither Gujarati nor Hindi;
+[Omnilingual](providers/local.md#speech-to-text) can write both.
 
 **Gnani answers `provider_quota` for the second of two requests.** It takes
 [one request at a time](../KNOWN_ISSUES.md#gnani-allows-one-request-at-a-time) on a key. Add a second key, or put

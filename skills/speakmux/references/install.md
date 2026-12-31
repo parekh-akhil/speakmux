@@ -21,6 +21,7 @@ For this computer, take one model for each side:
 | Model | For | Download | Memory | Licence |
 | --- | --- | --- | --- | --- |
 | `whisper-turbo` | Speech to text, about 100 languages. The usual choice | 564 MB | 1.8 GB | [MIT](https://github.com/openai/whisper/blob/main/LICENSE) |
+| `parakeet-v3` | Quick speech to text, English and 24 other languages of Europe. **No Hindi or other language of India** | 488 MB | 0.9 GB | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
 | `whisper-base` | Speech to text, **English only**, for a slow or small computer | 208 MB | less | [MIT](https://github.com/openai/whisper/blob/main/LICENSE) |
 | `omnilingual-1b` | Speech to text for languages Whisper is weak in. No punctuation | 788 MB | 1.4 GB | [Apache-2.0](https://github.com/facebookresearch/omnilingual-asr/blob/main/LICENSE) |
 | `supertonic-3` | Text to speech, 31 languages, ten voices | 129 MB | 0.3 GB | [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE): some uses are banned, such as medical advice or passing as a real person, and listeners must be told that a machine speaks |

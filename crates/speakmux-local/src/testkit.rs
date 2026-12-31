@@ -10,7 +10,17 @@ use crate::shelf::Shelf;
 use crate::wire::{Answer, Ask, receive, send};
 
 /// Every model speakmux offers, with one small file each.
-pub const SMALL_MODELS: &[Model] = &[small(0), small(1), small(2), small(3), small(4)];
+pub const SMALL_MODELS: &[Model] = &ALL_SMALL;
+
+const ALL_SMALL: [Model; MODELS.len()] = {
+    let mut all = [small(0); MODELS.len()];
+    let mut place = 1;
+    while place < all.len() {
+        all[place] = small(place);
+        place += 1;
+    }
+    all
+};
 
 const fn small(place: usize) -> Model {
     Model {
