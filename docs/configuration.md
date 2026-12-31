@@ -78,7 +78,7 @@ The kinds, and where each sends its requests:
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
 | `gnani` | `https://api.vachana.ai`, fixed | `prisma-v3.0`, `prisma-v2.5` (speech to text), `timbre-v3.0`, `timbre-v2.5` (text to speech) | [Gnani](providers/gnani.md) |
 | `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
-| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `whisper-base`, `omnilingual-300m` (speech to text), `supertonic-3` (text to speech) | [This computer](providers/local.md) |
+| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `parakeet-v3`, `whisper-base`, `omnilingual-300m` (speech to text), `supertonic-3` (text to speech) | [This computer](providers/local.md) |
 | `openai` | `https://api.openai.com/v1`, fixed | `gpt-transcribe` and `gpt-live-transcribe` (speech to text only: a speech chain may not name an `openai` entry) | [OpenAI](providers/openai.md) |
 | `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
 | `sarvam` | `https://api.sarvam.ai`, fixed | `saaras:v4`, `saaras:v3` (speech to text), `bulbul:v4-flash`, `bulbul:v3` (text to speech) | [Sarvam](providers/sarvam.md) |

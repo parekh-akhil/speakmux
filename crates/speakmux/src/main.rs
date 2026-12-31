@@ -960,7 +960,9 @@ enum AutostartCommand {
     },
     /// Do not start the gateway when you sign in
     ///
-    /// A gateway that runs goes on.
+    /// A gateway that runs goes on. On Linux with systemd, this also deletes
+    /// the service file that `start` wrote, unless the gateway runs: to leave
+    /// nothing behind, run `speakmux stop` first.
     #[command(after_help = "Example:\n  \
         speakmux autostart off")]
     Off {

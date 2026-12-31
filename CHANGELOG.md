@@ -10,6 +10,8 @@ new second number may change settings or the API, and this file says how.
 
 ### Added
 
+- **Parakeet v3 by NVIDIA** for speech on this computer: `speakmux model get parakeet-v3`, a download of 488 MB. It is
+  quick and writes 25 languages of Europe with punctuation, but no Hindi or Gujarati.
 - **Monitoring**, off until you turn it on with `speakmux metrics on`, on Health check or in `[metrics]`: requests,
   errors, delays and estimated cost for your own tool. Prometheus reads them at `/metrics`, and the gateway can send
   them to an OpenTelemetry collector. `docs/monitoring.md` comes with a Grafana dashboard and alerts.
@@ -22,6 +24,8 @@ new second number may change settings or the API, and this file says how.
 
 ### Fixed
 
+- **`speakmux autostart off` deletes the systemd service file** that `start` wrote on Linux, unless the gateway runs.
+  Nothing deleted it before. To remove speakmux, run `speakmux stop` first and then `speakmux autostart off`.
 - `check-config` prints the fields of `[billing.openai]`, which it left out.
 - **The Windows install script** no longer ends with an error when a virus scanner still reads the new program. The
   program was installed, but the script did not get to your Path or say how to go on.

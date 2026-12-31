@@ -155,17 +155,21 @@ on **Routes**.
 ## Remove it
 
 ```sh
-speakmux autostart off
 speakmux stop
+speakmux autostart off
 ```
+
+In this order nothing is left with the system: on Linux with systemd, `autostart off` also deletes the service file
+that `start` wrote, but not while the gateway runs. For a gateway with a settings file of its own, run both with its
+`--config` too.
 
 Then delete the program:
 
 - Linux and macOS: `rm ~/.local/bin/speakmux`
 - Windows: `Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\speakmux"`
 
-On Linux with systemd, `start` leaves a small service file, stopped and off, for the next start:
-`rm ~/.config/systemd/user/speakmux*.service` deletes it.
+Version 0.1.0 does not delete the service file on Linux. After it,
+`rm ~/.config/systemd/user/speakmux*.service` does.
 
 The folder `.speakmux` in your home folder holds your settings, your keys, the usage log and the models you
 downloaded. Delete it too if you will not come back.

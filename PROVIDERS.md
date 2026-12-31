@@ -61,6 +61,7 @@
 - groq · tts · canopylabs/orpheus-arabic-saudi
 - local · stt · whisper-turbo
 - local · stt · omnilingual-1b
+- local · stt · parakeet-v3
 - local · stt · whisper-base
 - local · stt · omnilingual-300m
 - local · tts · supertonic-3
@@ -138,7 +139,7 @@
 - local · common.quota_detection: There is no quota.
 - local · common.recorded_tests: There are no answers over the network to record. The tests use a stand-in for the process that runs a model.
 - local · stt.confidence: The models give no score for a transcript.
-- local · stt.language_detect: Whisper names the language of the first piece of a recording. Without a language in the request it finds that of each piece, so a recording may change its language. Omnilingual does not say which language it heard.
+- local · stt.language_detect: Whisper names the language of the first piece of a recording. Without a language in the request it finds that of each piece, so a recording may change its language. Omnilingual and Parakeet do not say which language they heard.
 - local · stt.live: The models read finished recordings only.
 - local · stt.live_partials: See live.
 - local · stt.max_clip: A recording may last two hours. It is cut at quiet moments into pieces the model can read. That of WAV is known before the model starts; that of MP3, FLAC and Ogg Vorbis when it is read. A recording of 56 seconds is the longest that was tried with a real model.
