@@ -6,14 +6,19 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 
 use crate::clip::{self, ClipError, SAMPLE_RATE};
-use crate::engine::{EngineError, Recognizer, RecognizerFiles, Synthesizer, SynthesizerFiles};
+use crate::engine::{
+    EngineError, Recognizer, RecognizerFiles, Spoken, Synthesizer, SynthesizerFiles,
+};
 use crate::pace;
+use crate::paradee::{Paradee, ParadeeFiles};
 use crate::wire::{Answer, Ask, Line, Why, read, write};
 
 /// An open model.
 enum Model {
     Hears(Recognizer),
     Speaks(Synthesizer),
+    /// Speaks too, each voice in its one language.
+    Paradee(Box<Paradee>),
 }
 
 /// Answers what comes from `from` on `to` until `from` ends.
@@ -44,7 +49,16 @@ pub fn run(mut from: impl Read, mut to: impl Write) -> io::Result<()> {
             (Ask::Hear { language }, Some(Model::Hears(model))) => {
                 hear(model, body, language.as_deref())
             }
-            (Ask::Speak(line), Some(Model::Speaks(model))) => speak(model, &line, &mut sound),
+            (Ask::Speak(line), Some(Model::Speaks(model))) => {
+                speak(&line, &mut sound, |text, speed| {
+                    model.speak(text, line.voice, &line.language, speed)
+                })
+            }
+            (Ask::Speak(line), Some(Model::Paradee(model))) => {
+                speak(&line, &mut sound, |text, speed| {
+                    model.speak(text, line.voice, speed)
+                })
+            }
             _ => failed(Why::Model, &"no model is open that can do that"),
         };
         write(&mut to, &answer, &sound)?;
@@ -66,6 +80,14 @@ fn open(name: &str, folder: &Path, threads: u16) -> Result<Model, EngineError> {
             voices: file("voice.bin"),
         };
         return Synthesizer::open(&files, threads).map(Model::Speaks);
+    }
+    if name.starts_with("paradee-") {
+        let files = ParadeeFiles {
+            model: file("model.onnx"),
+            sounds: file("g2p.onnx"),
+            words: file("g2p.json.gz"),
+        };
+        return Paradee::open(&files, threads).map(|model| Model::Paradee(Box::new(model)));
     }
     let files = if name.starts_with("whisper-") {
         RecognizerFiles::Whisper {
@@ -89,13 +111,17 @@ fn open(name: &str, folder: &Path, threads: u16) -> Result<Model, EngineError> {
     Recognizer::open(&files, threads).map(Model::Hears)
 }
 
-/// Speaks `line` into `sound`.
-fn speak(model: &Synthesizer, line: &Line, sound: &mut Vec<u8>) -> Answer {
+/// Speaks `line` into `sound` with `model`, which is given a text and a speed.
+fn speak(
+    line: &Line,
+    sound: &mut Vec<u8>,
+    model: impl FnOnce(&str, f32) -> Result<Spoken, EngineError>,
+) -> Answer {
     // The library cannot take a NUL, which nobody would hear.
     let text = line.text.replace('\0', " ");
     // The model speaks slowly well, and leaves out words when it hurries.
     let slowly = line.speed.min(1.0);
-    match model.speak(&text, line.voice, &line.language, slowly) {
+    match model(&text, slowly) {
         Ok(spoken) => {
             let rate = spoken.sample_rate;
             let heard = clip::without_silent_ends(&spoken.samples, rate);

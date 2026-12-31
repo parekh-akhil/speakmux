@@ -15,7 +15,7 @@ use bzip2::write::BzEncoder;
 use sha2::{Digest as _, Sha256};
 use speakmux_core::speech::http_client;
 use speakmux_local::downloads::{Catalogue, Downloads, Patience, Standing};
-use speakmux_local::models::{License, Model, ModelFile, Side};
+use speakmux_local::models::{Download, License, Model, ModelFile, Side, Source};
 use speakmux_local::shelf::{Found, PARTIAL, Shelf};
 use tar::{Builder, EntryType, Header};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -187,10 +187,19 @@ fn good() -> Vec<u8> {
     ])
 }
 
+/// The download of `file` from `from`.
+fn download(from: &'static str, file: &[u8]) -> Download {
+    let sum = Sha256::digest(file);
+    let sum: String = sum.iter().map(|byte| format!("{byte:02x}")).collect();
+    Download {
+        from,
+        bytes: file.len() as u64,
+        sha256: Box::leak(sum.into_boxed_str()),
+    }
+}
+
 /// A model that comes as `packed`.
 fn model(packed: &[u8]) -> &'static Model {
-    let sum = Sha256::digest(packed);
-    let sum: String = sum.iter().map(|byte| format!("{byte:02x}")).collect();
     Box::leak(Box::new(Model {
         name: "small",
         title: "A small model",
@@ -202,9 +211,7 @@ fn model(packed: &[u8]) -> &'static Model {
             url: "https://example.com/",
             about: "Anything goes.",
         },
-        archive: "models/small.tar.bz2",
-        archive_bytes: packed.len() as u64,
-        sha256: Box::leak(sum.into_boxed_str()),
+        source: Source::Archive(download("models/small.tar.bz2", packed)),
         files: FILES,
     }))
 }
@@ -364,7 +371,10 @@ async fn it_goes_on_in_another_program_too() {
     let set = set(&packed, packed.clone(), &[]).await;
     let begun = set.shelf.folder().join(PARTIAL);
     fs::create_dir_all(&begun).unwrap();
-    let name = format!("small-{}.tar.bz2", &set.model.sha256[..16]);
+    let name = format!(
+        "small-{}.tar.bz2",
+        &set.model.source.downloads()[0].sha256[..16]
+    );
     fs::write(begun.join(name), &packed[..20_000]).unwrap();
     assert_eq!(set.standing(), Standing::Absent { begun: 20_000 });
     assert_eq!(set.run().await, Standing::Ready);
@@ -582,7 +592,10 @@ async fn two_programs_do_not_download_to_one_folder() {
 #[tokio::test]
 async fn a_full_disk_is_told_before_anything_is_fetched() {
     let mut huge = *model(&good());
-    huge.archive_bytes = 1 << 60;
+    huge.source = Source::Archive(Download {
+        bytes: 1 << 60,
+        ..download("models/small.tar.bz2", b"")
+    });
     let huge = Box::leak(Box::new(huge));
     let mut set = set(&good(), good(), &[]).await;
     set.model = huge;
@@ -630,4 +643,61 @@ async fn one_waits_for_the_other() {
         downloads.standing(&shelf, &models[0]),
         Standing::Absent { begun: 0 }
     );
+}
+
+/// A model whose files come one by one, each from an address of its own.
+#[tokio::test]
+async fn single_files_are_fetched_one_after_the_other_and_put_together() {
+    let (large, small) = (noise(60_000), b"a b c".to_vec());
+    let first = server(large.clone(), &[Turn::Elsewhere]).await;
+    // The second file breaks off for good, once, and is another file later.
+    let second = server(small.clone(), &[Turn::Status(404), Turn::Breaks(2)]).await;
+    let leaked = |address: &str| &*Box::leak(format!("{address}/file").into_boxed_str());
+    let downloads: &'static [Download] = Box::leak(Box::new([
+        download(leaked(&first.address), &large),
+        download(leaked(&second.address), &small),
+    ]));
+    let model: &'static Model = Box::leak(Box::new(Model {
+        source: Source::Files(downloads),
+        ..*model(b"")
+    }));
+    assert_eq!(model.download_bytes(), 60_005);
+    let home = tempfile::tempdir().unwrap();
+    let shelf = Shelf::new(home.path().to_owned());
+    let downloads = Downloads::new(Catalogue {
+        models: std::slice::from_ref(model),
+        // Nothing comes from here.
+        releases: "http://127.0.0.1:1".into(),
+        patience: Patience {
+            pause: Duration::from_millis(1),
+            ..Patience::default()
+        },
+    });
+    let run = async || {
+        downloads.start(&shelf, model, http_client().unwrap());
+        loop {
+            match downloads.standing(&shelf, model) {
+                Standing::Waiting | Standing::Downloading { .. } | Standing::Unpacking => {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                done => return done,
+            }
+        }
+    };
+
+    let reason = "the server refused the download with status 404".to_owned();
+    let begun = 60_000;
+    assert_eq!(run().await, Standing::Failed { reason, begun });
+    assert_eq!(shelf.look(model), Found::Absent);
+
+    // The next try keeps the first file and goes on.
+    assert_eq!(run().await, Standing::Ready);
+    assert_eq!(first.asked.lock().unwrap().len(), 2);
+    let place = shelf.place(model);
+    assert_eq!(fs::read(place.join("model.onnx")).unwrap(), large);
+    assert_eq!(fs::read(place.join("tokens.txt")).unwrap(), small);
+    assert_eq!(shelf.begun(model), 0);
+
+    assert!(downloads.remove(&shelf, model).await.unwrap());
+    assert_eq!(shelf.look(model), Found::Absent);
 }

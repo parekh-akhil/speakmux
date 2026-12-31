@@ -14,18 +14,14 @@ use tar::Archive;
 use crate::downloads::{DownloadError, Stop};
 use crate::models::{Model, ModelFile};
 
-/// Takes the files of `model` out of `archive` into the folder `to`, which is
-/// made anew. It returns once they are on the disk.
+/// Takes the files of `model` out of `archive` into the empty folder `to`. It
+/// returns once they are on the disk.
 pub(crate) fn unpack(
     model: &Model,
     archive: &Path,
     to: &Path,
     stop: &Stop,
 ) -> Result<(), DownloadError> {
-    if to.exists() {
-        std::fs::remove_dir_all(to).map_err(|source| DownloadError::io(to, source))?;
-    }
-    std::fs::create_dir_all(to).map_err(|source| DownloadError::io(to, source))?;
     let packed = File::open(archive).map_err(|source| DownloadError::io(archive, source))?;
     let packed = Stoppable { file: packed, stop };
     let mut tar = Archive::new(MultiBzDecoder::new(BufReader::new(packed)));

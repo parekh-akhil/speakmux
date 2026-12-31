@@ -66,6 +66,7 @@
 - local · stt · whisper-base
 - local · stt · omnilingual-300m
 - local · tts · supertonic-3
+- local · tts · paradee-1.3
 - openai · stt · gpt-transcribe
 - openai · stt · gpt-live-transcribe (untested)
 - openai_compatible · stt · configured-by-user (untested)

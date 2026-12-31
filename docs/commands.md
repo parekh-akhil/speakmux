@@ -214,6 +214,7 @@ speakmux model remove omnilingual-1b
 | `whisper-base` | Speech to text on a slow computer, English only | 208 MB | 161 MB | MIT |
 | `omnilingual-300m` | As `omnilingual-1b`, on a slow computer, with more slips | 293 MB | 366 MB | Apache-2.0 |
 | `supertonic-3` | Text to speech in 31 languages, ten voices. English and Hindi were tried | 129 MB | 146 MB | OpenRAIL-M |
+| `paradee-1.3` | Tiny and quick text to speech in English, Hindi, French and Spanish, eight voices. English was tried and is good; Hindi can be understood, with some sounds blurred | 11 MB | 11 MB | Apache-2.0 |
 
 A megabyte is a million bytes here. **Services** on the web page has the same list, with **Download** and
 **Remove**, once the service "This computer" is added.
@@ -232,7 +233,9 @@ A megabyte is a million bytes here. **Services** on the web page has the same li
 - The models are in the folder `models` next to the settings file; [`models_dir`](configuration.md#local)
   names another one, for example on a larger disk.
 - They come from the release pages of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases), the
-  library that runs them. speakmux knows the size and the SHA-256 of each file and keeps no other.
+  library that runs them, and Paradee from its makers' pages on [Hugging
+  Face](https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3) and
+  [GitHub](https://github.com/sahilmahendrakar/paradee). speakmux knows the size and the SHA-256 of each file and keeps no other.
 - The `lite` downloads have no local speech, and neither has a program built from source without
   `--features local-speech` ([install.md](install.md#build-it-from-source)). In them `list` works and `get` says so.
 

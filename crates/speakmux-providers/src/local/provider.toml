@@ -1,14 +1,14 @@
 # The models on this computer. They are run by speakmux itself, through
-# sherpa-onnx, in a process of their own. crates/speakmux-local/src/models.rs
-# has their names, sizes, checksums and licences; a test holds the names here to
-# those there.
+# sherpa-onnx or, for Paradee, the ONNX Runtime inside it, in a process of their
+# own. crates/speakmux-local/src/models.rs has their names, sizes, checksums and
+# licences; a test holds the names here to those there.
 #
-# On 2026-12-25 `speakmux model get` downloaded each of the four on Linux, and
-# `speakmux transcribe` had a running gateway write down clips of testdata/audio
-# with it; `speakmux say` had it speak with Supertonic. The live tests cover
-# Whisper large-v3-turbo, Omnilingual 1B and Supertonic. What
-# was measured is in docs/plans/2026-12-25-m7-local-engines.md. Parakeet v3 was
-# added and tried the same way on 2026-12-31, and has a live test too.
+# On 2026-12-25 `speakmux model get` downloaded each of the first five on Linux,
+# and `speakmux transcribe` had a running gateway write down clips of
+# testdata/audio with it; `speakmux say` had it speak with Supertonic. The live
+# tests cover Whisper large-v3-turbo, Omnilingual 1B, Supertonic and Paradee.
+# What was measured is in docs/plans/2026-12-25-m7-local-engines.md. Parakeet v3
+# was added and tried the same way on 2026-12-31, and has a live test too.
 
 schema = 1
 id = "local"
@@ -32,10 +32,10 @@ live_partials = { status = "unsupported", note = "See live." }
 
 [tts.capabilities]
 synthesis = { status = "done", live_verified = "2026-12-25" }
-voices = { status = "done", live_verified = "2026-12-25", note = "Ten voices, five that sound like women and five like men, fixed in code. A voice that is not in the list is refused before the model is started." }
+voices = { status = "done", live_verified = "2026-12-25", note = "Supertonic has ten voices, five that sound like women and five like men. Paradee has eight, each with one language, and a request for another language or script is refused. Both lists are fixed in code. A voice that is not in the list is refused before the model is started." }
 speed = { status = "done", live_verified = "2026-12-25", note = "From 0.7 to 2.0. Up to 1.0 the model speaks at the speed itself; over it speakmux shortens the sound and keeps its pitch, because the model left out words when it hurried. Another speed is refused before the model is started, and its route moves on." }
-format_wav = { status = "done", live_verified = "2026-12-25", note = "44100 Hz, mono, 16-bit." }
-format_pcm = { status = "done", live_verified = "2026-12-25", note = "At 8000, 16000, 22050, 24000, 32000, 44100 or 48000 Hz, changed from the 44100 Hz of the model. Another rate is refused before the model is started." }
+format_wav = { status = "done", live_verified = "2026-12-25", note = "44100 Hz for Supertonic and 24000 Hz for Paradee, mono, 16-bit." }
+format_pcm = { status = "done", live_verified = "2026-12-25", note = "At 8000, 16000, 22050, 24000, 32000, 44100 or 48000 Hz, changed from the rate of the model. Another rate is refused before the model is started." }
 format_mp3 = { status = "unsupported", note = "speakmux has no MP3 encoder. MP3 is refused before the model is started, and its route moves on." }
 format_opus = { status = "unsupported", note = "speakmux has no Opus encoder. Opus is refused before the model is started, and its route moves on." }
 chunking = { status = "done", live_verified = "2026-12-25", note = "The adapter gives the model a few sentences at a time, at most 300 characters, and joins the sound. A text may have any length, so no max_chars is set." }
@@ -152,3 +152,16 @@ languages = [
 live_verified = "2026-12-25"
 output_formats = ["wav", "pcm"]
 price = { amount = 0.0, unit = "usd_per_million_chars", as_of = "2026-12-25", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }
+
+# Paradee has eight voices, each with one language. On 2026-12-31 it was
+# downloaded and spoke all four on Linux, and Whisper turbo and Omnilingual 1B
+# wrote down what it said.
+[[models]]
+id = "paradee-1.3"
+kind = "tts"
+group = "free"
+badge = "On your computer"
+languages = ["en", "es", "fr", "hi"]
+live_verified = "2026-12-31"
+output_formats = ["wav", "pcm"]
+price = { amount = 0.0, unit = "usd_per_million_chars", as_of = "2026-12-31", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }

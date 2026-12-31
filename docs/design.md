@@ -299,7 +299,8 @@ Confidence is therefore an optional field of the STT result, never compared acro
 
 sherpa-onnx, statically linked, exact version pinned. Models: Whisper (base and large-v3-turbo),
 Meta's Omnilingual (300M and 1B, for the many languages Whisper writes badly or not at all, Gujarati among them)
-and NVIDIA's Parakeet v3 (quick, 25 languages of Europe) for STT; Supertonic 3 (English, Hindi and 29 other languages) for TTS. Kokoro was planned and
+and NVIDIA's Parakeet v3 (quick, 25 languages of Europe) for STT; Supertonic 3 (English, Hindi and 29 other languages) and Paradee 1.3 (tiny; English, Hindi, French
+and Spanish) for TTS. sherpa-onnx cannot run Paradee, so speakmux does, with the ONNX Runtime inside it. Kokoro was planned and
 left out: it skips words it does not know, such as Indian names. A download manager fetches a model
 when its owner asks, never during a request, into a models directory, verifies its checksum, and
 shows its licence first. Local Gujarati TTS is `unsupported` in v1 (the available weights are

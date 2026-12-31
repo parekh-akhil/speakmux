@@ -12,6 +12,9 @@ new second number may change settings or the API, and this file says how.
 
 - **Parakeet v3 by NVIDIA** for speech on this computer: `speakmux model get parakeet-v3`, a download of 488 MB. It is
   quick and writes 25 languages of Europe with punctuation, but no Hindi or Gujarati.
+- **Paradee 8M v1.3 by Sahil Mahendrakar** for speech on this computer: `speakmux model get paradee-1.3`, a download
+  of only 11 MB. It speaks English, Hindi, French and Spanish in eight voices, several times faster than
+  Supertonic. The dictionaries of English it needs make the program about 24 MB larger.
 - **Voice agents.** An `[agents.<name>]` in the settings file joins a route that listens, a language model you choose and a
   route that speaks. Talk with it on the new page **Talk**, or from an app at `/v1/realtime?model=<name>`, with the
   messages of OpenAI's Realtime API. You can speak over it. It is not tried with a real language model yet.

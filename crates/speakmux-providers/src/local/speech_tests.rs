@@ -11,7 +11,7 @@ use speakmux_core::speech::{
 use speakmux_local::models::{MODELS, Side};
 use speakmux_local::wire::{Ask, Line};
 
-use super::super::speech::{LANGUAGES, VOICES, texts};
+use super::super::speech::{speaker, texts};
 use super::{Computer, computer, listed};
 
 const PCM: AudioFormat = AudioFormat::Pcm16 {
@@ -124,7 +124,45 @@ async fn a_language_the_model_does_not_speak_is_refused() {
     )
     .unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::UnsupportedLanguage);
-    assert!(LANGUAGES.iter().eq(listed("supertonic-3").languages.iter()));
+    for model in MODELS.iter().filter(|model| model.side == Side::Tts) {
+        let listed = &listed(model.name).languages;
+        assert!(speaker(model.name).languages.iter().eq(listed.iter()));
+    }
+}
+
+/// A voice of Paradee reads every text as its own language.
+#[tokio::test]
+async fn a_voice_with_one_language_refuses_another() {
+    let paradee = |voice: &str, language: Option<&str>, text: &str| TtsRequest {
+        model: "paradee-1.3".to_owned(),
+        voice: voice.to_owned(),
+        language: language.map(str::to_owned),
+        ..say(text)
+    };
+    let hindi = "नमस्ते, meeting कल है।";
+    for (voice, language, text) in [
+        ("hf_alpha", Some("en"), hindi),
+        ("af_heart", Some("hi-IN"), "Good morning."),
+        ("af_heart", None, "नमस्ते, आप कैसे हैं? OK"),
+        ("hf_alpha", None, "સુપ્રભાત"),
+        ("af_heart", Some("gu"), "Good morning."),
+    ] {
+        let error = computer().refuses(paradee(voice, language, text)).await;
+        assert_eq!(error.kind(), ErrorKind::UnsupportedLanguage, "{text}");
+    }
+    let computer = computer();
+    for (voice, language, text) in [
+        ("hf_alpha", Some("hi-IN"), hindi),
+        ("hf_alpha", None, "OK"),
+        ("bf_isabella", Some("en-US"), "Good morning."),
+        ("em_alex", None, "¿Qué día es hoy?"),
+        ("af_heart", None, "2026"),
+    ] {
+        let spoken = computer.local.synthesize(paradee(voice, language, text));
+        assert!(spoken.await.is_ok(), "{text}");
+    }
+    let voices: Vec<_> = computer.lines().iter().map(|line| line.voice).collect();
+    assert_eq!(voices, [4, 4, 1, 7, 0]);
 }
 
 #[tokio::test]
@@ -139,7 +177,14 @@ async fn cap_tts_voices() {
         computer.local.synthesize(request).await.unwrap();
         assert_eq!(computer.lines()[place].voice as usize, place);
     }
-    assert_eq!((VOICES[4].0, VOICES[5].0), ("female-5", "male-1"));
+    assert_eq!((&*voices[4].id, &*voices[5].id), ("female-5", "male-1"));
+    let paradee = computer.local.voices("paradee-1.3").await.unwrap();
+    let paradee: Vec<_> = paradee
+        .iter()
+        .map(|voice| (&*voice.id, &*voice.languages[0]))
+        .collect();
+    assert_eq!(paradee.len(), 8);
+    assert_eq!(paradee[4], ("hf_alpha", "hi"));
     let none = computer.local.voices("whisper-turbo").await.unwrap();
     assert!(none.is_empty());
 

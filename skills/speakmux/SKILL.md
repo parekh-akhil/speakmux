@@ -70,6 +70,8 @@ speakmux say - --out page.wav < page.txt
 - To choose who answers, add `--model` with a name from `speakmux models`. It also lists local models that are not
   downloaded; `speakmux model list` says which are ready. For a private recording use a `local/...` model, and check
   that the line on standard error names it.
+- **A voice of `local/paradee-1.3` speaks one language**, such as `af_heart` English and `hf_alpha` Hindi. Choose the
+  voice for the text.
 - After speaking, tell the user where the file is. Play it only if they asked: `afplay` on macOS, `aplay` or `paplay`
   on Linux.
 - Whoever hears speech of `local/supertonic-3` must be told that a machine made it: its licence asks for that. When

@@ -16,3 +16,20 @@ SHERPA_ONNX_ARCHIVE_DIR = { value = ".local-engine", relative = true }
 # description together, a release build about 0.1 MB. So all get 8 MB.
 [target.'cfg(all(windows, target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/STACK:8388608"]
+
+# The crate `ort`, which runs Paradee, uses the ONNX Runtime that is inside the
+# speech library: one program cannot hold two. These sections stand in for the
+# build script of ort-sys, which would look for another. A platform that
+# speakmux is built for needs one.
+[target.x86_64-unknown-linux-gnu.onnxruntime]
+rustc-cfg = []
+[target.aarch64-unknown-linux-gnu.onnxruntime]
+rustc-cfg = []
+[target.x86_64-apple-darwin.onnxruntime]
+rustc-cfg = []
+[target.aarch64-apple-darwin.onnxruntime]
+rustc-cfg = []
+[target.x86_64-pc-windows-msvc.onnxruntime]
+rustc-cfg = []
+[target.aarch64-pc-windows-msvc.onnxruntime]
+rustc-cfg = []

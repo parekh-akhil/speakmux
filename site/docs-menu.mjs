@@ -17,7 +17,7 @@ export const MENU = [
       {
         file: 'docs/providers/local.md',
         title: 'This computer',
-        about: 'Whisper, Parakeet, Omnilingual and Supertonic, offline',
+        about: 'Whisper, Parakeet, Omnilingual, Supertonic and Paradee, offline',
       },
       { file: 'docs/providers/deepgram.md', title: 'Deepgram', about: 'Both directions, and live' },
       { file: 'docs/providers/gemini.md', title: 'Gemini', about: 'Both directions, and live' },
