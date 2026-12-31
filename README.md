@@ -14,8 +14,8 @@ not code. The website, with all the guides, is [speakmux.com](https://speakmux.c
   base URL and the key. Speech is streamed while it is made, and live transcription works over a WebSocket.
 - **Routes with fallback** between Deepgram, Gemini, Groq, OpenAI and local Whisper. When one is down, out of
   quota or does not know the language, the next one answers.
-- **Speech on your own computer.** Whisper, Omnilingual and Supertonic run inside speakmux, with no account, no
-  network and no cost.
+- **Speech on your own computer.** Whisper, Parakeet, Omnilingual and Supertonic run inside speakmux, with no
+  account, no network and no cost.
 - **A web page to try, compare and manage it**, with every request and what it cost.
 - **Your own keys.** speakmux never shares or resells provider access.
 - **One program.** Written in Rust, with the web page inside. No database server, no runtime, nothing else to install.
@@ -89,7 +89,7 @@ From then on:
 
 | Provider | Speech to text | Text to speech | Live transcription |
 | --- | --- | --- | --- |
-| [This computer](docs/providers/local.md): Whisper, Omnilingual, Supertonic | Yes | Yes | |
+| [This computer](docs/providers/local.md): Whisper, Parakeet, Omnilingual, Supertonic | Yes | Yes | |
 | [Deepgram](docs/providers/deepgram.md) | Yes | Yes | Yes |
 | [Gemini](docs/providers/gemini.md) | Yes | Yes | Yes |
 | [Gnani](docs/providers/gnani.md) | Yes | Yes | Yes |

@@ -39,6 +39,17 @@ fn omnilingual() -> Recognizer {
     Recognizer::open(&files, 4).unwrap()
 }
 
+fn parakeet() -> Recognizer {
+    let folder = model("parakeet-v3");
+    let files = RecognizerFiles::Parakeet {
+        encoder: folder.join("encoder.onnx"),
+        decoder: folder.join("decoder.onnx"),
+        joiner: folder.join("joiner.onnx"),
+        tokens: folder.join("tokens.txt"),
+    };
+    Recognizer::open(&files, 4).unwrap()
+}
+
 fn supertonic() -> Synthesizer {
     let folder = model("supertonic-3");
     let files = SynthesizerFiles {
@@ -121,6 +132,25 @@ fn live_omnilingual_writes_hindi_and_gujarati() {
 
     assert_eq!(hindi.text, "आज मुंबई में मौसम कैसा है");
     assert!(gujarati.text.ends_with("હવામાન કેવું છે"), "{}", gujarati.text);
+}
+
+#[test]
+#[ignore = "runs a real model"]
+fn live_parakeet_writes_english_takes_a_moment_and_refuses_a_long_clip() {
+    let parakeet = parakeet();
+
+    let english = parakeet.transcribe(&clip("en-numbers"), None).unwrap();
+    parakeet
+        .transcribe(&clip("en-weather")[..1600], None)
+        .unwrap();
+    let long = vec![0.0; 21 * SAMPLE_RATE as usize];
+
+    assert!(english.text.contains("twenty-five"), "{}", english.text);
+    assert_eq!(english.language, None);
+    assert_eq!(
+        parakeet.transcribe(&long, None).err(),
+        Some(EngineError::ClipTooLong(20))
+    );
 }
 
 #[test]

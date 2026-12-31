@@ -89,6 +89,8 @@ the base URL of `speakmux status`, a key of speakmux's own, and `default-stt` or
   `ffmpeg -i note.m4a -ar 16000 -ac 1 "$env:TEMP\speakmux-note.wav"`.
 - **`whisper-base` knows only English.** Another language gives `provider_error` or nonsense. Use `whisper-turbo` or an
   `omnilingual` model.
+- **`parakeet-v3` knows only 25 languages of Europe.** It writes nonsense for Hindi and Gujarati when the request does not
+  name the language. Use the same models for those.
 - **A recording over about five minutes can pass the time limit** of a route, one minute (`provider_timeout`). Cut a
   copy into parts of five minutes with `ffmpeg`, or offer to raise `deadline_ms` of the route in `config.toml`, which
   `speakmux restart` then loads.
