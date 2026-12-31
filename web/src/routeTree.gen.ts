@@ -19,7 +19,9 @@ import { Route as ServicesRouteImport } from './pages/services'
 import { Route as SetupRouteImport } from './pages/setup'
 import { Route as SignInRouteImport } from './pages/sign-in'
 import { Route as SpeakRouteImport } from './pages/speak'
+import { Route as TalkRouteImport } from './pages/talk'
 import { Route as UsageRouteImport } from './pages/usage'
+import { Route as VoicesRouteImport } from './pages/voices'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -71,9 +73,19 @@ const SpeakRoute = SpeakRouteImport.update({
   path: '/speak',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TalkRoute = TalkRouteImport.update({
+  id: '/talk',
+  path: '/talk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsageRoute = UsageRouteImport.update({
   id: '/usage',
   path: '/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VoicesRoute = VoicesRouteImport.update({
+  id: '/voices',
+  path: '/voices',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -88,7 +100,9 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/talk': typeof TalkRoute
   '/usage': typeof UsageRoute
+  '/voices': typeof VoicesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -101,7 +115,9 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/talk': typeof TalkRoute
   '/usage': typeof UsageRoute
+  '/voices': typeof VoicesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -115,7 +131,9 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/speak': typeof SpeakRoute
+  '/talk': typeof TalkRoute
   '/usage': typeof UsageRoute
+  '/voices': typeof VoicesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -130,7 +148,9 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/talk'
     | '/usage'
+    | '/voices'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -143,7 +163,9 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/talk'
     | '/usage'
+    | '/voices'
   id:
     | '__root__'
     | '/'
@@ -156,7 +178,9 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/speak'
+    | '/talk'
     | '/usage'
+    | '/voices'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -170,7 +194,9 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   SpeakRoute: typeof SpeakRoute
+  TalkRoute: typeof TalkRoute
   UsageRoute: typeof UsageRoute
+  VoicesRoute: typeof VoicesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -245,11 +271,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpeakRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/talk': {
+      id: '/talk'
+      path: '/talk'
+      fullPath: '/talk'
+      preLoaderRoute: typeof TalkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/usage': {
       id: '/usage'
       path: '/usage'
       fullPath: '/usage'
       preLoaderRoute: typeof UsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/voices': {
+      id: '/voices'
+      path: '/voices'
+      fullPath: '/voices'
+      preLoaderRoute: typeof VoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -266,7 +306,9 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   SpeakRoute: SpeakRoute,
+  TalkRoute: TalkRoute,
   UsageRoute: UsageRoute,
+  VoicesRoute: VoicesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

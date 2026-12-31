@@ -3,10 +3,12 @@ export const PAGES = [
   '/',
   '/speak',
   '/listen',
+  '/talk',
   '/activity',
   '/usage',
   '/services',
   '/routes',
+  '/voices',
   '/access-keys',
   '/health-check',
 ];

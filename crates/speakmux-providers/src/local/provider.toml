@@ -7,7 +7,8 @@
 # `speakmux transcribe` had a running gateway write down clips of testdata/audio
 # with it; `speakmux say` had it speak with Supertonic. The live tests cover
 # Whisper large-v3-turbo, Omnilingual 1B and Supertonic. What
-# was measured is in docs/plans/2026-12-25-m7-local-engines.md.
+# was measured is in docs/plans/2026-12-25-m7-local-engines.md. Parakeet v3 was
+# added and tried the same way on 2026-12-31, and has a live test too.
 
 schema = 1
 id = "local"
@@ -19,8 +20,8 @@ auth = "none"
 
 [stt.capabilities]
 sync = { status = "done", live_verified = "2026-12-25" }
-language_hint = { status = "done", live_verified = "2026-12-25", note = "For Whisper. The Omnilingual models find the language themselves." }
-language_detect = { status = "partial", live_verified = "2026-12-25", note = "Whisper names the language of the first piece of a recording. Without a language in the request it finds that of each piece, so a recording may change its language. Omnilingual does not say which language it heard." }
+language_hint = { status = "done", live_verified = "2026-12-25", note = "For Whisper. The Omnilingual models and Parakeet find the language themselves." }
+language_detect = { status = "partial", live_verified = "2026-12-25", note = "Whisper names the language of the first piece of a recording. Without a language in the request it finds that of each piece, so a recording may change its language. Omnilingual and Parakeet do not say which language they heard." }
 prompt = { status = "unsupported", note = "The library that runs the models has no way to give them one. A request with a prompt is refused, and its route moves on." }
 word_timestamps = { status = "unsupported", note = "Not offered. A request for word timings is refused, and its route moves on." }
 verbose = { status = "unsupported", note = "Not offered: the models are asked for their words only. A request for segments is refused, and its route moves on." }
@@ -86,6 +87,28 @@ price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-25", sourc
 
 [models.capabilities]
 language_hint = { status = "unsupported", note = "The model finds the language itself. A language that is sent changes nothing, and the request is not refused." }
+language_detect = { status = "unsupported", note = "The model does not say which language it found." }
+
+# The 25 languages NVIDIA names. Of them English was tried with the clips of
+# testdata/audio, and German, French and Spanish with one sentence each. It
+# writes nonsense for Hindi and Gujarati, so a request that names one of them is
+# refused and a route goes on.
+[[models]]
+id = "parakeet-v3"
+kind = "stt"
+group = "free"
+badge = "On your computer"
+languages = [
+    "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro",
+    "ru", "sk", "sl", "sv", "uk",
+]
+live_verified = "2026-12-31"
+max_clip_seconds = 7200
+input_formats = ["wav", "mp3", "flac", "ogg"]
+price = { amount = 0.0, unit = "usd_per_audio_hour", as_of = "2026-12-31", source = "https://github.com/parekh-akhil/speakmux/blob/main/docs/providers/local.md" }
+
+[models.capabilities]
+language_hint = { status = "unsupported", note = "The model finds the language itself. A language it knows changes nothing; another one is refused." }
 language_detect = { status = "unsupported", note = "The model does not say which language it found." }
 
 # The small Whisper is offered for English only: its Hindi is not usable.

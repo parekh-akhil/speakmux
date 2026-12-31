@@ -15,7 +15,7 @@
 #   SPEAKMUX_BIN=/some/bin   the folder for the program
 #   SPEAKMUX_DOWNLOAD=url    the address of a folder with the files of a release
 #
-# To remove it: speakmux autostart off; speakmux stop; rm ~/.local/bin/speakmux
+# To remove it: speakmux stop; speakmux autostart off; rm ~/.local/bin/speakmux
 set -eu
 
 releases=https://github.com/parekh-akhil/speakmux/releases

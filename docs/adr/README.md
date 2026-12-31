@@ -58,3 +58,5 @@ the two.
 | [0017](0017-proxies-and-pass-through.md) | Outbound proxies by name for the gateway, a provider or a key, and pass-through of a provider's own API, off until turned on |
 | [0018](0018-monitoring.md) | Numbers for the owner's own monitoring: what is counted, who may read them, and Prometheus and OpenTelemetry without new packages |
 | [0019](0019-usage-counts.md) | Usage counts for the project: off until a yes, no number that stays, and made from the usage log |
+| [0020](0020-cloned-voices.md) | Voices made from a recording: Gnani first, a name in every request, the speaker's yes, and no recording kept |
+| [0021](0021-voice-agents.md) | Voice agents: a route that listens, a language model of the owner's choice and a route that speaks, with the messages of OpenAI's Realtime API |

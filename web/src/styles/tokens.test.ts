@@ -38,8 +38,18 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-const AREAS = ['home', 'speak', 'listen', 'activity', 'usage', 'services', 'routes', 'health'];
-const SERVICES = ['groq', 'gemini', 'deepgram', 'gnani', 'openai', 'other'];
+const AREAS = [
+  'home',
+  'speak',
+  'listen',
+  'talk',
+  'activity',
+  'usage',
+  'services',
+  'routes',
+  'health',
+];
+const SERVICES = ['groq', 'gemini', 'deepgram', 'gnani', 'openai', 'sarvam', 'other'];
 
 /** Text pairs: [foreground, background], 4.5:1. */
 const TEXT: [string, string][] = [
@@ -76,6 +86,7 @@ const SHAPES: [string, string][] = [
   ['on-primary', 'home'],
   ['on-primary', 'speak'],
   ['on-primary', 'listen'],
+  ['on-primary', 'talk'],
 ];
 
 describe.each([

@@ -210,7 +210,10 @@ impl Config {
                 .credentials
                 .iter()
                 .any(|key| self.route_of_key(entry, key) == ProxyRoute::Environment)
-        })
+        }) || self
+            .agents
+            .values()
+            .any(|agent| self.route_of_llm(&agent.llm) == ProxyRoute::Environment)
     }
 
     /// Whether the key `key` of `entry` leaves another way than it did in

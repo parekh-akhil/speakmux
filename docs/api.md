@@ -75,19 +75,19 @@ Turns a clip into text. The body is `multipart/form-data`.
   these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
   not help either, the answer is 400 `unsupported_format`.
 - A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
-  target that does not take its format refuses it. Deepgram, Gemini and Gnani refuse raw `pcm`, which
+  target that does not take its format refuses it. Deepgram, Gemini, Gnani and Sarvam refuse raw `pcm`, which
   has no header to give its rate.
-- Providers differ in what they do with the fields. Deepgram and Gnani's `prisma-v3.0` find the
-  language themselves when none is sent. Deepgram, Gemini and Gnani take no free-text `prompt`: each splits it at commas and line ends into
+- Providers differ in what they do with the fields. Deepgram, Sarvam and Gnani's `prisma-v3.0` find the
+  language themselves when none is sent. Deepgram, Gemini, Gnani and Sarvam's `saaras:v4` take no free-text `prompt`: each splits it at commas and line ends into
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
   for segments, alone or together with words, Gnani refuses `verbose_json` and clips over 30
-  seconds, and OpenAI's `gpt-transcribe` refuses `verbose_json`. A model on this computer refuses `verbose_json` and a `prompt`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  seconds, Sarvam refuses words together with segments, and OpenAI's `gpt-transcribe` refuses `verbose_json`. A model on this computer refuses `verbose_json` and a `prompt`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
   [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text),
   [Gnani](providers/gnani.md#speech-to-text), [Groq](providers/groq.md#speech-to-text),
-  [OpenAI](providers/openai.md#speech-to-text) and
+  [OpenAI](providers/openai.md#speech-to-text), [Sarvam](providers/sarvam.md#speech-to-text) and
   [this computer](providers/local.md#what-a-request-may-ask) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
@@ -239,13 +239,14 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
-  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram also `flac`. A target that does not have the format
+  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram and Sarvam also `flac`. A target that does not have the format
   refuses the request with `unsupported_format` or `unsupported_capability`.
-- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2, a model on this computer 0.7 to 2.0
-  (0.85 to 1.15 on `timbre-v2.5`), Groq and Gemini none.
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2
+  (0.85 to 1.15 on `timbre-v2.5`), Sarvam 0.5 to 2.0, a model on this computer 0.7 to 2.0, Groq and Gemini none.
   A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
   nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format),
-  [Gemini](providers/gemini.md#output-format) and [Gnani](providers/gnani.md#output-format) say
+  [Gemini](providers/gemini.md#output-format), [Gnani](providers/gnani.md#output-format) and
+  [Sarvam](providers/sarvam.md#output-format) say
   which `pcm` rates each one gives.
 - OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
   the format when your code depends on it.
@@ -344,7 +345,7 @@ data: {"type":"speech.audio.done","usage":{"input_tokens":7,"output_tokens":50,"
 - **What streams.** `X-Speakmux-Streamed` says how the audio comes. `provider`: the provider sends it
   while it makes it. `pieces`: the provider gives finished audio, so a short text comes at once when it
   is ready, and a text over the target's limit comes one piece after the other. Deepgram gives `provider`
-  in every format, Gemini in both of its formats, and Gnani in all but Opus. The rest give `pieces`.
+  in every format, Gemini in both of its formats, Gnani in all but Opus, and Sarvam in all but `pcm` over 24000 Hz. The rest give `pieces`.
   [PROVIDERS.md](../PROVIDERS.md) has the state of `stream` for each.
 - **Fallback** works until the first sound. After it the answer stays with its provider, since another
   would start the text again in another voice.
@@ -376,7 +377,8 @@ with client.audio.speech.with_streaming_response.create(
 
 ## `GET /v1/realtime`
 
-Live transcription. `GET /v1/realtime?intent=transcription` is a WebSocket: an app sends audio while someone speaks and gets
+Live transcription, and [conversations with a voice agent](#a-conversation-with-a-voice-agent) with `?model=`
+in place of `intent`. `GET /v1/realtime?intent=transcription` is a WebSocket: an app sends audio while someone speaks and gets
 the words back as they are said. The messages are those of a transcription session of OpenAI's Realtime
 API. `[streaming]` in
 [configuration.md](configuration.md#streaming) has the switch and the limits.
@@ -498,9 +500,70 @@ with (
             raise SystemExit(event["error"]["message"])
 ```
 
+### A conversation with a voice agent
+
+`GET /v1/realtime?model=<agent>` is a WebSocket for a spoken conversation: an app sends what the person says and
+gets the agent's voice back, with the words of both. `<agent>` is the name of an
+[`[agents.<name>]`](configuration.md#voice-agents-agentsname) of the settings file. Another name gets 404 `model_not_found`. The
+messages are those of a conversation of OpenAI's Realtime API, so its clients work when they can be given another
+address. The key, the limits of `[streaming]` and the end of a session are as for a live transcription.
+
+A session can start without settings. `session.update` changes them:
+
+| Field of `session` | Default | What it takes |
+| --- | --- | --- |
+| `instructions` | Those of the agent | What the language model is told, up to 16000 characters, in place of what the settings file says. The file's own are never sent to an app |
+| `audio.input.format.rate` | `24000` | `8000`, `16000`, `24000` or `48000`, as `audio/pcm`: mono, signed 16 bits, little-endian |
+| `audio.input.transcription.language` | The agent's `language` | A language code, or `null` |
+| `audio.input.turn_detection` | `server_vad` with 500 ms | `silence_duration_ms` ends a phrase. With `create_response` `false`, the end of a phrase starts no answer. With `interrupt_response` `false`, speaking does not stop one. `null` leaves both to the app (push to talk) |
+| `audio.output.voice` | The agent's `voice` | A voice of the model that speaks, or a name of `[voices.aliases]` |
+
+The settings under `audio.input` are fixed once audio was sent; the others can change at any time. Tools, text without
+speech and another output format are refused. The answer is always `audio/pcm` at 24000.
+
+What an app sends:
+
+| `type` | What it does |
+| --- | --- |
+| `input_audio_buffer.append` | Sends `audio`, base64 of whole samples. Send silence too, or a pause cannot be found |
+| `input_audio_buffer.commit` | Ends the phrase now |
+| `response.create` | Asks for an answer now, with `response.instructions` for this one alone if it has them |
+| `response.cancel` | Stops the answer |
+| `conversation.item.create` | Adds a `message` of `user` or `assistant` as text, without an answer |
+| `conversation.item.truncate` | Says that the person heard the answer `item_id` only up to `audio_end_ms` |
+
+What the gateway sends, besides `session.created`, `session.updated` and `error`:
+
+| `type` | When, and what it holds |
+| --- | --- |
+| `input_audio_buffer.speech_started`, `speech_stopped` | The person began to speak, or paused |
+| `input_audio_buffer.committed` | A phrase is over and is part of the conversation |
+| `conversation.item.input_audio_transcription.completed` | `transcript`: what the person said. A model that transcribes live also gives `delta` and `speakmux.transcript.partial` before it |
+| `conversation.item.input_audio_transcription.failed` | The phrase could not be transcribed; the session goes on |
+| `response.created` | The agent begins to answer |
+| `response.output_audio_transcript.delta` | `delta`: a sentence that is spoken next |
+| `response.output_audio.delta` | `delta`: the next audio, in base64. It comes faster than it plays |
+| `response.done` | `status` is `completed`, `cancelled` or `failed`, with the reason in `status_details`. `speakmux` has `first_audio_ms`, the time from the start of the answer to its first sound, and `audio_ms`, the length of all of it |
+
+`conversation.item.added`, `conversation.item.done` and the events about the parts of an answer come as in
+OpenAI's API.
+
+- **When the person speaks over the agent**, the gateway stops the answer. The app has audio that it has not played yet:
+  on `speech_started`, stop playing it and send `conversation.item.truncate` with what was heard, so that the
+  language model knows it too.
+- **Echo.** A microphone that hears the agent makes it interrupt itself. Use headphones, a microphone with echo
+  cancellation, or `interrupt_response` `false`.
+- **A service without live transcription** works as well. The gateway then finds the pauses itself, by loudness, and
+  sends each phrase as a clip. A loud noise can count as speech. A service that bills a least length for each request bills
+  it for each phrase.
+- **The answer is spoken sentence by sentence**, so it starts before the language model is done.
+- **When the language model fails**, or no service can speak, that answer ends as `failed` and the session goes on.
+- **What it costs.** The [usage log](#the-usage-log) has a row for each stretch that was transcribed and each piece that was
+  spoken. The tokens of the language model are not counted.
+
 ## `GET /v1/models`
 
-Lists every chain, then every `provider/model`, each group in the order of its names:
+Lists every chain, then every voice agent, then every `provider/model`, each group in the order of its names:
 
 ```json
 {
@@ -524,10 +587,10 @@ Lists every chain, then every `provider/model`, each group in the order of its n
 }
 ```
 
-- `owned_by` is `speakmux` for a chain, and otherwise the provider entry.
+- `owned_by` is `speakmux` for a chain or an agent, and otherwise the provider entry.
 - `created` is the time the gateway started, in seconds since 1970. Providers do not say when a model
   was made.
-- `speakmux` is a field of the gateway. `kinds` holds `stt`, `tts` or both.
+- `speakmux` is a field of the gateway. `kinds` holds `stt`, `tts` or both, or `agent` for a voice agent.
 - A name that could be a key written in the wrong place is left out. A request can still use it.
 
 `GET /v1/models/{model}` gives one entry, for example `GET /v1/models/groq/whisper-large-v3`. A model
@@ -577,7 +640,8 @@ For a chain it holds the voices of each target:
   empty when there is none, and while `[voices]` has `enabled = false`. Every client with a gateway
   key can read these names, so an alias name is not a place for a secret; `speakmux check-config`
   hides a name that looks like one only because its report may be shared.
-- The lists are read once, when the gateway starts. An empty list means that the provider names no
+- The lists are read once, when the gateway starts; [cloned voices](providers/gnani.md#cloned-voices) are listed
+  as they are now. An empty list means that the provider names no
   voices, or could not be asked. The gateway then does not check the voice of a request, and the
   provider decides. An alias that has no voice for such a target is still refused there, because the
   gateway never sends the name of an alias to a provider.
@@ -626,9 +690,10 @@ It is off until it is turned on twice:
 | `groq` | Under `/openai/v1`: `POST /audio/transcriptions`, `POST /audio/translations`, `POST /audio/speech`, `GET /models`, `GET /models/{id}` |
 | `openai` | The same under `/v1` |
 | `openai_compatible` | The same after the entry's `base_url`: `/passthrough/{provider}/audio/speech` |
+| `sarvam` | `POST /speech-to-text`, `POST /text-to-speech`, `POST /text-to-speech/stream` |
 
 **The request.** Send the gateway key in `Authorization`, after `Bearer` or `Token`, or where the
-provider's own library puts its key: `x-goog-api-key` or `X-API-Key-ID`. With `Authorization` there, it
+provider's own library puts its key: `x-goog-api-key`, `X-API-Key-ID` or `api-subscription-key`. With `Authorization` there, it
 alone counts. The methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD`. The body is read whole
 first, up to `max_request_bytes`. The path, the query and the body go on as you wrote them. These stay
 behind: the gateway key, wherever a header repeats it, cookies, and headers that say where the request
@@ -805,6 +870,9 @@ commands](#requests-of-the-commands). Every other request to it is refused unles
 | `POST /admin/api/access-keys` | Makes a key for an app, on and without pass-through: `{"name"}`, 1 to 60 characters, unique without regard to case. 201 with the key as `secret`, the only answer that holds it. 409 `name_taken`, or `too_many_keys` past 100; 400 `invalid_name`. |
 | `PATCH /admin/api/access-keys/{id}` | Renames a key, turns it off or on, or says whether it may call a [provider's own API](#passthroughprovider): any of `{"name", "on", "pass_through"}`. It counts from the next request on. 404 `not_found`. |
 | `DELETE /admin/api/access-keys/{id}` | Deletes a key: 204. Its requests keep the name it had. |
+| `GET /admin/api/cloned-voices` | The [cloned voices](providers/gnani.md#cloned-voices) (`voices`), each with its `id`, `name`, `service`, the `model` that speaks with it (`null` once the service is gone from the settings) and `created_at`; and the services that can make one (`services`), each with its `name`, `model`, `min_seconds`, `max_seconds` and `formats` of a recording. Never what the service speaks with. |
+| `POST /admin/api/cloned-voices` | Makes a voice from a recording: a multipart form with `name` (1 to 60 characters, unique for the service without regard to case), `file`, `speaker_agreed`, which must be `true`, and `service`, which may be left out when only one can. 201 with the voice. Before anything is sent: 409 `speaker_not_agreed`, `name_taken`, or `too_many_voices` past 100; 400 `invalid_name`, `unsupported_format` or `clip_length`; 422 `no_cloning`. 502 `cloning_failed` says why the service made none. The usage log does not count it. |
+| `DELETE /admin/api/cloned-voices/{id}` | Deletes a voice: 204. A request that names it is refused from the next one on. 404 `not_found`. |
 | `GET /admin/api/local-models` | The speech models for this computer: the `folder`, the room left on its disk (`free_bytes`), whether this speakmux has the speech library (`built_in`), and each model with its `side`, `license` (`name`, `url`, `about`), `download_bytes`, `disk_bytes`, `memory_bytes` and `state`: `absent`, `waiting`, `downloading`, `unpacking`, `ready`, `broken` (a file is missing or was changed) or `failed`, with the reason as `problem`. `received_bytes` is how much of its download is here, also after one that broke off. |
 | `POST /admin/api/local-models/{name}/download` | Starts a download, which goes on by itself, or from where an earlier one stopped: `{"license"}`, the name of the model's licence, which its owner was shown and agreed to. 202; it does nothing when the model is there. 409 `license_not_agreed`, or `no_local_speech` in a build without the library; 404 `not_found`. |
 | `DELETE /admin/api/local-models/{name}` | Removes a model, or stops its download and deletes what came of it: 204, also when there was nothing. 500 `model_files_failed` names a file that could not be deleted. |
@@ -900,7 +968,8 @@ same. Each save, reload and undo logs one line with the kinds of change and the 
 
 With `[usage] enabled` (the default; see [`[usage]`](configuration.md#usage)), the gateway keeps a row
 for each request to `/v1/audio/transcriptions`, `/v1/audio/speech` and `/v1/realtime`, and their
-three playground paths, once the request names a model. A live transcription has one row, written when it is
+three playground paths, once the request names a model. A conversation with a voice agent has a row for
+each stretch that was transcribed and each piece that was spoken. A live transcription has one row, written when it is
 over, with `live`, all its audio seconds, and as `first_ms` the time from its first audio to its first
 words. A request refused before that, such as one without a valid gateway
 key, is not kept. A row holds the time, whether an app or the playground sent it, the model as named
@@ -992,9 +1061,9 @@ ran when the language chose another. A `language` without the form of a code is 
 | `method_not_allowed` | 405 | `invalid_request_error` | The endpoint does not answer this method | Use a method of the `Allow` header |
 | `request_timeout` | 408 | `invalid_request_error` | The body of the request did not arrive in time | Try again. For slow links, raise `body_read_timeout_ms` |
 | `forbidden_host` | 403 | `permission_error` | Authentication is off, and the request names a host that is not this computer, or a browser sent it from a page of another site. Or it is for `/metrics` from another computer while `[metrics]` has no `key` | Call the gateway as `localhost` or a loopback address, from this computer. To reach it under another name, turn authentication on |
-| `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live transcription](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
-| `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live transcriptions are open | Try again when one has ended, or raise `max_sessions` |
-| `session_expired` | 408 | `invalid_request_error` | A live transcription reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
+| `forbidden_origin` | 403 | `permission_error` | A page of another site tried to open a [live session](#get-v1realtime) | Open it from a program or a server, which sends no `Origin` |
+| `too_many_sessions` | 429 | `rate_limit_error` | `max_sessions` live sessions are open | Try again when one has ended, or raise `max_sessions` |
+| `session_expired` | 408 | `invalid_request_error` | A live session reached `max_session_seconds`, or got no audio for `client_idle_seconds`. It comes as an `error` event, not as a status | Open another one |
 | `passthrough_not_allowed` | 403 | `permission_error` | The gateway key may not call a [provider's own API](#passthroughprovider) | Use a key of `[server.auth]`, or one that may |
 
 The admin API of the web page has codes of its own, listed under [The admin API](#the-admin-api).
@@ -1028,7 +1097,8 @@ This was checked with version 3.69.1 of the SDK.
 
 ## What is not supported
 
-- **Realtime conversations.** `/v1/realtime` transcribes and does nothing else.
+- **For voice agents**: tools, telephone calls, a greeting before the person speaks, and models that take speech and
+  answer with speech by themselves.
 - **Language detection of a clip** by the gateway. Without `language`, the provider decides. For speech
   the gateway knows a language only by its script: Hindi in Latin letters is not found.
 - **The formats** `aac` for speech, and `srt` and `vtt` for transcripts.

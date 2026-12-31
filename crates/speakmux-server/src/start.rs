@@ -12,12 +12,13 @@ use speakmux_core::config::{
 };
 use speakmux_core::outbound::Clients;
 use speakmux_core::routing::chain::{ModelInfo, Providers, build_all, build_direct};
+use speakmux_providers::chat::ChatModel;
 use speakmux_providers::check::{WRONG_SIDE, file_problems, metrics_warnings};
 use speakmux_providers::registry::{self, direct_models, targets};
 use tokio::net::TcpListener;
 
 use crate::admin::{self, Admin};
-use crate::app::{AppState, Counted, Passing, Source};
+use crate::app::{Agents, AppState, Counted, Passing, Source};
 use crate::auth::GatewayKeys;
 use crate::daily_bills::OpenAiReader;
 use crate::live::{LeftOut, ProviderHook, Reload};
@@ -61,6 +62,8 @@ pub struct Checked {
     openai_reader: Option<OpenAiReader>,
     /// The provider's own API of each entry that has pass-through on.
     passing: Passing,
+    /// The language model of each voice agent.
+    agents: Agents,
     /// The resolved secrets of `[metrics]`, while it is on.
     monitoring: Option<Monitoring>,
     /// The metrics of the state this one comes after, on a reload.
@@ -133,6 +136,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
             api_key_id: openai.api_key_id.clone(),
         }),
     };
+    let agents = agents(&config, &clients, env, name)?;
     let monitoring = monitoring(&config, env, name)?;
     Ok(Checked {
         config,
@@ -151,6 +155,7 @@ pub fn check(file: ConfigFile<'_>, env: &dyn SecretSource) -> Result<Checked, Se
         no_keys: no_keys.into_iter().next(),
         openai_reader,
         passing,
+        agents,
         monitoring,
         metrics: None,
         latest: Latest::default(),
@@ -291,7 +296,8 @@ impl Checked {
     }
 
     /// The state of the server: the models on this computer are given what the
-    /// admin state runs them with; the voices of every text-to-speech model
+    /// admin state runs them with, and the voices made from a recording are put
+    /// behind their names; the voices of every text-to-speech model
     /// are asked for once, over the network, then every chain of the
     /// configuration and every direct chain is built. A voice that an alias
     /// names for a target and the provider's list lacks is a warning in the
@@ -319,6 +325,7 @@ impl Checked {
             no_keys,
             openai_reader,
             passing,
+            agents,
             monitoring,
             metrics,
             latest,
@@ -328,7 +335,10 @@ impl Checked {
             return Err(refused_config(vec![no_keys]));
         }
         let providers = match &admin {
-            Some(admin) => admin::run_local_models(providers, &config, admin),
+            Some(admin) => {
+                let providers = admin::run_local_models(providers, &config, admin);
+                admin::run_cloned_voices(providers, &config, admin)
+            }
             None => providers,
         };
         let providers = if left_out.voices {
@@ -395,6 +405,7 @@ impl Checked {
             openai_reader,
             sessions,
             passing,
+            agents,
             metrics,
             latest,
             telemetry,
@@ -428,6 +439,32 @@ fn gateway_keys(
     GatewayKeys::resolve(&auth.keys, env)
         .map(Some)
         .map_err(|errors| refused(file, errors))
+}
+
+/// The language model of each voice agent of `config`, with its key.
+fn agents(
+    config: &Config,
+    clients: &Clients,
+    env: &dyn SecretSource,
+    file: &str,
+) -> Result<Agents, ServeError> {
+    let mut agents = Agents::new();
+    for (name, agent) in &config.agents {
+        let llm = &agent.llm;
+        let key = llm
+            .key
+            .as_ref()
+            .map(|key| key.resolve(env))
+            .transpose()
+            .map_err(|error| refused(file, [error.message]))?;
+        // Loading the configuration made sure that the proxy is there.
+        let Some(http) = clients.get(config.route_of_llm(llm)) else {
+            continue;
+        };
+        let model = ChatModel::new(http.clone(), llm.address(), llm.model.clone(), key);
+        agents.insert(name.clone(), model);
+    }
+    Ok(agents)
 }
 
 /// The secrets of `[metrics]` while it is on. `file` names the configuration

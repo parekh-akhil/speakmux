@@ -54,11 +54,18 @@ the settings file, the page asks for the whole answer instead.
 and the words come back, with when each word was said if you ask for it and the service gives it. If
 the browser did not allow the microphone, the page says how to allow it.
 
-Requests from these two pages count in Activity and Usage as **This page**.
+**Talk** holds a spoken conversation with a voice agent of the settings file
+([configuration.md](configuration.md#voice-agents-agentsname) says how to add one). Press the button and speak; the agent answers
+aloud, and the page shows what both said and how soon the last answer began. Speak over the agent to stop it. With
+headphones it does not hear itself.
+
+Requests from these three pages count in Activity and Usage as **This page**.
 
 ![Speak](../web/e2e/__screenshots__/visual.spec.ts/speak-desktop-light.png)
 
 ![Listen](../web/e2e/__screenshots__/visual.spec.ts/listen-desktop-light.png)
+
+![Talk](../web/e2e/__screenshots__/visual.spec.ts/talk-desktop-light.png)
 
 ## Activity and Usage
 
@@ -79,7 +86,8 @@ results are `client_closed` and `stream_broken`. The CSV file has the columns `s
 time to the first sound.
 
 A live transcription has one line too. When another service went on with it after the first one failed,
-it has a line for each, with what each heard and may have cost.
+it has a line for each, with what each heard and may have cost. A conversation with a voice agent has a line for each
+stretch that was heard and each piece that was spoken; its language model is not counted.
 
 **Usage** adds them up by service, by model, by app and by day, over the last 7, 30 or 90 days, and
 can save them as a CSV file. Each chart has a table with the same numbers. Costs are estimates from each service's published
@@ -103,7 +111,7 @@ changes that, or turns the log off.
 ## Services and Routes
 
 **Services** lists each speech service the gateway knows, with its models and whether a key is set.
-Add a service (Groq, Deepgram, Gemini, Gnani, OpenAI or a server of your own), paste its key and test it with a call
+Add a service (Groq, Deepgram, Gemini, Gnani, OpenAI, Sarvam or a server of your own), paste its key and test it with a call
 that costs nothing, or turn a key off. A key typed here is saved in `secrets.toml`, next to
 `config.toml`, readable by its owner only, and is never shown again.
 
@@ -111,8 +119,8 @@ A test of a key also reads the models the service lists for that key, and the pa
 gateway can use. Deepgram lists the models of the key's project, with each voice of a speech model
 under it; Groq, OpenAI and a server of your own list the key's models, and of OpenAI's the page
 keeps `gpt-transcribe` only. Gemini gives every key the same list,
-so it shows that a model exists, not that a free key has quota left today. Gnani lists no models,
-so its test says only whether the key works. A key is tested only when
+so it shows that a model exists, not that a free key has quota left today. Gnani and Sarvam list no models,
+so their test says only whether the key works. A key is tested only when
 **Test** is pressed, never when the gateway starts. A speech model whose service sends its speech
 while it makes it is marked, once that is `done` or `partial` in [PROVIDERS.md](../PROVIDERS.md). **Choose models** turns the models a service
 serves on and off, each marked by whether its key can use it.
@@ -153,6 +161,18 @@ the page read it, the page says so and changes nothing; **Reload from file** rea
 ![Services](../web/e2e/__screenshots__/visual.spec.ts/services-desktop-light.png)
 
 ![Routes](../web/e2e/__screenshots__/visual.spec.ts/routes-desktop-light.png)
+
+## Cloned voices
+
+A cloned voice is made from a recording of someone, and speaks any text in their voice. The page needs a service
+that makes them, which today is [Gnani](providers/gnani.md#cloned-voices). Press **Clone a voice**, record with the
+microphone or add a file, give the voice a name, and say that the person in the recording agreed: without that
+nothing is sent. The page says when a recording has the wrong length before it is sent.
+
+The voice is then in the list of its model on Speak, and apps name it as their `voice`. The gateway does not keep
+the recording. It keeps what the service made of it, in `speakmux.db`, and **Delete** removes that.
+
+![Cloned voices](../web/e2e/__screenshots__/visual.spec.ts/voices-desktop-light.png)
 
 ## Access keys
 

@@ -3,12 +3,16 @@
 
 use std::ops::Not as _;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
-use super::{AtSignIn, Service, run, write};
+use super::{AtSignIn, Service, remove, run, write};
 
 /// How much longer than the gateway systemd waits before it ends it, in
 /// seconds.
 const MARGIN: u64 = 5;
+
+/// How often a unit that is about to end is looked at.
+const LOOK_EVERY: Duration = Duration::from_millis(50);
 
 /// Whether the user has a systemd that answers.
 pub fn answers() -> bool {
@@ -63,16 +67,58 @@ pub fn set_at_sign_in(service: &Service, on: bool, grace: u64) -> Result<(), Str
     run("systemctl", &["--user", "disable", &unit(service)]).map(drop)
 }
 
+/// Removes the unit of `service`, and says whether it is gone.
+///
+/// One that is active is given `patience` to end and is kept after that:
+/// without its unit, systemd would not start it again after a crash.
+pub fn clear(service: &Service, patience: Duration) -> Result<bool, String> {
+    let path = path(service)?;
+    if !path.exists() {
+        return Ok(true);
+    }
+    let until = Instant::now() + patience;
+    while !has_ended(service) {
+        if Instant::now() >= until {
+            return Ok(false);
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+    // systemd goes on listing a unit that failed until it is reset.
+    let _ = run("systemctl", &["--user", "reset-failed", &unit(service)]);
+    remove(&path)?;
+    run("systemctl", &["--user", "daemon-reload"]).map(|_| true)
+}
+
+/// Whether nothing of `service` runs or is about to. One that cannot be
+/// asked is taken to run.
+fn has_ended(service: &Service) -> bool {
+    let unit = unit(service);
+    run(
+        "systemctl",
+        &["--user", "show", "--property=ActiveState", &unit],
+    )
+    .is_ok_and(|output| {
+        matches!(
+            output.stdout.trim_ascii(),
+            b"ActiveState=inactive" | b"ActiveState=failed"
+        )
+    })
+}
+
 /// Writes the unit of `service` and has systemd read it.
 fn prepare(service: &Service, grace: u64) -> Result<(), String> {
+    write(&path(service)?, &text(service, grace))?;
+    run("systemctl", &["--user", "daemon-reload"]).map(drop)
+}
+
+/// Where the unit of `service` is.
+fn path(service: &Service) -> Result<PathBuf, String> {
     let folder = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| Some(std::env::home_dir()?.join(".config")))
         .ok_or("your home folder is not known, so no service can be written")?;
-    let path = folder.join("systemd/user").join(unit(service));
-    write(&path, &text(service, grace))?;
-    run("systemctl", &["--user", "daemon-reload"]).map(drop)
+    Ok(folder.join("systemd/user").join(unit(service)))
 }
 
 fn unit(service: &Service) -> String {

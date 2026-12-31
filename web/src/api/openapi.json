@@ -294,6 +294,97 @@
         }
       }
     },
+    "/admin/api/cloned-voices": {
+      "get": {
+        "tags": [
+          "voices"
+        ],
+        "summary": "The voices made from a recording, and the services that can make one.",
+        "operationId": "cloned_voices",
+        "responses": {
+          "200": {
+            "description": "The voices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClonedVoiceList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "voices"
+        ],
+        "summary": "Makes a voice from a recording. The recording goes to the service, which\nmay charge for it, and is not kept.",
+        "operationId": "clone_voice",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceToMake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The voice, which requests may name from now on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClonedVoiceItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The form cannot be read (`invalid_request`), the name is empty, too long or has a control character (`invalid_name`), or the service does not take the recording: its format (`unsupported_format`) or its length (`clip_length`)"
+          },
+          "409": {
+            "description": "`speaker_agreed` is not `true` (`speaker_not_agreed`), another voice of the service has the name (`name_taken`), or there are 100 voices (`too_many_voices`)"
+          },
+          "422": {
+            "description": "The service makes no voice from a recording, or none does (`no_cloning`)"
+          },
+          "502": {
+            "description": "The service made no voice; the message says why (`cloning_failed`)"
+          }
+        }
+      }
+    },
+    "/admin/api/cloned-voices/{id}": {
+      "delete": {
+        "tags": [
+          "voices"
+        ],
+        "summary": "Deletes a voice: a request that names it is refused from the next one on,\nand what the service gave for it is gone from this computer.",
+        "operationId": "delete_cloned_voice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The number of the voice",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It is deleted"
+          },
+          "404": {
+            "description": "No voice has this number (`not_found`)"
+          }
+        }
+      }
+    },
     "/admin/api/config": {
       "get": {
         "tags": [
@@ -2504,6 +2595,108 @@
           }
         }
       },
+      "ClonedVoiceItem": {
+        "type": "object",
+        "description": "A voice made from a recording. What the provider speaks with is not shown.",
+        "required": [
+          "id",
+          "name",
+          "service",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it was made, in seconds since 1970.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its number."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model that speaks with it, as a request names it. `null` when the\nservice is not in the settings any more."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name: what a request names as its `voice`."
+          },
+          "service": {
+            "type": "string",
+            "description": "The service that made it, and the only one that speaks with it."
+          }
+        }
+      },
+      "ClonedVoiceList": {
+        "type": "object",
+        "description": "The voices made from a recording, and who can make one.",
+        "required": [
+          "services",
+          "voices"
+        ],
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloningService"
+            },
+            "description": "The services of the settings that make a voice from a recording. Empty\nwhen none of them does."
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClonedVoiceItem"
+            },
+            "description": "The voices, the earliest made first."
+          }
+        }
+      },
+      "CloningService": {
+        "type": "object",
+        "description": "A service that makes a voice from a recording.",
+        "required": [
+          "name",
+          "model",
+          "min_seconds",
+          "max_seconds",
+          "formats"
+        ],
+        "properties": {
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The formats of a recording it takes, by their file extension."
+          },
+          "max_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The longest recording it takes, in seconds.",
+            "minimum": 0
+          },
+          "min_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The shortest recording it takes, in seconds.",
+            "minimum": 0
+          },
+          "model": {
+            "type": "string",
+            "description": "The model that speaks with its voices, as a request names it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name in the settings."
+          }
+        }
+      },
       "ConfigState": {
         "type": "object",
         "description": "The configuration file as the page may change it.",
@@ -4472,6 +4665,37 @@
           }
         }
       },
+      "VoiceToMake": {
+        "type": "object",
+        "description": "The form that makes a voice.",
+        "required": [
+          "name",
+          "speaker_agreed",
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "The recording: one person speaking."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the voice: 1 to 60 characters, unique for the service\nwithout regard to case."
+          },
+          "service": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The service that makes it. May be left out when only one can."
+          },
+          "speaker_agreed": {
+            "type": "boolean",
+            "description": "`true`: the person in the recording agreed to this. Without it nothing\nis sent to the service."
+          }
+        }
+      },
       "WaitingReport": {
         "type": "object",
         "description": "A report that waits to be sent.",
@@ -4537,6 +4761,10 @@
     {
       "name": "access",
       "description": "Access keys for apps: made, renamed, turned off and on, and deleted"
+    },
+    {
+      "name": "voices",
+      "description": "Voices made from a recording of someone who agreed: made, listed and deleted"
     },
     {
       "name": "local",

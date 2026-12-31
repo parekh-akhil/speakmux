@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { cn } from './cn';
 
 export type Area =
-  'home' | 'speak' | 'listen' | 'activity' | 'usage' | 'services' | 'routes' | 'health';
+  'home' | 'speak' | 'listen' | 'talk' | 'activity' | 'usage' | 'services' | 'routes' | 'health';
 
 export const MAIN_HEADING_ID = 'main-heading';
 

@@ -23,7 +23,7 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   is allowed.
 - A secret is never written in the file. A credential is a reference to an environment variable
   (see [Secrets](#secrets)).
-- A name of a provider entry, of a chain or of a proxy is 1 to 64 characters: lowercase letters, digits, `-`
+- A name of a provider entry, of a chain, of a voice agent or of a proxy is 1 to 64 characters: lowercase letters, digits, `-`
   and `_`.
 - An empty file is valid: it defines no provider and no chain, and every section has its
   defaults.
@@ -31,7 +31,7 @@ rules are in decision records [0005](adr/0005-routing-retries-and-health.md) (ro
   served, but only with access keys made on the web page: until one is made, every app is refused.
   `speakmux check-config` notes such a file. To let apps in without a key, set `enabled = false`
   while the gateway listens on a loopback address (see [`[server.auth]`](#serverauth)).
-- The gateway starts only when the variable of every credential, of every proxy's user name and
+- The gateway starts only when the variable of every credential, of every voice agent's language model, of every proxy's user name and
   password and, while authentication is on, of every gateway key is set.
 
 ## Provider entries: `[providers.<name>]`
@@ -40,8 +40,8 @@ One table per provider entry. A chain refers to an entry by its name.
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `kind` | The entry's name | `deepgram`, `gemini`, `gnani`, `groq`, `local`, `openai` or `openai_compatible` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
-| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini`, `gnani`, `groq` and `openai`, whose addresses are fixed |
+| `kind` | The entry's name | `deepgram`, `gemini`, `gnani`, `groq`, `local`, `openai`, `openai_compatible` or `sarvam` | Which adapter serves the entry (see the kinds below). Follows the rule for names |
+| `base_url` | None | An absolute `http://` or `https://` URL with a host, and no user name, password, query or fragment | Where the provider's API is. Required for `openai_compatible`. Refused for `deepgram`, `gemini`, `gnani`, `groq`, `openai` and `sarvam`, whose addresses are fixed |
 | `credentials` | None; required but for `local`, which takes none | A list of at least one `env:NAME` or `secret:NAME`, none twice | The keys of the entry. Each one is tried as a target of its own |
 | `strategy` | `"ordered"` | `"ordered"`, `"round_robin"`, `"latency"` | The order in which the entry's credentials are tried |
 | `stt_models` | None | A list of models, none twice, each following the rule for the model of a target (see [Chains](#chains-chainsname)) | The speech-to-text models a request may name directly as `<entry>/<model>`. For every kind but `openai_compatible`, whose manifests list their models, the list chooses among the manifest's speech-to-text models, and any other model is an error, also one the manifest lists for text to speech; without the list the entry serves every speech-to-text model of the manifest. For `openai_compatible`, which lists none of its own, the list names the server's speech-to-text models, and without it the entry serves none directly |
@@ -78,15 +78,17 @@ The kinds, and where each sends its requests:
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta`, fixed | `gemini-3.5-transcribe` (speech to text), `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` (text to speech) | [Gemini API](providers/gemini.md) |
 | `gnani` | `https://api.vachana.ai`, fixed | `prisma-v3.0`, `prisma-v2.5` (speech to text), `timbre-v3.0`, `timbre-v2.5` (text to speech) | [Gnani](providers/gnani.md) |
 | `groq` | `https://api.groq.com/openai/v1`, fixed | `whisper-large-v3`, `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` (text to speech) | [Groq](providers/groq.md) |
-| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `whisper-base`, `omnilingual-300m` (speech to text), `supertonic-3` (text to speech) | [This computer](providers/local.md) |
+| `local` | none: the models run on this computer | `whisper-turbo`, `omnilingual-1b`, `parakeet-v3`, `whisper-base`, `omnilingual-300m` (speech to text), `supertonic-3` (text to speech) | [This computer](providers/local.md) |
 | `openai` | `https://api.openai.com/v1`, fixed | `gpt-transcribe` and `gpt-live-transcribe` (speech to text only: a speech chain may not name an `openai` entry) | [OpenAI](providers/openai.md) |
 | `openai_compatible` | its `base_url` | none: `stt_models` and `tts_models` name them | [OpenAI-compatible servers](providers/openai_compatible.md) |
+| `sarvam` | `https://api.sarvam.ai`, fixed | `saaras:v4`, `saaras:v3` (speech to text), `bulbul:v4-flash`, `bulbul:v3` (text to speech) | [Sarvam](providers/sarvam.md) |
 
 The Deepgram and Gemini adapters were checked against the providers on 2026-12-20, and the test
 suite replays the answers recorded then. [PROVIDERS.md](../PROVIDERS.md) gives each capability's
 status; Gemini refuses segments, a speaking speed, MP3 and Opus before sending. The Gnani adapter
 passed its live tests against Gnani, last on 2026-12-24.
 OpenAI's live tests passed on 2026-12-24, and the test suite replays the answers recorded then.
+The Sarvam adapter is built from Sarvam's documentation and has not been tried with Sarvam yet.
 
 A request may name a model of an entry directly, as `<entry>/<model>`, instead of a chain: the
 models the entry serves on each side are those of its kind's manifest for that side, or those of
@@ -465,11 +467,11 @@ Speech that is sent on while it is made, and live transcription: see
 
 | Field | Default | Allowed | What it does |
 | --- | --- | --- | --- |
-| `enabled` | `true` | `true`, `false` | Whether an app may ask for speech with `stream_format` and for the text of a clip with `stream`, and open a live transcription. With `false`, `audio` gets the whole audio as one answer, and `sse`, `stream` and `/v1/realtime` are refused with 400 |
+| `enabled` | `true` | `true`, `false` | Whether an app may ask for speech with `stream_format` and for the text of a clip with `stream`, and open a live transcription or a conversation with a voice agent. With `false`, `audio` gets the whole audio as one answer, and `sse`, `stream` and `/v1/realtime` are refused with 400 |
 | `idle_timeout_ms` | `15000` | 1 to 86400000 | The longest wait for the next audio from a provider, after the first. Speech that waits longer is broken off, and so is the text of a clip. In a live transcription, the longest a provider may say nothing while someone speaks; its session then counts as broken, and the chain is asked for another |
-| `max_sessions` | `20` | 1 to 1000 | The most live transcriptions at once. One more is refused with 429. They do not count toward `max_connections` |
-| `max_session_seconds` | `3600` | 1 to 86400 | How long a live transcription may last. At the end of this time its last words are sent and it is closed |
-| `client_idle_seconds` | `60` | 1 to 86400 | How long a live transcription may go without audio from its app. It is then ended in the same way |
+| `max_sessions` | `20` | 1 to 1000 | The most live transcriptions and conversations at once. One more is refused with 429. They do not count toward `max_connections` |
+| `max_session_seconds` | `3600` | 1 to 86400 | How long a live transcription or a conversation may last. At the end of this time its last words are sent and it is closed |
+| `client_idle_seconds` | `60` | 1 to 86400 | How long one may go without audio from its app. It is then ended in the same way |
 
 The deadline of a step covers the time to the first sound. After it only `idle_timeout_ms` applies:
 there is no limit on the whole. The time an app takes to read is not counted.
@@ -821,6 +823,55 @@ A language code is parts joined by a single `-`, at most 35 characters in all. T
 to 8 letters. Each later part is 1 to 8 letters or digits. `hi`, `hi-IN` and `zh-Hans-CN` are codes;
 `h`, `hi_IN`, `hi-` and `-hi` are not. A file with another code does not load. A code keeps the case
 it is written in, and codes are compared without regard to case.
+
+## Voice agents: `[agents.<name>]`
+
+A voice agent holds a spoken conversation. It turns what a person says into text, gives it to a language model
+you choose, and speaks the answer. Apps reach it at
+[`/v1/realtime?model=<name>`](api.md#a-conversation-with-a-voice-agent), and **Talk** on the web page tries it.
+
+```toml
+[providers.groq]
+credentials = ["env:GROQ_API_KEY"]
+
+[agents.assistant]
+listen = "groq/whisper-large-v3"
+speak = "groq/canopylabs/orpheus-v1-english"
+voice = "troy"
+instructions = "You help the visitors of a museum."
+
+[agents.assistant.llm]
+base_url = "http://localhost:11434/v1"
+model = "llama3.2"
+```
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `listen` | Required | A chain of speech to text, or a `provider/model` | What hears the person. The first words of the answer come sooner with one that transcribes live |
+| `speak` | Required | A chain of text to speech, or a `provider/model` | What speaks the answer |
+| `voice` | The `default_voice` of the chain | A voice, or a name of `[voices.aliases]` | The agent's voice. Needed unless `speak` is a chain with a `default_voice` |
+| `language` | None | A language code | The language of the conversation, for both sides |
+| `instructions` | None | Up to 16000 characters | What the language model is told about its task. The gateway adds that its answer is spoken |
+
+`[agents.<name>.llm]` is the language model. It can be any program or service with the chat completions API of
+OpenAI, such as Ollama or LM Studio on your computer, OpenAI, Groq or OpenRouter:
+
+| Field | Default | Allowed | What it does |
+| --- | --- | --- | --- |
+| `base_url` | Required | An `http` or `https` address | Where it is. The gateway adds `/chat/completions` |
+| `model` | Required | A model of it | The model that answers |
+| `key` | None | `"env:NAME"` | The variable that holds its key. A program on your computer needs none |
+| `proxy` | As `[network]` says | A name of `[proxies]`, or `"none"` | The proxy it is reached through |
+
+- An agent has a name of its own: no chain may have the same.
+- What people say to an agent goes to its language model as text, with the conversation so far. Choose one that
+  you trust with it.
+- Choose a small, fast model. A person waits for its first sentence. One that writes its thinking into the
+  answer would say that aloud.
+- The gateway keeps no conversation after its session, and counts no tokens or cost of the language model.
+- The web page does not change agents yet. Write them in the file.
+
+The reasons are in [decision record 0021](adr/0021-voice-agents.md).
 
 ## Before you expose the gateway to a network
 

@@ -251,7 +251,11 @@ pub fn transcribe(
 }
 
 /// The answer to `request`, when it is a good one.
-async fn answered(request: reqwest::RequestBuilder) -> Result<Response, String> {
+///
+/// # Errors
+///
+/// What the gateway says is wrong, or that it stopped answering.
+pub async fn answered(request: reqwest::RequestBuilder) -> Result<Response, String> {
     let answer = request
         .send()
         .await

@@ -110,3 +110,19 @@ languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "pa-
 max_chars = 2048
 output_formats = ["wav", "pcm", "mp3", "opus"]
 price = { amount = 1800.0, unit = "inr_per_million_chars", as_of = "2026-12-21", source = "https://docs.gnani.ai/resources/limits-and-billing" }
+
+# Speaks only with a voice made from a recording (POST
+# /api/v1/tts/voice-clone/embeddings; see https://docs.gnani.ai/api/VC/quickstart,
+# read on 2026-12-31). Not yet called live: no recording, only hand-written
+# answers in the unit tests. Gnani does not say which languages it speaks, so
+# none are listed. It says the price of making a voice is still to be decided.
+[[models]]
+id = "vachana-vc-v1"
+kind = "tts"
+group = "paid"
+max_chars = 2048
+output_formats = ["wav", "pcm", "mp3", "opus"]
+price = { amount = 1800.0, unit = "inr_per_million_chars", as_of = "2026-12-31", source = "https://docs.gnani.ai/api/VC/limits" }
+
+[models.capabilities]
+speed = { status = "unsupported", note = "Gnani takes no speed with a cloned voice, so one other than 1.0 is refused before anything is sent." }

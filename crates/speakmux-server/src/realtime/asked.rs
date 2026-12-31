@@ -1,7 +1,7 @@
 //! What a client sends during a session: each message one JSON object with a
 //! `type`, as OpenAI's Realtime API takes it.
 
-use axum::extract::ws::{Message, WebSocket};
+use axum::extract::ws::{Message, Utf8Bytes, WebSocket};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
@@ -23,13 +23,14 @@ pub(super) const MAX_RECEIVED: usize = 4 * MAX_MESSAGE;
 /// The longest id of a client's event that an error repeats.
 const MAX_EVENT_ID: usize = 512;
 
-const NOT_JSON: &str = "a message must be the text of a JSON object with a `type`";
+pub(super) const NOT_JSON: &str = "a message must be the text of a JSON object with a `type`";
 const TOO_LONG: &str = "a message may have at most 1 MiB; send the audio in shorter pieces";
 const UNKNOWN: &str = "this gateway takes `session.update`, `input_audio_buffer.append` and \
                        `input_audio_buffer.commit`";
-const NO_CLEAR: &str = "audio is passed on as it arrives, so it cannot be taken back; end the \
+pub(super) const NO_CLEAR: &str = "audio is passed on as it arrives, so it cannot be taken back; end the \
                         phrase with `input_audio_buffer.commit` and ignore its words";
-const NOT_AUDIO: &str = "`audio` must be base64 of PCM audio with whole samples of 16 bits";
+pub(super) const NOT_AUDIO: &str =
+    "`audio` must be base64 of PCM audio with whole samples of 16 bits";
 
 /// What the client wants.
 #[derive(Debug)]
@@ -50,10 +51,10 @@ pub(super) struct Sent {
     pub(super) event_id: Option<String>,
 }
 
-/// What came from the client.
+/// What came from the client; a message is a [`Sent`] once it is read.
 #[derive(Debug)]
-pub(super) enum Got {
-    Sent(Sent),
+pub(super) enum Got<S = Sent> {
+    Sent(S),
     /// The client closed the session.
     Closed,
     /// The connection was lost.
@@ -63,23 +64,41 @@ pub(super) enum Got {
 /// Waits for what the client sends next. The future may be dropped and made
 /// again: nothing is lost.
 pub(super) async fn next(reader: &mut SplitStream<WebSocket>) -> Got {
+    match message(reader).await {
+        Got::Sent(text) => Got::Sent(match &text {
+            Ok(text) => read(text),
+            Err(error) => Sent {
+                asked: Err(error.clone()),
+                event_id: None,
+            },
+        }),
+        Got::Closed => Got::Closed,
+        Got::Lost => Got::Lost,
+    }
+}
+
+/// The text of the next message, or why it is not one that is read. The
+/// future may be dropped as that of [`next`].
+pub(super) async fn message(
+    reader: &mut SplitStream<WebSocket>,
+) -> Got<Result<Utf8Bytes, ApiError>> {
     loop {
         match reader.next().await {
             None | Some(Err(_)) => return Got::Lost,
             Some(Ok(Message::Close(_))) => return Got::Closed,
             Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
             Some(Ok(Message::Binary(_))) => {
-                return Got::Sent(Sent {
-                    asked: Err(invalid(NOT_JSON)),
-                    event_id: None,
-                });
+                return Got::Sent(Err(invalid(NOT_JSON)));
             }
-            Some(Ok(Message::Text(text))) => return Got::Sent(read(text.as_str())),
+            Some(Ok(Message::Text(text))) if text.len() > MAX_MESSAGE => {
+                return Got::Sent(Err(ApiError::new(Code::InputTooLarge, TOO_LONG)));
+            }
+            Some(Ok(Message::Text(text))) => return Got::Sent(Ok(text)),
         }
     }
 }
 
-fn invalid(message: &'static str) -> ApiError {
+pub(super) fn invalid(message: &'static str) -> ApiError {
     ApiError::new(Code::InvalidRequest, message)
 }
 
@@ -95,12 +114,6 @@ struct Fields {
 
 /// Reads one message.
 fn read(text: &str) -> Sent {
-    if text.len() > MAX_MESSAGE {
-        return Sent {
-            asked: Err(ApiError::new(Code::InputTooLarge, TOO_LONG)),
-            event_id: None,
-        };
-    }
     let Ok(fields) = serde_json::from_str::<Fields>(text) else {
         return Sent {
             asked: Err(invalid(NOT_JSON)),
@@ -120,15 +133,22 @@ fn read(text: &str) -> Sent {
         "input_audio_buffer.clear" => Err(ApiError::new(Code::UnsupportedCapability, NO_CLEAR)),
         _ => Err(invalid(UNKNOWN).with_param("type")),
     };
-    let event_id = match fields.event_id {
+    Sent {
+        asked,
+        event_id: event_id(fields.event_id),
+    }
+}
+
+/// The id of a client's event, when an error may repeat it.
+pub(super) fn event_id(sent: Option<Value>) -> Option<String> {
+    match sent {
         Some(Value::String(id)) if id.len() <= MAX_EVENT_ID => Some(id),
         _ => None,
-    };
-    Sent { asked, event_id }
+    }
 }
 
 /// The audio of `base64`, when it has whole samples.
-fn audio_of(base64: &str) -> Option<Bytes> {
+pub(super) fn audio_of(base64: &str) -> Option<Bytes> {
     let audio = STANDARD.decode(base64).ok()?;
     (!audio.is_empty() && audio.len() % 2 == 0).then(|| Bytes::from(audio))
 }
@@ -178,7 +198,6 @@ mod tests {
             code(r#"{"type":"input_audio_buffer.clear"}"#),
             "unsupported_capability"
         );
-        assert_eq!(code(&" ".repeat(MAX_MESSAGE + 1)), "input_too_large");
     }
 
     #[test]

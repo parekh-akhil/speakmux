@@ -167,3 +167,23 @@ fn a_proxy_that_others_can_read_is_a_warning() {
     assert!(warnings[1].starts_with("provider `near`: "), "{warnings:?}");
     assert!(warnings[1].contains("proxy `open`"), "{warnings:?}");
 }
+
+#[test]
+fn a_voice_agent_may_name_only_a_model_that_works_on_its_side() {
+    let agent = |listen: &str, speak: &str| {
+        format!(
+            "{VALID}\n[agents.a]\nlisten = \"{listen}\"\nspeak = \"{speak}\"\nvoice = \"troy\"\n\
+             llm = {{ base_url = \"https://llm.example/v1\", model = \"m\" }}\n"
+        )
+    };
+    let speaks = "groq/canopylabs/orpheus-v1-english";
+    let hears = "groq/whisper-large-v3";
+    let env = env(&["GATE", "GROQ"]);
+
+    assert!(check(&agent(hears, speaks), "config.toml", &env).is_ok());
+
+    let problems = check(&agent(speaks, hears), "config.toml", &env).unwrap_err();
+    let codes: Vec<_> = problems.iter().map(|problem| problem.code).collect();
+    assert_eq!(codes, [WRONG_SIDE, WRONG_SIDE], "{problems:?}");
+    assert!(problems[0].message.contains("agent `a`"), "{problems:?}");
+}

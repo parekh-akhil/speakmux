@@ -57,6 +57,7 @@ fn a_chosen_chain_that_was_not_built_is_no_error_of_the_request() {
         openai_reader: None,
         sessions: crate::realtime::Places::default(),
         passing: BTreeMap::new(),
+        agents: BTreeMap::new(),
         metrics: None,
         latest: crate::metrics::otlp::Latest::default(),
         telemetry: crate::telemetry::Telemetry::default(),

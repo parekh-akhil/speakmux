@@ -3,7 +3,7 @@
 //! (module `read`), the requests of the usage log and their sums (module
 //! `usage`), changes to the configuration, saved to the file and applied
 //! without a restart (module `config`), the access keys of apps (module
-//! `access_keys`), the speech models of this computer (module
+//! `access_keys`), voices made from a recording (module `cloned_voices`), the speech models of this computer (module
 //! `local_models`), and the playground, which runs Speak and Listen for a
 //! signed-in admin: the same handlers as `/v1/audio/speech`,
 //! `/v1/audio/transcriptions`, `/v1/models` and `/v1/audio/voices`, under
@@ -35,6 +35,7 @@
 
 mod access_keys;
 mod auth;
+mod cloned_voices;
 mod command;
 mod config;
 mod error;
@@ -58,9 +59,10 @@ use axum::extract::DefaultBodyLimit;
 use axum::middleware;
 use axum::routing::{get, post};
 use utoipa::OpenApi;
-use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt as _};
 use utoipa_axum::routes;
 
+pub(crate) use cloned_voices::run as run_cloned_voices;
 pub use command::{COMMAND_KEY_PREFIX, SETUP_LINK, STOP};
 pub use error::AdminError;
 pub use guard::REQUEST_HEADER;
@@ -119,20 +121,32 @@ pub const PLAYGROUND_REALTIME: &str = "/playground/realtime";
         (name = "usage", description = "The speech requests the usage log keeps, and their sums"),
         (name = "settings", description = "Changing the configuration: services, keys, routes, voices and languages, saved to the file and applied without a restart"),
         (name = "access", description = "Access keys for apps: made, renamed, turned off and on, and deleted"),
+        (name = "voices", description = "Voices made from a recording of someone who agreed: made, listed and deleted"),
         (name = "local", description = "The speech models on this computer: downloaded and removed"),
     )
 )]
 struct AdminApi;
 
 /// The routes of the admin API and its description, before the state is
-/// given.
-fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
+/// given. The route that takes a recording gets the limits of `state` for a
+/// body; there is none for the description alone.
+fn parts(
+    state: Option<&AppState>,
+) -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
     let open: OpenApiRouter<AppState> = OpenApiRouter::new()
         .routes(routes!(auth::session_state))
         .routes(routes!(auth::set_up))
         .routes(routes!(auth::sign_in))
         .routes(routes!(auth::sign_out));
+    let mut recordings = routes!(cloned_voices::cloned_voices, cloned_voices::clone_voice);
+    if let Some(state) = state {
+        recordings = recordings
+            .layer(DefaultBodyLimit::max(state.max_body()))
+            .layer(middleware::from_fn_with_state(state.clone(), read_whole));
+    }
     let signed_in: OpenApiRouter<AppState> = OpenApiRouter::new()
+        .routes(recordings)
+        .routes(routes!(cloned_voices::delete_cloned_voice))
         .routes(routes!(read::status))
         .routes(routes!(read::services))
         .routes(routes!(read::routes))
@@ -172,7 +186,7 @@ fn parts() -> (Router<AppState>, utoipa::openapi::OpenApi, Router<AppState>) {
 /// are generated.
 #[must_use]
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    parts().1
+    parts(None).1
 }
 
 /// The routes of the admin API for `state`, with their checks. Empty when
@@ -181,7 +195,7 @@ pub(crate) fn router(state: &AppState) -> Router<AppState> {
     if state.admin().is_none() {
         return Router::new();
     }
-    let (open, _, signed_in) = parts();
+    let (open, _, signed_in) = parts(Some(state));
     let playground = Router::new()
         .route(
             &format!("{ADMIN_API}{PLAYGROUND_TRANSCRIPTIONS}"),

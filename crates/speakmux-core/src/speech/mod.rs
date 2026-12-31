@@ -5,7 +5,7 @@
 //! pieces' audio, also while it arrives, and read a WAV clip's length, and the finding of a text's
 //! language from its script, the tokens a provider counted, what a
 //! provider billed for one call, and the transcription of speech while it is
-//! spoken, with the change of its rate.
+//! spoken, with the change of its rate, and voices made from a recording.
 
 mod audio;
 mod billed;
@@ -45,7 +45,7 @@ pub use stream::{AudioSource, SpeechStream};
 pub use stt::{Segment, SttDetail, SttProvider, SttRequest, Transcript, Word};
 pub use stt_stream::{TranscriptPart, TranscriptSource, TranscriptStream};
 pub use tokens::Tokens;
-pub use tts::{Speech, TtsField, TtsProvider, TtsRequest, Voice};
+pub use tts::{Cloning, Speech, TtsField, TtsProvider, TtsRequest, Voice};
 pub use wav::wav_duration;
 #[cfg(feature = "testkit")]
 pub(crate) use wav::wav_pcm;

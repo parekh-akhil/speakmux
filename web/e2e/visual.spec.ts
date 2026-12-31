@@ -4,16 +4,26 @@
  * are the same on every machine: `npm run test:visual` runs it there.
  */
 import { expect, ready, test } from './fixtures';
-import { ACCESS_KEYS, ACTIVITY, METRICS, TELEMETRY, TODAY, USAGE } from './usage-data';
+import {
+  ACCESS_KEYS,
+  ACTIVITY,
+  CLONED_VOICES,
+  METRICS,
+  TELEMETRY,
+  TODAY,
+  USAGE,
+} from './usage-data';
 
 const PAGES = [
   '/',
   '/speak',
   '/listen',
+  '/talk',
   '/activity',
   '/usage',
   '/services',
   '/routes',
+  '/voices',
   '/access-keys',
   '/health-check',
   '/sign-in',
@@ -43,6 +53,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.route('**/admin/api/activity?*', (route) => route.fulfill({ json: ACTIVITY }));
         await page.route('**/admin/api/access-keys', (route) =>
           route.fulfill({ json: ACCESS_KEYS }),
+        );
+        await page.route('**/admin/api/cloned-voices', (route) =>
+          route.fulfill({ json: CLONED_VOICES }),
         );
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width: size.width, height: size.height });

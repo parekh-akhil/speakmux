@@ -5,12 +5,14 @@
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import {
+  AudioLines,
   Boxes,
   ChartColumn,
   HeartPulse,
   History,
   House,
   KeyRound,
+  MessagesSquare,
   Mic,
   Route,
   Volume2,
@@ -23,10 +25,12 @@ export interface NavItem {
     | '/'
     | '/speak'
     | '/listen'
+    | '/talk'
     | '/activity'
     | '/usage'
     | '/services'
     | '/routes'
+    | '/voices'
     | '/access-keys'
     | '/health-check';
   label: MessageDescriptor;
@@ -40,6 +44,14 @@ export const NAV: NavItem[] = [
   { to: '/', label: msg`Home`, icon: House, area: 'home', group: null, tab: true },
   { to: '/speak', label: msg`Speak`, icon: Volume2, area: 'speak', group: msg`Try it`, tab: true },
   { to: '/listen', label: msg`Listen`, icon: Mic, area: 'listen', group: msg`Try it`, tab: true },
+  {
+    to: '/talk',
+    label: msg`Talk`,
+    icon: MessagesSquare,
+    area: 'talk',
+    group: msg`Try it`,
+    tab: false,
+  },
   {
     to: '/activity',
     label: msg`Activity`,
@@ -69,6 +81,14 @@ export const NAV: NavItem[] = [
     label: msg`Routes`,
     icon: Route,
     area: 'routes',
+    group: msg`Set up`,
+    tab: false,
+  },
+  {
+    to: '/voices',
+    label: msg`Cloned voices`,
+    icon: AudioLines,
+    area: 'speak',
     group: msg`Set up`,
     tab: false,
   },

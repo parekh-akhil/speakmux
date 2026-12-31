@@ -1,0 +1,34 @@
+# The gateway configuration of the end-to-end run in front of Sarvam. See
+# README.md in this folder.
+
+[server]
+listen = "127.0.0.1:8471"
+
+[server.auth]
+keys = ["env:SPEAKMUX_E2E_GATEWAY_KEY"]
+
+[providers.sarvam]
+credentials = ["env:SARVAM_API_KEY"]
+
+# The same service with a key it rejects, to show the fallback.
+[providers.sarvam-rejected]
+kind = "sarvam"
+credentials = ["env:SPEAKMUX_E2E_REJECTED_KEY"]
+
+[chains.listen]
+kind = "stt"
+deadline_ms = 30000
+
+[[chains.listen.steps]]
+targets = ["sarvam-rejected/saaras:v4", "sarvam/saaras:v4"]
+
+[voices.aliases.narrator]
+"sarvam/bulbul:v3" = "shubh"
+
+[chains.speak]
+kind = "tts"
+deadline_ms = 60000
+default_voice = "narrator"
+
+[[chains.speak.steps]]
+targets = ["sarvam/bulbul:v3"]

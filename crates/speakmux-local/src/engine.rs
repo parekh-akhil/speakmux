@@ -8,8 +8,9 @@
 //!   in which the model repeats itself, and is an error.
 //! - It panics on a text with a NUL character. Such a text is refused.
 //! - It reads the first 30 seconds of a clip with Whisper and drops the rest,
-//!   and writes nonsense for a long clip with Omnilingual. A longer clip than
-//!   [`Recognizer::longest_seconds`] is refused; the caller splits it.
+//!   writes nonsense for a long clip with Omnilingual, and makes more mistakes
+//!   in one with Parakeet. A longer clip than [`Recognizer::longest_seconds`]
+//!   is refused; the caller splits it.
 //!
 //! What cannot be put right here: the library is C++, and some of its errors
 //! end the whole program, for example a damaged list of tokens. A gateway must
@@ -20,8 +21,8 @@ use std::path::{Path, PathBuf};
 
 use sherpa_onnx::{
     GenerationConfig, OfflineModelConfig, OfflineOmnilingualAsrCtcModelConfig, OfflineRecognizer,
-    OfflineRecognizerConfig, OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig,
-    OfflineTtsSupertonicModelConfig, OfflineWhisperModelConfig,
+    OfflineRecognizerConfig, OfflineTransducerModelConfig, OfflineTts, OfflineTtsConfig,
+    OfflineTtsModelConfig, OfflineTtsSupertonicModelConfig, OfflineWhisperModelConfig,
 };
 use thiserror::Error;
 
@@ -93,6 +94,18 @@ pub enum RecognizerFiles {
         /// The list of tokens.
         tokens: PathBuf,
     },
+    /// A Parakeet TDT model of NVIDIA, or one made from it.
+    Parakeet {
+        /// The encoder, an ONNX file. Its weights are in a file next to it,
+        /// which it names itself.
+        encoder: PathBuf,
+        /// The decoder, an ONNX file.
+        decoder: PathBuf,
+        /// The joiner, an ONNX file.
+        joiner: PathBuf,
+        /// The list of tokens.
+        tokens: PathBuf,
+    },
 }
 
 /// The files of a text to speech model: the seven of Supertonic.
@@ -119,7 +132,7 @@ pub struct SynthesizerFiles {
 pub struct Heard {
     /// The words.
     pub text: String,
-    /// The language, as Whisper names it (`hi`). Omnilingual does not say.
+    /// The language, as Whisper names it (`hi`). The others do not say.
     pub language: Option<String>,
 }
 
@@ -155,6 +168,7 @@ impl std::fmt::Debug for Spoken {
 pub struct Recognizer {
     inner: OfflineRecognizer,
     is_whisper: bool,
+    longest_seconds: u32,
 }
 
 impl Recognizer {
@@ -170,7 +184,10 @@ impl Recognizer {
             num_threads: i32::from(threads.max(1)),
             ..OfflineModelConfig::default()
         };
-        match files {
+        // Whisper's window is 30 seconds. Omnilingual's makers accept clips
+        // under 40. Parakeet takes more and writes a long clip down worse: 20
+        // is what those who packed it advise.
+        let longest_seconds = match files {
             RecognizerFiles::Whisper {
                 encoder,
                 decoder,
@@ -182,6 +199,7 @@ impl Recognizer {
                     ..OfflineWhisperModelConfig::default()
                 };
                 model.tokens = Some(file(tokens)?);
+                30
             }
             RecognizerFiles::Omnilingual {
                 model: onnx,
@@ -191,8 +209,24 @@ impl Recognizer {
                     model: Some(file(onnx)?),
                 };
                 model.tokens = Some(file(tokens)?);
+                40
             }
-        }
+            RecognizerFiles::Parakeet {
+                encoder,
+                decoder,
+                joiner,
+                tokens,
+            } => {
+                model.transducer = OfflineTransducerModelConfig {
+                    encoder: Some(file(encoder)?),
+                    decoder: Some(file(decoder)?),
+                    joiner: Some(file(joiner)?),
+                };
+                model.model_type = Some("nemo_transducer".to_owned());
+                model.tokens = Some(file(tokens)?);
+                20
+            }
+        };
         let config = OfflineRecognizerConfig {
             model_config: model,
             ..OfflineRecognizerConfig::default()
@@ -200,20 +234,20 @@ impl Recognizer {
         Ok(Self {
             inner: OfflineRecognizer::create(&config).ok_or(EngineError::NotOpened)?,
             is_whisper: matches!(files, RecognizerFiles::Whisper { .. }),
+            longest_seconds,
         })
     }
 
-    /// The longest clip the model reads at a time, in seconds. Whisper's
-    /// window is 30 seconds. Omnilingual's makers accept clips under 40.
+    /// The longest clip the model is given at a time, in seconds.
     #[must_use]
     pub fn longest_seconds(&self) -> u32 {
-        if self.is_whisper { 30 } else { 40 }
+        self.longest_seconds
     }
 
     /// Writes down a clip of one channel at [`SAMPLE_RATE`].
     ///
     /// `language` is a bare code such as `hi`. Whisper finds the language
-    /// itself without one; Omnilingual always does, and ignores it.
+    /// itself without one; Omnilingual and Parakeet always do, and ignore it.
     ///
     /// # Errors
     ///

@@ -25,6 +25,9 @@ use speakmux_providers::registry;
 
 use self::section::{Lines, Section, section};
 
+#[path = "report_agents.rs"]
+mod agents;
+
 #[path = "report_section.rs"]
 mod section;
 
@@ -66,6 +69,7 @@ const NO_LATENCY: &str = "not used: no strategy of this chain is \"latency\"";
 /// value of every field of `[retry]`, `[fallback]`, `[health]` and
 /// `[latency]`, by the names the file uses, and what the chain sets of
 /// `default_voice`, `default_language` (text to speech only) and `languages`.
+/// For each voice agent, when there is one: who listens, answers and speaks.
 /// Then every field of `[server]`, `[server.auth]`, `[chunking]` and
 /// `[streaming]`, each
 /// gateway key by the name of its variable and whether `env` has it set, and
@@ -109,6 +113,7 @@ pub fn report(config: &Config, env: &dyn SecretSource, refusing: usize) -> Strin
             self::chain(name, chain, &effective, config, &mut lines);
         }
     }
+    agents::agents(config, env, &mut lines);
     if let Some(note) = nothing_to_route(config, &direct) {
         lines.blank();
         lines.add(0, note);

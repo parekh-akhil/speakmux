@@ -1,5 +1,5 @@
 /**
- * Recording on Listen, with Chromium's fake microphone, which plays a tone
+ * Recording on Listen, with Chromium's fake microphone, which plays a sentence
  * (see playwright.config.ts). Firefox and WebKit have no fake microphone that
  * Playwright switches on, so they skip it.
  */

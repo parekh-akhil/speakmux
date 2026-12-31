@@ -1,0 +1,102 @@
+# Sarvam, through an adapter of its own: speech to text with Saaras and speech
+# with Bulbul, over Sarvam's REST API. Every fact below is from Sarvam's pages
+# at https://docs.sarvam.ai and its Python library, sarvamai 0.1.52, read on
+# 2026-12-31.
+#
+# No call has been made to Sarvam itself. The code is written and tested with
+# answers written by hand, and the live tests (live.rs) wait for a key, so what
+# only a live run can show is "planned".
+
+schema = 1
+id = "sarvam"
+name = "Sarvam"
+homepage = "https://www.sarvam.ai"
+docs = "https://docs.sarvam.ai"
+terms = "https://www.sarvam.ai/terms-of-service"
+auth = "header-key"
+
+[stt.capabilities]
+sync = { status = "planned", note = "One clip of at most 30 seconds in one multipart request to POST /speech-to-text, with mode=transcribe. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+language_hint = { status = "planned", note = "The request's language is sent as language_code with the region IN (hi gives hi-IN), and Odia, or, as od-IN, Sarvam's own code. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+language_detect = { status = "planned", note = "A request with no language sends unknown, and the transcript carries the language_code Sarvam found. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+prompt = { status = "planned", note = "On saaras:v4 the prompt is split at commas and line ends, and the terms go as keyterms, a JSON array. Sarvam takes up to 50, of up to 64 characters each. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+word_timestamps = { status = "planned", note = "On saaras:v4 with timestamp_granularity=word. A word Sarvam could not time is left out of the words and stays in the text. Words and segments together are refused before anything is sent, because Sarvam gives one of them in a request. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+verbose = { status = "planned", note = "With timestamp_granularity=segment. Sarvam says a request usually gives one segment for the whole clip. It gives no length of the clip, so that of a WAV clip is measured by the adapter. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+confidence = { status = "planned", note = "Sarvam gives a probability of the language it found and none of the words, so none is returned." }
+max_clip = { status = "planned", note = "Sarvam takes at most 30 seconds a request. A WAV clip over max_clip_seconds is refused by the gateway before anything is sent. Of another format the length is not known, and Sarvam's documentation names no error code for a clip that is too long, so its 400 is read as an invalid request and a chain does not move on." }
+live = { status = "planned", note = "Sarvam has live transcription over a WebSocket. The adapter does not use it yet." }
+live_partials = { status = "planned", note = "See live." }
+
+[tts.capabilities]
+synthesis = { status = "planned", note = "POST /text-to-speech with the text, model, speaker and language_code; the audio comes as base64 in JSON. Sarvam needs a language, so text with none is sent with that of its script, and with en-IN for Latin letters. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+voices = { status = "planned", note = "The 222 voices of bulbul:v4-flash and the 37 of bulbul:v3 that Sarvam's Python library names, fixed in code; a voice not in its model's list is refused before anything is sent. Planned until a live run has spoken with some of them." }
+speed = { status = "planned", note = "A speed from 0.5 to 2.0 is sent as pace, 1.0 is not sent, and any other speed is refused before anything is sent. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+format_wav = { status = "planned", note = "output_audio_codec=wav at 24000 Hz. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+format_pcm = { status = "planned", note = "output_audio_codec=linear16 at 8000, 16000, 22050, 24000, 32000, 44100 or 48000 Hz; any other rate is refused before anything is sent. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+format_mp3 = { status = "planned", note = "output_audio_codec=mp3 at 24000 Hz. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+format_opus = { status = "planned", note = "output_audio_codec=opus at 24000 Hz. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+chunking = { status = "planned", note = "The gateway splits text over max_chars, 2500 characters, and sends the pieces one after another; it has no conformance test or recording for Sarvam." }
+stream = { status = "planned", note = "The same body to POST /text-to-speech/stream, whose answer is the audio, passed on as it arrives. PCM over 24000 Hz is a whole answer, because Sarvam does not stream it. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+
+[common.capabilities]
+error_mapping = { status = "planned", note = "Built from Sarvam's errors page: 401 and 403 are auth errors, 402 and 429 quota, 413 too large, 400, 404 and 422 an invalid request, and the rest upstream errors. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+quota_detection = { status = "planned", note = "402 and 429 are quota errors, with the wait of a retry-after header when one is sent. Built, and tested with answers written from Sarvam's documentation. Planned until a live run against Sarvam records real ones." }
+multi_credential = { status = "planned", note = "Built in the gateway: each key of an entry's credentials is a target of its own, in the order of the entry's strategy, and a key that is rejected or out of quota is set aside while the next one is tried. It has no conformance test, and no run against Sarvam with two keys is recorded." }
+outbound_proxy = { status = "planned", note = "Every call goes through the proxy the configuration names, as with every provider. Its test replays recorded answers, so it waits for the live run too." }
+passthrough = { status = "partial", note = "An app reaches the speech endpoints with a gateway key once passthrough is on for the entry, checked at a local server. WebSockets are not passed through. Partial until a live run is reported." }
+cost_estimate = { status = "partial", note = "The gateway estimates the cost of each answered request from the rupee prices below, those of the pay-as-you-go plan, converted to dollars at inr_per_usd of [usage], and the web page shows it. Sarvam's page does not say whether tax is in them, and no estimate has been compared with an invoice." }
+recorded_tests = { status = "planned", note = "None yet: a recording is a real answer, and the live tests that save them have not run." }
+live_test = { status = "planned", note = "The live tests are written and have not run." }
+docs_page = { status = "done" }
+
+# The languages are those of the library's types; Sarvam writes Odia as od-IN. A
+# clip is at most 30 seconds; no byte limit is stated, so the gateway's own body
+# limit applies. 0.49 rupees a minute is 29.40 an hour. New accounts get 100
+# rupees of credit, which does not expire.
+
+[[models]]
+id = "saaras:v4"
+kind = "stt"
+group = "free"
+badge = "Signup credit"
+languages = ["as-IN", "bn-IN", "brx-IN", "doi-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "kok-IN", "ks-IN", "mai-IN", "ml-IN", "mni-IN", "mr-IN", "ne-IN", "or-IN", "pa-IN", "sa-IN", "sat-IN", "sd-IN", "ta-IN", "te-IN", "ur-IN"]
+max_clip_seconds = 30
+input_formats = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "webm"]
+price = { amount = 29.4, unit = "inr_per_audio_hour", as_of = "2026-12-31", source = "https://www.sarvam.ai/api-pricing" }
+
+[[models]]
+id = "saaras:v3"
+kind = "stt"
+group = "free"
+badge = "Signup credit"
+languages = ["as-IN", "bn-IN", "brx-IN", "doi-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "kok-IN", "ks-IN", "mai-IN", "ml-IN", "mni-IN", "mr-IN", "ne-IN", "or-IN", "pa-IN", "sa-IN", "sat-IN", "sd-IN", "ta-IN", "te-IN", "ur-IN"]
+max_clip_seconds = 30
+input_formats = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "webm"]
+price = { amount = 29.4, unit = "inr_per_audio_hour", as_of = "2026-12-31", source = "https://www.sarvam.ai/api-pricing" }
+
+[models.capabilities]
+prompt = { status = "unsupported", note = "Sarvam takes keyterms on saaras:v4 only, so a prompt is refused before anything is sent." }
+word_timestamps = { status = "unsupported", note = "Sarvam times words on saaras:v4 only, so a request for words is refused before anything is sent." }
+
+# Both speech models speak eleven languages. A text is at most 2,500
+# characters. output_formats is what the adapter asks Sarvam for.
+
+[[models]]
+id = "bulbul:v4-flash"
+kind = "tts"
+group = "free"
+badge = "Signup credit"
+languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "or-IN", "pa-IN", "ta-IN", "te-IN"]
+max_chars = 2500
+output_formats = ["wav", "pcm", "mp3", "opus", "flac"]
+price = { amount = 2000.0, unit = "inr_per_million_chars", as_of = "2026-12-31", source = "https://www.sarvam.ai/api-pricing" }
+
+[[models]]
+id = "bulbul:v3"
+kind = "tts"
+group = "free"
+badge = "Signup credit"
+languages = ["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "or-IN", "pa-IN", "ta-IN", "te-IN"]
+max_chars = 2500
+output_formats = ["wav", "pcm", "mp3", "opus", "flac"]
+price = { amount = 3000.0, unit = "inr_per_million_chars", as_of = "2026-12-31", source = "https://www.sarvam.ai/api-pricing" }

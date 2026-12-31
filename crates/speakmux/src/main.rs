@@ -5,6 +5,7 @@ mod ask;
 mod autostart;
 mod background;
 mod check_config;
+mod cloned_voices;
 mod gateway;
 mod help;
 mod home;
@@ -286,6 +287,17 @@ enum Command {
     #[command(subcommand)]
     #[command(display_order = 33)]
     Model(ModelCommand),
+    /// Make a voice from a recording of someone, list them and delete one
+    ///
+    /// Only with a provider that makes voices, such as Gnani. The recording
+    /// is sent to it, and this gateway keeps none.
+    #[command(after_help = "Examples:\n  \
+        speakmux voice clone Asha --file asha.wav\n  \
+        speakmux voice list\n  \
+        speakmux voice delete Asha")]
+    #[command(subcommand)]
+    #[command(display_order = 34)]
+    Voice(VoiceCommand),
     /// Make, list and remove the keys that your apps use
     ///
     /// An app sends its key to this gateway, and never sees the keys of the
@@ -508,8 +520,8 @@ enum ProviderCommand {
         speakmux provider add openai_compatible --name local \\\n      \
         --base-url http://127.0.0.1:8000/v1 --stt-model whisper-small")]
     Add {
-        /// Which provider: deepgram, gemini, gnani, groq, openai or
-        /// openai_compatible
+        /// Which provider: deepgram, gemini, gnani, groq, openai,
+        /// openai_compatible or sarvam
         #[arg(value_name = "PROVIDER")]
         kind: Option<String>,
         /// The name your apps use for it [default: the provider's]
@@ -671,6 +683,59 @@ enum ModelCommand {
 }
 
 #[derive(Subcommand)]
+enum VoiceCommand {
+    /// Make a voice from a recording of one person. This may be a paid call
+    ///
+    /// The gateway must run. It asks whether the person agreed. For Gnani the
+    /// recording is a WAV or MP3 file of 5 to 30 seconds.
+    #[command(after_help = "Example:\n  \
+        speakmux voice clone Asha --file asha.wav")]
+    Clone {
+        /// The name to give it, which requests then name as their voice
+        name: String,
+        /// The recording
+        #[arg(long, short, value_name = "FILE")]
+        file: PathBuf,
+        /// The provider that makes it [default: the only one that can]
+        #[arg(long, value_name = "PROVIDER")]
+        service: Option<String>,
+        /// Say that the person in the recording agreed, and do not ask
+        #[arg(long)]
+        speaker_agreed: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// List the voices made from a recording
+    #[command(after_help = "Examples:\n  \
+        speakmux voice list\n  \
+        speakmux voice list --json")]
+    List {
+        /// Print JSON, for a script
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+    /// Delete a voice made from a recording
+    ///
+    /// A request that names it is refused from then on.
+    #[command(after_help = "Example:\n  \
+        speakmux voice delete Asha")]
+    Delete {
+        /// The name of the voice
+        name: String,
+        /// The provider that made it, when two have a voice of this name
+        #[arg(long, value_name = "PROVIDER")]
+        service: Option<String>,
+        /// Do not ask first
+        #[arg(long, short)]
+        yes: bool,
+        #[command(flatten)]
+        settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
 enum ProxyCommand {
     /// Add a proxy
     ///
@@ -753,6 +818,29 @@ enum ProxyCommand {
         #[command(flatten)]
         settings: Settings,
     },
+}
+
+impl VoiceCommand {
+    fn run(self) -> ExitCode {
+        match self {
+            Self::Clone {
+                name,
+                file,
+                service,
+                speaker_agreed,
+                settings,
+            } => settings.read(|path| {
+                cloned_voices::clone(path, &name, &file, service.as_deref(), speaker_agreed)
+            }),
+            Self::List { json, settings } => settings.read(|path| cloned_voices::list(path, json)),
+            Self::Delete {
+                name,
+                service,
+                yes,
+                settings,
+            } => settings.read(|path| cloned_voices::delete(path, &name, service.as_deref(), yes)),
+        }
+    }
 }
 
 impl ProxyCommand {
@@ -960,7 +1048,9 @@ enum AutostartCommand {
     },
     /// Do not start the gateway when you sign in
     ///
-    /// A gateway that runs goes on.
+    /// A gateway that runs goes on. On Linux with systemd, this also deletes
+    /// the service file that `start` wrote, unless the gateway runs: to leave
+    /// nothing behind, run `speakmux stop` first.
     #[command(after_help = "Example:\n  \
         speakmux autostart off")]
     Off {
@@ -1134,6 +1224,7 @@ fn main() -> ExitCode {
             yes,
             settings,
         }) => settings.read(|path| local_models::remove(path, &name, yes)),
+        Command::Voice(command) => command.run(),
         Command::Proxy(command) => command.run(),
         Command::Metrics(command) => command.run(),
         Command::Telemetry(command) => command.run(),

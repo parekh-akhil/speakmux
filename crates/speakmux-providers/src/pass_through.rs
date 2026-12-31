@@ -41,12 +41,13 @@ pub const OTHER_ENDPOINT: &str = "(other)";
 /// The headers, besides `Authorization`, that some kind of provider reads its
 /// key from. An app may send its gateway key in them, as a provider's own
 /// library does.
-pub const KEY_HEADERS: [HeaderName; 2] = [GOOGLE_KEY, GNANI_KEY];
+pub const KEY_HEADERS: [HeaderName; 3] = [GOOGLE_KEY, GNANI_KEY, SARVAM_KEY];
 
 const REDIRECTED: &str = "the provider redirected the call to another address";
 
 const GOOGLE_KEY: HeaderName = HeaderName::from_static("x-goog-api-key");
 const GNANI_KEY: HeaderName = HeaderName::from_static("x-api-key-id");
+const SARVAM_KEY: HeaderName = HeaderName::from_static("api-subscription-key");
 
 /// The names a query may give a key.
 const KEY_PARAMETERS: [&str; 6] = [
@@ -126,6 +127,8 @@ pub(crate) enum KeyHeader {
     Google,
     /// `X-API-Key-ID: <key>`.
     Gnani,
+    /// `api-subscription-key: <key>`.
+    Sarvam,
 }
 
 impl KeyHeader {
@@ -136,6 +139,7 @@ impl KeyHeader {
             Self::Token => (AUTHORIZATION, "Token "),
             Self::Google => (GOOGLE_KEY, ""),
             Self::Gnani => (GNANI_KEY, ""),
+            Self::Sarvam => (SARVAM_KEY, ""),
         };
         Ok((name, upstream::header_value(prefix, key.expose())?))
     }

@@ -42,14 +42,21 @@ route goes on.
 | --- | --- | --- | --- |
 | `whisper-turbo` | About 100 languages, with punctuation. Tried: English with names, Hindi with a wrong word here and there. **Not Gujarati**: it repeats itself or writes nonsense | 1.8 GB | 1.4 to 2.8 s |
 | `omnilingual-1b` | More than 1,600 languages by Meta's account. Tried: Hindi and Gujarati nearly word for word. No punctuation and no capitals; English names are misspelt | 1.4 GB | 1.2 to 1.8 s |
+| `parakeet-v3` | 25 languages of Europe, with punctuation. Tried: English, with a slip here and there; a sentence each of German, French and Spanish. **No Hindi, no Gujarati**: it writes nonsense for them | 0.9 GB | 0.4 to 0.5 s |
 | `whisper-base` | English only | not measured | 0.3 to 1.1 s |
 | `omnilingual-300m` | As the larger one, with more slips. Tried: Hindi; weaker Gujarati | 0.8 GB | 0.4 to 1.0 s |
 
-Measured on 2026-12-24 on Linux with 4 cores of a 2.1 GHz Xeon, on ten short clips of one voice. That rules a
-model out and does not rank two close ones. [commands.md](../commands.md#speakmux-model-models-on-this-computer)
+Measured on 2026-12-24 on Linux with 4 cores of a 2.1 GHz Xeon, on ten short clips of one voice; Parakeet on
+2026-12-31 on a computer of the same kind. That rules a model out and does not rank two close ones. [commands.md](../commands.md#speakmux-model-models-on-this-computer)
 has the sizes and licences.
 
-A request that names Gujarati is refused by the Whisper models with `unsupported_language`, so a route can try
+`parakeet-v3` is NVIDIA's Parakeet TDT 0.6B v3, for Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian,
+Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian,
+Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It is the quick one for them. It knows no language of
+India: a request that names one is refused, and one that names none gets nonsense, so send `language` where Hindi
+or Gujarati may come.
+
+A request that names Gujarati is refused by Whisper and Parakeet with `unsupported_language`, so a route can try
 Whisper first and Omnilingual after it:
 
 ```toml
@@ -72,11 +79,11 @@ Omnilingual.
 - **Recordings**: WAV, MP3, FLAC and Ogg Vorbis, at any sample rate, up to two hours. Opus, M4A and WebM are
   refused with `unsupported_format`.
 - **`language`**: Whisper writes the language it is told. Without one it finds the language of each piece of
-  the recording. Omnilingual always finds it itself, and a `language` changes nothing.
+  the recording. Omnilingual and Parakeet always find it themselves, and a `language` they know changes nothing.
 - **`prompt`, `verbose_json` and timings** are refused with `unsupported_capability`, and a route goes on.
 - **Live transcription** is refused: the models read finished recordings.
 
-A long recording is cut into pieces of 15 to 30 seconds (20 to 40 for Omnilingual), each at the quietest moment
+A long recording is cut into pieces of 15 to 30 seconds (20 to 40 for Omnilingual, 10 to 20 for Parakeet), each at the quietest moment
 in it, and a piece without any sound is left out.
 
 ## Text to speech
@@ -135,9 +142,10 @@ connection it makes, to GitHub.
 ## Status
 
 The tests use a stand-in for the process that runs a model. On 2026-12-25, on Linux, `speakmux model get`
-downloaded each of the five models. A running gateway wrote down clips of `testdata/audio` with four of them, and
-spoke English and Hindi with Supertonic, which Whisper turbo read back word for word. The live tests repeat that
-for Whisper turbo, Omnilingual 1B and Supertonic:
+downloaded the five models there were. A running gateway wrote down clips of `testdata/audio` with four of them, and
+spoke English and Hindi with Supertonic, which Whisper turbo read back word for word. `parakeet-v3` was
+downloaded and tried the same way on 2026-12-31, also with a recording of 76 seconds. The live tests repeat that
+for Whisper turbo, Omnilingual 1B, Parakeet and Supertonic:
 
 ```bash
 SPEAKMUX_PROGRAM="$PWD/target/release/speakmux" SPEAKMUX_LOCAL_MODELS=~/.speakmux/models \
@@ -151,6 +159,7 @@ of each capability.
 ## Licences
 
 Whisper is under the MIT licence and Omnilingual under Apache 2.0: both may be used for anything, also to earn
-money. Supertonic is under OpenRAIL-M: it may be used, also to earn money, but not for a list of purposes, such
+money. So may Parakeet, which is under CC BY 4.0: whoever passes the model on must name NVIDIA as its maker, and the
+`README.md` in its folder does. Supertonic is under OpenRAIL-M: it may be used, also to earn money, but not for a list of purposes, such
 as medical advice or passing as a real person, and **whoever hears its speech must be told that a machine made
 it**. `speakmux model get` shows the licence before it downloads. sherpa-onnx is under Apache 2.0.

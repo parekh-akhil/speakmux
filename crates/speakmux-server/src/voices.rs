@@ -31,7 +31,9 @@
 //! the provider does not say. The lists are those the server asked the
 //! providers for when it started; a target with an empty list names no
 //! voices, or could not be asked, and a voice sent to it is not checked; an
-//! alias without a voice for it is refused all the same. The model of a
+//! alias without a voice for it is refused all the same. The voices of a
+//! model that speaks with those made from a recording are the ones there are
+//! now, not when the server started. The model of a
 //! target that may not be shown is written as
 //! [`HIDDEN_MODEL`](crate::headers::HIDDEN_MODEL).
 //!
@@ -53,7 +55,9 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use speakmux_core::config::ChainKind;
 use speakmux_core::routing::chain::Chain;
+use speakmux_core::routing::target::TargetId;
 use speakmux_core::speech::Voice;
+use speakmux_providers::cloned;
 use url::form_urlencoded;
 
 use crate::app::AppState;
@@ -81,10 +85,12 @@ pub(crate) async fn voices(State(state): State<AppState>, RawQuery(query): RawQu
         Err(error) => return routed::unrouted(&model, error),
     };
     let data = if state.chain(&model).is_some() {
-        by_target(chain)
+        by_target(&state, chain)
     } else {
-        let listed = chain.voices().into_iter().flat_map(|(_, voices)| voices);
-        listed.map(voice).collect()
+        let listed = chain.voices().into_iter();
+        listed
+            .flat_map(|(target, voices)| of_target(&state, target, voices))
+            .collect()
     };
     let aliases = aliases(&state, &model, chain);
     let list = json!({ "object": "list", "data": data, "aliases": aliases });
@@ -134,15 +140,31 @@ fn aliases<'s>(state: &'s AppState, model: &str, chain: &'s Chain) -> BTreeSet<&
         .collect()
 }
 
+/// The voices of `target`: those its provider listed at the start, or, when
+/// its model speaks with voices made from a recording, those of now.
+fn of_target(state: &AppState, target: &TargetId, listed: &[Voice]) -> Vec<Value> {
+    let cloning = cloned::cloning(state.providers(), &target.provider);
+    let admin = state
+        .admin()
+        .filter(|_| cloning.is_some_and(|cloning| cloning.model == target.model));
+    match admin {
+        Some(admin) => {
+            let voices = admin.cloned_voices().of(&target.provider);
+            voices.iter().map(voice).collect()
+        }
+        None => listed.iter().map(voice).collect(),
+    }
+}
+
 /// The voices of `chain`, grouped by target.
-fn by_target(chain: &Chain) -> Vec<Value> {
+fn by_target(state: &AppState, chain: &Chain) -> Vec<Value> {
     chain
         .voices()
         .into_iter()
         .map(|(target, voices)| {
             json!({
                 "target": format!("{}/{}", target.provider, shown_model(&target.model)),
-                "voices": voices.iter().map(voice).collect::<Vec<_>>(),
+                "voices": of_target(state, target, voices),
             })
         })
         .collect()

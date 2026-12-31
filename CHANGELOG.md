@@ -10,16 +10,29 @@ new second number may change settings or the API, and this file says how.
 
 ### Added
 
+- **Parakeet v3 by NVIDIA** for speech on this computer: `speakmux model get parakeet-v3`, a download of 488 MB. It is
+  quick and writes 25 languages of Europe with punctuation, but no Hindi or Gujarati.
+- **Voice agents.** An `[agents.<name>]` in the settings file joins a route that listens, a language model you choose and a
+  route that speaks. Talk with it on the new page **Talk**, or from an app at `/v1/realtime?model=<name>`, with the
+  messages of OpenAI's Realtime API. You can speak over it. It is not tried with a real language model yet.
 - **Monitoring**, off until you turn it on with `speakmux metrics on`, on Health check or in `[metrics]`: requests,
   errors, delays and estimated cost for your own tool. Prometheus reads them at `/metrics`, and the gateway can send
   them to an OpenTelemetry collector. `docs/monitoring.md` comes with a Grafana dashboard and alerts.
 - **Usage counts for the project**, off unless you turn them on. `speakmux telemetry show` prints everything a weekly
   report would say, and `docs/telemetry.md` explains each field. This version has no address to send to, so it
   sends nothing and does not ask.
-- `speakmux.db` gets a table for them at the first start, after which an older version refuses the file.
+- **Sarvam**, with your own key: speech to text with Saaras in 23 Indian languages, and speech with Bulbul in eleven,
+  streamed too. It is built from Sarvam's documentation and has not been tried with Sarvam itself yet.
+- **Cloned voices.** Record someone who agreed to it for 5 to 30 seconds, and speak in their voice: on the new page
+  Cloned voices, with `speakmux voice clone`, and in any app by the name you give the voice. Gnani makes the voices
+  with its model `vachana-vc-v1`. The recording is not kept, and a voice can be deleted. It was tested with
+  answers written from Gnani's documentation, not yet with Gnani itself.
+- `speakmux.db` gets tables for the usage counts and the cloned voices at the first start, after which an older version refuses the file.
 
 ### Fixed
 
+- **`speakmux autostart off` deletes the systemd service file** that `start` wrote on Linux, unless the gateway runs.
+  Nothing deleted it before. To remove speakmux, run `speakmux stop` first and then `speakmux autostart off`.
 - `check-config` prints the fields of `[billing.openai]`, which it left out.
 - **The Windows install script** no longer ends with an error when a virus scanner still reads the new program. The
   program was installed, but the script did not get to your Path or say how to go on.

@@ -176,6 +176,11 @@
     --area-soft: var(--sm-listen-soft);
     --area-ink: var(--sm-listen-ink);
   }
+  .area-talk {
+    --area: var(--sm-talk);
+    --area-soft: var(--sm-talk-soft);
+    --area-ink: var(--sm-talk-ink);
+  }
   .area-services {
     --area: var(--sm-services);
     --area-soft: var(--sm-services-soft);
@@ -220,6 +225,10 @@
   .service-openai {
     --service: var(--sm-openai);
     --service-soft: var(--sm-openai-soft);
+  }
+  .service-sarvam {
+    --service: var(--sm-sarvam);
+    --service-soft: var(--sm-sarvam-soft);
   }
   .service-other {
     --service: var(--sm-other);

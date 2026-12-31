@@ -13,6 +13,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use speakmux_core::config::Strategy;
 use speakmux_core::routing::chain::Provider;
+use speakmux_core::speech::SttProvider;
 use speakmux_core::testkit::{Cue, ScriptedLive, ScriptedSpeech};
 use speakmux_server::admin::Admin;
 use speakmux_server::{ConfigFile, app, check};
@@ -45,6 +46,19 @@ pub struct Gateway {
 impl Gateway {
     /// One with `settings` in `[server]` and `extra` at the end of its file.
     pub async fn start(scripts: [&Arc<ScriptedLive>; 2], settings: &str, extra: &str) -> Self {
+        let [first, second] = scripts.map(|script| script.clone() as Arc<dyn SttProvider>);
+        let silent = Arc::new(ScriptedSpeech::new([]));
+        Self::played_by([first, second], &silent, settings, extra).await
+    }
+
+    /// The same, with any two providers that hear and one that speaks for
+    /// both entries.
+    pub async fn played_by(
+        hear: [Arc<dyn SttProvider>; 2],
+        speak: &Arc<ScriptedSpeech>,
+        settings: &str,
+        extra: &str,
+    ) -> Self {
         let text = format!(
             "[server]\nlisten = \"127.0.0.1:0\"\n{settings}\n\
              [server.auth]\nkeys = [\"env:{KEY_VARIABLE}\"]\n\n[retry]\nenabled = false\n\n\
@@ -62,10 +76,10 @@ impl Gateway {
             text: &text,
             name: "config.toml",
         };
-        let played = |script: &Arc<ScriptedLive>| {
+        let played = |script: &Arc<dyn SttProvider>| {
             let provider = Provider {
                 stt: Some(script.clone()),
-                tts: Some(Arc::new(ScriptedSpeech::new([]))),
+                tts: Some(speak.clone()),
             };
             vec![provider]
         };
@@ -73,8 +87,8 @@ impl Gateway {
             .unwrap()
             .with_providers(|providers| {
                 providers
-                    .with("first", Strategy::Ordered, played(scripts[0]))
-                    .with("second", Strategy::Ordered, played(scripts[1]))
+                    .with("first", Strategy::Ordered, played(&hear[0]))
+                    .with("second", Strategy::Ordered, played(&hear[1]))
             })
             .with_admin(opened.admin)
             .ready()

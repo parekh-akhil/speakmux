@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { canRecord, type RecorderProblem } from '../../audio/microphone';
 import { clock } from '../../i18n/format';
-import { Notice } from '../../ui/Notice';
-import { MicButton } from './MicButton';
+import { MicButton } from '../shared/MicButton';
+import { MicProblem } from '../shared/MicProblem';
 
 export function LiveMicrophone({
   microphone,
@@ -61,7 +61,7 @@ export function LiveMicrophone({
           </p>
         </>
       )}
-      {problem !== null ? <Problem problem={problem} /> : null}
+      {problem !== null ? <MicProblem problem={problem} /> : null}
     </div>
   );
 }
@@ -79,27 +79,4 @@ function Elapsed() {
       {clock(elapsed)}
     </span>
   );
-}
-
-function Problem({ problem }: { problem: RecorderProblem }) {
-  switch (problem) {
-    case 'refused':
-      return (
-        <Notice tone="warn" title={<Trans>The browser did not allow the microphone</Trans>}>
-          <Trans>Allow it from the icon next to the address, then press the button again.</Trans>
-        </Notice>
-      );
-    case 'no-microphone':
-      return (
-        <Notice tone="warn" title={<Trans>No microphone was found</Trans>}>
-          <Trans>Connect one and press the button again.</Trans>
-        </Notice>
-      );
-    default:
-      return (
-        <Notice tone="bad" title={<Trans>The microphone did not start</Trans>}>
-          <Trans>Press the button to try again.</Trans>
-        </Notice>
-      );
-  }
 }

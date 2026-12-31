@@ -238,7 +238,7 @@ pub(crate) async fn delete(
 }
 
 /// `name` without the spaces around it, when it is a name a key may have.
-fn valid_name(name: &str) -> Result<String, AdminError> {
+pub(super) fn valid_name(name: &str) -> Result<String, AdminError> {
     let name = name.trim();
     let chars = name.chars().count();
     let fits = (1..=MAX_KEY_NAME_CHARS).contains(&chars) && !name.chars().any(char::is_control);

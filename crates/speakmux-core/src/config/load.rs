@@ -8,6 +8,7 @@ use toml::Spanned;
 use toml::de::{DeTable, Deserializer};
 
 use super::admin;
+use super::agents;
 use super::chain_languages;
 use super::chains::{self, Context};
 use super::error::Findings;
@@ -348,5 +349,15 @@ fn check(raw: &RawConfig, out: &mut Findings) -> Config {
         network: proxies::network(&raw.network, &proxy_names, out),
         metrics: metrics::metrics(&raw.metrics, &proxy_names, out),
         telemetry: telemetry::telemetry(&raw.telemetry),
+        agents: agents::agents(
+            &raw.agents,
+            &agents::Around {
+                providers: &names,
+                proxies: &proxy_names,
+                facts: &facts,
+                chains: &raw.chains,
+            },
+            out,
+        ),
     }
 }

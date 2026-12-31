@@ -128,6 +128,28 @@ export const ACCESS_KEYS = {
   ],
 };
 
+/** One cloned voice, and the service that made it. */
+export const CLONED_VOICES = {
+  services: [
+    {
+      name: 'gnani',
+      model: 'gnani/vachana-vc-v1',
+      min_seconds: 5,
+      max_seconds: 30,
+      formats: ['wav', 'mp3'],
+    },
+  ],
+  voices: [
+    {
+      id: 1,
+      name: 'Asha',
+      service: 'gnani',
+      model: 'gnani/vachana-vc-v1',
+      created_at: 1_766_160_000,
+    },
+  ],
+};
+
 /** Monitoring that is on, with everything its card can show. */
 export const METRICS = {
   enabled: true,
