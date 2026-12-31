@@ -9,6 +9,7 @@ describe('service names', () => {
     expect(serviceName('deepgram')).toBe('Deepgram');
     expect(serviceName('gnani')).toBe('Gnani');
     expect(serviceName('openai')).toBe('OpenAI');
+    expect(serviceName('sarvam')).toBe('Sarvam');
   });
 
   it('finds OpenAI from an entry or a target, and not from a server of its format', () => {

@@ -2,6 +2,6 @@
   "format": [1],
   "system": ["linux", "macos", "windows", "other"],
   "processor": ["x86_64", "aarch64", "other"],
-  "providers": ["deepgram", "gemini", "gnani", "groq", "local", "openai", "openai_compatible"],
+  "providers": ["deepgram", "gemini", "gnani", "groq", "local", "openai", "openai_compatible", "sarvam"],
   "steps": ["0", "1-9", "10-99", "100-999", "1000-9999", "10000+"]
 }

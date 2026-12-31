@@ -107,7 +107,8 @@ fn kinds_lists_the_table() {
             "groq",
             "local",
             "openai",
-            "openai_compatible"
+            "openai_compatible",
+            "sarvam"
         ]
     );
 }

@@ -75,19 +75,19 @@ Turns a clip into text. The body is `multipart/form-data`.
   these, the content type of the part is used, such as `audio/wav` or `audio/x-m4a`. When that does
   not help either, the answer is 400 `unsupported_format`.
 - A model may take fewer formats than the gateway knows. The gateway does not convert a clip: a
-  target that does not take its format refuses it. Deepgram, Gemini and Gnani refuse raw `pcm`, which
+  target that does not take its format refuses it. Deepgram, Gemini, Gnani and Sarvam refuse raw `pcm`, which
   has no header to give its rate.
-- Providers differ in what they do with the fields. Deepgram and Gnani's `prisma-v3.0` find the
-  language themselves when none is sent. Deepgram, Gemini and Gnani take no free-text `prompt`: each splits it at commas and line ends into
+- Providers differ in what they do with the fields. Deepgram, Sarvam and Gnani's `prisma-v3.0` find the
+  language themselves when none is sent. Deepgram, Gemini, Gnani and Sarvam's `saaras:v4` take no free-text `prompt`: each splits it at commas and line ends into
   words to expect, such as names. Gemini gives word timings but no segments, and does not take a
   `prompt` together with word timings. A target that cannot do what the request asks refuses it with
   `unsupported_capability` before it is called, and the chain moves on. So Gemini refuses a request
   for segments, alone or together with words, Gnani refuses `verbose_json` and clips over 30
-  seconds, and OpenAI's `gpt-transcribe` refuses `verbose_json`. A model on this computer refuses `verbose_json` and a `prompt`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
+  seconds, Sarvam refuses words together with segments, and OpenAI's `gpt-transcribe` refuses `verbose_json`. A model on this computer refuses `verbose_json` and a `prompt`; [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) says what a fix would need. Key terms are not counted: a prompt over the provider's limit goes to it, and its
   refusal, a 400, is `invalid_request`, which does not fall back. The pages of
   [Deepgram](providers/deepgram.md#speech-to-text), [Gemini](providers/gemini.md#speech-to-text),
   [Gnani](providers/gnani.md#speech-to-text), [Groq](providers/groq.md#speech-to-text),
-  [OpenAI](providers/openai.md#speech-to-text) and
+  [OpenAI](providers/openai.md#speech-to-text), [Sarvam](providers/sarvam.md#speech-to-text) and
   [this computer](providers/local.md#what-a-request-may-ask) have the details.
 - `srt`, `vtt` and any other `response_format` get 400 `invalid_request`.
 - An empty `language` or `prompt` counts as not sent. A field that this table does not name is
@@ -239,13 +239,14 @@ Turns text into speech. The body is a JSON object, sent as `application/json`.
 - A `null` counts as not sent, and so does an empty `instructions` or `language`. A field that this
   table does not name is ignored.
 - A model may have fewer formats than the gateway knows. Groq gives only `wav`. Gemini gives `wav`
-  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram also `flac`. A target that does not have the format
+  and `pcm`, Gnani also `mp3` and `opus`, and Deepgram and Sarvam also `flac`. A target that does not have the format
   refuses the request with `unsupported_format` or `unsupported_capability`.
-- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2, a model on this computer 0.7 to 2.0
-  (0.85 to 1.15 on `timbre-v2.5`), Groq and Gemini none.
+- A `speed` is passed only to a target that has one: Deepgram takes 0.7 to 1.5, Gnani 0.8 to 1.2
+  (0.85 to 1.15 on `timbre-v2.5`), Sarvam 0.5 to 2.0, a model on this computer 0.7 to 2.0, Groq and Gemini none.
   A target refuses a speed it does not have, other than 1.0, with `unsupported_capability`, and
   nothing is sent. The pages of [Deepgram](providers/deepgram.md#output-format),
-  [Gemini](providers/gemini.md#output-format) and [Gnani](providers/gnani.md#output-format) say
+  [Gemini](providers/gemini.md#output-format), [Gnani](providers/gnani.md#output-format) and
+  [Sarvam](providers/sarvam.md#output-format) say
   which `pcm` rates each one gives.
 - OpenAI's default format is MP3. The default here is WAV, because many providers have no MP3. Name
   the format when your code depends on it.
@@ -344,7 +345,7 @@ data: {"type":"speech.audio.done","usage":{"input_tokens":7,"output_tokens":50,"
 - **What streams.** `X-Speakmux-Streamed` says how the audio comes. `provider`: the provider sends it
   while it makes it. `pieces`: the provider gives finished audio, so a short text comes at once when it
   is ready, and a text over the target's limit comes one piece after the other. Deepgram gives `provider`
-  in every format, Gemini in both of its formats, and Gnani in all but Opus. The rest give `pieces`.
+  in every format, Gemini in both of its formats, Gnani in all but Opus, and Sarvam in all but `pcm` over 24000 Hz. The rest give `pieces`.
   [PROVIDERS.md](../PROVIDERS.md) has the state of `stream` for each.
 - **Fallback** works until the first sound. After it the answer stays with its provider, since another
   would start the text again in another voice.
@@ -626,9 +627,10 @@ It is off until it is turned on twice:
 | `groq` | Under `/openai/v1`: `POST /audio/transcriptions`, `POST /audio/translations`, `POST /audio/speech`, `GET /models`, `GET /models/{id}` |
 | `openai` | The same under `/v1` |
 | `openai_compatible` | The same after the entry's `base_url`: `/passthrough/{provider}/audio/speech` |
+| `sarvam` | `POST /speech-to-text`, `POST /text-to-speech`, `POST /text-to-speech/stream` |
 
 **The request.** Send the gateway key in `Authorization`, after `Bearer` or `Token`, or where the
-provider's own library puts its key: `x-goog-api-key` or `X-API-Key-ID`. With `Authorization` there, it
+provider's own library puts its key: `x-goog-api-key`, `X-API-Key-ID` or `api-subscription-key`. With `Authorization` there, it
 alone counts. The methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD`. The body is read whole
 first, up to `max_request_bytes`. The path, the query and the body go on as you wrote them. These stay
 behind: the gateway key, wherever a header repeats it, cookies, and headers that say where the request

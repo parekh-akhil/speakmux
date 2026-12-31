@@ -106,13 +106,14 @@ works for WAV and PCM only.
 ## Recordings
 
 **`unsupported_capability` when you ask for word times or segments.** Not every provider gives them. Groq and
-Deepgram give both, Gemini words only, and Gnani, OpenAI and the models on this computer neither. Put one that has
+Deepgram give both, Sarvam one of them in a request, Gemini words only, and Gnani, OpenAI and the models on this computer neither. Put one that has
 them in the route, or ask for the text alone (`response_format` `json`). [KNOWN_ISSUES.md](../KNOWN_ISSUES.md)
 says why.
 
 **`input_too_large` for a recording.** The largest request is 25 MiB; `max_request_bytes` in
 [`[server]`](configuration.md#server) raises it. A provider may take less: Gemini about 15 MB, Groq and OpenAI 25 MB,
-and [Gnani 30 seconds](../KNOWN_ISSUES.md#gnani-takes-clips-of-at-most-30-seconds).
+and [Gnani](../KNOWN_ISSUES.md#gnani-takes-clips-of-at-most-30-seconds) and
+[Sarvam](../KNOWN_ISSUES.md#sarvam-takes-clips-of-at-most-30-seconds) 30 seconds.
 
 **The text comes back in the wrong language, or makes no sense.** Send `language`, such as `gu`. Deepgram does not
 detect every language by itself: Gujarati is [one it does not](providers/deepgram.md#without-a-language). On this

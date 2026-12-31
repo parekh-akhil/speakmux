@@ -88,6 +88,8 @@
   --sm-gnani-soft: #dcf3e9;
   --sm-openai: #0b6477;
   --sm-openai-soft: #dcf1f6;
+  --sm-sarvam: #a1246b;
+  --sm-sarvam-soft: #fde6f1;
   --sm-other: #3a4156;
   --sm-other-soft: #eef1f7;
 
@@ -199,6 +201,8 @@
   --sm-gnani-soft: #1a3a2f;
   --sm-openai: #8fd0e0;
   --sm-openai-soft: #17343d;
+  --sm-sarvam: #f0a8cd;
+  --sm-sarvam-soft: #43203a;
   --sm-other: #bcc1d2;
   --sm-other-soft: #212836;
   --sm-hero-from: #3c4466;
@@ -286,6 +290,8 @@
     --sm-gnani-soft: #1a3a2f;
     --sm-openai: #8fd0e0;
     --sm-openai-soft: #17343d;
+    --sm-sarvam: #f0a8cd;
+    --sm-sarvam-soft: #43203a;
     --sm-other: #bcc1d2;
     --sm-other-soft: #212836;
     --sm-hero-from: #3c4466;

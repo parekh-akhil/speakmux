@@ -562,6 +562,7 @@ The implementation plan should be written per milestone; each ends with CI green
    Stage 6c: OpenAI, speech to text with `gpt-transcribe` (built; its live tests passed on
    2026-12-24, and the suite replays their answers), and what OpenAI billed by day (built).
    [Plan](plans/2026-12-21-m6c-openai.md).
+   Sarvam, speech to text and text to speech (built; its live tests have not run).
    Stage 6d, before the other cloud adapters so that each is built once: streamed speech and live
    transcription, in eight parts. Part 1, streamed speech in the gateway, and part 2, the adapters of
    Deepgram, Gemini and Gnani, are built. Part 3, streamed speech on the page, part 4, live transcription with Deepgram,
@@ -582,7 +583,7 @@ The implementation plan should be written per milestone; each ends with CI green
    [Plan](plans/2026-12-24-m8-proxies-and-pass-through.md),
    [decision record 0017](adr/0017-proxies-and-pass-through.md).
 9. Release packaging, user documentation, first public release: 0.1.0, with the adapters built so far
-   and the local engines. [release.md](contributing/release.md) says how a release is made. The eight cloud
+   and the local engines. [release.md](contributing/release.md) says how a release is made. The cloud
    adapters left of milestone 6 follow in later releases, as section 7 allows.
 10. Monitoring for the owner, and usage counts for the project that are sent only by who turns them on, in six
    parts. Parts 1 to 3, the monitoring, part 4, the counts in the gateway, and part 5, the receiver in
