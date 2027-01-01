@@ -1,0 +1,81 @@
+/* The blog. Colours, fonts, bands and buttons come from site.css; a post has the colour of its picture. */
+
+.blog .top{padding-block:18px}
+.opens{padding-block:clamp(32px,4vw,56px)}
+.opens .wrap{display:grid;gap:clamp(20px,4vw,64px);align-items:center}
+@media(min-width:940px){.opens:not(.list) .wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.opens svg{width:100%;max-width:520px;height:auto;display:block;margin:auto}
+.opens h1{font-size:clamp(34px,3.9vw,54px);letter-spacing:-.025em;line-height:1.02}
+.opens .lead{margin-top:20px}
+.opens a{color:inherit}
+.back{margin-bottom:18px;font-weight:600}
+.back a{display:inline-block;padding:8px 0}
+.when{margin-top:20px;font-size:15px}
+.list{padding-block:clamp(40px,5vw,72px)}
+.list .wrap{display:block}
+.list h1{max-width:13em}
+
+.reads{max-width:calc(1180px + 2*max(5vw,18px));margin:auto;padding:clamp(28px,4vw,52px) max(5vw,18px) clamp(48px,6vw,88px);display:grid;gap:0 64px}
+.words{max-width:720px}
+.parts{display:none}
+@media(min-width:1040px){
+  .reads{grid-template-columns:minmax(0,720px) 1fr}
+  .words{grid-column:1;grid-row:1}
+  .parts{grid-column:2;display:block;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:22px 0 40px;scrollbar-width:thin}
+  .parts h2{font:650 14px/1.3 Figtree,sans-serif;letter-spacing:0;color:var(--ink2);margin:0 0 6px 14px}
+  .parts ul{list-style:none;margin:0;padding:0}
+  .parts a{display:block;font-size:15px;line-height:1.35;padding:7px 14px;color:var(--ink2);text-decoration:none;border-left:2px solid var(--line)}
+  .parts code{font-size:13.5px}
+  .parts a:hover{color:var(--ink)}
+  .parts a.here{color:var(--ink);border-color:var(--coral);font-weight:600}
+}
+
+.words{font-size:18px;line-height:1.65}
+.words>*{margin:18px 0 0}
+.words h2{font-size:clamp(27px,3vw,34px);margin-top:56px;scroll-margin-top:20px}
+.words h2 code{font-size:.86em;background:none;padding:0;letter-spacing:-.04em}
+.words h3{font-size:23px;margin-top:38px;scroll-margin-top:20px}
+.words :is(ul,ol){padding-left:24px}
+.words li{margin-top:9px}
+.words code{font-size:.86em;background:var(--tint);border-radius:7px;padding:2px 6px;overflow-wrap:anywhere}
+.words pre{background:#1b1f2e;color:#e6e9f3;border-radius:22px;padding:20px 22px;font-size:14.5px;line-height:1.7;overflow-x:auto}
+.words pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.words pre code.language-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.with-copy{position:relative}
+.with-copy .copy{position:absolute;right:8px;top:8px;margin:0;min-height:40px;padding-inline:18px;background:#39405a}
+.with-copy .copy:hover{background:#4a5270}
+@media(max-width:700px){.with-copy .copy{position:static;display:block;margin:8px 0 0 auto;background:var(--tint);color:var(--ink)}.with-copy .copy:hover{background:var(--line)}}
+/* The answer, before the reasons. */
+.words blockquote{border-radius:8px 28px 28px 28px;background:var(--mintband);color:light-dark(#0c2b27,#e6fff6);padding:22px 26px}
+.words blockquote>*{margin:0}
+.words blockquote>*+*{margin-top:12px}
+.words blockquote a{color:light-dark(#1f3aa8,#a8f0d6)}
+.words blockquote code{background:light-dark(#fff,#0c2b27)}
+.words .scroll{overflow-x:auto}
+.words table{font-size:16px;line-height:1.45}
+.words :is(th,td){padding:13px 16px 13px 0;overflow-wrap:break-word}
+.words td{color:var(--ink)}
+.words td:first-child{font-weight:650}
+@media(max-width:700px){.words table:has(th:nth-child(3)){min-width:600px}.words table:has(th:nth-child(5)){min-width:780px}}
+.anchor{opacity:0;text-decoration:none;font-weight:500;padding:0 4px}
+:is(h2,h3):hover .anchor,.anchor:focus-visible{opacity:1}
+.edit{margin-top:56px!important;font-size:15px}
+
+.latest{display:grid;gap:24px clamp(24px,4vw,56px);align-items:center;text-decoration:none;color:var(--ink)}
+.latest p{margin-top:16px;color:var(--ink2);font-size:18px}
+.latest h2{font-size:clamp(30px,3.4vw,44px)}
+@media(min-width:860px){.latest{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.latest+.cards{margin-top:clamp(44px,6vw,80px)}
+.more{background:var(--tint)}
+.more h2{margin-bottom:32px}
+.more .card h3{margin-top:20px}
+.posts{padding-top:clamp(36px,5vw,64px)}
+
+.try{padding-block:clamp(44px,5vw,72px)}
+.try .wrap{display:grid;gap:20px 56px;align-items:center}
+@media(min-width:940px){.try .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.try h2{font-size:clamp(28px,3vw,38px)}
+.try p{margin-top:14px}
+.try .line{margin:0;max-width:none;background:light-dark(#1b1f2e,#0e111c)}
+.blog .foot{padding-top:28px}
+.blog .foot nav{margin-top:0;border:0;padding:0}
