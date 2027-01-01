@@ -89,15 +89,19 @@ code,pre{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
 .button.quiet:hover{background:rgb(255 255 255/.14)}
 
 .top{background:var(--blue);padding-block:18px 0;color:#fff}
-.top nav{display:flex;align-items:center;gap:28px}
+.top nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 .logo{display:flex;align-items:center;gap:10px;font:750 23px/1 Gabarito,sans-serif;color:#fff;text-decoration:none;letter-spacing:-.01em}
 .logo svg{width:36px}
 .logo rect{fill:#1b1f2e}.logo path{stroke:#fff;stroke-width:2.4;stroke-linecap:round}
-.links{display:none;gap:6px;margin-left:auto}
+/* The pages of the site show on every screen, in a row of their own where there is no room beside the logo. The links
+   within the page are for wide screens. */
+.links{display:flex;gap:4px;order:9;flex-basis:100%;margin-left:-12px}
+.links.within{display:none}
 .links a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:12px;font-weight:550}
 .links a:hover{background:rgb(255 255 255/.14)}
 .top .button{margin-left:auto;min-height:44px;padding-inline:20px}
-@media(min-width:940px){.links{display:flex}.top .button{margin-left:0}}
+@media(min-width:700px){.links{order:0;flex-basis:auto;margin-left:auto}.top .button{margin-left:0}}
+@media(min-width:1120px){.links.within{display:flex}.links.within+.links{margin-left:0;padding-left:16px;border-left:1.5px solid rgb(255 255 255/.4)}}
 
 .hero{background:var(--blue);color:#fff;padding-top:clamp(36px,5vw,72px)}
 .hero .wrap{display:grid;gap:clamp(36px,5vw,64px);align-items:center}

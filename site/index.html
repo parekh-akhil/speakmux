@@ -65,12 +65,15 @@
         <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M8 14v4M12 11v10M16 8v16M20 12v8M24 15v2"/></svg>
         speakmux
       </a>
-      <span class="links">
+      <span class="links within">
         <a href="#start">Install</a>
         <a href="#agents">AI agents</a>
         <a href="#services">Services</a>
         <a href="#questions">Questions</a>
-        <a href="docs/index.html">Docs</a>
+      </span>
+      <span class="links">
+        <a href="docs/index.html">Documentation</a>
+        <a href="docs/api.html">API</a>
         <a href="blog/index.html">Blog</a>
       </span>
       <a class="button quiet" href="https://github.com/parekh-akhil/speakmux">GitHub</a>
@@ -406,7 +409,7 @@ console.log(text.text);</code></pre>
       <div class="wrap">
         <div class="intro">
           <h2>Help it speak to more people</h2>
-          <p>speakmux is a young project, so a small contribution goes a long way. The tests run without a paid key.</p>
+          <p>speakmux is a young project, so a small contribution goes a long way. The tests run without a paid key, and <a href="docs/contributing.html">the contributing guide</a> says how to start.</p>
         </div>
         <div class="know">
           <div><h3>Add a service</h3><p>Each one is a folder of its own, with recorded answers for its tests. <a href="docs/contributing/add-a-provider.html">The guide</a> goes from the first file to the pull request.</p></div>
@@ -464,11 +467,7 @@ console.log(text.text);</code></pre>
       </div>
       <nav aria-label="More">
         <a href="https://github.com/parekh-akhil/speakmux">GitHub</a>
-        <a href="docs/index.html">Documentation</a>
-        <a href="docs/api.html">API</a>
-        <a href="blog/index.html">Blog</a>
         <a href="docs/changelog.html">Changelog</a>
-        <a href="docs/contributing.html">Contribute</a>
         <a href="https://github.com/parekh-akhil/speakmux/blob/main/SECURITY.md">Report a security problem</a>{{privacy}}
       </nav>
       <p class="fine">Apache 2.0. The names of the services belong to their owners, who have no part in speakmux.</p>
