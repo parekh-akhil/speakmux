@@ -1,5 +1,6 @@
 /*
- * Builds the site into dist/: the landing page as it is, and the docs from the Markdown of the repository.
+ * Builds the site into dist/: the landing page as it is, the docs from the Markdown of the repository, and the blog
+ * from blog/.
  *
  *   npm run build           for a look at it here
  *   npm run build:online    for https://speakmux.com/: also what needs the full address, and links without .html
@@ -14,6 +15,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
+import { blogPages, cards, feed, readPosts } from './blog.mjs';
 import { HIDDEN, MENU } from './docs-menu.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +70,8 @@ for (const page of pages) {
     ? page.file.replace(/\.md$/, '.html')
     : `docs/${page.file.toLowerCase().replaceAll('_', '-').replace(/\.md$/, '.html')}`;
 }
-const byFile = new Map(pages.map((page) => [page.file, page]));
+const posts = readPosts(HERE, problems);
+const byFile = new Map([...pages, ...posts].map((page) => [page.file, page]));
 
 const markdown = (dir) =>
   readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -141,12 +144,12 @@ function read(page) {
     .replaceAll('<table>', '<div class="scroll" tabindex="0"><table>')
     .replaceAll('</table>', '</table></div>');
   if (page.note) page.html = page.html.replace('</h1>', `</h1>\n<p class="note">${page.note}</p>`);
-  page.description = plain(page.html.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? page.about)
+  page.description ??= plain(page.html.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? page.about)
     .replace(/\s+/g, ' ')
     .slice(0, 300)
     .replace(/(.{60,155}[.:]) .*/, '$1');
 }
-pages.forEach(read);
+[...pages, ...posts].forEach(read);
 
 for (const { from, to, anchor } of links) {
   if (anchor && !to.headings.some((heading) => heading.id === anchor)) {
@@ -155,6 +158,7 @@ for (const { from, to, anchor } of links) {
 }
 
 const template = readFileSync(path.join(HERE, 'docs-page/page.html'), 'utf8');
+const blogTemplate = readFileSync(path.join(HERE, 'blog-page/page.html'), 'utf8');
 const menu = (current, up) =>
   MENU.map(
     (group) => `<h2>${group.title}</h2>
@@ -168,10 +172,10 @@ ${group.pages
 </ul>`,
   ).join('\n');
 
-function write(out, values) {
+function write(out, values, from = template) {
   const up = '../'.repeat(out.split('/').length - 1);
   const head = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${clean(out)}">` : '';
-  const html = template.replace(/\{\{(\w+)\}\}/g, (_, name) => ({ up, head, analytics: analytics(up), ...values })[name] ?? '');
+  const html = from.replace(/\{\{(\w+)\}\}/g, (_, name) => ({ up, head, analytics: analytics(up), ...values })[name] ?? '');
   mkdirSync(path.dirname(path.join(OUT, out)), { recursive: true });
   writeFileSync(path.join(OUT, out), html);
 }
@@ -199,9 +203,15 @@ filled('index.html', {
     .map((part) => `<p>${escape(part)}</p>`)
     .join(''),
   privacy: `\n        ${privacy('')}`,
+  posts: cards(posts.slice(0, 3), ''),
   analytics: analytics(''),
 });
-filled('llms.txt', { tag });
+filled('llms.txt', {
+  tag,
+  posts: posts
+    .map((post) => `- [${post.headings[0].text}](https://speakmux.com/${clean(post.out)}): ${post.description}`)
+    .join('\n'),
+});
 for (const part of ['docs.css', 'docs.js']) {
   mkdirSync(path.join(OUT, 'docs'), { recursive: true });
   cpSync(path.join(HERE, 'docs-page', part), path.join(OUT, 'docs', part));
@@ -257,6 +267,17 @@ write('privacy.html', {
   ),
 });
 
+const blog = blogPages(posts, { here: HERE, site: SITE_URL, escape, prompt });
+for (const { out, values } of blog) write(out, values, blogTemplate);
+for (const { slug, file } of posts) {
+  if (SITE_URL && !existsSync(path.join(HERE, 'blog-page/share', `${slug}.png`))) {
+    problems.push(`${file}: no picture for shared links: see share.mjs`);
+  }
+}
+for (const part of ['blog.css', 'blog.js']) cpSync(path.join(HERE, 'blog-page', part), path.join(OUT, 'blog', part));
+cpSync(path.join(HERE, 'blog-page/share'), path.join(OUT, 'blog/share'), { recursive: true });
+writeFileSync(path.join(OUT, 'blog/feed.xml'), feed(posts, SITE_URL ?? 'https://speakmux.com/', escape));
+
 // What the search looks through: the text of every part of every page.
 const index = pages.flatMap((page) => {
   const parts = page.html.split(/(?=<h[1-6] id=")/);
@@ -277,8 +298,8 @@ const index = pages.flatMap((page) => {
 });
 writeFileSync(path.join(OUT, 'docs/search-index.js'), `window.speakmuxDocs=${JSON.stringify(index)};\n`);
 
-// The links of the landing page and of the start page of the docs.
-for (const file of ['index.html', 'docs/index.html']) {
+// The links of the landing page, of the start page of the docs and of the blog.
+for (const file of ['index.html', 'docs/index.html', ...blog.map(({ out }) => out)]) {
   const html = readFileSync(path.join(OUT, file), 'utf8');
   for (const [, href] of html.matchAll(/(?:href|src|srcset)="([^"]+)"/g)) {
     if (/^(https?:|#)/.test(href)) continue;
@@ -298,11 +319,12 @@ if (SITE_URL) {
       .replace('content="img/share.png"', `content="${SITE_URL}img/share.png"`)
       .replace('</head>', `  <link rel="canonical" href="${SITE_URL}">\n  <meta property="og:url" content="${SITE_URL}">\n</head>`),
   );
-  const all = ['', 'docs/', ...pages.map((page) => clean(page.out)), 'privacy'];
+  const dates = new Map(posts.map((post) => [clean(post.out), post.updated ?? post.date]));
+  const all = ['', 'docs/', ...pages.map((page) => clean(page.out)), 'blog/', ...dates.keys(), 'privacy'];
   writeFileSync(
     path.join(OUT, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all
-      .map((page) => `<url><loc>${SITE_URL}${page}</loc></url>`)
+      .map((page) => `<url><loc>${SITE_URL}${page}</loc>${dates.has(page) ? `<lastmod>${dates.get(page)}</lastmod>` : ''}</url>`)
       .join('\n')}\n</urlset>\n`,
   );
   writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`);
@@ -341,7 +363,7 @@ if (SITE_URL) {
   }
   writeFileSync(path.join(OUT, '_headers'), headers);
 
-  const written = ['index.html', 'docs/index.html', '404.html', 'privacy.html', ...pages.map((page) => page.out)];
+  const written = ['index.html', 'docs/index.html', '404.html', 'privacy.html', ...pages.map((page) => page.out), ...blog.map(({ out }) => out)];
   for (const file of written) {
     const html = readFileSync(path.join(OUT, file), 'utf8');
     writeFileSync(

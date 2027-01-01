@@ -20,6 +20,10 @@ If you are an AI agent setting speakmux up for someone, read the skill first. As
 - [Routes and fallback](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/routing.md)
 - [Models on this computer](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/docs/providers/local.md)
 
+## Guides and comparisons
+
+{{posts}}
+
 ## Optional
 
 - [Status of every provider](https://raw.githubusercontent.com/parekh-akhil/speakmux/{{tag}}/PROVIDERS.md)

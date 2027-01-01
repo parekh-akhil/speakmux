@@ -1,6 +1,6 @@
 # The site
 
-The landing page, written by hand, and the docs, built from the Markdown of the repository. Nothing is loaded from
+The landing page, written by hand, the docs, built from the Markdown of the repository, and the blog. Nothing is loaded from
 another site, unless Google Analytics is switched on and the visitor says yes ([below](#google-analytics)). Every path is
 relative, so it works at the root of a domain and in a folder such as `/speakmux/`.
 
@@ -26,6 +26,9 @@ in `docs/` that `docs-menu.mjs` does not know.
 | `wrangler.jsonc`, `_headers` | How Cloudflare serves the site |
 | `docs-menu.mjs` | The guides in the menu of the docs, in order, and the folders that stay out of it |
 | `docs-page/` | The look, the search and the start page of the docs. Their text is in `docs/` and nowhere else |
+| `blog/` | The posts of the blog, and the programs they show |
+| `blog.mjs`, `blog-page/`, `blog-covers.mjs` | How posts become pages, their look, and their pictures |
+| `share.mjs`, `blog-page/share/` | The picture of a shared link for each post, and what makes it |
 | `build.mjs` | Puts it all in `dist/` |
 | `audio/recording.wav` | A copy of `testdata/audio/en-long.wav` |
 | `img/` | Pictures of the web page, cut from `web/e2e/__screenshots__/visual.spec.ts`, and the picture for shared links |
@@ -41,6 +44,18 @@ The docs follow the Markdown, and so does the prompt for AI agents, which comes 
 - the numbers of languages, from `docs/providers/local.md`, and the 22 scripts, from `[language.scripts]` in
   `docs/configuration.md`
 - the two answers on the board, which are recordings of the provider tests; `site.js` names the files
+
+## Write a post
+
+1. Add `blog/<address>.md`. The lines at its start are explained in `blog.mjs`; copy them from another post. The address is
+   for good: a page that moves loses its place in search.
+2. Choose a cover of `blog-covers.mjs` or draw one there.
+3. Run `npm run build && node share.mjs` for the picture of shared links. It needs the browser of the tests in `web/`.
+
+A post answers one question that people search for. Its steps were run before it is published, and `tried` says with
+what. A comparison names speakmux as ours, says when another tool is the better choice, and gives the day its facts
+were read. When they are read again, set `updated`. The newest three posts are on the landing page, and all of them in
+`llms.txt`, the sitemap and `blog/feed.xml`.
 
 ## Words for search
 

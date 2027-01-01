@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3459ea">
+  {{shared}}
+  <link rel="icon" href="{{up}}favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="{{up}}img/icon-96.png" type="image/png" sizes="96x96">
+  <link rel="icon" href="{{up}}img/icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="{{up}}img/apple-touch-icon.png">
+  <link rel="preload" href="{{up}}fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{up}}site.css">
+  <link rel="stylesheet" href="{{up}}blog/blog.css">
+</head>
+<body class="blog">
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="band top">
+    <nav aria-label="Main">
+      <a class="logo" href="{{up}}index.html">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M8 14v4M12 11v10M16 8v16M20 12v8M24 15v2"/></svg>
+        speakmux
+      </a>
+      <span class="links">
+        <a href="{{up}}index.html#start">Install</a>
+        <a href="{{up}}index.html#services">Services</a>
+        <a href="{{up}}docs/index.html">Docs</a>
+        <a href="{{up}}blog/index.html">Blog</a>
+      </span>
+      <a class="button quiet" href="https://github.com/parekh-akhil/speakmux">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+{{body}}
+    <section class="band sun try">
+      <div class="wrap">
+        <div>
+          <h2>Try it on your own computer</h2>
+          <p>speakmux is free and open source. One line installs it on macOS and Linux, and <code>speakmux setup</code> does the rest. <a href="{{up}}docs/install.html">Windows, Docker and every step</a></p>
+        </div>
+        <div class="line">
+          <code><span>curl -fsSL https://github.com/</span><span>parekh-akhil/speakmux/releases/</span><span>latest/download/install.sh | sh</span></code>
+          <button class="button main" type="button" data-copy="curl -fsSL https://github.com/parekh-akhil/speakmux/releases/latest/download/install.sh | sh">Copy</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="band foot">
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="{{up}}index.html">speakmux</a>
+        <a href="{{up}}docs/index.html">Documentation</a>
+        <a href="{{up}}blog/index.html">Blog</a>
+        <a href="{{up}}docs/changelog.html">Changelog</a>
+        <a href="https://github.com/parekh-akhil/speakmux">GitHub</a>
+        <a href="{{up}}privacy.html">Privacy</a>
+      </nav>
+      <p class="fine">Apache 2.0. The names of other products belong to their owners, who have no part in speakmux.</p>
+    </div>
+  </footer>
+  <script src="{{up}}blog/blog.js"></script>{{analytics}}
+</body>
+</html>
